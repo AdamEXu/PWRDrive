@@ -1,0 +1,30 @@
+[Unit]
+Description=pi-shim: pos-extrapolator (real backend, watchdog-bypass launcher)
+Documentation=file:///opt/blitz/B.L.I.T.Z/README.md
+# Needs the local autobahn node up (autobahn.host=127.0.0.1:8080 in basic config).
+After=autobahn.service network-online.target
+Wants=autobahn.service network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/blitz/B.L.I.T.Z
+# `import backend.*` resolves because PYTHONPATH points at the parent of backend/.
+Environment=PYTHONPATH=/opt/blitz/B.L.I.T.Z
+# These are the EXACT three args the out-of-repo watchdog injects (recon §4):
+#   --config-file-path            base64 Thrift blob (sim camera-path overlay)
+#   --name-file-path              this VM's system name (pi-main)
+#   --basic-system-config-file-path  autobahn host/port + logging + watchdog stub
+ExecStart=/opt/blitz/B.L.I.T.Z/.venv/bin/python -u \
+    backend/python/pos_extrapolator/main.py \
+    --config-file-path /opt/blitz/B.L.I.T.Z/backend/config.b64 \
+    --name-file-path /opt/blitz/B.L.I.T.Z/backend/name.txt \
+    --basic-system-config-file-path /opt/blitz/B.L.I.T.Z/backend/basic_system_config.json
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

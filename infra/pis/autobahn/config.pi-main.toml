@@ -1,0 +1,15 @@
+# Autobahn node config for pi-main (192.168.252.2)
+# self_addr binds the WebSocket + discovery port. Port 8080 is the autobahn
+# convention (config.toml / test_config.toml in the autobahn repo; the robot
+# side falls back to RaspberryPiConstants.DEFAULT_PORT_AUTOB which is 8080).
+#
+# `others` is a STATIC peer list. The node also runs mDNS-SD discovery
+# (_autobahn._udp.local.) unconditionally, but multicast between Multipass VMs
+# on the vmnet bridge is unreliable, so we pin peers explicitly. Peers are the
+# OTHER two VMs' node addresses. See infra/pis/autobahn/README.md.
+log_level = "Info"
+self_addr = { host = "0.0.0.0", port = 8080 }
+others = [
+    { host = "192.168.252.3", port = 8080 },
+    { host = "192.168.252.4", port = 8080 },
+]

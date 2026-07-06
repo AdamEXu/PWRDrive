@@ -1,0 +1,8 @@
+# Autobahn node config for pi-cam1 / agatha-king (192.168.252.3)
+# See config.pi-main.toml for the rationale on port 8080 and static peers.
+log_level = "Info"
+self_addr = { host = "0.0.0.0", port = 8080 }
+others = [
+    { host = "192.168.252.2", port = 8080 },
+    { host = "192.168.252.4", port = 8080 },
+]

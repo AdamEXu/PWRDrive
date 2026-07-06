@@ -1,0 +1,26 @@
+[Unit]
+Description=pi-shim: april-server (real backend, watchdog-bypass launcher)
+Documentation=file:///opt/blitz/B.L.I.T.Z/README.md
+After=autobahn.service network-online.target
+Wants=autobahn.service network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/blitz/B.L.I.T.Z
+Environment=PYTHONPATH=/opt/blitz/B.L.I.T.Z
+# april-server filters config.cameras by pi_to_run_on == name-file contents, so
+# the SAME config.b64 works on both cam VMs; name.txt selects agatha-king/tynan.
+ExecStart=/opt/blitz/B.L.I.T.Z/.venv/bin/python -u \
+    backend/python/april/src/main.py \
+    --config-file-path /opt/blitz/B.L.I.T.Z/backend/config.b64 \
+    --name-file-path /opt/blitz/B.L.I.T.Z/backend/name.txt \
+    --basic-system-config-file-path /opt/blitz/B.L.I.T.Z/backend/basic_system_config.json
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

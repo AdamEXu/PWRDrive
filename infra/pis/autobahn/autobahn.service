@@ -1,0 +1,23 @@
+[Unit]
+Description=Autobahn pub/sub node (PWRDrive emulated Pi)
+Documentation=https://github.com/PinewoodRobotics/autobahn
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The autobahn binary reads its config from the file passed after --config.
+# Per-VM config lives at /opt/blitz/autobahn/config.toml (self_addr + static peers).
+ExecStart=/opt/blitz/autobahn/autobahn --config /opt/blitz/autobahn/config.toml
+WorkingDirectory=/opt/blitz/autobahn
+Restart=on-failure
+RestartSec=2
+# Node binds 0.0.0.0:8080; needs no privileges beyond that.
+User=ubuntu
+Group=ubuntu
+# Journald captures stdout/stderr. Tail with: journalctl -u autobahn -f
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[project]
+name = "pwrdrive-cam-feeder"
+version = "0.1.0"
+description = "Host-side synthetic camera feeder for PWRDrive's emulated Pi network"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.0",
+    "opencv-python-headless>=4.10",
+]
+
+[tool.uv]
+# standalone project: intentionally NOT part of the main PWRDrive workspace
+package = false

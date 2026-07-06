@@ -1,0 +1,260 @@
+# PWRDrive field geometry — 2026 REBUILT
+#
+# GENERATED FILE — do not hand-edit positions/sizes. Regenerate with:
+#     uv run python -m scripts.gen_field_from_cad
+# (CI/tests check it is up to date via `--check`.)
+#
+# SINGLE SOURCE OF TRUTH = the converted field CAD (assets/build/field, transformed
+# into the WPILib blue-corner Z-up frame by pwrdrive.assets.pipeline). Every element
+# center / footprint / height below is read directly from that CAD — NOT from the
+# game manual's prose (whose HUB '158.6 in from the wall' number is ~0.6 m off the
+# built field). Because the visual meshes render at these same native CAD positions
+# and the WPILib AprilTag map is the same frame, tags sit FLUSH on the CAD faces by
+# construction (tests/test_visual_scene.py::test_tag_quads_flush_on_cad_faces).
+#
+# HUB / TOWER / OUTPOST footprints use the CAD BASE SLICE (z < 0.50 m) so upper
+# trim / backboard / rails do not inflate the collision box; height is the full CAD
+# bbox height. BUMP wedges are fitted to the CAD footprint + height with the 15deg
+# beveled-ramp construction retained (physics-critical). Manual dims are now only
+# sanity assertions (tests WARN-with-numbers on CAD drift), never the source.
+#
+# PHYSICS-ONLY OVERLAY (kept, not geometry): `cost` pathfinding weights, the alliance-
+# wall 2.0 m safety-wall height (intentionally taller than CAD ~1.99 m polycarb —
+# containment defence), the BUMP ramp angle, and carpet friction.
+#
+# Frame: WPILib blue-origin, right-handed. x length 16.541 m, y width 8.069 m, z up.
+# Origin at the blue alliance-wall corner. Field center = (8.2705, 4.0345).
+
+[field]
+length = 16.5410   # x, alliance-to-alliance (CAD perimeter + WPILib json)
+width = 8.0690      # y, scoring-table-to-far-side
+wall_height = 0.508  # 20.0 in guardrails (physics overlay; alliance walls override below)
+carpet_friction = [1.0, 0.005, 0.0001]  # MuJoCo geom friction: slide, torsional, rolling
+# CAD welded-perimeter envelope height = 1.9883 m (guardrail/polycarb; info).
+
+# --- Perimeter: guardrails (long edges) + alliance walls (short edges) -------------
+# Thin boxes framing the field rectangle, inner faces flush with the field edges.
+# Guardrails stay 0.508 m; alliance walls override to 2.0 m (safety-wall overlay).
+[[walls]]
+name = "guardrail_low_y"
+kind = "wall"
+center = [8.2705, 0.0000]
+half = [8.2705, 0.0500]
+cost = 1.0
+
+[[walls]]
+name = "guardrail_high_y"
+kind = "wall"
+center = [8.2705, 8.0690]
+half = [8.2705, 0.0500]
+cost = 1.0
+
+[[walls]]
+name = "alliance_wall_blue"
+kind = "wall"
+center = [0.0000, 4.0345]
+half = [0.05, 4.0345]
+# Safety-wall overlay: full ~2.0 m barrier (base + polycarb, manual p29) so nothing
+# physical ever leaves the field over an alliance wall (containment defence-in-depth).
+height = 2.0
+cost = 1.0
+
+[[walls]]
+name = "alliance_wall_red"
+kind = "wall"
+center = [16.5410, 4.0345]
+half = [0.05, 4.0345]
+# Safety-wall overlay: full ~2.0 m barrier (base + polycarb, manual p29) so nothing
+# physical ever leaves the field over an alliance wall (containment defence-in-depth).
+height = 2.0
+cost = 1.0
+
+# --- ALLIANCE ZONE boundary markers (from the CAD painted tape lines) --------------
+# The full-width 317-in gaffer-tape lines ARE the ALLIANCE ZONE / scoring boundaries
+# in the CAD (blue boundary x=4.0033, red x=12.5377); the white
+# 316-in line is the center line (x=8.2705). The zone boundary is NOT the hub
+# line — the HUB (x=4.6256 blue) sits ~0.62 m inboard of its zone boundary, in the
+# structure.
+[[zones]]
+name = "alliance_zone_blue"
+kind = "zone"
+rect = [0.0000, 0.0, 4.0033, 8.0690]
+
+[[zones]]
+name = "alliance_zone_red"
+kind = "zone"
+rect = [12.5377, 0.0, 16.5410, 8.0690]
+
+[[zones]]
+name = "neutral_zone"
+kind = "zone"
+rect = [4.0033, 0.0, 12.5377, 8.0690]
+
+# --- HUB x2 (goal): CAD base-slice footprint (structural, excl. upper trim) --------
+# Center + footprint from the CAD hub base (z < 0.50); height = full CAD bbox.
+[[hubs]]
+name = "hub_blue"
+kind = "box"
+alliance = "blue"
+center = [4.6256, 4.0345]
+half = [0.5969, 0.5969, 1.5286]  # CAD base, height
+cost = 1.0
+
+[[hubs]]
+name = "hub_red"
+kind = "box"
+alliance = "red"
+center = [11.9154, 4.0345]
+half = [0.5969, 0.5969, 1.5286]  # CAD base, height
+cost = 1.0
+
+# --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----
+# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder
+# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.
+[[bumps]]
+name = "bump_blue_low"
+kind = "ramp_bump"
+center = [4.6256, 2.4000]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
+cost = 0.0
+
+[[bumps]]
+name = "bump_blue_high"
+kind = "ramp_bump"
+center = [4.6256, 5.6690]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
+cost = 0.0
+
+[[bumps]]
+name = "bump_red_low"
+kind = "ramp_bump"
+center = [11.9154, 2.4000]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
+cost = 0.0
+
+[[bumps]]
+name = "bump_red_high"
+kind = "ramp_bump"
+center = [11.9154, 5.6690]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
+cost = 0.0
+
+# --- TRENCH x4: driven under. CAD footprint + CAD ceiling underside ----------------
+# Two arms per side (low/high y). depth_x, structure_height and the ceiling underside
+# (`ceiling_z`) are read from the CAD; the builder frames the clear opening with legs.
+[[trenches]]
+name = "trench_blue_low"
+kind = "trench"
+center = [4.6256, 0.7504]
+span_y = 1.6661               # CAD arm length along y
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.2662            # clear opening width along y
+cost = 0.0
+
+[[trenches]]
+name = "trench_blue_high"
+kind = "trench"
+center = [4.6256, 7.3873]
+span_y = 1.8034               # CAD arm length along y
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.3706            # clear opening width along y
+cost = 0.0
+
+[[trenches]]
+name = "trench_red_low"
+kind = "trench"
+center = [11.9154, 0.7504]
+span_y = 1.6661               # CAD arm length along y
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.2662            # clear opening width along y
+cost = 0.0
+
+[[trenches]]
+name = "trench_red_high"
+kind = "trench"
+center = [11.9154, 7.3873]
+span_y = 1.8034               # CAD arm length along y
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.3706            # clear opening width along y
+cost = 0.0
+
+# --- DEPOT x2: CAD tray footprint against the alliance wall, inside the zone --------
+# Tray center + size from the CAD depot group; the builder frames it with 4 curbs.
+[[depots]]
+name = "depot_blue"
+kind = "depot"
+alliance = "blue"
+center = [0.3429, 5.9649]
+tray_x = 0.6858                # CAD tray x-size
+tray_y = 1.0668                # CAD tray y-size
+curb_height = 0.0254           # 1.0 in retaining curb (physics overlay)
+curb_thickness = 0.02
+cost = 0.0
+
+[[depots]]
+name = "depot_red"
+kind = "depot"
+alliance = "red"
+center = [16.1981, 2.1041]
+tray_x = 0.6858                # CAD tray x-size
+tray_y = 1.0668                # CAD tray y-size
+curb_height = 0.0254           # 1.0 in retaining curb (physics overlay)
+curb_thickness = 0.02
+cost = 0.0
+
+# --- TOWER x2: CAD base-slice footprint at the alliance wall -----------------------
+# Center + footprint from the CAD tower base (z < 0.50); height = full CAD bbox.
+[[towers]]
+name = "tower_blue"
+kind = "box"
+alliance = "blue"
+center = [0.5420, 3.7456]
+half = [0.6025, 0.6191, 0.9956]
+cost = 1.0
+
+[[towers]]
+name = "tower_red"
+kind = "box"
+alliance = "red"
+center = [15.9990, 4.3234]
+half = [0.6025, 0.6191, 0.9956]
+cost = 1.0
+
+# --- OUTPOST x2: CAD base-slice footprint in the corner ----------------------------
+# Center + footprint from the CAD outpost base (z < 0.50); height = CAD bbox.
+[[outposts]]
+name = "outpost_blue"
+kind = "box"
+alliance = "blue"
+center = [-0.4749, 0.6658]
+half = [0.4826, 0.6255, 0.9955]
+cost = 1.0
+
+[[outposts]]
+name = "outpost_red"
+kind = "box"
+alliance = "red"
+center = [17.0159, 7.4032]
+half = [0.4826, 0.6255, 0.9955]
+cost = 1.0
+

@@ -1,0 +1,16 @@
+{
+  "autobahn": { "host": "127.0.0.1", "port": 8080 },
+  "logging": {
+    "global_log_pub_topic": "log/<system_name>",
+    "global_logging_publishing_enabled": false,
+    "global_logging_level": "INFO"
+  },
+  "watchdog": {
+    "host": "127.0.0.1",
+    "port": 5000,
+    "stats_pub_period_s": 1.0,
+    "send_stats": false,
+    "process_memory_file": "/tmp/<system_name>_process_memory.json"
+  },
+  "config_path": "/opt/blitz/B.L.I.T.Z/backend/config.b64"
+}

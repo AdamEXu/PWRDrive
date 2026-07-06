@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# uv / virtualenv
+.venv/
+
+# PWRDrive generated artifacts
+# recorded session Parquet trios (DESIGN §6)
+sessions/
+# converted GLB->OBJ mesh cache (regenerate: make assets)
+assets/build/
+# MuJoCo writes solver warnings to CWD; not source
+MUJOCO_LOG.TXT
+
+# OS / editor cruft
+.DS_Store

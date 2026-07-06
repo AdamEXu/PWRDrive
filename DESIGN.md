@@ -1,0 +1,412 @@
+# PWRDrive v1 — Design
+
+FRC team 4765 robot simulator for the 2026 REBUILT game. v1 is a local 3D physics
+sandbox: up to 6 human/scripted-driven robots on one M3 Max, believable fuel physics,
+abstracted shooting, real 3D camera feeds, top-down driving view, session recording.
+No training, no networking, no perception — but architected so those slot in later.
+
+Ground truth lives in `docs/ground_truth/` (manual facts, robot code constants,
+dashboard asset conventions, engine benchmark); requirements in `docs/REQUIREMENTS.md`.
+When this doc disagrees with ground_truth, ground_truth wins and this doc is stale.
+Reviewed 2026-07-04 (opus + gpt-5.5 independent passes); review fixes folded in.
+
+## 1. Engine decision: MuJoCo
+
+**Pick: MuJoCo 3.x** — one engine for physics *and* all rendering (perspective robot
+cameras + orthographic top-down, same scene).
+
+Why it beats the alternatives against the two deployment modes:
+
+| Requirement | MuJoCo | Isaac Sim/Lab | Genesis | PyBullet | Rapier |
+|---|---|---|---|---|---|
+| Native Apple Silicon realtime | ✅ official arm64 wheels | ❌ Linux/CUDA only | ⚠️ immature on Mac | ✅ but aging | ✅ |
+| GPU-massively-parallel later | ✅ MJX / MuJoCo Warp on CUDA, same MJCF | ✅ | ⚠️ | ❌ | ❌ |
+| Headless offscreen render | ✅ EGL/GLFW/OSMesa | ✅ | ⚠️ | ⚠️ | ❌ none |
+| Ortho + perspective cams in one scene | ✅ (`projection="orthographic"`) | ✅ | ✅ | ⚠️ | ❌ |
+| Deterministic seeded runs, single machine | ✅ (settings pinned, §3.1) | ⚠️ | ⚠️ | ⚠️ | ✅ |
+| Python-native, pip-installable | ✅ | ❌ | ✅ | ✅ | ✅ |
+
+Benchmark on the actual target machine (`docs/ground_truth/engine_benchmark.md`):
+504-fuel worst case + 6 robots plowing through piles = **3–4× realtime single-threaded**,
+top-down 1080p ortho renders at 56 fps, robot cams 90–106 fps. Comfortable margin; no
+split-engine 2D toolkit needed.
+
+Future-training caveat, stated honestly: MJX today handles hundreds of free bodies
+poorly; a 504-ball scene will not vectorize to thousands of envs as-is. That is a
+*training-time* problem with training-time answers (MuJoCo Warp, reduced-fuel
+curricula, fuel-as-particles approximations) and does not affect the core API contract
+— the Gymnasium wrapper wraps `Sim` regardless of backend. v1's job is to not preclude:
+physics core stays display-free, deterministically re-simulatable, and MJCF-defined,
+which is exactly what MJX/Warp consume. Game logic (fuel state machine, scoring, FSM)
+is written array-oriented over `State` (numpy, no per-ball Python objects, MuJoCo
+handles isolated behind `model.py`/`sim.py`) so a future vectorized backend ports the
+logic instead of rewriting it.
+
+GLTF path: MuJoCo does not load GLTF. The asset pipeline (`pwrdrive.assets`) converts
+GLB → OBJ meshes (trimesh) at build time, cached under `assets/build/`. Tradeoff
+accepted: one-time conversion + loss of GLTF scene graph (we re-express joints in
+MJCF from `robot-rig.json`, which is richer anyway). Visual parity conventions
+(bumper colors red `0xdd1111` / blue `0x1111dd`, camera framing) are reimplemented in
+MuJoCo materials/cameras — we do not wrap Three.js.
+
+## 2. Package layout
+
+```
+pwrdrive/
+  config/       # pydantic models + TOML loader; the single config root
+  assets/       # GLB→OBJ conversion, MJCF generation for field/robot/fuel; build cache
+  core/         # HEADLESS sim. See §3.0 purity contract.
+    model.py    #   MJCF scene assembly from config (field + N robots + fuel pool)
+    sim.py      #   Sim: the stable API (§3.2)
+    drivetrain.py # swerve motion model: chassis-speed cmd → traction-capped forces
+    intake.py   #   physical capture region + tunable capture model
+    shooting.py #   abstracted shot validity + flight scheduling
+    match.py    #   match FSM, hub schedule, assessment windows, game-data synthesis
+    scoring.py  #   two-part scoring (§3.7): phase/hub parity port + sim-native points
+    fuel.py     #   fixed fuel pool state machine (§3.6)
+  control/      # control sources: HumanController | Idle | Scripted; hot-plug HID
+  render/       # offscreen renderers over core state: top-down ortho, robot cameras
+  record/       # session recording/replay (documented schema, §6)
+  app/          # the local sandbox: window, HUD, live/replay modes, wiring
+```
+
+Dependency rule: `core` imports only mujoco/numpy/config. `render`, `control`, `app`
+import `core`, never the reverse. A future Gymnasium wrapper is `wrap(Sim)` — zero
+physics changes.
+
+## 3. Simulation core
+
+### 3.0 Headless-purity contract (enforced, not asserted)
+
+- `core` may call only the physics API: `mujoco.MjModel/MjData/mj_*` functions. It
+  must NEVER touch `mujoco.Renderer`, `mujoco.gl*`, or any GL context — that boundary
+  is *inside* the mujoco package, so an import-graph lint is insufficient.
+- Enforcement is a CI job (and local `make headless-test`) that runs the full
+  reset → step → state → record cycle with **`MUJOCO_GL=disable` and no GL libraries
+  available**, plus a grep-lint banning `Renderer|GLContext|glfw|egl|osmesa` tokens in
+  `core/`. This same job run on a bare Linux container is the "headless core proven on
+  plain Linux host" DoD item — it is exactly this test, not a vague smoke run.
+- `control/` initializes only SDL's joystick subsystem (no video); the app owns all
+  display/video init. Headless hosts never touch SDL video.
+
+### 3.1 Time base & determinism contract
+
+- **Physics: fixed 4 ms** timestep. **Control: 50 Hz** — one control tick = exactly
+  **5 physics substeps**; controls are held constant across the 5 substeps. Realtime
+  pacing lives in `app`; headless callers step as fast as they want.
+- **Pinned solver settings** (first-class config keys, written into every session
+  header): `solver=Newton, iterations=20, integrator=implicitfast, cone=pyramidal,
+  jacobian=sparse, warmstart=on, threads=1`. Single-threaded MuJoCo is mandatory —
+  contact-island threading is a nondeterminism source. (CG/50 benchmarked faster but
+  Newton is committed for accuracy; revisit only via a config change that shows up in
+  session headers.)
+- **Guarantee**: bit-exact re-simulation given (seed, config, binary versions) on the
+  same machine — not tolerance-bounded, and not cross-platform. All model RNG (staging
+  jitter, hub-exit selection, capture rolls, FMS tiebreak) draws from one seeded
+  `numpy.Generator` in a documented call order.
+- **CI determinism test**: run the same seeded session twice (scripted controls),
+  diff full state trajectories for bit-equality; runs in the headless CI job.
+- Recorded *replay* is state playback (supports scrubbing), but recordings are also
+  re-simulatable: the session header carries seed + full resolved config + package
+  versions, and the per-tick control inputs are recorded — so BC/training can re-run,
+  not just re-watch.
+
+### 3.2 The Sim API (the contract everything future hangs on)
+
+```python
+sim = Sim(config)                      # compiles MJCF once; fixed body pool
+sim.reset(seed: int) -> State         # deterministic staging
+sim.step(controls: Controls) -> State  # advances EXACTLY one 50 Hz control tick
+sim.state() -> State                   # current state, no advance
+```
+
+- `Controls` (versioned schema, current `CONTROL_SCHEMA_V2`): per-robot dataclass — chassis
+  command (vx, vy, omega — field-relative m/s, rad/s), intake_active: bool, extake: bool
+  (added in V2), shoot: bool. No free-form dt anywhere in the API — the tick is fixed by
+  config. (History: `CONTROL_SCHEMA_V1` was chassis + reserved flags; V2 adds `extake`.)
+- `State` (versioned schema, current `STATE_SCHEMA_V3`): numpy-backed, fixed shapes for a
+  given config: match (clock, period, shift index, hub states + deactivation
+  timestamps, scores, RP progress, synthesized game data); robots[N] (pose2d + z,
+  quat, vel, hopper count, control source id, last controls echo); fuel[504]
+  (pos, vel, state enum — see §3.6 — owner robot id, stable ball id). This is also
+  the recording row (recording schema `RECORDING_SCHEMA_V1`, §6) and the future
+  observation-extraction surface: a Gym wrapper selects/transforms from State; it does not
+  reach into MuJoCo. (History: `STATE_SCHEMA_V1` was robots-only; V2 added the fuel block;
+  V3 added the fixed-width match block — the current schema. See `core/sim.py` for the full
+  per-version field list.)
+- Mid-episode mutation: control *sources* are an app concern (hot-plug remapping never
+  touches core — core just receives `Controls` each tick). Config is immutable for a
+  Sim instance's lifetime; tunable-param sweeps = new Sim.
+
+### 3.3 Field
+
+**The field CAD is the single geometric source of truth** (Adam's call, 2026-07-05,
+after tag misalignment exposed a manual-vs-CAD position conflict — the CAD and the
+WPILib tag map agree with each other; the manual's prose positions were ~0.6 m off
+and even disagreed with our own robot code's AimPoint constants). Colliders are
+GENERATED from the converted CAD group geometry (`scripts/gen_field_from_cad.py` →
+`assets/field/rebuilt_2026.toml`, provenance-stamped, staleness-guarded by test);
+visual meshes render at native converted positions (no anchoring); AprilTag quads at
+WPILib `2026-rebuilt-welded.json` poses sit flush on CAD faces **by construction**
+(asserted ≤2 cm per tag in tests). Manual dims are demoted to sanity assertions that
+warn loudly if a future CAD swap deviates (field 16.541 × 8.069, trench clearance
+≈0.565, bump height ≈0.165, hub ≈1.19²). Zone boundaries come from the CAD's painted
+gaffer-tape lines (the ALLIANCE ZONE line is NOT the hub line — hub sits 0.62 m
+inboard of it). Frame: WPILib blue-origin. Per-element metadata carries a cost weight
+(future pathfinding), not binary blocked/free. One deliberate physics-over-CAD
+override: alliance walls at 2.0 m (containment).
+
+Collision primitive SHAPES per element (positions/sizes from CAD; the manual column
+documents the original dimension intent, now assertion-only):
+
+| Element | Collider | Interaction it must support |
+|---|---|---|
+| Carpet | plane | everything |
+| Guardrails | boxes, 0.508 m tall | fuel/robot containment |
+| Alliance walls | boxes, ~2.0 m tall (0.935 m base + 1.07 m polycarb, manual p29) | containment defense-in-depth: nothing physical leaves over an alliance wall |
+| BUMP ×4 | two 15° ramp boxes meeting the carpet with beveled toe (thin wedge, no vertical lip) + flat crest | robots drive over without face-planting; fuel rolls over/settles against |
+| TRENCH ×4 | 4 leg boxes + **ceiling collider at 0.565 m** (22.25 in clearance) | robots pass under iff actually short enough; fuel passes freely |
+| HUB ×2 | 1.19 m square box body + interior blocked; top opening is NOT a physical funnel (shots are abstracted) | robots/fuel collide with the outside; recirculation exits eject balls at base |
+| DEPOT ×2 | tray floor + 4 curb boxes 25.4 mm tall (fine enough to retain 150 mm balls) | staged fuel stays put until robots disturb it |
+| TOWER ×2 | envelope box at the wall | robots bump into it; no climb interaction |
+| OUTPOST ×2 | wall boxes + corral volume (static) | fuel delivery pocket exists geometrically; human-player flow is scripted (§3.6) |
+
+Whether OUR robot fits under the trench is decided by the robot GLB's real height at
+asset-build time and then *enforced by the ceiling collider* — the sim doesn't need a
+policy either way.
+
+### 3.4 Robots ×6
+
+Floating-base bodies. Collision: bumper box at BUMPER ZONE height (63.5–146 mm) +
+coarse superstructure boxes from the robot GLB bounding volumes (underside clearance
+modeled so BUMP crests interact honestly). **Trench passage: Adam confirms the real
+robot fits under the trench** (GLB frame measures 0.568 m vs 0.565 m clearance —
+within build tolerance), so the robot's collision height is capped at 0.56 m
+(`robot.collision_height` in config) to guarantee passage under the exact-height
+ceiling collider; visual mesh unaffected. Visual: converted robot GLB, joints
+(turret, intake wrist) driven kinematically for cameras/replay. Alliance bumper color
+material per robot (red 0xdd1111 / blue 0x1111dd).
+
+**Mass: 57 kg default** (competition robot + battery + bumpers class). PathPlanner's
+100.089 kg is physically improbable (FRC-class ≈ ≤68 kg) and mass drives every contact
+behavior the DoD cares about — the wrong-but-official value is available as an
+explicit config override, not the default. MOI default 4.0 kg·m² (box-consistent with
+57 kg × 0.5842 m frame + bumpers), tunable. **Flagged for Adam.**
+
+### 3.5 Swerve motion model
+
+Commanded chassis speeds (vx, vy, ω) → velocity-tracking PD forces/torque on the
+floating base, with two hard physical caps:
+
+1. **Traction cap**: total commanded planar force clamped to μ·N (μ = wheelCOF 1.2
+   from PathPlanner, N = current normal force — so slope/weight-transfer reduce
+   authority); yaw torque clamped analogously via module lever arm (0.413 m). This is
+   what makes pushing matches honest — without it a velocity tracker has infinite
+   shove authority. A pushed robot's tracker saturates at the same cap.
+   N is kept *physical* (step-7 contact-stability fixes, tunables in `RobotParams`):
+   measured collision-normal spikes are clamped to `traction_normal_ceiling`×m·g;
+   only non-fuel contacts ground the robot (weight on balls ≠ wheels on carpet); the
+   m·g floor applies only near-level; and authority + command execution taper to
+   zero as the robot tips (past ~18° fading, gone by ~32°), with a frame-on-carpet
+   drag surrogate (brake-only) replacing wheel grip — a tipped robot can neither
+   power over a ball pile nor drive on its bumper edge, and it doesn't glide.
+   Contact conditioning under the pinned Newton/20 solver: the robot shell is a
+   frictionless condim=1 collider (a μ≈0 pyramidal cone is numerically degenerate
+   and caused non-converged multi-kN solver impulses in grinds), and robot-ball
+   contacts are softened via explicit MJCF pairs so a trapped foam ball compresses
+   and squirts instead of rigidly coupling two 57 kg boxes (`fuel.robot_ball_*`).
+2. **Command envelope** from robot code: 3.5 m/s, 4.0 m/s², π rad/s, π rad/s²
+   (`SwerveConstants`), applied to the commanded velocity profile.
+
+Seeded params, all calibratable: accel/decel shaping, command latency (default 1 tick),
+force cap scale. **Calibration scope honestly stated**: AdvantageScope logs fit the
+free-driving envelope (accel curves, latency) only; pushing/defense fidelity comes
+from mass + μ + cap and gets tuned by observation — open risk, not log-solvable.
+
+Individual steer/drive motors are not simulated (swerve is holonomic; contact fidelity
+comes from the rigid body). Stated simplification; revisit if calibration can't fit.
+BUMP-climb validation is a step-2 acceptance test: robot mounts a BUMP at speed
+without high-centering or teleport-like glide.
+
+### 3.6 Fuel: fixed pool state machine
+
+**The MJCF body pool is fixed at compile time** (504 default, config up to 600).
+Fuel never gets created/destroyed at runtime — balls transition through states:
+
+`IN_PLAY` (free body on field) → `HOPPERED` (captured: teleported to an out-of-play
+parking grid, contacts disabled via mocap-style parking, owner = robot) → `IN_FLIGHT`
+(abstracted shot: parked, arrival timer running) → `IN_PLAY` again (recirculated out
+a HUB exit) — plus `CHUTE_QUEUED` (outpost chute reservoir, fed onto the field by a
+scripted human-player policy with tunable rate) and `DEPOT_STAGED`/preload initial
+placements per the manual staging table (24/depot, 24/chute, ≤8 preload/robot,
+360–408 neutral zone with seeded jitter in the 5.23 × 1.83 m staging box).
+
+Every ball has a stable id for the whole session → fixed-width recording (§6).
+
+- **Intake state machine**: wrist deployed/stowed (deployed required to capture;
+  visual joint mirrors it), intake/extake/off. Capture volume is a box transform at
+  the intake mouth (robot-frame, config); a ball inside it while deployed+running
+  passes a seeded capture roll after a tunable dwell time → `HOPPERED` (hopper is a
+  counter with tunable capacity). Failures get shoved physically — the default
+  outcome; driving through a pile scatters it. Extake: ball re-enters `IN_PLAY` at a
+  spawn pose behind the intake with small seeded velocity.
+- **Shooting (abstracted)**: shot valid iff (a) bumpers at least partially in own
+  ALLIANCE ZONE (G407), (b) LOS raycast from turret to own HUB opening not blocked by
+  a robot, (c) tunable range/pose envelope. LOS is a *sim gameplay abstraction* (the
+  real robot code has no LOS check — `robot_code.md` §9), so it's tunable/disableable.
+  Valid → ball `HOPPERED→IN_FLIGHT`, arrival after `t = 0.295·d + 0.433 s` (our
+  shooter's empirical model). Invalid → configurable (refuse | miss-and-eject).
+- **Recirculation**: on scoring assessment, ball waits a tunable processing delay,
+  then re-enters `IN_PLAY` ejected from one of the 4 HUB base exits (seeded uniform
+  pick) with a small seeded exit velocity into the NEUTRAL ZONE.
+- Physics seed defaults (manual doesn't specify; empirical, tunable): mass 215 g
+  (midpoint of 0.203–0.227), restitution ≈ 0.3, sliding friction ≈ 0.6.
+
+### 3.7 Match FSM & scoring (two parts, different parity targets)
+
+**Part 1 — phase/hub parity port** (target: `MatchStatusCalculator`, mirrored + tested
+against the Java semantics): period boundaries AUTO 20 s → TELEOP 140 s (TRANSITION
+<10, SHIFT1 <35, SHIFT2 <60, SHIFT3 <85, SHIFT4 <110, ENDGAME <140); hub
+active/inactive schedule (shift1/3 vs shift2/4 alternation, both-active in
+AUTO/TRANSITION/ENDGAME); game-data `"R"/"B"` semantics (`"R"` deactivates red in
+shift 1, default deactivates blue); HUD-only `HUB_WARNING` = first 3 s of inactivity.
+
+**Part 2 — sim-native point scoring** (target: manual Tables 6-4/6-5; this logic does
+NOT exist in the robot repo). The `ScoreState` data model is complete even where
+mechanics are stubbed: per-alliance fuel-by-phase counts; tower level entries per
+robot (AUTO L1 15 pts with the max-2-robots cap enforced, TELEOP 10/20/30, one level
+per robot) — enterable via scripted/manual hook only, no climb mechanics; foul
+credits (MINOR 5 / MAJOR 15); card/DISABLED/DQ/RP-ineligible flags (recorded fields,
+manual injection in v1); RP computation (ENERGIZED/SUPERCHARGED/TRAVERSAL) with an
+**event-tier enum** selecting the Table 6-5 threshold row; win/tie RP.
+
+**The seam (synthesized game data)**: there is no FMS, so the sim originates what FMS
+provides on the real field. `scoring.py` accumulates `auto_fuel[RED/BLUE]`; the
+counters latch at AUTO-end **+ 3 s assessment window** (in-flight balls arriving ≤3 s
+after 0:00 count as AUTO); the FSM then synthesizes game data — leader's hub inactive
+in SHIFT 1, seeded-RNG pick on tie — and the Part-1 schedule consumes exactly that
+value, mirroring `doesGameDataDeactivateUsInShift1`.
+
+**Scoring grace windows** (distinct from the HUD warning state): a ball scores iff
+its own hub was active at arrival, OR the hub deactivated ≤3 s before arrival
+(manual: "assessment continues 3 s after the HUB deactivates"). Same 3 s windows
+apply after AUTO 0:00 and match-end 0:00. With flight times of 1.0–2.8 s these
+windows are gameplay-relevant, not corner cases.
+
+**Auto-detected fouls in v1** (geometry is already computed): G403 (full center-line
+cross in AUTO → MAJOR 15) and G407 (launch outside own ALLIANCE ZONE — shot validity
+already checks this; an *attempted* illegal shot in miss-and-eject mode logs the foul).
+G418 pinning / G408 exit-camping: state hooks recorded (contact + proximity), foul
+emission deferred (documented as such in config).
+
+## 4. Control
+
+- Control sources per robot (config): `human:<controller-id>` | `idle` |
+  `scripted:<name>`, plus a separate per-robot `auton` source that runs during AUTO
+  (human input is FMS-blocked; any non-human source is legal). Future:
+  `policy:<checkpoint>`, `sitl` — same interface, for BOTH slots. The endgame is
+  explicitly `auton = "policy:<checkpoint>"`: the trained policy IS the competition
+  auton (that's the point of the sim → training pipeline); `scripted:auton_shoot` is
+  the v1 placeholder holding its seat.
+- SDL game controllers via pygame-ce **joystick subsystem only** (no video init in
+  `control/`): Xbox/Switch/generic HID, hot-plug add/remove events, up to 5
+  simultaneous + keyboard fallback for a 6th. Field-relative swerve mapping (left
+  stick translate, right stick X rotate), triggers/bumpers intake/shoot.
+  Direct-to-physics; no Java, no Autobahn.
+- **Phase gating**: governed by `match.strict_auto_lockout` (default **false**). The
+  real field's only AUTO requirement is that no *human* input drives a robot — and in
+  this sandbox the human driver is the point, so by default a human-teleop robot keeps
+  driving through AUTO (its input simply replaces its auton; robots with
+  `scripted`/`idle` teleop still run their configured auton source, and a pad-bound
+  robot whose pad is unplugged falls back to its auton). With
+  `strict_auto_lockout = true` (FMS parity — the battleroom config): human controller
+  inputs are ignored during AUTO (FMS blocks driver control — manual p64); during AUTO
+  every robot runs its configured auton source (`scripted` or `idle`) and human control
+  enables at TELEOP start. In both modes robots disable at match end.
+- Scripted placeholder for idle opponents: drive-to-AimPoint-zone loops using the
+  AimPoint targets from robot code (`robot_code.md` §5) — placeholder quality only.
+
+## 5. Rendering & app
+
+- All views render the ONE MuJoCo scene. Top-down: orthographic camera, full field +
+  HUD (score, timer, period/shift, hub-active indicator with warning state, per-robot
+  fuel counts) — the primary battleroom driving view at 60 fps.
+- Robot cameras: perspective cameras parented to robot bodies at the real mounts
+  (4× OV2311, extrinsics + intrinsics `robot_code.md` §3; intrinsics K stored
+  directly in config, MuJoCo fovy derived from K + resolution at asset-gen time,
+  ≈ 66.8° vertical, rendered 800×600). **Mount heights/pitch are unknown** (z=0 in
+  the 2D pose config) — v1 fallback: heights estimated from robot GLB, pitch 0
+  (level). Getting real values from Adam/CAD is a **pre-camera-feed milestone gate**
+  (build step 5), not a background open item: camera-feed acceptance requires
+  measured or CAD-derived mounts.
+  Lens distortion not applied in v1 (raw pinhole; future perception concern).
+  Feeds render offscreen at 20–30 fps into side panels.
+- App window: pygame-ce blitting rendered frames. LIVE mode (controllers) and REPLAY
+  mode (scrub a recording; all views **re-rendered from recorded state**, so camera
+  panels work in replay too).
+- Future multi-window alliance-station POVs = more cameras over the same scene in
+  separate windows; renderer API takes (camera, size, rate) so this is additive.
+
+## 6. Recording
+
+- One row per control tick (50 Hz), fixed width for the whole session: the full
+  `State` schema (§3.2) — match/hub/score block, robots[N] block incl. the control
+  inputs actually applied that tick, fuel[POOL] block (pose float32 + state enum +
+  owner; parked balls carry their parking pose — width never varies). Plus event
+  stream (captures, shots, arrivals, recirculations, fouls, period transitions) as a
+  second sparse table.
+- Session header: schema version, full resolved config (incl. pinned solver settings),
+  seed, RNG stream call-order documentation version, MJCF model hash, package versions
+  (mujoco/numpy/pwrdrive), git sha, date. Everything needed to re-simulate, not just
+  re-watch.
+- Format: Parquet (pyarrow), documented in `docs/recording_schema.md`, versioned
+  `RECORDING_SCHEMA_V1`. Replay = state playback (scrub-friendly); re-simulation =
+  header seed/config + recorded controls (determinism contract §3.1).
+
+## 7. Config
+
+Single TOML (+ pydantic validation, defaults in code): seed; solver settings (§3.1);
+field file; robot def (rig json path, mass 57 kg default, swerve/traction params);
+per-robot control source & alliance; fuel params (mass/friction/restitution, pool
+size, staging); intake/shot/recirculation tunables; match timing table; RP event-tier
+enum; session/recording settings; render settings. `pwrdrive run --config battleroom.toml`.
+
+## 8. Build order (de-risk fastest → drivable ASAP)
+
+_Status (2026-07-04): steps 1–6 done; step 7 in progress._
+
+1. **[done]** **Walking skeleton**: config + field collision MJCF + 1 box-robot with
+   traction-capped drive + keyboard control + top-down view. *Drivable end-to-end in days.*
+2. **[done]** Fuel pool + staging + intake capture + shove physics tuning. Acceptance: BUMP
+   climb test; pile-scatter eyeball test; determinism CI test green.
+3. **[done]** Match FSM + two-part scoring + abstracted shooting + HUD. *Playable 1-robot game.*
+4. **[done]** 6 robots, HID hot-plug, scripted placeholder. *Battleroom-ready.*
+5. **[done]** Real meshes: GLB→OBJ pipeline, robot visual + joints, field visuals, bumper
+   colors, camera feeds from real mounts.
+6. **[done]** Recording + replay (schema lands with step 2's State work; files + replay UI here).
+7. **[in progress]** Polish: Linux headless CI proof (§3.0), determinism test in CI (§3.1), docs.
+
+Steps 1–4 use primitive visuals so gameplay tuning never waits on the asset pipeline.
+
+## 9. Resolved during ground-truth extraction
+
+- **Cameras**: 4× OV2311 800×600@100fps; extrinsics (x, y, yaw) + full intrinsics in
+  `robot_code.md` §3. `camera-poses.json` in the dashboard is orbit-viewer presets,
+  NOT mounts — not used for feeds.
+- **Field + AprilTag coordinates**: WPILib `2026-rebuilt-welded.json` (deployed in the
+  robot repo, copied to `assets/field/`) — 32 tag poses, blue-origin frame; tags are
+  rendered visuals in v1 (must appear on camera feeds for future perception work).
+- **AimPoint zones** (`robot_code.md` §5): used for scripted-opponent placeholder and
+  HUD, not for shot legality (that's G407).
+
+## 10. Open items for Adam (proceeding with noted defaults)
+
+- **Robot mass**: using 57 kg default; PathPlanner's 100.089 kg available as override
+  but believed wrong. Confirm real weight (with battery + bumpers).
+- **Camera mount heights + pitch**: config has z=0/no pitch (2D pose stack). Using
+  GLB-estimated heights, pitch 0. Real values would make the feeds faithful.
+- **Field CAD**: using `PWRUP-vibecoded-admin-panel/apps/comp/cad-assets/field-2026.glb`.
+- ~~Trench~~ **Resolved (Adam, 2026-07-04)**: the real robot DOES pass under the
+  trench → collision height capped at 0.56 m (§3.4). Robot GLB kept as-is (Draco
+  decode path proven; a raw Onshape export would orphan the robot-rig.json node
+  names for no gain).

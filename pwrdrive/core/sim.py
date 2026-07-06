@@ -1,0 +1,1239 @@
+"""The Sim API — the contract everything future hangs on (DESIGN §3.2).
+
+    sim = Sim(config)                       # compiles MJCF once; fixed body pool
+    sim.reset(seed: int) -> State           # deterministic staging
+    sim.step(controls: Controls) -> State   # advances EXACTLY one 50 Hz control tick
+    sim.state() -> State                    # current state, no advance
+
+Controls / State are versioned, numpy-backed dataclasses. One control tick = exactly
+5 physics substeps (DESIGN §3.1); controls held constant across the substeps. No
+free-form dt in the API — the tick is fixed by config.
+
+Schema history:
+    CONTROL_SCHEMA_V1 / STATE_SCHEMA_V1 — build step 1 (chassis + reserved flags).
+    CONTROL_SCHEMA_V2 — adds `extake` per-robot flag (build step 2, fuel system).
+    STATE_SCHEMA_V2   — adds the fuel block (pos float32, vel float32, state enum,
+                        owner) and per-robot hopper counts (build step 2). Fixed
+                        width for a given config: parked balls carry their parking
+                        pose, so this is directly the recording row (DESIGN §6).
+    STATE_SCHEMA_V3   — adds the fixed-width MATCH block (build step 3): period, shift,
+                        clock, per-alliance hub status + deactivation stamps, per-alliance
+                        scores incl. fuel/tower/foul breakdown, RP progress, and the
+                        synthesized game-data value once latched. Robot/fuel blocks are
+                        unchanged. Fixed shapes for a given config (2 alliances), so this
+                        is directly the recording row (DESIGN §3.2 / §6).
+    STATE_SCHEMA_V4   — mechanism rebuild: adds the per-robot ``robot_intake_impacts`` (N,)
+                        int32 cumulative count of INTAKE_IMPACT hits (another robot slamming
+                        a deployed intake). Fixed width; robot/fuel/match blocks otherwise
+                        unchanged. ``robot_hopper`` is unchanged in shape/dtype but now means
+                        "balls in the flow-through path" (there is no hopper — the enum value
+                        HOPPERED is retained for wire stability; see fuel.py / intake.py).
+
+RNG stream split (DESIGN §3.1 determinism contract). The Sim seeds ONE root
+``numpy.Generator`` from the seed, then derives independent child streams via
+``root.spawn`` at reset. Spawning does not perturb the root's own draw sequence, so the
+fuel-staging + intake logic (which draws from the root, exactly as in step 2) stays
+bit-identical to the pre-step-3 behavior. Documented spawn order (index -> consumer):
+
+    root                    -> fuel.reset staging jitter + intake capture/extake rolls
+    child[0] = "match"      -> MatchFSM game-data tiebreak coin flip
+    child[1] = "shooting"   -> ShootingSystem recirculation exit pick + exit-velocity jitter
+    child[2] = "chute"      -> scripted human-player chute-release velocity jitter
+
+Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer, no GL.
+"""
+
+from __future__ import annotations
+
+import warnings
+from dataclasses import dataclass, field
+
+import mujoco
+import numpy as np
+
+from pwrdrive.config.models import Alliance as ConfigAlliance
+from pwrdrive.config.models import Config, ConfigError, EventTierName
+from pwrdrive.config.models import ControlSource as ControlSourceKind
+from pwrdrive.core.drivetrain import SwerveDrivetrain
+from pwrdrive.core.fuel import FuelSystem
+from pwrdrive.core.intake import IntakeSystem
+from pwrdrive.core.match import (
+    FULL_MATCH_DURATION,
+    TICK_DT,
+    EventType,
+    HubStatus,
+    MatchEvent,
+    MatchFSM,
+    MatchState,
+)
+from pwrdrive.core.model import build_model, load_field
+from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
+from pwrdrive.core.shooting import ShootingSystem
+
+# M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
+# this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
+# edge-graze / light touch under this stays legal (robots may legitimately spawn hugging an
+# obstacle or lined up close for defense) — the check catches the typo class, not every kiss.
+_SPAWN_PENETRATION_TOL = 0.15
+
+CONTROL_SCHEMA_V1 = "CONTROL_SCHEMA_V1"  # historical (step 1)
+STATE_SCHEMA_V1 = "STATE_SCHEMA_V1"  # historical (step 1)
+CONTROL_SCHEMA_V2 = "CONTROL_SCHEMA_V2"
+STATE_SCHEMA_V2 = "STATE_SCHEMA_V2"  # historical (step 2)
+STATE_SCHEMA_V3 = "STATE_SCHEMA_V3"  # historical (step 3)
+STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # mechanism rebuild: + robot_intake_impacts
+
+# Config event-tier name -> core EventTier.
+_EVENT_TIER_MAP = {
+    EventTierName.REGIONAL_DISTRICT: EventTier.REGIONAL_DISTRICT,
+    EventTierName.DISTRICT_CHAMP: EventTier.DISTRICT_CHAMP,
+    EventTierName.CHAMPIONSHIP: EventTier.CHAMPIONSHIP,
+}
+_CONFIG_ALLIANCE_MAP = {ConfigAlliance.BLUE: Alliance.BLUE, ConfigAlliance.RED: Alliance.RED}
+# Fixed alliance order for the State match block (index 0 = RED, 1 = BLUE).
+_ALLIANCE_ORDER = (Alliance.RED, Alliance.BLUE)
+
+# Enum -> compact integer codes for the fixed-width State match block.
+_MATCH_STATE_CODE = {
+    MatchState.PRE_MATCH: 0,
+    MatchState.AUTO: 1,
+    MatchState.TELEOP: 2,
+    MatchState.POST_MATCH: 3,
+}
+_PERIOD_CODE = {
+    Period.AUTO: 0,
+    Period.TRANSITION: 1,
+    Period.SHIFT1: 2,
+    Period.SHIFT2: 3,
+    Period.SHIFT3: 4,
+    Period.SHIFT4: 5,
+    Period.ENDGAME: 6,
+}
+_PERIOD_SHIFT = {Period.SHIFT1: 1, Period.SHIFT2: 2, Period.SHIFT3: 3, Period.SHIFT4: 4}
+_HUB_STATUS_CODE = {
+    HubStatus.HUB_NONE: 0,
+    HubStatus.HUB_BOTH: 1,
+    HubStatus.HUB_ACTIVE: 2,
+    HubStatus.HUB_WARNING: 3,
+    HubStatus.HUB_INACTIVE: 4,
+}
+
+
+@dataclass(frozen=True)
+class _IntakeEvent:
+    """A synthesized intake event (CAPTURE / EXTAKE) for the recording stream (DESIGN §6).
+
+    Structurally matches ``core.shooting.ShotEvent`` (tick, robot, kind, data) so the
+    recorder flattens it identically. Produced read-only from the fuel-state diff — it
+    carries no physics meaning beyond marking the transition instant."""
+
+    tick: int
+    robot: int
+    kind: str
+    data: tuple = ()
+
+
+@dataclass
+class Controls:
+    """Per-tick control input (DESIGN §3.2, CONTROL_SCHEMA_V2).
+
+    Per-robot chassis command (field-relative m/s, rad/s) + mechanism flags. The tick is
+    fixed by config — no dt here.
+    """
+
+    schema: str = CONTROL_SCHEMA_V2
+    # (N, 3) field-relative chassis command (vx, vy, omega).
+    chassis: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))
+    # (N,) intake deployed+running (captures fuel in the mouth — DESIGN §3.6).
+    intake_active: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=bool))
+    # (N,) reversed intake: ejects hoppered fuel out the mouth. Takes precedence over
+    # intake_active when both are set.
+    extake: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=bool))
+    # (N,) abstracted shot request — wired in build step 3, carried for schema
+    # stability.
+    shoot: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=bool))
+
+    @classmethod
+    def zeros(cls, num_robots: int) -> Controls:
+        return cls(
+            chassis=np.zeros((num_robots, 3)),
+            intake_active=np.zeros(num_robots, dtype=bool),
+            extake=np.zeros(num_robots, dtype=bool),
+            shoot=np.zeros(num_robots, dtype=bool),
+        )
+
+
+@dataclass
+class MatchStateBlock:
+    """Fixed-width MATCH block of the State (DESIGN §3.2, STATE_SCHEMA_V3).
+
+    Per-alliance fields are length-2 arrays in a FIXED order: index 0 = RED, 1 = BLUE
+    (see ``_ALLIANCE_ORDER``). Everything here is derivable from the MatchFSM + ScoreState;
+    it is snapshotted into fixed-shape numpy so the recording row width never varies.
+    """
+
+    running: bool  # match started (not PRE_MATCH) and not yet POST_MATCH.
+    match_state: int  # MatchState code: 0 PRE / 1 AUTO / 2 TELEOP / 3 POST.
+    period: int  # Period code (0..6) or -1 pre/post-match.
+    shift: int  # 0 none, 1..4 during SHIFT1..4, else 0 (AUTO/TRANS/ENDGAME).
+    clock: float  # seconds REMAINING in the match (160 - elapsed enabled time).
+    elapsed: float  # elapsed enabled seconds since AUTO start.
+    game_data_latched: bool
+    game_data: int  # -1 none, 0 RED inactive in SHIFT1, 1 BLUE inactive in SHIFT1.
+    # Per-alliance [RED, BLUE]:
+    hub_status: np.ndarray  # (2,) int8 HubStatus code (0 NONE/1 BOTH/2 ACTIVE/3 WARN/4 INACTIVE)
+    hub_active: np.ndarray  # (2,) bool current active flag (ignoring grace).
+    hub_deactivated_at: np.ndarray  # (2,) float32 deactivation time (-1 if never).
+    match_points: np.ndarray  # (2,) int32 total match points.
+    auto_fuel: np.ndarray  # (2,) int32
+    teleop_fuel: np.ndarray  # (2,) int32
+    tower_points: np.ndarray  # (2,) int32
+    foul_points: np.ndarray  # (2,) int32
+    rp_total: np.ndarray  # (2,) int32 ranking points
+    rp_flags: np.ndarray  # (2, 5) bool: energized, supercharged, traversal, win, tie
+
+    def copy(self) -> MatchStateBlock:
+        return MatchStateBlock(
+            running=self.running,
+            match_state=self.match_state,
+            period=self.period,
+            shift=self.shift,
+            clock=self.clock,
+            elapsed=self.elapsed,
+            game_data_latched=self.game_data_latched,
+            game_data=self.game_data,
+            hub_status=self.hub_status.copy(),
+            hub_active=self.hub_active.copy(),
+            hub_deactivated_at=self.hub_deactivated_at.copy(),
+            match_points=self.match_points.copy(),
+            auto_fuel=self.auto_fuel.copy(),
+            teleop_fuel=self.teleop_fuel.copy(),
+            tower_points=self.tower_points.copy(),
+            foul_points=self.foul_points.copy(),
+            rp_total=self.rp_total.copy(),
+            rp_flags=self.rp_flags.copy(),
+        )
+
+
+@dataclass
+class State:
+    """Snapshot of the sim (DESIGN §3.2, STATE_SCHEMA_V3). Numpy-backed, fixed shapes for
+    a given config. This is also the recording row (§6) and the future
+    observation-extraction surface.
+
+    Fuel block: index == stable ball id for the whole session. Parked balls
+    (HOPPERED / IN_FLIGHT / CHUTE_QUEUED) report their parking pose and zero velocity,
+    keeping the row width fixed.
+    """
+
+    schema: str
+    tick: int  # control ticks since reset
+    sim_time: float  # seconds
+    # match block (STATE_SCHEMA_V3):
+    match: MatchStateBlock
+    # robots[N]:
+    robot_pose: np.ndarray  # (N, 3) x, y, yaw (2D pose in the field frame)
+    robot_z: np.ndarray  # (N,) body z
+    robot_quat: np.ndarray  # (N, 4) full orientation (w, x, y, z)
+    robot_vel: np.ndarray  # (N, 6) world linear (3) + angular (3) velocity
+    robot_last_controls: np.ndarray  # (N, 3) last field-relative chassis command applied
+    robot_hopper: np.ndarray  # (N,) int16 flow-through-path ball count (no hopper; see V4 note)
+    robot_intake_impacts: np.ndarray  # (N,) int32 cumulative INTAKE_IMPACT count (V4)
+    robot_intake_down: np.ndarray  # (N,) bool intake deployed (wrist down) this tick (V4)
+    # fuel[pool]:
+    fuel_pos: np.ndarray  # (P, 3) float32 world position (parking pose when parked)
+    fuel_vel: np.ndarray  # (P, 3) float32 linear velocity (zeros when parked)
+    fuel_state: np.ndarray  # (P,) uint8 FuelState enum value
+    fuel_owner: np.ndarray  # (P,) int16 owning robot id, -1 when unowned
+
+    def copy(self) -> State:
+        return State(
+            schema=self.schema,
+            tick=self.tick,
+            sim_time=self.sim_time,
+            match=self.match.copy(),
+            robot_pose=self.robot_pose.copy(),
+            robot_z=self.robot_z.copy(),
+            robot_quat=self.robot_quat.copy(),
+            robot_vel=self.robot_vel.copy(),
+            robot_last_controls=self.robot_last_controls.copy(),
+            robot_hopper=self.robot_hopper.copy(),
+            robot_intake_impacts=self.robot_intake_impacts.copy(),
+            robot_intake_down=self.robot_intake_down.copy(),
+            fuel_pos=self.fuel_pos.copy(),
+            fuel_vel=self.fuel_vel.copy(),
+            fuel_state=self.fuel_state.copy(),
+            fuel_owner=self.fuel_owner.copy(),
+        )
+
+
+def _quat_to_yaw(quat: np.ndarray) -> float:
+    """Yaw (rotation about z) from a (w, x, y, z) quaternion."""
+    w, x, y, z = quat
+    siny_cosp = 2.0 * (w * z + x * y)
+    cosy_cosp = 1.0 - 2.0 * (y * y + z * z)
+    return float(np.arctan2(siny_cosp, cosy_cosp))
+
+
+class Sim:
+    """Headless simulation core (DESIGN §3.2). Compiles the MJCF once; the body pool is
+    fixed for the instance's lifetime. Config is immutable per instance."""
+
+    def __init__(self, config: Config, visual=None):
+        self._config = config
+        self._model = build_model(config, visual=visual)
+        self._data = mujoco.MjData(self._model)
+        self._n = config.num_robots
+        self._substeps = config.solver.substeps
+        self._dt = config.solver.timestep
+        self._has_visual = visual is not None
+
+        self._drivetrain = SwerveDrivetrain(self._model, config, self._n)
+        self._field = load_field(config.field_file)
+        self._fuel = FuelSystem(self._model, config, self._field)
+        self._intake = IntakeSystem(config, self._fuel, self._field)
+        self._shooting = ShootingSystem(config, self._fuel, self._field)
+
+        # Per-robot scoring alliance + config-alliance name (for chute policy / HUD).
+        self._robot_alliance: list[Alliance] = [
+            _CONFIG_ALLIANCE_MAP[e.alliance] for e in config.robots
+        ]
+        self._robot_alliance_name: list[str] = [str(e.alliance.value) for e in config.robots]
+        self._event_tier = _EVENT_TIER_MAP[config.match.event_tier]
+        # Phase-gating masks (DESIGN §4, FMS parity).
+        #  * _is_human: teleop source is human -> its input is ignored after match end.
+        #  * _auton_is_idle: this robot opts OUT of running an auton (config auton = "idle")
+        #    -> it stands still through AUTO, so its commands are zeroed during AUTO. A robot
+        #    with a real auton ("scripted:<name>") runs it during AUTO; the app supplies the
+        #    auton-generated commands for that robot and the sim passes them through (the
+        #    CONTROLS RECORDED are the auton controls actually applied — recording-faithful).
+        #    Human input during AUTO is ignored because the app feeds the auton source for
+        #    every non-idle-auton robot in AUTO, never the human source.
+        self._is_human = np.array(
+            [e.control == ControlSourceKind.HUMAN for e in config.robots], dtype=bool
+        )
+        self._auton_is_idle = np.array(
+            [e.auton_is_idle for e in config.robots], dtype=bool
+        )
+
+        # Cached per-robot free-joint qpos/qvel addresses.
+        self._qpos_adr: list[int] = []
+        self._qvel_adr: list[int] = []
+        self._body_ids: list[int] = []
+        for i in range(self._n):
+            jid = mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_JOINT, f"robot{i}_free")
+            self._qpos_adr.append(int(self._model.jnt_qposadr[jid]))
+            self._qvel_adr.append(int(self._model.jnt_dofadr[jid]))
+            self._body_ids.append(
+                mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_BODY, f"robot{i}")
+            )
+
+        # Give the shooter the model + robot body ids for LOS raycasts.
+        self._shooting.bind_model(self._model, self._body_ids)
+        # Bind the intake's path-cleanup callback so a fired/dribbled front ball is dropped
+        # from the flow-through bookkeeping (mechanism rebuild), plus the dribble callback that
+        # arms the per-ball recapture cooldown (washing-machine fix).
+        self._shooting.bind_intake(self._intake.on_fired, self._intake.on_dribbled)
+
+        # Per-robot COLLISION-BOX geom ids (robot<i>_box) for intake-impact detection.
+        self._robot_box_geom = np.array(
+            [
+                mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_box")
+                for i in range(self._n)
+            ],
+            dtype=np.int32,
+        )
+        # Per-robot cumulative intake-impact counter (schema V4). A defensive contact from
+        # another robot on a deployed intake bumps the victim's counter (deliverable 7).
+        self._intake_impacts = np.zeros(self._n, dtype=np.int32)
+        # Cached geom-id lookups for the impact detector's hot-path pre-filter.
+        self._box_to_robot: dict[int, int] = {
+            int(g): i for i, g in enumerate(self._robot_box_geom) if g >= 0
+        }
+        self._robot_box_set = self._robot_box_geom[self._robot_box_geom >= 0]
+        # Per-tick disabled-robot mask (set by _gate_controls); a disabled robot's
+        # flow-through mechanism halts (no transit advance, no auto-fire).
+        self._gate_mask = np.zeros(self._n, dtype=bool)
+
+        # Visual rig joints (build step 5, DESIGN §3.4): position-driven each tick from
+        # core mechanism state (turret yaw-tracks own hub while hopper>0; wrist mirrors
+        # intake). qpos addresses cached per robot; -1 when the model has no visual meshes
+        # (primitive path). This is a KINEMATIC display update — no dynamics — written in
+        # core (display-free): the joint TARGET is derived from core state, the qpos write
+        # is a plain array assignment; nothing here touches a renderer.
+        self._turret_qadr: list[int] = []
+        self._wrist_qadr: list[int] = []
+        for i in range(self._n):
+            self._turret_qadr.append(self._joint_qadr(f"robot{i}_turret_joint"))
+            self._wrist_qadr.append(self._joint_qadr(f"robot{i}_index_wrist_joint"))
+        # Own-hub center per robot (world x, y) for turret yaw tracking.
+        self._own_hub_xy: list[tuple[float, float]] = []
+        for name in self._robot_alliance_name:
+            hub = self._field.hub(name)
+            self._own_hub_xy.append((float(hub["center"][0]), float(hub["center"][1])))
+
+        # Home qpos (staging) captured from the compiled model.
+        self._home_qpos = self._model.qpos0.copy()
+
+        # Pre-settle duration in physics steps (deterministic part of reset()).
+        self._settle_steps = int(round(config.fuel.settle_time / self._dt))
+
+        self._tick = 0
+        self._last_events: list = []  # this tick's recording events (DESIGN §6).
+        self._rng: np.random.Generator = np.random.default_rng(config.seed)
+        self._last_controls = np.zeros((self._n, 3))
+        # Last applied intake-deploy flag per robot (drives the visual wrist joint).
+        self._last_intake_active = np.zeros(self._n, dtype=bool)
+
+        # Match lifecycle (DESIGN §3.7, §4). `_match_running` gates whether FSM ticks
+        # advance. In practice_mode the match is idle until start_match(); otherwise it
+        # starts at reset. `_match_start_tick` records the Sim tick at which AUTO began so
+        # the FSM's tick (enabled time) is offset from the Sim's free-running tick.
+        self._fsm: MatchFSM | None = None
+        self._match_running = False
+        self._match_start_tick = 0
+        # RNG child streams (spawned at reset — see the module RNG-split doc).
+        self._rng_match: np.random.Generator | None = None
+        self._rng_shooting: np.random.Generator | None = None
+        self._rng_chute: np.random.Generator | None = None
+        # Chute-release cooldown per outpost (0 = blue end, 1 = red end).
+        self._chute_cd = np.zeros(2, dtype=np.int32)
+
+        # G403 auto-foul (DESIGN §3.7, manual G403): during AUTO, a robot whose bumper box is
+        # FULLY past the center line onto the opponent's side gives a MAJOR foul (15) to the
+        # opponent, once per robot per AUTO. Center line = field mid-x. Per-robot bumper
+        # half-extents (rotated-box world AABB uses these). `_g403_fouled[i]` latches once a
+        # robot has been penalized this AUTO so escalation-per-contact stays out of scope
+        # (documented). Re-armed at each reset.
+        self._center_x = float(self._field.center[0])
+        rp = config.robot_params
+        self._bumper_hx = rp.bumper_length / 2.0
+        self._bumper_hy = rp.bumper_width / 2.0
+        self._g403_fouled = np.zeros(self._n, dtype=bool)
+
+        # Solid-obstacle AABBs for spawn validation (M5): [(name, x_min, y_min, x_max,
+        # y_max), ...]. Full-height blockers a carpet robot cannot be inside — walls, hubs,
+        # towers, outposts, depot trays, and trench LEG columns. Drive-over BUMPs and the
+        # drive-under trench CEILING are intentionally excluded (a robot legitimately sits
+        # on/under them). Cheap AABB test — catches the config typo class, not a perfect
+        # collision query.
+        self._spawn_obstacles = self._build_spawn_obstacles()
+
+        # Enforce single-threaded MuJoCo (DESIGN §3.1) — no per-step thread pool.
+        # (mj_step is single-threaded by default; we never create a threadpool.)
+
+    # --- API (DESIGN §3.2) -----------------------------------------------------------
+
+    @property
+    def config(self) -> Config:
+        return self._config
+
+    @property
+    def model(self) -> mujoco.MjModel:
+        return self._model
+
+    @property
+    def fuel(self) -> FuelSystem:
+        """The fuel pool state machine (read/transition access for match logic)."""
+        return self._fuel
+
+    @property
+    def shooting(self) -> ShootingSystem:
+        """The abstracted-shooting system (read access for HUD / tests)."""
+        return self._shooting
+
+    @property
+    def intake(self) -> IntakeSystem:
+        """The intake + flow-through mechanism (read access for the HUD's intake/intestine
+        indicator: ``intake.path_occupancy(i)`` gives the live front-to-back jam state)."""
+        return self._intake
+
+    @property
+    def robot_alliance_names(self) -> list[str]:
+        """Per-robot config-alliance name ("blue"/"red"), for HUD grouping."""
+        return list(self._robot_alliance_name)
+
+    def reset(self, seed: int) -> State:
+        """Deterministic staging. Resets data to home qpos, reseeds the single model
+        RNG (DESIGN §3.1), stages the fuel pool (manual layout + seeded jitter), then
+        pre-settles the scene with a fixed number of physics steps so t=0 starts from
+        rest (no staging pop). The settle run is plain mj_step — fully deterministic —
+        and the clock is rewound to 0 afterwards."""
+        mujoco.mj_resetData(self._model, self._data)
+        self._data.qpos[:] = self._home_qpos
+        self._data.qvel[:] = 0.0
+        self._data.xfrc_applied[:] = 0.0
+
+        # M5: validate configured start poses against field collision geometry + each other
+        # BEFORE the physics settle, so a typo'd start_pose fails fast with a clear message
+        # instead of exploding in the settle solver.
+        self._validate_start_poses()
+
+        self._tick = 0
+        self._rng = np.random.default_rng(seed)
+        # Spawn independent child streams BEFORE any root draw (see the module RNG-split
+        # doc). Spawning does not perturb the root's own draw sequence, so fuel/intake
+        # stay bit-identical to step 2. Order is fixed: match, shooting, chute.
+        self._rng_match, self._rng_shooting, self._rng_chute = self._rng.spawn(3)
+        self._last_controls[:] = 0.0
+        self._last_intake_active[:] = False
+        self._drivetrain.reset()
+        self._intake.reset()
+        self._shooting.reset()
+        self._chute_cd[:] = 0
+        self._g403_fouled[:] = False
+
+        # Match FSM (fresh per reset; consumes the "match" child stream for its tiebreak).
+        self._fsm = MatchFSM(self._rng_match, event_tier=self._event_tier)
+        self._match_running = not self._config.match.practice_mode
+        self._match_start_tick = 0
+
+        # Robot start positions (from home qpos) let staging avoid compiling balls
+        # into a robot that starts inside the neutral-zone staging box.
+        robot_xy = np.array([self._data.qpos[qa : qa + 2] for qa in self._qpos_adr]).reshape(
+            self._n, 2
+        )
+        self._fuel.reset(self._data, self._rng, robot_xy)
+
+        # Register the preloaded path balls with the intake. They start STAGED (held at rest,
+        # no transit) so they do NOT self-fire during PRE_MATCH (B1 fix). They begin transit
+        # at match start (start_match -> release_staged), or immediately here when the match is
+        # already running (practice_mode=False: the match starts at reset, so the AUTO volley
+        # begins at tick 0).
+        for robot in range(self._n):
+            self._intake.seed_preload(robot, list(self._fuel.hoppers[robot]), 0)
+        if self._match_running:
+            self._intake.release_staged(0)
+
+        # Reset the per-robot cumulative intake-impact counter (schema V4).
+        self._intake_impacts[:] = 0
+
+        for _ in range(self._settle_steps):
+            mujoco.mj_step(self._model, self._data)
+        self._data.time = 0.0
+
+        mujoco.mj_forward(self._model, self._data)
+        return self.state()
+
+    def start_match(self) -> None:
+        """Begin the match from the current Sim tick (DESIGN §4). No-op if already running
+        or finished. In practice_mode this is triggered by the M key / --auto-start; with
+        practice_mode off the match is already running from reset.
+
+        Releases any STAGED preloads into transit (B1 fix): preloads are held at rest in
+        PRE_MATCH so they don't self-fire before the match; at match start they begin transit
+        and the AUTO volley fires under the AUTO banner ~one transit_time in."""
+        if self._match_running or (self._fsm is not None and self._fsm.tick >= 0):
+            return
+        self._match_running = True
+        self._match_start_tick = self._tick
+        # Kick off the staged preloads' transit from this tick (the AUTO volley begins now).
+        self._intake.release_staged(self._tick)
+
+    @property
+    def match_running(self) -> bool:
+        return self._match_running
+
+    @property
+    def fsm(self) -> MatchFSM | None:
+        """The match FSM (read access for HUD / tests)."""
+        return self._fsm
+
+    def step(self, controls: Controls) -> State:
+        """Advance EXACTLY one 50 Hz control tick = `substeps` physics substeps
+        (DESIGN §3.1).
+
+        Per-tick order (DESIGN §3.7, §4):
+          1. Advance the match FSM to this tick (BEFORE controls are applied) so the
+             phase/hub schedule and game-data latch reflect the instant the shot legality
+             and gating are evaluated at.
+          2. Phase-gate the controls: during AUTO every robot runs its auton (idle-auton
+             robots are zeroed; real autons pass through the app-supplied commands); at
+             match end human-source robots are zeroed (FMS parity, manual p64).
+          3. Abstracted shooting (reads the pre-motion pose the shot is taken from):
+             validity + flight scheduling + arrival scoring + recirculation.
+          4. Drivetrain substeps + physics.
+          5. Intake capture/extake state machine (once per tick).
+          6. Scripted human-player chute-release policy.
+        """
+        if controls.chassis.shape != (self._n, 3):
+            raise ValueError(f"controls.chassis shape {controls.chassis.shape} != ({self._n}, 3)")
+
+        # Per-tick event collection (DESIGN §6 recording stream). Additive: the FSM /
+        # shooting already PRODUCE these events; we just retain this tick's batch so a
+        # recorder can read them via `last_events`. No effect on physics or RNG order.
+        self._last_events = []
+        # Fuel-state snapshot BEFORE this tick's intake, to synthesize capture/extake
+        # events (the intake system does not emit its own — diffing is display-free).
+        fuel_state_before = self._fuel.state.copy()
+        fuel_owner_before = self._fuel.owner.copy()
+
+        # 1) Advance the match FSM to the current enabled-time tick.
+        self._last_events.extend(self._advance_fsm())
+        # FUEL_SCORED/FUEL_MISSED are emitted by register_fuel_arrival() DURING the
+        # shooting phase below -- after update() already flushed this tick's batch --
+        # so they land in the FSM's cumulative log but not in any batch. Remember the
+        # log length now and pick up the stragglers after shooting so the recording
+        # events table matches docs/recording_schema.md.
+        fsm_events_before = len(self._fsm.events) if self._fsm is not None else 0
+
+        # 2) Phase-gate the human-source controls.
+        gated = self._gate_controls(controls)
+
+        # 3) Mechanism (pre-motion pose), mechanism rebuild. The intake capture + flow-through
+        # path advance runs FIRST and produces FireRequests (front balls that finished transit
+        # with a clear path). The abstracted shooter then fires those requests. Both read the
+        # pre-motion pose (the pose the shot legality is evaluated at — matching the old
+        # shooting order). Scheduling runs on the free-running Sim tick (monotonic, for
+        # recording alignment + determinism); scoring is assessed on ENABLED time via
+        # match_start_tick, gated on the match running (B2): a pre-match auto-fire flies +
+        # recirculates for the visuals but scores nothing.
+        pose4_pre = self._robot_pose4()
+        intake_flags = np.asarray(gated.intake_active, dtype=bool)
+        # PRE_MATCH practice un-stage (B1): preloads are STAGED (held) before the match so
+        # they don't self-fire. But if the driver actively runs the intake in PRE_MATCH, that
+        # un-stages the preloads into normal transit — practice is practice (a driver testing
+        # the mechanism pre-match should see it feed + fire). Once the match starts,
+        # start_match already released them, so this only bites in PRE_MATCH.
+        if not self._match_running and bool(intake_flags.any()) and self._intake.has_staged():
+            self._intake.unstage_all(self._tick)
+        # Mechanism-enabled mask. A robot's flow-through path neither advances nor auto-fires
+        # when it is DISABLED: (a) fully control-gated this period (post-match human), OR
+        # (b) an idle-auton robot during AUTO (it opts OUT of AUTO activity entirely — no
+        # drive AND no auto-fire, so its preloads stay put; this is the "sit out AUTO"
+        # semantics). Outside AUTO, an idle-auton robot's mechanism runs normally (TELEOP).
+        enabled = ~self._gate_mask
+        if (
+            self._fsm is not None
+            and self._match_running
+            and self._fsm.state is MatchState.AUTO
+        ):
+            enabled = enabled & ~self._auton_is_idle
+        fire_requests = self._intake.tick(
+            self._data,
+            self._tick,
+            pose4_pre,
+            intake_flags,
+            np.asarray(gated.extake, dtype=bool),
+            enabled,
+            self._rng,
+        )
+        self._last_intake_active = intake_flags.copy()
+
+        if self._fsm is not None:
+            self._last_events.extend(
+                self._shooting.tick(
+                    self._data,
+                    self._tick,
+                    pose4_pre,
+                    fire_requests,
+                    np.asarray(gated.shoot, dtype=bool),
+                    self._fsm,
+                    self._rng_shooting,
+                    match_running=self._match_running,
+                    match_start_tick=self._match_start_tick,
+                )
+            )
+            # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
+            # from register_fuel_arrival) -> same-tick recording batch.
+            self._last_events.extend(self._fsm.events[fsm_events_before:])
+
+        # 3b) Intake-impact detection (mechanism rebuild deliverable 7): while a robot's
+        # intake is deployed, another robot impinging on the intake region emits an
+        # INTAKE_IMPACT event + bumps the victim's cumulative counter. Read from the CURRENT
+        # (pre-physics) contact set; no dynamics touched.
+        self._detect_intake_impacts(intake_flags)
+
+        # 4) Latency queue advances once per control tick; physics substeps.
+        effective = self._drivetrain.begin_tick(gated.chassis)
+        self._last_controls = effective.copy()
+
+        for _ in range(self._substeps):
+            self._drivetrain.apply_substep(self._data, effective, self._dt)
+            mujoco.mj_step(self._model, self._data)
+
+        # Clear applied forces so a subsequent forward() doesn't double-count.
+        self._data.xfrc_applied[:] = 0.0
+
+        # 5b) Synthesize capture/extake/dribble events from the fuel-state diff (DESIGN §6).
+        # Purely a read-side derivation of transitions the mechanism already performed.
+        self._collect_intake_events(fuel_state_before, fuel_owner_before)
+
+        # 6) Scripted human-player chute policy.
+        self._chute_policy()
+
+        # 6b) G403 auto-foul rules check (DESIGN §3.7, manual G403). Runs on the post-physics
+        # pose so it reflects where the robot actually ended this tick.
+        self._check_g403()
+
+        # 7) Kinematic visual-joint articulation (build step 5, DESIGN §3.4). No-op when
+        # the model has no visual meshes; otherwise position-sets the turret + wrist
+        # display joints from core mechanism state (display-free — writes qpos only).
+        self._update_visual_joints()
+
+        self._tick += 1
+        return self.state()
+
+    def _advance_fsm(self) -> list:
+        """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
+        runs on enabled time offset from the Sim's free-running tick by the match start; it
+        clamps at match end so late arrivals still assess through the FSM. Returns the list
+        of MatchEvents emitted this tick (empty when not ticking) for the recording stream."""
+        if self._fsm is None or not self._match_running:
+            return []
+        match_tick = self._tick - self._match_start_tick
+        # Advance the FSM one tick per Sim tick while the match is live; once past match
+        # end, stop ticking (arrivals within the post-match grace window still register via
+        # register_fuel_arrival, which is time-based, not tick-driven).
+        end_tick = round(FULL_MATCH_DURATION / TICK_DT)
+        if match_tick > end_tick:
+            self._match_running = False
+            return []
+        return self._fsm.update(match_tick)
+
+    def _collect_intake_events(self, state_before: np.ndarray, owner_before: np.ndarray) -> None:
+        """Synthesize CAPTURE / EXTAKE events from the fuel-state diff over this tick.
+
+        The intake state machine (intake.py) transitions balls IN_PLAY<->HOPPERED but does
+        not emit events; the recorder needs them (DESIGN §6). We derive them read-only from
+        the before/after ``FuelState`` arrays — no physics, no RNG. A ball that became
+        HOPPERED is a CAPTURE (owner = the new owner); a ball that left HOPPERED for IN_PLAY
+        this tick (and was not a recirculation/shot, which the shooting events already cover)
+        is an EXTAKE. Shot-driven HOPPERED->IN_FLIGHT is covered by the shooting stream."""
+        from pwrdrive.core.fuel import FuelState
+        from pwrdrive.core.shooting import ShotResult
+
+        after = self._fuel.state
+        owner_after = self._fuel.owner
+        # Balls the shooter DRIBBLE-ejected this tick (invalid auto-fire) also transitioned
+        # HOPPERED->IN_PLAY; the shooting stream already recorded them as DRIBBLE, so exclude
+        # them from the EXTAKE synthesis (an EXTAKE is the driver's Unclog, a distinct event).
+        dribbled: set[int] = set()
+        for ev in self._last_events:
+            if getattr(ev, "kind", None) == ShotResult.DRIBBLE.value and ev.data:
+                dribbled.add(int(ev.data[0]))
+        captured = (state_before == FuelState.IN_PLAY) & (after == FuelState.HOPPERED)
+        extaked = (state_before == FuelState.HOPPERED) & (after == FuelState.IN_PLAY)
+        if captured.any():
+            for b in np.nonzero(captured)[0]:
+                self._last_events.append(
+                    _IntakeEvent(int(self._tick), int(owner_after[b]), "CAPTURE", (int(b),))
+                )
+        if extaked.any():
+            for b in np.nonzero(extaked)[0]:
+                if int(b) in dribbled:
+                    continue
+                self._last_events.append(
+                    _IntakeEvent(int(self._tick), int(owner_before[b]), "EXTAKE", (int(b),))
+                )
+
+    @property
+    def last_events(self) -> list:
+        """The event batch produced during the most recent ``step`` (DESIGN §6 recording
+        stream): MatchEvents + ShotEvents + synthesized CAPTURE/EXTAKE events. Read-only;
+        the recorder consumes this after each step. Empty before the first step."""
+        return getattr(self, "_last_events", [])
+
+    def _gate_controls(self, controls: Controls) -> Controls:
+        """Phase gating (DESIGN §4). New AUTO semantics: every robot runs an AUTONOMOUS
+        routine during AUTO (so a human robot no longer freezes for the first 20 s), then
+        the driver takes over at TELEOP. The gate therefore acts per-period on a per-robot
+        mask, not by zeroing all human input in AUTO:
+
+          * AUTO: a robot whose ``auton = "idle"`` truly stands still, so its commands are
+            zeroed. A robot with a real auton passes through the (app-supplied) auton
+            commands unchanged — the CONTROLS RECORDED are the auton controls that were
+            applied, keeping recordings re-simulation-faithful. With
+            ``match.strict_auto_lockout`` (FMS parity) human input is ignored in AUTO
+            because the app feeds the auton source (never the human source) for every
+            robot during AUTO; the idle-auton zero here is the belt-and-braces guarantee
+            that an idle-auton human robot cannot drive in AUTO. With the lockout OFF
+            (the sandbox default) a HUMAN-teleop robot is exempt from the idle-auton
+            zeroing: the human drives through AUTO and their commands pass through.
+          * POST_MATCH: robots disable at match end -> human-source robots are zeroed.
+          * PRE_MATCH (practice): everything passes through (free driving).
+        """
+        # Default: every robot's mechanism is enabled (path advances + auto-fires). A robot
+        # whose controls are fully zeroed this period is DISABLED — its flow-through mechanism
+        # also halts (a disabled robot does not auto-fire its preloads). ``_gate_mask`` records
+        # the disabled set for the mechanism gate in step().
+        self._gate_mask = np.zeros(self._n, dtype=bool)
+        if self._fsm is None:
+            return controls
+        state = self._fsm.state
+        post_match = state is MatchState.POST_MATCH and (
+            self._match_running or self._fsm.tick >= 0
+        )
+        in_auto = self._match_running and state is MatchState.AUTO
+
+        # Build the per-robot zero mask for this period.
+        if in_auto:
+            # Idle-auton robots stand still in AUTO — EXCEPT a human-teleop robot when
+            # the sandbox lockout is off (match.strict_auto_lockout = false): the human
+            # drives through AUTO, so their input must pass through (DESIGN §4).
+            if self._config.match.strict_auto_lockout:
+                mask = self._auton_is_idle
+            else:
+                mask = self._auton_is_idle & ~self._is_human
+        elif post_match:
+            mask = self._is_human  # driver control disabled at match end.
+        else:
+            return controls  # TELEOP / PRE_MATCH: pass through.
+
+        self._gate_mask = mask.copy()
+        if not bool(mask.any()):
+            return controls
+        gated = Controls(
+            schema=controls.schema,
+            chassis=controls.chassis.copy(),
+            intake_active=np.asarray(controls.intake_active, dtype=bool).copy(),
+            extake=np.asarray(controls.extake, dtype=bool).copy(),
+            shoot=np.asarray(controls.shoot, dtype=bool).copy(),
+        )
+        gated.chassis[mask] = 0.0
+        gated.intake_active[mask] = False
+        gated.extake[mask] = False
+        gated.shoot[mask] = False
+        return gated
+
+    def _chute_policy(self) -> None:
+        """Scripted human-player chute release (DESIGN §3.6, task deliverable 4). While a
+        chute is non-empty and an alliance robot is within `trigger_radius` of that outpost,
+        feed one ball per `release_interval` (seeded release velocity via fuel.release_chute
+        drawing from the chute child stream). Deterministic: outposts in fixed order."""
+        cc = self._config.chute
+        if not cc.enabled or self._rng_chute is None:
+            return
+        np.maximum(self._chute_cd - 1, 0, out=self._chute_cd)
+        interval_ticks = max(1, int(round(cc.release_interval / TICK_DT)))
+        outposts = self._field.raw.get("outposts", [])
+        pose4 = self._robot_pose4()
+        for outpost in (0, 1):
+            if not self._fuel.chutes[outpost] or self._chute_cd[outpost] > 0:
+                continue
+            if outpost >= len(outposts):
+                continue
+            o = outposts[outpost]
+            oa = str(o.get("alliance", ""))
+            ox, oy = o["center"]
+            # Trigger if any robot of this outpost's alliance is within the radius.
+            triggered = False
+            for i in range(self._n):
+                if self._robot_alliance_name[i] != oa:
+                    continue
+                if float(np.hypot(pose4[i, 0] - ox, pose4[i, 1] - oy)) <= cc.trigger_radius:
+                    triggered = True
+                    break
+            if triggered:
+                self._fuel.release_chute(self._data, outpost, self._rng_chute)
+                self._chute_cd[outpost] = interval_ticks
+
+    def _check_g403(self) -> None:
+        """G403 auto-foul (DESIGN §3.7, manual G403). During AUTO, a robot whose bumper box
+        is FULLY across the center line onto the OPPONENT's side is a MAJOR foul: 15 points
+        credited to the opponent (of the crossing robot), once per robot per AUTO.
+
+        "Fully past" uses the robot's rotated-bumper world AABB: a BLUE robot (own side is
+        low x) is fully past when its AABB x-min > center_x; a RED robot (own side is high x)
+        is fully past when its AABB x-max < center_x. A partial overlap of the center line
+        (bumper straddling it) is not a violation. The per-robot latch keeps it to one foul
+        per AUTO; per-contact escalation is intentionally out of scope (documented). Only
+        assessed while the match is running and the FSM is in AUTO."""
+        if self._fsm is None or not self._match_running or self._fsm.state is not MatchState.AUTO:
+            return
+        pose4 = self._robot_pose4()
+        cx = self._center_x
+        for i in range(self._n):
+            if self._g403_fouled[i]:
+                continue
+            rx, _, _, yaw = pose4[i]
+            c, s = abs(np.cos(yaw)), abs(np.sin(yaw))
+            # Half-extent of the rotated bumper box along world x.
+            ax = self._bumper_hx * c + self._bumper_hy * s
+            fully_past = (
+                (rx - ax) > cx
+                if self._robot_alliance[i] is Alliance.BLUE
+                else (rx + ax) < cx
+            )
+            if not fully_past:
+                continue
+            # MAJOR foul credited to the OPPONENT of the crossing robot.
+            opponent = self._robot_alliance[i].opponent
+            self._fsm.score.register_foul(opponent, FoulLevel.MAJOR)
+            self._g403_fouled[i] = True
+            self._last_events.append(
+                MatchEvent(
+                    self._tick,
+                    self._fsm.t,
+                    EventType.G403_FOUL,
+                    data=(i, self._robot_alliance[i].value, opponent.value),
+                )
+            )
+
+    def _detect_intake_impacts(self, intake_flags: np.ndarray) -> None:
+        """Intake-impact detection (mechanism rebuild deliverable 7). Emit INTAKE_IMPACT for
+        each robot-on-robot contact that lands on a DEPLOYED intake with normal force above
+        ``mechanism.impact_min_force``. The victim is the robot whose intake is deployed and
+        in whose front intake-region band the contact point sits; the aggressor is the other
+        robot. Read-only over ``data.contact`` — no dynamics, no RNG. This is the honest
+        training signal (no damage modeling) so a future RL policy can learn to penalize
+        leaving the intake down as a defensive target.
+
+        Contact-force sign: ``mj_contactForce`` returns the force in the contact frame; index
+        0 is the normal component. We use its magnitude as the impulse surrogate (a per-tick
+        force reading; the recorded value is the integer newton magnitude for a compact
+        payload)."""
+        if self._n < 2 or not bool(intake_flags.any()):
+            return
+        ncon = self._data.ncon
+        if ncon == 0:
+            return
+        mc = self._config.mechanism
+        box_to_robot = self._box_to_robot  # cached geom-id -> robot-index map.
+        box_set = self._robot_box_set  # cached set of robot-box geom ids.
+        # Vectorized pre-filter: only contacts where BOTH geoms are robot boxes can be an
+        # intake impact. This avoids per-contact Python-object access on the common case
+        # (fuel/carpet/field contacts), keeping the plow-scene hot path cheap.
+        g1 = self._data.contact.geom1[:ncon]
+        g2 = self._data.contact.geom2[:ncon]
+        candidates = np.flatnonzero(
+            np.isin(g1, box_set) & np.isin(g2, box_set) & (g1 != g2)
+        )
+        if candidates.size == 0:
+            return
+        pose4 = self._robot_pose4()
+        forcebuf = np.zeros(6, dtype=np.float64)
+        for ci in candidates:
+            ci = int(ci)
+            con = self._data.contact[ci]
+            r1 = box_to_robot[int(con.geom1)]
+            r2 = box_to_robot[int(con.geom2)]
+            if r1 == r2:
+                continue
+            mujoco.mj_contactForce(self._model, self._data, ci, forcebuf)
+            normal = abs(float(forcebuf[0]))
+            if normal < mc.impact_min_force:
+                continue
+            cpt = np.asarray(con.pos, dtype=np.float64)  # world contact point.
+            # A robot is the VICTIM if its intake is deployed AND the contact point lies in
+            # its front intake-region band (ahead of the bumper face, within the bumper
+            # width). Both robots can be checked; if both qualify, both get an event.
+            for victim, aggressor in ((r1, r2), (r2, r1)):
+                if not bool(intake_flags[victim]):
+                    continue
+                if not self._in_intake_region(cpt, pose4[victim], mc.impact_front_band):
+                    continue
+                self._intake_impacts[victim] += 1
+                self._last_events.append(
+                    _IntakeEvent(
+                        int(self._tick),
+                        int(victim),
+                        "INTAKE_IMPACT",
+                        (int(victim), int(aggressor), int(round(normal))),
+                    )
+                )
+
+    def _in_intake_region(
+        self, cpt: np.ndarray, pose4: np.ndarray, front_band: float
+    ) -> bool:
+        """Is the world contact point ``cpt`` in the robot's front intake region — ahead of
+        its forward bumper face (local +x) by up to ``front_band``, and within the bumper
+        half-width in local y? ``front_band <= 0`` disables the gate (any robot-on-robot
+        contact on a deployed robot counts)."""
+        if front_band <= 0.0:
+            return True
+        rx, ry, _, yaw = pose4
+        c, s = np.cos(-yaw), np.sin(-yaw)
+        dx, dy = cpt[0] - rx, cpt[1] - ry
+        lx = c * dx - s * dy  # local forward
+        ly = s * dx + c * dy  # local lateral
+        face_x = self._bumper_hx
+        return (face_x - 0.05) <= lx <= (face_x + front_band) and abs(ly) <= self._bumper_hy + 0.05
+
+    def _build_spawn_obstacles(self) -> list[tuple[str, float, float, float, float]]:
+        """Solid-obstacle world AABBs for spawn validation (M5), derived from the field data.
+
+        Each entry is ``(name, x_min, y_min, x_max, y_max)``. Scoped to the true "you cannot
+        spawn here — this is a typo" no-go zones: the field boundary WALLS and the TRENCH LEG
+        columns. Gameplay structures a robot legitimately spawns adjacent to or pressed
+        against (HUB / TOWER / OUTPOST / DEPOT) are intentionally NOT treated as spawn
+        blockers, and the drive-over BUMP / drive-under trench CEILING are excluded too — the
+        goal is to catch a mis-typed pose, not to reject every close spawn. Geometry mirrors
+        the MJCF builder so the check matches the actual colliders."""
+        raw = self._field.raw
+        out: list[tuple[str, float, float, float, float]] = []
+
+        def _add_center_half(name: str, cx: float, cy: float, hx: float, hy: float) -> None:
+            out.append((name, cx - hx, cy - hy, cx + hx, cy + hy))
+
+        for e in raw.get("walls", []):
+            cx, cy = e["center"]
+            half = e["half"]
+            _add_center_half(e["name"], float(cx), float(cy), float(half[0]), float(half[1]))
+        # Trench leg columns (mirror _build_trenches leg geometry).
+        for t in raw.get("trenches", []):
+            cx, cy = t["center"]
+            span_y = float(t["span_y"])
+            hx = float(t["depth_x"]) / 2.0
+            clear = float(t["clear_span"])
+            leg_hy = max((span_y - clear) / 4.0, 0.03)
+            leg_off = clear / 2.0 + leg_hy
+            for sign, tag in ((-1.0, "leg_lo"), (1.0, "leg_hi")):
+                _add_center_half(
+                    f"{t['name']}_{tag}", float(cx), float(cy) + sign * leg_off, hx, leg_hy
+                )
+        return out
+
+    def _validate_start_poses(self) -> None:
+        """M5: validate every robot's configured start pose BEFORE the physics settle.
+
+        Raises ``ConfigError`` (naming the robot, its pose, and the offending element) if a
+        robot's bumper box overlaps field collision geometry (a solid obstacle) or another
+        robot's bumper box. Cheap axis-aligned test: the bumper box's rotated-world AABB vs
+        the obstacle/other-robot AABBs — a conservative superset that reliably catches the
+        typo class (a pose dropped inside a wall / hub / trench leg / on top of another
+        robot) without pretending to be a perfect collision query. A small penetration
+        tolerance (``_SPAWN_PENETRATION_TOL``) means a mere edge-graze is allowed — only a
+        pose that sinks meaningfully into an element is a typo — so borderline legal spawns
+        hugging an obstacle are not falsely rejected."""
+        # Robot bumper AABBs from the home qpos (reflects each robot's start pose).
+        boxes: list[tuple[float, float, float, float]] = []
+        for i in range(self._n):
+            qa = self._qpos_adr[i]
+            rx, ry = float(self._home_qpos[qa]), float(self._home_qpos[qa + 1])
+            yaw = _quat_to_yaw(self._home_qpos[qa + 3 : qa + 7])
+            c, s = abs(np.cos(yaw)), abs(np.sin(yaw))
+            ax = self._bumper_hx * c + self._bumper_hy * s
+            ay = self._bumper_hx * s + self._bumper_hy * c
+            boxes.append((rx - ax, ry - ay, rx + ax, ry + ay))
+
+        tol = _SPAWN_PENETRATION_TOL
+
+        def _overlap(a, b) -> bool:
+            # Overlap depth on each axis; require a meaningful (> tol) penetration on BOTH so
+            # an edge-graze does not count as a spawn-inside typo.
+            ox = min(a[2], b[2]) - max(a[0], b[0])
+            oy = min(a[3], b[3]) - max(a[1], b[1])
+            return ox > tol and oy > tol
+
+        pose_str = [
+            f"({self._home_qpos[self._qpos_adr[i]]:.3f}, "
+            f"{self._home_qpos[self._qpos_adr[i] + 1]:.3f}, "
+            f"{_quat_to_yaw(self._home_qpos[self._qpos_adr[i] + 3 : self._qpos_adr[i] + 7]):.3f})"
+            for i in range(self._n)
+        ]
+        # vs field collision geometry.
+        for i in range(self._n):
+            for name, *obb in self._spawn_obstacles:
+                if _overlap(boxes[i], tuple(obb)):
+                    raise ConfigError(
+                        f"robot {self._config.robots[i].name!r} start pose {pose_str[i]} "
+                        f"overlaps field collision geometry {name!r}; move the start_pose "
+                        "clear of that element"
+                    )
+        # vs another robot's spawn box.
+        for i in range(self._n):
+            for j in range(i + 1, self._n):
+                if _overlap(boxes[i], boxes[j]):
+                    raise ConfigError(
+                        f"robot {self._config.robots[i].name!r} start pose {pose_str[i]} "
+                        f"overlaps robot {self._config.robots[j].name!r} start pose "
+                        f"{pose_str[j]}; separate their start_pose values"
+                    )
+        # Alliance-zone advisory (WARNING, not error): a robot spawning entirely outside
+        # its own ALLIANCE ZONE is legal to simulate but almost always a config mistake —
+        # its shots are G407-refused until it drives home, which read as "shooting is
+        # broken" in the first real session. Partial overlap counts as inside (that is
+        # the manual's own G407 bar).
+        for i in range(self._n):
+            zone = self._field.alliance_zone(self._robot_alliance_name[i])
+            x_min, y_min, x_max, y_max = zone
+            bx0, by0, bx1, by1 = boxes[i]
+            outside = bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max
+            if outside:
+                warnings.warn(
+                    f"robot {self._config.robots[i].name!r} start pose {pose_str[i]} is "
+                    f"outside its own {self._robot_alliance_name[i]} ALLIANCE ZONE "
+                    f"{zone}; it cannot take a legal shot (G407) until it drives back — "
+                    "is the start_pose on the right side of the field?",
+                    stacklevel=2,
+                )
+
+    def _joint_qadr(self, joint_name: str) -> int:
+        """qpos address of a named 1-DOF joint, or -1 if the model has no such joint
+        (primitive-visual path has no rig joints)."""
+        jid = mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+        if jid < 0:
+            return -1
+        return int(self._model.jnt_qposadr[jid])
+
+    def _update_visual_joints(self) -> None:
+        """Kinematic articulation of the visual rig joints (build step 5, DESIGN §3.4).
+
+        Position-set (no dynamics) each control tick from core mechanism state:
+          * turret group yaw-tracks the robot's OWN hub while the robot holds fuel
+            (hopper > 0), else points forward (0). The turret rig axis maps to world -Z
+            (glb_inventory.md), so a +hub-relative bearing needs a sign flip.
+          * intake wrist mirrors intake deployed/stowed (hopper-holding OR actively
+            intaking -> deployed).
+
+        Called AFTER the physics substeps so the joints reflect the just-updated pose.
+        Only runs when the model carries visual meshes; a no-op otherwise. This keeps
+        core display-free: it derives targets from core state and writes qpos — no GL."""
+        if not self._has_visual:
+            return
+        from pwrdrive.core.model import MESH_YAW, WRIST_DEPLOYED, WRIST_STOWED
+
+        hoppers = self._fuel.hopper_counts()
+        pose4 = self._robot_pose4()
+        for i in range(self._n):
+            tq = self._turret_qadr[i]
+            if tq >= 0:
+                if hoppers[i] > 0:
+                    hx, hy = self._own_hub_xy[i]
+                    world_bearing = np.arctan2(hy - pose4[i, 1], hx - pose4[i, 0])
+                    # Turret angle in the robot frame; rig axis maps to world -Z, flip
+                    # sign. The mesh root carries a MESH_YAW rotation (the orientation-
+                    # coherence fix, model.py) which rotates the turret's zero direction
+                    # with it; compensate by the same yaw so the tracked pointing is
+                    # preserved: dir = MESH_YAW + zero - q  =>  q gains +MESH_YAW.
+                    ang = -(world_bearing - pose4[i, 3]) + MESH_YAW
+                    ang = (ang + np.pi) % (2 * np.pi) - np.pi
+                    self._data.qpos[tq] = float(np.clip(ang, -3.14, 3.14))
+                else:
+                    self._data.qpos[tq] = 0.0
+            wq = self._wrist_qadr[i]
+            if wq >= 0:
+                # Wrist deploys while the robot is actively intaking OR holding fuel
+                # (mirrors the real "deployed to intake/index" pose); stowed otherwise.
+                deployed = bool(self._last_intake_active[i]) or hoppers[i] > 0
+                self._data.qpos[wq] = WRIST_DEPLOYED if deployed else WRIST_STOWED
+        mujoco.mj_forward(self._model, self._data)
+
+    def _robot_pose4(self) -> np.ndarray:
+        """(N, 4) x, y, z, yaw straight from qpos (used by the intake geometry)."""
+        out = np.zeros((self._n, 4))
+        for i in range(self._n):
+            qa = self._qpos_adr[i]
+            out[i, 0:3] = self._data.qpos[qa : qa + 3]
+            out[i, 3] = _quat_to_yaw(self._data.qpos[qa + 3 : qa + 7])
+        return out
+
+    def state(self) -> State:
+        """Current state without advancing."""
+        n = self._n
+        pose = np.zeros((n, 3))
+        z = np.zeros(n)
+        quat = np.zeros((n, 4))
+        vel = np.zeros((n, 6))
+        for i in range(n):
+            qa = self._qpos_adr[i]
+            va = self._qvel_adr[i]
+            px, py, pz = self._data.qpos[qa : qa + 3]
+            q = self._data.qpos[qa + 3 : qa + 7]
+            pose[i, 0] = px
+            pose[i, 1] = py
+            pose[i, 2] = _quat_to_yaw(q)
+            z[i] = pz
+            quat[i] = q
+            vel[i] = self._data.qvel[va : va + 6]
+        return State(
+            schema=STATE_SCHEMA_V4,
+            tick=self._tick,
+            sim_time=self._tick * self._substeps * self._dt,
+            match=self._build_match_block(),
+            robot_pose=pose,
+            robot_z=z,
+            robot_quat=quat,
+            robot_vel=vel,
+            robot_last_controls=self._last_controls.copy(),
+            robot_hopper=self._fuel.hopper_counts(),
+            robot_intake_impacts=self._intake_impacts.copy(),
+            robot_intake_down=self._last_intake_active.copy(),
+            fuel_pos=self._fuel.positions(self._data).astype(np.float32),
+            fuel_vel=self._fuel.velocities(self._data).astype(np.float32),
+            fuel_state=self._fuel.state.copy(),
+            fuel_owner=self._fuel.owner.copy(),
+        )
+
+    def _build_match_block(self) -> MatchStateBlock:
+        """Snapshot the FSM + ScoreState into the fixed-width MATCH block (STATE_SCHEMA_V3).
+        Per-alliance arrays are ordered [RED, BLUE] (``_ALLIANCE_ORDER``)."""
+        fsm = self._fsm
+        # PRE_MATCH / no FSM: an all-idle block (still fixed-width for the recording).
+        if fsm is None or fsm.tick < 0:
+            zeros2 = np.zeros(2, dtype=np.int32)
+            return MatchStateBlock(
+                running=False,
+                match_state=_MATCH_STATE_CODE[MatchState.PRE_MATCH],
+                period=-1,
+                shift=0,
+                clock=FULL_MATCH_DURATION,
+                elapsed=0.0,
+                game_data_latched=False,
+                game_data=-1,
+                hub_status=np.full(2, _HUB_STATUS_CODE[HubStatus.HUB_NONE], dtype=np.int8),
+                hub_active=np.ones(2, dtype=bool),
+                hub_deactivated_at=np.full(2, -1.0, dtype=np.float32),
+                match_points=zeros2.copy(),
+                auto_fuel=zeros2.copy(),
+                teleop_fuel=zeros2.copy(),
+                tower_points=zeros2.copy(),
+                foul_points=zeros2.copy(),
+                rp_total=zeros2.copy(),
+                rp_flags=np.zeros((2, 5), dtype=bool),
+            )
+
+        period = fsm.period
+        hub_status = np.zeros(2, dtype=np.int8)
+        hub_active = np.zeros(2, dtype=bool)
+        hub_deact = np.full(2, -1.0, dtype=np.float32)
+        match_points = np.zeros(2, dtype=np.int32)
+        auto_fuel = np.zeros(2, dtype=np.int32)
+        teleop_fuel = np.zeros(2, dtype=np.int32)
+        tower_points = np.zeros(2, dtype=np.int32)
+        foul_points = np.zeros(2, dtype=np.int32)
+        rp_total = np.zeros(2, dtype=np.int32)
+        rp_flags = np.zeros((2, 5), dtype=bool)
+        for idx, alliance in enumerate(_ALLIANCE_ORDER):
+            hub_status[idx] = _HUB_STATUS_CODE[fsm.hub_status(alliance)]
+            hub_active[idx] = fsm.hub_active(alliance)
+            deact = fsm._deactivated_at[alliance]  # noqa: SLF001 (sim owns the FSM)
+            hub_deact[idx] = -1.0 if deact is None else float(deact)
+            s = fsm.score.scores[alliance]
+            match_points[idx] = s.match_points
+            auto_fuel[idx] = s.auto_fuel
+            teleop_fuel[idx] = s.teleop_fuel
+            tower_points[idx] = s.tower_points
+            foul_points[idx] = s.foul_points
+            rp = fsm.score.ranking_points(alliance)
+            rp_total[idx] = rp.total
+            rp_flags[idx] = (rp.energized, rp.supercharged, rp.traversal, rp.win, rp.tie)
+
+        game_data = -1
+        if fsm.game_data == "R":
+            game_data = 0
+        elif fsm.game_data == "B":
+            game_data = 1
+
+        elapsed = fsm.t
+        return MatchStateBlock(
+            running=self._match_running,
+            match_state=_MATCH_STATE_CODE[fsm.state],
+            period=_PERIOD_CODE[period] if period is not None else -1,
+            shift=_PERIOD_SHIFT.get(period, 0) if period is not None else 0,
+            clock=max(FULL_MATCH_DURATION - elapsed, 0.0),
+            elapsed=elapsed,
+            game_data_latched=fsm.game_data_latched,
+            game_data=game_data,
+            hub_status=hub_status,
+            hub_active=hub_active,
+            hub_deactivated_at=hub_deact,
+            match_points=match_points,
+            auto_fuel=auto_fuel,
+            teleop_fuel=teleop_fuel,
+            tower_points=tower_points,
+            foul_points=foul_points,
+            rp_total=rp_total,
+            rp_flags=rp_flags,
+        )

@@ -1,0 +1,31 @@
+# Backend runtime deps for the two ACTIVE modules (april-server, pos-extrapolator)
+# and their shared `common` code. Derived from the team's src requirements.txt
+# but trimmed to what the active import graph actually pulls (dropped
+# ultralytics / adafruit-circuitpython-neopixel — only the disabled fan_color /
+# image_recognition modules use them).
+#
+# Installed into a uv-managed Python 3.12 venv per VM (system python is 3.14,
+# which has no wheels for robotpy-cscore/pyapriltags; 3.12 does — see README).
+# All resolve as prebuilt aarch64 manylinux wheels from PyPI; no raspbian
+# find-links needed for the 2026 RobotPy wheels.
+
+autobahn_client
+colorama
+filterpy
+netifaces
+numpy
+opencv-python-headless   # provides cv2; headless (no X11/GUI) — VMs have no display
+peewee
+protobuf>=7.34.1        # matches gencode emitted by host protoc (libprotoc 34.x)
+psutil
+pyapriltags
+# NOTE: pycolmap is intentionally OMITTED. It is a team requirement but is only
+# imported by pos_extrapolator/util/tag_math.py, which is referenced solely by
+# unit tests (__tests__/test_tag_math*.py) — never by the april-server or
+# pos-extrapolator RUNTIME import graph. It also has no aarch64/cp312 wheel on
+# PyPI (only x86_64/macos/win), so installing it would block the whole venv.
+# Divergence documented in README §divergences.
+pydantic
+robotpy-cscore
+scipy
+thrift
