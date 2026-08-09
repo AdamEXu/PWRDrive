@@ -1,0 +1,485 @@
+24 rollouts x 30.0s @ 20 Hz; visibility every 2 steps (0.10 s); 34 static occluder boxes
+
+==============================================================================
+5x AR0234 @ 98x70 deg, PROPOSED_MOUNTS heights 0.25-0.49 m
+  n = 216000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :  12.80%
+  (ii)  band PARTIALLY visible only                     :  45.12%
+  (iii) band INVISIBLE in all cameras                    :  42.08%
+        band >=25% in some camera                       :  47.08%
+        band >=50% in some camera                       :  35.67%
+        silhouette invisible in all cameras             :  35.77%
+        band blind BUT silhouette >10% visible          :   5.52%  = 13.1% of band-blind frames
+        median / mean best-camera band fraction         : 0.167 / 0.337
+        median / mean best-camera silhouette fraction   : 0.333 / 0.387
+        band visible in >=2 cameras at once             :  22.37%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      37350    5.5%   87.5%    6.9%       2.2%    57.0%    0.500   0.500     71.3
+    1.5-3 m     39688   19.2%   48.1%   32.7%      31.8%     2.2%    0.417   0.492     31.6
+    3-5 m       28958   21.7%   40.0%   38.3%      35.5%     6.9%    0.333   0.417     17.4
+    5-8 m       38928   22.2%   37.6%   40.2%      33.0%    16.0%    0.194   0.467     10.5
+    >8 m        71076    4.3%   27.4%   68.3%      57.3%    14.2%    0.000   0.000      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=34443810); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov            26102216   75.78%
+    visible         2697703    7.83%
+    robot           2568935    7.46%
+    hub             1767463    5.13%
+    bump             801769    2.33%
+    trench           428249    1.24%
+    tower             77385    0.22%
+    wall                 90    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          60493   18.1%   38.8%   43.1%      41.0%     4.1%   robot 52%  hub 39%  trench 5%
+    near_hub      59196   16.4%   36.1%   47.4%      41.8%    10.0%   robot 53%  hub 36%  bump 6%
+    on_bump       58706   10.0%   37.0%   53.0%      40.4%    21.4%   robot 52%  hub 29%  bump 13%
+    in_trench      9535    8.1%   53.7%   38.2%      38.2%     0.1%   robot 46%  hub 35%  trench 19%
+    pinned        28070    1.2%   91.7%    7.2%       1.2%    68.8%   robot 43%  fov 33%  bump 20%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  90897): robot 51.7%  hub 33.6%  bump 8.1%  trench 5.7%  fov 0.7%  tower 0.1%
+    band partially visible     (n=  97457): visible 60.4%  robot 15.8%  bump 10.8%  hub 7.7%  trench 4.4%  tower 0.9%
+
+  band-blind episodes, any range: n=8630  median 0.40 s  p75 1.10  p90 2.40  p95 3.70  p99 9.60  max 30.00 s
+      P(duration): >0.25s 65.5%  >0.5s 43.5%  >1.0s 26.2%  >2.0s 12.3%  >4.0s 4.6%
+      share of total blind TIME spent in episodes >0.5s 87%  >1.0s 75%  >2.0s 56%
+      blind time / observed time = 0.421
+  band-blind episodes, target within 6 m: n=4158  median 0.30 s  p75 0.80  p90 1.70  p95 2.50  p99 6.24  max 27.80 s
+      P(duration): >0.25s 57.1%  >0.5s 34.7%  >1.0s 19.2%  >2.0s 7.3%  >4.0s 2.3%
+      share of total blind TIME spent in episodes >0.5s 81%  >1.0s 64%  >2.0s 42%
+      blind time / observed time = 0.143
+  silhouette-blind episodes, within 6 m: n=3091  median 0.40 s  p75 1.00  p90 2.00  p95 2.95  p99 6.81  max 27.80 s
+      P(duration): >0.25s 68.5%  >0.5s 43.5%  >1.0s 24.3%  >2.0s 9.5%  >4.0s 2.9%
+      share of total blind TIME spent in episodes >0.5s 84%  >1.0s 67%  >2.0s 44%
+      blind time / observed time = 0.128
+
+==============================================================================
+SAME rig, but other robots occlude ONLY up to 0.146 m (open-frame superstructure, see-through above the bumper) -- the optimistic bracket
+  n = 216000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :  16.83%
+  (ii)  band PARTIALLY visible only                     :  56.48%
+  (iii) band INVISIBLE in all cameras                    :  26.69%
+        band >=25% in some camera                       :  59.13%
+        band >=50% in some camera                       :  44.86%
+        silhouette invisible in all cameras             :  16.55%
+        band blind BUT silhouette >10% visible          :   9.61%  = 36.0% of band-blind frames
+        median / mean best-camera band fraction         : 0.389 / 0.428
+        median / mean best-camera silhouette fraction   : 0.633 / 0.560
+        band visible in >=2 cameras at once             :  30.13%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      37350    5.7%   88.3%    5.9%       1.4%    73.9%    0.500   0.533     71.3
+    1.5-3 m     39688   22.4%   66.4%   11.2%       9.3%    16.3%    0.583   0.750     31.6
+    3-5 m       28958   27.2%   49.8%   23.0%      18.4%    18.6%    0.583   0.708     17.4
+    5-8 m       38928   30.1%   47.6%   22.3%      11.2%    48.9%    0.583   0.792     10.5
+    >8 m        71076    8.1%   41.8%   50.2%      30.8%    36.2%    0.000   0.408      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=34443810); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov            26102216   75.78%
+    visible         3542403   10.28%
+    hub             2247407    6.52%
+    bump            1171443    3.40%
+    robot            807372    2.34%
+    trench           482685    1.40%
+    tower             90182    0.26%
+    wall                102    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          60493   23.9%   51.4%   24.7%      21.0%    13.9%   hub 83%  trench 8%  bump 7%
+    near_hub      59196   21.1%   50.7%   28.2%      17.8%    33.3%   hub 73%  bump 15%  trench 8%
+    on_bump       58706   13.7%   48.8%   37.5%      17.4%    52.3%   hub 50%  bump 30%  robot 10%
+    in_trench      9535   10.4%   65.9%   23.6%      23.0%     2.1%   hub 67%  trench 31%  bump 1%
+    pinned        28070    1.2%   92.6%    6.2%       0.5%    88.9%   fov 39%  robot 31%  bump 27%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  57641): hub 64.6%  bump 18.5%  trench 9.0%  robot 6.6%  fov 1.2%  tower 0.1%
+    band partially visible     (n= 122002): visible 59.4%  bump 12.8%  robot 11.9%  hub 10.3%  trench 4.7%  tower 0.9%
+
+  band-blind episodes, any range: n=7841  median 0.40 s  p75 0.80  p90 1.50  p95 2.40  p99 7.26  max 30.00 s
+      P(duration): >0.25s 60.5%  >0.5s 34.8%  >1.0s 16.8%  >2.0s 6.5%  >4.0s 2.5%
+      share of total blind TIME spent in episodes >0.5s 79%  >1.0s 60%  >2.0s 40%
+      blind time / observed time = 0.267
+  band-blind episodes, target within 6 m: n=2960  median 0.30 s  p75 0.60  p90 1.10  p95 1.60  p99 3.30  max 27.80 s
+      P(duration): >0.25s 50.9%  >0.5s 27.3%  >1.0s 11.5%  >2.0s 2.6%  >4.0s 0.7%
+      share of total blind TIME spent in episodes >0.5s 71%  >1.0s 47%  >2.0s 23%
+      blind time / observed time = 0.072
+  silhouette-blind episodes, within 6 m: n=1536  median 0.50 s  p75 0.90  p90 1.40  p95 1.80  p99 4.40  max 27.80 s
+      P(duration): >0.25s 76.4%  >0.5s 43.2%  >1.0s 17.6%  >2.0s 4.2%  >4.0s 1.2%
+      share of total blind TIME spent in episodes >0.5s 78%  >1.0s 51%  >2.0s 25%
+      blind time / observed time = 0.052
+
+==============================================================================
+as-built 4x OV2311 (82.9x66.8 deg, z 0.25-0.49 m)
+  n = 72000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :   7.99%
+  (ii)  band PARTIALLY visible only                     :  36.36%
+  (iii) band INVISIBLE in all cameras                    :  55.66%
+        band >=25% in some camera                       :  33.45%
+        band >=50% in some camera                       :  23.11%
+        silhouette invisible in all cameras             :  43.26%
+        band blind BUT silhouette >10% visible          :   8.77%  = 15.8% of band-blind frames
+        median / mean best-camera band fraction         : 0.000 / 0.232
+        median / mean best-camera silhouette fraction   : 0.117 / 0.288
+        band visible in >=2 cameras at once             :   2.38%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      12464    0.9%   54.9%   44.2%       7.9%    43.6%    0.111   0.250     71.3
+    1.5-3 m     13190   10.9%   48.1%   41.0%      39.9%     2.4%    0.222   0.250     31.6
+    3-5 m        9636   15.5%   39.1%   45.4%      42.2%     6.6%    0.139   0.250     17.4
+    5-8 m       12930   16.2%   34.0%   49.8%      41.3%    15.2%    0.028   0.250     10.6
+    >8 m        23780    2.6%   20.3%   77.2%      65.1%    13.8%    0.000   0.000      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=9179550); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov             7435181   81.00%
+    robot            552953    6.02%
+    visible          526652    5.74%
+    hub              374209    4.08%
+    bump             187251    2.04%
+    trench            91135    0.99%
+    tower             12139    0.13%
+    wall                 30    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          20170   10.3%   36.8%   52.9%      48.2%     7.6%   robot 43%  hub 32%  fov 10%
+    near_hub      19807   10.5%   33.0%   56.5%      49.5%    10.9%   robot 47%  hub 31%  bump 9%
+    on_bump       19485    7.2%   32.2%   60.6%      48.9%    17.6%   robot 48%  hub 26%  bump 13%
+    in_trench      3186    5.5%   48.2%   46.3%      45.9%     0.5%   robot 41%  hub 31%  trench 19%
+    pinned         9352    0.1%   47.1%   52.8%       6.9%    44.6%   fov 86%  robot 9%  bump 3%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  40072): robot 41.2%  hub 26.1%  fov 17.6%  bump 9.1%  trench 5.6%  tower 0.3%
+    band partially visible     (n=  26177): visible 69.1%  robot 11.3%  bump 10.4%  hub 5.6%  trench 3.0%  tower 0.6%
+
+  band-blind episodes, any range: n=7553  median 0.90 s  p75 1.50  p90 3.30  p95 5.40  p99 13.80  max 30.00 s
+      P(duration): >0.25s 100.0%  >0.5s 67.6%  >1.0s 38.6%  >2.0s 20.3%  >4.0s 7.8%
+      share of total blind TIME spent in episodes >0.5s 94%  >1.0s 81%  >2.0s 64%
+      blind time / observed time = 0.557
+  band-blind episodes, target within 6 m: n=4553  median 0.60 s  p75 1.20  p90 2.10  p95 3.30  p99 8.84  max 28.20 s
+      P(duration): >0.25s 100.0%  >0.5s 58.2%  >1.0s 27.8%  >2.0s 12.3%  >4.0s 4.0%
+      share of total blind TIME spent in episodes >0.5s 89%  >1.0s 70%  >2.0s 50%
+      blind time / observed time = 0.236
+  silhouette-blind episodes, within 6 m: n=3096  median 0.60 s  p75 1.20  p90 2.40  p95 3.60  p99 8.40  max 27.60 s
+      P(duration): >0.25s 100.0%  >0.5s 58.1%  >1.0s 29.9%  >2.0s 14.1%  >4.0s 4.4%
+      share of total blind TIME spent in episodes >0.5s 89%  >1.0s 72%  >2.0s 52%
+      blind time / observed time = 0.166
+
+==============================================================================
+5x AR0234 narrower 70x50 deg lens, same mounts
+  n = 72000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :   8.54%
+  (ii)  band PARTIALLY visible only                     :  41.73%
+  (iii) band INVISIBLE in all cameras                    :  49.73%
+        band >=25% in some camera                       :  38.00%
+        band >=50% in some camera                       :  26.02%
+        silhouette invisible in all cameras             :  41.00%
+        band blind BUT silhouette >10% visible          :   6.66%  = 13.4% of band-blind frames
+        median / mean best-camera band fraction         : 0.028 / 0.261
+        median / mean best-camera silhouette fraction   : 0.167 / 0.304
+        band visible in >=2 cameras at once             :   8.72%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      12464    1.1%   74.3%   24.6%       3.7%    51.1%    0.250   0.317     71.3
+    1.5-3 m     13190   10.4%   53.1%   36.4%      35.4%     2.2%    0.333   0.333     31.6
+    3-5 m        9636   16.6%   39.2%   44.2%      42.0%     4.5%    0.167   0.208     17.4
+    5-8 m       12930   17.3%   34.7%   48.0%      41.1%    12.5%    0.056   0.250     10.6
+    >8 m        23780    3.3%   23.2%   73.5%      63.2%    12.3%    0.000   0.000      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=11480868); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov             9536785   83.07%
+    visible          624864    5.44%
+    robot            597970    5.21%
+    hub              406133    3.54%
+    bump             191820    1.67%
+    trench           105828    0.92%
+    tower             17435    0.15%
+    wall                 33    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          20170   11.8%   39.5%   48.7%      46.3%     4.2%   robot 43%  hub 33%  fov 15%
+    near_hub      19807   10.5%   36.6%   52.9%      47.3%     8.9%   robot 46%  hub 30%  fov 13%
+    on_bump       19485    7.6%   34.5%   57.9%      46.7%    17.4%   robot 45%  hub 25%  bump 12%
+    in_trench      3186    6.2%   48.0%   45.8%      45.7%     0.0%   robot 36%  hub 24%  fov 20%
+    pinned         9352    0.0%   70.5%   29.5%       2.8%    53.7%   fov 77%  robot 16%  bump 5%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  35802): robot 41.9%  hub 26.7%  fov 18.5%  bump 7.2%  trench 5.5%  tower 0.2%
+    band partially visible     (n=  30048): visible 66.2%  robot 13.3%  bump 9.9%  hub 6.4%  trench 3.5%  tower 0.7%
+
+  band-blind episodes, any range: n=7398  median 0.60 s  p75 1.50  p90 3.30  p95 5.10  p99 11.40  max 30.00 s
+      P(duration): >0.25s 100.0%  >0.5s 63.2%  >1.0s 35.5%  >2.0s 18.2%  >4.0s 7.0%
+      share of total blind TIME spent in episodes >0.5s 92%  >1.0s 78%  >2.0s 61%
+      blind time / observed time = 0.497
+  band-blind episodes, target within 6 m: n=4052  median 0.60 s  p75 1.20  p90 2.10  p95 3.30  p99 7.50  max 27.60 s
+      P(duration): >0.25s 100.0%  >0.5s 54.6%  >1.0s 25.8%  >2.0s 11.0%  >4.0s 3.5%
+      share of total blind TIME spent in episodes >0.5s 87%  >1.0s 67%  >2.0s 46%
+      blind time / observed time = 0.192
+  silhouette-blind episodes, within 6 m: n=2771  median 0.60 s  p75 1.20  p90 2.40  p95 3.75  p99 8.70  max 27.60 s
+      P(duration): >0.25s 100.0%  >0.5s 60.7%  >1.0s 31.3%  >2.0s 13.8%  >4.0s 4.5%
+      share of total blind TIME spent in episodes >0.5s 90%  >1.0s 72%  >2.0s 50%
+      blind time / observed time = 0.150
+
+==============================================================================
+5x AR0234 98 deg, ALL cameras at z=0.60 m
+  n = 72000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :  13.93%
+  (ii)  band PARTIALLY visible only                     :  47.72%
+  (iii) band INVISIBLE in all cameras                    :  38.36%
+        band >=25% in some camera                       :  47.32%
+        band >=50% in some camera                       :  34.11%
+        silhouette invisible in all cameras             :  23.05%
+        band blind BUT silhouette >10% visible          :   8.78%  = 22.9% of band-blind frames
+        median / mean best-camera band fraction         : 0.167 / 0.342
+        median / mean best-camera silhouette fraction   : 0.367 / 0.418
+        band visible in >=2 cameras at once             :  22.06%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      12464    3.1%   73.0%   23.9%       3.0%    72.0%    0.278   0.408     71.3
+    1.5-3 m     13190   19.9%   47.6%   32.5%      13.5%    11.1%    0.444   0.500     31.6
+    3-5 m        9636   22.4%   41.8%   35.8%      23.1%    19.4%    0.417   0.500     17.4
+    5-8 m       12930   24.0%   45.6%   30.3%      18.4%    25.4%    0.333   0.592     10.6
+    >8 m        23780    7.4%   38.0%   54.6%      41.4%    15.7%    0.000   0.125      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=11480868); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov             8755330   76.26%
+    visible          959592    8.36%
+    hub              675871    5.89%
+    robot            655358    5.71%
+    trench           207794    1.81%
+    bump             201297    1.75%
+    tower             25596    0.22%
+    wall                 30    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          20170   21.1%   42.0%   36.9%      27.7%     9.6%   hub 52%  robot 35%  trench 12%
+    near_hub      19807   16.9%   43.9%   39.2%      25.5%    12.8%   robot 46%  hub 43%  trench 10%
+    on_bump       19485   11.0%   44.7%   44.4%      25.5%    27.9%   robot 42%  hub 38%  trench 11%
+    in_trench      3186    9.0%   58.3%   32.7%      25.3%    11.0%   hub 47%  robot 28%  trench 25%
+    pinned         9352    0.1%   70.7%   29.2%       2.0%    76.7%   fov 71%  robot 18%  bump 6%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  27618): hub 39.8%  robot 38.3%  trench 11.0%  fov 7.1%  bump 3.7%  tower 0.1%
+    band partially visible     (n=  34355): visible 55.4%  robot 17.6%  hub 10.8%  bump 10.6%  trench 4.6%  tower 1.0%
+
+  band-blind episodes, any range: n=6951  median 0.60 s  p75 1.20  p90 2.40  p95 3.90  p99 9.60  max 30.00 s
+      P(duration): >0.25s 100.0%  >0.5s 61.2%  >1.0s 30.8%  >2.0s 13.9%  >4.0s 4.7%
+      share of total blind TIME spent in episodes >0.5s 90%  >1.0s 72%  >2.0s 52%
+      blind time / observed time = 0.384
+  band-blind episodes, target within 6 m: n=3588  median 0.60 s  p75 1.20  p90 2.10  p95 3.00  p99 7.24  max 27.60 s
+      P(duration): >0.25s 100.0%  >0.5s 54.5%  >1.0s 25.2%  >2.0s 10.4%  >4.0s 3.3%
+      share of total blind TIME spent in episodes >0.5s 86%  >1.0s 65%  >2.0s 44%
+      blind time / observed time = 0.165
+  silhouette-blind episodes, within 6 m: n=1731  median 0.60 s  p75 0.90  p90 1.80  p95 2.40  p99 6.90  max 27.60 s
+      P(duration): >0.25s 100.0%  >0.5s 58.9%  >1.0s 23.6%  >2.0s 7.4%  >4.0s 2.0%
+      share of total blind TIME spent in episodes >0.5s 86%  >1.0s 58%  >2.0s 33%
+      blind time / observed time = 0.072
+
+==============================================================================
+5x AR0234 98 deg, ALL cameras at z=0.75 m
+  n = 72000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :  14.86%
+  (ii)  band PARTIALLY visible only                     :  47.82%
+  (iii) band INVISIBLE in all cameras                    :  37.32%
+        band >=25% in some camera                       :  47.90%
+        band >=50% in some camera                       :  34.71%
+        silhouette invisible in all cameras             :  21.12%
+        band blind BUT silhouette >10% visible          :   7.95%  = 21.3% of band-blind frames
+        median / mean best-camera band fraction         : 0.167 / 0.351
+        median / mean best-camera silhouette fraction   : 0.350 / 0.422
+        band visible in >=2 cameras at once             :  21.81%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      12464    1.1%   57.5%   41.4%       5.0%    52.0%    0.111   0.292     71.3
+    1.5-3 m     13190   19.5%   51.2%   29.3%      10.9%    24.6%    0.444   0.500     31.6
+    3-5 m        9636   24.5%   44.5%   31.0%      21.0%    16.3%    0.500   0.583     17.4
+    5-8 m       12930   27.6%   48.2%   24.2%      15.4%    12.1%    0.500   0.667     10.6
+    >8 m        23780    8.7%   42.0%   49.3%      38.4%    10.5%    0.028   0.158      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=11480868); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov             8798535   76.64%
+    visible         1010923    8.81%
+    hub              721791    6.29%
+    robot            523679    4.56%
+    trench           218599    1.90%
+    bump             180304    1.57%
+    tower             27010    0.24%
+    wall                 27    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          20170   21.9%   43.4%   34.7%      25.7%    11.8%   hub 58%  robot 27%  trench 15%
+    near_hub      19807   18.2%   46.8%   35.0%      22.9%    12.3%   hub 50%  robot 38%  trench 11%
+    on_bump       19485   12.2%   50.4%   37.5%      21.8%    21.3%   hub 47%  robot 33%  trench 13%
+    in_trench      3186    9.4%   61.4%   29.1%      25.4%     5.2%   hub 54%  trench 31%  robot 15%
+    pinned         9352    0.0%   49.6%   50.4%       4.7%    51.7%   fov 83%  robot 11%  trench 3%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  26868): hub 42.6%  robot 27.9%  fov 15.1%  trench 11.8%  bump 2.5%  tower 0.1%
+    band partially visible     (n=  34430): visible 54.1%  robot 17.4%  hub 12.5%  bump 9.9%  trench 5.1%  tower 1.0%
+
+  band-blind episodes, any range: n=7216  median 0.60 s  p75 1.20  p90 2.10  p95 3.60  p99 8.70  max 27.90 s
+      P(duration): >0.25s 100.0%  >0.5s 61.6%  >1.0s 28.6%  >2.0s 12.2%  >4.0s 4.0%
+      share of total blind TIME spent in episodes >0.5s 90%  >1.0s 69%  >2.0s 48%
+      blind time / observed time = 0.373
+  band-blind episodes, target within 6 m: n=4017  median 0.60 s  p75 0.90  p90 1.80  p95 2.70  p99 7.15  max 27.90 s
+      P(duration): >0.25s 100.0%  >0.5s 56.8%  >1.0s 24.3%  >2.0s 9.5%  >4.0s 2.8%
+      share of total blind TIME spent in episodes >0.5s 87%  >1.0s 63%  >2.0s 41%
+      blind time / observed time = 0.181
+  silhouette-blind episodes, within 6 m: n=1648  median 0.60 s  p75 0.90  p90 1.50  p95 2.10  p99 6.60  max 18.30 s
+      P(duration): >0.25s 100.0%  >0.5s 58.1%  >1.0s 22.8%  >2.0s 6.6%  >4.0s 2.0%
+      share of total blind TIME spent in episodes >0.5s 86%  >1.0s 57%  >2.0s 31%
+      blind time / observed time = 0.067
+
+==============================================================================
+5x AR0234 98 deg, ALL cameras at z=0.90 m
+  n = 72000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :  15.15%
+  (ii)  band PARTIALLY visible only                     :  46.71%
+  (iii) band INVISIBLE in all cameras                    :  38.14%
+        band >=25% in some camera                       :  47.02%
+        band >=50% in some camera                       :  34.96%
+        silhouette invisible in all cameras             :  22.20%
+        band blind BUT silhouette >10% visible          :   6.93%  = 18.2% of band-blind frames
+        median / mean best-camera band fraction         : 0.167 / 0.350
+        median / mean best-camera silhouette fraction   : 0.333 / 0.414
+        band visible in >=2 cameras at once             :  20.73%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      12464    0.2%   43.5%   56.3%      15.8%    29.2%    0.000   0.167     71.3
+    1.5-3 m     13190   17.8%   56.5%   25.7%      10.4%    32.3%    0.417   0.517     31.6
+    3-5 m        9636   26.1%   45.8%   28.1%      20.6%    12.1%    0.583   0.583     17.4
+    5-8 m       12930   29.0%   47.7%   23.3%      14.7%    15.1%    0.583   0.700     10.6
+    >8 m        23780    9.5%   42.8%   47.7%      36.8%     9.3%    0.056   0.167      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=11480868); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov             8842156   77.02%
+    visible         1025567    8.93%
+    hub              736719    6.42%
+    robot            472483    4.12%
+    trench           218606    1.90%
+    bump             157540    1.37%
+    tower             27770    0.24%
+    wall                 27    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          20170   21.9%   43.7%   34.5%      24.8%    14.9%   hub 58%  robot 24%  trench 15%
+    near_hub      19807   18.7%   47.9%   33.4%      22.0%    15.7%   hub 53%  robot 32%  trench 11%
+    on_bump       19485   12.8%   51.9%   35.3%      20.7%    20.8%   hub 49%  robot 30%  trench 14%
+    in_trench      3186    9.4%   61.8%   28.8%      25.9%     4.0%   hub 54%  trench 33%  robot 11%
+    pinned         9352    0.0%   34.8%   65.2%      19.0%    23.8%   fov 84%  robot 9%  trench 3%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  27464): hub 41.8%  robot 23.6%  fov 21.0%  trench 11.8%  bump 1.7%  tower 0.2%
+    band partially visible     (n=  33628): visible 54.3%  robot 17.2%  hub 13.6%  bump 8.6%  trench 5.3%  tower 1.0%
+
+  band-blind episodes, any range: n=7301  median 0.60 s  p75 1.20  p90 2.10  p95 3.60  p99 8.40  max 27.90 s
+      P(duration): >0.25s 100.0%  >0.5s 63.3%  >1.0s 29.5%  >2.0s 12.2%  >4.0s 4.0%
+      share of total blind TIME spent in episodes >0.5s 90%  >1.0s 69%  >2.0s 47%
+      blind time / observed time = 0.381
+  band-blind episodes, target within 6 m: n=4206  median 0.60 s  p75 1.20  p90 1.80  p95 2.70  p99 7.20  max 27.90 s
+      P(duration): >0.25s 100.0%  >0.5s 60.0%  >1.0s 26.2%  >2.0s 10.0%  >4.0s 2.9%
+      share of total blind TIME spent in episodes >0.5s 88%  >1.0s 64%  >2.0s 41%
+      blind time / observed time = 0.196
+  silhouette-blind episodes, within 6 m: n=2288  median 0.60 s  p75 0.90  p90 1.50  p95 2.10  p99 6.04  max 24.30 s
+      P(duration): >0.25s 100.0%  >0.5s 51.5%  >1.0s 18.1%  >2.0s 5.3%  >4.0s 1.7%
+      share of total blind TIME spent in episodes >0.5s 82%  >1.0s 52%  >2.0s 29%
+      blind time / observed time = 0.084
+
+==============================================================================
+5x AR0234 98 deg, ALL cameras at z=1.10 m
+  n = 72000 (observer, target, frame) triples
+==============================================================================
+  (i)   band FULLY visible (>=95%) in >=1 camera :  15.48%
+  (ii)  band PARTIALLY visible only                     :  45.15%
+  (iii) band INVISIBLE in all cameras                    :  39.37%
+        band >=25% in some camera                       :  46.28%
+        band >=50% in some camera                       :  34.91%
+        silhouette invisible in all cameras             :  24.32%
+        band blind BUT silhouette >10% visible          :   6.18%  = 15.7% of band-blind frames
+        median / mean best-camera band fraction         : 0.167 / 0.348
+        median / mean best-camera silhouette fraction   : 0.308 / 0.407
+        band visible in >=2 cameras at once             :  20.22%
+
+  by range (band px height at 1920x1200/98deg fx=834: 0.083*834/r):
+    bin             n    full    part   blind  sil-blind   rescue  medband  medsil  band px
+    <1.5 m      12464    0.0%   26.6%   73.4%      38.7%    13.4%    0.000   0.050     71.3
+    1.5-3 m     13190   15.1%   60.6%   24.2%      10.1%    37.1%    0.333   0.500     31.6
+    3-5 m        9636   28.3%   45.4%   26.3%      19.6%    11.5%    0.583   0.583     17.4
+    5-8 m       12930   30.0%   48.5%   21.5%      12.2%    21.8%    0.611   0.725     10.6
+    >8 m        23780   10.7%   44.3%   44.9%      33.2%    10.7%    0.083   0.225      6.7
+
+  fate of every BUMPER-BAND sample that FACES a camera (n=11480868); 55.7% of all samples were on the target's own far faces and are excluded:
+    fov             8906164   77.57%
+    visible         1036341    9.03%
+    hub              757108    6.59%
+    robot            429992    3.75%
+    trench           186441    1.62%
+    bump             135535    1.18%
+    tower             29254    0.25%
+    wall                 33    0.00%
+
+  by scenario context (where the TARGET is):
+    context           n    full    part   blind  sil-blind   rescue   dominant blind cause
+    open          20170   22.0%   44.7%   33.3%      22.6%    16.3%   hub 62%  robot 19%  trench 10%
+    near_hub      19807   18.9%   48.2%   33.0%      20.4%    17.5%   hub 54%  robot 28%  trench 9%
+    on_bump       19485   13.7%   52.4%   33.9%      18.9%    22.8%   hub 50%  robot 28%  trench 12%
+    in_trench      3186    9.6%   60.7%   29.7%      25.0%     9.1%   hub 53%  trench 33%  fov 8%
+    pinned         9352    0.0%   19.3%   80.7%      47.4%     8.2%   fov 89%  robot 6%  trench 2%
+
+  why a target is NOT fully band-visible, charged once per (observer, target, frame) over the whole ring:
+    band blind in all cameras  (n=  28346): hub 41.1%  fov 29.0%  robot 19.3%  trench 9.0%  bump 1.3%  tower 0.4%
+    band partially visible     (n=  32505): visible 53.7%  robot 17.8%  hub 14.8%  bump 7.4%  trench 5.3%  tower 1.1%
+
+  band-blind episodes, any range: n=7227  median 0.60 s  p75 1.20  p90 2.40  p95 3.60  p99 8.40  max 29.70 s
+      P(duration): >0.25s 100.0%  >0.5s 65.7%  >1.0s 31.2%  >2.0s 13.3%  >4.0s 4.2%
+      share of total blind TIME spent in episodes >0.5s 91%  >1.0s 70%  >2.0s 49%
+      blind time / observed time = 0.394
+  band-blind episodes, target within 6 m: n=4149  median 0.60 s  p75 1.20  p90 2.10  p95 3.30  p99 8.10  max 29.70 s
+      P(duration): >0.25s 100.0%  >0.5s 65.0%  >1.0s 30.7%  >2.0s 12.6%  >4.0s 3.5%
+      share of total blind TIME spent in episodes >0.5s 91%  >1.0s 69%  >2.0s 47%
+      blind time / observed time = 0.219
+  silhouette-blind episodes, within 6 m: n=3098  median 0.60 s  p75 0.90  p90 1.50  p95 2.10  p99 6.30  max 27.90 s
+      P(duration): >0.25s 100.0%  >0.5s 54.3%  >1.0s 18.8%  >2.0s 5.6%  >4.0s 1.5%
+      share of total blind TIME spent in episodes >0.5s 84%  >1.0s 54%  >2.0s 32%
+      blind time / observed time = 0.120
+=== range-capped headline, primary rig (solid robots) ===
+  targets within 3.0 m                         n= 25654  full  12.6% part  67.3% blind  20.1% silblind  17.5% rescue 11.0%   robot 61%  hub 20%  trench 11%  fov 4%
+  targets within 5.0 m                         n= 35290  full  15.1% part  59.9% blind  25.0% silblind  22.3% rescue  9.2%   robot 55%  hub 29%  trench 9%  bump 4%
+  targets within 6.0 m                         n= 39632  full  17.0% part  57.1% blind  25.9% silblind  23.3% rescue  8.6%   robot 55%  hub 30%  trench 9%  bump 4%
+  targets within 8.0 m                         n= 48220  full  17.0% part  53.8% blind  29.2% silblind  25.3% rescue 11.7%   robot 57%  hub 28%  trench 7%  bump 7%
+  targets within 99.0 m                        n= 72000  full  12.8% part  45.2% blind  42.0% silblind  35.8% rescue 13.1%   robot 52%  hub 34%  bump 8%  trench 6%
+
+=== same, OPEN-frame superstructure occluders ===
+  targets within 3.0 m                         n= 25654  full  14.3% part  77.2% blind   8.5% silblind   5.4% rescue 34.8%   hub 44%  trench 24%  robot 12%  bump 11%
+  targets within 5.0 m                         n= 35290  full  17.9% part  69.7% blind  12.4% silblind   8.9% rescue 26.5%   hub 59%  trench 17%  bump 11%  robot 7%
+  targets within 6.0 m                         n= 39632  full  20.4% part  66.7% blind  13.0% silblind   9.5% rescue 25.2%   hub 62%  trench 17%  bump 10%  robot 7%
+  targets within 8.0 m                         n= 48220  full  21.2% part  63.7% blind  15.1% silblind   9.6% rescue 35.4%   hub 57%  bump 18%  trench 13%  robot 9%
+  targets within 99.0 m                        n= 72000  full  16.8% part  56.5% blind  26.7% silblind  16.6% rescue 35.9%   hub 65%  bump 18%  trench 9%  robot 7%
+
+=== mount height WITH re-aim (pitch increased to keep the band centred) ===
+  z=0.40 m, + 0.0 deg pitch: blind  41.5% (<=6 m  25.4%)  silblind  35.8%  meanband 0.341   robot 52%  hub 34%  bump 8%  trench 6%
+  z=0.60 m, + 6.0 deg pitch: blind  36.5% (<=6 m  26.6%)  silblind  23.1%  meanband 0.360   hub 42%  robot 40%  trench 12%  bump 4%
+  z=0.75 m, +10.0 deg pitch: blind  33.3% (<=6 m  25.4%)  silblind  20.9%  meanband 0.381   hub 48%  robot 31%  trench 14%  fov 5%
+  z=0.90 m, +14.0 deg pitch: blind  31.9% (<=6 m  23.9%)  silblind  20.2%  meanband 0.395   hub 50%  robot 27%  trench 14%  fov 6%
+  z=1.10 m, +19.0 deg pitch: blind  29.6% (<=6 m  21.7%)  silblind  18.6%  meanband 0.415   hub 54%  robot 25%  trench 12%  fov 7%
