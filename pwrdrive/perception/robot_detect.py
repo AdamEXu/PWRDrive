@@ -1221,7 +1221,7 @@ class TrackerConfig:
     # the posterior. Without the floor, 75 repeats of a systematically wrong detection
     # drive sigma_pos to 0.058 m — the mechanism that turned tape lines into three
     # confident stationary "opponents".
-    common_sigma_m: float = 0.20
+    common_sigma_m: float = 0.25
     # Two ROBOT CENTRES cannot be closer than a bumper side (0.87-0.914 m) — squared-up
     # contact is the minimum. So same-alliance detections inside this radius are two
     # views of one target, not two targets, and fusing them is a physical statement

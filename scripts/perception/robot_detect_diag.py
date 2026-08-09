@@ -80,7 +80,7 @@ def _stages(img, calib, cam_h, pitch, cfg) -> dict[str, int]:
     out = {"window_rows": v1 - v0, "chroma_px": 0, "runs": 0, "fragments": 0,
            "resolved": 0, "confident": 0}
     for name in ("red", "blue"):
-        mask = alliance_mask(win, name, cfg.chroma_min, cfg.value_min)
+        mask = alliance_mask(win, name, cfg.chroma_soft, cfg.value_min)
         out["chroma_px"] += int(mask.sum())
         active = np.flatnonzero(mask.any(axis=0))
         if active.size < cfg.min_cols:
@@ -93,11 +93,11 @@ def _stages(img, calib, cam_h, pitch, cfg) -> dict[str, int]:
         )
         out["fragments"] += len(frags)
         for f in frags:
-            d = _resolve(f, calib, cam_h, pitch, v0, cfg, name, "")
-            if d is None:
-                continue
-            out["resolved"] += 1
-            out["confident"] += int(d.confidence >= cfg.min_confidence)
+            # _resolve returns one detection per feasible ELEVATION hypothesis, so a
+            # fragment over a BUMP legitimately yields two.
+            for d in _resolve(f, calib, cam_h, pitch, v0, cfg, name, ""):
+                out["resolved"] += 1
+                out["confident"] += int(d.confidence >= cfg.min_confidence)
     return out
 
 

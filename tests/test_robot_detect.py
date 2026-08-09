@@ -103,9 +103,16 @@ def _cfg(**kw) -> RobotDetectorConfig:
     return RobotDetectorConfig(band=BAND, **kw)
 
 
-def _detect(img, calib, cfg=None, cam_h=CAM_H, yaw=0.0, ego=(0.0, 0.0, 0.0), **kw):
+# detect_robots rejects a centre outside the field, so the synthetic camera stands at
+# the field centre rather than at the origin. CAM_XY is subtracted back out wherever a
+# test asserts on field_xy, so the assertions stay in camera-relative coordinates.
+CAM_XY = (8.0, 4.0)
+
+
+def _detect(img, calib, cfg=None, cam_h=CAM_H, yaw=0.0, ego=None, **kw):
+    ego = (CAM_XY[0], CAM_XY[1], yaw) if ego is None else ego
     return detect_robots(
-        img, calib, np.array([0.0, 0.0, cam_h]), yaw, 0.0, cfg or _cfg(),
+        img, calib, np.array([CAM_XY[0], CAM_XY[1], cam_h]), yaw, 0.0, cfg or _cfg(),
         ego_pose=ego, camera="t", **kw,
     )
 
@@ -192,7 +199,7 @@ def test_bearing_is_recovered_off_axis_and_the_field_position_follows_the_camera
         assert len(dets) == 1
         assert dets[0].bearing_rad == pytest.approx(bearing, abs=0.02)
         th = 0.7 + dets[0].bearing_rad
-        assert dets[0].field_xy == pytest.approx(
+        assert dets[0].field_xy - np.array(CAM_XY) == pytest.approx(
             np.array([dets[0].range_m * math.cos(th), dets[0].range_m * math.sin(th)]),
             abs=1e-6,
         )
@@ -323,7 +330,7 @@ def test_body_frame_position_is_the_ego_relative_one():
     calib = _calib()
     # An ego at the field centre, not at the origin: detect_robots rejects a centre
     # outside the field, and a camera at (0, 0) looking at yaw -2.4 puts one there.
-    ex, ey = 8.0, 4.0
+    ex, ey = CAM_XY
     for yaw in (0.0, 1.2, -2.4):
         img = _paint(3.0, calib)
         d = detect_robots(
@@ -398,3 +405,74 @@ def test_band_cov_and_kappa_constants_are_the_ones_the_error_budget_quotes():
     assert pytest.approx(4.0 / math.pi, rel=1e-6) == KAPPA_MEAN
     c = band_cov(0.0, 0.05, 0.26, pose_sigma=0.0)
     assert c[1, 1] > 20 * c[0, 0]
+
+
+# --- regressions from the adversarial review ------------------------------------------
+
+
+def test_a_floor_stripe_at_band_chroma_is_not_ranged_as_a_bumper():
+    """The field's painted ALLIANCE ZONE lines are redness 0.81 / blueness 0.65 — past
+    any chroma gate that still admits shaded cloth. They must be rejected on GEOMETRY.
+    A stripe on the carpet recedes across the image, so its along-range extent is metres
+    where a square footprint's is at most one side."""
+    calib = _calib()
+    img = np.zeros((H, W, 3), dtype=np.uint8)
+    img[:, :] = CARPET
+    for u in range(600, 1320):
+        # A 0.05 m wide stripe on the carpet, running obliquely away from the camera.
+        r = 1.2 + 0.006 * (u - 600)
+        v_far = int(round(_row(0.0, r + 0.05, calib)))
+        v_near = int(round(_row(0.0, r, calib)))
+        img[max(v_far, 0) : min(v_near + 1, H), u] = RED
+    assert _detect(img, calib) == []
+
+
+def test_field_bounds_reject_a_centre_the_wall_forbids():
+    calib = _calib()
+    img = _paint(3.0, calib)
+    # Camera 1.0 m from the wall looking at it: a robot centre 3 m further is impossible.
+    assert detect_robots(img, calib, np.array([1.0, 4.0, CAM_H]), math.pi, 0.0, _cfg(),
+                         ego_pose=(1.0, 4.0, math.pi), camera="t") == []
+    assert len(_detect(img, calib)) == 1
+
+
+def test_field_static_boxes_loads_from_a_foreign_cwd():
+    import os
+    from pathlib import Path
+
+    from pwrdrive.perception.robot_detect import field_static_boxes
+
+    here = Path.cwd()
+    try:
+        os.chdir("/tmp")
+        assert len(field_static_boxes()) > 0
+    finally:
+        os.chdir(here)
+
+
+def test_one_target_seen_by_five_cameras_does_not_sharpen_the_common_mode():
+    """Folding k views of one robot as k independent measurements took sigma_pos from
+    0.250 to 0.112 on errors that are common-mode (ego pose, extrinsics, band model)."""
+    trk = RobotTracker()
+    trk.update([_det(5.0, 3.0, sigma=0.25) for _ in range(5)], 0.0)
+    assert len(trk.tracks) == 1
+    assert trk.tracks[0].sigma_pos > 0.20
+
+
+def test_repeated_identical_detections_cannot_manufacture_certainty():
+    """A Kalman filter shrinks P as 1/n. The detector's error is not white, so the
+    posterior is floored at the measured common-mode sigma."""
+    trk = RobotTracker()
+    for i in range(75):
+        trk.update([_det(5.0, 3.0, sigma=0.25)], i / 15.0)
+    assert trk.tracks[0].sigma_pos >= trk.cfg.common_sigma_m - 1e-9
+
+
+def test_association_is_one_to_one():
+    """Two detections a full footprint apart are two robots, not one track at their
+    midpoint. Inside fuse_radius they are two views of one robot and DO merge, because
+    two robot centres cannot be that close."""
+    trk = RobotTracker()
+    trk.update([_det(5.0, 3.0)], 0.0)
+    trk.update([_det(5.0, 3.0), _det(6.0, 3.0)], 1 / 15.0)
+    assert len(trk.tracks) == 2

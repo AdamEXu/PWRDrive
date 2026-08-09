@@ -553,3 +553,45 @@ The rest of the seams:
 The default rig is unchanged, so nothing above alters any existing simulation result.
 `scripts/perception/coverage_geometry.py` is unmodified and runs against either rig
 through the environment variable.
+
+---
+
+## 11. The forward seam — measured with the detector, not with geometry alone
+
+`scripts/perception/forward_seam.py`. §4 asked "is this bearing inside some frustum" and
+answered yes almost everywhere on the 5 x AR0234 rig. That is the wrong question: a
+bumper band 4 deg inside an image edge is clipped by the frame, loses the silhouette end
+that carries its centre, and sits where distortion is largest. The right question is the
+**margin to the nearest image edge**, and it exposes a hole this document did not have.
+
+The two front cameras inherit the OV2311 robot-code yaws, **+45.000 deg** and
+**−52.904 deg** (§5 mount table). At 98 deg HFOV their image edges land at −4.0 deg and
+−3.9 deg. **The forward direction is the seam between them**, and 38 of 360 bearings are
+inside no image at all — the worst at −13 deg.
+
+| | as built | `rear_left_out` re-aimed forward |
+|---|---|---|
+| bearings in NO image | **38 of 360** | 31 of 360 |
+| bearings under 8 deg from an image edge | 54 of 360 | 48 of 360 |
+| worst margin within \|bearing\| ≤ 30 deg | **uncovered, at −13 deg** | +13.0 deg |
+| detector P(err < 0.5 m), \|bearing\| ≤ 40 deg, r ∈ {1.5, 2, 3, 4} m | **57.3%** | **79.3%** |
+| ... at r = 1.5 m / 2.0 m | 14/41, 33/41 | **39/41, 41/41** |
+
+**Recommendation.** `rear_left_out` is the only mount in `AR0234_MOUNTS` marked
+`PROPOSED` — no such bracket exists. Aim it **forward (yaw 0)** on a third front plate at
+(0.313, 0.008, 0.475), alongside the existing Plate A and Plate C positions, rather than
+at 202.6 deg. It costs a bracket, not a re-mount, and §5 already flags that mount's aim
+as provisional because it was optimised against a 98 deg HFOV this lens does not have.
+The price is the rear-left coverage it was aimed at; the census says rear coverage is
+worth less than a forward hole in the direction the robot drives.
+
+**What it does not fix.** The hole at 3–4 m dead ahead survives a forward-aimed camera.
+Ray-casting from that mount with the ego's own body left in — the census and the detector
+evaluation both *remove* it, so their rays do not die in the chassis the camera sits
+inside — shows the blocker at 4 m and 6 m is **field geometry**, not the ego and not the
+aim. That is a mount-height question and §6 is the study for it. The ceiling is hard and
+the FIELD sets it: `TRENCH_CEILING_Z = 0.5652` and `FRONT_MOUNT_Z_MAX = 0.4937` (the
+stowed intake). **A front camera cannot usefully go higher than it already is.**
+
+`docs/robot_detection.md` §26 carries the same result from the detector's side, including
+the ~0.5 s detection dropouts a straight-line pass through the seam produces.

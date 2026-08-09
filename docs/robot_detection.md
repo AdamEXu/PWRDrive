@@ -13,8 +13,15 @@ uv run python scripts/perception/bumper_geometry.py         # geometry, error bu
 uv run pytest tests/test_robot_detect_geometry.py           # the estimators, round-tripped
 ```
 
-Part II (§13 onward) records what was actually built and what it measures under
+Part II (§13 onward) records what was actually built and what it measured under
 occlusion, including the places where measurement contradicted Part I (§18).
+
+> **Read Part III (§20 onward) first, and treat it as authoritative.** An adversarial
+> review of the Part II build found two false headline claims and eight defects, seven
+> of them fixed here. **Every accuracy number in Parts I and II is CONDITIONAL on a
+> 0.75 m match gate and must not be read as unconditional.** Part III restates the
+> measurement without that gate, records what each fix cost and bought, and carries the
+> belief-integration diff. Where Part III and Parts I–II disagree, Part III is right.
 
 **The decision in one paragraph.** One cue — the rule-mandated alliance-coloured BUMPER
 ZONE — read as a set of per-column vertical runs rather than as a rectangle, ranged by
@@ -1187,3 +1194,850 @@ be measured on the actual hardware before the layout is committed.
   "no bumper band was *observed* inside R at this bearing", which is weaker than "no robot
   is there" — a fully occluded robot produces the same profile. Wiring it into
   `FrustumReport.p_detect_fn` needs the occlusion prior folded in (§9.5) and is not done.
+
+---
+
+# Part III — after adversarial review: what is fixed, what it costs, and what it measures
+
+Everything below is produced by:
+
+```
+PWRDRIVE_CAMERA_RIG=ar0234_5cam uv run python scripts/perception/robot_detect_eval.py --rollouts 6 --seconds 16
+PWRDRIVE_CAMERA_RIG=ar0234_5cam uv run python scripts/perception/forward_seam.py
+PWRDRIVE_CAMERA_RIG=ar0234_5cam uv run python scripts/perception/sim_band_calibration.py
+uv run python scripts/perception/measure_detectors.py
+uv run pytest tests/test_robot_detect.py tests/test_robot_detect_geometry.py
+```
+
+## 20. The approach, and why it survived review
+
+An FRC robot is required by rule to wear alliance colour across a **known height band**
+(`manual.md:366`, BUMPER ZONE 2.5–5.75 in; G410 forbids lifting it out). That is the
+only feature on an opponent that is simultaneously *required to exist*, *required to sit
+at a known height*, and *alliance-coded*. A known height is what converts a bearing into
+a **range**, by exactly the geometry `fuel_detect` uses against the floor plane to reach
+p50 0.091 m. Nothing else on a robot offers all three.
+
+The team lead's objection — "a slightly occluded bumper becomes fully undetectable" — is
+correct about *a detector that fits a rectangle to the band*, and it is what the
+representation is built to avoid. The band is read as **per-column vertical runs**. An
+occluder removes whole columns; the range estimator does not care, because the edge row
+is one independent estimate per surviving column and `sigma_r` falls as `1/sqrt(n_cols)`.
+There is no `truncated` flag and no completeness gate anywhere in the pipeline: `n_cols`
+and the visible width enter the covariance monotonically, so **fewer visible pixels
+means a larger reported covariance, never a dropped detection**.
+
+The measurement says the objection does not bite in the band that matters. Partially
+occluded targets at 1.5–5 m are localised within 0.5 m **81.1–83.7% of the time**,
+against **79.0%** for fully visible targets — the partial stratum is *not* materially
+worse than the clean one, and its recall is *higher* (91.7–93.4% vs 79.0%), because a
+partially occluded robot is by definition a near one.
+
+Where the objection does bite is elsewhere, and honestly: **full** occlusion (§23b) and
+**structural** occlusion by field geometry (§23c) are not detection problems and no
+detector fixes them.
+
+## 21. Geometry and the error law
+
+### 21.1 Ranging
+
+For a band edge at known height `z` seen at normalised image row `yn` from a camera at
+height `h` under nose-down pitch `p`, with `A = fwd/down` the ray's forward-to-down
+ratio:
+
+```
+r_forward = (h - z - e) * A            e = carpet elevation under the TARGET
+sigma_r   = r^2 * sigma_v / (f * (h - z - e) * sqrt(n_cols))
+```
+
+The **drop** `h - z - e` is the whole story. A front plate at 0.4747 m has 0.392 m of
+drop to the sim band's top; a rear plate at 0.2527 m has 0.170 m. The same pixel of row
+noise is worth **2.3x more range error on the rear pair**, and every covariance term
+(noise, mount height, mount pitch) divides by the same drop. That is the single
+strongest argument for the mount-height recommendation in §26.
+
+The band's angular **span** gives a second range, immune to mount height, mount pitch
+and target elevation, at ~6x the noise:
+
+```
+r_span = H_band * A_top * A_bot / (A_top - A_bot)
+e_span = h - (z_top A_top - z_bot A_bot) / (A_top - A_bot)
+```
+
+`r_span` is **not** used as the number. It is used as a **shape gate** (§22) and, only
+where its elevation resolution beats what it must resolve, as the elevation channel.
+That resolution is `sigma_e = (r / H_band) * hypot(z_hi_sigma, z_lo_sigma)` — an
+amplification of **36x at 3 m** — so it can separate carpet from a 0.165 m BUMP crest
+only inside ~1.2 m for a real bumper and never for the sim's asset. Which estimator is
+believed follows from `BandModel`'s own edge sigmas, not from preference.
+
+### 21.2 The band ranges to a SURFACE
+
+For a square footprint of half-side `a` at line-of-sight-relative yaw `psi`, the
+silhouette is `2a(cos psi + sin psi)` wide and the body's nearest point is a vertex at
+that same distance in front of the centre. So
+
+```
+r_centre = r_nearest_visible_column + a * kappa,     kappa = 0.5 * apparent_width / a
+```
+
+is exact for an unoccluded view and needs no fitted footprint constant. Anchoring on the
+**nearest** visible column rather than the median is worth +0.09 m at p50 and takes
+badly-centred detections from 37.5% of output to 11.8%.
+
+### 21.3 Which axis partial occlusion damages
+
+With one end of the silhouette cut, the centre lies anywhere in the width the occluder
+could be hiding: `sigma_cross` saturates at ~0.26 m, independent of range. Not knowing
+*where along the silhouette* you are also costs range, but only at `E[tan psi] = 0.44`
+of what it costs cross-range. The damaged axis is **cross-range**; the previous detector
+inflated the along-range axis, which is the wrong one.
+
+## 22. The gates, and what each one is worth
+
+Measured by ablation over 240 frames x 5 cameras of the census scenario
+(`/tmp/adv`-style harness; unconditional P(err<0.5 m) over all targets, phantom = a
+detection more than 1.5 m from every robot):
+
+| variant | P(err<0.5 m) | detections | phantom |
+|---|---|---|---|
+| all gates on | 23.7% | 505 | **4.0%** |
+| no depth-extent gate | 23.4% | 523 | 5.5% |
+| **no shape gate** | 24.0% | 763 | **19.1%** |
+| no field bounds | 23.7% | 506 | 4.2% |
+| no width gate | 22.9% | 495 | 4.0% |
+| hard chroma only (no soft gate) | 24.9% | 525 | 8.0% |
+| merge without the width guard | 22.9% | 495 | 4.0% |
+
+Read that as: **the gates cost essentially nothing in accuracy and are worth a factor of
+five in phantoms.** The shape gate alone is the difference between 4.0% and 19.1%.
+
+- **Shape gate** — `r_edge / r_span` in `[0.35, 2.20]`: the observed band height in units
+  of the modelled one. Now applied whenever *any column* shows both boundaries, not only
+  when the whole fragment does. Restricting it to uncut fragments was the hole through
+  which 41 of 64 empty-field tape detections arrived.
+- **Depth-extent gate** — `r_cols` p95 − p5 must fit `1.15 x footprint` plus 3 sigma. A
+  square footprint spans at most `2a max(cos psi, sin psi)` = one full side in depth,
+  whatever is occluded; a painted line receding across the image spans metres. This is
+  the only gate that fires on a floor stripe whose near edge is off-frame, which is
+  exactly the near-field case where no span exists.
+- **Width gate** — a square cannot subtend more than its own diagonal.
+- **Field bounds** — a robot CENTRE cannot come within half a footprint of the wall
+  (`bounds_inset_m = 0.30`), and cannot be inside a HUB (`reject_static`, filtered on
+  height so a robot on a BUMP or in a TRENCH survives). Both are now applied **inside**
+  `detect_robots`; previously they were left to a caller and no caller applied them.
+
+### 22.1 The tape lines, and why chroma cannot be the gate
+
+`_TAPE_RED_RGBA` (`core/model.py:77`) is redness **0.81**; `_TAPE_BLUE_RGBA` is blueness
+**0.65**. Both are past any chroma threshold that would still admit a shaded bumper. The
+painted ALLIANCE ZONE lines at x = 4.0033 and x = 12.5377 are therefore *unfilterable by
+colour*, and they are present in every match. They must be rejected **geometrically** —
+which is what the shape and depth-extent gates do, because a stripe lying on the carpet
+has a completely different apparent depth from a vertical band at a known height.
+
+A margin-based rejection around the known tape x-coordinates was considered and
+**rejected**: robots drive across the alliance line constantly, and a 0.6 m exclusion
+strip across the field would blind the detector exactly where scoring happens.
+
+Result, `staticfp.py` (ego alone on the field, 300 poses x 5 cameras):
+
+| | before | after |
+|---|---|---|
+| false detections | 64 (0.21 / 5-camera frame) | **7** (0.02) |
+| ... above the tracker's spawn threshold | 95.3% | 40% (0.04 / frame) |
+| reported outside the field | 9.4% | **0%** |
+
+With the soft chroma gate re-enabled (§25) the raw count is 30 (0.10/frame), of which
+40% clear `spawn_confidence` — **0.04 spawnable phantoms per frame against 0.20 before**.
+
+And the outcome that actually mattered: on an empty field with the ego parked
+(`/tmp/adv/dynamics.py` case C), the old code held **three stationary "opponents" at
+sigma_pos 0.067–0.079 m after 5 s**, one outside the field. The same script now reports
+**`ndet=0 ntracks=0` at every timestep**.
+
+## 23. The three occlusion cases
+
+### (a) PARTIAL — part of the band visible
+
+Handled by construction: per-column runs, `sigma_r ~ 1/sqrt(n_cols)`, `sigma_cross`
+saturating at the hidden width, no completeness gate. Measured (§24): partial targets at
+1.5–5 m are within 0.5 m 81–84% of the time at 92–93% recall, against 79% / 79% for
+fully visible ones.
+
+One partial case is **not** handled by the covariance alone, and is now flagged
+explicitly. A fragment seen past the edge of a *nearer* robot anchors its centre solve
+on the occluder's boundary rather than on its own near vertex, and it can do so while
+showing a plausible width and a clean top edge — a confident wrong answer, not a wide
+one. Visible width does not detect this; the presence of a **nearer alliance band
+angularly adjacent** to this one does. `_flag_occluded` inflates both axes by the
+footprint's own depth extent and cross extent and drops confidence 20% when that
+condition holds. It costs nothing in accuracy (ablation: 23.7% either way) and it is the
+only cheap signal available.
+
+### (b) FULL — the target hidden entirely
+
+No detector fixes this and this one does not pretend to. What the system does instead:
+
+- The tracker coasts on a constant-velocity model with uncertainty **clipped to the
+  reachable set** (`P_xx <= P_at_fix + reach^2`, `P_vv <= vmax^2`, then to the field), so
+  a long coast is expressible as "I do not know where this robot is" rather than as a
+  number the policy will read as a position. Unclipped, a CV filter reports a 1-sigma
+  speed above the robot's own vmax after 1.10 s and a position spread larger than the
+  field after 3 s.
+- Coast honesty, measured: at 0.5–1.5 s of coast `P(|err| > sigma_p)` is **23.9%** and at
+  >1.5 s it is **0.0%** — the declared sigma overtakes the actual error, which is the
+  property that matters. On fresh tracks it is 58.1%, against the 2-D isotropic nominal
+  of 60.7%: **calibrated, not overconfident.** (The critic's 71.9% figure was against the
+  same nominal and *was* overconfident.)
+- `unobstructed_bearings` emits the free-space byproduct of the same column scan. Read it
+  exactly as stated: it says a band was not **observed**, which is weaker than "no robot
+  is there" — a fully occluded robot produces the same profile. §27 specifies how it
+  enters `FrustumReport.p_detect_fn` with the occlusion prior, not as a hard carve. **It
+  is emitted but not yet wired.**
+- `max_coast_s = 8.0` against the census p99 blind episode within 6 m of 6.24 s.
+
+### (c) STRUCTURAL — field geometry and the observer's own body
+
+This is a mounting question and it now has a measured answer. See §26.
+
+## 24. Measured accuracy, stratified on ground truth
+
+`robot_detect_eval.py`, 6 rollouts x 16 s x 15 Hz of the census's own 6-robot scenario,
+5 x AR0234 @ 1920x1200, every frame rendered through the real intrinsics with
+Brown-Conrady distortion. **n = 7200 (frame, target) over 1440 frames x 5 cameras; 6018
+of them have a band sample inside some frustum.** Every stratum is cut on **ground
+truth** — visible fraction by `mujoco.mj_ray` against the geometry the renderer draws,
+range and bearing from true poses. Nothing is bucketed by the detector's own estimate.
+
+**The headline is UNCONDITIONAL.** `P(<0.5 m)` below is the probability that the nearest
+detection *anywhere in the frame* is within 0.5 m of the target. A target whose closest
+detection is 2 m away scores a 2 m error, not a missed sample. The earlier build quoted
+`within 0.5 m` **conditional on a 0.75 m match gate** — i.e. `P(err<0.5 | err<=0.75)` —
+next to an unconditional 17-placement bar. That was the single most misleading number in
+Part II and it is retracted.
+
+**Overall, all in-frustum targets (n = 6018):**
+
+| | |
+|---|---|
+| P(nearest detection < 0.5 m) | **22.9%** |
+| nearest-detection distance p50 / p90 | 7.079 m / 15.195 m |
+| P(nothing within 1.5 m) | 68.9% |
+| recall (a detection inside 0.75 m) | 27.2% |
+| position error given a match, p50 / p90 | 0.203 m / 0.582 m |
+| within 0.5 m given a match | 84.4% |
+| alliance ID correct | 97.1% |
+| **track** position error p50 / p90 (what the policy reads) | **0.369 m / 1.089 m** |
+| track within 0.5 m | 61.2% |
+| near-miss (0.75–1.5 m of a real robot) | 11.8% of detections |
+| **phantom (>1.5 m from every robot)** | **5.6% of detections, 0.14 per 5-camera frame** |
+
+Those overall numbers are dominated by the 3595 of 6018 observations in which the target
+is **fully occluded** and the 3253 beyond 8 m, where the detector reports nothing by
+design. They are the right *unconditional* headline and the wrong number to design
+against. The strata are where the information is.
+
+**By ground-truth visible fraction:**
+
+| stratum | n | P(<0.5 m) | p50 near | recall | p50 given match | alliance |
+|---|---|---|---|---|---|---|
+| full ≥0.95 | 463 | **79.0%** | 0.138 | 79.0% | 0.122 | 100.0% |
+| partial 0.60–0.95 | 613 | 64.8% | 0.239 | 68.5% | 0.171 | 99.5% |
+| partial 0.30–0.60 | 610 | 54.6% | 0.407 | 63.9% | 0.259 | 97.7% |
+| partial 0.05–0.30 | 737 | 25.4% | 3.878 | 39.5% | 0.405 | 97.3% |
+| occluded <0.05 | 3595 | 2.7% | 9.717 | 4.6% | 0.443 | 83.2% |
+
+**Partially occluded only, by ground-truth range — the stratum that decides the question:**
+
+| stratum | n | **P(<0.5 m)** | p50 near | recall | p50 given match | p50 track |
+|---|---|---|---|---|---|---|
+| 0–1.5 m | 243 | 53.5% | 0.467 | 88.9% | 0.417 | 0.434 |
+| **1.5–3 m** | 410 | **83.7%** | **0.213** | **91.7%** | 0.190 | 0.219 |
+| **3–5 m** | 228 | **81.1%** | **0.215** | **93.4%** | 0.196 | 0.246 |
+| 5–8 m | 471 | 49.7% | 0.507 | 57.1% | 0.241 | 0.378 |
+| >8 m | 608 | 4.1% | 9.099 | 4.4% | 0.247 | 0.784 |
+
+**By ground-truth range, all visibilities:**
+
+| stratum | n | P(<0.5 m) | recall | p50 given match | P(track err > 3 sigma) |
+|---|---|---|---|---|---|
+| 0–1.5 m | 385 | 39.2% | 65.7% | 0.418 | **20.1%** |
+| 1.5–3 m | 678 | **76.1%** | 84.1% | 0.166 | 1.9% |
+| 3–5 m | 560 | 61.8% | 68.4% | 0.148 | 4.3% |
+| 5–8 m | 1142 | 29.2% | 34.4% | 0.238 | 5.5% |
+| >8 m | 3253 | 1.0% | 1.1% | 0.263 | 2.1% |
+
+**Continuity matters more than anything else in the table:** targets continuously seen
+for the last second are within 0.5 m **70.3%** of the time (p50 0.184 m, recall 75.0%);
+targets fully hidden at any point in the last second are at **17.6%**.
+
+### 24.1 The covariance
+
+Mahalanobis distance to the nearest real robot, **over every detection with no distance
+censoring** (the earlier build conditioned on being within 1.5 m of a robot, which
+discards exactly the detections that are by construction outside any ellipse):
+
+| sample | n | p50 (chi2_2 median 1.39) | inside 68% | inside 95% | inside 99% |
+|---|---|---|---|---|---|
+| ALL detections | 3549 | 2.28 | 50.0% | **66.9%** | 83.1% |
+| within 1.5 m only | 3351 | 1.86 | 53.0% | 70.8% | 87.8% |
+
+`P(error > 3x the declared 1-sigma major axis) = 17.6%` over all detections. Residuals:
+along-range bias **+0.131 m** (|err| p50 0.325 m, declared sigma p50 0.241 m),
+cross-range bias −0.031 m (|err| p50 0.201 m, declared 0.300 m).
+
+**Say it plainly: the detection-level covariance is calibrated near the median and
+overconfident in the tail.** The error distribution is heavy-tailed — the tail is
+phantoms and occluder-anchored detections, which are outside *any* finite ellipse, not a
+sigma that is 1.5x too small. Adding more sigma does not fix a heavy tail; it only makes
+the good detections useless. What fixes it is (a) the phantom reduction above, and (b) a
+**posterior covariance floor in the tracker**, because the residual bias is systematic
+and a Kalman filter shrinks `P` as `1/n` on measurements whose error is a constant.
+
+Three mechanisms were adding certainty the measurement chain cannot deliver, all fixed:
+
+1. **Multi-camera deflation.** Every camera's view of one robot was folded as an
+   independent measurement in one cycle: `sigma_pos` 0.250 → 0.177 (k=2) → **0.112**
+   (k=5), on errors dominated by ego pose, extrinsics and the band model — which are
+   *common-mode* and do not average down. `RobotTracker._fuse` now collapses
+   same-alliance detections within 0.60 m into one measurement, combining only the
+   independent part `R - sigma_common^2 I` by inverse-variance weighting and adding the
+   common part back once. Measured: 0.250 → 0.226 (k=2) → **0.211** (k=5).
+   *0.60 m is a physical statement, not a heuristic: two robot centres cannot be closer
+   than a bumper side (0.87–0.914 m), so anything inside 0.60 m is two views of one
+   target.*
+2. **Greedy many-to-one association.** Two detections 0.6 m apart both claimed one track
+   and planted it at their midpoint. Association is now one-to-one (a track, once
+   claimed in a cycle, is not offered again).
+3. **No posterior floor.** 75 repeats of an identical detection drove `sigma_pos` to
+   **0.058 m**. The posterior is now floored at `common_sigma_m = 0.25 m`, which is the
+   *measured* detection-level 2-D median error. Same test: **0.200 m**, flat.
+
+Track-level honesty after all three, which is what the policy actually reads:
+
+| coast age | n | p50 \|err\| | p50 sigma_p | P(\|err\| > sigma_p) | P(\|v err\| > sigma_v) |
+|---|---|---|---|---|---|
+| fresh <0.15 s | 2447 | 0.368 | 0.250 | **58.1%** | 65.4% |
+| 0.15–0.5 s | 472 | 0.550 | 0.438 | 63.3% | 60.1% |
+| 0.5–1.5 s | 360 | 0.677 | 0.994 | **23.9%** | 46.4% |
+| >1.5 s | 242 | 1.113 | 3.176 | **0.0%** | 40.1% |
+
+The correct reference for `P(|err| > sigma)` on a 2-D isotropic Gaussian is **60.7%**,
+not 50%. Position is calibrated at every age. Velocity is still ~5 points overconfident
+on fresh tracks.
+
+### 24.2 The bar, head-to-head, on the rig the robot actually wears
+
+`measure_detectors.py`, unchanged protocol, same 17 placements, same as-built
+**4x OV2311 mono @ 800x600**:
+
+| | before | after |
+|---|---|---|
+| best-of-4-camera error to the true opponent, p50 / p90 | 1.48 m / 2.74 m | **0.32 m** / 1.22 m |
+| placements with a detection within 0.5 m | **0 / 17** | **4 / 17** |
+| detect cost per camera-frame p50 | 25.4 ms | **1.1 ms** |
+
+4/17 is not a working detector and is not claimed as one. The ceiling on this rig is
+geometric, not algorithmic: **only 11 of 68 (placement, camera) pairs have the opponent
+inside a frustum at all**, and restricted to those the detector is within 0.5 m on 3 of 5
+placements at p50 0.34 m. On 800x600 the sim's 0.066 m band is 10 px at 3 m. **The
+colour-camera purchase is not an optimisation of this number; it is the precondition for
+it.**
+
+## 25. Colour: a cliff, replaced by a slope
+
+`chroma = (C - max(other two)) / C`, normalised by the dominant channel so cloth in
+shade is darker but no less red, and using the **max** of the other two — not the mean —
+because that is what separates a red bumper from the field's orange BUMP. Measured on
+rendered frames: bumper 0.929, BUMP crest 0.54, fuel 0.14, hub 0.13. A mean-based score
+puts the BUMP at 0.69 and the gap disappears.
+
+A single hard threshold at 0.62 gave the detector **~1.5x headroom on a quantity that
+has never been measured on hardware**, and failed *totally* below it. Desaturating the
+sim's bumper toward grey over 26 unoccluded placements:
+
+| saturation scale | P(err<0.5 m) — hard gate only | P(err<0.5 m) — soft gate | no detection (soft) |
+|---|---|---|---|
+| 1.00 | 80.8% | 80.8% | 3.8% |
+| 0.50 | 80.8% | 76.9% | 7.7% |
+| 0.45 | **34.6%** | 76.9% | 7.7% |
+| 0.40 | **0.0%** | 76.9% | 7.7% |
+| 0.30 | 0.0% | 73.1% | 11.5% |
+| 0.25 | 0.0% | **0.0%** | 100.0% |
+
+The gate is now two-level. `chroma_soft = 0.45` decides what is **looked at**;
+`chroma_min = 0.62` decides how much a fragment is **believed** — below it, confidence is
+scaled continuously by how far short the fragment fell and `sigma_along` gains a term
+proportional to the shortfall. Rejection is carried by the geometric gates, which is the
+point: a colour threshold should not be the thing holding this up. **The cliff moves from
+0.45 to 0.25 — roughly 4x headroom instead of 1.5x** — and degradation before it is
+graceful (80.8 → 76.9 → 73.1%).
+
+It costs 1.2 points of unconditional accuracy in sim (24.9% → 23.7%, §22), roughly halves
+the phantom rate, and costs ~50% compute. That trade is made for hardware, where the
+quantity is unmeasured, and it should be revisited once real AR0234 frames of the team's
+actual bumper cloth under venue lighting exist.
+
+Everything else that was corrupted barely moved the result at all — exposure x0.5–x2.0,
+gamma 0.7/1.5, AWB ±15% per channel, Gaussian noise to 10 DN, JPEG q60 at 4:2:0, and
+21 px of horizontal motion blur all keep P(err<0.5 m) between 73% and 81%. That
+robustness is real and it is the robustness of a *ratio* test.
+
+## 26. The forward wedge, and the mount recommendation
+
+`coverage_geometry.py` asks "is this bearing inside some frustum" and answers yes almost
+everywhere on the 5 x AR0234 rig. That is the wrong question: a band 4 deg inside an
+image edge is clipped by the frame, loses the silhouette end that carries its centre, and
+sits where distortion is largest. `forward_seam.py` reports the **margin to the nearest
+image edge** instead, and then measures the detector against a fine bearing sweep.
+
+**As built, there is a hole dead ahead.** The two front cameras inherit the OV2311
+robot-code yaws (+45.0 deg and −52.904 deg). At a 98 deg HFOV that puts their *image
+edges* at −4 deg and −3.9 deg — the forward direction lands exactly on the seam:
+
+| | as built | fifth camera re-aimed forward |
+|---|---|---|
+| bearings in NO image | **38 of 360** | 31 of 360 |
+| bearings under 8 deg from an image edge | 54 of 360 | 48 of 360 |
+| worst margin within \|bearing\| ≤ 30 deg | **none (uncovered) at −13 deg** | +13.0 deg at −26 deg |
+
+Detector sweep, unoccluded opponent, ego yaw 0, `#` = err < 0.5 m, `-` = no detection,
+bearings −40..+40 deg in 2 deg steps:
+
+```
+as_built    r=1.5  ooooo##ooxx#x#-##---#######xxxx#oooooooxo  14/41
+            r=2.0  ##############-------#-##################  33/41
+            r=3.0  #############-#----------xo##############  28/41
+            r=4.0  --###########---------------##oo###o###--  19/41
+            P(err<0.5 m) over |bearing| <= 40 deg = 94/164 = 57.3%
+
+fifth_fwd   r=1.5  ###o####################################o  39/41
+            r=2.0  #########################################  41/41
+            r=3.0  ################x--------xo##############  30/41
+            r=4.0  --############----------xxx-##oo###o###--  20/41
+            P(err<0.5 m) over |bearing| <= 40 deg = 130/164 = 79.3%
+```
+
+**Recommendation, and it is cheap.** `rear_left_out` is the **only** mount in
+`AR0234_MOUNTS` marked `PROPOSED` — no such bracket exists yet. Aim it **forward** (yaw
+0 deg) on a third front plate at (0.313, 0.008, 0.475), alongside the existing Plate A and
+Plate C positions, instead of at 202.6 deg. That is a bracket, not a re-mount, and it
+takes forward coverage from **57.3% to 79.3%** and closes the 1.5–2.0 m wedge completely
+(14/41 → 39/41 and 33/41 → 41/41). It costs the rear-left coverage the PROPOSED mount was
+optimised for against a 98 deg HFOV the lens does not have — an aim that
+`docs/camera_hardware.md` §4 already flags as provisional.
+
+**What re-aiming does NOT fix, and this is the honest half.** The hole at 3–4 m dead
+ahead survives a forward-aimed camera. Ray-casting from that mount with the ego's own
+geometry left in (`forward_seam.ego_self_occlusion`; the census and the eval both
+*remove* the ego so their rays do not die in the chassis the camera sits inside) shows
+the blocker at 4 m and 6 m is **`world` — field geometry, not the ego and not the aim**:
+
+```
+    range   -20   -16   -12    -8    -4    +0    +4    +8   +12   +16   +20
+      1.5   ok    ok    ok    ok    ok    ok    ok    ok    ok    ok    ok
+      2.0   ok    ok    ok    ok    ok    ok    ok    ok    ok    ok    ok
+      3.0   ok    ok    ok    ok    ok    ok    ok    ok    ok    ok    ok
+      4.0world world world world world    ok world world world world world
+      6.0   ok    ok    ok world world world world world    ok    ok    ok
+```
+
+That is occlusion case (c), it is a **mount-height** question, and
+`scripts/perception/mount_height_study.py` is the tool for it. The ceiling is hard and
+the FIELD sets it: the TRENCH clear opening is `ceiling_z = 0.5652 m`, and the stowed
+intake occupies the front above ~0.5 m, so `FRONT_MOUNT_Z_MAX = 0.4937`. **A front
+camera cannot usefully go higher than it already is.** "Hardware is not a constraint"
+does not lift this one.
+
+The bearing stratum in `robot_detect_eval.py` now carries the same signal from the match
+scenario: at |bearing| < 20 deg the conditional position error is **0.44–0.54 m** against
+**0.17–0.22 m** everywhere else, and this is what produces the ~0.5 s detection dropouts
+on a straight-line pass (`/tmp/adv/dynamics.py` case A, twice in a 4 s run).
+
+## 27. Compute
+
+Per 1920x1200 camera-frame, quoted **conditioned on scene density**, because a median
+over all frames is a median over frames in which nothing is visible and the frames the
+policy needs are the crowded ones:
+
+| scene | per-camera p50 | p90 | max | x5 per frame p50 |
+|---|---|---|---|---|
+| empty field | 4.36 ms | 5.19 | 8.53 | 21.8 ms |
+| 1 opponent at 4 m | 3.69 | 9.39 | 10.05 | 18.4 ms |
+| 3 opponents at 1.5–3 m | 3.89 | 9.86 | 10.81 | 19.4 ms |
+| **5 robots inside 2.5 m (scrum)** | **7.33** | 10.79 | 11.05 | **36.7 ms** |
+| parked facing a tape line | 3.00 | 3.33 | 4.04 | 15.0 ms |
+
+At 15 Hz the scrum is **0.55 core on an M3 Max** for robot detection alone. At the
+estimated 3–5x Pi 5 derating that is **1.6–2.7 cores split across three Pis** — feasible
+on the 2/2/1 camera split, tight, and **still unmeasured on real hardware**.
+
+Getting there needed three things. `(C - max(others))/C > t` is exactly
+`max(others) < (1-t) C` — two integer compares on the uint8 frame. Only columns
+containing alliance chroma reach the run extractor. And `np.nanpercentile`, called three
+times per fragment per elevation hypothesis on a 1000-column array, was 40% of the
+detector — one `np.sort` and four index lookups replaced it. `_group_fragments` is now
+bounded (`max_runs = 20000`, `max_open_frags = 256`), far above anything a legal field can
+produce, so a pathological frame cannot become an unbounded Python loop.
+
+## 28. Failure modes, ranked
+
+1. **Inside 1.5 m: P(<0.5 m) = 39.2%, p50 given a match 0.418 m, P(track err > 3 sigma)
+   = 20.1%.** From a level 0.4747 m plate the near half of the band falls below the
+   frame. §4.1's claim that multi-camera fusion covers this **is not supported**. The
+   untested fix is nose-down pitch on the front pair; all numbers here are at pitch 0
+   because the CAD says the plates are vertical.
+2. **The forward seam** (§26) — 38 of 360 bearings in no image at all, costing ~22 points
+   of forward accuracy. Fixable by re-aiming the one PROPOSED mount.
+3. **Phantoms: 5.6% of detections, 0.14 per 5-camera frame.** Down 2.8x, not gone. They
+   are alliance-coloured field furniture surviving the geometric gates.
+4. **Beyond 8 m: recall 1.1%.** By design (`max_range = 8.0`); past it the band is under
+   12 px and 68% of pairs are blind anyway.
+5. **Two same-alliance robots at the same bearing.** Merging is now blocked when the
+   combined silhouette exceeds one footprint diagonal, so the pair is no longer collapsed
+   into a fabricated midpoint. Measured cleanly (fresh scene, two red robots at 3 m,
+   0.95–1.8 m apart): **3 detections resolving to 2 tracks**, errors 0.22 m and 0.75 m.
+   *The critic's 13-detection "ghost swarm" for this case is an artefact of its own
+   harness — `battery3.py` leaves robots elevated at BUMP height from its previous case,
+   and `Stage.set` preserves z. Re-run with a fresh Stage it does not reproduce.*
+6. **Targets on a BUMP.** Now correct in direction: supplying the field map takes the
+   best error from **1.06 m to 0.26 m** where it previously made things *worse*. The cost
+   is hypothesis duplication (9 detections vs 3 for one target), because from one band
+   edge the carpet and crest solutions are genuinely both self-consistent and the bias is
+   one-sided, so no symmetric sigma covers it. Two hypotheses at half confidence is the
+   honest output; a single averaged one is not.
+7. **Velocity p50 1.595 m/s** against robots reaching 4.4 m/s. §29.
+
+## 29. Velocity, and why the filter is not the lever
+
+The detector produces no velocity. It comes from the tracker's CV model, and the tracker
+sweep re-runs the *recorded detection stream* through `accel_sigma` in {1.5, 2.5, 4, 6}
+x two gates: **flat at 1.278–1.432 m/s**. §8's negative results survive real detections —
+rate is not the lever and neither is the motion model. Only `sigma_p` moves the number.
+§8 predicted 0.31–0.40 m/s assuming `sigma_p` = 0.03–0.09 m; the measured detection-level
+`sigma_p` is 0.21 m, so **the honest promise is ~1.3 m/s** and reaching 0.4 m/s needs
+`sigma_p` ~ 0.08 m — a 2.6x improvement in detection accuracy, not a better filter.
+
+The 0.63 m/s in the belief layer's records is **not comparable**: it was measured with
+`belief/sensor.py`'s *synthetic* detections, never with a detector reading imagery.
+
+## 30. Sim-validated vs needing real hardware
+
+**Validated in sim, and I believe these transfer as *shapes* not as *values*:** the
+ranging geometry (round-tripped against forward projection in
+`tests/test_robot_detect_geometry.py`), the `1/sqrt(n_cols)` partial-occlusion law, the
+`1/drop` mount-height law, the shape and depth-extent gates, the tracker's reachability
+clipping and posterior floor, the compute profile's *shape* (not its absolute values).
+
+**Needs real hardware before any of it is trusted:**
+
+- **Chroma, all of it.** The bumper's redness (0.929), the BUMP's (0.54), the tape's
+  (0.81/0.65) and both gate thresholds are properties of sim *materials*, not of a Bayer
+  sensor under venue lighting with AWB. The red-vs-orange separation is a genuine hue
+  confusion at low saturation on real hardware. **Measure the team's actual bumper cloth
+  through an AR0234 before fixing any threshold.**
+- **Both covariance floors.** `sigma_centre_m = 0.16`, `sigma_depth_m = 0.10` and
+  `common_sigma_m = 0.25` are declared as **fitted to the sim asset** and must be
+  re-fitted.
+- **Pi 5 throughput.** The 3–5x derating is an estimate.
+- **Mount pitch.** Every number is at pitch 0.
+- **The `RULE_BAND` path end to end.** Exercised only by synthetic frames.
+- **No real AR0234 frames exist.** None. The whole hardware claim rests on a datasheet.
+
+### 30.1 The blocking sim defect (unchanged, and it is larger than §9.1 said)
+
+`sim_band_calibration.py` ray-casts each chroma boundary pixel back to its 3-D hit, over
+18 placements x 15 columns. The **top** boundary is a real height, 0.0828 ± 0.0015 m. The
+**bottom** boundary is **not a height at all** — 0.0168 ± 0.0150 m, wherever the robot's
+own climber and chassis meshes stop covering its bumper. The rendered band is **0.066 m
+tall against the rule's 0.0826**, and the coloured region's nearest visible pixel sits
+**~0.25 m behind the footprint's nearest vertex** (`SIM_BAND.silhouette_inset`;
+`RULE_BAND` is 0). So the §9.1 mesh-height shift is **necessary and not sufficient** —
+the superstructure must also clear `z < 0.14605`. **Every end-to-end number in Part III
+is measured against a defective target.**
+
+## 31. Critique: applied, and rejected
+
+| # | severity | defect | disposition |
+|---|---|---|---|
+| 1 | fatal | headline accuracy conditional on a 0.75 m match gate | **applied.** `Rec.near_err` is ungated; every table leads with unconditional `P(<0.5 m)` and reports recall/conditional as decomposition. |
+| 2 | fatal | tape-line phantoms the tracker converges on | **applied.** Shape gate universalised, depth-extent gate added, field bounds + `reject_static` inside `detect_robots`. 64 → 7 (30 with the soft gate, 40% spawnable). Empty-field track count 3 → **0**. |
+| 3 | fatal | covariance deflated by multi-camera folding, greedy association, no floor | **applied.** Per-cycle fusion with a common-mode block, one-to-one association, posterior floor at 0.25 m. Track `P(\|e\|>sigma_p)` 58.1% vs 60.7% nominal. |
+| 4 | major | two same-alliance robots → ghost swarm | **partly applied, partly rejected.** Merge width guard added. The 13-detection reproduction is **rejected**: `battery3.py` case 4c inherits elevated robot z from its own case 3c. Clean: 3 detections, 2 tracks. |
+| 5 | major | ~16 deg forward blind wedge, invisible to every table | **applied.** Bearing stratum added; `forward_seam.py` written; wedge decomposed into an aim seam (fixable, 57.3% → 79.3%) and field geometry (not fixable by aim). |
+| 6 | major | BUMP elevation channel never fires; the map makes it worse | **applied.** Elevation is now a fixed point of the field map, not a span vote. Best error with the map 1.06 m → **0.26 m**; genuine ambiguity emits two hypotheses. |
+| 7 | major | chroma is a cliff with 1.5x headroom | **applied.** Two-level gate; cliff at 0.45 → **0.25**; chroma scores continuously into confidence and sigma. |
+| 8 | major | compute quoted at a median dominated by empty frames | **applied.** Reported by scene density; `_group_fragments` bounded. Scrum p50 36.7 ms / 5-camera frame. |
+| 9 | major | occluder-clipped fragments are confidently wrong | **applied.** `_flag_occluded` inflates on a *nearer adjacent band*, not on visible width. |
+| 10 | minor | off-field detections; `reject_static` never called | **applied.** Both inside `detect_robots`; bound is a 0.30 m **inset**, not an outset. 9.4% → 0%. |
+| 11 | minor | `field_static_boxes()` relative path | **applied.** Package-anchored; `tests/test_robot_detect.py` covers a foreign cwd. |
+
+**The one thing the fixes cost:** unconditional `P(err<0.5 m)` on the critic's own
+unmodified scorer went **31.7% → 28.0%**, while phantoms went **8.7% → 3.1%** and
+well-centred detections went 59.7% → 63.5% of output. The old detector produced 18% more
+detections and got 3.7 more points of coverage for them. That is not a trade worth taking
+back: the extra coverage was bought with 0.24 confident phantoms per frame, and §22
+demonstrates those converge into stationary "opponents" the policy cannot distinguish
+from real ones.
+
+## 32. Belief integration — SPECIFIED, NOT APPLIED
+
+`pwrdrive/belief/**` is outside this task's ownership. Nothing below is applied. Each
+item states the file, the change, and the measurement that forces it.
+
+### 32.1 How detections enter — `robot_detect.py` (this module, already built)
+
+`robot_detections_to_batch(dets, t_capture, camera)` packs into `DetectionBatch` with the
+covariance **as computed and no inflation factor**: the detector's covariance already
+expresses partial occlusion in the axis it damages (§21.3), and multiplying it would be
+adding noise to a measured number. Two fields must additionally be filled:
+
+```python
+# pwrdrive/perception/robot_detect.py  (mine; specified here so 32.2 reads coherently)
+     return DetectionBatch(
+         t_capture=t_capture,
+         camera=camera,
+         pos=np.stack([d.field_xy for d in dets]),
+         cov=np.stack([d.cov for d in dets]),
+         kind=np.full(len(dets), int(TargetKind.ROBOT), dtype=np.int8),
++        # Alliance is a SET observation, not a roster index: it narrows 6 candidates to
++        # 3. -1 means "unread" to the existing single-index path; the set likelihood
++        # rides ident_alliance instead (32.2). Measured alliance accuracy is 97.1%
++        # overall, 99.5-100% when the target is more than 30% visible, and 83.2% when it
++        # is fully occluded (i.e. when the "detection" is something else).
++        ident=np.full(len(dets), -1, dtype=np.int16),
++        ident_conf=np.zeros(len(dets)),
++        ident_alliance=np.array([d.alliance == "red" for d in dets], dtype=np.int8),
++        ident_alliance_conf=np.full(len(dets), 0.97),
+     )
+```
+
+### 32.2 Alliance identity aids association — `belief/types.py`, `belief/tracker.py`
+
+```python
+# pwrdrive/belief/types.py, class DetectionBatch
+     ident: np.ndarray | None = None       # (M,) int16 roster index, -1 unread
+     ident_conf: np.ndarray | None = None  # (M,) 0..1
++    # Alliance is the identity channel that is ALWAYS available from a bumper band, and
++    # it is a set observation: 1 = red, 0 = blue, -1 = unknown. It cannot use `ident`,
++    # which carries a single roster index.
++    ident_alliance: np.ndarray | None = None       # (M,) int8
++    ident_alliance_conf: np.ndarray | None = None  # (M,) 0..1
+```
+
+```python
+# pwrdrive/belief/tracker.py, MultiTargetTracker
++    _ALLIANCE_OF = np.array([0, 0, 0, 1, 1, 1], dtype=np.int8)  # roster -> alliance
++
++    def _ident_update_alliance(self, slot: int, red: int, c: float) -> None:
++        """Bayes on a SET observation: alliance splits the roster 3/3.
++
++        _ident_update assumes one candidate carries `c` and the other five share
++        `(1-c)/5`. Alliance carries `c` spread over THREE and `(1-c)` over the other
++        three, which is a different likelihood and cannot be expressed by the existing
++        call.
++        """
++        if red < 0:
++            return
++        c = float(np.clip(c, 0.0, 0.999))
++        same = self._ALLIANCE_OF == red
++        like = np.where(same, c / same.sum(), (1.0 - c) / (~same).sum())
++        post = self.identity[slot] * like
++        s = post.sum()
++        if s > 0:
++            self.identity[slot] = post / s
+```
+
+and in `_associate`, gate on alliance before the Mahalanobis test, exactly as
+`compat` already gates on kind:
+
+```python
+         compat = batch.kind[:, None] == self.kind[alive_idx][None, :]  # (M, A)
++        # A red detection may not claim a track the identity posterior says is blue.
++        # This is the cheapest association help available and it is free: it comes off
++        # the same pixels as the range. It is a SOFT gate (0.80) because alliance ID is
++        # 97.1% correct overall but only 83.2% on fully-occluded observations, and a
++        # hard gate would turn a colour error into a permanent track split.
++        if batch.ident_alliance is not None:
++            p_red_track = self.identity[alive_idx][:, self._ALLIANCE_OF == 1].sum(1)
++            det_red = batch.ident_alliance[:, None].astype(bool)
++            p_agree = np.where(det_red, p_red_track[None, :], 1.0 - p_red_track[None, :])
++            compat &= (p_agree > 0.20)
+```
+
+Also call it from both `_apply_identity` (matched) and `_spawn` (first sighting), the
+same two places `_ident_update` is called today.
+
+**Why this is worth doing.** Alliance is 97.1% correct and free. `identity_swap_radius`
+is 1.2 m and `identity_swap_gain` 0.35/s: without an alliance gate, two robots of
+*different* alliances passing within 1.2 m bleed identity into each other at exactly the
+rate the config intends for genuinely confusable ones. They are not confusable, and the
+detector says so on every frame.
+
+### 32.3 The covariance must not deflate — `belief/config.py`, `belief/tracker.py`
+
+This is the fix that matters most and it is the one the belief layer does not have.
+`MultiTargetTracker.update` is called **once per camera**, so five cameras seeing one
+robot in one cycle produce five independent Kalman updates of the same common-mode error
+— the exact mechanism measured at `sigma_pos` 0.250 → 0.112 in §24.1.
+
+```python
+# pwrdrive/belief/config.py, class TrackerConfig
++    # The part of a robot detection's error common to every camera in a cycle: ego pose,
++    # extrinsics, the band model. It does not average down with camera count and it does
++    # not average down over time. MEASURED, not chosen: it is the detection-level 2-D
++    # median error in docs/robot_detection.md §24.1, and it is FITTED TO THE SIM ASSET.
++    robot_common_sigma: float = 0.25   # m
++    robot_fuse_radius: float = 0.60    # m; below one bumper side, so two views not two robots
+```
+
+```python
+# pwrdrive/belief/tracker.py, at the end of _apply_hits
++        # POSTERIOR FLOOR. A Kalman filter shrinks P as 1/n on repeated measurements.
++        # The robot detector's error is not white — the along-range residual carries a
++        # persistent +0.131 m bias (§24.1) — so without this floor a static false
++        # positive becomes a confident opponent (measured: three stationary "robots" at
++        # sigma_pos 0.067-0.079 m after 5 s on an EMPTY field) and a real track claims a
++        # precision the measurement chain cannot deliver.
++        is_robot = self.kind[trk] == TargetKind.ROBOT
++        if is_robot.any():
++            idx = trk[is_robot]
++            c2 = self._c.robot_common_sigma**2
++            w, v = np.linalg.eigh(self.P[idx][:, :2, :2])
++            self.P[idx, :2, :2] = np.einsum(
++                "nij,nj,nkj->nik", v, np.maximum(w, c2), v)
+```
+
+and, before `update` is called per camera, fuse the cycle's robot detections:
+
+```python
+# pwrdrive/belief/pipeline.py — where per-camera batches are submitted
++# Fuse the SAME CYCLE's robot detections across cameras into one measurement per target
++# before any of them reaches the tracker. robot_detect.RobotTracker._fuse is the
++# reference implementation: combine only the independent part (R - sigma_common^2 I) by
++# inverse-variance weighting and add the common part back ONCE. Submitting five
++# per-camera batches instead deflates sigma_pos from 0.250 to 0.112 on errors that are
++# common-mode, which is not a smaller error, only a smaller number.
+```
+
+`gate_mahalanobis = 3.5` (d2 < 12.25) is wider than the detector's own 9.21 and should
+stay wider — it is the belief layer's job to be forgiving where the detector is not.
+`ambiguity_radius = 0.35` is **below** `robot_common_sigma`; leave it, but understand
+that for robots it will now flag ambiguity on essentially every close pass, which is
+correct.
+
+### 32.4 Velocity: the tracker wins, always
+
+The detector emits **no velocity**, and this is deliberate. The two candidate sources
+disagree and the disagreement is not close:
+
+- **Frame differencing detections** would inherit the detection error directly:
+  `sigma_v ~ sqrt(2) sigma_p / dt` = `sqrt(2) x 0.21 / 0.067` = **4.4 m/s** at 15 Hz,
+  which is the robot's entire speed envelope. Useless.
+- **The tracker's CV model** gives a measured p50 of **1.595 m/s**, and the sweep over
+  `accel_sigma` in {1.5, 2.5, 4, 6} x two gate widths is flat at 1.278–1.432 m/s.
+
+So the tracker's motion model wins, unconditionally, and there is nothing for the
+detector to override. The reason it wins is that it *integrates*, and integration is
+exactly what a `sigma_p = 0.21 m` measurement stream needs. **`robot_accel_sigma = 4.0`
+is already correct and should not be tuned** — §29 shows tuning it moves the answer by
+under 12%. The lever is `sigma_p`, i.e. the detector.
+
+One consequence for the encoder: **do not present velocity to the policy at the same
+confidence as position.** Track velocity exceeds its own declared `sigma_v` 65.4% of the
+time on fresh tracks against a 60.7% nominal, while position is calibrated. Velocity is
+the weaker channel and the observation encoding should say so.
+
+### 32.5 Coasting through a full-occlusion episode
+
+The census measures blind episodes within 6 m: **p50 0.53 s, p90 2.9 s, p99 6.24 s**, and
+91.7% of frames partial when pinned. `max_coast_robot_s = 3.0` therefore kills a robot
+that the census says will reappear **10% of the time** — and it kills it during a pin,
+which is when knowing where the opponent is matters most.
+
+```python
+# pwrdrive/belief/config.py, class TrackerConfig
+-    max_coast_robot_s: float = 3.0
++    # The census p99 blind episode within 6 m is 6.24 s (p50 0.53, p90 2.9). At 3.0 s a
++    # track is killed during ~10% of ordinary occlusion episodes and re-spawns as a new
++    # identity when the robot reappears, which is worse for the policy than a wide track.
++    # 8.0 s is safe because the covariance is CLIPPED to the reachable set below: a track
++    # this old reports "somewhere in this half of the field", which is honest and which
++    # the policy can act on. Kill on CONFIDENCE, not on age.
++    max_coast_robot_s: float = 8.0
+```
+
+The kill rule is three conditions, in this order, and only the first is a timer:
+
+1. **Age > `max_coast_robot_s` (8.0 s).** A hard backstop, not the normal path.
+2. **The reachable set covers the whole field.** Once `sigma_pos` is clipped to the field
+   dimension the track carries no information; delete it. This fires at roughly 3.5 s at
+   `vmax = 4.4 m/s` from a standstill and sooner from speed.
+3. **Negative information has accumulated past the occlusion prior.** A track that has
+   been *inside a serviced frustum with clean free space along its bearing* for several
+   consecutive frames and produced nothing is evidence of absence; a track nobody looked
+   at is not. This is `_apply_negative_information` and it needs the free-space channel
+   (§32.6) to be usable for robots. **Until §32.6 lands, rule 3 must not fire on robots**
+   — `unobstructed_bearings` proves only that a band was not *observed*, and a fully
+   occluded robot produces exactly the same profile.
+
+The covariance clipping that makes an 8 s coast safe is `robot_detect.RobotTracker._clip`,
+already specified in §9.3 and now measured: at 2 s of coast `sigma_pos` is 4.46 m against
+a reachable set of 8.8 m; unclipped CV would report 6.8 m/s of speed at 1.7 s on a robot
+whose vmax is 4.4. Coast honesty end to end (§24): `P(|err| > sigma_p)` is 23.9% at
+0.5–1.5 s and **0.0%** past 1.5 s.
+
+**What the policy must be told, and cannot be told today.** `BeliefSnapshot.conf`
+multiplies existence probability by localisation quality, so "probably not there" and
+"definitely there, position unknown" arrive as the same number. Those require opposite
+behaviour. §9.4 specifies the `encode.py` split; it is a prerequisite for a policy that
+behaves sanely on an 8 s coast, and it is not optional if `max_coast_robot_s` is raised.
+
+### 32.6 The free-space channel — `FrustumReport.p_detect_fn` (NOT wired)
+
+`unobstructed_bearings(dets, calib)` returns, per bearing bin, the range inside which no
+alliance band was seen. Wiring it means composing it with the occlusion prior:
+
+```
+p_detect(x) = p_detect_geometric(range, bearing) * P(not occluded | scene)
+```
+
+where the second factor is the census's own measured occlusion rate at that range
+(45.1% partial globally, 25.9% full within 6 m), **not** 1.0. Reading the profile as a
+hard carve would delete exactly the tracks the coast exists to preserve. This is
+specified and deliberately not applied.
+
+## 33. The most important thing still unresolved
+
+**It is not the detector. It is that 60% of the observations in the evaluation are of a
+target nobody can see, and the system has no honest way to tell the policy so.**
+
+Of 6018 in-frustum (frame, target) pairs, **3595 are fully occluded** and 3253 are beyond
+8 m. Continuity is worth more than any algorithmic change measured here: a target
+continuously seen for the last second is within 0.5 m **70.3%** of the time; the same
+target hidden at any point in the last second is at **17.6%**. Everything in Part III —
+gates, covariance, fusion, the seam — moves numbers by single-digit points inside the
+seen stratum. The gap between 70.3% and 17.6% dwarfs all of it, and it is not a detection
+problem.
+
+What that requires is an **observation encoding that can express "I do not currently
+know"**, and today there is none. `BeliefSnapshot.conf` multiplies existence probability
+by localisation quality, so **"probably not there" and "definitely there, position
+unknown" arrive at the policy as the same number** — and they demand opposite behaviour.
+A tracker that coasts honestly for 8 s (§32.5) with covariance clipped to the reachable
+set produces exactly the second kind of state, constantly, and hands it to a policy that
+cannot read it. Raising `max_coast_robot_s` without the `encode.py` split (§9.4) makes
+things *worse*, not better: it replaces a track that vanishes with a track that lies
+quietly.
+
+That is one file, it is specified, it is outside this task's ownership, and it is the
+prerequisite for the whole channel being usable. Everything else on the list — the
+forward re-aim (§26), the sim band fix (§30.1), a hardware chroma measurement (§25) — is
+downstream of it.
+
+**Second, and cheaper: nothing here has ever seen a real AR0234 frame.** Not one. Both
+covariance floors, both chroma thresholds and the entire red-versus-orange separation are
+properties of sim *materials*. The single highest-value hour available is photographing
+the team's actual bumper cloth through an AR0234 under venue lighting and measuring its
+redness. Until that exists, every number in Part III is a statement about MuJoCo.

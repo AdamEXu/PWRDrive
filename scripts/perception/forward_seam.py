@@ -65,7 +65,7 @@ def _variant_mounts(name: str):
     out = []
     for m in base:
         if m[0] == "rear_left_out":
-            out.append(("rear_left_out", 0.0813, -0.180, 0.4747, 0.0, m[5], "PROPOSED"))
+            out.append(("rear_left_out", 0.3127, 0.0075, 0.4747, 0.0, m[5], "PROPOSED"))
         else:
             out.append(m)
     return tuple(out)
@@ -137,6 +137,63 @@ def sweep(variant: str) -> dict[tuple[float, int], float]:
         C.AR0234_MOUNTS = saved
 
 
+def ego_self_occlusion() -> None:
+    """How much of the forward wedge is the OBSERVER'S OWN body rather than the aim.
+
+    ``occlusion_census.py`` and ``robot_detect_eval.py`` both take the ego out of the
+    ray cast (``Visibility.hide``) so that rays do not die in the chassis the camera
+    sits inside. That is right for measuring what OTHER robots hide and wrong for
+    measuring what the robot hides from itself, which is what is left once the aim is
+    fixed. Here the ego stays in.
+    """
+    import mujoco
+
+    from pwrdrive.assets.scene import build_visual_assets
+    from pwrdrive.config.models import Config
+    from pwrdrive.core.model import build_mjcf
+    from pwrdrive.perception.robot_detect import SIM_BAND
+
+    m = mujoco.MjModel.from_xml_string(
+        build_mjcf(Config(), visual=build_visual_assets()))
+    d = mujoco.MjData(m)
+    for i in range(m.nbody):
+        nm = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, i) or ""
+        if nm.startswith("robot") and nm != "robot0" and m.body_jntadr[i] >= 0:
+            d.qpos[m.jnt_qposadr[m.body_jntadr[i]]:][:3] = [0.0, 0.0, -50.0]
+    b0 = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "robot0")
+    d.qpos[m.jnt_qposadr[m.body_jntadr[b0]]:][:3] = [8.27, 4.0345, d.qpos[
+        m.jnt_qposadr[m.body_jntadr[b0]] + 2]]
+    mujoco.mj_forward(m, d)
+    groups = np.array([1, 1, 1, 0, 0, 0], dtype=np.uint8)
+    gid = np.zeros(1, dtype=np.int32)
+    z_band = 0.5 * (SIM_BAND.z_lo + SIM_BAND.z_hi)
+
+    def hist_ok(hit, dist):
+        return hit >= dist - 0.05
+
+    print("\nEGO SELF-OCCLUSION of the band height, forward mount (0.313, 0.008, 0.475)")
+    print(f"  {'range':>7}" + "".join(f"{b:+6d}" for b in range(-20, 21, 4)))
+    org = np.array([8.27 + 0.3127, 4.0345 + 0.0075, 0.4747])
+    for r in (1.5, 2.0, 3.0, 4.0, 6.0):
+        row = []
+        for b in range(-20, 21, 4):
+            th = math.radians(b)
+            tgt = np.array([8.27 + r * math.cos(th), 4.0345 + r * math.sin(th), z_band])
+            dv = tgt - org
+            dist = float(np.linalg.norm(dv))
+            hit = mujoco.mj_ray(m, d, org, dv / dist, groups, 1, -1, gid)
+            if hit < 0 or hist_ok(hit, dist):
+                row.append("   ok ")
+            else:
+                bid = int(m.geom_bodyid[gid[0]])
+                while bid > 0 and not (
+                    mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, bid) or ""):
+                    bid = int(m.body_parentid[bid])
+                nm2 = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, bid) or "?"
+                row.append(f"{nm2[:5]:>5s} ")
+        print(f"  {r:7.1f}" + "".join(row))
+
+
 def main() -> None:
     os.environ.setdefault("PWRDRIVE_CAMERA_RIG", "ar0234_5cam")
     import pwrdrive.render.cameras as C
@@ -158,9 +215,10 @@ def main() -> None:
         print(f"  worst margin in |bearing|<=30 deg  {margin[fwd].min():+.1f} deg "
               f"at {b[fwd][int(np.argmin(margin[fwd]))]:+.0f} deg")
 
+    ego_self_occlusion()
     res = {v: sweep(v) for v in ("as_built", "fifth_fwd")}
-    print(f"\nDETECTOR SWEEP, unoccluded opponent, ego yaw 0 "
-          f"(# err<0.5  o <0.75  x det >0.75  - nothing)")
+    print("\nDETECTOR SWEEP, unoccluded opponent, ego yaw 0 "
+          "(# err<0.5  o <0.75  x det >0.75  - nothing)")
     for variant, tab in res.items():
         print(f"  {variant}")
         for r in RANGES:
