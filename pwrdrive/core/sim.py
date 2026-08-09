@@ -39,6 +39,12 @@ bit-identical to the pre-step-3 behavior. Documented spawn order (index -> consu
     child[0] = "match"      -> MatchFSM game-data tiebreak coin flip
     child[1] = "shooting"   -> ShootingSystem recirculation exit pick + exit-velocity jitter
     child[2] = "chute"      -> scripted human-player chute-release velocity jitter
+    child[3] = "domain"     -> domain randomization; itself spawns three grandchildren
+                               (episode parameter draw, per-tick loop overruns, sensor
+                               noise). It is LAST on purpose: SeedSequence derives child i
+                               from spawn_key + (i,), so appending it leaves children 0-2
+                               bit-identical to a build without it, and a config with
+                               dr.enabled = False reproduces the pre-DR trajectory exactly.
 
 Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer, no GL.
 """
@@ -67,8 +73,13 @@ from pwrdrive.core.match import (
     MatchState,
 )
 from pwrdrive.core.model import build_model, load_field
+from pwrdrive.core.observe import Observation, ObservationModel
+from pwrdrive.core.randomize import DomainSample
+from pwrdrive.core.randomize import nominal as nominal_domain
+from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
 from pwrdrive.core.shooting import ShootingSystem
+from pwrdrive.dynamics import WristState, from_mechanism_config
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -312,9 +323,7 @@ class Sim:
         self._is_human = np.array(
             [e.control == ControlSourceKind.HUMAN for e in config.robots], dtype=bool
         )
-        self._auton_is_idle = np.array(
-            [e.auton_is_idle for e in config.robots], dtype=bool
-        )
+        self._auton_is_idle = np.array([e.auton_is_idle for e in config.robots], dtype=bool)
 
         # Cached per-robot free-joint qpos/qvel addresses.
         self._qpos_adr: list[int] = []
@@ -382,8 +391,15 @@ class Sim:
         self._last_events: list = []  # this tick's recording events (DESIGN §6).
         self._rng: np.random.Generator = np.random.default_rng(config.seed)
         self._last_controls = np.zeros((self._n, 3))
-        # Last applied intake-deploy flag per robot (drives the visual wrist joint).
+        # Last applied intake-deploy COMMAND per robot. What the wrist actually did with
+        # that command is `self._wrist`, below.
         self._last_intake_active = np.zeros(self._n, dtype=bool)
+        # Intake wrist: a real, commanded, second-order state on the shared model, not a
+        # boolean mirrored into a display joint. It rests ON its hard stop at u_bottom
+        # whenever it is unpowered, which is where a match starts.
+        self._wrist_p = from_mechanism_config(config.mechanism)
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
+        self._wrist_down = self._wrist.deployed(self._wrist_p)
 
         # Match lifecycle (DESIGN §3.7, §4). `_match_running` gates whether FSM ticks
         # advance. In practice_mode the match is idle until start_match(); otherwise it
@@ -396,6 +412,18 @@ class Sim:
         self._rng_match: np.random.Generator | None = None
         self._rng_shooting: np.random.Generator | None = None
         self._rng_chute: np.random.Generator | None = None
+        self._rng_domain: np.random.Generator | None = None
+        # Domain randomization + the sensor model (DESIGN §3.5). Both are resampled at
+        # every reset; the nominal draw reproduces the checked-in config exactly.
+        self._domain: DomainSample = nominal_domain(
+            config.robot_params, config.observation, self._n
+        )
+        self._observe = ObservationModel(self._n, TICK_DT)
+        # Compiled mass properties, so a randomized episode is a write over the NOMINAL
+        # values rather than over the previous episode's draw.
+        self._nominal_mass = self._model.body_mass.copy()
+        self._nominal_inertia = self._model.body_inertia.copy()
+        self._const_stale = False
         # Chute-release cooldown per outpost (0 = blue end, 1 = red end).
         self._chute_cd = np.zeros(2, dtype=np.int32)
 
@@ -448,6 +476,36 @@ class Sim:
         indicator: ``intake.path_occupancy(i)`` gives the live front-to-back jam state)."""
         return self._intake
 
+    def module_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per-module (azimuth, commanded speed, commanded azimuth), each (N, 4), body
+        frame. Debug/validation only — deliberately NOT in ``State``: exposing azimuth to a
+        policy also obliges modelling the encoder's 1/4096-rotation quantization, which is
+        a separate decision from simulating the dynamics."""
+        return self._drivetrain.module_state()
+
+    def observation(self) -> Observation:
+        """What each robot's own estimator believes this tick — the surface a POLICY reads.
+
+        Ground truth stays in ``State``; this is the same instant seen through a gyro whose
+        bias drifts, odometry that scrubs, and a transport delay. Identity (a copy of truth)
+        unless ``ObservationConfig`` or ``DomainRandomization`` turns the sensor model on.
+        Advanced once per ``step``, so reading it twice cannot change it."""
+        return self._observe.observation()
+
+    @property
+    def domain(self) -> DomainSample:
+        """This episode's sampled plant + sensor parameters (nominal when DR is off).
+
+        Recordings do NOT yet carry this, so a session recorded with ``dr.enabled`` is not
+        re-simulable from its header alone — read it here and store it alongside."""
+        return self._domain
+
+    def module_drive_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per-module (rolling speed, stator current, bus voltage) from the last substep —
+        (N, 4), (N, 4), (N,). Debug/validation only; it is what lets an acceptance gate say
+        which of the two current limits or the pack was binding."""
+        return self._drivetrain.module_drive_state()
+
     @property
     def robot_alliance_names(self) -> list[str]:
         """Per-robot config-alliance name ("blue"/"red"), for HUD grouping."""
@@ -458,7 +516,18 @@ class Sim:
         RNG (DESIGN §3.1), stages the fuel pool (manual layout + seeded jitter), then
         pre-settles the scene with a fixed number of physics steps so t=0 starts from
         rest (no staging pop). The settle run is plain mj_step — fully deterministic —
-        and the clock is rewound to 0 afterwards."""
+        and the clock is rewound to 0 afterwards.
+
+        Domain randomization (DESIGN §3.5) is drawn here, before any physics: mass and MOI
+        are model constants, so they are written into the compiled model and the derived
+        constants recomputed BEFORE the data is reset and the fuel pre-settle runs."""
+        self._rng = np.random.default_rng(seed)
+        # Spawn independent child streams BEFORE any root draw (see the module RNG-split
+        # doc). Spawning does not perturb the root's own draw sequence, so fuel/intake
+        # stay bit-identical to step 2. Order is fixed: match, shooting, chute, domain.
+        self._rng_match, self._rng_shooting, self._rng_chute, self._rng_domain = self._rng.spawn(4)
+        self._draw_domain()
+
         mujoco.mj_resetData(self._model, self._data)
         self._data.qpos[:] = self._home_qpos
         self._data.qvel[:] = 0.0
@@ -470,13 +539,10 @@ class Sim:
         self._validate_start_poses()
 
         self._tick = 0
-        self._rng = np.random.default_rng(seed)
-        # Spawn independent child streams BEFORE any root draw (see the module RNG-split
-        # doc). Spawning does not perturb the root's own draw sequence, so fuel/intake
-        # stay bit-identical to step 2. Order is fixed: match, shooting, chute.
-        self._rng_match, self._rng_shooting, self._rng_chute = self._rng.spawn(3)
         self._last_controls[:] = 0.0
         self._last_intake_active[:] = False
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
+        self._wrist_down = self._wrist.deployed(self._wrist_p)
         self._drivetrain.reset()
         self._intake.reset()
         self._shooting.reset()
@@ -513,7 +579,62 @@ class Sim:
         self._data.time = 0.0
 
         mujoco.mj_forward(self._model, self._data)
-        return self.state()
+        st = self.state()
+        # The estimator starts on truth: odometry is zeroed at the start of a match, so its
+        # error is zero at t=0 by construction and everything after that is accumulation.
+        self._observe.reset(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
+        return st
+
+    def _draw_domain(self) -> None:
+        """Draw this episode's plant + sensor parameters and hand each to its owner.
+
+        The three grandchildren of the domain stream are separated by CONSUMPTION RATE, not
+        by taste: the episode draw is one shot at reset, the overrun model draws every
+        control tick, and the sensor model draws every tick per robot. Sharing one stream
+        would make the plant depend on how long the previous episode ran."""
+        cfg = self._config
+        if cfg.dr.enabled:
+            if self._rng_domain is None:
+                raise RuntimeError("domain stream not spawned")
+            rng_param, rng_tick, rng_obs = self._rng_domain.spawn(3)
+            self._domain = sample_domain(
+                cfg.robot_params, cfg.dr, cfg.observation, rng_param, self._n
+            )
+        else:
+            self._domain = nominal_domain(cfg.robot_params, cfg.observation, self._n)
+            rng_tick = None
+            rng_obs = self._rng_domain.spawn(1)[0] if self._rng_domain is not None else None
+        self._apply_mass_properties(self._domain)
+        self._drivetrain.set_domain(self._domain, rng_tick)
+        self._observe.set_domain(self._domain, rng_obs)
+
+    def _apply_mass_properties(self, domain: DomainSample) -> None:
+        """Write the sampled mass and yaw MOI into the compiled model.
+
+        ixx/iyy are SCALED from the compiled values rather than recomputed from
+        RobotParams: the MJCF carries them to six decimals, so recomputing would perturb
+        them in the eighth digit even for a nominal draw and the "randomization off is bit
+        identical" contract would hold only by luck. Scaling by mass/nominal_mass is exactly
+        the same box (model._add_robot's inertia is linear in mass) and is the identity at
+        ratio 1.0. mj_setConst then recomputes every derived constant that depends on them
+        -- body_subtreemass and the invweight0 terms the contact solver's reference scaling
+        reads -- so a robot whose mass changed does not keep the old contact stiffness."""
+        for i, bid in enumerate(self._body_ids):
+            m = float(domain.mass[i])
+            ratio = m / float(self._nominal_mass[bid])
+            self._model.body_mass[bid] = m
+            self._model.body_inertia[bid, 0] = self._nominal_inertia[bid, 0] * ratio
+            self._model.body_inertia[bid, 1] = self._nominal_inertia[bid, 1] * ratio
+            self._model.body_inertia[bid, 2] = float(domain.moi[i])
+        off_nominal = not (
+            np.array_equal(self._model.body_mass, self._nominal_mass)
+            and np.array_equal(self._model.body_inertia, self._nominal_inertia)
+        )
+        # Recompute only when the model is (or was) off its compiled values: mj_setConst is
+        # not free, and a non-randomized run must not pay for a feature it does not use.
+        if off_nominal or self._const_stale:
+            mujoco.mj_setConst(self._model, self._data)
+        self._const_stale = off_nominal
 
     def start_match(self) -> None:
         """Begin the match from the current Sim tick (DESIGN §4). No-op if already running
@@ -603,20 +724,27 @@ class Sim:
         # drive AND no auto-fire, so its preloads stay put; this is the "sit out AUTO"
         # semantics). Outside AUTO, an idle-auton robot's mechanism runs normally (TELEOP).
         enabled = ~self._gate_mask
-        if (
-            self._fsm is not None
-            and self._match_running
-            and self._fsm.state is MatchState.AUTO
-        ):
+        if self._fsm is not None and self._match_running and self._fsm.state is MatchState.AUTO:
             enabled = enabled & ~self._auton_is_idle
+        # The wrist is commanded down while intaking or while holding fuel (the real
+        # deployed-to-intake/index pose) and stowed otherwise, then integrated for this
+        # tick. Capture is gated on where the arm ACTUALLY is: the hardware cannot intake
+        # with the wrist raised (IntakeCommand.execute sets BOTTOM and runs the roller in
+        # the same branch), and a TOP -> BOTTOM transit is 1.13 s of committed travel.
+        wp = self._wrist_p
+        want_down = intake_flags | (self._fuel.hopper_counts() > 0)
+        self._wrist.command(np.where(want_down, wp.u_bottom, wp.u_top), wp)
+        self._wrist.advance(TICK_DT, wp)
+        self._wrist_down = self._wrist.deployed(wp)
         fire_requests = self._intake.tick(
             self._data,
             self._tick,
             pose4_pre,
-            intake_flags,
+            intake_flags & self._wrist_down,
             np.asarray(gated.extake, dtype=bool),
             enabled,
             self._rng,
+            self._robot_planar_vel(),
         )
         self._last_intake_active = intake_flags.copy()
 
@@ -642,7 +770,7 @@ class Sim:
         # intake is deployed, another robot impinging on the intake region emits an
         # INTAKE_IMPACT event + bumps the victim's cumulative counter. Read from the CURRENT
         # (pre-physics) contact set; no dynamics touched.
-        self._detect_intake_impacts(intake_flags)
+        self._detect_intake_impacts(self._wrist_down)
 
         # 4) Latency queue advances once per control tick; physics substeps.
         effective = self._drivetrain.begin_tick(gated.chassis)
@@ -659,6 +787,10 @@ class Sim:
         # Purely a read-side derivation of transitions the mechanism already performed.
         self._collect_intake_events(fuel_state_before, fuel_owner_before)
 
+        # 5c) Balls that left the field go back to the human player. Before the chute
+        # policy, so one can be fed back the same tick it is recovered.
+        self._fuel.recover_out_of_bounds(self._data)
+
         # 6) Scripted human-player chute policy.
         self._chute_policy()
 
@@ -672,7 +804,10 @@ class Sim:
         self._update_visual_joints()
 
         self._tick += 1
-        return self.state()
+        st = self.state()
+        # 8) Sensor model, on the post-physics truth (DESIGN §3.5). Physics never reads it.
+        self._observe.tick(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
+        return st
 
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
@@ -761,9 +896,7 @@ class Sim:
         if self._fsm is None:
             return controls
         state = self._fsm.state
-        post_match = state is MatchState.POST_MATCH and (
-            self._match_running or self._fsm.tick >= 0
-        )
+        post_match = state is MatchState.POST_MATCH and (self._match_running or self._fsm.tick >= 0)
         in_auto = self._match_running and state is MatchState.AUTO
 
         # Build the per-robot zero mask for this period.
@@ -851,9 +984,7 @@ class Sim:
             # Half-extent of the rotated bumper box along world x.
             ax = self._bumper_hx * c + self._bumper_hy * s
             fully_past = (
-                (rx - ax) > cx
-                if self._robot_alliance[i] is Alliance.BLUE
-                else (rx + ax) < cx
+                (rx - ax) > cx if self._robot_alliance[i] is Alliance.BLUE else (rx + ax) < cx
             )
             if not fully_past:
                 continue
@@ -872,17 +1003,19 @@ class Sim:
 
     def _detect_intake_impacts(self, intake_flags: np.ndarray) -> None:
         """Intake-impact detection (mechanism rebuild deliverable 7). Emit INTAKE_IMPACT for
-        each robot-on-robot contact that lands on a DEPLOYED intake with normal force above
-        ``mechanism.impact_min_force``. The victim is the robot whose intake is deployed and
-        in whose front intake-region band the contact point sits; the aggressor is the other
+        each robot-on-robot contact that lands on a DEPLOYED intake and CLOSES faster than
+        ``mechanism.impact_v_free``. The victim is the robot whose intake is deployed and in
+        whose front intake-region band the contact point sits; the aggressor is the other
         robot. Read-only over ``data.contact`` — no dynamics, no RNG. This is the honest
         training signal (no damage modeling) so a future RL policy can learn to penalize
         leaving the intake down as a defensive target.
 
-        Contact-force sign: ``mj_contactForce`` returns the force in the contact frame; index
-        0 is the normal component. We use its magnitude as the impulse surrogate (a per-tick
-        force reading; the recorded value is the integer newton magnitude for a compact
-        payload)."""
+        The gate is closing SPEED, not contact force: a robot merely leaning on a wall
+        sustains mu*m*g = 671 N, 3.4x the old 200 N force threshold, so a force gate fires
+        continuously on exactly the contact that has to be free. ``impact_v_free`` = 1.2 m/s
+        sits just above ``IntakeConfig.capture_v_good`` = 1.1, which makes the whole useful
+        intaking approach band free by construction. The recorded payload value is the
+        impulse surrogate ``mass * v_close`` in newton-seconds against ``impact_j_ref``."""
         if self._n < 2 or not bool(intake_flags.any()):
             return
         ncon = self._data.ncon
@@ -896,23 +1029,17 @@ class Sim:
         # (fuel/carpet/field contacts), keeping the plow-scene hot path cheap.
         g1 = self._data.contact.geom1[:ncon]
         g2 = self._data.contact.geom2[:ncon]
-        candidates = np.flatnonzero(
-            np.isin(g1, box_set) & np.isin(g2, box_set) & (g1 != g2)
-        )
+        candidates = np.flatnonzero(np.isin(g1, box_set) & np.isin(g2, box_set) & (g1 != g2))
         if candidates.size == 0:
             return
         pose4 = self._robot_pose4()
-        forcebuf = np.zeros(6, dtype=np.float64)
+        planar_vel = self._robot_planar_vel()
         for ci in candidates:
             ci = int(ci)
             con = self._data.contact[ci]
             r1 = box_to_robot[int(con.geom1)]
             r2 = box_to_robot[int(con.geom2)]
             if r1 == r2:
-                continue
-            mujoco.mj_contactForce(self._model, self._data, ci, forcebuf)
-            normal = abs(float(forcebuf[0]))
-            if normal < mc.impact_min_force:
                 continue
             cpt = np.asarray(con.pos, dtype=np.float64)  # world contact point.
             # A robot is the VICTIM if its intake is deployed AND the contact point lies in
@@ -923,19 +1050,25 @@ class Sim:
                     continue
                 if not self._in_intake_region(cpt, pose4[victim], mc.impact_front_band):
                     continue
+                sep = pose4[aggressor][:2] - pose4[victim][:2]
+                n = float(np.hypot(sep[0], sep[1]))
+                if n < 1e-9:
+                    continue
+                v_close = -float((planar_vel[aggressor] - planar_vel[victim]) @ (sep / n))
+                if v_close < mc.impact_v_free:
+                    continue
+                impulse = self._config.robot_params.mass * v_close
                 self._intake_impacts[victim] += 1
                 self._last_events.append(
                     _IntakeEvent(
                         int(self._tick),
                         int(victim),
                         "INTAKE_IMPACT",
-                        (int(victim), int(aggressor), int(round(normal))),
+                        (int(victim), int(aggressor), int(round(impulse))),
                     )
                 )
 
-    def _in_intake_region(
-        self, cpt: np.ndarray, pose4: np.ndarray, front_band: float
-    ) -> bool:
+    def _in_intake_region(self, cpt: np.ndarray, pose4: np.ndarray, front_band: float) -> bool:
         """Is the world contact point ``cpt`` in the robot's front intake region — ahead of
         its forward bumper face (local +x) by up to ``front_band``, and within the bumper
         half-width in local y? ``front_band <= 0`` disables the gate (any robot-on-robot
@@ -1082,7 +1215,7 @@ class Sim:
         core display-free: it derives targets from core state and writes qpos — no GL."""
         if not self._has_visual:
             return
-        from pwrdrive.core.model import MESH_YAW, WRIST_DEPLOYED, WRIST_STOWED
+        from pwrdrive.core.model import MESH_YAW, wrist_qpos
 
         hoppers = self._fuel.hopper_counts()
         pose4 = self._robot_pose4()
@@ -1104,10 +1237,8 @@ class Sim:
                     self._data.qpos[tq] = 0.0
             wq = self._wrist_qadr[i]
             if wq >= 0:
-                # Wrist deploys while the robot is actively intaking OR holding fuel
-                # (mirrors the real "deployed to intake/index" pose); stowed otherwise.
-                deployed = bool(self._last_intake_active[i]) or hoppers[i] > 0
-                self._data.qpos[wq] = WRIST_DEPLOYED if deployed else WRIST_STOWED
+                # The rig joint IS the encoder: q = -2*pi*u. No display-only pose left.
+                self._data.qpos[wq] = wrist_qpos(float(self._wrist.u[i]))
         mujoco.mj_forward(self._model, self._data)
 
     def _robot_pose4(self) -> np.ndarray:
@@ -1117,6 +1248,14 @@ class Sim:
             qa = self._qpos_adr[i]
             out[i, 0:3] = self._data.qpos[qa : qa + 3]
             out[i, 3] = _quat_to_yaw(self._data.qpos[qa + 3 : qa + 7])
+        return out
+
+    def _robot_planar_vel(self) -> np.ndarray:
+        """(N, 2) world-frame vx, vy from qvel (the intake's speed dependence needs it)."""
+        out = np.zeros((self._n, 2))
+        for i in range(self._n):
+            va = self._qvel_adr[i]
+            out[i] = self._data.qvel[va : va + 2]
         return out
 
     def state(self) -> State:
@@ -1149,7 +1288,7 @@ class Sim:
             robot_last_controls=self._last_controls.copy(),
             robot_hopper=self._fuel.hopper_counts(),
             robot_intake_impacts=self._intake_impacts.copy(),
-            robot_intake_down=self._last_intake_active.copy(),
+            robot_intake_down=self._wrist_down.copy(),
             fuel_pos=self._fuel.positions(self._data).astype(np.float32),
             fuel_vel=self._fuel.velocities(self._data).astype(np.float32),
             fuel_state=self._fuel.state.copy(),

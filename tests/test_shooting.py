@@ -531,14 +531,14 @@ def test_g407_no_foul_in_default_refuse_mode():
 def test_intake_impact_emitted_on_two_robot_hit():
     """A robot with its intake DEPLOYED, rammed by another robot on its intake region, emits
     INTAKE_IMPACT (tick, victim, aggressor, impulse) + bumps the victim's cumulative counter.
-    The aggressor's counter is untouched."""
+    The aggressor's counter is untouched. The recorded impulse is mass * closing speed, so
+    it is at least mass * impact_v_free = 57 * 1.2 = 68 N.s by construction."""
     cfg = Config(
         seed=0,
         robots=(
             RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.0, 4.0, 0.0)),
-            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(3.05, 4.0, 0.0)),
+            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(4.5, 4.0, 0.0)),
         ),
-        mechanism=MechanismConfig(impact_min_force=50.0),
     )
     sim = Sim(cfg)
     s = sim.reset(0)
@@ -555,7 +555,7 @@ def test_intake_impact_emitted_on_two_robot_hit():
                 impacts += 1
                 victim_ids.add(int(e.data[0]))
                 aggressor_ids.add(int(e.data[1]))
-                assert int(e.data[2]) >= 50  # impulse above threshold.
+                assert int(e.data[2]) >= 68  # mass * impact_v_free, N.s
     assert impacts >= 1, "expected at least one INTAKE_IMPACT from the ram"
     assert victim_ids == {0}  # blue (intake deployed) is the victim.
     assert aggressor_ids == {1}  # red is the aggressor.
@@ -565,17 +565,24 @@ def test_intake_impact_emitted_on_two_robot_hit():
 
 def test_no_intake_impact_when_intake_stowed():
     """No INTAKE_IMPACT when the rammed robot's intake is NOT deployed (only a deployed
-    intake is a defense target — the signal is about leaving the intake down)."""
+    intake is a defense target — the signal is about leaving the intake down).
+
+    The wrist has to be STOWED FIRST, and that costs 2.6 s of real travel: the arm rests on
+    its hard stop at u = 0.005 whenever it is unpowered, so a robot that has been commanded
+    nothing starts a match deployed, not retracted."""
     cfg = Config(
         seed=0,
         robots=(
             RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.0, 4.0, 0.0)),
-            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(3.05, 4.0, 0.0)),
+            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(4.5, 4.0, 0.0)),
         ),
-        mechanism=MechanismConfig(impact_min_force=50.0),
+        fuel=FuelConfig(preload=0),
     )
     sim = Sim(cfg)
     sim.reset(0)
+    for _ in range(160):  # 3.2 s: BOTTOM -> TOP is a 2.6 s transit
+        sim.step(Controls.zeros(2))
+    assert bool(sim.state().robot_intake_down[0]) is False
     seen = 0
     for _ in range(120):
         c = Controls.zeros(2)
@@ -971,10 +978,9 @@ def test_recording_round_trip_v4(tmp_path):
     cfg = Config(
         seed=3,
         match=MatchConfig(practice_mode=False),
-        mechanism=MechanismConfig(impact_min_force=50.0),
         robots=(
             RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.0, 4.0, 0.0)),
-            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(3.05, 4.0, 0.0)),
+            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(4.5, 4.0, 0.0)),
         ),
     )
     path = tmp_path / "s.parquet"

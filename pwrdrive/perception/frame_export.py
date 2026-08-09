@@ -148,6 +148,46 @@ class Distorter:
 
 
 # --------------------------------------------------------------------------------------
+# Tag visibility (the E2E kill-switch hook — visual-only, physics untouched)
+# --------------------------------------------------------------------------------------
+
+
+class TagVisibility:
+    """Toggles the AprilTag panels' visibility on ONE render model (visual-only).
+
+    The E2E acceptance kill-switch (perception_plan.md §6.3): hiding the tags starves the
+    real april-server of detections, so the extrapolator degrades to pure odometry drift;
+    re-showing them lets it snap back — proving the pose comes from vision. Implementation:
+    the tag panels are the ``tag<ID>_panel`` geoms (assets/scene.py); moving them to geom
+    group 3 removes them from the renderer's default visible groups (0-2), and restoring
+    their original group brings them back BIT-identically (verified empirically). Only the
+    passed (render-copy) model is touched — never physics state, contacts, or the sim RNG.
+    """
+
+    def __init__(self, model) -> None:
+        import mujoco
+
+        self._model = model
+        self._orig: dict[int, int] = {}
+        for gid in range(model.ngeom):
+            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, gid)
+            if name and name.startswith("tag") and name.endswith("_panel"):
+                self._orig[gid] = int(model.geom_group[gid])
+        self._visible = True
+
+    @property
+    def tag_geom_count(self) -> int:
+        return len(self._orig)
+
+    def set(self, visible: bool) -> None:
+        if visible == self._visible:
+            return
+        for gid, orig in self._orig.items():
+            self._model.geom_group[gid] = orig if visible else 3
+        self._visible = visible
+
+
+# --------------------------------------------------------------------------------------
 # FrameSink interface + two concrete sinks
 # --------------------------------------------------------------------------------------
 
@@ -278,6 +318,9 @@ class FrameExport:
         self._last_stamp: dict[str, float] = {}
         self._lock = threading.Lock()
         self.frames_pushed = 0  # single-writer (the worker thread)
+        # E2E kill-switch (visual-only): the worker applies this to ITS render model before
+        # each frame. True by default; toggled via set_tags_visible().
+        self._tags_visible = True
 
     @property
     def cameras(self) -> tuple[str, ...]:
@@ -286,6 +329,18 @@ class FrameExport:
     def distort(self, camera: str, pinhole_bgr: np.ndarray) -> np.ndarray:
         """Apply ``camera``'s real lens distortion to a pinhole BGR frame."""
         return self._distorters[camera].apply(pinhole_bgr)
+
+    def set_tags_visible(self, visible: bool) -> None:
+        """E2E kill-switch: hide/show the AprilTag panels in the EXPORTED frames.
+
+        Visual-only (see :class:`TagVisibility`) — physics, determinism, and the sim state
+        are untouched; the april-server simply stops/starts seeing tags. Thread-safe: the
+        worker applies the flag to its render model before the next frame."""
+        self._tags_visible = bool(visible)
+
+    @property
+    def tags_visible(self) -> bool:
+        return self._tags_visible
 
     def _stamp(self, camera: str) -> float:
         """Wall-clock capture time, clamped non-decreasing per camera (contract)."""
@@ -318,8 +373,10 @@ class FrameExport:
         def setup():
             data = mujoco.MjData(model)
             fr = FeedRenderer(self.sim, self.config.robot, model=model)
+            tags = TagVisibility(model)
 
             def render(snap) -> None:
+                tags.set(self._tags_visible)  # E2E kill-switch (visual-only, cheap no-op)
                 sync_render_data(model, data, snap.qpos)
                 for cam in self._cameras:
                     self._emit(cam, fr.render_from(data, cam))

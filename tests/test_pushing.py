@@ -113,10 +113,12 @@ def test_idle_drivetrain_actually_applies_force():
     for _ in range(30):
         sim.step(c)
     # Re-apply one substep's forces and read xfrc_applied before mj_step clears it.
-    effective = sim._drivetrain.begin_tick(c.chassis)  # noqa: SLF001 (white-box check)
+    saved = sim._drivetrain.snapshot()  # noqa: SLF001 (white-box check)
+    effective = sim._drivetrain.begin_tick(c.chassis)  # noqa: SLF001
     sim._drivetrain.apply_substep(sim._data, effective, sim._dt)  # noqa: SLF001
     idle_body = sim._body_ids[1]  # noqa: SLF001
     fx = float(sim._data.xfrc_applied[idle_body, 0])  # noqa: SLF001
+    sim._drivetrain.restore(saved)  # noqa: SLF001
     # The idle robot, being shoved in +x, commands zero velocity -> the tracker applies a
     # NEGATIVE (braking) x force resisting the push.
     assert fx < -1.0, f"idle robot applied no resisting force (fx={fx:.2f} N)"

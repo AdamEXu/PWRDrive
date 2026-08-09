@@ -41,6 +41,11 @@ class TopDownRenderer:
         self._cam_id = mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_CAMERA, "topdown")
         if self._cam_id < 0:
             raise RuntimeError("MJCF has no 'topdown' camera")
+        # Top-down driver aids (alliance topplate + heading nose) live in render group 4
+        # so the perception cameras never see them (they don't exist on the real robot).
+        # This view opts in; groups 0-2 stay at the MuJoCo defaults.
+        self._scene_option = mujoco.MjvOption()
+        self._scene_option.geomgroup[4] = 1
 
     @property
     def width(self) -> int:
@@ -59,7 +64,7 @@ class TopDownRenderer:
     def render_from(self, data: mujoco.MjData) -> np.ndarray:
         """Render from an explicit MjData (a render worker's private snapshot-synced
         data — see pipeline.sync_render_data) to an (H, W, 3) uint8 RGB array."""
-        self._renderer.update_scene(data, camera=self._cam_id)
+        self._renderer.update_scene(data, camera=self._cam_id, scene_option=self._scene_option)
         return self._renderer.render()
 
     def close(self) -> None:

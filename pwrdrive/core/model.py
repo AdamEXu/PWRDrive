@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 import mujoco
 
-from pwrdrive.config.models import Alliance, Config
+from pwrdrive.config.models import Alliance, Config, MechanismConfig
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core
@@ -95,10 +95,22 @@ WRIST_JOINT = "index_wrist"
 # sim._update_visual_joints compensates the turret hinge by the same yaw (MESH_YAW).
 MESH_YAW = math.pi / 2.0  # rad about +Z applied to the robot mesh root
 _MESH_YAW_QUAT = f"{math.cos(MESH_YAW / 2):.9f} 0 0 {math.sin(MESH_YAW / 2):.9f}"
-# Intake wrist deployed/stowed angles within the rig limit [-2.22, 0.02] rad (deployed
-# reaches down to intake; stowed is up). Chosen inside the limits.
-WRIST_DEPLOYED = -2.0
-WRIST_STOWED = -0.05
+# Intake wrist rig joint, in the encoder's own coordinate: q = -2*pi*u rad, u in
+# rotations on the unwrapped absolute-encoder axis (docs/mechanism_parameters.md §1.1,
+# validated three ways: the 0.338 rot span against the 128.3 deg rig limit, CAD direction,
+# and the three March hold plateaus).
+#
+# The two constants below used to be hand-picked at -2.0 (called DEPLOYED) and -0.05
+# (called STOWED), which is BACKWARDS: sweeping the compiled rig puts the wrist geom at
+# z = 0.080 m at q = 0 and z = 0.508 m at q = -2.0, i.e. q = 0 is the arm down and out.
+# The articulation had been raising the wrist to intake and dropping it to stow.
+def wrist_qpos(u: float) -> float:
+    return -2.0 * math.pi * u
+
+
+_MC = MechanismConfig()
+WRIST_DEPLOYED = wrist_qpos(_MC.wrist_u_bottom)  # -0.0314 rad, resting on the hard stop
+WRIST_STOWED = wrist_qpos(_MC.wrist_u_top)  # -2.1237 rad, onto the rear stop
 
 # Out-of-play parking grid for fuel bodies (DESIGN §3.6 / fuel.py). Below the carpet
 # plane so parked balls are hidden from every camera (the floor occludes them), well
@@ -200,17 +212,51 @@ def _add_box_geom(
     g.set("user", f"{cost:.4f}")
 
 
+# Anti-tunneling wall pad. MuJoCo has no CCD and contact detection runs on the
+# start-of-step pose, so a ball only gets caught once its center is within
+# (half_thin + r_ball) of the wall midplane — a ball moving at v must satisfy
+# half_thin >= v*dt - r_ball or it can free-fly past the midplane in one step and be
+# ejected OUTWARD by the wrong-side contact (measured: escape at 49.4 m/s normal /
+# 67.5 m/s at 45 deg with the old 0.05 m half walls; every escape crossed at ball-center
+# height z~0.075, none went over the top). With dt=0.004 s, r_ball=0.075 m and a 150 m/s
+# design speed (21x the 7.15 m/s max emergent gameplay ball speed — the shooter is
+# abstracted and never gives a ball a physical velocity) that needs
+# half_thin >= 150*0.004 - 0.075 = 0.525, rounded up to 0.55 (pad = 0.55 - 0.05 = 0.50).
+# That bound guarantees DETECTION to 156 m/s; STOPPING is the real limiter above
+# ~110 m/s — a deep-pen foam contact sheds only ~20 m/s per 4 ms step (measured), so the
+# as-built containment envelope is ~110 m/s everywhere (15x the gameplay max, vs
+# 49.4 m/s before the pad), then ballistic over-the-top exits (never through) up to
+# ~165 m/s where true tunneling returns. The pad is added OUTWARD into dead space, so
+# every inner face plane, geom name, top height — and thus gameplay, tag alignment, what any
+# onboard camera can see (all mounts sit below the wall tops) — is bit-for-bit unchanged.
+_WALL_TUNNEL_PAD = 0.50  # m, added outward to the thin axis of each perimeter wall
+
+
 def _build_walls(world: ET.Element, fd: FieldData) -> None:
     """Perimeter walls. A wall entry may override the field-wide `wall_height` with its
     own `height` (the alliance walls are ~2.0 m — base + polycarb, manual p29 — while
-    the guardrails stay 0.508 m)."""
+    the guardrails stay 0.508 m).
+
+    Each wall's thin collision axis is thickened outward by ``_WALL_TUNNEL_PAD`` (a
+    build-time physics overlay, not persisted to the field toml); the center shifts out
+    by exactly the pad so the inner face the game plays against does not move."""
+    cx, cy = fd.length / 2.0, fd.width / 2.0
     for w in fd.raw.get("walls", []):
         hx, hy = w["half"]
         height = float(w.get("height", fd.wall_height))
+        wx, wy = w["center"]
+        if hx < hy:
+            out = -1.0 if wx < cx else 1.0
+            hx += _WALL_TUNNEL_PAD
+            wx += out * _WALL_TUNNEL_PAD
+        else:
+            out = -1.0 if wy < cy else 1.0
+            hy += _WALL_TUNNEL_PAD
+            wy += out * _WALL_TUNNEL_PAD
         _add_box_geom(
             world,
             w["name"],
-            tuple(w["center"]),
+            (wx, wy),
             height / 2.0,
             (hx, hy, height / 2.0),
             _FIELD_RGBA,
@@ -338,9 +384,23 @@ def _build_trenches(world: ET.Element, fd: FieldData) -> None:
         )
 
 
-def _build_depots(world: ET.Element, fd: FieldData) -> None:
-    """DEPOT: 4 curb boxes framing a tray (DESIGN §3.3). Curbs `curb_height` tall retain
-    staged fuel."""
+def _build_depots(world: ET.Element, fd: FieldData) -> list[str]:
+    """DEPOT: 4 curb boxes framing a tray (DESIGN §3.3). Curbs `curb_height` (25.4 mm) tall
+    retain staged FUEL.
+
+    Fix for Adam's "invisible wall at the depot": the curbs keep the ordinary field
+    collision mask (they retain FUEL exactly as before — masks/heights unchanged, so the
+    24-ball settle is byte-identical), but each depot's four curbs live in their OWN body
+    so we can add explicit ``<exclude>`` pairs that suppress ROBOT–curb contacts only (see
+    the caller). The real 25.4 mm steel curb sits below the 63.5 mm BUMPER ZONE floor
+    (manual §5), so a robot's bumper reaches OVER it; but our robot collision box spans the
+    full superstructure down to the carpet, so with contacts on it climbs/hangs on the low
+    curb and stalls ~0.1 m short of the tray — the wall Adam hit. Excluding just the
+    robot–curb pair models the honest "bumper clears the low rail" without perturbing the
+    fuel-retention physics at all.
+
+    Returns the list of curb body names so the caller can emit the robot-exclude pairs."""
+    curb_bodies: list[str] = []
     for d in fd.raw.get("depots", []):
         cx, cy = d["center"]
         tx = d["tray_x"]
@@ -349,7 +409,10 @@ def _build_depots(world: ET.Element, fd: FieldData) -> None:
         thick = d["curb_thickness"]
         cost = d.get("cost", 0.0)
         hx, hy = tx / 2.0, ty / 2.0
-        # Four curbs around the tray perimeter.
+        body_name = f"{d['name']}_curbs"
+        curb_body = ET.SubElement(world, "body", {"name": body_name, "pos": "0 0 0"})
+        curb_bodies.append(body_name)
+        # Four curbs around the tray perimeter (field mask + heights UNCHANGED from baseline).
         specs = [
             (f"{d['name']}_curb_xlo", (cx - hx, cy), (thick / 2, hy, ch / 2)),
             (f"{d['name']}_curb_xhi", (cx + hx, cy), (thick / 2, hy, ch / 2)),
@@ -357,7 +420,8 @@ def _build_depots(world: ET.Element, fd: FieldData) -> None:
             (f"{d['name']}_curb_yhi", (cx, cy + hy), (hx, thick / 2, ch / 2)),
         ]
         for name, ctr, half in specs:
-            _add_box_geom(world, name, ctr, ch / 2.0, half, _HUB_RGBA, cost)
+            _add_box_geom(curb_body, name, ctr, ch / 2.0, half, _HUB_RGBA, cost)
+    return curb_bodies
 
 
 # ROBOT STARTING LINE x offset from each alliance wall (manual §2: "at edge of an
@@ -520,8 +584,9 @@ def _add_robot(
         # looks missing". Cap the superstructure with a solid alliance-tinted plate so the
         # top-down reads exactly like the primitive view did: one solid alliance body +
         # bumper ring + heading nose. Slightly darker than the bumpers so the ring still
-        # pops; visual-only and massless; the perspective feeds still see the full CAD
-        # from the side.
+        # pops; visual-only and massless. Group 4: TOP-DOWN ONLY — the real robot has no
+        # such plate, so the perception cameras (FeedRenderer/TruthRenderer, default
+        # groups 0-2) must not see it; TopDownRenderer opts group 4 in explicitly.
         plate_rgba = (
             "0.055 0.055 0.62 1" if entry.alliance == Alliance.BLUE else "0.62 0.055 0.055 1"
         )
@@ -537,7 +602,7 @@ def _add_robot(
                 "contype": "0",
                 "conaffinity": "0",
                 "mass": "0",
-                "group": "1",
+                "group": "4",
             },
         )
         # Heading indicator (M6 readability): the primitive path had a white nose so a
@@ -545,6 +610,8 @@ def _add_robot(
         # does not, so add the same marker here — a bright wedge at the front edge, raised
         # just above the superstructure so it is unambiguous from above. Visual-only
         # (contype/conaffinity 0), sits on the base body so it turns with the robot.
+        # Group 4 like the topplate: a driver aid, not real robot geometry — the
+        # perception cameras must not see it.
         ET.SubElement(
             body,
             "geom",
@@ -556,7 +623,7 @@ def _add_robot(
                 "rgba": "1 1 1 1",
                 "contype": "0",
                 "conaffinity": "0",
-                "group": "1",
+                "group": "4",
             },
         )
 
@@ -970,6 +1037,15 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
         "global",
         {"offwidth": str(max(rw, 800)), "offheight": str(max(rh, 600))},
     )
+    # Near-plane fix: MuJoCo's default map.znear (fraction 0.01 of stat.extent, ~0.25 m
+    # here) put the render near plane BEYOND the camera-to-bumper-face distances
+    # (0.133-0.227 m), so any wall the robot scraped was near-clipped out of the onboard
+    # feeds ("camera sees through the wall") even though no camera center ever crossed
+    # the wall face. Fatal for MiDaS depth (inside-of-wall pixels); harmless-looking for
+    # tags, which is why it survived. 0.001 x extent ~= 0.02-0.03 m keeps the near plane
+    # well inside the collider face for all four mounts (worst measured scrape leaves a
+    # camera 0.118 m from the wall). Fraction form self-scales with stat.extent.
+    ET.SubElement(visual_el, "map", {"znear": "0.001"})
     ET.SubElement(visual_el, "headlight", {"diffuse": "0.7 0.7 0.7", "ambient": "0.4 0.4 0.4"})
 
     ET.SubElement(mujoco_el, "compiler", {"angle": "radian", "autolimits": "true"})
@@ -1076,14 +1152,17 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     _build_boxes(world, fd, "outposts", _FIELD_RGBA)
     _build_bumps(world, fd)
     _build_trenches(world, fd)
-    _build_depots(world, fd)
+    depot_curb_bodies = _build_depots(world, fd)
 
     # Real-mesh field visuals + AprilTag panels (build step 5). When meshes are on, the
     # primitive field colliders stay (collision-only) but are hidden from rendering
     # (render group 3) so the converted CAD meshes are the visible field; the mesh geoms
     # are visual-only (contype/conaffinity 0) sitting exactly on the colliders.
     if visual is not None:
-        for g in world.findall("geom"):
+        # Recurse with iter() (not findall): field colliders now include the depot curbs,
+        # which live one level down inside their dedicated `*_curbs` bodies. Robot/fuel
+        # geoms are filtered out by the class check, so recursing is safe.
+        for g in world.iter("geom"):
             if g.get("name") == "carpet":
                 continue  # keep the carpet plane visible under the field mesh
             if g.get("class") == "field":
@@ -1172,23 +1251,38 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     # a radius under load instead of going rigid. condim=1 matches the slick robot
     # shell (see the robot default class). Explicit pairs bypass contype filtering,
     # which is safe here: parked balls sit meters away at the parking grid.
-    if config.num_robots > 0 and config.fuel.pool_size > 0:
+    need_contact = config.num_robots > 0 and (
+        config.fuel.pool_size > 0 or bool(depot_curb_bodies)
+    )
+    if need_contact:
         contact_el = ET.SubElement(mujoco_el, "contact")
-        rb_solref = f"{fc.robot_ball_solref[0]} {fc.robot_ball_solref[1]}"
-        rb_solimp = f"{fc.robot_ball_solimp[0]} {fc.robot_ball_solimp[1]} {fc.robot_ball_solimp[2]}"
+        # DEPOT curb <-> robot exclusion (Adam's "invisible wall" fix). The low 25.4 mm
+        # curb retains FUEL but sits below the BUMPER ZONE floor, so a real bumper clears
+        # it. Our robot collision box spans to the carpet and would climb/hang on the curb,
+        # so we drop just the robot–curb contacts here — fuel retention is untouched.
         for i in range(config.num_robots):
-            for b in range(config.fuel.pool_size):
+            for cb in depot_curb_bodies:
                 ET.SubElement(
-                    contact_el,
-                    "pair",
-                    {
-                        "geom1": f"robot{i}_box",
-                        "geom2": f"fuel{b}_geom",
-                        "condim": "1",
-                        "solref": rb_solref,
-                        "solimp": rb_solimp,
-                    },
+                    contact_el, "exclude", {"body1": f"robot{i}", "body2": cb}
                 )
+        if config.fuel.pool_size > 0:
+            rb_solref = f"{fc.robot_ball_solref[0]} {fc.robot_ball_solref[1]}"
+            rb_solimp = (
+                f"{fc.robot_ball_solimp[0]} {fc.robot_ball_solimp[1]} {fc.robot_ball_solimp[2]}"
+            )
+            for i in range(config.num_robots):
+                for b in range(config.fuel.pool_size):
+                    ET.SubElement(
+                        contact_el,
+                        "pair",
+                        {
+                            "geom1": f"robot{i}_box",
+                            "geom2": f"fuel{b}_geom",
+                            "condim": "1",
+                            "solref": rb_solref,
+                            "solimp": rb_solimp,
+                        },
+                    )
 
     ET.indent(mujoco_el, space="  ")
     return ET.tostring(mujoco_el, encoding="unicode")

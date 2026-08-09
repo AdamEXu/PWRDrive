@@ -71,12 +71,22 @@ class VisualAssets:
 
 
 # --- AprilTag panel geometry (2026 "36h11-6.5in" variant) ---------------------------
-# The rendered panel is 26.67 cm (10.5 in) white; the active tag is 20.64 cm (8.125 in)
-# — the 8x8 black-framed core of the 10x10 bitmap (the outer 1-module ring is the white
-# quiet zone). 26.67 cm / 10 modules = 2.667 cm/module; 8 modules = 21.3 cm active core
-# outer edge (~20.64 cm tag). Matches dashboard_assets.md tag conventions.
-TAG_PANEL_M = 0.2667
-TAG_ACTIVE_M = 0.2064
+# manual.md §7: each MARKER is 8.125 in (20.64 cm) square, centered on a 10.5 in
+# (26.67 cm) white polycarbonate PANEL. The 8.125 in marker is the full 10x10-module
+# printed bitmap (1-module white quiet zone + 1-module black frame + 6x6 data):
+# 20.64 cm / 10 modules = 2.064 cm/module, so the BLACK-FRAME outer edge — the square
+# the apriltag detector's corners land on, and what the team's detection config means
+# by `tag_size` — is 8 modules = 6.5 in = 0.1651 m ("36h11-6.5in", standard FRC sizing).
+# The panel texture therefore renders the 10-module bitmap over the CENTRAL
+# 20.64/26.67 of the quad, white elsewhere.
+#
+# (History: the first cut stretched the 10-module bitmap over the whole 26.67 cm panel,
+# making the black frame 21.3 cm — 1.29x the configured tag_size — which biased the
+# real pipeline's PnP distances ~23% short. Caught by the perception E2E, perception_plan
+# §8; these sizes are the manual-faithful ones that make the real detector's PnP metric.)
+TAG_PANEL_M = 0.2667  # 10.5 in white polycarbonate panel (the rendered quad)
+TAG_ACTIVE_M = 0.2064  # 8.125 in printed marker bitmap (incl. its white quiet zone)
+TAG_BLACK_M = 0.1651  # 6.5 in black-frame outer edge == detector config tag_size
 
 
 def _tag_texture_dir(build_dir: Path) -> Path:
@@ -132,12 +142,24 @@ def tag_quad_obj(build_dir: Path) -> Path:
 
 
 def _write_tag_texture(build_dir: Path, tag_id: int) -> Path:
-    """Write (once) the panel texture PNG for ``tag_id`` and return its path."""
-    out = _tag_texture_dir(build_dir) / f"tag36h11_{tag_id:02d}.png"
+    """Write (once) the panel texture PNG for ``tag_id`` and return its path.
+
+    The texture maps over the full 26.67 cm panel quad, so the 10-module marker bitmap
+    (400x400 px at 40 px/module = 20.64 cm) is centered on a white canvas sized to the
+    panel/marker ratio — this is what makes the rendered black frame exactly the 0.1651 m
+    ``tag_size`` the real detection config assumes (see the sizing block above). The
+    filename carries a ``_10p5in`` suffix so build caches holding the old full-bleed
+    (oversized-tag) textures regenerate instead of being reused."""
+    out = _tag_texture_dir(build_dir) / f"tag36h11_{tag_id:02d}_10p5in.png"
     if out.exists() and out.stat().st_size > 0:
         return out
-    rgb = apriltags.tag_rgb(tag_id, scale=40, border=True)  # 400x400 with white border
-    _save_png(rgb, out)
+    rgb = apriltags.tag_rgb(tag_id, scale=40, border=True)  # 400x400 marker bitmap
+    marker_px = rgb.shape[0]
+    panel_px = int(round(marker_px * TAG_PANEL_M / TAG_ACTIVE_M))  # 517 px
+    lo = (panel_px - marker_px) // 2
+    canvas = np.full((panel_px, panel_px, 3), 255, dtype=np.uint8)
+    canvas[lo : lo + marker_px, lo : lo + marker_px] = rgb
+    _save_png(canvas, out)
     return out
 
 

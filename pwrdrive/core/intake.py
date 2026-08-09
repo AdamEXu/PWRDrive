@@ -9,7 +9,14 @@ ball shoves both balls through, although sometimes the shovy ball then gets stuc
 
 The model
 --------
-Capture is unchanged in spirit: a ball dwelling in the mouth box while the intake is
+Capture is SPEED-DEPENDENT (Adam, on hardware feel): full rate up to ``capture_v_good``,
+decaying above it because the roller cannot accelerate the ball before it is overrun, and
+an added jam-at-intake penalty as approach speed falls toward zero because nothing drives
+the ball through. A failed capture above ``bounce_min_v`` EJECTS the ball with a short
+refractory — otherwise it just sits in the mouth and re-rolls, making capture effectively
+certain (88% within 5 ticks) and "bouncing off" impossible.
+
+A ball dwelling in the mouth box while the intake is
 deployed passes a seeded capture roll and enters the robot's FLOW-THROUGH PATH
 (``fuel.capture`` -> FuelState.HOPPERED, which now means "in the robot's path", not "in a
 hopper"). The path is a small FIFO (``mechanism.path_capacity``), ordered FRONT (nearest the
@@ -45,8 +52,8 @@ path FIFO and substates stay consistent.
 Determinism (DESIGN §3.1) — RNG call order per control tick, robots in index order:
     * an extaking robot draws 2 uniforms per ejected ball;
     * an intaking robot draws, per *eligible* ball (dwelled, path not full) in ascending
-      ball-id order: 1 uniform (capture roll); on a successful capture, 1 more uniform
-      (jam-at-intake roll);
+      ball-id order: 1 uniform (capture roll); on success 1 more (jam-at-intake roll); on
+      FAILURE above ``bounce_min_v``, 2 more (bounce lateral + spin);
     * end-of-transit jam rolls: 1 uniform per ball reaching the end this tick, in path
       (front-to-back) order, robots in index order;
     * shove self-jam rolls: 1 uniform per shoved ball, in fire order.
@@ -66,6 +73,12 @@ import numpy as np
 from pwrdrive.config.models import Config
 from pwrdrive.core.fuel import FuelState, FuelSystem
 from pwrdrive.core.model import FieldData
+
+
+def _tick_dt() -> float:
+    from pwrdrive.core.match import TICK_DT
+
+    return TICK_DT
 
 
 class PathState(enum.IntEnum):
@@ -208,9 +221,7 @@ class IntakeSystem:
         MOVING. This is a live read for the HUD's intake/intestine indicator — it is NOT in
         the recording (the recorded ``robot_hopper`` count + ``robot_intake_down`` cover the
         replay-facing signal; the per-ball jam colouring is a live-only nicety)."""
-        return [
-            self._path_state.get(b, PathState.MOVING) for b in self._fuel.hoppers[robot]
-        ]
+        return [self._path_state.get(b, PathState.MOVING) for b in self._fuel.hoppers[robot]]
 
     def _transit_ticks(self) -> int:
         from pwrdrive.core.match import TICK_DT
@@ -218,6 +229,27 @@ class IntakeSystem:
         return max(1, int(round(self._mc.transit_time / TICK_DT)))
 
     # -- the tick driver ----------------------------------------------------------------
+
+    def approach_rates(self, v_app: float) -> tuple[float, float]:
+        """(capture_rate, jam_intake_rate) at an approach speed, in m/s.
+
+        The sweet spot Adam described: full capture up to ``capture_v_good``, decaying
+        above it as the roller runs out of time to accelerate the ball; and a jam penalty
+        that grows as the approach speed falls to zero, because nothing is driving the
+        ball through the intestine.
+        """
+        ic = self._ic
+        v = abs(float(v_app))
+        if v <= ic.capture_v_good:
+            rate = ic.capture_rate
+        else:
+            k = (v - ic.capture_v_good) / max(ic.capture_v_falloff, 1e-6)
+            rate = ic.capture_rate / (1.0 + k * k)
+        rate = max(rate, ic.capture_rate_min)
+
+        slow = max(0.0, 1.0 - v / max(ic.jam_slow_v, 1e-6))
+        jam = min(0.95, self._mc.jam_intake_rate + ic.jam_slow_extra * slow)
+        return rate, jam
 
     def tick(
         self,
@@ -228,6 +260,7 @@ class IntakeSystem:
         extake: np.ndarray,  # (N,) bool
         enabled: np.ndarray,  # (N,) bool — a disabled robot's mechanism halts (no advance/fire)
         rng: np.random.Generator,
+        robot_vel: np.ndarray | None = None,  # (N, 2) world vx, vy
     ) -> list[FireRequest]:
         """Advance capture + flow-through by one control tick (see module doc for RNG order).
 
@@ -295,14 +328,27 @@ class IntakeSystem:
                     self._dwell_robot[b] = i
                     self._dwell[b] += 1
 
+            # Approach speed along the robot's own +x (the intake direction). Ball velocity
+            # is not subtracted: loose fuel is near-stationary on carpet, and using the
+            # robot's own speed keeps this a property the driver/policy controls.
+            v_app = 0.0
+            if robot_vel is not None:
+                fx, fy = np.cos(yaw), np.sin(yaw)
+                v_app = float(robot_vel[i, 0] * fx + robot_vel[i, 1] * fy)
+            cap_rate, jam_rate = self.approach_rates(v_app)
+
             # Capture rolls: eligible = dwelled in this robot's box; ascending ball id.
             for b in ids:
                 if len(fuel.hoppers[i]) >= self._mc.path_capacity:
                     break  # path full: no room to intake another ball.
                 if self._dwell_robot[b] != i or self._dwell[b] < ic.dwell_ticks:
                     continue
-                if rng.random() < ic.capture_rate:
-                    self._capture_into_path(data, int(b), i, tick, rng)
+                if rng.random() < cap_rate:
+                    self._capture_into_path(data, int(b), i, tick, rng, jam_rate)
+                    self._dwell[b] = 0
+                    self._dwell_robot[b] = -1
+                elif abs(v_app) >= ic.bounce_min_v:
+                    self._bounce_off(data, int(b), i, yaw, v_app, rng)
                     self._dwell[b] = 0
                     self._dwell_robot[b] = -1
 
@@ -322,15 +368,52 @@ class IntakeSystem:
 
     # -- capture into the flow-through path --------------------------------------------
 
+    def _bounce_off(
+        self,
+        data: mujoco.MjData,
+        ball: int,
+        robot: int,
+        yaw: float,
+        v_app: float,
+        rng: np.random.Generator,
+    ) -> None:
+        """A failed capture at speed throws the ball back out (2 uniform draws).
+
+        Without this a failed roll left the ball sitting in the mouth to be re-rolled next
+        tick, so capture was effectively certain given contact and "bouncing off" could not
+        happen. Ejecting it — plus a short refractory so this robot cannot immediately
+        re-attempt the same ball — is what makes high-speed approaches actually fail.
+        """
+        ic = self._ic
+        c, s = np.cos(yaw), np.sin(yaw)
+        back = -abs(v_app) * ic.bounce_restitution
+        lat = rng.uniform(-ic.bounce_lateral, ic.bounce_lateral)
+        spin = rng.uniform(-ic.bounce_lateral, ic.bounce_lateral)
+        vel = np.array([c * back - s * (lat + spin), s * back + c * (lat + spin), 0.0])
+        # Written straight to qvel: the ball never leaves IN_PLAY on a bounce, so there is
+        # no FuelSystem transition to make.
+        dof = self._fuel.dof_slice(ball)
+        data.qvel[dof.start : dof.start + 3] = vel
+        ticks = max(1, int(round(ic.bounce_cooldown_s / _tick_dt())))
+        self._recapture_cd[ball] = ticks
+        self._recapture_robot[ball] = robot
+
     def _capture_into_path(
-        self, data: mujoco.MjData, ball: int, robot: int, tick: int, rng: np.random.Generator
+        self,
+        data: mujoco.MjData,
+        ball: int,
+        robot: int,
+        tick: int,
+        rng: np.random.Generator,
+        jam_rate: float | None = None,
     ) -> None:
         """IN_PLAY -> HOPPERED (path). The ball may JAM in the intake mouth (seeded roll);
         otherwise it starts MOVING with a transit deadline. Capturing behind a jam ARMS the
         shove-through (handled in ``_advance_transit`` via the shove cooldown)."""
         fuel = self._fuel
         fuel.capture(data, ball, robot)  # appends to the back of the path FIFO.
-        if rng.random() < self._mc.jam_intake_rate:
+        jr = self._mc.jam_intake_rate if jam_rate is None else jam_rate
+        if rng.random() < jr:
             self._path_state[ball] = PathState.JAMMED_INTAKE
             self._ready_tick.pop(ball, None)
         else:

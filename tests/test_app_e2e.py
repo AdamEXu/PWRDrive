@@ -717,12 +717,16 @@ def _changed_px(a: np.ndarray, b: np.ndarray, thresh: int = 30) -> int:
 
 
 @pytest.mark.skipif(not _mesh_cache_present(), reason="CAD build cache absent (make assets)")
-def test_intake_wrist_visibly_lowers_in_rendered_output():
-    """Articulation deliverable: holding the intake must LOWER the wrist mesh visibly in
-    the rendered top-down output — not merely move a qpos value (test_visual_scene covers
-    the joint; this pins the on-screen result). Rendered through the same TopDownRenderer
-    the app blits, in an empty alliance corner so intaking captures nothing (a captured
-    ball would keep the wrist deployed via hopper>0 and confound the stow frame)."""
+def test_intake_wrist_visibly_moves_in_rendered_output():
+    """Articulation deliverable: the wrist must MOVE visibly in the rendered top-down
+    output — not merely move a qpos value (test_visual_scene covers the joint; this pins the
+    on-screen result). Rendered through the same TopDownRenderer the app blits, in an empty
+    alliance corner so intaking captures nothing (a captured ball would keep the wrist
+    deployed via hopper>0 and confound the stowed frame).
+
+    The compared frames are 3.3 s apart, not one tick apart: BOTTOM -> TOP is a 2.61 s
+    measured transit. And the deployed frame is the one at reset — the arm rests on its
+    hard stop unpowered, so a robot that has been commanded nothing starts down."""
     import mujoco  # noqa: F401  (ensures the meshed model compiles in this env)
 
     from pwrdrive.assets.scene import build_visual_assets
@@ -745,58 +749,66 @@ def test_intake_wrist_visibly_lowers_in_rendered_output():
     try:
         c = Controls.zeros(1)
         c.intake_active[0] = True
-        sim.step(c)  # wrist DEPLOYS
+        sim.step(c)  # wrist HELD on the bottom stop
         deployed = _robot_region(r.render(), 1.5, 1.0)
         assert int(sim.state().robot_hopper[0]) == 0, "unexpected capture; pick an empty spot"
-        sim.step(Controls.zeros(1))  # wrist STOWS (not intaking, no fuel)
+        for _ in range(165):  # release: 3.3 s covers the 2.61 s BOTTOM -> TOP transit
+            sim.step(Controls.zeros(1))
+        assert bool(sim.state().robot_intake_down[0]) is False
         stowed = _robot_region(r.render(), 1.5, 1.0)
     finally:
         r.close()
-    # The lowered wrist changes the robot's rendered silhouette by many pixels.
-    assert _changed_px(deployed, stowed) > 150, "wrist deploy not visible in the top-down render"
+    # The raised wrist changes the robot's rendered silhouette by many pixels.
+    assert _changed_px(deployed, stowed) > 150, "wrist travel not visible in the top-down render"
 
 
 @pytest.mark.skipif(not _mesh_cache_present(), reason="CAD build cache absent (make assets)")
-def test_turret_tracking_visible_in_rendered_output():
-    """Articulation deliverable: a robot holding fuel while offset from its own hub aims its
-    turret at the hub, and that rotation must show in the rendered top-down output. Compared
-    against the same robot pose with an empty hopper (turret forward = 0): the only rendered
-    difference in the chassis region is the turret's tracked bearing (preloads are hoppered
-    INSIDE the robot, so no loose field balls confound the diff)."""
+def test_turret_tracking_is_not_visible_in_the_topdown_render():
+    """The turret joint tracks the hub (test_visual_scene pins that), but the top-down view
+    is INSENSITIVE to it: sweeping the joint over 3 rad changes zero pixels in the robot
+    region, at 1600x900, because nothing in the turret group changes the silhouette from
+    directly above.
+
+    This replaces a test that asserted the opposite and passed for the wrong reason. It
+    compared a fuel-holding robot against an empty one and attributed the difference to the
+    turret; the difference was the WRIST, which the old code snapped between two display
+    poses that were swapped (q = -2.0 was labelled DEPLOYED and is in fact fully raised).
+    With the wrist driven by its encoder the confound is gone and the turret contributes
+    nothing. Pinned so that a render change which DOES expose the turret is a failure that
+    gets a real assertion written for it."""
+    import mujoco
+
     from pwrdrive.assets.scene import build_visual_assets
     from pwrdrive.config.models import Alliance, Config, FuelConfig, RenderConfig, RobotEntry
     from pwrdrive.core.sim import Controls, Sim
     from pwrdrive.render.topdown import TopDownRenderer
 
     visual = build_visual_assets(tag_json=None)
-
-    def render_region(preload: int) -> tuple[np.ndarray, int]:
-        cfg = Config(
-            robots=(
-                RobotEntry(
-                    name="r0", alliance=Alliance.BLUE, cameras=True, start_pose=(7.0, 2.0, 0.0)
-                ),
-            ),
-            render=RenderConfig(meshes=True, width=1600, height=900),
-            fuel=FuelConfig(preload=preload, chute_count=0),
-        )
-        sim = Sim(cfg, visual=visual)
-        sim.reset(3)
-        sim.start_match()
-        r = TopDownRenderer(sim)
-        try:
-            sim.step(Controls.zeros(1))
-            reg = _robot_region(r.render(), 7.0, 2.0)
-            hopper = int(sim.state().robot_hopper[0])
-        finally:
-            r.close()
-        return reg, hopper
-
-    holding, h_hold = render_region(3)
-    empty, h_empty = render_region(0)
-    assert h_hold > 0 and h_empty == 0, "preload/turret setup off"
-    # The tracked turret rotates the muzzle mesh -> the chassis region differs on screen.
-    assert _changed_px(holding, empty) > 150, "turret tracking not visible in the top-down render"
+    cfg = Config(
+        robots=(
+            RobotEntry(name="r0", alliance=Alliance.BLUE, cameras=True, start_pose=(7.0, 2.0, 0.0)),
+        ),
+        render=RenderConfig(meshes=True, width=1600, height=900),
+        fuel=FuelConfig(preload=0, chute_count=0),
+    )
+    sim = Sim(cfg, visual=visual)
+    sim.reset(3)
+    sim.start_match()
+    sim.step(Controls.zeros(1))
+    qadr = sim._turret_qadr[0]  # noqa: SLF001
+    assert qadr >= 0
+    r = TopDownRenderer(sim)
+    try:
+        frames = []
+        for ang in (0.0, 1.5, 3.0):
+            sim._data.qpos[qadr] = ang  # noqa: SLF001
+            mujoco.mj_forward(sim.model, sim._data)  # noqa: SLF001
+            frames.append(_robot_region(r.render(), 7.0, 2.0))
+    finally:
+        r.close()
+    assert frames[0].std() > 10, "robot region is blank; the crop is wrong, not the turret"
+    assert _changed_px(frames[0], frames[1]) == 0
+    assert _changed_px(frames[0], frames[2]) == 0
 
 
 # ----------------------------------------------------------------------------------------

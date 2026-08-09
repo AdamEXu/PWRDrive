@@ -36,6 +36,9 @@ _MATCH_STATE_AUTO = 1
 
 TICK_HZ = 50
 
+# Wall-clock cadence (s) of the --perception status line (frames/s, tags/s, poses/s, ...).
+_PERCEPTION_STATUS_SECS = 5.0
+
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -716,6 +719,30 @@ def _make_frame_export(sim, config: Config, *, out_dir, feed_robot: int | None):
         return None, None
 
 
+def _make_perception_stack(sim, *, nt_port: int | None):
+    """Build + start the full perception-in-the-loop stack for ``--perception`` (plan §5).
+
+    Wires the frame bridge (FrameExport → TCP → in-VM receivers → the REAL april-server),
+    the ~50 Hz ``robot/odometry`` publisher (the DRIFTING fake-robot estimate, never sim
+    truth), the ``pos-extrapolator/robot-position`` subscriber, and the fake-robot NT4
+    server with ``Global/pose`` fed by the real EKF. Returns the started stack, or None
+    with a note when the emulated Pi network is unreachable — perception is optional and
+    must never take down the sandbox."""
+    try:
+        from pwrdrive.perception.orchestrator import PerceptionStack, PerceptionStackConfig
+
+        stack = PerceptionStack(sim, PerceptionStackConfig(nt_port=nt_port))
+        stack.start()
+        print(
+            "note: perception loop up — frames → emulated Pis (april-server), odometry → "
+            "pi-main EKF, Global/pose ← pos-extrapolator (watch it in AdvantageScope)"
+        )
+        return stack
+    except Exception as exc:  # noqa: BLE001 (perception is optional; never crash the app)
+        print(f"note: perception stack failed to start ({exc}); continuing without it")
+        return None
+
+
 def run_windowed(
     config: Config,
     *,
@@ -725,6 +752,7 @@ def run_windowed(
     nt: bool = False,
     nt_port: int | None = None,
     cameras_export: str | None = None,
+    perception: bool = False,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -843,13 +871,28 @@ def run_windowed(
     pipeline = RenderPipeline(sim, feed_robot=feed_robot, labels=labels)
     pipeline.set_feeds_enabled(show_feeds)
 
+    # Perception-in-the-loop (plan §5, `--perception`): the FULL stack — frame bridge to
+    # the emulated Pis' REAL april-servers, odometry publisher, extrapolator pose
+    # subscriber, NT server with Global/pose live. Its export worker rides this pipeline's
+    # snapshot bus exactly like --cameras-export; observation-only either way.
+    perception_stack = (
+        _make_perception_stack(sim, nt_port=nt_port)
+        if (perception and feed_robot is not None)
+        else None
+    )
+    if perception and feed_robot is None:
+        print("note: --perception needs camera meshes (run `make assets`); skipping")
+
     # Perception frame export (Wave C): a paced worker on the pipeline's snapshot bus that
     # renders robot0's 4 cameras at the REAL distortion and hands them to a FrameSink.
     # Attached BEFORE start() so it comes up with the other workers; observation-only.
-    frame_export, _cams_dir = _make_frame_export(
-        sim, config, out_dir=cameras_export, feed_robot=feed_robot
-    )
-    export_worker = frame_export.attach(pipeline) if frame_export is not None else None
+    if perception_stack is not None:
+        export_worker = perception_stack.attach(pipeline)
+    else:
+        frame_export, _cams_dir = _make_frame_export(
+            sim, config, out_dir=cameras_export, feed_robot=feed_robot
+        )
+        export_worker = frame_export.attach(pipeline) if frame_export is not None else None
 
     pipeline.start()
     if export_worker is not None:
@@ -857,8 +900,12 @@ def run_windowed(
 
     recorder = _make_recorder(config, record_path)
     # Fake-robot NT4 server (observability half): publishes Sim state as a fake 4765 robot
-    # for AdvantageScope / the dashboard. Off the hot path; determinism-neutral.
-    nt_server = _make_nt_server(sim, enabled=nt, port=nt_port)
+    # for AdvantageScope / the dashboard. Off the hot path; determinism-neutral. When the
+    # perception stack is up IT owns the NT server (so Global/pose is fed by the real EKF).
+    nt_server = _make_nt_server(
+        sim, enabled=nt and perception_stack is None, port=nt_port
+    )
+    next_status = _PERCEPTION_STATUS_SECS  # wall-clock status-line cadence (--perception)
 
     # Immediate first paint (fix item 13): the window is black for the ~1-2 s the render
     # pipeline takes to spin up its worker threads + GL contexts and land the first frame.
@@ -940,6 +987,11 @@ def run_windowed(
             recorder.record(frame_i, state, controls, sim.last_events)
             if nt_server is not None:
                 nt_server.publish(state)
+            if perception_stack is not None:
+                perception_stack.on_tick(state)  # odometry publish + NT (O(1), never blocks)
+                if now >= next_status:
+                    print(perception_stack.status_line(), flush=True)
+                    next_status = now + _PERCEPTION_STATUS_SECS
 
             # Advance the UX view-state (TELEOP-flash edge, help auto-hide) + digest this
             # tick's shot events, then build the overlay for this frame.
@@ -993,6 +1045,8 @@ def run_windowed(
             nt_server.close()
         if export_worker is not None:
             export_worker.stop()
+        if perception_stack is not None:
+            perception_stack.close()
         pipeline.close()
         pygame.quit()
 
@@ -1058,6 +1112,18 @@ def main(argv: list[str] | None = None) -> int:
         help="export robot0's 4 cameras (real distortion, 30 fps) to DIR as JPEGs for the "
         "perception feeder; optional DIR, else a temp dir",
     )
+    # --perception: the FULL perception-in-the-loop stack (perception_plan.md §5): --nt +
+    # camera export bridged to the emulated Pis' REAL april-servers + robot/odometry
+    # publisher (drifting estimate) + pos-extrapolator pose subscriber -> Global/pose.
+    # Requires the emulated Pi network (infra/pis) to be up. With --headless --frames N it
+    # runs the scripted real-time session instead (tests / CI).
+    run_p.add_argument(
+        "--perception",
+        action="store_true",
+        help="close the perception loop against the emulated Pi network: stream the 4 "
+        "cameras to the REAL april-servers, publish robot/odometry (drifting estimate), "
+        "subscribe the real pos-extrapolator pose onto NT Global/pose (implies --nt)",
+    )
 
     # `pwrdrive replay <file>` — scrub a recorded session (DESIGN §6 deliverable 4).
     replay_p = sub.add_parser("replay", help="scrub a recorded session (top-down + HUD)")
@@ -1084,6 +1150,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.headless:
         if args.frames is None:
             parser.error("--headless requires --frames")
+        if args.perception:
+            # Headless perception session (tests / CI): scripted weave, real-time paced
+            # (the Pis' detectors + EKF run on wall clock), full loop, status lines.
+            from pwrdrive.fakerobot.odometry import TICK_DT as _DT
+            from pwrdrive.perception.orchestrator import (
+                PerceptionStackConfig,
+                run_perception_headless,
+            )
+
+            run_perception_headless(
+                config,
+                duration_s=args.frames * _DT,
+                stack_config=PerceptionStackConfig(nt_port=args.nt_port),
+            )
+            return 0
         out = args.out or Path(tempfile.mkdtemp(prefix="pwrdrive_frames_"))
         # Headless has no keyboard, so it auto-starts by default (the flag is redundant but
         # honored for symmetry). Headless keeps whatever meshes the config asks for (no
@@ -1107,9 +1188,10 @@ def main(argv: list[str] | None = None) -> int:
         auto_start=args.auto_start,
         record_path=record_path,
         mesh_notice=mesh_notice,
-        nt=args.nt,
+        nt=args.nt or args.perception,
         nt_port=args.nt_port,
         cameras_export=args.cameras_export,
+        perception=args.perception,
     )
     return 0
 

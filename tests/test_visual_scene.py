@@ -253,7 +253,13 @@ def test_turret_tracks_hub_when_holding_fuel(visual):
 
 
 def test_wrist_mirrors_intake(visual):
-    """The wrist visual joint deploys while intaking and stows otherwise (deliverable 2)."""
+    """The wrist visual joint IS the encoder: q = -2*pi*u, driven by the real second-order
+    wrist model, not a boolean snapped between two display poses.
+
+    The arm rests ON its hard stop at u = 0.005 whenever it is unpowered, so a match starts
+    deployed; holding the intake keeps it there, and releasing raises it over the measured
+    BOTTOM -> TOP transit (2.61 s, docs/mechanism_parameters.md §1.2) rather than in one
+    20 ms tick."""
     import mujoco
 
     # Start in an alliance corner clear of the neutral fuel pile so intaking doesn't
@@ -274,10 +280,31 @@ def test_wrist_mirrors_intake(visual):
     sim.start_match()
     jid = mujoco.mj_name2id(sim.model, mujoco.mjtObj.mjOBJ_JOINT, "robot0_index_wrist_joint")
     qadr = int(sim.model.jnt_qposadr[jid])
+    q = lambda: float(sim._data.qpos[qadr])  # noqa: E731, SLF001
+
     c = Controls.zeros(1)
     c.intake_active[0] = True
-    sim.step(c)
-    assert float(sim._data.qpos[qadr]) == pytest.approx(WRIST_DEPLOYED, abs=1e-6)  # noqa: SLF001
+    for _ in range(50):
+        sim.step(c)
+    assert q() == pytest.approx(WRIST_DEPLOYED, abs=1e-6), "a held intake must stay on the stop"
     assert int(sim.state().robot_hopper[0]) == 0, "unexpected capture; pick an empty spot"
-    sim.step(Controls.zeros(1))  # not intaking, no fuel -> stowed
-    assert float(sim._data.qpos[qadr]) == pytest.approx(WRIST_STOWED, abs=1e-6)  # noqa: SLF001
+
+    # Release: the arm rises after the 0.05 s command dead time, and it is a TRAVEL, not
+    # a snap.
+    for _ in range(5):
+        sim.step(Controls.zeros(1))
+    assert q() < WRIST_DEPLOYED - 1e-9, "wrist did not begin to rise"
+    assert q() > WRIST_STOWED + 1.0, "wrist teleported toward stowed in one tick"
+    seq = [q()]
+    for _ in range(160):  # 3.2 s covers the 2.61 s BOTTOM -> TOP transit
+        sim.step(Controls.zeros(1))
+        seq.append(q())
+    assert all(b <= a + 1e-12 for a, b in zip(seq, seq[1:], strict=False)), "non-monotone raise"
+    # It parks INSIDE the measured 0.0064 rot deadband, not on the setpoint: motion ceases
+    # at |e| ~ 0.006 and the sag lands at 0.003. A test that demanded the setpoint exactly
+    # would be testing an integrator, not this mechanism.
+    from pwrdrive.core.model import wrist_qpos
+
+    band = abs(wrist_qpos(cfg.mechanism.wrist_deadband_rot))
+    assert q() == pytest.approx(WRIST_STOWED, abs=band)
+    assert bool(sim.state().robot_intake_down[0]) is False

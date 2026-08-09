@@ -75,6 +75,7 @@ _LEGAL: frozenset[tuple[FuelState, FuelState]] = frozenset(
         (FuelState.HOPPERED, FuelState.IN_FLIGHT),  # abstracted shot (step 3)
         (FuelState.IN_FLIGHT, FuelState.IN_PLAY),  # hub recirculation (step 3)
         (FuelState.CHUTE_QUEUED, FuelState.IN_PLAY),  # human-player chute feed
+        (FuelState.IN_PLAY, FuelState.CHUTE_QUEUED),  # left the field -> human player
     }
 )
 
@@ -272,6 +273,46 @@ class FuelSystem:
         )
         self._activate_ball(data, ball, pos, vel)
         return ball
+
+    def recover_out_of_bounds(self, data: mujoco.MjData) -> list[int]:
+        """IN_PLAY -> CHUTE_QUEUED for every ball that has left the field. Returns the ids.
+
+        A ball can genuinely leave: three robots closing on a 504-ball pile lob one over the
+        0.508 m guardrail on a clean ballistic arc (measured z = 1.78 m at the crossing), and
+        the alliance walls do not enclose the top of the field. Without this the ball stayed
+        IN_PLAY forever, sitting outside the field, and the match slowly ran out of game
+        pieces -- over a 150 s match that is a scoring economy the real game does not have.
+        On a real field it is handed to the human player, so it goes to the chute of the end
+        it left from and re-enters through the existing scripted chute policy.
+
+        Draws no random numbers, so an episode where nothing leaves is bit-identical to one
+        without this path."""
+        pos = self.positions(data)
+        margin = self._config.fuel.out_of_bounds_margin
+        if margin < 0.0:
+            return []
+        out = (
+            (self.state == FuelState.IN_PLAY)
+            & (
+                (pos[:, 0] < -margin)
+                | (pos[:, 0] > self._field.length + margin)
+                | (pos[:, 1] < -margin)
+                | (pos[:, 1] > self._field.width + margin)
+                | (pos[:, 2] < -margin)
+            )
+        )
+        ids = [int(b) for b in np.flatnonzero(out)]
+        if not ids:
+            return ids
+        # positions() is a VIEW on qpos, and _park_ball rewrites it, so the end each ball
+        # left from has to be read before the first park.
+        end = (pos[:, 0] >= self._field.length / 2.0).astype(np.int8).copy()
+        for ball in ids:
+            self._transition(ball, FuelState.CHUTE_QUEUED)
+            self.owner[ball] = -1
+            self._park_ball(data, ball)
+            self.chutes[int(end[ball])].append(ball)
+        return ids
 
     def _chute_exit(self, outpost: int) -> tuple[np.ndarray, np.ndarray]:
         """Chute exit pose: just inboard of the outpost box, aimed at field center."""
