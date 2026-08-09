@@ -167,7 +167,7 @@ documents the original dimension intent, now assertion-only):
 | BUMP ×4 | two 15° ramp boxes meeting the carpet with beveled toe (thin wedge, no vertical lip) + flat crest | robots drive over without face-planting; fuel rolls over/settles against |
 | TRENCH ×4 | 4 leg boxes + **ceiling collider at 0.565 m** (22.25 in clearance) | robots pass under iff actually short enough; fuel passes freely |
 | HUB ×2 | 1.19 m square box body + interior blocked; top opening is NOT a physical funnel (shots are abstracted) | robots/fuel collide with the outside; recirculation exits eject balls at base |
-| DEPOT ×2 | tray floor + 4 curb boxes 25.4 mm tall (fine enough to retain 150 mm balls) | staged fuel stays put until robots disturb it |
+| DEPOT ×2 | tray floor + 4 curb boxes 25.4 mm tall (fine enough to retain 150 mm balls); curbs live in a dedicated body `<exclude>`d from every robot | staged fuel stays put; a robot's bumper CLEARS the low rail (the 25.4 mm curb is below the 63.5 mm BUMPER ZONE floor) and noses INTO the tray so the intake reaches the balls — without the exclude the full-height robot box climbs/hangs on the curb and stalls short (the "invisible wall" at the depot) |
 | TOWER ×2 | envelope box at the wall | robots bump into it; no climb interaction |
 | OUTPOST ×2 | wall boxes + corral volume (static) | fuel delivery pocket exists geometrically; human-player flow is scripted (§3.6) |
 
@@ -215,18 +215,172 @@ floating base, with two hard physical caps:
    and caused non-converged multi-kN solver impulses in grinds), and robot-ball
    contacts are softened via explicit MJCF pairs so a trapped foam ball compresses
    and squirts instead of rigidly coupling two 57 kg boxes (`fuel.robot_ball_*`).
-2. **Command envelope** from robot code: 3.5 m/s, 4.0 m/s², π rad/s, π rad/s²
-   (`SwerveConstants`), applied to the commanded velocity profile.
+2. **Command envelope** from robot code, applied to the commanded velocity profile.
+   Neither velocity term is the `SwerveConstants` number read literally:
+   * **Translation is a per-axis square**, 3.5 m/s on each of vx and vy independently
+     (`fromPercentToVelocity`, `SwerveSubsystem.java:266-267`), so the reachable set has a
+     4.950 m/s diagonal. It is *not* a 3.5 m/s speed disc.
+   * **Yaw is 7.6045 rad/s**, not π. `kRobotMaxTurnSpeed = π` clamps a module SURFACE
+     SPEED, not a yaw rate: `SwerveDrive.java:76-78` scales `Wheel.normal` to modulo omega
+     and `Wheel.java:16` defines `normal = (pos.y, -pos.x) = -(ẑ×r)`. On the square ABot
+     base every module sits at L = 0.41309 m, so the executed yaw rate is
+     `-omega_code / L` and the clamp lands at `π / L = 7.6045 rad/s`. The Pigeon rate gyro
+     peaks at 7.751 / 7.824 rad/s across the 2026-08-08 logs and `actuallog`.
+   * Acceleration terms are **chassis-path only**. Under `drive_model = "module"` the
+     command is clamped and handed straight to the drive torque law (item 4) with no slew
+     and no anti-windup — which is what 2026Rebuilt does, since it has no `SlewRateLimiter`
+     anywhere. `max_accel` / `max_decel` / `max_alpha` / `max_alpha_decel` and the two
+     `envelope_windup_band` terms are measured OUTCOME statistics of the real robot, so
+     applying them on top of a torque model that produces the same outcomes counts the
+     plant twice. See `docs/swerve_envelope_calibration.md` for their provenance.
+
+   > **Deployment obligation.** `omega` everywhere in this sim (`Controls.chassis[:, 2]`,
+   > `RobotParams.max_omega`, `State.robot_vel[:, 5]`) is a **CCW-positive physical yaw
+   > rate in rad/s**. A controller trained here must multiply its omega by **−L = −0.41309**
+   > before handing it to `SwerveDrive.driveWithGyro`. Skipping the conversion spins the
+   > robot the wrong way at 2.42× the intended rate. `PathPlannerSubsystem.java:60-64`
+   > reaches `drive0` via `DriveType.RAW`, which applies **no** clamp at all, so a policy
+   > on that path must also enforce the envelope itself.
 
 Seeded params, all calibratable: accel/decel shaping, command latency (default 1 tick),
 force cap scale. **Calibration scope honestly stated**: AdvantageScope logs fit the
 free-driving envelope (accel curves, latency) only; pushing/defense fidelity comes
 from mass + μ + cap and gets tuned by observation — open risk, not log-solvable.
 
-Individual steer/drive motors are not simulated (swerve is holonomic; contact fidelity
-comes from the rigid body). Stated simplification; revisit if calibration can't fit.
-BUMP-climb validation is a step-2 acceptance test: robot mounts a BUMP at speed
-without high-centering or teleport-like glide.
+3. **Module azimuth is real state** (`RobotParams.drive_model = "module"`, the default).
+   The envelope's chassis command is decomposed into four module velocity vectors exactly
+   as `SwerveDrive.drive0` does, angle-optimized, held for the 20 ms control tick, and each
+   azimuth then chases its setpoint through a first-order loop
+   `θ̇ = clamp(steer_k·wrap(θ_cmd − θ), ±steer_rate_max)` integrated at the 4 ms substep.
+   Each module's force lies along **its own heading**, so cos(azimuth error) scaling and
+   the sin(error) side force are emergent rather than fitted. Without this the sim grants
+   free instantaneous direction changes — the single most exploitable non-physicality left
+   in the drivetrain, and one a policy finds immediately.
+
+   * `steer_k = 4.0 1/s`, identified by open-loop rollout against `Wheels/*/currentAngle`
+     (per-module best 3.90–4.20 over 8 module-log fits; pooled RMSE 1.581° against a signal
+     quantized at 0.088°). First-order beats the best pure rate limiter 7.7× and an instant
+     azimuth 66× on the same objective.
+   * **Angle optimization is ON.** The claim that it is not comes from reading
+     `WheelMoverTalonFX.java:144-147` — `drive(Angle, LinearVelocity)`, the unoptimized
+     overload, which is not the entry point. `SwerveDrive.java:79` calls
+     `wheel.getMover().drive(Vec2, double)` (`WheelMover.java:52-57`), which runs
+     `optimizeVector` (`:6-30`) first. Telemetry settles it: max
+     `|wrap180(requestedAngle − currentAngle)|` = 89.87/89.74/89.47/89.07° over the four
+     modules of `2026-08-08_16-55-54`, zero samples above 90°. So a 180° command reversal
+     costs **no** azimuth travel (it flips the drive sign); a 90° direction change costs a
+     full 90° slew.
+   * Comparison is against the **simulated** azimuth, mirroring `optimizeVector`'s use of
+     `getCurrentAngle()`, so a flip can land mid-slew and reverse the drive sign partway
+     through a turn — observed 1–3 times per module per log.
+   * Independent validation: rebuilding the module setpoint from the logged joystick axes
+     with this exact kinematics reproduces `Wheels/*/requestedAngle` to **0.34° RMSE /
+     0.000° median** (127° without the optimizer) and `Wheels/*/requestedMps` to
+     **1.9e-16 m/s**, which also pins the axis-to-setpoint transport delay at **zero** ticks.
+
+4. **Drive force is one torque law**, built forward from the motor rather than fitted to
+   an acceleration statistic (`drivetrain._drive_force`). Per module, per 4 ms substep: the
+   robot's own Phoenix Slot0 `VelocityVoltage` loop sets an applied voltage against the
+   module's rolling speed `v_roll = v_ground·û`; the Kraken's torque-speed line turns that
+   into stator current against back-EMF; `drive_stator_limit` and a battery-side power
+   limit bound it; and the pack's internal resistance sets the bus. Launch acceleration,
+   its droop with speed, terminal velocity, braking authority and stall push are all
+   **outcomes** — there is no acceleration constant anywhere in the module path.
+
+   * **Force authority is symmetric in wheel direction** by construction (the only bounds
+     act on |I|), so a module reversed by `optimizeVector` is neither stronger nor weaker.
+   * **Terminal velocity is real**: at `v_roll = V_bus/kE_w` the loop can no longer push
+     current, so there is nothing to clamp and no minimum-acceleration floor.
+   * **Braking is asymmetric on purpose.** Phoenix's supply limit caps battery *draw*, not
+     regen, so braking sees only the stator limit while motoring is power-limited. The log
+     agrees: same estimator, `2026-08-08_16-55-54`, 1–2 m/s bin — 4.12 m/s² accelerating,
+     9.28 braking.
+   * **The battery is not a second authority law**, it is the supply the one law draws
+     from, and it is the only thing in the model that takes authority away when a policy
+     asks for everything at once: `V_bus` relaxes toward `V_oc − R_pack·ΣI_supply` with a
+     40 ms time constant. The sag is large and it is the dominant droop mechanism — on
+     `2026-08-08_16-55-54` the measured bus median at 1.5–2.5 m/s of module speed is
+     11.61 V idle, 11.35 V cruising, 11.87 V braking and **8.48 V accelerating** — and it
+     rises under regen, measured to a max 14.57 V.
+   * **`R_pack` and `drive_supply_limit` are jointly identified**, against two independent
+     observables, and neither is identifiable alone: acceleration pins the supply *power*
+     `I_supply·V_bus` (the motoring branch is a power limit), while the logged bus pins the
+     *sag depth* `R_pack·4·I_supply`. Scoring only the first is how the drivetrain shipped a
+     pack that sagged 1.25 V where the log sags 2.8; correcting the resistance to 0.050 Ω
+     then forces the supply limit to 14 A to hold the calibrated power fixed. Replay bus
+     RMSE 0.934 → 0.671 V and 1.120 → 0.844 V with every drivetrain metric unchanged.
+   * **The pack is a relaxation, not an instantaneous solve, and that is load-bearing.**
+     Wherever the velocity loop rails at the bus and the supply limit is not binding, a
+     substep's bus error returns with gain `−4·R_pack/motor_resistance` = −6.1, so an
+     instantaneous update limit-cycles: the bus alternated 8.62 ↔ 14.60 V and the stator
+     current +20.6 ↔ −19.9 A at 250 Hz, capping top speed at an artifact. `battery_tau` is
+     a stability requirement, not a measurement — see `RobotParams`.
+   * **Open finding, stated rather than tuned away**: the 30 A supply limit the robot
+     configures cannot reproduce this robot; ~14 A does. See the `drive_supply_limit`
+     comment in `RobotParams` for the evidence, the rejected mass hypothesis, and the
+     one-session experiment (`Logger.recordOutput(getSupplyCurrent())` per module) that
+     settles it. The same experiment splits `battery_v_oc` — currently the pack's *enabled,
+     drivetrain-idle* bus, so it absorbs a standing mechanism load that is neither small nor
+     constant (`Shooter/VelocityRPM` never reaches zero while enabled and its median differs
+     by 850 RPM between the two logs) — into a true open-circuit voltage and an accessory
+     current. Brownout is deliberately NOT modelled: the real robot reaches its 6.750 V
+     threshold 39 times in `_17-17-19`, the sim's deepest bus is 8.62 V, and the difference
+     is that unmodelled accessory load rather than the drivetrain.
+   * **Known limitation, unchanged**: there is no wheel-speed state, so a module whose
+     force is traction-clipped does not spin up and the loop never sees the slip it caused.
+     Forward drive is torque-limited (motor ceiling ~9.5 m/s² against μg = 11.8), so the
+     regime is narrow but not empty — one module of the `16-55-54` launch reads 2.77 m/s
+     while the chassis is at 1.55. Do not use this sim to study wheel slip. That same
+     missing state is why the per-module integral term is off (`drive_ki = 0`): four
+     integral controllers fed the same rigid chassis projection are over-determined and
+     fight each other.
+
+5. **Domain randomization + a sensor model** (`core/randomize.py`, `core/observe.py`), both
+   off by default. A policy trained against one plant and against ground truth learns a
+   robot that does not exist; these two make the sim a *family* of robots seen through a
+   *fallible* estimator.
+
+   * **Sampled once per `Sim.reset`** from an RNG child spawned **last**, so children 0–2
+     (match / shooting / chute) keep their bytes and `dr.enabled = False` reproduces the
+     pre-DR trajectory exactly — verified: the whole `replay.py` report on both logs is
+     byte-identical with the feature in place. Same seed → same draw → same trajectory,
+     including with the sensor model live.
+   * **Randomized:** mass, yaw MOI, μ, drive efficiency (per module), pack `V_oc` and
+     `R_pack`, steer gain, per-module azimuth zero error, command latency, control-loop
+     overruns, and the sensor model. **Deliberately not randomized**, each for a stated
+     reason: the two current limits (only the product `efficiency·current/mass` is
+     identifiable, so randomizing three factors of one product is three parallel claims
+     about one quantity), `module_lat_kp` (its rotational pole is the model's tightest and
+     the MOI floor would put a raised gain over the oscillation bound), and `battery_tau`
+     (unidentified, and it is what keeps the pack update stable). Every range's provenance
+     — the measurement and the script, or an explicit "construction bracket, not a
+     measurement" — is on the matching `DomainRandomization` field.
+   * **Latency is randomized as a delay AND as dropped ticks.** The measured loop clock has
+     essentially no sub-tick jitter (median 20.00 ms, p90 20.18, p99 21.16), so modelling
+     jitter below a tick would be invention; all of the real variance is in the tail, where
+     the loop misses its deadline entirely on 0.12% of ticks for a mean of ~3 ticks. A
+     missed deadline is **not** extra latency: no DriverStation sample is taken, `drive0`
+     never runs, and the Talons hold the setpoint they already have — so the sim freezes
+     the latency queue and suppresses the setpoint recompute rather than delaying a command
+     that, on hardware, was never read.
+   * **`Sim.observation()` is the policy's surface; `State` stays ground truth.** Yaw comes
+     from a gyro whose bias random-walks and whose rate arrives on a 10 Hz sample-and-hold
+     (the measured Phoenix status-signal period), and the reported *heading* integrates
+     that biased rate, so a long match differs from a short one. Position is odometry: the
+     travelled path is scaled (wheel scrub, measured at 0.92 / 1.03 / 0.99 across three
+     logs — it straddles 1.0, so there is no correction to apply, only a spread to be
+     robust to) and the reported point is noisy. Everything is delayed by whole ticks. The
+     model is provably inert on dynamics: an aggressive sensor config produces byte-identical
+     physics.
+   * **Recordings do not yet carry the draw**, so a session recorded with `dr.enabled` is
+     not re-simulable from its header alone — read `Sim.domain` and store it alongside.
+
+Individual steer/drive **motors** are still not simulated as MuJoCo joints: the measured
+steer system is first-order at 0.25 s while its mechanical pole is ~9 ms, so a kinematic
+integrator is both the honest and the cheap choice, and the drive side is a lumped
+torque-speed line rather than four MuJoCo wheel joints. BUMP-climb validation is a
+step-2 acceptance test: robot mounts a BUMP at speed without high-centering or
+teleport-like glide.
 
 ### 3.6 Fuel: fixed pool state machine
 
@@ -240,6 +394,11 @@ a HUB exit) — plus `CHUTE_QUEUED` (outpost chute reservoir, fed onto the field
 scripted human-player policy with tunable rate) and `DEPOT_STAGED`/preload initial
 placements per the manual staging table (24/depot, 24/chute, ≤8 preload/robot,
 360–408 neutral zone with seeded jitter in the 5.23 × 1.83 m staging box).
+
+A ball that leaves the field goes `IN_PLAY → CHUTE_QUEUED` at the end it left from
+(`fuel.out_of_bounds_margin`) and re-enters through the same human-player chute policy.
+Balls do leave — a pile squeeze lobs one clean over the 0.508 m guardrail — and without
+this the pool of playable fuel shrank monotonically over a match, which is not the game.
 
 Every ball has a stable id for the whole session → fixed-width recording (§6).
 
