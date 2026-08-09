@@ -145,7 +145,13 @@ def shape_axis(x: float, deadband: float, expo: float) -> float:
 
 def shape_stick(sx: float, sy: float, deadband: float, expo: float) -> tuple[float, float]:
     """Condition a 2D stick with a *radial* deadband (so diagonals aren't clipped by a
-    per-axis deadband) then per-component expo, preserving direction."""
+    per-axis deadband) then per-component expo, preserving direction.
+
+    This keeps a gamepad on a disc of radius 1, which is deliberately NOT the robot's
+    square per-axis envelope (RobotParams.max_vel): a gamepad stick is mechanically
+    circle-gated and cannot reach (1, 1), whereas the driver's flight sticks are
+    square-gated and do, which is how the real robot reached 4.31 m/s. The keyboard source,
+    whose keys are full-deflection digital axes, is on the square."""
     mag = (sx * sx + sy * sy) ** 0.5
     if mag <= deadband:
         return 0.0, 0.0

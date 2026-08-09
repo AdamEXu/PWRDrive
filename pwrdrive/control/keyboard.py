@@ -51,13 +51,11 @@ class KeyboardSource:
         if keys[pygame.K_e]:
             omega -= 1.0
 
-        # Normalize diagonal translation so it isn't faster than axis-aligned, then scale
-        # to the max velocity envelope.
-        mag = (vx * vx + vy * vy) ** 0.5
-        if mag > 1.0:
-            vx /= mag
-            vy /= mag
-
+        # No diagonal normalization: max_vel is a PER-AXIS cap on the real robot
+        # (SwerveSubsystem.java:266-267), so W+A is a full-deflection command on both axes
+        # and reaches max_vel*sqrt(2) = 4.95 m/s, exactly as the driver's square-gated
+        # flight stick does when pushed into a corner. Normalizing to a disc would give the
+        # keyboard a 3.5 m/s ceiling the real robot does not have.
         return RobotCommand(
             vx=vx * self._rp.max_vel,
             vy=vy * self._rp.max_vel,

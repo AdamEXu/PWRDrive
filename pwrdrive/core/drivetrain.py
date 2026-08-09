@@ -1,27 +1,54 @@
 """Swerve motion model (DESIGN §3.5).
 
-Field-relative chassis command (vx, vy, omega) -> command envelope (vel limit +
-anti-windup clamp of the slew TARGET's lead over the measured velocity +
-asymmetric accel/decel slew + latency queue) -> velocity-tracking PD forces in the body
-frame applied via
-xfrc_applied -> traction cap: planar force magnitude clamped to mu*N (N from current
-NON-fuel contact normal forces, floored at m*g only while near-level, ceilinged at
-traction_normal_ceiling*m*g); yaw torque clamped via the module lever arm. Command
-execution and wheel authority taper with uprightness — a tipping robot stops driving
-and a tipped one brakes on a frame-drag surrogate (see _normal_force/apply_substep).
+Field-relative chassis command (vx, vy, omega) -> command envelope (per-axis velocity
+limit -- a field-aligned SQUARE with a max_vel*sqrt(2) diagonal, not a disc -- plus a
+yaw-RATE limit; see RobotParams.max_vel/max_omega + anti-windup clamp of the slew TARGET's
+lead over the measured velocity + asymmetric accel/decel slew + latency queue) ->
+per-module forces applied via xfrc_applied -> traction cap: force magnitude clamped to
+mu*N (N from current NON-fuel contact normal forces, floored at m*g only while near-level,
+ceilinged at traction_normal_ceiling*m*g). Command execution and wheel authority taper
+with uprightness — a tipping robot stops driving and a tipped one brakes on a frame-drag
+surrogate (see _normal_force/_apply_module).
 
-Individual steer/drive motors are not simulated (holonomic swerve); contact fidelity
-comes from the rigid body. Pure: mujoco + numpy + config only.
+Two motion models (RobotParams.drive_model):
+
+  "module" (default) — four real module azimuth states driven by a real motor. THIS FILE
+  CONTAINS NONE OF THAT MODEL. It is an adapter over ``pwrdrive.dynamics.step_modules``,
+  the one implementation of swerve actuator + traction dynamics, which the batched planar
+  simulator in ``pwrdrive/sim2d/`` also calls. What this file owns is everything that is
+  genuinely 3D: reading the measured contact normals, the uprightness taper, the tipped
+  frame-drag surrogate, the command-latency queue and the loop-overrun model, and applying
+  the returned per-module forces to MuJoCo. The entire fidelity seam is the
+  ``normal_force`` argument — supply it from real contacts and weight transfer, airborne
+  state and the taper all fall out of contact rather than being modelled twice.
+
+  "chassis" — the original holonomic tracker (one planar force + one yaw torque, applied
+  instantly in the commanded direction) behind the measured accel/decel envelope. Kept as
+  the A/B reference behind ``scripts/sim/replay.py --drive-model``; it accelerates sideways
+  with no steer cost, which a transfer policy will exploit.
+
+Pure: mujoco + numpy + config + the shared dynamics core.
 """
 
 from __future__ import annotations
 
+import math
 from collections import deque
+from dataclasses import replace
 
 import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.core.randomize import DomainSample, nominal
+from pwrdrive.dynamics import (
+    ModuleBankOutput,
+    ModuleBankState,
+    body_wrench,
+    from_robot_params,
+    held_setpoint,
+    step_modules,
+)
 
 
 def _windup_clamp_target(tgt_xy: np.ndarray, meas_xy: np.ndarray, band: float) -> np.ndarray:
@@ -69,6 +96,17 @@ def _windup_clamp_scalar(tgt: float, meas: float, band: float) -> float:
     return tgt  # release: ramp to zero via the slew.
 
 
+def _wrap_pi(a: np.ndarray) -> np.ndarray:
+    return (a + np.pi) % (2.0 * np.pi) - np.pi
+
+
+# Every array a white-box force probe would disturb by calling `apply_substep` out of band.
+# Enumerated from the dataclasses so a field added to the shared core cannot silently fall
+# out of snapshot/restore; `test_shared_dynamics.py` asserts the coverage.
+_BANK_FIELDS = tuple(ModuleBankState.__slots__)
+_OUT_FIELDS = tuple(f for f in ModuleBankOutput.__slots__ if f != "module_xy")
+
+
 class SwerveDrivetrain:
     """Per-Sim drivetrain controller for all robots. Holds the command-latency queues
     and applies traction-capped forces each physics substep. Stateful across substeps
@@ -90,21 +128,66 @@ class SwerveDrivetrain:
             self._dof_adr.append(int(model.jnt_dofadr[jid]))
 
         # Command-latency queue (DESIGN §3.5, default 1 tick). One queue per robot; each
-        # entry is the field-relative (vx, vy, omega) command for a control tick.
-        depth = max(self._rp.command_latency_ticks, 0)
-        self._cmd_queue: list[deque[np.ndarray]] = [
-            deque([np.zeros(3)] * depth, maxlen=depth + 1) if depth > 0 else deque(maxlen=1)
-            for _ in range(num_robots)
-        ]
+        # entry is the field-relative (vx, vy, omega) command for a control tick. The depth
+        # is per robot because domain randomization draws it per robot.
+        self._cmd_queue: list[deque[np.ndarray]] = [deque(maxlen=1) for _ in range(num_robots)]
         # Accel-limited commanded velocity carried across ticks (per robot): (vx, vy, w).
         self._cmd_vel = np.zeros((num_robots, 3))
 
-        g = float(-model.opt.gravity[2])
-        self._weight = self._rp.mass * g  # N, fallback normal force when grounded
+        # --- Module bank (drive_model="module") ------------------------------------
+        # Everything below the seam — azimuth, the steer delay ring, the drive loop's
+        # integrator and the pack — is state of the SHARED core, held here only because
+        # this host owns the object's lifetime.
+        self._module = self._rp.drive_model == "module"
+        # The command latency queue and the loop-overrun model stay on this side, so the
+        # core's own latency ring is switched off. See the class docstring.
+        self._p = from_robot_params(
+            self._rp, drive_law="torque", dtype=np.float64, command_latency_ticks=0
+        )
+        self._bank = ModuleBankState.zeros(
+            (num_robots,), self._p, d_cmd=0, d_steer=max(self._rp.steer_delay_ticks, 0),
+            dtype=np.float64,
+        )
+        self._out = ModuleBankOutput.zeros((num_robots,), self._p, np.float64)
+        off = self._rp.module_offset
+        # Body frame: +x forward, +y left. Order FL, FR, RL, RR — the corner labels are
+        # cosmetic here (the four modules are identical and the base is square), but the
+        # signs are not: they set each module's lever arm. Must equal the core's own
+        # `module_positions`, which `test_shared_dynamics.py` asserts.
+        self._r_m = np.array([[off, off], [off, -off], [-off, off], [-off, -off]])
+        self._f_cap_m = np.zeros((num_robots, 4))  # this substep's per-module friction cap
+        self._substep_i = 0
+        # Loop-overrun state (domain randomization): ticks left to hold, and the command
+        # that is being held. See begin_tick.
+        self._hold_left = np.zeros(num_robots, dtype=np.int64)
+        self._hold_mask = np.zeros(num_robots, dtype=bool)
+        self._effective = np.zeros((num_robots, 3))
+        self._rng_tick: np.random.Generator | None = None
+        # Per-substep scratch, allocated once (N is fixed for a Sim's lifetime).
+        self._m_vel = np.zeros((num_robots, 2))
+        self._m_omega = np.zeros(num_robots)
+        self._m_cmd = np.zeros((num_robots, 3))
+        self._m_vel_body = np.zeros((num_robots, 3))
+        self._m_yaw_cs = np.zeros((num_robots, 2))
+        self._m_auth = np.zeros(num_robots)
+        self._m_normal = np.zeros(num_robots)
+        self._m_cy = np.zeros(num_robots)
+        self._m_sy = np.zeros(num_robots)
+
+        self._g = float(-model.opt.gravity[2])
+        # Everything a domain draw can move is held as a per-robot / per-module array and
+        # written by set_domain; the nominal sample reproduces the checked-in config
+        # exactly, so there is exactly one code path whether or not DR is on.
+        self._weight = np.zeros(num_robots)  # N, fallback normal force when grounded
         # Ceiling on the traction-cap normal force (x weight): transient collision
         # normal-force spikes must not inflate the robot's tractive-force authority
         # (see RobotParams.traction_normal_ceiling and _normal_force).
-        self._normal_ceiling = self._rp.traction_normal_ceiling * self._weight
+        self._normal_ceiling = np.zeros(num_robots)
+        self._tipped_drag = np.zeros(num_robots)  # N, brake-only cap
+        self._wheel_cof = np.zeros(num_robots)
+        self._lat_depth = np.zeros(num_robots, dtype=np.int64)
+        self._domain: DomainSample = nominal(self._rp, config.observation, num_robots)
+        self.set_domain(self._domain, None)
         # Fuel bodies (build step 2) are skipped in the normal-force scan: a 0.215 kg
         # ball adds grams to a 57 kg robot's normal force, but a robot plowing a pile
         # touches dozens of balls and per-contact force queries are C-call expensive.
@@ -123,36 +206,167 @@ class SwerveDrivetrain:
         self._up_floor = self._rp.traction_level_floor
         self._up_full = self._rp.traction_upright_full
         self._up_zero = self._rp.traction_upright_zero
-        self._tipped_drag = self._rp.tipped_drag_mu * self._weight  # N, brake-only cap
+
+    def set_domain(self, sample: DomainSample, rng: np.random.Generator | None) -> None:
+        """Adopt one episode's plant parameters. Call before ``reset``.
+
+        ``rng`` is the per-tick stream the loop-overrun model draws from; it must be a
+        stream nothing else consumes, or the overrun pattern would depend on how many balls
+        the scene has."""
+        self._domain = sample
+        self._rng_tick = rng
+        self._weight[:] = sample.mass * self._g
+        self._normal_ceiling[:] = self._rp.traction_normal_ceiling * self._weight
+        self._tipped_drag[:] = self._rp.tipped_drag_mu * self._weight
+        self._wheel_cof[:] = sample.wheel_cof
+        self._lat_depth[:] = np.maximum(sample.latency_ticks, 0)
+        # The draw reaches the shared core as SHAPE, not as a second code path: every field
+        # below is per robot (N,) or per module (N, 4) and broadcasts inside `step_modules`.
+        self._p = replace(
+            self._p,
+            mass=sample.mass,
+            moi=sample.moi,
+            wheel_cof=sample.wheel_cof,
+            drive_efficiency=sample.drive_efficiency,
+            battery_v_oc=sample.battery_v_oc,
+            battery_r_pack=sample.battery_r_pack,
+            steer_k=sample.steer_k,
+            angle_offset=sample.module_angle_offset,
+        )
 
     def reset(self) -> None:
-        depth = max(self._rp.command_latency_ticks, 0)
-        for q in self._cmd_queue:
-            q.clear()
-            for _ in range(depth):
-                q.append(np.zeros(3))
+        # Rebuilt rather than cleared: the depth is per robot and resampled each episode, and
+        # a deque's maxlen (depth + 1: `depth` in flight plus the one being pushed) cannot be
+        # changed in place.
+        self._cmd_queue = [
+            deque([np.zeros(3)] * int(d), maxlen=int(d) + 1) if d > 0 else deque(maxlen=1)
+            for d in self._lat_depth
+        ]
         self._cmd_vel[:] = 0.0
+        # Azimuth resets to 0 (straight ahead), which is where a robot that has been
+        # sitting still with a zero command ends up on hardware too: an all-zero wheel
+        # vector has angle atan2(0, 0) = 0 (Vec2.java:33), so an idle module is commanded
+        # to the fore-aft axis. Verified on 2026-08-08_16-55-54: every one of the 81
+        # zero-speed ticks per module logs requestedAngle at exactly 0 or +-180 deg.
+        self._bank.reset_where(np.ones(self._n, bool), self._p)
+        self._bank.head[...] = 0
+        self._out.force_body[:] = 0.0
+        self._out.stator_current[:] = 0.0
+        self._out.bus_voltage[:] = 0.0
+        self._out.wheel_speed[:] = 0.0
+        self._out.wheel_speed_cmd[:] = 0.0
+        self._out.azimuth_error[:] = 0.0
+        self._f_cap_m[:] = 0.0
+        self._substep_i = 0
+        self._hold_left[:] = 0
+        self._hold_mask[:] = False
+        self._effective[:] = 0.0
+
+    def snapshot(self) -> dict:
+        """Copy of every piece of drivetrain state a white-box force probe would disturb.
+
+        Probes call ``apply_substep`` out of band to read the force that WOULD be applied.
+        With module state that call also advances the azimuth, the steer setpoint FIFO and
+        the substep counter, and (unlike the envelope integrator, which a probe used to
+        restore by hand) nothing errors when it is missed — the numbers just drift. Pair
+        every out-of-band call with ``restore``."""
+        return {
+            "cmd_vel": self._cmd_vel.copy(),
+            "bank": {f: getattr(self._bank, f).copy() for f in _BANK_FIELDS},
+            "out": {f: getattr(self._out, f).copy() for f in _OUT_FIELDS},
+            "substep_i": self._substep_i,
+            "cmd_queue": [[c.copy() for c in q] for q in self._cmd_queue],
+            "hold_left": self._hold_left.copy(),
+            "hold_mask": self._hold_mask.copy(),
+            "effective": self._effective.copy(),
+        }
+
+    def restore(self, snap: dict) -> None:
+        self._cmd_vel[:] = snap["cmd_vel"]
+        for f, v in snap["bank"].items():
+            getattr(self._bank, f)[...] = v
+        for f, v in snap["out"].items():
+            getattr(self._out, f)[...] = v
+        self._substep_i = snap["substep_i"]
+        self._hold_left[:] = snap["hold_left"]
+        self._hold_mask[:] = snap["hold_mask"]
+        self._effective[:] = snap["effective"]
+        for q, saved in zip(self._cmd_queue, snap["cmd_queue"], strict=True):
+            q.clear()
+            q.extend(c.copy() for c in saved)
 
     def _enqueue(self, robot: int, raw_cmd: np.ndarray) -> np.ndarray:
         """Push this tick's raw field-relative command through the latency queue and
         return the command to actually apply this tick."""
         q = self._cmd_queue[robot]
-        depth = max(self._rp.command_latency_ticks, 0)
+        depth = int(self._lat_depth[robot])
         if depth == 0:
             return raw_cmd
         q.append(raw_cmd.copy())
         # The effective command is the oldest queued command (delayed by `depth` ticks).
         return q[0]
 
+    def _advance_overruns(self) -> None:
+        """Roll this tick's loop-overrun state (domain randomization).
+
+        A missed 20 ms deadline is not extra latency — it is a tick that does not happen:
+        the DriverStation axes are never sampled, ``drive0`` never runs, and the Talons hold
+        the module setpoint they already have. So a held tick freezes the latency queue (the
+        commands that arrived during the stall are simply never seen), re-applies the last
+        effective command, and suppresses the setpoint recompute in ``_apply_module``.
+        Modelling it as one more tick of delay would be wrong in the direction that
+        flatters the sim: a delayed command still arrives, a dropped one never does.
+
+        Two draws every tick regardless of outcome, so the stream advances the same way
+        whether or not an overrun fires."""
+        rng = self._rng_tick
+        d = self._domain
+        if rng is None or d.tick_overrun_p <= 0.0:
+            return
+        u = rng.random(self._n)
+        length = rng.geometric(1.0 / max(d.tick_overrun_mean, 1.0), size=self._n)
+        start = (self._hold_left <= 0) & (u < d.tick_overrun_p)
+        self._hold_left = np.where(
+            start, np.clip(length, 1, d.tick_overrun_max), self._hold_left
+        )
+        self._hold_mask = self._hold_left > 0
+        self._hold_left = np.maximum(self._hold_left - self._hold_mask, 0)
+
     def begin_tick(self, controls_cmd: np.ndarray) -> np.ndarray:
         """Advance the latency queue once per control tick (not per substep). Returns the
         (N, 3) array of effective field-relative commands to apply this tick.
 
         controls_cmd: (N, 3) field-relative (vx, vy, omega)."""
-        effective = np.zeros((self._n, 3))
+        self._advance_overruns()
         for i in range(self._n):
-            effective[i] = self._enqueue(i, controls_cmd[i])
-        return effective
+            if not self._hold_mask[i]:
+                self._effective[i] = self._enqueue(i, controls_cmd[i])
+        # Marks substep 0, where the module setpoint is recomputed: SwerveDrive.drive0 runs
+        # once per 20 ms tick and the module setpoint is a zero-order hold between calls.
+        # Recomputing it every 4 ms substep would delete the intra-tick staleness of the
+        # field->body rotation, which at 7.6 rad/s is 8.7 deg of chassis yaw per tick.
+        self._substep_i = 0
+        return self._effective
+
+    def _command_clamp(self, robot: int, target: np.ndarray) -> np.ndarray:
+        """Module path: the ONLY command shaping is the robot code's own clamp.
+
+        fromPercentToVelocity (SwerveSubsystem.java:264-271) clamps vx and vy independently
+        and omega to its own limit, and that is the whole of it — 2026Rebuilt has no
+        SlewRateLimiter and SwerveMoveTeleop sends the velocity straight through. The accel
+        envelope the chassis path applies here (max_accel/max_decel/max_alpha, plus the
+        anti-windup band that exists to stop its integrator winding up at a wall) is a set of
+        MEASURED OUTCOME statistics of the real robot; under the torque law those outcomes
+        are produced by the motor instead, and applying both counts the plant twice. There is
+        also no commanded-velocity integrator left to wind up: against a wall the module's
+        rolling speed is zero, so the loop simply saturates, and on release the error
+        vanishes in the same tick."""
+        v, w = self._rp.max_vel, self._rp.max_omega
+        cur = self._cmd_vel[robot]
+        cur[0] = min(max(float(target[0]), -v), v)
+        cur[1] = min(max(float(target[1]), -v), v)
+        cur[2] = min(max(float(target[2]), -w), w)
+        return cur
 
     def _command_envelope(
         self, robot: int, target: np.ndarray, dt: float, vel_world: np.ndarray, omega: float
@@ -185,11 +399,14 @@ class SwerveDrivetrain:
         rp = self._rp
         cur = self._cmd_vel[robot]
 
-        # Clamp target to velocity envelope.
+        # Clamp target to the velocity envelope. PER AXIS, not a disc: the robot code
+        # clamps the x and y percent independently (SwerveSubsystem.java:266-267), so the
+        # reachable command set is a square with a max_vel*sqrt(2) diagonal — see
+        # RobotParams.max_vel. The square is field-aligned, which is why the harness's
+        # window-placement rotation is restricted to the square's own symmetry group.
         tgt = target.copy()
-        speed = float(np.hypot(tgt[0], tgt[1]))
-        if speed > rp.max_vel:
-            tgt[:2] *= rp.max_vel / speed
+        tgt[0] = float(np.clip(tgt[0], -rp.max_vel, rp.max_vel))
+        tgt[1] = float(np.clip(tgt[1], -rp.max_vel, rp.max_vel))
         tgt[2] = float(np.clip(tgt[2], -rp.max_omega, rp.max_omega))
 
         # Anti-windup TARGET pull (drive-feel fix). The commanded velocity may LEAD the
@@ -253,9 +470,6 @@ class SwerveDrivetrain:
         data.xfrc_applied for each robot body.
 
         effective_cmd: (N, 3) field-relative (vx, vy, omega) commands (post-latency)."""
-        rp = self._rp
-        gains = rp.gains
-
         # Vectorized once-per-substep contact scan (the per-robot Python loop over all
         # contacts was O(ncon * N) — untenable with a 504-ball pool).
         ncon = data.ncon
@@ -267,6 +481,16 @@ class SwerveDrivetrain:
             self._con_nz = data.contact.frame[:ncon, 2]
         else:
             self._con_body1 = self._con_body2 = self._con_nz = None
+
+        if self._module:
+            self._apply_module(data, effective_cmd, dt)
+        else:
+            self._apply_chassis(data, effective_cmd, dt)
+
+    def _apply_chassis(self, data: mujoco.MjData, effective_cmd: np.ndarray, dt: float) -> None:
+        """Holonomic velocity tracker: one planar force + one yaw torque per robot."""
+        rp = self._rp
+        gains = rp.gains
 
         for i in range(self._n):
             bid = self._body_ids[i]
@@ -302,13 +526,13 @@ class SwerveDrivetrain:
 
             # --- Traction cap (DESIGN §3.5 item 1) -------------------------------
             body_z = float(data.xpos[bid, 2])
-            normal = self._normal_force(data, bid, body_z, up_z)
-            cap = rp.wheel_cof * normal * rp.traction_cap_scale * authority
+            normal = self._normal_force(data, bid, body_z, up_z, i)
+            cap = self._wheel_cof[i] * normal * rp.traction_cap_scale * authority
             if normal > 0.0 and authority < 1.0:
                 # Grounded but (partially) off the wheels: frame/bumper drag on carpet
                 # replaces wheel grip. It is folded into the force cap; the PD target
                 # scaling above guarantees the residual force only brakes.
-                cap += (1.0 - authority) * self._tipped_drag
+                cap += (1.0 - authority) * self._tipped_drag[i]
             fmag = float(np.hypot(force_xy[0], force_xy[1]))
             if fmag > cap and fmag > 0.0:
                 force_xy *= cap / fmag
@@ -323,8 +547,160 @@ class SwerveDrivetrain:
             data.xfrc_applied[bid, 4] = 0.0
             data.xfrc_applied[bid, 5] = torque_z
 
+    def _apply_module(self, data: mujoco.MjData, effective_cmd: np.ndarray, dt: float) -> None:
+        """Adapter over ``pwrdrive.dynamics.step_modules``. Owns only what is 3D.
+
+        Per substep:
+          1. per robot: read qvel/xmat, clamp the command, read the traction normal from
+             MuJoCo's own contacts and the uprightness taper from the body's z-axis;
+          2. hand the core the authority-scaled command, the measured body twist and a
+             per-module normal force; it runs the whole actuator chain (drive0's
+             decomposition once per tick, angle optimization, the steer delay ring, the
+             first-order steer loop, the Phoenix torque law, the lateral slip force and the
+             per-module friction circle) and returns four body-frame ground forces;
+          3. sum to a body wrench and apply the SAME chassis-level traction cap and
+             yaw-torque cap as the holonomic path.
+
+        ``new_tick`` is what makes 4 ms substeps reproduce a 20 ms tick: it fires on substep
+        0 only, so the core recomputes the module setpoint exactly when SwerveDrive.drive0
+        would and holds it across the other four. Recomputing every substep would delete the
+        intra-tick staleness of the field->body rotation, which at 7.6 rad/s is 8.7 deg of
+        chassis yaw per tick.
+
+        THE SEAM. ``normal_force`` is the only thing this host tells the core about the
+        world, and the core's per-module cap is ``wheel_cof * normal_force``. Passing
+        ``cap / (4 * wheel_cof)`` therefore hands each module a quarter of the CHASSIS
+        budget rather than mu*N/4, which is what keeps the tipped frame-drag surrogate
+        reachable: the drag rides inside that budget, so the four quarter-caps sum to
+        exactly it instead of bounding the sum below it. Weight transfer, the airborne case
+        and the taper all arrive through this one number.
+
+        cos(azimuth error) force scaling and the sin(error) side force are emergent, which
+        is the whole point: the identified law is not a fudge factor but simply "the module
+        pushes along the direction it is actually pointing" (verified at chassis level —
+        achieved velocity projected on the commanded direction tracks cos(e) to within 0.10
+        in every error bin from 0-5 deg down to 60-90 deg, on both logs).
+
+        Both outer caps still run and are redundant by construction once the core's
+        per-module circle is in place (|sum f_i| <= cap, |sum r_i x f_i| <= L*cap); they are
+        kept because they, not the circle, are what defines the airborne and tipped cases.
+        """
+        rp = self._rp
+        n = self._n
+        vel_world, omega, cmd = self._m_vel, self._m_omega, self._m_cmd
+        authority, normal, cy, sy = self._m_auth, self._m_normal, self._m_cy, self._m_sy
+
+        for i in range(n):
+            bid = self._body_ids[i]
+            dof = self._dof_adr[i]
+            vel_world[i, 0] = data.qvel[dof + 0]
+            vel_world[i, 1] = data.qvel[dof + 1]
+            omega[i] = data.qvel[dof + 5]
+            cmd[i] = self._command_clamp(i, effective_cmd[i])
+            up_z = float(data.xmat[bid, 8])
+            a = (up_z - self._up_zero) / (self._up_full - self._up_zero)
+            authority[i] = 0.0 if a < 0.0 else (1.0 if a > 1.0 else a)
+            normal[i] = self._normal_force(data, bid, float(data.xpos[bid, 2]), up_z, i)
+            # Body x-axis projected on the field plane. Normalized because a robot up on the
+            # BUMP is tilted and the raw projection is then shorter than 1.
+            c, s = float(data.xmat[bid, 0]), float(data.xmat[bid, 3])
+            h = math.hypot(c, s)
+            cy[i], sy[i] = (c / h, s / h) if h > 1e-9 else (1.0, 0.0)
+
+        auth = authority[:, None]
+        self._m_vel_body[:, 0] = cy * vel_world[:, 0] + sy * vel_world[:, 1]
+        self._m_vel_body[:, 1] = cy * vel_world[:, 1] - sy * vel_world[:, 0]
+        self._m_vel_body[:, 2] = omega
+
+        # Traction budget, identical to the holonomic path: module targets are
+        # authority-scaled, so at authority 0 every module tracks zero speed and the sum is
+        # pure braking, which the enlarged cap admits as frame-on-carpet drag.
+        cap = self._wheel_cof * normal * rp.traction_cap_scale * authority
+        cap = np.where(
+            (normal > 0.0) & (authority < 1.0),
+            cap + (1.0 - authority) * self._tipped_drag,
+            cap,
+        )
+        self._f_cap_m[:] = 0.25 * cap[:, None]
+
+        self._m_yaw_cs[:, 0] = cy
+        self._m_yaw_cs[:, 1] = sy
+        out = step_modules(
+            self._bank,
+            vel_body=self._m_vel_body,
+            yaw_cs=self._m_yaw_cs,
+            cmd_field=auth * cmd,
+            normal_force=self._f_cap_m / self._wheel_cof[:, None],
+            p=self._p,
+            dt=dt,
+            new_tick=self._substep_i == 0,  # SwerveDrive.drive0 runs once per control tick
+            hold=self._hold_mask,
+            out=self._out,
+        )
+        self._substep_i += 1
+
+        f_body, torque_z = body_wrench(out)
+        fx = cy * f_body[:, 0] - sy * f_body[:, 1]
+        fy = sy * f_body[:, 0] + cy * f_body[:, 1]
+
+        fmag = np.hypot(fx, fy)
+        scale = np.where(fmag > cap, cap / np.maximum(fmag, 1e-12), 1.0)
+        fx *= scale
+        fy *= scale
+        torque_cap = cap * rp.module_lever_arm
+        np.clip(torque_z, -torque_cap, torque_cap, out=torque_z)
+
+        for i in range(n):
+            bid = self._body_ids[i]
+            data.xfrc_applied[bid, 0] = fx[i]
+            data.xfrc_applied[bid, 1] = fy[i]
+            data.xfrc_applied[bid, 2] = 0.0
+            data.xfrc_applied[bid, 3] = 0.0
+            data.xfrc_applied[bid, 4] = 0.0
+            data.xfrc_applied[bid, 5] = torque_z[i]
+
+    @property
+    def domain(self) -> DomainSample:
+        """This episode's sampled plant parameters (nominal when DR is off)."""
+        return self._domain
+
+    def held_ticks(self) -> np.ndarray:
+        """(N,) bool: whose control loop overran this tick and is holding its last
+        setpoint. Debug + validation accessor for the latency model."""
+        return self._hold_mask.copy()
+
+    def module_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(azimuth, commanded module speed, commanded azimuth) as (N, 4) arrays, body
+        frame, radians / m/s. The two commands are the post-steer-delay pair the modules are
+        actually chasing. Debug + validation accessor; not part of ``State``."""
+        phi, s_cmd = held_setpoint(self._bank, self._p)
+        return self._bank.azimuth.copy(), s_cmd.copy(), phi.copy()
+
+    def module_drive_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(rolling speed, stator current, bus voltage) from the last substep — (N, 4),
+        (N, 4), (N,) in m/s, A, V. Debug + validation accessor for the torque law; without
+        it a failing acceptance gate cannot say WHICH limit bound. Not part of ``State``."""
+        return (
+            self._out.wheel_speed.copy(),
+            self._out.stator_current.copy(),
+            self._out.bus_voltage.copy(),
+        )
+
+    def module_ground_force(self) -> tuple[np.ndarray, np.ndarray]:
+        """((N, 4, 2) module ground force as (longitudinal, lateral) newtons, (N, 4) the
+        friction-circle cap each was held to) from the last substep.
+
+        Debug + validation accessor for the per-module friction circle. Without it the
+        friction budget can only be checked at the chassis resultant, where a module
+        transmitting more than its contact patch can hold is invisible whenever the sum
+        happens to stay under the chassis cap. Not part of ``State``."""
+        theta = self._bank.azimuth + self._p.angle_offset
+        ux, uy = np.cos(theta), np.sin(theta)
+        fx, fy = self._out.force_body[..., 0], self._out.force_body[..., 1]
+        return np.stack([fx * ux + fy * uy, fy * ux - fx * uy], axis=-1), self._f_cap_m.copy()
+
     def _normal_force(
-        self, data: mujoco.MjData, body_id: int, body_z: float, up_z: float = 1.0
+        self, data: mujoco.MjData, body_id: int, body_z: float, up_z: float, robot: int
     ) -> float:
         """Effective normal force for the traction cap. Sums measured contact
         normal-force z-components on this body's NON-fuel contacts; falls back to m*g
@@ -382,6 +758,7 @@ class SwerveDrivetrain:
         # Near-level: floor at weight (a flat robot has full traction). Tilted: only the
         # measured heavy-contact normal supports traction. Ceiling in both cases so a
         # collision-normal spike can't inflate tractive authority.
-        if total_nz <= self._weight:
-            return self._weight if up_z >= self._up_floor else total_nz
-        return min(total_nz, self._normal_ceiling)
+        weight = float(self._weight[robot])
+        if total_nz <= weight:
+            return weight if up_z >= self._up_floor else total_nz
+        return min(total_nz, float(self._normal_ceiling[robot]))
