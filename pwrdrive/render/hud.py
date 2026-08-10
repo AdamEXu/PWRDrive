@@ -677,7 +677,7 @@ class HudRenderer:
         n = len(state.robot_hopper)
         rows = n
         # Wider panel when source labels are shown (per-robot control source + status).
-        width = 440 if source_labels else 300
+        width = 600 if source_labels else 460
         self._panel(surf, (x, y - 20 - 18 * rows, width, 24 + 18 * rows))
         header = "ROBOTS (path / source)" if source_labels else "PATH"
         self._blit_text(surf, header, self._font_tiny, _DIM, (x + 10, y - 16 - 18 * rows))
@@ -686,6 +686,10 @@ class HudRenderer:
         intake_down = getattr(state, "robot_intake_down", None)
         intake_damage = getattr(state, "robot_intake_damage", None)
         intake_dead = getattr(state, "robot_intake_destroyed", None)
+        # V6 shooter state. Same defensive getattr: pre-V6 replays and test fakes render
+        # without it.
+        rpm = getattr(state, "robot_flywheel_rpm", None)
+        spun_up = getattr(state, "robot_spun_up", None)
         for i in range(n):
             aname = alliance_names[i] if i < len(alliance_names) else "?"
             color = _ALLIANCE_COLOR[0] if aname == "red" else _ALLIANCE_COLOR[1]
@@ -719,7 +723,18 @@ class HudRenderer:
             if intake_damage is not None and i < len(intake_damage) and intake_damage[i] > 0.0:
                 label = "INTAKE X" if dead else f"INTAKE {float(intake_damage[i]):.2f}"
                 self._blit_text(
-                    surf, label, self._font_tiny, _ACCENT_WARN, (dot_x + 96, row_y + 2)
+                    surf, label, self._font_tiny, _ACCENT_WARN, (dot_x + 172, row_y + 2)
+                )
+            # Flywheel readout: mean wheel RPM, green once BOTH wheels are inside the
+            # spun-up band. This is the gate that decides whether the next ball feeds.
+            if rpm is not None and i < len(rpm):
+                ready = spun_up is not None and i < len(spun_up) and bool(spun_up[i])
+                self._blit_text(
+                    surf,
+                    f"{float(np.mean(rpm[i])):.0f} rpm",
+                    self._font_tiny,
+                    _ACCENT_GO if ready else _DIM,
+                    (dot_x + 96, row_y + 2),
                 )
 
     def _toast_panel(self, surf, x, y, toasts):

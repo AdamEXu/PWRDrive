@@ -1188,6 +1188,73 @@ class ShootingConfig(BaseModel):
     hub_opening_z: float = 1.83  # m, front edge of HUB opening off carpet (manual p23)
 
 
+class ShooterConfig(BaseModel):
+    """Flywheel + turret dynamics and the physical shot-accuracy terms (core/shooter.py).
+
+    Values are from `docs/mechanism_parameters.md` §3 (shooter, 75 measured spin-ups) and
+    §4 (turret), with that document's provenance grading carried into the comments. Every
+    ASSUMED value carries GUESS, as its §0 requires.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # False restores the pre-fix behaviour: a position-legal shot always fires and always
+    # scores, with no flywheel or turret state anywhere. Kept as the ablation control for
+    # sim-to-real experiments that need the old outcome model.
+    enabled: bool = True
+    # Start each episode with the wheels at speed and the turret already on the hub — the
+    # shooter as it is after the driver has been holding the arm switch through the pre-match
+    # countdown. False starts both mechanisms at rest, so the first shot waits out a spin-up.
+    start_ready: bool = True
+
+    # --- flywheel ----------------------------------------------------------------------
+    # Setpoint model: the robot's own regression, MEASURED but over a 1.047-4.436 m band
+    # with zero shots beyond 5 m (mechanism_parameters.md §3).
+    rpm_per_m: float = 135.0
+    rpm_intercept: float = 1928.0
+    min_rpm: float = 1500.0  # 25 rps, ShooterConstants min velocity
+    max_rpm: float = 3000.0  # 50 rps, max velocity
+    base_rpm: float = 1500.0  # 25 rps idle when the path is empty (RobotContainer.java:242)
+    ramp_rpm_per_s: float = 5813.0  # MEASURED over 75 spin-ups (p10-p90 5619-6406)
+    spinup_tau: float = 0.099  # s, MEASURED first-order tail; t95 0.44 s / t99 0.60 s
+    coast_decay: float = 0.197  # 1/s, MEASURED free-coast viscous decay (both wheels COAST)
+    # MEASURED per-ball speed loss, identical at 1500 and 2500 RPM -- a fraction, not an
+    # inertia (the derived 0.0033 kg.m^2 inherits an unknown ball exit velocity).
+    ball_speed_loss: float = 0.127
+    follower_loss_ratio: float = 1.18  # MEASURED: follower dips 18% deeper (318 vs 270 RPM)
+    spunup_band_rpm: float = 60.0  # robot code: BOTH wheels within 1 rps of setpoint
+
+    # --- turret ------------------------------------------------------------------------
+    max_rate: float = 4.0  # rad/s, TurretConstants kMaxVelocity
+    # DERIVED from the MEASURED 1.66 deg per rad/s of chassis yaw: that is the steady-state
+    # ramp-tracking error of a first-order tracker with this time constant. CONTESTED 1.7x --
+    # the other log gives 0.97 deg/rad/s (track_tau 0.0169), which moves the maximum firing
+    # chassis yaw from 2.8 to 4.7 rad/s. The single most contested number in the mechanism set.
+    track_tau: float = 0.02897  # s
+    # DERIVED: ContinuousShooter feeds only when getAimTimeLeftMs() <= 20 ms, and aim time is
+    # |error| / kMaxVelocity -- so the gate is 0.020 * 4.0 = 0.08 rad = 4.584 deg.
+    aim_tolerance: float = 0.08  # rad
+    # Park the turret forward when the robot holds no fuel. The real ContinuousAimCommand
+    # tracks whether or not there is a ball; parking is a sim display convention (it is what
+    # makes "is this robot loaded" readable at a glance in the top-down view).
+    park_when_empty: bool = True
+
+    # --- shot accuracy -----------------------------------------------------------------
+    # Nominal hit probability with zero aim error, zero speed error, a still chassis and a
+    # range inside the calibrated band. 1.0 by choice, not by measurement: no log in this
+    # project records per-shot outcome, so there is nothing to fit, and leaving the nominal
+    # case certain means every miss the sim produces is attributable to a named term below
+    # rather than to unexplained noise.
+    p_hit_nominal: float = 1.0
+    sigma_aim: float = 0.0698  # rad (4 deg), GUESS -- scaled to sit just inside the aim gate
+    sigma_rpm: float = 60.0  # RPM, GUESS -- anchored on the IsSpunUp band
+    # GUESS. The ball leaves carrying the chassis' tangential velocity and the aim keeps
+    # moving while it is in the wheels; nothing measures how much that costs.
+    sigma_yaw_rate: float = 2.5  # rad/s
+    range_calibrated: float = 4.436  # m, top of the band the shot model was regressed over
+    sigma_range: float = 1.5  # m beyond that band, GUESS -- the model is extrapolated there
+
+
 class RecirculationConfig(BaseModel):
     """HUB recirculation (DESIGN §3.6 / manual p23). A ball that reaches the hub waits a
     processing delay, then re-enters IN_PLAY ejected from one of the 4 HUB base exits
@@ -1359,6 +1426,7 @@ class Config(BaseModel):
     intake: IntakeConfig = Field(default_factory=IntakeConfig)
     mechanism: MechanismConfig = Field(default_factory=MechanismConfig)
     shooting: ShootingConfig = Field(default_factory=ShootingConfig)
+    shooter: ShooterConfig = Field(default_factory=ShooterConfig)
     recirculation: RecirculationConfig = Field(default_factory=RecirculationConfig)
     chute: ChuteConfig = Field(default_factory=ChuteConfig)
     match: MatchConfig = Field(default_factory=MatchConfig)

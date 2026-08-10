@@ -72,6 +72,22 @@
 # max_range = 8.0         # m, max turret->hub-opening distance for a legal shot
 # fire_rate = 4.0         # max auto-fire launches/s per robot
 
+# --- Shooter mechanism: flywheel + turret (core/shooter.py, mechanism_parameters.md §3-4) -
+# Position validity is necessary but not sufficient: the indexer feeds only once both wheels
+# are inside the 60 RPM band AND the turret is inside 4.584 deg, and a shot that clears both
+# still resolves against its residual errors and the chassis yaw it left at.
+# [shooter]
+# enabled = true          # false = ablation control: restores the old "a legal shot always
+                          # fires and always scores" model, with no mechanism state at all.
+# start_ready = true      # start the episode spun up and on target (the driver has been
+                          # holding the arm switch). false = both mechanisms start at rest.
+# track_tau = 0.02897     # s. DERIVED from the MEASURED 1.66 deg of aim lag per rad/s of
+                          # chassis yaw. CONTESTED 1.7x: the other log says 0.97 deg/rad/s
+                          # (0.0169 s), which doubles the chassis yaw that still permits
+                          # firing. Randomize over the pair; do not treat either as settled.
+# sigma_yaw_rate = 2.5    # rad/s, GUESS. How fast a spin has to be to spoil a shot. Nothing
+                          # in any log records per-shot outcome, so this cannot be fitted.
+
 # --- Match (DESIGN §3.7) ---------------------------------------------------------------
 # [match]
 # practice_mode = true    # free-drive in PRE-MATCH; press M (or --auto-start) to begin.

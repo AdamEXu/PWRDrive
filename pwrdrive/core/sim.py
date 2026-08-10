@@ -35,6 +35,11 @@ Schema history:
                         cumulative [0,1]-per-collision damage severity and
                         `robot_intake_destroyed` (N,) bool. Robot/fuel/match blocks are
                         otherwise unchanged.
+    STATE_SCHEMA_V6   — shooter: adds the per-robot mechanism state a shot is taken from —
+                        ``robot_flywheel_rpm`` (N,2) leader/follower, ``robot_flywheel_sp``
+                        (N,) commanded RPM, ``robot_spun_up`` (N,) bool, ``robot_turret``
+                        (N,) robot-frame azimuth rad, ``robot_turret_err`` (N,) signed
+                        shortest-path aim error rad. Fixed width; nothing else changes.
 
 RNG stream split (DESIGN §3.1 determinism contract). The Sim seeds ONE root
 ``numpy.Generator`` from the seed, then derives independent child streams via
@@ -108,7 +113,8 @@ STATE_SCHEMA_V2 = "STATE_SCHEMA_V2"  # historical (step 2)
 STATE_SCHEMA_V3 = "STATE_SCHEMA_V3"  # historical (step 3)
 STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # historical (mechanism rebuild)
 CONTROL_SCHEMA_V3 = "CONTROL_SCHEMA_V3"  # + wrist_cmd
-STATE_SCHEMA_V5 = "STATE_SCHEMA_V5"  # + robot_intake_damage / robot_intake_destroyed
+STATE_SCHEMA_V5 = "STATE_SCHEMA_V5"  # historical (+ robot_intake_damage / _destroyed)
+STATE_SCHEMA_V6 = "STATE_SCHEMA_V6"  # shooter: + flywheel/turret state
 
 # `Controls.wrist_cmd` values. AUTO keeps the derived pose (BOTTOM while intaking or
 # holding fuel, MIDDLE otherwise); the three explicit values are the only setpoints the
@@ -298,6 +304,12 @@ class State:
     robot_intake_down: np.ndarray  # (N,) bool intake deployed (wrist down) this tick (V4)
     robot_intake_damage: np.ndarray  # (N,) float32 cumulative impact severity (V5)
     robot_intake_destroyed: np.ndarray  # (N,) bool intake written off (V5)
+    # shooter[N] (V6) — the mechanism state a shot is released from (core/shooter.py):
+    robot_flywheel_rpm: np.ndarray  # (N, 2) leader, follower actual wheel speed
+    robot_flywheel_sp: np.ndarray  # (N,) commanded RPM (distance model, or idle base speed)
+    robot_spun_up: np.ndarray  # (N,) bool both wheels inside the 60 RPM band
+    robot_turret: np.ndarray  # (N,) robot-frame turret azimuth, rad
+    robot_turret_err: np.ndarray  # (N,) signed shortest-path aim error, rad
     # fuel[pool]:
     fuel_pos: np.ndarray  # (P, 3) float32 world position (parking pose when parked)
     fuel_vel: np.ndarray  # (P, 3) float32 linear velocity (zeros when parked)
@@ -320,6 +332,11 @@ class State:
             robot_intake_down=self.robot_intake_down.copy(),
             robot_intake_damage=self.robot_intake_damage.copy(),
             robot_intake_destroyed=self.robot_intake_destroyed.copy(),
+            robot_flywheel_rpm=self.robot_flywheel_rpm.copy(),
+            robot_flywheel_sp=self.robot_flywheel_sp.copy(),
+            robot_spun_up=self.robot_spun_up.copy(),
+            robot_turret=self.robot_turret.copy(),
+            robot_turret_err=self.robot_turret_err.copy(),
             fuel_pos=self.fuel_pos.copy(),
             fuel_vel=self.fuel_vel.copy(),
             fuel_state=self.fuel_state.copy(),
@@ -453,7 +470,7 @@ class Sim:
         self._gate_mask = np.zeros(self._n, dtype=bool)
 
         # Visual rig joints (build step 5, DESIGN §3.4): position-driven each tick from
-        # core mechanism state (turret yaw-tracks own hub while hopper>0; wrist mirrors
+        # core mechanism state (turret takes the simulated slew angle; wrist mirrors
         # intake). qpos addresses cached per robot; -1 when the model has no visual meshes
         # (primitive path). This is a KINEMATIC display update — no dynamics — written in
         # core (display-free): the joint TARGET is derived from core state, the qpos write
@@ -463,11 +480,6 @@ class Sim:
         for i in range(self._n):
             self._turret_qadr.append(self._joint_qadr(f"robot{i}_turret_joint"))
             self._wrist_qadr.append(self._joint_qadr(f"robot{i}_index_wrist_joint"))
-        # Own-hub center per robot (world x, y) for turret yaw tracking.
-        self._own_hub_xy: list[tuple[float, float]] = []
-        for name in self._robot_alliance_name:
-            hub = self._field.hub(name)
-            self._own_hub_xy.append((float(hub["center"][0]), float(hub["center"][1])))
 
         # Home qpos (staging) captured from the compiled model.
         self._home_qpos = self._model.qpos0.copy()
@@ -673,6 +685,9 @@ class Sim:
         self._data.time = 0.0
 
         mujoco.mj_forward(self._model, self._data)
+        # Flywheel + turret start from the SETTLED pose, not the pre-settle one.
+        self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
+        self._update_visual_joints()
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
         # error is zero at t=0 by construction and everything after that is accumulation.
@@ -866,6 +881,7 @@ class Sim:
                     self._rng_shooting,
                     match_running=self._match_running,
                     match_start_tick=self._match_start_tick,
+                    yaw_rate=self._yaw_rates(),
                 )
             )
             # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
@@ -1432,9 +1448,11 @@ class Sim:
         """Kinematic articulation of the visual rig joints (build step 5, DESIGN §3.4).
 
         Position-set (no dynamics) each control tick from core mechanism state:
-          * turret group yaw-tracks the robot's OWN hub while the robot holds fuel
-            (hopper > 0), else points forward (0). The turret rig axis maps to world -Z
-            (glb_inventory.md), so a +hub-relative bearing needs a sign flip.
+          * the turret group takes the SIMULATED turret azimuth (core/shooter.py) — a
+            rate-limited slew toward the own-hub bearing, not a teleport to it, so the rig
+            shows the tracking lag and the wind-up of a chassis that out-spins it. The
+            turret rig axis maps to world -Z (glb_inventory.md), so a + robot-frame azimuth
+            needs a sign flip.
           * intake wrist mirrors intake deployed/stowed (hopper-holding OR actively
             intaking -> deployed).
 
@@ -1446,28 +1464,28 @@ class Sim:
         from pwrdrive.core.model import MESH_YAW, wrist_qpos
 
         hoppers = self._fuel.hopper_counts()
-        pose4 = self._robot_pose4()
+        turret = self._shooting.shooter.turret
         for i in range(self._n):
             tq = self._turret_qadr[i]
             if tq >= 0:
-                if hoppers[i] > 0:
-                    hx, hy = self._own_hub_xy[i]
-                    world_bearing = np.arctan2(hy - pose4[i, 1], hx - pose4[i, 0])
-                    # Turret angle in the robot frame; rig axis maps to world -Z, flip
-                    # sign. The mesh root carries a MESH_YAW rotation (the orientation-
-                    # coherence fix, model.py) which rotates the turret's zero direction
-                    # with it; compensate by the same yaw so the tracked pointing is
-                    # preserved: dir = MESH_YAW + zero - q  =>  q gains +MESH_YAW.
-                    ang = -(world_bearing - pose4[i, 3]) + MESH_YAW
-                    ang = (ang + np.pi) % (2 * np.pi) - np.pi
-                    self._data.qpos[tq] = float(np.clip(ang, -3.14, 3.14))
-                else:
-                    self._data.qpos[tq] = 0.0
+                # Rig axis maps to world -Z, so flip sign. The mesh root carries a MESH_YAW
+                # rotation (the orientation-coherence fix, model.py) which rotates the
+                # turret's zero direction with it; compensate by the same yaw so the tracked
+                # pointing is preserved: dir = MESH_YAW + zero - q  =>  q gains +MESH_YAW.
+                ang = -float(turret[i]) + MESH_YAW
+                ang = (ang + np.pi) % (2 * np.pi) - np.pi
+                self._data.qpos[tq] = float(np.clip(ang, -3.14, 3.14))
             wq = self._wrist_qadr[i]
             if wq >= 0:
                 # The rig joint IS the encoder: q = -2*pi*u. No display-only pose left.
                 self._data.qpos[wq] = wrist_qpos(float(self._wrist.u[i]))
         mujoco.mj_forward(self._model, self._data)
+
+    def _yaw_rates(self) -> np.ndarray:
+        """(N,) chassis yaw rate from qvel — the turret's disturbance input."""
+        return np.array(
+            [self._data.qvel[self._qvel_adr[i] + 5] for i in range(self._n)], dtype=float
+        )
 
     def _robot_pose4(self) -> np.ndarray:
         """(N, 4) x, y, z, yaw straight from qpos (used by the intake geometry)."""
@@ -1504,8 +1522,9 @@ class Sim:
             z[i] = pz
             quat[i] = q
             vel[i] = self._data.qvel[va : va + 6]
+        shooter = self._shooting.shooter
         return State(
-            schema=STATE_SCHEMA_V5,
+            schema=STATE_SCHEMA_V6,
             tick=self._tick,
             sim_time=self._tick * self._substeps * self._dt,
             match=self._build_match_block(),
@@ -1519,6 +1538,11 @@ class Sim:
             robot_intake_down=self._wrist_down.copy(),
             robot_intake_damage=self._intake_damage.astype(np.float32),
             robot_intake_destroyed=self._intake_destroyed.copy(),
+            robot_flywheel_rpm=shooter.rpm.copy(),
+            robot_flywheel_sp=shooter.setpoint.copy(),
+            robot_spun_up=shooter.spun_up(),
+            robot_turret=shooter.turret.copy(),
+            robot_turret_err=shooter.turret_error(),
             fuel_pos=self._fuel.positions(self._data).astype(np.float32),
             fuel_vel=self._fuel.velocities(self._data).astype(np.float32),
             fuel_state=self._fuel.state.copy(),

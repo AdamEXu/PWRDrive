@@ -179,7 +179,7 @@ def test_header_completeness(tmp_path):
     reader = SessionReader(path)
     h = reader.header
     assert h.recording_schema == RECORDING_SCHEMA_V1
-    assert h.state_schema == "STATE_SCHEMA_V5"
+    assert h.state_schema == "STATE_SCHEMA_V6"
     assert h.seed == 99
     assert h.num_robots == cfg.num_robots
     assert h.pool_size == cfg.fuel.pool_size
@@ -247,9 +247,9 @@ def test_events_recorded_and_aligned(tmp_path):
     for t, kinds_at_t in recorded_by_tick.items():
         assert sorted(read_by_tick.get(t, [])) == sorted(kinds_at_t)
 
-    # Payloads parse back to tuples.
+    # Payloads parse back to tuples: (ball, alliance, scored, accurate).
     fired = next(e for e in events if e.kind == "ARRIVAL")
-    assert isinstance(fired.payload, tuple) and len(fired.payload) == 3
+    assert isinstance(fired.payload, tuple) and len(fired.payload) == 4
 
 
 def test_capture_extake_events_synthesized(tmp_path):
