@@ -14,6 +14,12 @@ and 0.196 m/s on speed, over two logs. **Terrain numbers do not inherit that.**
 Evidence generator: `uv run python scripts/sim/bump_census.py` (`--intake`, `--angled`).
 Acceptance tests: `tests/test_bump_terrain.py`.
 
+Cost of the whole subsystem, measured either side of it: replay pooled yaw RMSE 0.3225 →
+0.3220 rad/s and speed 0.1955 → 0.1955 m/s (both logs, unchanged to three decimals — terrain
+must not move flat-carpet driving, and does not); step rate 109.1 → 108.1 ticks/s at
+6 robots / 504 balls, within run-to-run spread, with 13 rays per robot per tick removed and
+one extra contact-force query per frame contact added.
+
 ---
 
 ## 1. Ground truth, such as it is
@@ -55,7 +61,7 @@ frame geometry only.
 
 ---
 
-## 3. Two things that were wrong, and were not tuning
+## 3. Three things that were wrong, and were not tuning
 
 ### 3.1 The traction budget was inferred where it could be measured
 
