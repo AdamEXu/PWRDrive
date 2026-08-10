@@ -140,6 +140,11 @@ WRIST_CMD_BOTTOM = 0
 WRIST_CMD_MIDDLE = 1
 WRIST_CMD_TOP = 2
 
+# Contact-normal |z| above which static field geometry bearing on a deployed intake is
+# JACKING it rather than hitting it (`_jack_severity`). A 15 deg BUMP ramp reads 0.966 and a
+# wall reads ~0; the same 45 deg split `drivetrain._MIN_GROUND_NZ` uses for ground vs wall.
+_JACK_NZ = 0.5
+
 # Config event-tier name -> core EventTier.
 _EVENT_TIER_MAP = {
     EventTierName.REGIONAL_DISTRICT: EventTier.REGIONAL_DISTRICT,
@@ -198,12 +203,15 @@ class _ImpactEpisode:
     Severity is a function of the closing speed at ONSET — solver-independent, unlike the
     peak constraint force the old force gate used — scaled by the normal impulse the
     episode has accumulated, which is what separates a glancing tap from a full-body slam.
+
+    A JACKED episode is the exception and runs on impulse alone: see `Sim._jack_severity`.
     """
 
     v_n: float  # closing speed along the contact normal on the episode's first tick, m/s
     j: float  # accumulated normal impulse, N.s
     credited: float  # severity already added to robot_intake_damage
     tick: int  # last tick this pair was seen in contact
+    jacked: bool = False  # field geometry bearing UP on the arm — graded on impulse instead
 
 
 @dataclass
@@ -479,6 +487,9 @@ class Sim:
         # Planar velocity at the START of the current tick — the closing speed at contact
         # onset, before the substeps that resolve the impact have bled it off.
         self._pre_planar_vel = np.zeros((self._n, 2))
+        self._pre_vel3 = np.zeros((self._n, 3))
+        self._pre_omega3 = np.zeros((self._n, 3))
+        self._pre_xpos = np.zeros((self._n, 3))
         # Pre-tick robot free-joint pose, restored on a trench strike (_check_trench_strike).
         self._pre_free_qpos = np.zeros((self._n, 7))
         # Trench ceiling slab footprints (name, x_min, y_min, x_max, y_max), read back off
@@ -718,6 +729,8 @@ class Sim:
         self._intake_destroyed[:] = False
         self._impact_episodes.clear()
         self._pre_planar_vel[:] = 0.0
+        self._pre_vel3[:] = 0.0
+        self._pre_omega3[:] = 0.0
         self._update_intake_collider()
 
         for _ in range(self._settle_steps):
@@ -945,6 +958,7 @@ class Sim:
         effective = self._drivetrain.begin_tick(gated.chassis)
         self._last_controls = effective.copy()
         self._pre_planar_vel = self._robot_planar_vel()
+        self._pre_vel3, self._pre_omega3, self._pre_xpos = self._robot_twist()
         for i in range(self._n):
             qa = self._qpos_adr[i]
             self._pre_free_qpos[i] = self._data.qpos[qa : qa + 7]
@@ -1323,14 +1337,24 @@ class Sim:
         ep = self._impact_episodes.get(key)
         if ep is None:
             # Contact normal in the contact frame's first row; the field is static, so the
-            # relative velocity against a wall is just the robot's own.
-            n = np.asarray(con.frame[:2], dtype=np.float64)
-            norm = float(np.hypot(n[0], n[1]))
-            rel = self._pre_planar_vel[victim]
+            # relative velocity against a wall is just the robot's own. Read in 3D: the
+            # projection onto the IN-PLANE normal, renormalised, reads a 15 deg BUMP ramp as
+            # a head-on hit at the robot's full ground speed and a flat landing as no hit at
+            # all. Against another robot the normal is horizontal and the two agree.
+            n = np.asarray(con.frame[:3], dtype=np.float64)
+            norm = float(np.linalg.norm(n))
+            cpos = np.asarray(con.pos, dtype=np.float64)
+            rel = self._point_vel(victim, cpos)
             if aggressor >= 0:
-                rel = rel - self._pre_planar_vel[aggressor]
-            v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.hypot(*rel))
-            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick)
+                rel = rel - self._point_vel(aggressor, cpos)
+            v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.linalg.norm(rel))
+            # JACKED: static field geometry bearing on the intake through a near-vertical
+            # normal — the arm is being levered against its own travel by something it should
+            # have been above. That is the BUMP, and it is graded on impulse (_jack_severity).
+            # A wall or another robot loads the arm through a horizontal normal and stays on
+            # the closing-speed path, so leaning on a wall is still free however long it lasts.
+            jacked = aggressor < 0 and abs(float(n[2]) / norm) >= _JACK_NZ if norm > 1e-9 else False
+            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked)
             self._impact_episodes[key] = ep
             if v_n > mc.impact_v_free:
                 self._intake_impacts[victim] += 1
@@ -1347,24 +1371,45 @@ class Sim:
                     )
                 )
         ep.tick = self._tick
-        if ep.v_n <= mc.impact_v_free:
-            return
         force = np.zeros(6)
         mujoco.mj_contactForce(self._model, self._data, ci, force)
         ep.j += abs(float(force[0])) * TICK_DT
-        # Effective mass: the whole robot against static field geometry, half of it when the
-        # other party is a robot free to be shoved. Both scale with RobotParams.mass, which
-        # has never been weighed (docs/intake_damage_and_trench.md §3.3).
-        m_eff = self._config.robot_params.mass * (0.5 if aggressor >= 0 else 1.0)
-        if ep.j <= m_eff * mc.impact_v_free:
+        if ep.jacked:
+            severity = self._jack_severity(ep.j)
+        elif ep.v_n <= mc.impact_v_free:
             return
-        span = max(mc.impact_v_ref - mc.impact_v_free, 1e-6)
-        speed = min(((ep.v_n - mc.impact_v_free) / span) ** 2, 1.0)
-        severity = speed * min(1.0, ep.j / mc.impact_j_ref)
+        else:
+            # Effective mass: the whole robot against static field geometry, half of it when
+            # the other party is a robot free to be shoved. Both scale with RobotParams.mass,
+            # which has never been weighed (docs/intake_damage_and_trench.md §3.3).
+            m_eff = self._config.robot_params.mass * (0.5 if aggressor >= 0 else 1.0)
+            if ep.j <= m_eff * mc.impact_v_free:
+                return
+            span = max(mc.impact_v_ref - mc.impact_v_free, 1e-6)
+            speed = min(((ep.v_n - mc.impact_v_free) / span) ** 2, 1.0)
+            severity = speed * min(1.0, ep.j / mc.impact_j_ref)
         delta = severity - ep.credited
         if delta > 0.0:
             self._intake_damage[victim] += delta
             ep.credited = severity
+
+    def _jack_severity(self, j: float) -> float:
+        """Damage from one JACKING episode — field geometry bearing up on the underside of a
+        deployed intake, which is the BUMP and nothing else on this field.
+
+        Graded on IMPULSE, not on closing speed, because it is not an impact. The arm meets a
+        15 deg ramp at 0.34-0.68 m/s of closing speed however fast the robot is going (the
+        surface is nearly parallel to the approach), so the speed formula reads every crossing
+        as free — and the mechanism the team describes is not a collision but a plow: a
+        polycarbonate roller on a back-drivable 80:1 arm levered up by a 57 kg robot's
+        momentum, which is what puts 74-125 A back-drive transients through the wrist
+        (docs/intake_damage_and_trench.md §3.4).
+
+        The LEVEL is calibrated to a RATE, not to a speed. See
+        MechanismConfig.bump_strikes_to_destroy."""
+        mc = self._config.mechanism
+        n = max(mc.bump_strikes_to_destroy, 1e-6)
+        return min(1.0, j / max(mc.bump_strike_j_ref, 1e-6)) / n
 
     def _check_trench_strike(self) -> None:
         """Raised-intake-vs-trench-ceiling, resolved analytically instead of as a contact.
@@ -1616,6 +1661,28 @@ class Sim:
             va = self._qvel_adr[i]
             out[i] = self._data.qvel[va : va + 2]
         return out
+
+    def _robot_twist(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """((N,3) linear velocity, (N,3) angular velocity, (N,3) body origin), world frame.
+
+        The impact grader needs all three. The z, because the BUMP descent lands the intake
+        on a nearly horizontal normal where a planar closing speed is zero by construction
+        however hard the arm hits. The angular part and the origin, because the intake sits
+        0.64 m ahead of the body: pitching over a crest at 2 rad/s whips its tip downward at
+        1.3 m/s that the body centre never sees, and that whip IS the landing impact."""
+        vel = np.zeros((self._n, 3))
+        omega = np.zeros((self._n, 3))
+        pos = np.zeros((self._n, 3))
+        for i in range(self._n):
+            va = self._qvel_adr[i]
+            vel[i] = self._data.qvel[va : va + 3]
+            omega[i] = self._data.qvel[va + 3 : va + 6]
+            pos[i] = self._data.xpos[self._body_ids[i]]
+        return vel, omega, pos
+
+    def _point_vel(self, robot: int, point: np.ndarray) -> np.ndarray:
+        """Pre-tick world velocity of the material point of ``robot`` now at ``point``."""
+        return self._pre_vel3[robot] + np.cross(self._pre_omega3[robot], point - self._pre_xpos[robot])
 
     def state(self) -> State:
         """Current state without advancing."""

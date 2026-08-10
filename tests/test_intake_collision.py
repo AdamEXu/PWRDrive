@@ -150,7 +150,13 @@ def test_intake_at_bottom_passes_the_trench():
 
 def test_intake_collider_never_touches_fuel_or_the_carpet():
     """Non-negotiable (§2.1a): the collider sits exactly on top of intake.py's kinematic
-    capture volume, and the CAD roller dips 11 mm below the carpet at BOTTOM."""
+    capture volume, and the CAD roller dips 11 mm below the carpet at BOTTOM.
+
+    The BUMP used to be on this list, excluded on the grounds that a deployed intake
+    "would make the robot unable to cross one". That was backwards: a deployed intake
+    SHOULD foul a bump, and the team lead's account is that they raise to MIDDLE or TOP
+    before crossing precisely because BOTTOM damages the arm. It is now on the intake
+    layer, and a BOTTOM crossing costs real damage (see the bump tests below)."""
     import mujoco
 
     cfg = Config(
@@ -162,12 +168,12 @@ def test_intake_collider_never_touches_fuel_or_the_carpet():
     model = sim.model
     gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "robot0_intake")
     ct, ca = int(model.geom_contype[gid]), int(model.geom_conaffinity[gid])
-    for other in ("carpet", "fuel0_geom", "trench_blue_low_ceiling", "bump_blue_low_crest"):
+    for other in ("carpet", "fuel0_geom", "trench_blue_low_ceiling"):
         oid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, other)
         assert oid >= 0, other
         oct_, oca = int(model.geom_contype[oid]), int(model.geom_conaffinity[oid])
         assert not ((ct & oca) or (oct_ & ca)), f"intake must not collide with {other}"
-    for other in ("alliance_wall_blue", "hub_blue"):
+    for other in ("alliance_wall_blue", "hub_blue", "bump_blue_low_crest"):
         oid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, other)
         oct_, oca = int(model.geom_contype[oid]), int(model.geom_conaffinity[oid])
         assert (ct & oca) or (oct_ & ca), f"intake must collide with {other}"

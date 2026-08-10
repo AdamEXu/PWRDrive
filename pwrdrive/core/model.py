@@ -463,6 +463,7 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
             _BUMP_RGBA,
             cost,
             quat=_quat_about_y(-ang),
+            intake=True,
         )
         _add_box_geom(
             world,
@@ -473,6 +474,7 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
             _BUMP_RGBA,
             cost,
             quat=_quat_about_y(ang),
+            intake=True,
         )
         # Flat crest: top face at exactly z=h, meeting both ramp planes at its edges.
         _add_box_geom(
@@ -483,6 +485,7 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
             (crest_hx, hy, thick / 2.0),
             _BUMP_RGBA,
             cost,
+            intake=True,
         )
 
 

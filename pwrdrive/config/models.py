@@ -1202,6 +1202,43 @@ class MechanismConfig(BaseModel):
     # (any robot-on-robot contact on a deployed-intake robot counts).
     impact_front_band: float = 0.25  # m ahead of the bumper face
 
+    # --- Deployed intake vs the BUMP (sim.py _jack_severity) --------------------------
+    # The BUMP is on the intake collision layer, so a wrist at BOTTOM fouls it: the CAD
+    # envelope spans z [-0.020, +0.240] against a 0.165 m crest (docs/intake_damage_and_-
+    # trench.md 1.2). At MIDDLE it spans [+0.145, +0.454] and clears, because by the time
+    # the arm is over the crest the front wheels are up the ramp and the pitch has lifted
+    # it -- measured, 0 contacts at every speed at MIDDLE and TOP, 26-81 at BOTTOM.
+    #
+    # VERBAL-REPORT (team lead, 2026-08): they cross with the intake at MIDDLE or TOP;
+    # BOTTOM "probably damages the intake, especially the landing impact"; the intake has
+    # been destroyed "about once a comp" and they cannot afford more than that. So the
+    # calibration target is a RATE, and this is that rate, stated directly instead of
+    # backed out of a guessed break speed:
+    #
+    #   ~15 matches of hard use per competition, and a BOTTOM crossing is a mistake rather
+    #   than a manoeuvre (they raise first), so ASSUME a handful per competition -- 6 --
+    #   and one competition is one write-off. 6 full-command crossings, and a slower or
+    #   partial one costs its share of the impulse.
+    #
+    # This is the number to correct: one sentence from Adam about how often the arm really
+    # gets dragged over a bump replaces the ASSUMED 6 and nothing else moves.
+    bump_strikes_to_destroy: float = 6.0
+    # DERIVED, from this model: the normal impulse one full-command (3.5 m/s) crossing of
+    # `bump_blue_low` at BOTTOM delivers to the intake collider, measured over the whole
+    # crossing (59.95 N.s; scripts/sim/bump_census.py --intake). It is the unit
+    # `bump_strikes_to_destroy` counts, so the two must be re-measured together if the bump
+    # geometry or the intake envelope changes.
+    #
+    # It saturates for every completed crossing at every speed -- 135 N.s at a 1.0 m/s
+    # command down to 60 at 3.5, because a slow plow grinds for three times as many ticks at
+    # much the same load. So the model says a BOTTOM crossing costs 1/N of the arm however
+    # fast you do it, and only an ABORTED strike costs less. That is deliberate: the team
+    # lead's "especially the landing impact" says fast is worse, but nothing measures how
+    # much worse, and inventing a speed exponent here would be exactly the guessed constant
+    # this calibration exists to avoid. What the model does carry is that the descent-side
+    # ramp only loads the arm at speed at all (12.5 N.s at 2.8-3.5 m/s, 0.1 at 2.2).
+    bump_strike_j_ref: float = 60.0  # N.s
+
 
 class ShootingConfig(BaseModel):
     """Abstracted shooting validity + flight model (DESIGN §3.6).
