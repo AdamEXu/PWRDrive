@@ -179,7 +179,7 @@ def test_header_completeness(tmp_path):
     reader = SessionReader(path)
     h = reader.header
     assert h.recording_schema == RECORDING_SCHEMA_V1
-    assert h.state_schema == "STATE_SCHEMA_V4"
+    assert h.state_schema == "STATE_SCHEMA_V5"
     assert h.seed == 99
     assert h.num_robots == cfg.num_robots
     assert h.pool_size == cfg.fuel.pool_size

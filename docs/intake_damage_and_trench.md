@@ -1,8 +1,27 @@
 # Intake damage and trench clearance — simulator design
 
-Design only. Nothing here is implemented; `pwrdrive/core/` and `pwrdrive/config/` were not
-touched. Every number below is either read out of the CAD/field/log data with the two
-scripts added alongside this doc, or explicitly flagged as a guess with a way to measure it.
+Every number below is either read out of the CAD/field/log data with the two scripts added
+alongside this doc, or explicitly flagged as a guess with a way to measure it.
+
+**Implementation status (2026-08-09).** §2 (geometry), §3 (damage) and the §7 config keys
+are now built; §4 (the trench shield) and §5/§6 (observations, reward) are still design
+only. Two deliberate deviations from §2, both measured:
+
+* **§2.1a's single OBB is a capsule instead.** The full CAD-bbox box wedges: two
+  frictionless boxes meeting corner-first pick a tilted separating axis, and a 671 N duel
+  through a 30-degree normal put a 57 kg robot on its side (`up_z` -0.002) in the step-7
+  single-ball wedge scenario. A capsule on the hinge axis at the roller has no corners, so
+  the normal against a wall or another robot's box is horizontal; same scenario, `up_z`
+  0.998. It also reproduces the measured mesh envelope (x 0.634 m, z −0.020…0.238 m at
+  BOTTOM) instead of over-reaching it by the 76 mm a bbox corner adds at MIDDLE.
+* **§3.2's severity is accrued per tick, not emitted at episode close.** `severity(J)` is
+  monotone in `J`, so crediting the delta each tick totals to the same number while keeping
+  the signal live for a consumer that never sees the robot back off. The `INTAKE_IMPACT`
+  event still fires once per episode, at onset.
+
+The trench (§2.1b) is analytic as specified, and additionally ARRESTS the robot at its
+pre-tick pose — a strike is an intake catching on a steel arm, and a robot that sails
+through with the intake up would not be modelling the constraint at all.
 
 New analysis scripts (mine, safe to re-run):
 

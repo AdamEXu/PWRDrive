@@ -684,6 +684,8 @@ class HudRenderer:
         # V4 mechanism state: per-robot intake-deployed flag (wrist down). Defensive getattr
         # so pre-V4 replay states and test fakes without the field still render.
         intake_down = getattr(state, "robot_intake_down", None)
+        intake_damage = getattr(state, "robot_intake_damage", None)
+        intake_dead = getattr(state, "robot_intake_destroyed", None)
         for i in range(n):
             aname = alliance_names[i] if i < len(alliance_names) else "?"
             color = _ALLIANCE_COLOR[0] if aname == "red" else _ALLIANCE_COLOR[1]
@@ -704,10 +706,20 @@ class HudRenderer:
                 pg.draw.circle(surf, color, (dot_x + k * 11, cy), 4)
             # Intake-deployed indicator: a green down-wedge while the wrist is down, so the
             # driver sees the intake state without looking at the robot mesh.
+            dead = intake_dead is not None and i < len(intake_dead) and bool(intake_dead[i])
             if intake_down is not None and i < len(intake_down) and bool(intake_down[i]):
                 tx = dot_x - 16
                 pg.draw.polygon(
-                    surf, _ACCENT_GO, [(tx - 5, cy - 4), (tx + 5, cy - 4), (tx, cy + 4)]
+                    surf,
+                    _ACCENT_WARN if dead else _ACCENT_GO,
+                    [(tx - 5, cy - 4), (tx + 5, cy - 4), (tx, cy + 4)],
+                )
+            # Accumulated intake damage: silent while the intake is intact, so the driver
+            # only ever sees it when something has actually cost them.
+            if intake_damage is not None and i < len(intake_damage) and intake_damage[i] > 0.0:
+                label = "INTAKE X" if dead else f"INTAKE {float(intake_damage[i]):.2f}"
+                self._blit_text(
+                    surf, label, self._font_tiny, _ACCENT_WARN, (dot_x + 96, row_y + 2)
                 )
 
     def _toast_panel(self, surf, x, y, toasts):

@@ -18,7 +18,12 @@ scene cheap and deterministic.
 Spawns moved from x~5-6 to x~6.5-7.5 for the CAD field geometry: the BUMP/TRENCH shifted
 ~0.6 m toward field center and the BUMP widened in y, so blue colliders now reach x=5.223
 and a robot at x=5.0, y=1.0 overlapped BUMP/TRENCH blue_low. The pair sits farther +x in
-clear neutral space; robot-on-robot push geometry (1.0 m head-on spacing) is preserved.
+clear neutral space.
+
+Spacing widened 1.0 -> 1.5 m when the intake became collision geometry: a deployed roller
+reaches 0.636 m from robot centre, so two robots 1.0 m apart already overlap by 0.27 m
+head-on. That is a start pose inside a collider, not a push fixture, and the pushing
+physics under test is the same at any clear separation.
 """
 
 from __future__ import annotations
@@ -51,7 +56,7 @@ def _two_robot_sim(pose_a, pose_b) -> Sim:
 def test_idle_robot_resists_shove_but_can_be_moved_slowly():
     """A pusher at full command shoves an idle robot: it moves, but slowly, and never
     interpenetrates. Idle = zero-velocity tracking through the cap (DESIGN §3.5)."""
-    sim = _two_robot_sim((6.5, 1.0, 0.0), (7.5, 1.0, 0.0))
+    sim = _two_robot_sim((6.5, 1.0, 0.0), (8.0, 1.0, 0.0))
     s = sim.reset(0)
     idle_x0 = float(s.robot_pose[1, 0])
 
@@ -82,7 +87,7 @@ def test_idle_robot_resists_shove_but_can_be_moved_slowly():
 def test_head_on_full_command_stalls_near_static():
     """Two robots drive head-on at full command: a real pushing stalemate. The contact
     midpoint barely drifts and the bumpers never interpenetrate."""
-    sim = _two_robot_sim((6.5, 1.0, 0.0), (7.5, 1.0, 3.14159))
+    sim = _two_robot_sim((6.5, 1.0, 0.0), (8.0, 1.0, 3.14159))
     s = sim.reset(0)
     mid0 = float((s.robot_pose[0, 0] + s.robot_pose[1, 0]) / 2.0)
 
@@ -105,7 +110,7 @@ def test_idle_drivetrain_actually_applies_force():
     """Regression: idle robots must run the drivetrain tracker (not skip force application),
     else they'd behave like a free box. Verify the drivetrain writes a braking force to an
     idle, contacted robot that a pusher is driving into."""
-    sim = _two_robot_sim((6.5, 1.0, 0.0), (7.5, 1.0, 0.0))
+    sim = _two_robot_sim((6.5, 1.0, 0.0), (8.0, 1.0, 0.0))
     sim.reset(0)
     c = Controls.zeros(2)
     c.chassis[0] = [3.5, 0.0, 0.0]

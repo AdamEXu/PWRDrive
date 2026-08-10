@@ -38,7 +38,7 @@ from pwrdrive.core.intake import FireRequest, PathState
 from pwrdrive.core.match import TICK_DT
 from pwrdrive.core.scoring import Alliance, FoulLevel
 from pwrdrive.core.shooting import ShotResult
-from pwrdrive.core.sim import STATE_SCHEMA_V4, Controls, Sim
+from pwrdrive.core.sim import STATE_SCHEMA_V5, WRIST_CMD_TOP, Controls, Sim
 
 # --------------------------------------------------------------------------------------
 # Fixtures / helpers
@@ -529,10 +529,14 @@ def test_g407_no_foul_in_default_refuse_mode():
 
 
 def test_intake_impact_emitted_on_two_robot_hit():
-    """A robot with its intake DEPLOYED, rammed by another robot on its intake region, emits
-    INTAKE_IMPACT (tick, victim, aggressor, impulse) + bumps the victim's cumulative counter.
-    The aggressor's counter is untouched. The recorded impulse is mass * closing speed, so
-    it is at least mass * impact_v_free = 57 * 1.2 = 68 N.s by construction."""
+    """A robot driving its DEPLOYED intake into another robot emits INTAKE_IMPACT
+    (tick, victim, aggressor, impulse) and bumps the victim's cumulative counter. The victim
+    is whoever owns the intake collider that was hit; the aggressor is the other robot, or
+    -1 for field geometry. The recorded impulse is mass * closing speed, so it is at least
+    mass * impact_v_free = 57 * 1.2 = 68 N.s by construction.
+
+    One event per contact EPISODE, not per tick: a robot leaning on what it hit must not
+    emit forever."""
     cfg = Config(
         seed=0,
         robots=(
@@ -543,8 +547,7 @@ def test_intake_impact_emitted_on_two_robot_hit():
     sim = Sim(cfg)
     s = sim.reset(0)
     impacts = 0
-    victim_ids: set[int] = set()
-    aggressor_ids: set[int] = set()
+    pairs: set[tuple[int, int]] = set()
     for _ in range(120):
         c = Controls.zeros(2)
         c.chassis[0] = [3.5, 0.0, 0.0]  # blue rams red (blue's intake is deployed).
@@ -553,23 +556,22 @@ def test_intake_impact_emitted_on_two_robot_hit():
         for e in sim.last_events:
             if getattr(e, "kind", None) == "INTAKE_IMPACT":
                 impacts += 1
-                victim_ids.add(int(e.data[0]))
-                aggressor_ids.add(int(e.data[1]))
+                pairs.add((int(e.data[0]), int(e.data[1])))
                 assert int(e.data[2]) >= 68  # mass * impact_v_free, N.s
-    assert impacts >= 1, "expected at least one INTAKE_IMPACT from the ram"
-    assert victim_ids == {0}  # blue (intake deployed) is the victim.
-    assert aggressor_ids == {1}  # red is the aggressor.
-    assert int(s.robot_intake_impacts[0]) == impacts  # cumulative counter matches.
-    assert int(s.robot_intake_impacts[1]) == 0  # aggressor's counter untouched.
+    assert (0, 1) in pairs, f"blue's intake never registered a hit on red (saw {pairs})"
+    assert impacts < 60, "INTAKE_IMPACT fired per tick, not per contact episode"
+    assert int(s.robot_intake_impacts[0]) + int(s.robot_intake_impacts[1]) == impacts
+    assert float(s.robot_intake_damage[0]) > 0.0  # a 3.5 m/s ram is not free.
 
 
 def test_no_intake_impact_when_intake_stowed():
-    """No INTAKE_IMPACT when the rammed robot's intake is NOT deployed (only a deployed
-    intake is a defense target — the signal is about leaving the intake down).
+    """A retracted intake is a hard defence target: at TOP the roller sits inside the bumper
+    footprint (x <= 0.30 m against a 0.457 m bumper half-length) and above the 0.5 m robot
+    collision box, so nothing at robot height can reach it. That is the whole point of the
+    TOP position, and here it is a geometric fact rather than a flag.
 
-    The wrist has to be STOWED FIRST, and that costs 2.6 s of real travel: the arm rests on
-    its hard stop at u = 0.005 whenever it is unpowered, so a robot that has been commanded
-    nothing starts a match deployed, not retracted."""
+    Retracting costs 2.6 s of real travel: the arm rests on its hard stop at u = 0.005
+    whenever it is unpowered, so a robot commanded nothing starts a match deployed."""
     cfg = Config(
         seed=0,
         robots=(
@@ -580,17 +582,21 @@ def test_no_intake_impact_when_intake_stowed():
     )
     sim = Sim(cfg)
     sim.reset(0)
+    stow = Controls.zeros(2)
+    stow.wrist_cmd[0] = WRIST_CMD_TOP
     for _ in range(160):  # 3.2 s: BOTTOM -> TOP is a 2.6 s transit
-        sim.step(Controls.zeros(2))
+        sim.step(stow)
     assert bool(sim.state().robot_intake_down[0]) is False
     seen = 0
     for _ in range(120):
         c = Controls.zeros(2)
+        c.wrist_cmd[0] = WRIST_CMD_TOP
         c.chassis[0] = [3.5, 0.0, 0.0]  # ram, but intake stowed.
         s = sim.step(c)
         seen += sum(1 for e in sim.last_events if getattr(e, "kind", None) == "INTAKE_IMPACT")
     assert seen == 0
     assert int(s.robot_intake_impacts[0]) == 0
+    assert float(s.robot_intake_damage[0]) == 0.0
 
 
 # --------------------------------------------------------------------------------------
@@ -932,12 +938,12 @@ def test_auton_is_deterministic_pure_function_of_state():
 # --------------------------------------------------------------------------------------
 
 
-def test_schema_v4_and_fixed_width():
-    """State reports STATE_SCHEMA_V4, carries robot_intake_impacts (N,), and the match block
+def test_schema_v5_and_fixed_width():
+    """State reports STATE_SCHEMA_V5, carries robot_intake_impacts (N,), and the match block
     stays fixed-width across phases."""
     sim = Sim(_blue_cfg())
     s0 = sim.reset(0)
-    assert s0.schema == STATE_SCHEMA_V4
+    assert s0.schema == STATE_SCHEMA_V5
     assert s0.robot_intake_impacts.shape == (1,)
     assert s0.robot_intake_impacts.dtype == np.int32
     m0 = s0.match
@@ -968,8 +974,8 @@ def test_state_copy_deep_copies_impacts():
     assert s.robot_intake_impacts[0] != 999
 
 
-def test_recording_round_trip_v4(tmp_path):
-    """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V4:
+def test_recording_round_trip_v5(tmp_path):
+    """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V5:
     robot_intake_impacts and the new event kinds (DRIBBLE / INTAKE_IMPACT) survive, and the
     reconstructed State matches the recorded State bit-for-bit on the new field."""
     from pwrdrive.record.reader import SessionReader
@@ -998,7 +1004,7 @@ def test_recording_round_trip_v4(tmp_path):
     rec.close()
 
     reader = SessionReader(path)
-    assert reader.header.state_schema == "STATE_SCHEMA_V4"
+    assert reader.header.state_schema == "STATE_SCHEMA_V5"
     for t in range(reader.num_ticks):
         st = reader.state_at(t)
         assert st.robot_intake_impacts.tobytes() == recorded_impacts[t]

@@ -28,6 +28,13 @@ Schema history:
                         unchanged. ``robot_hopper`` is unchanged in shape/dtype but now means
                         "balls in the flow-through path" (there is no hopper — the enum value
                         HOPPERED is retained for wire stability; see fuel.py / intake.py).
+    CONTROL_SCHEMA_V3 — adds `wrist_cmd` (N,) int8: -1 AUTO (the legacy derived pose),
+                        0 BOTTOM / 1 MIDDLE / 2 TOP. AUTO is the default, so a V2 caller
+                        that never touches it gets the pre-existing trajectory exactly.
+    STATE_SCHEMA_V5   — articulated intake: adds `robot_intake_damage` (N,) float32
+                        cumulative [0,1]-per-collision damage severity and
+                        `robot_intake_destroyed` (N,) bool. Robot/fuel/match blocks are
+                        otherwise unchanged.
 
 RNG stream split (DESIGN §3.1 determinism contract). The Sim seeds ONE root
 ``numpy.Generator`` from the seed, then derives independent child streams via
@@ -72,7 +79,14 @@ from pwrdrive.core.match import (
     MatchFSM,
     MatchState,
 )
-from pwrdrive.core.model import build_model, load_field
+from pwrdrive.core.model import (
+    INTAKE_HALF_LEN,
+    INTAKE_RADIUS,
+    build_model,
+    intake_collider_pose,
+    load_field,
+    trench_legs,
+)
 from pwrdrive.core.observe import Observation, ObservationModel
 from pwrdrive.core.randomize import DomainSample
 from pwrdrive.core.randomize import nominal as nominal_domain
@@ -92,7 +106,17 @@ STATE_SCHEMA_V1 = "STATE_SCHEMA_V1"  # historical (step 1)
 CONTROL_SCHEMA_V2 = "CONTROL_SCHEMA_V2"
 STATE_SCHEMA_V2 = "STATE_SCHEMA_V2"  # historical (step 2)
 STATE_SCHEMA_V3 = "STATE_SCHEMA_V3"  # historical (step 3)
-STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # mechanism rebuild: + robot_intake_impacts
+STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # historical (mechanism rebuild)
+CONTROL_SCHEMA_V3 = "CONTROL_SCHEMA_V3"  # + wrist_cmd
+STATE_SCHEMA_V5 = "STATE_SCHEMA_V5"  # + robot_intake_damage / robot_intake_destroyed
+
+# `Controls.wrist_cmd` values. AUTO keeps the derived pose (BOTTOM while intaking or
+# holding fuel, MIDDLE otherwise); the three explicit values are the only setpoints the
+# real robot code commands (IntakeConstants.WristRaiseLocation).
+WRIST_CMD_AUTO = -1
+WRIST_CMD_BOTTOM = 0
+WRIST_CMD_MIDDLE = 1
+WRIST_CMD_TOP = 2
 
 # Config event-tier name -> core EventTier.
 _EVENT_TIER_MAP = {
@@ -144,6 +168,22 @@ class _IntakeEvent:
     data: tuple = ()
 
 
+@dataclass(slots=True)
+class _ImpactEpisode:
+    """One run of consecutive ticks in which the same geom pair is in contact on a robot's
+    intake collider (docs/intake_damage_and_trench.md §3.2).
+
+    Severity is a function of the closing speed at ONSET — solver-independent, unlike the
+    peak constraint force the old force gate used — scaled by the normal impulse the
+    episode has accumulated, which is what separates a glancing tap from a full-body slam.
+    """
+
+    v_n: float  # closing speed along the contact normal on the episode's first tick, m/s
+    j: float  # accumulated normal impulse, N.s
+    credited: float  # severity already added to robot_intake_damage
+    tick: int  # last tick this pair was seen in contact
+
+
 @dataclass
 class Controls:
     """Per-tick control input (DESIGN §3.2, CONTROL_SCHEMA_V2).
@@ -152,7 +192,7 @@ class Controls:
     fixed by config — no dt here.
     """
 
-    schema: str = CONTROL_SCHEMA_V2
+    schema: str = CONTROL_SCHEMA_V3
     # (N, 3) field-relative chassis command (vx, vy, omega).
     chassis: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))
     # (N,) intake deployed+running (captures fuel in the mouth — DESIGN §3.6).
@@ -163,6 +203,10 @@ class Controls:
     # (N,) abstracted shot request — wired in build step 3, carried for schema
     # stability.
     shoot: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=bool))
+    # (N,) commanded wrist setpoint: WRIST_CMD_AUTO / _BOTTOM / _MIDDLE / _TOP. The wrist
+    # is a real second-order state, so this is a setpoint, not a pose — MIDDLE -> TOP is
+    # 2.1 s of committed travel and the trench constraint lives entirely in that travel.
+    wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -171,6 +215,7 @@ class Controls:
             intake_active=np.zeros(num_robots, dtype=bool),
             extake=np.zeros(num_robots, dtype=bool),
             shoot=np.zeros(num_robots, dtype=bool),
+            wrist_cmd=np.full(num_robots, WRIST_CMD_AUTO, dtype=np.int8),
         )
 
 
@@ -251,6 +296,8 @@ class State:
     robot_hopper: np.ndarray  # (N,) int16 flow-through-path ball count (no hopper; see V4 note)
     robot_intake_impacts: np.ndarray  # (N,) int32 cumulative INTAKE_IMPACT count (V4)
     robot_intake_down: np.ndarray  # (N,) bool intake deployed (wrist down) this tick (V4)
+    robot_intake_damage: np.ndarray  # (N,) float32 cumulative impact severity (V5)
+    robot_intake_destroyed: np.ndarray  # (N,) bool intake written off (V5)
     # fuel[pool]:
     fuel_pos: np.ndarray  # (P, 3) float32 world position (parking pose when parked)
     fuel_vel: np.ndarray  # (P, 3) float32 linear velocity (zeros when parked)
@@ -271,6 +318,8 @@ class State:
             robot_hopper=self.robot_hopper.copy(),
             robot_intake_impacts=self.robot_intake_impacts.copy(),
             robot_intake_down=self.robot_intake_down.copy(),
+            robot_intake_damage=self.robot_intake_damage.copy(),
+            robot_intake_destroyed=self.robot_intake_destroyed.copy(),
             fuel_pos=self.fuel_pos.copy(),
             fuel_vel=self.fuel_vel.copy(),
             fuel_state=self.fuel_state.copy(),
@@ -360,6 +409,45 @@ class Sim:
             int(g): i for i, g in enumerate(self._robot_box_geom) if g >= 0
         }
         self._robot_box_set = self._robot_box_geom[self._robot_box_geom >= 0]
+
+        # Articulated intake collider (docs/intake_damage_and_trench.md §2). One massless
+        # OBB per robot on the robot's own body; its geom_pos/geom_quat are rewritten from
+        # the wrist state before every substep block.
+        self._intake_geom = np.array(
+            [
+                mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_intake")
+                for i in range(self._n)
+            ],
+            dtype=np.int32,
+        )
+        self._intake_to_robot: dict[int, int] = {
+            int(g): i for i, g in enumerate(self._intake_geom) if g >= 0
+        }
+        self._intake_geom_set = self._intake_geom[self._intake_geom >= 0]
+        self._box_hz = config.robot_params.robot_height / 2.0
+        # Cumulative damage severity in [0, 1] per collision, and the write-off latch
+        # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
+        # them, so a reward function or the HUD can use them without feedback.
+        self._intake_damage = np.zeros(self._n, dtype=np.float64)
+        self._intake_destroyed = np.zeros(self._n, dtype=bool)
+        # Open contact episodes, keyed (victim robot, other geom id) -> _ImpactEpisode.
+        self._impact_episodes: dict[tuple[int, int], _ImpactEpisode] = {}
+        # Planar velocity at the START of the current tick — the closing speed at contact
+        # onset, before the substeps that resolve the impact have bled it off.
+        self._pre_planar_vel = np.zeros((self._n, 2))
+        # Pre-tick robot free-joint pose, restored on a trench strike (_check_trench_strike).
+        self._pre_free_qpos = np.zeros((self._n, 7))
+        # Trench ceiling slab footprints (name, x_min, y_min, x_max, y_max), read back off
+        # the compiled colliders rather than re-derived from the field TOML so the analytic
+        # trench test can never drift from the geometry the solver sees.
+        self._ceiling_slabs: list[tuple[str, float, float, float, float]] = []
+        for gid in range(self._model.ngeom):
+            name = mujoco.mj_id2name(self._model, mujoco.mjtObj.mjOBJ_GEOM, gid)
+            if not name or not name.endswith("_ceiling"):
+                continue
+            px, py = self._model.geom_pos[gid][:2]
+            hx, hy = self._model.geom_size[gid][:2]
+            self._ceiling_slabs.append((name, px - hx, py - hy, px + hx, py + hy))
         # Per-tick disabled-robot mask (set by _gate_controls); a disabled robot's
         # flow-through mechanism halts (no transit advance, no auto-fire).
         self._gate_mask = np.zeros(self._n, dtype=bool)
@@ -571,8 +659,14 @@ class Sim:
         if self._match_running:
             self._intake.release_staged(0)
 
-        # Reset the per-robot cumulative intake-impact counter (schema V4).
+        # Reset the per-robot cumulative intake-impact counter (schema V4) and the
+        # articulated intake's damage state (V5); park the collider at the rest pose.
         self._intake_impacts[:] = 0
+        self._intake_damage[:] = 0.0
+        self._intake_destroyed[:] = False
+        self._impact_episodes.clear()
+        self._pre_planar_vel[:] = 0.0
+        self._update_intake_collider()
 
         for _ in range(self._settle_steps):
             mujoco.mj_step(self._model, self._data)
@@ -727,13 +821,25 @@ class Sim:
         if self._fsm is not None and self._match_running and self._fsm.state is MatchState.AUTO:
             enabled = enabled & ~self._auton_is_idle
         # The wrist is commanded down while intaking or while holding fuel (the real
-        # deployed-to-intake/index pose) and stowed otherwise, then integrated for this
-        # tick. Capture is gated on where the arm ACTUALLY is: the hardware cannot intake
-        # with the wrist raised (IntakeCommand.execute sets BOTTOM and runs the roller in
-        # the same branch), and a TOP -> BOTTOM transit is 1.13 s of committed travel.
+        # deployed-to-intake/index pose) and to the MID idle setpoint otherwise, then
+        # integrated for this tick. Idle is MID, not TOP: TOP is the stow pose the real
+        # robot only drives to deliberately, and it is the one pose that FOULS the trench
+        # (u_trench_safe = 0.175 < u_top), so idling there is both unfaithful and unsafe.
+        # Capture is gated on where the arm ACTUALLY is: the hardware cannot intake with
+        # the wrist raised (IntakeCommand.execute sets BOTTOM and runs the roller in the
+        # same branch), and the MID -> BOTTOM transit is committed travel.
         wp = self._wrist_p
         want_down = intake_flags | (self._fuel.hopper_counts() > 0)
-        self._wrist.command(np.where(want_down, wp.u_bottom, wp.u_top), wp)
+        auto_sp = np.where(want_down, wp.u_bottom, wp.u_mid)
+        cmd = self._wrist_cmd(gated)
+        self._wrist.command(
+            np.select(
+                [cmd == WRIST_CMD_BOTTOM, cmd == WRIST_CMD_MIDDLE, cmd == WRIST_CMD_TOP],
+                [wp.u_bottom, wp.u_mid, wp.u_top],
+                default=auto_sp,
+            ),
+            wp,
+        )
         self._wrist.advance(TICK_DT, wp)
         self._wrist_down = self._wrist.deployed(wp)
         fire_requests = self._intake.tick(
@@ -766,15 +872,18 @@ class Sim:
             # from register_fuel_arrival) -> same-tick recording batch.
             self._last_events.extend(self._fsm.events[fsm_events_before:])
 
-        # 3b) Intake-impact detection (mechanism rebuild deliverable 7): while a robot's
-        # intake is deployed, another robot impinging on the intake region emits an
-        # INTAKE_IMPACT event + bumps the victim's cumulative counter. Read from the CURRENT
-        # (pre-physics) contact set; no dynamics touched.
-        self._detect_intake_impacts(self._wrist_down)
+        # 3b) The intake collider follows the wrist. Written into mjModel BEFORE the
+        # substeps, so a dumped XML no longer reflects the live model (the XML carries the
+        # BOTTOM pose, which is where reset() leaves the arm).
+        self._update_intake_collider()
 
         # 4) Latency queue advances once per control tick; physics substeps.
         effective = self._drivetrain.begin_tick(gated.chassis)
         self._last_controls = effective.copy()
+        self._pre_planar_vel = self._robot_planar_vel()
+        for i in range(self._n):
+            qa = self._qpos_adr[i]
+            self._pre_free_qpos[i] = self._data.qpos[qa : qa + 7]
 
         for _ in range(self._substeps):
             self._drivetrain.apply_substep(self._data, effective, self._dt)
@@ -782,6 +891,12 @@ class Sim:
 
         # Clear applied forces so a subsequent forward() doesn't double-count.
         self._data.xfrc_applied[:] = 0.0
+
+        # 5a) Intake damage + trench strike, both read off the post-physics state. Damage
+        # accrues from the contacts the intake collider actually made; the trench is the
+        # one interaction deliberately kept OUT of the solver (see _check_trench_strike).
+        self._accumulate_intake_damage()
+        self._check_trench_strike()
 
         # 5b) Synthesize capture/extake/dribble events from the fuel-state diff (DESIGN §6).
         # Purely a read-side derivation of transitions the mechanism already performed.
@@ -922,11 +1037,13 @@ class Sim:
             intake_active=np.asarray(controls.intake_active, dtype=bool).copy(),
             extake=np.asarray(controls.extake, dtype=bool).copy(),
             shoot=np.asarray(controls.shoot, dtype=bool).copy(),
+            wrist_cmd=self._wrist_cmd(controls).copy(),
         )
         gated.chassis[mask] = 0.0
         gated.intake_active[mask] = False
         gated.extake[mask] = False
         gated.shoot[mask] = False
+        gated.wrist_cmd[mask] = WRIST_CMD_AUTO
         return gated
 
     def _chute_policy(self) -> None:
@@ -1001,87 +1118,183 @@ class Sim:
                 )
             )
 
-    def _detect_intake_impacts(self, intake_flags: np.ndarray) -> None:
-        """Intake-impact detection (mechanism rebuild deliverable 7). Emit INTAKE_IMPACT for
-        each robot-on-robot contact that lands on a DEPLOYED intake and CLOSES faster than
-        ``mechanism.impact_v_free``. The victim is the robot whose intake is deployed and in
-        whose front intake-region band the contact point sits; the aggressor is the other
-        robot. Read-only over ``data.contact`` — no dynamics, no RNG. This is the honest
-        training signal (no damage modeling) so a future RL policy can learn to penalize
-        leaving the intake down as a defensive target.
+    def _wrist_cmd(self, controls: Controls) -> np.ndarray:
+        """The per-robot wrist setpoint code, defaulting every robot to AUTO when a caller
+        built a pre-V3 ``Controls`` without the field."""
+        cmd = np.asarray(getattr(controls, "wrist_cmd", ()), dtype=np.int8)
+        if cmd.shape != (self._n,):
+            return np.full(self._n, WRIST_CMD_AUTO, dtype=np.int8)
+        return cmd
 
-        The gate is closing SPEED, not contact force: a robot merely leaning on a wall
-        sustains mu*m*g = 671 N, 3.4x the old 200 N force threshold, so a force gate fires
-        continuously on exactly the contact that has to be free. ``impact_v_free`` = 1.2 m/s
-        sits just above ``IntakeConfig.capture_v_good`` = 1.1, which makes the whole useful
-        intaking approach band free by construction. The recorded payload value is the
-        impulse surrogate ``mass * v_close`` in newton-seconds against ``impact_j_ref``."""
-        if self._n < 2 or not bool(intake_flags.any()):
-            return
-        ncon = self._data.ncon
-        if ncon == 0:
-            return
-        mc = self._config.mechanism
-        box_to_robot = self._box_to_robot  # cached geom-id -> robot-index map.
-        box_set = self._robot_box_set  # cached set of robot-box geom ids.
-        # Vectorized pre-filter: only contacts where BOTH geoms are robot boxes can be an
-        # intake impact. This avoids per-contact Python-object access on the common case
-        # (fuel/carpet/field contacts), keeping the plow-scene hot path cheap.
-        g1 = self._data.contact.geom1[:ncon]
-        g2 = self._data.contact.geom2[:ncon]
-        candidates = np.flatnonzero(np.isin(g1, box_set) & np.isin(g2, box_set) & (g1 != g2))
-        if candidates.size == 0:
-            return
-        pose4 = self._robot_pose4()
-        planar_vel = self._robot_planar_vel()
-        for ci in candidates:
-            ci = int(ci)
-            con = self._data.contact[ci]
-            r1 = box_to_robot[int(con.geom1)]
-            r2 = box_to_robot[int(con.geom2)]
-            if r1 == r2:
+    def _update_intake_collider(self) -> None:
+        """Rewrite each robot's intake collider pose in ``mjModel`` from its wrist angle.
+
+        The collider is a massless OBB on the robot's own body, so this is a kinematic
+        write, not an actuator: no joint, no mass, no servo fighting a contact. The wrist
+        tip moves at most ~2.2 mm per 4 ms substep at the measured peak rate (0.23 rot/s),
+        so per-CONTROL-tick placement cannot tunnel through anything."""
+        for i in range(self._n):
+            gid = int(self._intake_geom[i])
+            if gid < 0:
                 continue
-            cpt = np.asarray(con.pos, dtype=np.float64)  # world contact point.
-            # A robot is the VICTIM if its intake is deployed AND the contact point lies in
-            # its front intake-region band (ahead of the bumper face, within the bumper
-            # width). Both robots can be checked; if both qualify, both get an event.
-            for victim, aggressor in ((r1, r2), (r2, r1)):
-                if not bool(intake_flags[victim]):
-                    continue
-                if not self._in_intake_region(cpt, pose4[victim], mc.impact_front_band):
-                    continue
-                sep = pose4[aggressor][:2] - pose4[victim][:2]
-                n = float(np.hypot(sep[0], sep[1]))
-                if n < 1e-9:
-                    continue
-                v_close = -float((planar_vel[aggressor] - planar_vel[victim]) @ (sep / n))
-                if v_close < mc.impact_v_free:
-                    continue
-                impulse = self._config.robot_params.mass * v_close
+            pos, quat = intake_collider_pose(float(self._wrist.u[i]), self._box_hz)
+            self._model.geom_pos[gid] = pos
+            self._model.geom_quat[gid] = quat
+
+    def _accumulate_intake_damage(self) -> None:
+        """Grade every contact the intake collider is making and accrue damage severity.
+
+        Per contact EPISODE (a run of consecutive ticks on the same geom pair), severity is
+        the closing speed at onset — squared, because energy breaks aluminium, not momentum
+        — gated by the normal impulse the episode has accumulated::
+
+            severity(J) = clip(((v_n - v_free) / (v_ref - v_free))^2, 0, 1) * min(1, J/J_ref)
+                          for v_n > v_free and J > J_min, else 0
+
+        Closing speed is read from the PRE-tick velocity: by the time a contact appears in
+        ``data.contact`` the substeps that resolve it have already bled the approach speed
+        off. The impulse is the solver's normal force integrated over the tick, and it is
+        what separates a glancing tap from a full-body slam.
+
+        This is the design's formula (docs/intake_damage_and_trench.md §3.2) accrued
+        INCREMENTALLY rather than emitted at episode close: severity(J) is monotone in J, so
+        crediting the delta each tick totals to the same number while keeping the signal
+        live for a reward function that never sees the robot back off.
+
+        Intaking against a wall is free by construction — ``impact_v_free`` = 1.2 m/s sits
+        just above ``IntakeConfig.capture_v_good`` = 1.1 m/s, the top of the full-rate
+        capture band — and it is free without an impulse threshold doing the work, which is
+        why leaning on a wall forever costs nothing however long the lean lasts."""
+        ncon = int(self._data.ncon)
+        if ncon and self._intake_geom_set.size:
+            g1 = self._data.contact.geom1[:ncon]
+            g2 = self._data.contact.geom2[:ncon]
+            # Vectorised pre-filter: almost every contact in a plow scene is fuel-on-carpet,
+            # and this keeps those off the per-contact Python path entirely.
+            in_intake = np.isin(g1, self._intake_geom_set) | np.isin(g2, self._intake_geom_set)
+            for ci in np.flatnonzero(in_intake):
+                ci = int(ci)
+                con = self._data.contact[ci]
+                pair = (int(con.geom1), int(con.geom2))
+                for own, other in (pair, pair[::-1]):
+                    victim = self._intake_to_robot.get(own, -1)
+                    if victim >= 0:
+                        self._grade_contact((victim, other), victim, other, ci, con)
+        for key in [k for k, ep in self._impact_episodes.items() if ep.tick != self._tick]:
+            del self._impact_episodes[key]
+        np.logical_or(
+            self._intake_destroyed, self._intake_damage >= 1.0, out=self._intake_destroyed
+        )
+
+    def _grade_contact(
+        self, key: tuple[int, int], victim: int, other: int, ci: int, con
+    ) -> None:
+        mc = self._config.mechanism
+        aggressor = self._box_to_robot.get(other, self._intake_to_robot.get(other, -1))
+        ep = self._impact_episodes.get(key)
+        if ep is None:
+            # Contact normal in the contact frame's first row; the field is static, so the
+            # relative velocity against a wall is just the robot's own.
+            n = np.asarray(con.frame[:2], dtype=np.float64)
+            norm = float(np.hypot(n[0], n[1]))
+            rel = self._pre_planar_vel[victim]
+            if aggressor >= 0:
+                rel = rel - self._pre_planar_vel[aggressor]
+            v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.hypot(*rel))
+            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick)
+            self._impact_episodes[key] = ep
+            if v_n > mc.impact_v_free:
                 self._intake_impacts[victim] += 1
                 self._last_events.append(
                     _IntakeEvent(
                         int(self._tick),
                         int(victim),
                         "INTAKE_IMPACT",
-                        (int(victim), int(aggressor), int(round(impulse))),
+                        (
+                            int(victim),
+                            int(aggressor),
+                            int(round(self._config.robot_params.mass * v_n)),
+                        ),
                     )
                 )
+        ep.tick = self._tick
+        if ep.v_n <= mc.impact_v_free:
+            return
+        force = np.zeros(6)
+        mujoco.mj_contactForce(self._model, self._data, ci, force)
+        ep.j += abs(float(force[0])) * TICK_DT
+        # Effective mass: the whole robot against static field geometry, half of it when the
+        # other party is a robot free to be shoved. Both scale with RobotParams.mass, which
+        # has never been weighed (docs/intake_damage_and_trench.md §3.3).
+        m_eff = self._config.robot_params.mass * (0.5 if aggressor >= 0 else 1.0)
+        if ep.j <= m_eff * mc.impact_v_free:
+            return
+        span = max(mc.impact_v_ref - mc.impact_v_free, 1e-6)
+        speed = min(((ep.v_n - mc.impact_v_free) / span) ** 2, 1.0)
+        severity = speed * min(1.0, ep.j / mc.impact_j_ref)
+        delta = severity - ep.credited
+        if delta > 0.0:
+            self._intake_damage[victim] += delta
+            ep.credited = severity
 
-    def _in_intake_region(self, cpt: np.ndarray, pose4: np.ndarray, front_band: float) -> bool:
-        """Is the world contact point ``cpt`` in the robot's front intake region — ahead of
-        its forward bumper face (local +x) by up to ``front_band``, and within the bumper
-        half-width in local y? ``front_band <= 0`` disables the gate (any robot-on-robot
-        contact on a deployed robot counts)."""
-        if front_band <= 0.0:
-            return True
-        rx, ry, _, yaw = pose4
-        c, s = np.cos(-yaw), np.sin(-yaw)
-        dx, dy = cpt[0] - rx, cpt[1] - ry
-        lx = c * dx - s * dy  # local forward
-        ly = s * dx + c * dy  # local lateral
-        face_x = self._bumper_hx
-        return (face_x - 0.05) <= lx <= (face_x + front_band) and abs(ly) <= self._bumper_hy + 0.05
+    def _check_trench_strike(self) -> None:
+        """Raised-intake-vs-trench-ceiling, resolved analytically instead of as a contact.
+
+        A wrist above ``wrist_u_trench_safe`` = 0.175 rot puts the CAD wrist envelope's top
+        above the 0.5652 m ceiling — by 29 mm at TOP and 49 mm at the worst point of the
+        sweep, which is at u = 0.282, BEFORE top: interference is not monotone in u, so a
+        model that only checks the TOP pose is wrong. Below 0.175 the arm clears at every
+        angle, so the single threshold is exact rather than conservative.
+
+        The ceiling slabs are deliberately off the intake collision layer. A 29 mm rigid
+        interference wedges a free body between two nearly-rigid unilateral constraints —
+        carpet below, slab above — and MuJoCo's soft-constraint solver resolves that by
+        squirting the body sideways or chattering. There is also no interesting trajectory
+        to simulate: an intake that meets the trench structure at speed is destroyed. So the
+        strike latches the damage flag and ARRESTS the robot at its pre-tick pose, which is
+        what an intake catching on a steel arm does, and it costs one AABB overlap per robot
+        per slab with zero solver risk.
+
+        Not modelled, on purpose: the frame's own 0.568 m vs 0.5652 m: 2.8 mm is inside
+        build tolerance, the real robot passes, and a 2.8 mm rigid interference is precisely
+        where a contact solver produces garbage. ``robot_height`` stays 0.5 m."""
+        if not self._ceiling_slabs:
+            return
+        u_safe = self._wrist_p.u_trench_safe
+        struck = False
+        for i in range(self._n):
+            if float(self._wrist.u[i]) <= u_safe:
+                continue
+            x0, y0, x1, y1 = self._intake_plan_aabb(i)
+            for slab, sx0, sy0, sx1, sy1 in self._ceiling_slabs:
+                if x1 <= sx0 or x0 >= sx1 or y1 <= sy0 or y0 >= sy1:
+                    continue
+                qa, va = self._qpos_adr[i], self._qvel_adr[i]
+                self._data.qpos[qa : qa + 7] = self._pre_free_qpos[i]
+                self._data.qvel[va : va + 6] = 0.0
+                self._intake_damage[i] = max(float(self._intake_damage[i]), 1.0)
+                self._intake_destroyed[i] = True
+                struck = True
+                self._last_events.append(
+                    _IntakeEvent(
+                        int(self._tick),
+                        int(i),
+                        "TRENCH_STRIKE",
+                        (int(i), slab, int(round(float(self._wrist.u[i]) * 1000))),
+                    )
+                )
+                break
+        if struck:
+            mujoco.mj_kinematics(self._model, self._data)
+
+    def _intake_plan_aabb(self, i: int) -> tuple[float, float, float, float]:
+        """World plan-view AABB of robot ``i``'s intake collider (x0, y0, x1, y1). The
+        capsule's axis is the third column of its world rotation."""
+        gid = int(self._intake_geom[i])
+        cx, cy, _ = self._data.geom_xpos[gid]
+        axis = self._data.geom_xmat[gid].reshape(3, 3)[:2, 2]
+        ext = np.abs(axis) * INTAKE_HALF_LEN + INTAKE_RADIUS
+        return (cx - ext[0], cy - ext[1], cx + ext[0], cy + ext[1])
 
     def _build_spawn_obstacles(self) -> list[tuple[str, float, float, float, float]]:
         """Solid-obstacle world AABBs for spawn validation (M5), derived from the field data.
@@ -1103,18 +1316,10 @@ class Sim:
             cx, cy = e["center"]
             half = e["half"]
             _add_center_half(e["name"], float(cx), float(cy), float(half[0]), float(half[1]))
-        # Trench leg columns (mirror _build_trenches leg geometry).
+        # Trench leg columns (shared with _build_trenches so the two cannot drift).
         for t in raw.get("trenches", []):
-            cx, cy = t["center"]
-            span_y = float(t["span_y"])
-            hx = float(t["depth_x"]) / 2.0
-            clear = float(t["clear_span"])
-            leg_hy = max((span_y - clear) / 4.0, 0.03)
-            leg_off = clear / 2.0 + leg_hy
-            for sign, tag in ((-1.0, "leg_lo"), (1.0, "leg_hi")):
-                _add_center_half(
-                    f"{t['name']}_{tag}", float(cx), float(cy) + sign * leg_off, hx, leg_hy
-                )
+            for name, lx, ly, lhx, lhy in trench_legs(t):
+                _add_center_half(name, lx, ly, lhx, lhy)
         return out
 
     def _validate_start_poses(self) -> None:
@@ -1277,7 +1482,7 @@ class Sim:
             quat[i] = q
             vel[i] = self._data.qvel[va : va + 6]
         return State(
-            schema=STATE_SCHEMA_V4,
+            schema=STATE_SCHEMA_V5,
             tick=self._tick,
             sim_time=self._tick * self._substeps * self._dt,
             match=self._build_match_block(),
@@ -1289,6 +1494,8 @@ class Sim:
             robot_hopper=self._fuel.hopper_counts(),
             robot_intake_impacts=self._intake_impacts.copy(),
             robot_intake_down=self._wrist_down.copy(),
+            robot_intake_damage=self._intake_damage.astype(np.float32),
+            robot_intake_destroyed=self._intake_destroyed.copy(),
             fuel_pos=self._fuel.positions(self._data).astype(np.float32),
             fuel_vel=self._fuel.velocities(self._data).astype(np.float32),
             fuel_state=self._fuel.state.copy(),
