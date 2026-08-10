@@ -368,13 +368,14 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
                 name="b0",
                 alliance=Alliance.BLUE,
                 control=ControlSource.HUMAN,
-                # At the CAD blue DEPOT (0.34, 5.96), facing -x (yaw=pi) so the front
-                # intake faces the staged depot fuel and captures it; the captured fuel
-                # then flows through and auto-fires while the robot is still deep in its
-                # own ALLIANCE ZONE (scores). (The depot moved to its CAD position when the
-                # field became CAD-generated; the old (1.7, 5.5) spawn sat on the depot's
-                # former hand-authored location and no longer has fuel under it.)
-                start_pose=(0.6, 5.9649, 3.14159265),
+                # Just CLEAR of the CAD blue DEPOT tray (centre 0.34, 5.96, x-size 0.686
+                # plus curbs), facing -x (yaw=pi) so the front intake faces the staged
+                # depot fuel; the robot then drives INTO it. Starting ON the tray put the
+                # bumper box through the curbs, and the settle threw the robot clear before
+                # tick 0 — it spent the whole test being ejected instead of intaking. The
+                # captured fuel flows through and leaves the muzzle while the robot is deep
+                # in its own ALLIANCE ZONE, so it scores.
+                start_pose=(1.30, 5.9649, 3.14159265),
             ),
         ),
         render=RenderConfig(meshes=False),
@@ -392,12 +393,11 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
 
     d.at(5, lambda drv: drv.press(pygame.K_m))
     d.at(8, lambda drv: drv.grab("pre_intake"))
-    # W is FIELD-RELATIVE (+x world, toward the red wall), NOT robot-forward — the robot is
-    # started already AT the staging pile so intake captures regardless; W just keeps it
-    # pressed against the pile band. SPACE = intake.
-    d.at(10, lambda drv: drv.hold(pygame.K_w, pygame.K_SPACE))
+    # S is FIELD-RELATIVE -x (toward the blue wall and the depot), NOT robot-forward. The
+    # robot drives into the depot pile and holds against it. SPACE = intake.
+    d.at(10, lambda drv: drv.hold(pygame.K_s, pygame.K_SPACE))
     d.every.append(_watch)
-    d.at(210, lambda drv: (drv.release(pygame.K_w, pygame.K_SPACE),
+    d.at(210, lambda drv: (drv.release(pygame.K_s, pygame.K_SPACE),
                            drv.grab("post_intake"),
                            probes.__setitem__("points", int(drv.state().match.match_points[1])),
                            drv.quit()))

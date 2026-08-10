@@ -408,7 +408,7 @@ class FuelSystem:
         depots = self._field.raw.get("depots", [])
         for depot in depots[:2]:
             ids = range(next_id, next_id + fc.depot_count)
-            self._stage_depot(data, depot, list(ids), rng)
+            self._stage_depot(data, depot, list(ids), rng, robot_xy)
             next_id += fc.depot_count
 
         # Preload is clamped to the flow-through path capacity (a robot can't hold the
@@ -435,21 +435,40 @@ class FuelSystem:
             next_id += eff_preload
         assert next_id == self._pool
 
+    def _keep_clear_radius(self) -> float:
+        """Distance from a robot's start XY inside which a staged ball would compile into
+        its collider: circumradius + ball + jitter headroom."""
+        rp = self._config.robot_params
+        return (
+            math.hypot(rp.bumper_length, rp.bumper_width) / 2.0
+            + self._radius
+            + self._config.fuel.stage_jitter
+            + 0.01
+        )
+
     def _stage_depot(
         self,
         data: mujoco.MjData,
         depot: dict,
         ids: list[int],
         rng: np.random.Generator,
+        robot_xy: np.ndarray | None = None,
     ) -> None:
         """Grid-fill the depot tray (24 fits a 6x4 layer at the default pitch), spilling
-        into extra layers if configured beyond one layer's capacity."""
+        into extra layers if configured beyond one layer's capacity.
+
+        Cells inside a robot's start footprint are skipped, exactly as the neutral pile does
+        it. Without this a robot configured to start on its own depot compiled the tray
+        INSIDE its collision box, where the balls sit behind the intake roller forever: they
+        can never be captured (the roller is outboard of them) and never be pushed out (the
+        box has no gap), so the robot looks like an intake that simply does not work."""
         fc = self._config.fuel
         cx, cy = depot["center"]
         usable_hx = depot["tray_x"] / 2.0 - depot["curb_thickness"] - self._radius
         usable_hy = depot["tray_y"] / 2.0 - depot["curb_thickness"] - self._radius
         cols = max(int(2 * usable_hx / fc.stage_pitch) + 1, 1)
         rows = max(int(2 * usable_hy / fc.stage_pitch) + 1, 1)
+        keep_r = self._keep_clear_radius() if robot_xy is not None and len(robot_xy) else 0.0
         cells = []
         for layer in range((len(ids) + cols * rows - 1) // (cols * rows)):
             z = self._radius + 0.001 + layer * fc.diameter * 0.9
@@ -457,10 +476,16 @@ class FuelSystem:
                 for c in range(cols):
                     x = cx + (c - (cols - 1) / 2.0) * fc.stage_pitch
                     y = cy + (r - (rows - 1) / 2.0) * fc.stage_pitch
+                    if keep_r and any(
+                        math.hypot(x - rx, y - ry) <= keep_r for rx, ry in robot_xy
+                    ):
+                        continue
                     cells.append((x, y, z))
+        if not cells:
+            cells = [(cx, cy, self._radius + 0.001)]
         jitter = rng.uniform(-fc.stage_jitter, fc.stage_jitter, size=(len(ids), 2))
         for k, ball in enumerate(ids):
-            x, y, z = cells[k]
+            x, y, z = cells[k % len(cells)]
             self._activate_ball(data, ball, np.array([x + jitter[k, 0], y + jitter[k, 1], z]))
 
     def _stage_neutral(
@@ -498,13 +523,7 @@ class FuelSystem:
         # Skip cells that would compile a ball inside a robot's start footprint
         # (conservative: robot circumradius + ball radius + jitter headroom).
         if robot_xy is not None and len(robot_xy):
-            rp = self._config.robot_params
-            keep_r = (
-                math.hypot(rp.bumper_length, rp.bumper_width) / 2.0
-                + self._radius
-                + self._config.fuel.stage_jitter
-                + 0.01
-            )
+            keep_r = self._keep_clear_radius()
             cells = [
                 (x, y)
                 for x, y in cells
