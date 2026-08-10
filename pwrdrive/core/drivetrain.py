@@ -365,6 +365,7 @@ class SwerveDrivetrain:
             "substep_i": self._substep_i,
             "m_support": self._m_support.copy(),
             "frame_share": self._frame_share.copy(),
+            "frame_drag": self._frame_drag.copy(),
             "cmd_queue": [[c.copy() for c in q] for q in self._cmd_queue],
             "hold_left": self._hold_left.copy(),
             "hold_mask": self._hold_mask.copy(),
@@ -380,6 +381,7 @@ class SwerveDrivetrain:
         self._substep_i = snap["substep_i"]
         self._m_support[:] = snap["m_support"]
         self._frame_share[:] = snap["frame_share"]
+        self._frame_drag[:] = snap["frame_drag"]
         self._hold_left[:] = snap["hold_left"]
         self._hold_mask[:] = snap["hold_mask"]
         self._effective[:] = snap["effective"]
