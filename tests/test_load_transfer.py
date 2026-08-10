@@ -20,10 +20,9 @@ robot on solid tread pitches a fifth of a degree under maximum braking. What is 
 the LOAD TRANSFER (front/rear 197/82 N about a 140 N static share) and the tip margin,
 which the high-cg lane below exercises.
 
-Lane: y = 7.5 runs the field length through the trench clear opening with no collider
-contact (see test_drive_feel's module docstring). Every scenario here asserts its own lane
-stayed clean, because a robot that clipped a bump ramp would produce a far larger and
-entirely meaningless pitch.
+Lane: the open carpet between the blue bump and the red hub, with no collider contact.
+Every scenario here asserts its own lane stayed clean, because a robot that clipped a bump
+ramp would produce a far larger and entirely meaningless pitch.
 """
 
 from __future__ import annotations
@@ -38,7 +37,10 @@ from pwrdrive.core.model import BUMPER_CLEARANCE
 from pwrdrive.core.sim import Controls, Sim
 
 _MINIMAL_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
-_LANE = (1.5, 7.5, 0.0)
+# Open carpet for a 4.3 m +x run followed by a 3.2 m -y snap: (1.5, 7.5) beached the
+# corner manoeuvre on bump_blue_high_ramp_hi once the mechanisms' pack draw slowed the
+# run-up, and a lane the robot cannot cross tests nothing.
+_LANE = (5.8, 5.9, 0.0)
 _STATIC_SHARE = 57.0 * 9.81 / 4.0  # N per module at rest
 
 
@@ -52,7 +54,7 @@ def _attitude(quat: np.ndarray) -> tuple[float, float]:
 
 
 def _drive(cmd_fn, ticks: int, *, cg_height: float | None = None) -> dict:
-    """Run the y=7.5 lane and return per-tick attitude, speed and measured wheel normals."""
+    """Run ``_LANE`` and return per-tick attitude, speed and measured wheel normals."""
     kw = {} if cg_height is None else {"robot_params": RobotParams(cg_height=cg_height)}
     cfg = Config(
         seed=0,
