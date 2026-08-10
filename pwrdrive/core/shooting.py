@@ -444,7 +444,14 @@ class ShootingSystem:
 
             pos = ballistics.position_at(fl.p0, fl.v0, t)
             vel = ballistics.velocity_at(fl.v0, t)
-            if fl.arrival_tick is None and vel[2] < 0.0 and pos[2] <= self._sc.handoff_z:
+            # A shot that is not going in can still run into the hub tower or a wall on the
+            # way past. Hand it to physics at the last point OUTSIDE the structure so it
+            # bounces off the face instead of sailing through it.
+            struck = fl.arrival_tick is None and self._inside_structure(pos)
+            if struck:
+                pos = ballistics.position_at(fl.p0, fl.v0, max(0.0, t - TICK_DT))
+                vel = ballistics.velocity_at(fl.v0, max(0.0, t - TICK_DT))
+            if struck or (fl.arrival_tick is None and vel[2] < 0.0 and pos[2] <= self._sc.handoff_z):
                 self._fuel.recirculate(data, fl.ball, self._clear_of_structures(pos), vel)
                 fl.done = True
                 off = fl.miss_off if fl.miss_off is not None else np.zeros(2)
@@ -480,6 +487,16 @@ class ShootingSystem:
             return np.asarray(off, dtype=float)
         u = line / n
         return np.array([float(off @ u), float(off @ np.array([-u[1], u[0]]))])
+
+    def _inside_structure(self, pos: np.ndarray) -> bool:
+        """Is this point inside a solid field box (hub / tower / outpost)?"""
+        pad = self._radius
+        return any(
+            pos[2] < top + pad
+            and abs(pos[0] - cx) < hx + pad
+            and abs(pos[1] - cy) < hy + pad
+            for cx, cy, hx, hy, top in self._solid_boxes
+        )
 
     def _clear_of_structures(self, pos: np.ndarray) -> np.ndarray:
         """Nudge a hand-off point out of any solid field box it landed inside.

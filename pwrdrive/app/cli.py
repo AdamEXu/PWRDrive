@@ -556,15 +556,16 @@ class ShotFeedback:
     def _miss_msg(self, long_m: float, left_m: float) -> str:
         """Where the ball actually crossed the hub opening's plane, in plain words.
 
-        Every one of these is measured off the ball's own trajectory, so it is a statement
-        about the shot that was taken, not a diagnosis invented after the fact."""
+        These report the MEASUREMENT and nothing else: the numbers come off the ball's own
+        trajectory, so the driver is told what the shot did rather than a cause someone
+        guessed at afterwards. The only one that names a cause is the ball that never
+        climbed to the opening at all, where low exit speed is the only thing that can do
+        it."""
         if not math.isfinite(long_m):
-            return "shot fell short of the hub — wheels weren't up to speed"
-        side = "left" if left_m > 0 else "right"
+            return "the ball never got up to the hub opening — the wheels were short of speed"
         if abs(long_m) >= abs(left_m):
-            over = "long" if long_m > 0 else "short"
-            return f"missed {abs(long_m):.1f} m {over} — the wheels weren't at speed when it left"
-        return f"missed {abs(left_m):.1f} m {side} — the turret wasn't there yet when it left"
+            return f"missed {abs(long_m):.1f} m {'long' if long_m > 0 else 'short'} of the hub"
+        return f"missed {abs(left_m):.1f} m {'left' if left_m > 0 else 'right'} of the hub"
 
     def _zone_msg(self, robot: int) -> str:
         """G407 (manual p65): the ball went in, but the bumpers weren't in the alliance zone,

@@ -246,7 +246,7 @@ def test_a_missed_shot_never_reaches_the_match_fsm():
     """A physical miss resolves without an FSM assessment: it is a ball on the carpet, not
     the hub-inactive miss the driver is told about. Stood off past the flywheel's reach, so
     the ball simply falls short."""
-    sim = Sim(_cfg(seed=0, start_pose=(13.5, 4.0345, 0.0)))
+    sim = Sim(_cfg(seed=0, start_pose=(13.8, 6.9, 0.0)))
     sim.reset(0)
     sim.start_match()
     sh = sim._shooting

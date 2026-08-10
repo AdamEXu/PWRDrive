@@ -259,10 +259,10 @@ def test_a_launched_ball_is_a_visible_object_the_whole_way():
 def test_a_missed_shot_lands_on_the_field_and_can_be_collected():
     """A shot that does not go in is handed back to physics on the way down: it becomes
     loose IN_PLAY fuel somewhere on the carpet, not a hub recirculation."""
-    # Stood off past the range the flywheel can serve: rpm clamps at max, so the ball is
-    # thrown for 7.9 m and the hub is 8.9 m away. It falls short. No gate refuses it — the
-    # real robot has no idea it cannot reach.
-    sim = Sim(_blue_cfg(start_pose=(13.5, 4.0345, 0.0)))
+    # Stood off past the range the flywheel can serve, on a lane that clears the opposing
+    # hub tower: rpm clamps at max, so the ball is thrown for 7.9 m and the hub is 9.6 m
+    # away. It falls short. No gate refuses it — the real robot has no idea it cannot reach.
+    sim = Sim(_blue_cfg(start_pose=(13.8, 6.9, 0.0)))
     sim.reset(0)
     sim.start_match()
     sh = sim._shooting
