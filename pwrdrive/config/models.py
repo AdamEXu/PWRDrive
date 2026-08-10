@@ -77,6 +77,10 @@ class ControlsConfig(BaseModel):
     # Gamepad stick layout. Default matches the REAL FRC 4765 robot (LEFT = rotate,
     # RIGHT = translate). Flip to ``standard`` for LEFT = translate, RIGHT = rotate.
     stick_layout: StickLayout = StickLayout.FRC4765
+    # Give every human robot a controller slot even when its [[robots]] entry declares no
+    # `pad`, so a plugged-in controller drives without a config edit. Robots whose slot has
+    # no controller behind it fall back to the keyboard. False = only explicit `pad` slots.
+    auto_bind_pads: bool = True
 
 
 class SolverConfig(BaseModel):

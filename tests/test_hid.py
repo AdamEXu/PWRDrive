@@ -19,8 +19,10 @@ from pwrdrive.control.hid import (
     PadType,
     apply_deadband,
     apply_expo,
+    control_map_lines,
     detect_pad_type,
     mapping_for,
+    mapping_from_sdl,
     shape_stick,
 )
 
@@ -35,14 +37,22 @@ RP = RobotParams()
 class StubJoystick:
     """A fake pygame Joystick. Axes/buttons are mutable so tests can drive input."""
 
-    def __init__(self, instance_id: int, name: str, naxes: int = 6, nbuttons: int = 12):
+    def __init__(
+        self,
+        instance_id: int,
+        name: str,
+        naxes: int = 6,
+        nbuttons: int = 12,
+        trigger_axes: tuple[int, ...] = (2, 5),
+    ):
         self._iid = instance_id
         self._name = name
         self._naxes = naxes
         self._nbuttons = nbuttons
-        # Axes default to rest: sticks 0.0, triggers -1.0 (SDL rest). Triggers are 2 & 5.
+        # Axes default to rest: sticks 0.0, triggers -1.0 (SDL rest). Which axes ARE the
+        # triggers is per-pad: 2 & 5 on an Xbox, 4 & 5 on a Switch Pro.
         self.axes = [0.0] * naxes
-        for t in (2, 5):
+        for t in trigger_axes:
             if t < naxes:
                 self.axes[t] = -1.0
         self.buttons = [0] * nbuttons
@@ -161,6 +171,112 @@ def test_mapping_lookup_falls_back_to_generic():
     assert mapping_for("unknown-type").axis_lx == 0
 
 
+@pytest.mark.parametrize("pad_type", [PadType.XBOX, PadType.SWITCH_PRO, PadType.GENERIC])
+def test_pad_map_is_self_consistent(pad_type):
+    """No input may be claimed twice, and every index must exist on the pad we assume."""
+    m = mapping_for(pad_type)
+    axes = [m.axis_lx, m.axis_ly, m.axis_rx, m.axis_ry, m.axis_lt, m.axis_rt]
+    assert len(set(axes)) == len(axes), "two controls read the same axis"
+    assert all(0 <= a < 6 for a in axes if a >= 0)
+    # A trigger is an axis OR a button, never both, and always one of them.
+    for axis, buttons in ((m.axis_lt, m.buttons_lt), (m.axis_rt, m.buttons_rt)):
+        assert (axis >= 0) != bool(buttons)
+    buttons = [m.button_lb, m.button_rb, *m.buttons_extake, *m.buttons_lt, *m.buttons_rt]
+    assert len(set(buttons)) == len(buttons), "two actions share a button"
+    assert all(b >= 0 for b in buttons)
+    assert 0.0 < m.trigger_threshold < 1.0
+    assert m.label_intake and m.label_extake and m.label_shoot
+
+
+def test_switch_map_matches_the_measured_pro_controller():
+    """Locks the layout read off a real Pro Controller (SDL 2.32.10 HIDAPI, macOS):
+    lx a0, ly a1, rx a2, ry a3, ZL a4, ZR a5, L b9, R b10 — see hid.py's docstring. The
+    Xbox table's XInput order would translate off the wrong axes."""
+    m = mapping_for(PadType.SWITCH_PRO)
+    assert (m.axis_lx, m.axis_ly, m.axis_rx, m.axis_ry) == (0, 1, 2, 3)
+    assert (m.axis_lt, m.axis_rt) == (4, 5)
+    assert (m.button_lb, m.button_rb) == (9, 10)
+    assert m.buttons_extake == (0, 3)  # A (east) + Y (west)
+    assert mapping_for(PadType.XBOX).axis_rx != m.axis_rx
+
+
+def test_mapping_from_sdl_uses_the_pads_own_row():
+    """The exact mapping SDL reported for the connected Pro Controller."""
+    sdl = {
+        "a": "b0", "b": "b1", "x": "b2", "y": "b3",
+        "leftx": "a0", "lefty": "a1", "rightx": "a2", "righty": "a3",
+        "lefttrigger": "a4", "righttrigger": "a5",
+        "leftshoulder": "b9", "rightshoulder": "b10",
+        "dpup": "b11", "platform": "Mac OS X",
+    }
+    m = mapping_from_sdl(sdl, mapping_for(PadType.XBOX))
+    assert (m.axis_rx, m.axis_ry, m.axis_lt, m.axis_rt) == (2, 3, 4, 5)
+    assert (m.button_lb, m.button_rb) == (9, 10)
+    # Face buttons stay with the family table: a mapping row cannot say which physical
+    # button an index is (SDL_GAMECONTROLLER_USE_BUTTON_LABELS).
+    assert m.buttons_extake == mapping_for(PadType.XBOX).buttons_extake
+
+
+def test_mapping_from_sdl_handles_digital_triggers_and_junk():
+    row = (
+        "030000007e0500000920000000000000,Nintendo Switch Pro Controller,"
+        "a:b0,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:b6,righttrigger:b7,"
+        "leftshoulder:b4,rightshoulder:b5,"
+    )
+    m = mapping_from_sdl(row, mapping_for(PadType.SWITCH_PRO))
+    assert (m.axis_lt, m.buttons_lt) == (-1, (6,))
+    assert (m.axis_rt, m.buttons_rt) == (-1, (7,))
+    assert (m.button_lb, m.button_rb) == (4, 5)
+    base = mapping_for(PadType.SWITCH_PRO)
+    assert mapping_from_sdl(None, base) is base
+    assert mapping_from_sdl({"leftx": "nonsense"}, base) is base
+
+
+def test_digital_trigger_buttons_fire_intake_and_shoot():
+    js = StubJoystick(1, "Nintendo Switch Pro Controller", nbuttons=16, trigger_axes=())
+    m = mapping_from_sdl(
+        {"lefttrigger": "b6", "righttrigger": "b7"}, mapping_for(PadType.SWITCH_PRO)
+    )
+    src = HidSource(RP, None)
+    src.attach(js, PadType.SWITCH_PRO, m)
+    assert not src.poll().intake_active
+    js.buttons[7] = 1
+    assert src.poll().intake_active
+    js.buttons[6] = 1
+    assert src.poll().shoot
+
+
+def test_switch_pad_translates_off_its_own_right_stick():
+    """A Pro Controller in the 4765 layout: right stick = axes 2/3, not the Xbox 3/4."""
+    js = StubJoystick(1, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
+    src = HidSource(RP, js, PadType.SWITCH_PRO, deadband=0.0, expo=0.0)
+    js.axes[3] = -1.0  # right stick UP -> +x (down the field)
+    cmd = src.poll()
+    assert cmd.vx == pytest.approx(RP.max_vel)
+    assert cmd.vy == pytest.approx(0.0)
+    js.axes[3] = 0.0
+    js.axes[0] = -1.0  # left stick LEFT -> +omega (CCW)
+    assert src.poll().omega == pytest.approx(RP.max_omega)
+
+
+def test_manager_refines_the_mapping_from_the_backends_sdl_row():
+    js = StubJoystick(7, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
+    backend = StubBackend(present=[js])
+    backend.sdl_mapping = lambda index: {"rightx": "a2", "righty": "a3", "rightshoulder": "b10"}
+    manager = ControllerManager(RP, {0: 0}, backend)
+    manager.bind_present_pads()
+    source = manager.source_for_robot(0)
+    js.axes[3] = -1.0
+    assert source.poll().vx == pytest.approx(RP.max_vel)
+
+
+def test_control_map_lines_name_the_pads_own_buttons():
+    switch = "\n".join(control_map_lines(PadType.SWITCH_PRO))
+    assert "ZR" in switch and "A / Y" in switch and "RIGHT stick" in switch
+    xbox = "\n".join(control_map_lines(PadType.XBOX, "standard"))
+    assert "RT" in xbox and "B / X" in xbox and "LEFT stick" in xbox
+
+
 # ---------------------------------------------------------------------------------------
 # HidSource mapping (field-relative swerve)
 # ---------------------------------------------------------------------------------------
@@ -257,6 +373,9 @@ def test_manager_assigns_present_pads_to_slots_in_order():
     backend = StubBackend(present=pads)
     # pad0 -> robot0, pad1 -> robot3.
     mgr = ControllerManager(RP, {0: 0, 1: 3}, backend)
+    # Nothing is opened until the owner is inside a pumped event loop.
+    assert not mgr.any_pad_connected()
+    mgr.process_events()
     assert backend.initialized
     assert mgr.any_pad_connected()
     status = mgr.connection_status()
@@ -328,6 +447,7 @@ def test_manager_add_fills_lowest_empty_slot_and_survives_reconnect():
 def test_manager_extra_pad_beyond_slots_is_ignored_with_message():
     backend = StubBackend(present=[StubJoystick(1, "Xbox"), StubJoystick(2, "Xbox")])
     mgr = ControllerManager(RP, {0: 0}, backend)  # only one slot
+    mgr.bind_present_pads()
     assert mgr.connection_status()[0] == "pad0:xbox"
     assert any("all" in m and "filled" in m for m in mgr.drain_messages())
 
@@ -339,3 +459,84 @@ def test_manager_respects_max_slots_cap():
     mgr = ControllerManager(RP, slot_map, backend, max_slots=5)
     assert len(mgr.slots) == 5
     assert any("exceeds" in m for m in mgr.drain_messages())
+
+
+def test_bind_present_pads_is_idempotent():
+    backend = StubBackend(present=[StubJoystick(4, "Xbox Controller")])
+    mgr = ControllerManager(RP, {0: 0}, backend)
+    for _ in range(3):
+        mgr.bind_present_pads()
+        mgr.process_events()
+    assert mgr.connection_status()[0] == "pad0:xbox"
+    assert len([m for m in mgr.drain_messages() if "connected" in m]) == 1
+
+
+# ---------------------------------------------------------------------------------------
+# App wiring: a connected pad drives the human robot with no config edit
+# ---------------------------------------------------------------------------------------
+
+
+def _human_config(**controls):
+    from pwrdrive.config.models import Config, ControlsConfig
+
+    return Config(controls=ControlsConfig(**controls))
+
+
+def test_default_config_gives_the_human_robot_a_pad_slot():
+    """The default config declares no `pad`, and used to get the keyboard whatever was
+    plugged in. Every human robot now gets a slot so a connected pad simply drives."""
+    from pwrdrive.app.cli import _pad_slot_map
+
+    assert _pad_slot_map(_human_config()) == {0: 0}
+    assert _pad_slot_map(_human_config(auto_bind_pads=False)) == {}
+
+
+def test_explicit_pad_bindings_keep_their_slots():
+    from pwrdrive.app.cli import _pad_slot_map
+    from pwrdrive.config.models import Alliance, Config, ControlSource, RobotEntry
+
+    config = Config(
+        robots=(
+            RobotEntry(name="a", control=ControlSource.HUMAN),
+            RobotEntry(name="b", alliance=Alliance.RED, control=ControlSource.HUMAN, pad="pad0"),
+            RobotEntry(name="c", control=ControlSource.SCRIPTED),
+        )
+    )
+    # b keeps pad0; a takes the lowest slot left over; c is not a driver.
+    assert _pad_slot_map(config) == {0: 1, 1: 0}
+
+
+def test_connected_pad_drives_the_human_robot_the_way_the_app_wires_it():
+    """The whole app path with a fake SDL layer: slot map -> manager -> sources. A stick
+    deflection must reach the robot's RobotCommand, and unplugging hands it to the keyboard."""
+    from pwrdrive.app.cli import _build_sources, _pad_slot_map
+    from pwrdrive.control.keyboard import KeyboardSource
+
+    config = _human_config()
+    js = StubJoystick(9, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
+    backend = StubBackend(present=[js])
+    manager = ControllerManager(RP, _pad_slot_map(config), backend)
+    manager.process_events()
+
+    keyboard = KeyboardSource(config.robot_params)
+    sources = _build_sources(config, keyboard=keyboard, manager=manager)
+    assert isinstance(sources[0], HidSource)
+
+    js.axes[3] = -1.0  # right stick UP -> +x at max speed (4765 layout)
+    cmd = sources[0].poll()
+    assert cmd.vx == pytest.approx(config.robot_params.max_vel, rel=1e-6)
+
+    backend.unplug(9)
+    manager.process_events()
+    assert _build_sources(config, keyboard=keyboard, manager=manager)[0] is keyboard
+
+
+def test_no_pad_connected_falls_back_to_the_keyboard():
+    from pwrdrive.app.cli import _build_sources, _pad_slot_map
+    from pwrdrive.control.keyboard import KeyboardSource
+
+    config = _human_config()
+    manager = ControllerManager(RP, _pad_slot_map(config), StubBackend(present=[]))
+    manager.process_events()
+    keyboard = KeyboardSource(config.robot_params)
+    assert _build_sources(config, keyboard=keyboard, manager=manager)[0] is keyboard

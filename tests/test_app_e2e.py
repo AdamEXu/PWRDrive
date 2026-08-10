@@ -24,6 +24,10 @@ import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+# These tests drive the app from the keyboard, and a connected controller now takes the
+# human robot over — so a pad plugged into the dev machine would fail them. The pad path
+# has its own test, against a fake SDL layer.
+os.environ.setdefault("PWRDRIVE_NO_JOYSTICK", "1")
 
 import numpy as np
 import pytest
@@ -472,6 +476,44 @@ def test_intake_orientation_coherent_forward_marker_and_mouth():
 
     assert probes["x1"] - probes["x0"] > 0.3, "W (forward) did not drive toward the +x nose face"
     assert abs(probes["y1"] - 4.0) < 0.2, "W drove sideways — forward axis is not +x"
+
+
+def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
+    """The pad deliverable, end to end: with a controller plugged in at launch and NOTHING
+    in the config about pads, `pwrdrive run` must bind it and let it drive.
+
+    Runs the real ``run_windowed`` with a fake SDL joystick layer (there is no controller in
+    CI). Holding the right stick left must move the robot in +y — and the startup summary
+    must name the pad as robot 0's source."""
+    from pwrdrive.control import hid
+    from tests.test_hid import StubBackend, StubJoystick
+
+    js = StubJoystick(3, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
+    stub = StubBackend(present=[js])
+    stub.ingest_pygame_events = lambda events: None
+
+    config = load_config(None)
+    config = config.model_copy(
+        update={"render": config.render.model_copy(update={"meshes": False})}
+    )
+    d = AppDriver()
+    probes: dict[str, object] = {}
+    d.at(5, lambda drv: drv.press(pygame.K_m))
+    d.at(20, lambda drv: (probes.__setitem__("y0", float(drv.state().robot_pose[0, 1])),
+                          js.axes.__setitem__(2, -1.0)))  # right stick LEFT -> +y world
+    d.at(90, lambda drv: (probes.__setitem__("y1", float(drv.state().robot_pose[0, 1])),
+                          drv.quit()))
+
+    orig = hid.PygameJoystickBackend
+    hid.PygameJoystickBackend = lambda: stub
+    try:
+        d.run(config)
+    finally:
+        hid.PygameJoystickBackend = orig
+
+    assert probes["y1"] - probes["y0"] > 0.4, "the pad's right stick did not drive the robot"
+    out = capsys.readouterr().out
+    assert "R0 robot0 [blue] <- pad0" in out, out
 
 
 def test_out_of_zone_autofire_dribbles_with_reason_and_hud_feedback():

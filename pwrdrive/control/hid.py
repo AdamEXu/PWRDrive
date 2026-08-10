@@ -372,14 +372,10 @@ class PygameJoystickBackend:
         self._initialized = True
 
     def get_count(self) -> int:
-        """Pads present right now. Lets the manager bind pads that were already plugged in
-        at launch instead of waiting for SDL's start-up JOYDEVICEADDED events to be pumped
-        — the source list is built before the app's first event pump.
-
-        Enumerating and opening a pad goes through IOKit HID on macOS, which can block
-        indefinitely for some devices; ``PWRDRIVE_NO_JOYSTICK=1`` is the escape hatch that
-        keeps a wedged pad from taking the whole app down with it.
-        """
+        """Pads present right now, so the manager can bind pads that were already plugged
+        in at launch without depending on SDL's start-up JOYDEVICEADDED events surviving to
+        the app's first pump. ``PWRDRIVE_NO_JOYSTICK=1`` reports none, which is the escape
+        hatch that keeps a wedged pad from taking the whole app down with it."""
         if getattr(self, "_disabled", False):
             return 0
         return int(self._pygame.joystick.get_count())
@@ -560,9 +556,10 @@ class ControllerManager:
     """Assigns physical controllers to human robot slots and services hot-plug.
 
     Config binds each human robot to ``human:pad<slot>``; the manager owns one
-    :class:`HidSource` per slot and a :class:`JoystickBackend`. On construction it opens
-    whatever pads are already present (slot i <- the i-th connected pad, in discovery
-    order). Thereafter :meth:`process_events` reacts to add/remove events: a newly added
+    :class:`HidSource` per slot and a :class:`JoystickBackend`. The first
+    :meth:`process_events` call binds whatever pads are already present (slot i <- the i-th
+    connected pad, in discovery order); every call after that reacts to add/remove events:
+    a newly added
     pad fills the lowest-numbered empty slot; a removed pad frees its slot (source detaches
     → that robot idles). Announcements accumulate in :attr:`messages` for the app to log /
     toast; :meth:`drain_messages` returns and clears them.
@@ -612,27 +609,28 @@ class ControllerManager:
                 )
             )
 
-        # Opening a pad here would run before the app has a display and an event pump. On
-        # macOS SDL enumerates HIDAPI devices through IOKit, which wants the Cocoa run loop;
-        # with no loop pumping yet the open blocks forever and the window never appears.
-        # Pads present at launch arrive as SDL's own start-up JOYDEVICEADDED once the app
-        # pumps, so binding stays event-driven and _open_initial_pads() is a no-op unless a
-        # display already exists (headless probes, tests).
-        if self._display_ready():
-            self._open_initial_pads()
-
-    def _display_ready(self) -> bool:
-        """True once something is pumping the platform event loop, so an IOKit-backed pad
-        open cannot block. A generic (test) backend has no pygame and is always safe."""
-        pg = getattr(self._backend, "_pygame", None)
-        if pg is None:
-            return True
-        try:
-            return bool(pg.display.get_init() and pg.display.get_surface() is not None)
-        except Exception:  # noqa: BLE001 — no display module on a headless build
-            return False
+        # Construction opens NO pad — see bind_present_pads().
+        self._bound_present = False
 
     # -- public API --------------------------------------------------------------------
+
+    def bind_present_pads(self) -> None:
+        """Bind the pads that were already plugged in when the app launched. Idempotent.
+
+        Deliberately not done in ``__init__``: opening a pad enumerates SDL's HID devices,
+        which on macOS goes through IOKit and wants the Cocoa run loop, and the manager is
+        constructed before its owner has pumped a single event. Call this — or just
+        :meth:`process_events`, which does it once on its first call — from inside the
+        event loop, where a pump is guaranteed to be running.
+        """
+        if self._bound_present:
+            return
+        self._bound_present = True
+        get_count = getattr(self._backend, "get_count", None)
+        if get_count is None:
+            return
+        for device_index in range(int(get_count())):
+            self._on_added(device_index)
 
     @property
     def slots(self) -> list[_Slot]:
@@ -662,7 +660,9 @@ class ControllerManager:
         return out
 
     def process_events(self) -> None:
-        """Drain hot-plug events from the backend and (dis)connect slots."""
+        """Drain hot-plug events from the backend and (dis)connect slots. The first call
+        also binds pads present at launch (:meth:`bind_present_pads`)."""
+        self.bind_present_pads()
         for ev in self._backend.poll_events():
             if ev.kind == "added":
                 self._on_added(ev.device_index)
@@ -675,13 +675,6 @@ class ControllerManager:
         return out
 
     # -- internals ---------------------------------------------------------------------
-
-    def _open_initial_pads(self) -> None:
-        get_count = getattr(self._backend, "get_count", None)
-        if get_count is None:
-            return
-        for device_index in range(int(get_count())):
-            self._on_added(device_index)
 
     def _mapping_for_device(self, device_index: int, pad_type: str) -> PadMapping:
         """The family map, refined with SDL's own mapping row for this device when the

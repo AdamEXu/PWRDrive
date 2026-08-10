@@ -40,6 +40,9 @@ _MATCH_STATE_AUTO = 1
 
 TICK_HZ = 50
 
+# DESIGN §4: up to 5 simultaneous pads (+ the keyboard for a 6th driver).
+_MAX_PADS = 5
+
 # Wall-clock cadence (s) of the --perception status line (frames/s, tags/s, poses/s, ...).
 _PERCEPTION_STATUS_SECS = 5.0
 
@@ -130,7 +133,7 @@ def _fit_window_to_display(config: Config, panel_w: int) -> tuple[Config, str | 
     """Scale ``render.width/height`` (aspect preserved) so the window — top-down view plus
     the ``panel_w`` feed column — fits the desktop. The first real session opened a
     1920x900 window on a smaller laptop display and macOS cropped the field's left/right
-    edges. Called AFTER ``pygame.init()`` and BEFORE the Sim is built (the render size is
+    edges. Called AFTER ``pygame.display.init()`` and BEFORE the Sim is built (the render size is
     compiled into the MJCF offscreen buffer). Returns ``(config, notice)``; never raises —
     if the desktop size is unavailable the config is returned unchanged."""
     import pygame
@@ -159,15 +162,30 @@ def _fit_window_to_display(config: Config, panel_w: int) -> tuple[Config, str | 
     return config, notice
 
 
-def _pad_slot_map(config: Config) -> dict[int, int]:
-    """robot_index -> pad slot for every human robot bound to a `human:pad<n>` controller.
+def _pad_slot_map(config: Config, *, auto_bind: bool | None = None) -> dict[int, int]:
+    """{pad slot: robot_index} — which robot each `human:pad<n>` slot drives.
 
-    Returns {slot: robot_index}. Human robots without a `pad` (keyboard-driven) are not
-    included."""
+    Explicit `pad = "pad<n>"` bindings always win. Unless `controls.auto_bind_pads` is off,
+    every remaining human robot also gets a slot (the lowest free one), so a plugged-in
+    controller drives the robot with no config edit; a slot with no controller behind it
+    costs nothing (:func:`_build_sources` falls that robot back to the keyboard)."""
     slots: dict[int, int] = {}
     for i, entry in enumerate(config.robots):
         if entry.control == ControlSourceKind.HUMAN and entry.pad_slot is not None:
             slots[entry.pad_slot] = i
+    if auto_bind is None:
+        auto_bind = config.controls.auto_bind_pads
+    if not auto_bind:
+        return slots
+    free = 0
+    for i, entry in enumerate(config.robots):
+        if entry.control != ControlSourceKind.HUMAN or i in slots.values():
+            continue
+        while free in slots:
+            free += 1
+        if free >= _MAX_PADS:
+            break
+        slots[free] = i
     return slots
 
 
@@ -182,6 +200,27 @@ def _print_control_map(manager: ControllerManager) -> None:
     )
     for line in control_map_lines(pad_type, manager.stick_layout):
         print(line)
+
+
+def _print_control_summary(
+    config: Config,
+    sources: list[ControlSource],
+    manager: ControllerManager | None,
+) -> None:
+    """State plainly, once, which source is driving each robot — the thing that used to be
+    guessable only from the HUD."""
+    labels = _source_labels(config, sources, manager)
+    names = {
+        s.robot_index: s.source.pad_type
+        for s in (manager.slots if manager is not None else [])
+        if s.instance_id is not None
+    }
+    print("control sources:")
+    for i, entry in enumerate(config.robots):
+        detail = f" ({names[i]})" if i in names else ""
+        print(f"  R{i} {entry.name} [{entry.alliance.value}] <- {labels[i]}{detail}")
+    if manager is not None and not manager.any_pad_connected():
+        print("  (no controller detected — plug one in and it takes over live)")
 
 
 def _driver_alliance(config: Config) -> str:
@@ -214,43 +253,23 @@ def _build_sources(
     """One control source per robot (DESIGN §4).
 
     Resolution per robot:
-      * ``human`` + a bound ``pad`` slot -> that slot's HidSource from the ControllerManager
-        (an unplugged pad makes the source emit a zero command, so the robot idles until it
-        returns). If no manager (headless), the robot idles.
-      * ``human`` without a pad -> the keyboard (dev/fallback source), first one only.
-      * ``human`` with a pad but NO controllers present at all -> the keyboard falls back so
-        a pad-configured robot is still drivable at a desk (DESIGN §4 / task deliverable 2).
+      * ``human`` whose pad slot has a controller CONNECTED -> that slot's HidSource.
+      * any other ``human`` -> the keyboard, first such robot only (so the sim is drivable
+        at a desk whether or not hardware is plugged in); the rest idle.
       * ``scripted`` -> the placeholder policy.
       * else -> idle.
+
+    Called again whenever the manager's connection set changes, so a pad appearing takes the
+    robot over and a pad disappearing hands it back to the keyboard.
     """
     sources: list[ControlSource] = []
     keyboard_assigned = False
-    pad_bound_no_hw = (
-        manager is not None
-        and not manager.any_pad_connected()
-        and any(
-            e.control == ControlSourceKind.HUMAN and e.pad_slot is not None
-            for e in config.robots
-        )
-    )
     for i, entry in enumerate(config.robots):
-        if entry.control == ControlSourceKind.HUMAN and entry.pad_slot is not None:
+        if entry.control == ControlSourceKind.HUMAN:
             hid = manager.source_for_robot(i) if manager is not None else None
-            # If no pads at all are plugged in, let the FIRST pad robot use the keyboard so
-            # the sim is drivable without hardware; other pad robots idle until pads appear.
-            if (
-                pad_bound_no_hw
-                and keyboard is not None
-                and not keyboard_assigned
-            ):
-                sources.append(keyboard)
-                keyboard_assigned = True
-            elif hid is not None:
+            if hid is not None and hid.connected:
                 sources.append(hid)
-            else:
-                sources.append(IdleSource())
-        elif entry.control == ControlSourceKind.HUMAN:
-            if keyboard is not None and not keyboard_assigned:
+            elif keyboard is not None and not keyboard_assigned:
                 sources.append(keyboard)
                 keyboard_assigned = True
             else:
@@ -298,14 +317,17 @@ def _source_labels(
     sources: list[ControlSource],
     manager: ControllerManager | None,
 ) -> list[str]:
-    """Per-robot control-source + connection status for the HUD (DESIGN §4)."""
+    """Per-robot control-source + connection status for the HUD (DESIGN §4). Labels the
+    source that is ACTUALLY bound, not what the config asked for."""
+    from pwrdrive.control.keyboard import KeyboardSource
+
     status = manager.connection_status() if manager is not None else {}
     labels: list[str] = []
-    for i, entry in enumerate(config.robots):
+    for i in range(len(config.robots)):
         src = sources[i]
         if isinstance(src, HidSource):
             labels.append(status.get(i, "pad ?"))
-        elif entry.control == ControlSourceKind.HUMAN:
+        elif isinstance(src, KeyboardSource):
             labels.append("keyboard")
         elif isinstance(src, ScriptedSource):
             labels.append("scripted")
@@ -798,6 +820,7 @@ def run_windowed(
     cameras_export: str | None = None,
     perception: bool = False,
     view: str = "topdown",
+    pads: bool = True,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -837,7 +860,12 @@ def run_windowed(
     panel_w = config.render.feed_panel_width if panel_robot is not None else 0
     show_feeds = panel_robot is not None and config.render.feeds_on
 
-    pygame.init()  # app owns video/display init (DESIGN §3.0)
+    # Video + fonts ONLY. pygame.init() also brings up SDL's joystick subsystem, whose
+    # macOS HIDAPI driver enumerates devices through IOKit and blocks indefinitely when
+    # nothing is pumping the Cocoa run loop — which at this point nothing is. Pads come up
+    # in PygameJoystickBackend.init() below, once set_mode has given SDL a real window.
+    pygame.display.init()  # app owns video/display init (DESIGN §3.0)
+    pygame.font.init()
     # Fit the window to the ACTUAL display BEFORE the model is compiled (the render size
     # feeds the MJCF offscreen buffer + ortho camera). The default 1600x900 + 320 feed
     # panel = 1920 px wide — wider than a MacBook display, so macOS cropped the field's
@@ -854,7 +882,7 @@ def run_windowed(
 
     # HID controller manager (joystick subsystem only). Built even with no pads present:
     # it services hot-plug so pads plugged in mid-session get picked up.
-    slot_map = _pad_slot_map(config)
+    slot_map = _pad_slot_map(config) if pads else {}
     backend = PygameJoystickBackend()
     manager = (
         ControllerManager(
@@ -866,6 +894,17 @@ def run_windowed(
         if slot_map
         else None
     )
+    if manager is not None:
+        # Bind pads that were already plugged in, from INSIDE a pumped event loop: the
+        # manager opens nothing on construction, and an SDL device open enumerates HID
+        # devices, which on macOS wants the Cocoa run loop to be turning. One pump here
+        # also delivers SDL's own start-up JOYDEVICEADDED, so both routes agree before the
+        # sources are built and the startup summary is printed.
+        pygame.event.pump()
+        backend.ingest_pygame_events(
+            pygame.event.get([pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED])
+        )
+        manager.process_events()
 
     keyboard = KeyboardSource(config.robot_params)
     sources = _build_sources(config, keyboard=keyboard, manager=manager)
@@ -901,8 +940,11 @@ def run_windowed(
         human_robots,
     )
     t_start = pygame.time.get_ticks() / 1000.0
+    _print_control_summary(config, sources, manager)
     if manager is not None:
         _print_control_map(manager)
+    elif not pads:
+        print("note: controllers disabled (--no-pad); the keyboard drives")
     if mesh_notice is not None:
         print(f"note: {_MESH_FALLBACK_CONSOLE}")
         ux.toast(mesh_notice, 0.0)
@@ -1137,6 +1179,12 @@ def main(argv: list[str] | None = None) -> int:
         "perspective from the centre of your alliance wall (no feed panel)",
     )
     run_p.add_argument(
+        "--no-pad",
+        action="store_true",
+        help="ignore game controllers; drive from the keyboard (PWRDRIVE_NO_JOYSTICK=1 "
+        "goes further and skips SDL joystick init entirely)",
+    )
+    run_p.add_argument(
         "--auto-start",
         action="store_true",
         help="start the match immediately at reset (skip the M-key PRE_MATCH gate)",
@@ -1263,6 +1311,7 @@ def main(argv: list[str] | None = None) -> int:
         cameras_export=args.cameras_export,
         perception=args.perception,
         view=args.view,
+        pads=not args.no_pad,
     )
     return 0
 
