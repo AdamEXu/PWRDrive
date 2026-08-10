@@ -479,6 +479,10 @@ class ShotFeedback:
             )
         if reason == "los":
             return "can't score from here — no line of sight; another robot blocks your hub"
+        if reason == "spinup":
+            return "holding fire — shooter still spinning up; give it a moment"
+        if reason == "aim":
+            return "holding fire — turret still slewing; stop whipping the chassis to let it settle"
         return "can't score from here — out of range; drive closer to your hub"
 
     @staticmethod
@@ -535,7 +539,14 @@ class ShotFeedback:
                     # when the hub is actually inactive (a post-match/grace miss isn't the
                     # driver's fault to act on).
                     robot = self._fired_by.pop(ball, None)
-                    if robot is not None and self._hub_inactive(state, idx):
+                    errant = len(ev.data) >= 4 and not bool(ev.data[3])
+                    if robot is not None and errant:
+                        self._msg = (
+                            "shot went wide — the wheels or the turret weren't settled when "
+                            "it left"
+                        )
+                        self._msg_until = now + self._MSG_SECS
+                    elif robot is not None and self._hub_inactive(state, idx):
                         self._msg = self._inactive_hub_msg()
                         self._msg_until = now + self._MSG_SECS
                 self._fired_by.pop(ball, None)

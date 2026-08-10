@@ -25,7 +25,7 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from pwrdrive.core.fuel import FuelState
-from pwrdrive.core.sim import STATE_SCHEMA_V4, Controls, MatchStateBlock, State
+from pwrdrive.core.sim import STATE_SCHEMA_V5, Controls, MatchStateBlock, State
 from pwrdrive.record.schema import RECORDING_SCHEMA_V1
 
 
@@ -126,9 +126,9 @@ class SessionReader:
                 f"{RECORDING_SCHEMA_V1!r}"
             )
         ss = self.header.state_schema
-        if ss and ss != STATE_SCHEMA_V4:
+        if ss and ss != STATE_SCHEMA_V5:
             raise SchemaVersionError(
-                f"session state schema {ss!r} != reader {STATE_SCHEMA_V4!r}; "
+                f"session state schema {ss!r} != reader {STATE_SCHEMA_V5!r}; "
                 "State reconstruction may be lossy"
             )
 
@@ -220,7 +220,7 @@ class SessionReader:
             rp_flags=np.asarray(r["rp_flags"], dtype=np.bool_).reshape(na, 5),
         )
         return State(
-            schema=STATE_SCHEMA_V4,
+            schema=STATE_SCHEMA_V5,
             tick=int(r["tick"]),
             sim_time=float(r["sim_time"]),
             match=match,
@@ -236,6 +236,13 @@ class SessionReader:
                 r["robot_intake_impacts"], dtype=np.int32
             ).reshape(n),
             robot_intake_down=np.asarray(r["robot_intake_down"], dtype=np.bool_).reshape(n),
+            robot_flywheel_rpm=np.asarray(
+                r["robot_flywheel_rpm"], dtype=np.float64
+            ).reshape(n, 2),
+            robot_flywheel_sp=np.asarray(r["robot_flywheel_sp"], dtype=np.float64).reshape(n),
+            robot_spun_up=np.asarray(r["robot_spun_up"], dtype=np.bool_).reshape(n),
+            robot_turret=np.asarray(r["robot_turret"], dtype=np.float64).reshape(n),
+            robot_turret_err=np.asarray(r["robot_turret_err"], dtype=np.float64).reshape(n),
             fuel_pos=np.asarray(r["fuel_pos"], dtype=np.float32).reshape(pool, 3),
             fuel_vel=np.asarray(r["fuel_vel"], dtype=np.float32).reshape(pool, 3),
             fuel_state=np.asarray(r["fuel_state"], dtype=np.uint8).reshape(pool),

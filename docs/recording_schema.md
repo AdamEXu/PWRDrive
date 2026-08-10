@@ -86,6 +86,11 @@ The tick-table schema also carries file-level Arrow metadata: `recording_schema`
 | `robot_hopper` | 1 | int16 | **flow-through-path** ball count (mechanism rebuild — there is no hopper; `HOPPERED` now means "in the robot's intestine"). |
 | `robot_intake_impacts` | 1 | int32 | **STATE_SCHEMA_V4** — cumulative `INTAKE_IMPACT` count (another robot slamming this robot's deployed intake). |
 | `robot_intake_down` | 1 | bool | **STATE_SCHEMA_V4** — intake deployed (wrist down) this tick. |
+| `robot_flywheel_rpm` | 2 | float64 | **STATE_SCHEMA_V5** — leader, follower wheel speed. Kept separate because `IsSpunUp` needs BOTH inside the 60 RPM band and they diverge by up to 435 RPM in transients. |
+| `robot_flywheel_sp` | 1 | float64 | **STATE_SCHEMA_V5** — commanded RPM: `135·d + 1928` clamped to [1500, 3000] while the path holds fuel, else the 1500 RPM idle base speed. |
+| `robot_spun_up` | 1 | bool | **STATE_SCHEMA_V5** — both wheels inside the band. Gates whether the indexer feeds. |
+| `robot_turret` | 1 | float64 | **STATE_SCHEMA_V5** — robot-frame turret azimuth, radians. A rate-limited slew, not the hub bearing. |
+| `robot_turret_err` | 1 | float64 | **STATE_SCHEMA_V5** — signed shortest-path aim error, radians. Feeding needs \|error\| ≤ 0.08 rad (4.584 deg). |
 
 ### Applied controls (the re-simulation inputs) — `fixed_size_list`, length `N·K`
 
@@ -142,11 +147,11 @@ From the **shooting system** (`core.shooting.ShotEvent`):
 
 | kind | payload |
 |---|---|
-| `FIRED` | `(ball_id, arrival_tick)` — valid auto-fire → ball in flight to the hub. |
+| `FIRED` | `(ball_id, arrival_tick, accurate)` — valid auto-fire → ball in flight to the hub. `accurate=False` means the shot left the turret but missed the opening (the shooter accuracy model: aim error, wheel-speed error, chassis yaw at release, range beyond the regressed band). |
 | `DRIBBLE` | `(ball_id, reason)` — invalid auto-fire (`reason` ∈ `zone`/`range`/`los`); with `mechanism.eject_invalid=True` (default) the ball dribble-ejects low+slow out the turret (rejoins IN_PLAY next to the robot), NO flight, NO foul. |
-| `HELD` | `(reason,)` — invalid + `eject_invalid=False`, or `manual_fire` with no trigger: the ready front ball waits at the path end. |
+| `HELD` | `(reason,)` — invalid + `eject_invalid=False`, or `manual_fire` with no trigger, or the MECHANISM is not ready (`reason` ∈ `spinup`/`aim`, mirroring `ContinuousShooter`'s indexer gate): the ready front ball waits at the path end. |
 | `FOUL_G407` | `(beneficiary_alliance, 15)` — legacy G407 path preserved for `shooting.policy=miss_eject`: an out-of-zone dribble credits a MAJOR foul to the opponent. |
-| `ARRIVAL` | `(ball_id, alliance, scored_bool)` |
+| `ARRIVAL` | `(ball_id, alliance, scored_bool, accurate_bool)` — an inaccurate flight resolves to `scored=False` WITHOUT an FSM assessment, so it emits no `FUEL_SCORED`/`FUEL_MISSED`. |
 | `RECIRC` | `(ball_id, alliance)` |
 
 > **Mechanism rebuild** (`REFUSED` / `MISS_EJECT` retired). The real robot has no shoot
@@ -173,7 +178,7 @@ arrival-scored fuel — this is intentional and mirrors the FSM's assessment sem
 | field | meaning |
 |---|---|
 | `recording_schema` | `"RECORDING_SCHEMA_V1"` — validated on load. |
-| `state_schema` | the `State` schema the rows encode (`"STATE_SCHEMA_V4"` — mechanism rebuild: adds `robot_intake_impacts` + `robot_intake_down`; `robot_hopper` re-interpreted as flow-through-path occupancy). |
+| `state_schema` | the `State` schema the rows encode (`"STATE_SCHEMA_V5"` — shooter: adds the flywheel/turret block. V4 added `robot_intake_impacts` + `robot_intake_down` and re-interpreted `robot_hopper` as flow-through-path occupancy). |
 | `rng_stream_doc_version` | version of the documented RNG spawn/draw order (sim.py). |
 | `seed` | the seed passed to `sim.reset` — re-simulation reseeds from this. |
 | `num_robots`, `pool_size`, `num_alliances` | fixed shapes the reader reshapes to. |

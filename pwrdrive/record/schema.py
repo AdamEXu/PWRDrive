@@ -85,6 +85,11 @@ _ROBOT_FIELDS: tuple[tuple[str, int, str], ...] = (
     ("robot_hopper", 1, "int16"),  # flow-through-path ball count (STATE_SCHEMA_V4: no hopper)
     ("robot_intake_impacts", 1, "int32"),  # cumulative INTAKE_IMPACT count (STATE_SCHEMA_V4)
     ("robot_intake_down", 1, "bool"),  # intake deployed (wrist down) this tick (STATE_SCHEMA_V4)
+    ("robot_flywheel_rpm", 2, "float64"),  # leader, follower wheel speed (STATE_SCHEMA_V5)
+    ("robot_flywheel_sp", 1, "float64"),  # commanded RPM
+    ("robot_spun_up", 1, "bool"),  # both wheels inside the 60 RPM band
+    ("robot_turret", 1, "float64"),  # robot-frame turret azimuth, rad
+    ("robot_turret_err", 1, "float64"),  # signed shortest-path aim error, rad
 )
 
 # Applied-controls block (the re-simulation inputs). Per-robot, fixed_size_list of N*K.
@@ -237,6 +242,11 @@ def state_to_row(state, controls) -> dict[str, np.ndarray]:
         state.robot_intake_impacts, dtype=np.int32
     ).reshape(-1)
     row["robot_intake_down"] = np.asarray(state.robot_intake_down, dtype=np.bool_).reshape(-1)
+    row["robot_flywheel_rpm"] = np.asarray(state.robot_flywheel_rpm, dtype=np.float64).reshape(-1)
+    row["robot_flywheel_sp"] = np.asarray(state.robot_flywheel_sp, dtype=np.float64).reshape(-1)
+    row["robot_spun_up"] = np.asarray(state.robot_spun_up, dtype=np.bool_).reshape(-1)
+    row["robot_turret"] = np.asarray(state.robot_turret, dtype=np.float64).reshape(-1)
+    row["robot_turret_err"] = np.asarray(state.robot_turret_err, dtype=np.float64).reshape(-1)
     # Applied controls (the re-simulation inputs).
     row["ctrl_chassis"] = np.asarray(controls.chassis, dtype=np.float64).reshape(-1)
     row["ctrl_intake_active"] = np.asarray(controls.intake_active, dtype=np.bool_).reshape(-1)

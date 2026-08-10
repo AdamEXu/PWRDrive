@@ -670,13 +670,17 @@ class HudRenderer:
         n = len(state.robot_hopper)
         rows = n
         # Wider panel when source labels are shown (per-robot control source + status).
-        width = 440 if source_labels else 300
+        width = 520 if source_labels else 380
         self._panel(surf, (x, y - 20 - 18 * rows, width, 24 + 18 * rows))
         header = "ROBOTS (path / source)" if source_labels else "PATH"
         self._blit_text(surf, header, self._font_tiny, _DIM, (x + 10, y - 16 - 18 * rows))
         # V4 mechanism state: per-robot intake-deployed flag (wrist down). Defensive getattr
         # so pre-V4 replay states and test fakes without the field still render.
         intake_down = getattr(state, "robot_intake_down", None)
+        # V5 shooter state. Same defensive getattr: pre-V5 replays and test fakes render
+        # without it.
+        rpm = getattr(state, "robot_flywheel_rpm", None)
+        spun_up = getattr(state, "robot_spun_up", None)
         for i in range(n):
             aname = alliance_names[i] if i < len(alliance_names) else "?"
             color = _ALLIANCE_COLOR[0] if aname == "red" else _ALLIANCE_COLOR[1]
@@ -701,6 +705,17 @@ class HudRenderer:
                 tx = dot_x - 16
                 pg.draw.polygon(
                     surf, _ACCENT_GO, [(tx - 5, cy - 4), (tx + 5, cy - 4), (tx, cy + 4)]
+                )
+            # Flywheel readout: mean wheel RPM, green once BOTH wheels are inside the
+            # spun-up band. This is the gate that decides whether the next ball feeds.
+            if rpm is not None and i < len(rpm):
+                ready = spun_up is not None and i < len(spun_up) and bool(spun_up[i])
+                self._blit_text(
+                    surf,
+                    f"{float(np.mean(rpm[i])):.0f} rpm",
+                    self._font_tiny,
+                    _ACCENT_GO if ready else _DIM,
+                    (dot_x + 100, row_y + 2),
                 )
 
     def _toast_panel(self, surf, x, y, toasts):

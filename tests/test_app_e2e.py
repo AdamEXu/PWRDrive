@@ -326,7 +326,9 @@ def test_starting_line_autofire_scores_in_sim_and_pixels(sandbox_session):
     assert probes["path_pre"] > 0  # the flow-through path was preloaded
     fired = d.kinds("FIRED")
     assert len(fired) >= 3, "the preloaded path did not auto-fire from the starting line"
-    assert all(len(e[3]) == 2 for e in fired)  # (ball, arrival_tick) for the HUD tracer
+    # (ball, arrival_tick, accurate): the first two feed the HUD tracer, the third is the
+    # shooter's accuracy verdict at release.
+    assert all(len(e[3]) == 3 for e in fired)
     assert probes["path_post_fire"] < probes["path_pre"]  # path visibly drains as it fires
     arrivals = [e for e in d.kinds("ARRIVAL") if e[3][2]]
     assert arrivals, "no scored arrivals"

@@ -10,7 +10,11 @@ blocks an out-of-zone launch; drivers just keep collecting), or HOLDS at the pat
 ``mechanism.eject_invalid=False``. ``shooting.manual_fire=True`` restores button-gating
 (a ready ball waits for ``Controls.shoot``); the default (``False``) ignores ``shoot``.
 
-Firing is fire-rate limited per robot. Validity has three gates (DESIGN §3.6):
+Firing is fire-rate limited per robot. Validity has three POSITION gates (DESIGN §3.6)
+and, on top of them, the MECHANISM gates and the accuracy model of ``core/shooter.py``:
+the flywheel must be spun up and the turret on target for the indexer to feed at all, and
+a shot that clears both gates still has to survive its residual aim error, residual wheel
+speed and the chassis yaw rate it was released at. The position gates:
 
   (a) **G407** -- the robot's bumper box must be at least partially inside its own
       ALLIANCE ZONE rectangle (from the field TOML zones). Manual p65: a robot may not
@@ -31,10 +35,12 @@ Firing is fire-rate limited per robot. Validity has three gates (DESIGN §3.6):
 
 Valid shot -> ``fuel.begin_flight`` (HOPPERED->IN_FLIGHT); arrival is scheduled at
 ``t_launch + flight_a * d + flight_b`` seconds; at arrival
-``MatchFSM.register_fuel_arrival(alliance, t_arrival)`` decides scoring. Whether it scored
-or missed, the ball recirculates after ``recirculation.processing_delay`` seconds out of a
-seeded-random one of the 4 HUB base exits (IN_FLIGHT->IN_PLAY) -- the ball physically went
-into the hub regardless of the active/inactive scoring outcome.
+``MatchFSM.register_fuel_arrival(alliance, t_arrival)`` decides scoring -- unless the
+accuracy draw at release marked the shot INACCURATE, in which case the ball misses the
+opening and never reaches the FSM. Whether it scored or missed, the ball recirculates after
+``recirculation.processing_delay`` seconds out of a seeded-random one of the 4 HUB base
+exits (IN_FLIGHT->IN_PLAY) -- an errant shot still ends up on the field via the hub
+structure, which is the same bookkeeping.
 
 Invalid auto-fire -> ``mechanism.eject_invalid``: ``True`` (default) DRIBBLE-EJECTS the ball
 low+slow out the turret (rejoins IN_PLAY next to the robot, deterministic pose) with NO foul
@@ -64,6 +70,7 @@ from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
 from pwrdrive.core.scoring import Alliance, FoulLevel
+from pwrdrive.core.shooter import ShooterSystem, wrap_pi
 
 # Config-alliance ("blue"/"red") -> scoring Alliance enum ("B"/"R").
 _ALLIANCE_MAP = {ConfigAlliance.BLUE: Alliance.BLUE, ConfigAlliance.RED: Alliance.RED}
@@ -84,7 +91,9 @@ class ShotEvent:
 
     ``kind`` is a ShotResult for shoot attempts, or the strings ``"ARRIVAL"`` /
     ``"RECIRC"`` / ``"FOUL_G407"`` for scheduled/side events. ``data`` carries a small
-    immutable tuple for the recording stream."""
+    immutable tuple for the recording stream: ``FIRED`` -> ``(ball, arrival_tick,
+    accurate)``, ``ARRIVAL`` -> ``(ball, alliance, scored, accurate)``, ``DRIBBLE`` ->
+    ``(ball, reason)``, ``HELD`` -> ``(reason,)``."""
 
     tick: int
     robot: int
@@ -111,6 +120,7 @@ class _Flight:
     arrival_tick: int  # SIM tick the ball reaches the hub.
     score: bool  # False for a pre/post-match shot: flies + recirculates but scores nothing.
     match_start_tick: int  # sim tick AUTO began (for enabled-time arrival); -1 if not running.
+    accurate: bool = True  # False: the shot physically missed the opening (shooter.py).
     scored: bool | None = None  # set at arrival (always False for a non-scoring flight).
     recirc_tick: int | None = None  # set at arrival.
 
@@ -131,6 +141,7 @@ class ShootingSystem:
         self._field = field
         self._n = config.num_robots
         self._radius = config.fuel.diameter / 2.0
+        self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT)
 
         # Per-robot alliance (scoring enum) + name string, resolved once.
         self._alliance: list[Alliance] = []
@@ -172,6 +183,24 @@ class ShootingSystem:
         self._cooldown = np.zeros(self._n, dtype=np.int32)
         self._flights: list[_Flight] = []
         self._pending_foul: tuple[int, str] | None = None
+        self._yaw_rate = np.zeros(self._n)
+        self.shooter.reset()
+
+    def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
+        """Bring the shooter to its steady state for the settled reset pose (see
+        ``ShooterSystem.snap_to``). Called at the END of ``Sim.reset``, after the settle,
+        so the wheels and the turret start from the pose the episode actually begins at."""
+        if not self._config.shooter.start_ready:
+            self.shooter.spin_down()
+            return
+        self.shooter.snap_to(*self._aim_inputs(pose4, path_counts))
+
+    def _aim_inputs(self, pose4: np.ndarray, path_counts) -> tuple[np.ndarray, ...]:
+        """(distance, robot-frame hub bearing, armed) for every robot."""
+        dist = np.array([self._turret_distance_to_hub(pose4, i) for i in range(self._n)])
+        bearing = np.array([self._hub_bearing(pose4, i) for i in range(self._n)])
+        armed = np.asarray(path_counts, dtype=np.int64) > 0
+        return dist, bearing, armed
 
     # -- geometry helpers --------------------------------------------------------------
 
@@ -283,6 +312,17 @@ class ShootingSystem:
         )
         return float(np.linalg.norm(target - pnt))
 
+    def _hub_bearing(self, pose4: np.ndarray, robot: int) -> float:
+        """Robot-frame azimuth of the own hub opening — the turret's commanded angle.
+
+        This is where the chassis enters the turret problem: the bearing is recomputed from
+        the just-rotated pose every tick, so a yawing chassis presents the turret with a
+        moving target it has to chase at ``-yaw_rate``."""
+        pnt = self._turret_point(pose4, robot)
+        opening = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
+        world = np.arctan2(opening[1] - pnt[1], opening[0] - pnt[0])
+        return float(wrap_pi(world - pose4[robot, 3]))
+
     # -- the tick driver ---------------------------------------------------------------
 
     def tick(
@@ -297,6 +337,7 @@ class ShootingSystem:
         *,
         match_running: bool = True,
         match_start_tick: int = 0,
+        yaw_rate: np.ndarray | None = None,
     ) -> list[ShotEvent]:
         """Advance shooting by one control tick. Returns the events emitted this tick.
 
@@ -319,21 +360,38 @@ class ShootingSystem:
         end) still flies + recirculates for the visuals, but never touches ScoreState or the
         game-data latch.
 
+        ``yaw_rate`` (N,) is the chassis yaw rate this tick, the third input to the shot
+        outcome (defaults to zeros so a direct-call test can exercise validity alone).
+
         RNG call order (deterministic, DESIGN §3.1): arrivals due this tick resolve first
         (no draws); then fire requests are processed in the order the intake produced them
-        (robot index order) — a valid flight and an invalid dribble both draw nothing
-        (the dribble is deterministic); then recirculations due this tick each draw, in
-        flight-order: 1 integer (exit pick) + 2 uniforms (speed jitter, lateral jitter).
+        (robot index order) — each LAUNCHED shot draws exactly 1 uniform for its accuracy
+        roll, a refused or dribbled one draws nothing (both are deterministic); then
+        recirculations due this tick each draw, in flight-order: 1 integer (exit pick) +
+        2 uniforms (speed jitter, lateral jitter).
         """
         events: list[ShotEvent] = []
 
         # Cooldowns tick down.
         np.maximum(self._cooldown - 1, 0, out=self._cooldown)
 
+        # 0) Flywheel + turret advance one control tick, BEFORE any fire request is judged:
+        # a shot is released from the mechanism state the tick it leaves, not the previous.
+        omega = np.zeros(self._n) if yaw_rate is None else np.asarray(yaw_rate, dtype=float)
+        self._yaw_rate = omega
+        dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts())
+        self.shooter.update(dist, bearing, armed)
+
         # 1) Resolve arrivals due at this tick (scoring assessment via the FSM).
         for fl in self._flights:
             if fl.scored is None and tick >= fl.arrival_tick:
-                if fl.score:
+                if not fl.accurate:
+                    # Physically errant: the ball reached the hub structure but not the
+                    # opening, so the FSM never assesses it (no FUEL_SCORED/FUEL_MISSED —
+                    # those mean "arrived at a hub that wasn't active", a different story
+                    # the driver is told differently). It still recirculates.
+                    fl.scored = False
+                elif fl.score:
                     # Enabled (match-relative) arrival time — the FSM assesses on this,
                     # NOT the free-running sim time (B2). A pre-match free-drive of any
                     # length does not shift the assessment window.
@@ -351,7 +409,7 @@ class ShootingSystem:
                         tick,
                         fl.robot,
                         "ARRIVAL",
-                        data=(fl.ball, fl.alliance.value, bool(fl.scored)),
+                        data=(fl.ball, fl.alliance.value, bool(fl.scored), bool(fl.accurate)),
                     )
                 )
 
@@ -364,7 +422,7 @@ class ShootingSystem:
                 continue
             self._pending_foul = None
             result, result_data = self._fire_request(
-                data, tick, pose4, i, int(req.ball), fsm, match_running, match_start_tick
+                data, tick, pose4, i, int(req.ball), fsm, rng, match_running, match_start_tick
             )
             if result is not ShotResult.NONE:
                 events.append(ShotEvent(tick, i, result.value, data=result_data))
@@ -413,6 +471,7 @@ class ShootingSystem:
         robot: int,
         ball: int,
         fsm: MatchFSM,
+        rng: np.random.Generator,
         match_running: bool,
         match_start_tick: int,
     ) -> tuple[ShotResult, tuple]:
@@ -421,7 +480,8 @@ class ShootingSystem:
           * DRIBBLE  -> ``(reason,)`` invalid auto-fire, ball dribbled out low+slow;
           * HELD     -> ``(reason,)`` invalid + eject_invalid=False, ball waits at path end;
           * NONE     -> fire-rate cooldown or shooting disabled (ball stays ready).
-        ``reason`` in ``("zone", "range", "los")`` so the app can tell the driver WHY."""
+        ``reason`` in ``("zone", "range", "los", "spinup", "aim")`` so the app can tell the
+        driver WHY."""
         if not self._sc.enabled:
             return ShotResult.NONE, ()
         if self._cooldown[robot] > 0:
@@ -438,8 +498,26 @@ class ShootingSystem:
         valid = in_zone and in_range and los_ok
 
         if valid:
+            # Mechanism gates, evaluated only once the POSITION is legal (an out-of-position
+            # ball leaves the robot either way — the mechanism state is not what stopped it).
+            # These mirror ContinuousShooter.java:115-123: the indexer feeds only when the
+            # turret's aim time left is <= 20 ms AND both wheels are inside the spun-up band.
+            # A ball blocked here HOLDS at the path end and retries next tick, exactly as the
+            # real indexer stalls, regardless of eject_invalid.
+            sc = self._config.shooter
+            if sc.enabled:
+                if not bool(self.shooter.spun_up()[robot]):
+                    return ShotResult.HELD, ("spinup",)
+                if not bool(self.shooter.aim_ready()[robot]):
+                    return ShotResult.HELD, ("aim",)
             # Fire-rate cooldown applies to actual launches (auto-fire cadence).
             self._cooldown[robot] = self._cooldown_ticks
+            omega = float(self._yaw_rate[robot]) if robot < len(self._yaw_rate) else 0.0
+            accurate = True
+            if sc.enabled:
+                p_hit = self.shooter.hit_probability(robot, dist, omega)
+                accurate = bool(rng.uniform() < p_hit)
+                self.shooter.on_shot(robot)
             fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
             flight_time = self._sc.flight_a * dist + self._sc.flight_b
             arrival_tick = tick + max(1, int(round(flight_time / TICK_DT)))
@@ -452,10 +530,11 @@ class ShootingSystem:
                     arrival_tick=arrival_tick,
                     score=match_running,
                     match_start_tick=match_start_tick if match_running else -1,
+                    accurate=accurate,
                 )
             )
             self._notify_fired(robot, fired)
-            return ShotResult.FIRED, (fired, arrival_tick)
+            return ShotResult.FIRED, (fired, arrival_tick, accurate)
 
         # Invalid auto-fire. Reason, most-actionable first.
         reason = "zone" if not in_zone else ("range" if not in_range else "los")

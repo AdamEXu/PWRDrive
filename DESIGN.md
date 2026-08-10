@@ -61,6 +61,7 @@ pwrdrive/
     drivetrain.py # swerve motion model: chassis-speed cmd → traction-capped forces
     intake.py   #   physical capture region + tunable capture model
     shooting.py #   abstracted shot validity + flight scheduling
+    shooter.py  #   flywheel + turret dynamics and the shot-accuracy terms (§3.6)
     match.py    #   match FSM, hub schedule, assessment windows, game-data synthesis
     scoring.py  #   two-part scoring (§3.7): phase/hub parity port + sim-native points
     fuel.py     #   fixed fuel pool state machine (§3.6)
@@ -184,7 +185,8 @@ robot fits under the trench** (GLB frame measures 0.568 m vs 0.565 m clearance �
 within build tolerance), so the robot's collision height is capped at 0.56 m
 (`robot.collision_height` in config) to guarantee passage under the exact-height
 ceiling collider; visual mesh unaffected. Visual: converted robot GLB, joints
-(turret, intake wrist) driven kinematically for cameras/replay. Alliance bumper color
+(turret, intake wrist) driven kinematically for cameras/replay — the turret joint takes
+the simulated slew angle (§3.6), so the rig shows the real tracking lag. Alliance bumper color
 material per robot (red 0xdd1111 / blue 0x1111dd).
 
 **Mass: 57 kg default** (competition robot + battery + bumpers class). PathPlanner's
@@ -256,6 +258,16 @@ Every ball has a stable id for the whole session → fixed-width recording (§6)
   real robot code has no LOS check — `robot_code.md` §9), so it's tunable/disableable.
   Valid → ball `HOPPERED→IN_FLIGHT`, arrival after `t = 0.295·d + 0.433 s` (our
   shooter's empirical model). Invalid → configurable (refuse | miss-and-eject).
+- **Shooter mechanism** (`core/shooter.py`, seeded from `mechanism_parameters.md` §3-§4):
+  position validity is necessary, not sufficient. Two flywheels track
+  `rpm = 135·d + 1928` through a 5 813 RPM/s current-limited ramp into a `τ = 0.099 s`
+  tail, lose 12.7% per ball (follower 18% deeper) and coast down at 0.197/s; the turret
+  slews at ≤ 4.0 rad/s with the measured 1.66 deg-per-rad/s tracking lag, so a yawing
+  chassis presents it with a target it can fall behind or lose entirely. The indexer feeds
+  only when BOTH wheels are inside the 60 RPM band and the aim error is inside 4.584 deg
+  (`ContinuousShooter.java:115-123`); a shot that clears both gates still resolves its
+  outcome against residual aim error, residual wheel speed, chassis yaw at release, and
+  range beyond the 4.436 m the shot model was regressed over.
 - **Recirculation**: on scoring assessment, ball waits a tunable processing delay,
   then re-enters `IN_PLAY` ejected from one of the 4 HUB base exits (seeded uniform
   pick) with a small seeded exit velocity into the NEUTRAL ZONE.

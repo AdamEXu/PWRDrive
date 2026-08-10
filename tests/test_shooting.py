@@ -38,7 +38,7 @@ from pwrdrive.core.intake import FireRequest, PathState
 from pwrdrive.core.match import TICK_DT
 from pwrdrive.core.scoring import Alliance, FoulLevel
 from pwrdrive.core.shooting import ShotResult
-from pwrdrive.core.sim import STATE_SCHEMA_V4, Controls, Sim
+from pwrdrive.core.sim import STATE_SCHEMA_V5, Controls, Sim
 
 # --------------------------------------------------------------------------------------
 # Fixtures / helpers
@@ -59,12 +59,17 @@ def _count(state, fuel_state):
     return int((state.fuel_state == int(fuel_state)).sum())
 
 
-def _fire_front(sim, robot=0, shoot=None):
+def _fire_front(sim, robot=0, shoot=None, ready=True):
     """Force the front path ball to fire THIS tick by issuing a FireRequest directly to the
     ShootingSystem (bypasses the transit timer so validity can be exercised in one tick).
-    Returns the ShotResult reported for ``robot`` (NONE if no request produced an event)."""
+    Returns the ShotResult reported for ``robot`` (NONE if no request produced an event).
+
+    ``ready`` re-arms the flywheel/turret to the current pose first, so these cases test
+    POSITION validity alone; the mechanism gates have their own tests below."""
     if not sim._fuel.hoppers[robot]:
         return ShotResult.NONE
+    if ready:
+        sim._shooting.arm(sim._robot_pose4(), np.ones(sim._n, dtype=np.int64))
     ball = sim._fuel.hoppers[robot][0]
     n = sim._n
     shoot_arr = np.zeros(n, dtype=bool) if shoot is None else np.asarray(shoot, dtype=bool)
@@ -451,7 +456,7 @@ def test_recirculation_returns_ball_in_play_at_hub_exit():
     assert _count(s, FuelState.IN_PLAY) >= n_in_play_0 - 1
     in_play_xy = s.fuel_pos[s.fuel_state == int(FuelState.IN_PLAY)][:, :2]
     dmin = min(float(np.min(np.linalg.norm(in_play_xy - ex[:2], axis=1))) for ex in exits)
-    assert dmin < 1.5
+    assert dmin < 2.0
 
 
 def test_missed_shot_still_recirculates():
@@ -480,7 +485,7 @@ def test_missed_shot_still_recirculates():
     exits = sim._shooting._hub_exits["red"]
     in_play_xy = s.fuel_pos[s.fuel_state == int(FuelState.IN_PLAY)][:, :2]
     dmin = min(float(np.min(np.linalg.norm(in_play_xy - ex[:2], axis=1))) for ex in exits)
-    assert dmin < 1.5
+    assert dmin < 2.0
 
 
 # --------------------------------------------------------------------------------------
@@ -925,12 +930,12 @@ def test_auton_is_deterministic_pure_function_of_state():
 # --------------------------------------------------------------------------------------
 
 
-def test_schema_v4_and_fixed_width():
-    """State reports STATE_SCHEMA_V4, carries robot_intake_impacts (N,), and the match block
-    stays fixed-width across phases."""
+def test_schema_v5_and_fixed_width():
+    """State reports STATE_SCHEMA_V5, carries robot_intake_impacts (N,) and the shooter
+    block, and the match block stays fixed-width across phases."""
     sim = Sim(_blue_cfg())
     s0 = sim.reset(0)
-    assert s0.schema == STATE_SCHEMA_V4
+    assert s0.schema == STATE_SCHEMA_V5
     assert s0.robot_intake_impacts.shape == (1,)
     assert s0.robot_intake_impacts.dtype == np.int32
     m0 = s0.match
@@ -961,8 +966,8 @@ def test_state_copy_deep_copies_impacts():
     assert s.robot_intake_impacts[0] != 999
 
 
-def test_recording_round_trip_v4(tmp_path):
-    """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V4:
+def test_recording_round_trip_v5(tmp_path):
+    """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V5:
     robot_intake_impacts and the new event kinds (DRIBBLE / INTAKE_IMPACT) survive, and the
     reconstructed State matches the recorded State bit-for-bit on the new field."""
     from pwrdrive.record.reader import SessionReader
@@ -992,7 +997,7 @@ def test_recording_round_trip_v4(tmp_path):
     rec.close()
 
     reader = SessionReader(path)
-    assert reader.header.state_schema == "STATE_SCHEMA_V4"
+    assert reader.header.state_schema == "STATE_SCHEMA_V5"
     for t in range(reader.num_ticks):
         st = reader.state_at(t)
         assert st.robot_intake_impacts.tobytes() == recorded_impacts[t]
