@@ -4,11 +4,17 @@ Field-relative chassis command (vx, vy, omega) -> command envelope (per-axis vel
 limit -- a field-aligned SQUARE with a max_vel*sqrt(2) diagonal, not a disc -- plus a
 yaw-RATE limit; see RobotParams.max_vel/max_omega + anti-windup clamp of the slew TARGET's
 lead over the measured velocity + asymmetric accel/decel slew + latency queue) ->
-per-module forces applied via xfrc_applied -> traction cap: force magnitude clamped to
-mu*N (N from current NON-fuel contact normal forces, floored at m*g only while near-level,
-ceilinged at traction_normal_ceiling*m*g). Command execution and wheel authority taper
-with uprightness — a tipping robot stops driving and a tipped one brakes on a frame-drag
-surrogate (see _normal_force/_apply_module).
+per-module forces applied via xfrc_applied AT EACH MODULE'S CONTACT PATCH -> traction cap:
+force magnitude clamped to mu*N (N from current NON-fuel contact normal forces, floored at
+m*g only while near-level, ceilinged at traction_normal_ceiling*m*g). Command execution and
+wheel authority taper with uprightness — a tipping robot stops driving and a tipped one
+brakes on a frame-drag surrogate (see _normal_force/_apply_module).
+
+Applying at the patch rather than at the CoM is what gives the robot rotational dynamics at
+all: braking pitches, cornering rolls, and the moment is resisted by four wheel colliders at
+the module track (model.BUMPER_CLEARANCE), whose measured normals ARE the load transfer.
+The holonomic "chassis" path below keeps the old CoM application — it is an A/B reference
+for the force law, not a physics model.
 
 Two motion models (RobotParams.drive_model):
 
@@ -44,7 +50,6 @@ from pwrdrive.core.randomize import DomainSample, nominal
 from pwrdrive.dynamics import (
     ModuleBankOutput,
     ModuleBankState,
-    body_wrench,
     from_robot_params,
     held_setpoint,
     step_modules,
@@ -127,6 +132,17 @@ class SwerveDrivetrain:
             self._body_ids.append(bid)
             self._dof_adr.append(int(model.jnt_dofadr[jid]))
 
+        # geom id -> flat module index (robot*4 + module), -1 for everything else. The
+        # wheel colliders are the robot's support polygon (model.BUMPER_CLEARANCE), so
+        # their measured contact normals ARE the per-module load. Indexing a whole-model
+        # array is what keeps the per-substep scan vectorized.
+        self._geom_module = np.full(model.ngeom, -1, dtype=np.int64)
+        for i in range(num_robots):
+            for k in range(4):
+                gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_wheel{k}")
+                if gid >= 0:
+                    self._geom_module[gid] = i * 4 + k
+
         # Command-latency queue (DESIGN §3.5, default 1 tick). One queue per robot; each
         # entry is the field-relative (vx, vy, omega) command for a control tick. The depth
         # is per robot because domain randomization draws it per robot.
@@ -155,7 +171,14 @@ class SwerveDrivetrain:
         # signs are not: they set each module's lever arm. Must equal the core's own
         # `module_positions`, which `test_shared_dynamics.py` asserts.
         self._r_m = np.array([[off, off], [off, -off], [-off, off], [-off, -off]])
+        # Each module's contact patch, as an offset from the body's CENTRE OF MASS. This is
+        # where the tractive force is applied, so cg_height below the CoM is exactly the
+        # lever arm that turns braking into pitch and cornering into roll.
+        self._patch_m = np.concatenate(
+            [self._r_m, np.full((4, 1), -self._rp.cg_height)], axis=1
+        )
         self._f_cap_m = np.zeros((num_robots, 4))  # this substep's per-module friction cap
+        self._wheel_nz = np.zeros((num_robots, 4))  # measured per-wheel normal, world z
         self._substep_i = 0
         # Loop-overrun state (domain randomization): ticks left to hold, and the command
         # that is being held. See begin_tick.
@@ -197,6 +220,7 @@ class SwerveDrivetrain:
         self._con_body1: np.ndarray | None = None
         self._con_body2: np.ndarray | None = None
         self._con_nz: np.ndarray | None = None
+        self._con_module: np.ndarray | None = None
         # Resting body-center height (box half-height); used for a robust grounded check
         # so a robot sitting flat on carpet always has traction even before the contact
         # solver reports a measurable normal force.
@@ -479,8 +503,11 @@ class SwerveDrivetrain:
             self._con_body1 = self._model.geom_bodyid[geom1]
             self._con_body2 = self._model.geom_bodyid[geom2]
             self._con_nz = data.contact.frame[:ncon, 2]
+            m1, m2 = self._geom_module[geom1], self._geom_module[geom2]
+            self._con_module = np.where(m1 >= 0, m1, m2)
         else:
             self._con_body1 = self._con_body2 = self._con_nz = None
+            self._con_module = None
 
         if self._module:
             self._apply_module(data, effective_cmd, dt)
@@ -569,11 +596,22 @@ class SwerveDrivetrain:
 
         THE SEAM. ``normal_force`` is the only thing this host tells the core about the
         world, and the core's per-module cap is ``wheel_cof * normal_force``. Passing
-        ``cap / (4 * wheel_cof)`` therefore hands each module a quarter of the CHASSIS
-        budget rather than mu*N/4, which is what keeps the tipped frame-drag surrogate
-        reachable: the drag rides inside that budget, so the four quarter-caps sum to
-        exactly it instead of bounding the sum below it. Weight transfer, the airborne case
-        and the taper all arrive through this one number.
+        ``cap * share / wheel_cof`` hands each module a share of the CHASSIS budget rather
+        than mu*N_i. Two things ride on it being a share of the chassis budget: the tipped
+        frame-drag surrogate stays reachable (the drag rides inside the budget, so the four
+        caps sum to exactly it), and the airborne case and the uprightness taper keep
+        arriving through one number. The share is the four wheel colliders' MEASURED
+        contact normals under ``RobotParams.load_transfer_grip``, and an even quarter
+        without it -- see that field for why an unidentified cg_height does not belong in
+        the force path.
+
+        Force is applied at each module's CONTACT PATCH, cg_height below the CoM, so a
+        tractive force generates its real overturning moment (168 N.m at full traction)
+        and MuJoCo resolves it against the wheel contacts at the module track (163 N.m of
+        restoring moment at the static load). Pitch, roll and load transfer are then one
+        mechanism rather than three models: the moment tilts the robot, the tilt shifts the
+        measured normals, and the shifted normals are what this method reads back next
+        substep for the friction circle.
 
         cos(azimuth error) force scaling and the sin(error) side force are emergent, which
         is the whole point: the identified law is not a fudge factor but simply "the module
@@ -621,7 +659,8 @@ class SwerveDrivetrain:
             cap + (1.0 - authority) * self._tipped_drag,
             cap,
         )
-        self._f_cap_m[:] = 0.25 * cap[:, None]
+        share = self._load_share(data)
+        self._f_cap_m[:] = (share if rp.load_transfer_grip else 0.25) * cap[:, None]
 
         self._m_yaw_cs[:, 0] = cy
         self._m_yaw_cs[:, 1] = sy
@@ -639,25 +678,72 @@ class SwerveDrivetrain:
         )
         self._substep_i += 1
 
-        f_body, torque_z = body_wrench(out)
-        fx = cy * f_body[:, 0] - sy * f_body[:, 1]
-        fy = sy * f_body[:, 0] + cy * f_body[:, 1]
+        # Ground reaction, world frame: horizontal (it is a carpet reaction, so it is the
+        # YAW projection of the body frame that rotates it, not the full attitude) but
+        # applied at a patch whose offset from the CoM does carry the full attitude.
+        fb = out.force_body
+        fwx = cy[:, None] * fb[..., 0] - sy[:, None] * fb[..., 1]
+        fwy = sy[:, None] * fb[..., 0] + cy[:, None] * fb[..., 1]
+        rot = data.xmat[self._body_ids].reshape(n, 3, 3)
+        arm = np.einsum("nij,mj->nmi", rot, self._patch_m)
+        fx, fy = fwx.sum(-1), fwy.sum(-1)
+        # (arm x f) with f_z = 0.
+        tau_x = -(arm[..., 2] * fwy).sum(-1)
+        tau_y = (arm[..., 2] * fwx).sum(-1)
+        tau_z = (arm[..., 0] * fwy - arm[..., 1] * fwx).sum(-1)
 
+        # The chassis force and yaw-torque caps are applied as ONE scale on the four module
+        # forces rather than as two independent clips, because the pitch and roll moments
+        # are now derived from those same forces: clipping the resultant alone would leave
+        # a robot whose overturning moment no longer matches the traction that produced it.
+        # Both caps are redundant with the per-module friction circle on the carpet and are
+        # kept because they, not the circle, define the airborne and tipped cases.
         fmag = np.hypot(fx, fy)
-        scale = np.where(fmag > cap, cap / np.maximum(fmag, 1e-12), 1.0)
-        fx *= scale
-        fy *= scale
+        tmag = np.abs(tau_z)
         torque_cap = cap * rp.module_lever_arm
-        np.clip(torque_z, -torque_cap, torque_cap, out=torque_z)
+        scale = np.minimum(
+            np.where(fmag > cap, cap / np.maximum(fmag, 1e-12), 1.0),
+            np.where(tmag > torque_cap, torque_cap / np.maximum(tmag, 1e-12), 1.0),
+        )
 
         for i in range(n):
             bid = self._body_ids[i]
-            data.xfrc_applied[bid, 0] = fx[i]
-            data.xfrc_applied[bid, 1] = fy[i]
+            s = scale[i]
+            data.xfrc_applied[bid, 0] = s * fx[i]
+            data.xfrc_applied[bid, 1] = s * fy[i]
             data.xfrc_applied[bid, 2] = 0.0
-            data.xfrc_applied[bid, 3] = 0.0
-            data.xfrc_applied[bid, 4] = 0.0
-            data.xfrc_applied[bid, 5] = torque_z[i]
+            data.xfrc_applied[bid, 3] = s * tau_x[i]
+            data.xfrc_applied[bid, 4] = s * tau_y[i]
+            data.xfrc_applied[bid, 5] = s * tau_z[i]
+
+    def _load_share(self, data: mujoco.MjData) -> np.ndarray:
+        """(N, 4) each module's share of the chassis traction budget, from the measured
+        normal force on its wheel collider.
+
+        Falls back to an even quarter for any robot whose wheels report nothing this
+        substep — airborne, or resting so lightly the solver has not built an impulse yet.
+        The chassis-level total (``_normal_force``) keeps its own floor/ceiling/level
+        gating; this only redistributes it, so every invariant that total carries survives.
+        """
+        share = self._wheel_nz
+        share[:] = 0.0
+        cm = self._con_module
+        if cm is not None:
+            sel = np.flatnonzero(cm >= 0)
+            if sel.size:
+                # Fuel is excluded here for the same reason it is in `_normal_force`: a
+                # robot with a ball under a wheel is not carrying its weight on that wheel.
+                mine = np.asarray(self._body_ids)[cm[sel] // 4]
+                b1, b2 = self._con_body1[sel], self._con_body2[sel]
+                sel = sel[np.where(b1 == mine, b2, b1) < self._first_fuel_body]
+            if sel.size:
+                force6 = np.zeros(6, dtype=np.float64)
+                flat = share.reshape(-1)
+                for c in sel:
+                    mujoco.mj_contactForce(self._model, data, int(c), force6)
+                    flat[cm[c]] += abs(force6[0] * self._con_nz[c])
+        total = share.sum(-1, keepdims=True)
+        return np.where(total > 1e-9, share / np.maximum(total, 1e-12), 0.25)
 
     @property
     def domain(self) -> DomainSample:
@@ -685,6 +771,14 @@ class SwerveDrivetrain:
             self._out.stator_current.copy(),
             self._out.bus_voltage.copy(),
         )
+
+    def wheel_normals(self) -> np.ndarray:
+        """(N, 4) measured normal force on each wheel collider, world-z, from the last
+        substep. This is the load transfer: it is what makes pitch, roll and the tip margin
+        one mechanism rather than three models. Whether the friction circle READS it is
+        ``RobotParams.load_transfer_grip``. Debug + validation accessor; not part of
+        ``State``."""
+        return self._wheel_nz.copy()
 
     def module_ground_force(self) -> tuple[np.ndarray, np.ndarray]:
         """((N, 4, 2) module ground force as (longitudinal, lateral) newtons, (N, 4) the

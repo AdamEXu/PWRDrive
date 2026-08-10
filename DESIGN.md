@@ -215,6 +215,32 @@ floating base, with two hard physical caps:
    and caused non-converged multi-kN solver impulses in grinds), and robot-ball
    contacts are softened via explicit MJCF pairs so a trapped foam ball compresses
    and squirts instead of rigidly coupling two 57 kg boxes (`fuel.robot_ball_*`).
+   The condim=1 shell costs nothing in tangential fidelity *because* the drivetrain
+   applies the tractive force itself — including on the four wheel colliders below.
+
+1a. **The robot stands on its module track, and the tractive force acts at the
+   contact patch.** Four massless wheel colliders sit at ±`module_offset` (0.2921 m)
+   with their bottoms on the carpet datum; the bumper box is lifted
+   `model.BUMPER_CLEARANCE` = 20 mm (below the 63.5 mm BUMPER ZONE floor, so nothing
+   a real bumper strikes stops being struck). Each module's ground force is written
+   into `xfrc_applied` at its own patch — `cg_height` below the CoM — instead of at
+   the CoM with the pitch and roll channels zeroed, so a manoeuvre generates its real
+   overturning moment (168 N·m at full traction, against 163 N·m of restoring moment
+   at the static load) and MuJoCo resolves it against the wheel contacts. Pitch, roll,
+   load transfer and tip-over are then **one** mechanism: the moment tilts the robot,
+   the tilt shifts the measured per-wheel normals (front/rear 197/82 N about a 140 N
+   static share under a 9.5 m/s² stop), and `drivetrain.wheel_normals()` reads them
+   back. `cg_height` is read by the 3D sim for the first time here — as the `<inertial>`
+   offset and as that lever arm — so the tip threshold `g·module_offset/cg_height`
+   = 11.46 m/s² is a property of the model rather than a number in a docstring.
+   Attitude stays small and should: a suspension-free robot on solid tread pitches
+   0.22° under maximum braking, and the wheel contact carries the only compliance
+   there is (`model.WHEEL_SOLREF`, 1.77 mm of static sag ≈ an 11.9 Hz bounce).
+   **Whether the friction circle reads the transfer is `RobotParams.load_transfer_grip`,
+   and it is OFF** for docs/sim2d.md §2.3's reason: `cg_height` is an estimate and the
+   identified torque law was already fitted through the real robot's load transfer, so
+   applying it twice cost pooled vx RMSE 0.173 → 0.230 m/s on `2026-08-08_16-55-54`.
+   Turn it on once `cg_height` is measured. `tests/test_load_transfer.py`.
 2. **Command envelope** from robot code, applied to the commanded velocity profile.
    Neither velocity term is the `SwerveConstants` number read literally:
    * **Translation is a per-axis square**, 3.5 m/s on each of vx and vy independently

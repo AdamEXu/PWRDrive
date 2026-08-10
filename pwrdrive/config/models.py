@@ -294,6 +294,18 @@ class RobotParams(BaseModel):
     #    would otherwise glide forever. tipped_drag_mu is the Coulomb-style surrogate
     #    for chassis/bumper dragging on carpet, applied as pure braking (zero-velocity
     #    tracking) blended in as (1 - authority).
+    # Feed the MEASURED per-wheel load transfer into the per-module friction circle.
+    # OFF, and for the same reason `Sim2DParams.load_transfer_grip` is off (docs/sim2d.md
+    # §2.3): the transfer is m*cg_height*a/(4*module_offset^2) and cg_height is an
+    # unidentified estimate, so switching it on re-applies a plant effect the torque law
+    # was already fitted through. Measured on scripts/sim/replay.py, 2026-08-08_16-55-54:
+    # the unloaded axle's grip clips below what its own stator limit would deliver and
+    # braking authority falls from 9.52 to 7.17 m/s^2 p95 against a real 9.45, taking
+    # pooled vx RMSE 0.173 -> 0.230 m/s. Turn it on once cg_height is measured.
+    # Load transfer itself is NOT gated by this: the wheel colliders carry it whatever this
+    # says, so pitch, roll, tip-over and `module_ground_force`'s reported caps are real
+    # either way. This flag is only whether the friction circle reads it.
+    load_transfer_grip: bool = False
     traction_level_floor: float = 0.95  # up_z above which the m*g floor applies
     traction_upright_full: float = 0.95  # up_z at/above which authority is full
     traction_upright_zero: float = 0.85  # up_z at/below which authority is zero
@@ -552,10 +564,13 @@ class RobotParams(BaseModel):
     drive_gain: float = 1.034  # identified steady-state velocity gain K
     accel_a0: float = 7.34  # m/s^2, zero-speed acceleration ceiling
     accel_droop: float = 1.36  # 1/s, its droop with speed; terminal velocity is a0/droop
-    # Centre-of-gravity height. An ESTIMATE, never measured. It drives the quasi-static
-    # load-transfer normal estimate and therefore the tip margin, and nothing else: the 3D
-    # sim reads its normal force from MuJoCo contacts and the 2D host keeps load-transfer
-    # grip OFF by default for exactly this reason.
+    # Centre-of-gravity height above the wheel contact patches. An ESTIMATE, never
+    # measured, and it sets the tip margin in both simulators: the 2D host's quasi-static
+    # load-transfer estimate, and in 3D the <inertial> offset plus the lever arm the
+    # drivetrain applies each module's ground force through, so the overturning moment is
+    # cg_height * F against a restoring m*g*module_offset. At the shipped numbers those
+    # balance at 11.46 m/s^2, just under mu*g = 11.77 -- the tip margin is thin, which is
+    # why this estimate is worth replacing with a measurement.
     cg_height: float = 0.25  # m
     # Azimuth encoder LSB, 1/4096 rotation. Measured exactly on both logs. OBSERVATION
     # only -- never fed back into the physics.
