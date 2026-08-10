@@ -200,49 +200,61 @@ def test_turret_slews_instead_of_teleporting():
 # --------------------------------------------------------------------------------------
 
 
-def test_hit_probability_degrades_with_yaw_speed_error_and_range():
-    """A perfectly-conditioned shot is certain; each named term strictly degrades it."""
+def test_exit_speed_tracks_the_wheels_and_lands_the_ball_where_it_was_aimed():
+    """The exit speed is the ball's, not a probability. At setpoint it drops the ball
+    through the opening at the range the wheels were spun for; below setpoint it falls
+    short, in proportion."""
+    from pwrdrive.core import ballistics
+
     c = ShooterConfig()
     sh = ShooterSystem(c, 1, TICK_DT)
-    sh.snap_to(np.array([3.0]), np.zeros(1), np.array([True]))
-    nominal = sh.hit_probability(0, 3.0, 0.0)
-    assert nominal == 1.0
-    assert sh.hit_probability(0, 3.0, 2.0) < 0.75
-    assert sh.hit_probability(0, 3.0, 7.6) < 0.01
-    assert sh.hit_probability(0, 7.5, 0.0) < 0.2, "range beyond the regressed band"
-    sh.rpm[0] -= 50.0
-    assert sh.hit_probability(0, 3.0, 0.0) < nominal
+    rise = 1.8288 - 0.395
+    for d in (2.0, 3.0, 4.4, 6.0, 7.9):
+        sh.snap_to(np.array([d]), np.zeros(1), np.array([True]))
+        v = sh.exit_speed(0, rise)
+        t = ballistics.descent_time(0.395, v * np.sin(ballistics.LAUNCH_ELEVATION), 1.8288)
+        reach = t * v * np.cos(ballistics.LAUNCH_ELEVATION)
+        want = max(d, ballistics.min_descending_range(rise))
+        assert abs(reach - want) < 0.02, f"at {d} m the ball lands at {reach:.2f} m"
+    sh.snap_to(np.array([4.0]), np.zeros(1), np.array([True]))
+    full = sh.exit_speed(0, rise)
+    sh.on_shot(0)  # the 12.7% velocity dip the last ball cost
+    assert sh.exit_speed(0, rise) < full * 0.9
 
 
-def test_shot_released_while_yawing_misses():
-    """End-to-end through ShootingSystem: the same position-legal fire request that always
-    scores from a still chassis produces ERRANT flights when released at 4 rad/s of yaw.
-    The modelled P(hit) there is 0.28, so this asserts the rate over seeds, not a coin flip;
-    an errant ball reaches the hub structure and recirculates but never reaches the FSM."""
-    def released(seed: int, omega: float) -> bool:
-        sim = Sim(_cfg(seed=seed))
-        sim.reset(seed)
-        sim.start_match()
-        result, data = _fire(sim, yaw_rate=omega)
-        assert result is ShotResult.FIRED, "the yaw term degrades the shot, it does not refuse it"
-        return bool(data[2])
+def test_an_aim_error_misses_by_exactly_the_geometry():
+    """A shot released off aim crosses the opening plane displaced by range x sin(error),
+    across the shot line. No draw, no seed. This is also why kTurretOffByMs matters: the
+    0.08 rad gate it implies keeps the displacement inside the 0.53 m opening out to 6.6 m,
+    and stops doing so past that."""
+    from pwrdrive.core import ballistics
 
-    assert all(released(s, 0.0) for s in range(6)), "a still, spun-up, aimed shot never misses"
-    errant = sum(not released(s, 4.0) for s in range(6))
-    assert errant >= 4, errant
+    rise = 1.8288 - 0.395
+    opening_r = 0.52959
+    for d in (3.0, 5.0, 6.0, 7.0):
+        v = float(ballistics.muzzle_speed(2400.0, 2400.0, d, rise))
+        for err in (0.0, 0.04, 0.08):
+            v0 = ballistics.launch_velocity(err, v)
+            p0 = np.array([0.0, 0.0, 0.395])
+            _, _, off = ballistics.opening_pass(p0, v0, (d, 0.0), 1.8288, opening_r)
+            assert abs(abs(off[1]) - d * np.sin(err)) < 0.02, (d, err, off)
+    # The gate's own tolerance is what keeps a legal shot in, and only out to ~6.6 m.
+    assert 0.08 * 6.0 < opening_r < 0.08 * 7.0
 
 
-def test_errant_shot_never_reaches_the_match_fsm():
-    """An errant flight resolves to "not scored" without an FSM assessment: it is a physical
-    miss, not the hub-inactive miss the driver is told about."""
-    sim = Sim(_cfg(seed=0, shooter=ShooterConfig(sigma_yaw_rate=0.2)))
+def test_a_missed_shot_never_reaches_the_match_fsm():
+    """A physical miss resolves without an FSM assessment: it is a ball on the carpet, not
+    the hub-inactive miss the driver is told about. Stood off past the flywheel's reach, so
+    the ball simply falls short."""
+    sim = Sim(_cfg(seed=0, start_pose=(13.5, 4.0345, 0.0)))
     sim.reset(0)
     sim.start_match()
-    result, data = _fire(sim, yaw_rate=4.0)
+    sh = sim._shooting
+    result, data = _fire(sim, yaw_rate=0.0)
     assert result is ShotResult.FIRED and data[2] is False
-    fl = sim._shooting.pending_flights()[0]
-    for t in range(1, fl.arrival_tick + 2):
-        sim._shooting.tick(
+    assert sh.pending_flights()[0].arrival_tick is None
+    for t in range(1, 200):
+        sh.tick(
             sim._data, t, sim._robot_pose4(), [], np.zeros(1, dtype=bool),
             sim._fsm, sim._rng_shooting,
         )
@@ -284,15 +296,16 @@ def test_spinning_robot_scores_less_than_a_still_one():
     assert (spun_scored, spun_left) == (0, 3)
 
 
-def test_disabled_shooter_restores_the_old_always_hits_model():
-    """`shooter.enabled=false` is the ablation control: no mechanism gate, no accuracy
-    draw — a position-legal shot fires and is accurate, whatever the chassis is doing."""
+def test_disabled_shooter_drops_the_mechanism_gates():
+    """`shooter.enabled=false` is the ablation control: the two ContinuousShooter gates are
+    skipped entirely, so a ball leaves whatever the wheels and turret are doing. The flight
+    is still real physics — that is not something the flag can switch off."""
     sim = Sim(_cfg(shooter=ShooterConfig(enabled=False, start_ready=False)))
     sim.reset(0)
     sim.start_match()
-    result, data = _fire(sim, yaw_rate=7.6)
+    assert not bool(sim._shooting.shooter.spun_up()[0])
+    result, _ = _fire(sim, yaw_rate=7.6)
     assert result is ShotResult.FIRED
-    assert data[2] is True
 
 
 def test_state_exposes_the_shooter_block():

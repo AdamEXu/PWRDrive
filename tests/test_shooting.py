@@ -63,15 +63,20 @@ def _count(state, fuel_state):
     return int((state.fuel_state == int(fuel_state)).sum())
 
 
-def _fire_front(sim, robot=0, shoot=None, ready=True):
-    """Force the front path ball to fire THIS tick by issuing a FireRequest directly to the
-    ShootingSystem (bypasses the transit timer so validity can be exercised in one tick).
-    Returns the ShotResult reported for ``robot`` (NONE if no request produced an event).
+def _wrap(a):
+    return (a + np.pi) % (2.0 * np.pi) - np.pi
 
-    ``ready`` re-arms the flywheel/turret to the current pose first, so these cases test
-    POSITION validity alone; the mechanism gates have their own tests below."""
+
+def _fire_front(sim, robot=0, shoot=None, ready=True, with_data=False, vel=None):
+    """Force the front path ball to fire THIS tick by issuing a FireRequest directly to the
+    ShootingSystem (bypasses the transit timer so one tick exercises the whole path).
+    Returns the ShotResult reported for ``robot`` (NONE if no request produced an event), or
+    ``(result, data)`` with ``with_data``.
+
+    ``ready`` re-arms the flywheel/turret to the current pose first, so the two mechanism
+    gates are open unless a case deliberately closes one."""
     if not sim._fuel.hoppers[robot]:
-        return ShotResult.NONE
+        return (ShotResult.NONE, ()) if with_data else ShotResult.NONE
     if ready:
         sim._shooting.arm(sim._robot_pose4(), np.ones(sim._n, dtype=np.int64))
     ball = sim._fuel.hoppers[robot][0]
@@ -85,11 +90,12 @@ def _fire_front(sim, robot=0, shoot=None, ready=True):
         shoot_arr,
         sim._fsm,
         sim._rng_shooting,
+        vel=vel,
     )
     for e in events:
         if e.robot == robot and e.kind in {r.value for r in ShotResult}:
-            return ShotResult(e.kind)
-    return ShotResult.NONE
+            return (ShotResult(e.kind), e.data) if with_data else ShotResult(e.kind)
+    return (ShotResult.NONE, ()) if with_data else ShotResult.NONE
 
 
 # --------------------------------------------------------------------------------------
@@ -156,57 +162,45 @@ def test_valid_shot_in_zone_los_clear_fires():
     assert _fire_front(sim) is ShotResult.FIRED
 
 
-def test_out_of_zone_dribbles_by_default():
-    """Out of the alliance zone (neutral zone) a ready ball DRIBBLE-EJECTS by default
-    (eject_invalid=True) — low+slow out the turret, NO flight, NO foul (the net blocks the
-    launch; the driver keeps collecting)."""
-    sim = Sim(_blue_cfg(start_pose=(8.0, 4.0, 0.0)))  # field center, neutral zone.
+def test_out_of_zone_still_launches_but_does_not_score():
+    """The real robot has no position interlock: out of the alliance zone it shoots anyway.
+    G407 (manual p65) makes the shot not COUNT, and that is the whole difference."""
+    sim = Sim(_blue_cfg(start_pose=(8.0, 4.0345, 0.0)))  # field center, neutral zone.
     sim.reset(0)
     sim.start_match()
     pose4 = sim._robot_pose4()
     assert not sim._shooting._bumper_in_alliance_zone(pose4, 0)
-    n_in_play0 = _count(sim.state(), FuelState.IN_PLAY)
-    assert _fire_front(sim) is ShotResult.DRIBBLE
-    # The ball rejoined IN_PLAY (dribbled out), not IN_FLIGHT.
-    s = sim.state()
-    assert _count(s, FuelState.IN_PLAY) == n_in_play0 + 1
-    assert sim._shooting.in_flight_count == 0
+    assert _fire_front(sim) is ShotResult.FIRED
+    assert sim._shooting.in_flight_count == 1
+    flight = sim._shooting.pending_flights()[0]
+    assert flight.score is False, "an out-of-zone launch must not be scoring-eligible"
     # No foul under the default (refuse) policy.
     assert len(sim._fsm.score.scores[Alliance.RED].foul_credits) == 0
 
 
-def test_out_of_zone_holds_when_eject_invalid_false():
-    """With mechanism.eject_invalid=False an invalid ready ball HOLDS at the path end (waits
-    for the shot to become valid) instead of dribbling."""
-    sim = Sim(
-        _blue_cfg(start_pose=(8.0, 4.0, 0.0), mechanism=MechanismConfig(eject_invalid=False))
-    )
+def test_range_is_the_flywheel_saturating_not_a_gate():
+    """There is no range gate. Past the max-RPM clamp the wheels simply cannot throw the ball
+    far enough, and it falls short — which is what a real shooter does."""
+    from pwrdrive.core import ballistics
+
+    sim = Sim(_blue_cfg())
     sim.reset(0)
-    sim.start_match()
-    path0 = int(sim.state().robot_hopper[0])
-    assert _fire_front(sim) is ShotResult.HELD
-    assert int(sim.state().robot_hopper[0]) == path0  # ball stayed in the path.
+    sh = sim._shooting
+    rise = sh._sc.hub_opening_z - 0.4
+    v_max = float(ballistics.muzzle_speed(3000.0, 3000.0, (3000.0 - 1928.0) / 135.0, rise))
+    reach = ballistics.descent_time(0.4, v_max * np.sin(ballistics.LAUNCH_ELEVATION), sh._sc.hub_opening_z)
+    reach *= v_max * np.cos(ballistics.LAUNCH_ELEVATION)
+    assert 7.0 < reach < 9.0, f"saturated reach {reach:.2f} m is not a plausible max range"
+    # A robot standing further out than that still shoots, and the ball lands short: the
+    # setpoint is clamped to max_rpm, so the range it is calibrated for stops growing.
+    sh.shooter.setpoint[:] = 3000.0
+    sh.shooter.rpm[:] = 3000.0
+    assert sh.shooter.exit_speed(0, rise) == v_max
 
 
-def test_out_of_range_dribbles():
-    """In-zone but beyond max_range -> invalid -> dribble (default eject_invalid)."""
-    # Spawn moved (0.6, 4.0) -> (2.0, 6.0) for the CAD field geometry. The old spawn hugged
-    # the blue wall and now overlaps the tower_blue structure (x up to 1.144, y[3.13, 4.37]),
-    # which ejected the robot off-field at reset. (2.0, 6.0) is clear of the tower, still
-    # in-zone (bumper partially in blue ALLIANCE ZONE), and its turret->hub distance (3.6 m)
-    # is still comfortably beyond max_range=1.0 — so the test still exercises the in-zone,
-    # out-of-range -> dribble path.
-    sim = Sim(_blue_cfg(start_pose=(2.0, 6.0, 0.0), shooting=ShootingConfig(max_range=1.0)))
-    sim.reset(0)
-    sim.start_match()
-    pose4 = sim._robot_pose4()
-    assert sim._shooting._bumper_in_alliance_zone(pose4, 0)
-    assert sim._shooting._turret_distance_to_hub(pose4, 0) > 1.0
-    assert _fire_front(sim) is ShotResult.DRIBBLE
-
-
-def test_los_blocked_by_other_robot_dribbles():
-    """A robot on the turret->hub line blocks LOS -> invalid -> dribble (default policy)."""
+def test_another_robot_on_the_line_does_not_block_the_shot():
+    """There is no LOS gate anywhere in the robot code, and a 60 deg launch arcs over a
+    0.5 m robot regardless. A robot parked between shooter and hub changes nothing."""
     cfg = Config(
         seed=0,
         robots=(
@@ -217,27 +211,88 @@ def test_los_blocked_by_other_robot_dribbles():
     sim = Sim(cfg)
     sim.reset(0)
     sim.start_match()
-    pose4 = sim._robot_pose4()
-    assert not sim._shooting._los_clear(sim._data, pose4, 0)
-    assert _fire_front(sim, robot=0) is ShotResult.DRIBBLE
-
-
-def test_los_clear_when_disabled():
-    """LOS check disabled -> a blocking robot no longer matters (real robot code has no LOS
-    gate, robot_code.md §9): a fire request FIRES."""
-    cfg = Config(
-        seed=0,
-        robots=(
-            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.5, 4.0345, 0.0)),
-            RobotEntry(name="b1", alliance="blue", control="idle", start_pose=(3.3, 4.0345, 0.0)),
-        ),
-        shooting=ShootingConfig(los_check=False),
-    )
-    sim = Sim(cfg)
-    sim.reset(0)
-    sim.start_match()
-    assert sim._shooting._los_clear(sim._data, sim._robot_pose4(), 0)
     assert _fire_front(sim, robot=0) is ShotResult.FIRED
+    flight = sim._shooting.pending_flights()[0]
+    assert flight.arrival_tick is not None, "the shot should still go in over the other robot"
+
+
+def test_ball_leaves_the_muzzle_along_the_turret():
+    """Requirement: the ball leaves the turret's actual muzzle pose, in the direction the
+    turret is actually pointing. Not the chassis heading, not the hub bearing."""
+    sim = Sim(_blue_cfg(start_pose=(2.5, 6.5, 1.1)))
+    sim.reset(0)
+    sim.start_match()
+    pose4 = sim._robot_pose4()
+    p0, azimuth = sim._shooting.muzzle(pose4, 0)
+    turret = float(sim._shooting.shooter.turret[0])
+    assert abs(_wrap(azimuth - (pose4[0, 3] + turret))) < 1e-9
+    assert _fire_front(sim) is ShotResult.FIRED
+    fl = sim._shooting.pending_flights()[0]
+    assert np.allclose(fl.p0, p0)
+    launch_az = np.arctan2(fl.v0[1], fl.v0[0])
+    assert abs(_wrap(launch_az - azimuth)) < 1e-9
+    assert fl.v0[2] > 0.0, "the ball must leave with an upward component"
+
+
+def test_a_launched_ball_is_a_visible_object_the_whole_way():
+    """It must never be parked off-field mid-flight: the ball's own qpos has to trace the
+    arc, above the carpet and inside the field, from the muzzle until it lands or goes in."""
+    sim = Sim(_blue_cfg())
+    sim.reset(0)
+    sim.start_match()
+    assert _fire_front(sim) is ShotResult.FIRED
+    ball = sim._shooting.pending_flights()[0].ball
+    seen = []
+    for _ in range(90):
+        sim.step(Controls.zeros(1))
+        live = [f for f in sim._shooting.pending_flights() if f.ball == ball]
+        if not live or live[0].scored is not None or live[0].done:
+            break
+        seen.append(sim._fuel.positions(sim._data)[ball].copy())
+    assert len(seen) >= 10, "the ball spent no measurable time visibly in the air"
+    arc = np.array(seen)
+    assert arc[:, 2].min() > 0.0, "a ball in flight was parked below the carpet"
+    assert arc[:, 2].max() > 1.5, "the arc never climbed toward the hub opening"
+    assert (0.0 < arc[:, 0]).all() and (arc[:, 0] < sim._field.length).all()
+
+
+def test_a_missed_shot_lands_on_the_field_and_can_be_collected():
+    """A shot that does not go in is handed back to physics on the way down: it becomes
+    loose IN_PLAY fuel somewhere on the carpet, not a hub recirculation."""
+    # Stood off past the range the flywheel can serve: rpm clamps at max, so the ball is
+    # thrown for 7.9 m and the hub is 8.9 m away. It falls short. No gate refuses it — the
+    # real robot has no idea it cannot reach.
+    sim = Sim(_blue_cfg(start_pose=(13.5, 4.0345, 0.0)))
+    sim.reset(0)
+    sim.start_match()
+    sh = sim._shooting
+    assert sh._turret_distance_to_hub(sim._robot_pose4(), 0) > 8.5
+    assert _fire_front(sim) is ShotResult.FIRED
+    fl = sh.pending_flights()[0]
+    assert fl.arrival_tick is None, "a shot past the flywheel's reach must not arrive"
+    assert fl.miss_off[0] < -0.5, "the miss should be recorded as SHORT along the shot line"
+    ball = fl.ball
+    for _ in range(200):
+        sim.step(Controls.zeros(1))
+        if sim._fuel.state[ball] == FuelState.IN_PLAY:
+            break
+    assert sim._fuel.state[ball] == FuelState.IN_PLAY
+    pos = sim._fuel.positions(sim._data)[ball]
+    assert pos[2] > 0.0 and 0.0 < pos[0] < sim._field.length
+
+
+def test_the_only_reasons_a_ball_is_held_are_the_two_in_the_robot_code():
+    """ContinuousShooter.java:115-120 has exactly two gates. Nothing else may hold a ball."""
+    sim = Sim(_blue_cfg())
+    sim.reset(0)
+    sim.start_match()
+    sh = sim._shooting
+    sh.arm(sim._robot_pose4(), np.ones(1, dtype=np.int64))
+    sh.shooter.rpm[:] = 0.0  # wheels stopped -> !isShooterSpunUp()
+    assert _fire_front(sim, ready=False, with_data=True) == (ShotResult.HELD, ("spinup",))
+    sh.shooter.rpm[:] = sh.shooter.setpoint[:, None]
+    sh.shooter.turret[0] = sh.shooter.turret_target[0] + 1.0  # aim time left > 20 ms
+    assert _fire_front(sim, ready=False, with_data=True) == (ShotResult.HELD, ("aim",))
 
 
 # --------------------------------------------------------------------------------------
@@ -565,10 +620,10 @@ def test_extake_unclogs_front_ball():
     assert s.fuel_owner[front] == -1
 
 
-def test_dribble_and_extake_are_distinct_events():
-    """A DRIBBLE (invalid auto-fire) and an EXTAKE (driver Unclog) both move a ball
-    HOPPERED->IN_PLAY, but the recording stream distinguishes them: an out-of-zone auto-fire
-    emits DRIBBLE (not EXTAKE)."""
+def test_an_out_of_zone_launch_is_a_launch_not_an_extake():
+    """Out of the zone the ball still LEAVES THE MUZZLE — the real robot has no interlock.
+    The recording stream must show that as a FIRED launch, never as an EXTAKE (the driver's
+    Unclog), and never as a ball quietly spat back onto the carpet next to the robot."""
     sim = Sim(_blue_cfg(start_pose=(8.0, 4.0, 0.0), mechanism=MechanismConfig(transit_time=0.1)))
     sim.reset(0)
     sim.start_match()
@@ -579,8 +634,8 @@ def test_dribble_and_extake_are_distinct_events():
             k = getattr(e, "kind", None)
             if k:
                 kinds.add(k)
-    assert "DRIBBLE" in kinds, "an out-of-zone auto-fire must emit a DRIBBLE event"
-    assert "EXTAKE" not in kinds, "a dribble must not be mis-tagged as an EXTAKE"
+    assert "FIRED" in kinds
+    assert "EXTAKE" not in kinds, "a launch must not be mis-tagged as an EXTAKE"
 
 
 # --------------------------------------------------------------------------------------
@@ -613,19 +668,26 @@ def test_path_capacity_two():
 # --------------------------------------------------------------------------------------
 
 
-def test_flight_time_arrival_math():
-    """A fired ball arrives at t_launch + round((0.295 d + 0.433)/dt) ticks."""
+def test_arrival_tick_is_the_balls_own_flight_not_a_schedule():
+    """The arrival tick is when the ARC crosses the opening plane, computed from the launch
+    velocity — not `flight_a * d + flight_b`, which is the robot's lead-compensation model
+    and is about 1.5x longer than the ball is actually in the air."""
+    from pwrdrive.core import ballistics
+
     sc = ShootingConfig()
     sim = Sim(_blue_cfg(shooting=sc))
     sim.reset(0)
     sim.start_match()
     pose4 = sim._robot_pose4()
     d = sim._shooting._turret_distance_to_hub(pose4, 0)
-    expected_tick = max(1, int(round((sc.flight_a * d + sc.flight_b) / TICK_DT)))
     _fire_front(sim)
     flights = sim._shooting.pending_flights()
     assert len(flights) == 1
-    assert flights[0].arrival_tick == expected_tick
+    fl = flights[0]
+    t_arrive = ballistics.descent_time(fl.p0[2], fl.v0[2], sc.hub_opening_z)
+    assert fl.arrival_tick == max(1, int(round(t_arrive / TICK_DT)))
+    robot_model = sc.flight_a * d + sc.flight_b
+    assert t_arrive < robot_model, "the robot's flyTime model should over-estimate the flight"
 
 
 def test_recirculation_returns_ball_in_play_at_hub_exit():
@@ -692,8 +754,8 @@ def test_missed_shot_still_recirculates():
 
 
 def test_g407_foul_in_miss_eject_mode():
-    """policy=miss_eject + out-of-zone auto-fire -> the ball dribbles AND a MAJOR foul is
-    credited to the OPPONENT of the violator (legacy G407 path preserved, manual Table 6-6)."""
+    """policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR foul is
+    credited to the OPPONENT of the violator (manual Table 6-6)."""
     sim = Sim(
         _blue_cfg(start_pose=(8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
     )
@@ -710,7 +772,7 @@ def test_g407_foul_in_miss_eject_mode():
         sim._rng_shooting,
     )
     kinds = {e.kind for e in events if e.robot == 0}
-    assert ShotResult.DRIBBLE.value in kinds
+    assert ShotResult.FIRED.value in kinds
     assert "FOUL_G407" in kinds
     red_fouls = sim._fsm.score.scores[Alliance.RED].foul_credits
     assert len(red_fouls) == 1 and red_fouls[0].level is FoulLevel.MAJOR
@@ -718,11 +780,11 @@ def test_g407_foul_in_miss_eject_mode():
 
 
 def test_g407_no_foul_in_default_refuse_mode():
-    """Under the default (refuse) policy an out-of-zone auto-fire dribbles with NO foul."""
+    """Under the default (refuse) policy an out-of-zone launch flies with NO foul."""
     sim = Sim(_blue_cfg(start_pose=(8.0, 4.0, 0.0)))
     sim.reset(0)
     sim.start_match()
-    assert _fire_front(sim) is ShotResult.DRIBBLE
+    assert _fire_front(sim) is ShotResult.FIRED
     assert len(sim._fsm.score.scores[Alliance.RED].foul_credits) == 0
 
 
@@ -1222,12 +1284,11 @@ def test_recording_round_trip_v7(tmp_path):
 # --------------------------------------------------------------------------------------
 
 
-def test_out_of_zone_dribble_does_not_recapture_loop():
-    """An out-of-zone robot with the intake running dribble-ejects its ball, and the
-    still-running intake must NOT immediately re-capture it (the washing-machine loop:
-    capture -> dribble -> recapture, forever). With the per-ball recapture cooldown the
-    same ball yields exactly one CAPTURE and one DRIBBLE within any 2 s window, and the
-    ball drifts clear of the intake mouth."""
+def test_an_out_of_zone_ball_leaves_and_does_not_come_straight_back():
+    """The washing-machine check. An out-of-zone robot with the intake running used to
+    dribble its ball onto the carpet in front of its own mouth and re-eat it forever. It now
+    LAUNCHES the ball, so the ball leaves the robot entirely: one CAPTURE, one FIRED, and
+    the ball is nowhere near the intake afterwards."""
     import mujoco
 
     cfg = Config(
@@ -1256,20 +1317,22 @@ def test_out_of_zone_dribble_does_not_recapture_loop():
     # Track per-100-tick (2 s) windows so we assert "within ANY 2 s window".
     window_caps: list[int] = []
     window_dribs: list[int] = []
+    peak_z = 0.0
     for t in range(300):  # 6 s
         sim.step(c)
+        peak_z = max(peak_z, float(sim._fuel.positions(sim._data)[ball][2]))  # noqa: SLF001
         for e in sim.last_events:
             k = getattr(e, "kind", None)
             if k == "CAPTURE":
                 caps += 1
                 window_caps.append(t)
-            if k == ShotResult.DRIBBLE.value:
+            if k == ShotResult.FIRED.value:
                 dribs += 1
                 window_dribs.append(t)
 
     # Exactly one capture + one dribble for this ball over the whole run (no loop).
     assert caps == 1, f"expected 1 CAPTURE (washing-machine loop gives many); got {caps}"
-    assert dribs == 1, f"expected 1 DRIBBLE (washing-machine loop gives many); got {dribs}"
+    assert dribs == 1, f"expected 1 launch (washing-machine loop gives many); got {dribs}"
 
     # And it holds within any 2 s (100-tick) window (a loop would cluster many per window).
     def _max_in_window(ticks: list[int], w: int = 100) -> int:
@@ -1280,10 +1343,9 @@ def test_out_of_zone_dribble_does_not_recapture_loop():
     assert _max_in_window(window_caps) <= 1
     assert _max_in_window(window_dribs) <= 1
 
-    # The ball drifts clear of the mouth (well outside the capture volume).
-    ball_xy = sim._fuel.positions(sim._data)[ball][:2]  # noqa: SLF001
-    dist = float(np.hypot(ball_xy[0] - 8.58, ball_xy[1] - 4.0345))
-    assert dist > 0.5, f"dribbled ball stayed at the mouth ({dist:.2f} m) — recapture loop"
+    # It left on an arc that cleared the hub opening height — thrown, not spat back out in
+    # front of the mouth where the still-running intake would eat it again.
+    assert peak_z > 1.83, f"the ball only ever reached {peak_z:.2f} m — it did not fly"
 
 
 # --------------------------------------------------------------------------------------
@@ -1334,8 +1396,7 @@ def test_pre_match_intake_unstages_preloads():
     fired = False
     for _ in range(120):
         s = sim.step(c)
-        if any(getattr(e, "kind", None) in ("FIRED", ShotResult.DRIBBLE.value)
-               for e in sim.last_events):
+        if any(getattr(e, "kind", None) == ShotResult.FIRED.value for e in sim.last_events):
             fired = True
     assert not sim._intake.has_staged()  # noqa: SLF001 — un-staged by the practice intake.
     assert fired, "pre-match practice intake did not feed/fire the mechanism"

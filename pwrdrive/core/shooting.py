@@ -578,7 +578,7 @@ class ShootingSystem:
                 p0=p0,
                 v0=v0,
                 launch_tick=tick,
-                score=match_running and in_zone,
+                score=bool(match_running and in_zone),
                 match_start_tick=match_start_tick if match_running else -1,
                 arrival_tick=arrival_tick,
                 miss_off=miss,
