@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.core.model import trench_legs
+
 from .dynamics import FLOAT
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -80,10 +82,8 @@ def load_field2d(path: str | Path = DEFAULT_FIELD) -> Field2D:
         cx, cy = float(t["center"][0]), float(t["center"][1])
         hx = float(t["depth_x"]) / 2.0
         clear = float(t["clear_span"])
-        leg_hy = max((float(t["span_y"]) - clear) / 4.0, 0.03)
-        leg_off = clear / 2.0 + leg_hy
-        for sign, tag in ((-1.0, "leg_lo"), (1.0, "leg_hi")):
-            add(f"{t['name']}_{tag}", cx, cy + sign * leg_off, hx, leg_hy)
+        for name, lx, ly, lhx, lhy in trench_legs(t):
+            add(name, lx, ly, lhx, lhy)
         gates.append((cx, cy, hx, clear / 2.0))
         gate_names.append(t["name"])
         ceiling_z = float(t["ceiling_z"])

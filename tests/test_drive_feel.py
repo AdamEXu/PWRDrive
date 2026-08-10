@@ -91,7 +91,7 @@ def _record_substep_forces(sim: Sim):
 def test_release_stop_bites():
     """Full-speed key release stops like a swerve with wheels biting (pre-fix: 1.83 m /
     1.02 s of coasting)."""
-    sim = _sim((5.3, 1.0, 0.0))
+    sim = _sim((6.6, 1.0, 0.0))  # clear of trench_blue_low's CAD leg (y 1.277..1.583)
     c = Controls.zeros(1)
     c.chassis[0] = [0.0, 3.5, 0.0]
     s = sim.state()
@@ -172,7 +172,9 @@ def test_wall_release_goes_dead():
     s = sim.state()
     for _ in range(130):
         s = sim.step(c)
-    assert s.robot_pose[0, 0] > 15.9, "never reached the wall"
+    # 15.75, not 16.03: the deployed intake collider reaches 0.636 m from robot centre,
+    # so the roller — not the bumper — is what stalls against the wall.
+    assert s.robot_pose[0, 0] > 15.75, "never reached the wall"
     assert abs(float(s.robot_vel[0, 0])) < 0.1, "not stalled against the wall"
 
     c.chassis[0] = [0.0, 0.0, 0.0]

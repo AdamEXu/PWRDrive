@@ -21,6 +21,11 @@ class RobotCommand:
     intake_active: bool = False
     extake: bool = False
     shoot: bool = False
+    # Command the wrist all the way to the TOP stow pose. Without it the wrist only ever
+    # reaches its MID idle setpoint, since releasing intake idles rather than stows. The
+    # app translates this to Controls.wrist_cmd; the driver-facing intent stays a bool so
+    # `control/` keeps no dependency on `core`.
+    stow: bool = False
 
 
 @runtime_checkable

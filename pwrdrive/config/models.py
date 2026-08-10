@@ -59,10 +59,10 @@ class EventTierName(StrEnum):
 
 
 class StickLayout(StrEnum):
-    """Gamepad stick assignment (DESIGN §4). FRC 4765's real driver layout is LEFT stick =
-    rotation, RIGHT stick = translation (the FlightModule flight-stick convention), so that
-    is the default. ``standard`` is the more common sim/game layout (LEFT translate, RIGHT
-    rotate) for drivers who prefer it."""
+    """Gamepad stick assignment (DESIGN §4). ``standard`` — LEFT stick translates, RIGHT
+    stick rotates — is the default: it is what every twin-stick game does. ``4765`` is FRC
+    4765's real driver layout (LEFT rotate, RIGHT translate, the FlightModule flight-stick
+    convention) for drivers who want the competition muscle memory."""
 
     FRC4765 = "4765"  # RIGHT stick translate, LEFT stick X rotate (the real 4765 layout).
     STANDARD = "standard"  # LEFT stick translate, RIGHT stick X rotate.
@@ -74,9 +74,8 @@ class ControlsConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    # Gamepad stick layout. Default matches the REAL FRC 4765 robot (LEFT = rotate,
-    # RIGHT = translate). Flip to ``standard`` for LEFT = translate, RIGHT = rotate.
-    stick_layout: StickLayout = StickLayout.FRC4765
+    # Gamepad stick layout. Flip to ``4765`` for the real robot's inverted assignment.
+    stick_layout: StickLayout = StickLayout.STANDARD
     # Give every human robot a controller slot even when its [[robots]] entry declares no
     # `pad`, so a plugged-in controller drives without a config edit. Robots whose slot has
     # no controller behind it fall back to the keyboard. False = only explicit `pad` slots.
@@ -1339,8 +1338,8 @@ class RenderConfig(BaseModel):
     # Driver-station view (`pwrdrive run --view driver`): a fixed perspective camera at the
     # centre of the driven robot's alliance station. Both knobs are the human eye, not the
     # field — see pwrdrive/render/driver_view.py for where the values come from.
-    driver_eye_height: float = 1.65  # m, standing eye height at field level
-    driver_hfov_deg: float = 70.0  # horizontal FOV of the driver's frustum
+    driver_eye_height: float = 2.20  # m, eye height on the raised driver-station platform
+    driver_hfov_deg: float = 100.0  # horizontal FOV of the driver's frustum
     # Camera feeds (build step 5 deliverable 4-5).
     feeds_on: bool = True  # feed side-panel visible by default (toggle with C)
     feed_fps: int = 24  # offscreen feed render rate, independent of top-down fps

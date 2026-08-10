@@ -157,45 +157,53 @@ cost = 0.0
 [[trenches]]
 name = "trench_blue_low"
 kind = "trench"
-center = [4.6256, 0.7504]
+center = [4.6256, 0.6387]   # x line, y centre of the OPENING
 span_y = 1.6661               # CAD arm length along y
+arm_lo = -0.0827                # CAD arm y extent, low edge
+arm_hi = 1.5834                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.2662            # clear opening width along y
+clear_span = 1.2773            # CAD drive-through opening width
 cost = 0.0
 
 [[trenches]]
 name = "trench_blue_high"
 kind = "trench"
-center = [4.6256, 7.3873]
+center = [4.6256, 7.4373]   # x line, y centre of the OPENING
 span_y = 1.8034               # CAD arm length along y
+arm_lo = 6.4856                # CAD arm y extent, low edge
+arm_hi = 8.2890                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.3706            # clear opening width along y
+clear_span = 1.2634            # CAD drive-through opening width
 cost = 0.0
 
 [[trenches]]
 name = "trench_red_low"
 kind = "trench"
-center = [11.9154, 0.7504]
+center = [11.9154, 0.6387]   # x line, y centre of the OPENING
 span_y = 1.6661               # CAD arm length along y
+arm_lo = -0.0827                # CAD arm y extent, low edge
+arm_hi = 1.5834                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.2662            # clear opening width along y
+clear_span = 1.2773            # CAD drive-through opening width
 cost = 0.0
 
 [[trenches]]
 name = "trench_red_high"
 kind = "trench"
-center = [11.9154, 7.3873]
+center = [11.9154, 7.4373]   # x line, y centre of the OPENING
 span_y = 1.8034               # CAD arm length along y
+arm_lo = 6.4856                # CAD arm y extent, low edge
+arm_hi = 8.2890                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.3706            # clear opening width along y
+clear_span = 1.2634            # CAD drive-through opening width
 cost = 0.0
 
 # --- DEPOT x2: CAD tray footprint against the alliance wall, inside the zone --------

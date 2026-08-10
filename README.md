@@ -221,6 +221,10 @@ scripts/      # perf gates + the Linux headless proof driver
 tests/        # purity, determinism, field-sanity, scoring, record, … contracts
 ```
 
+**Perception-in-the-loop:** `pwrdrive/{perception,fakerobot}` + `infra/pis` close the loop —
+sim cameras → the team's REAL april-servers + pos-extrapolator on 3 emulated Pis → NT `Global/pose`
+(`uv run pwrdrive run --perception`). Operator's guide: [docs/USING_PERCEPTION.md](docs/USING_PERCEPTION.md).
+
 **Core-purity rule (DESIGN §3.0):** `pwrdrive/core` touches only the MuJoCo physics API —
 no GL, no rendering, no pygame. `render`/`control`/`app`/`record` import `core`, never the
 reverse. This is *enforced* (not asserted) by `tests/test_purity.py` and the ubuntu

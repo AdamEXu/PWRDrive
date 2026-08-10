@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config, MechanismConfig, RobotEntry
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 from pwrdrive.dynamics import from_mechanism_config
 from pwrdrive.dynamics.wrist import WristState, hold_current, time_to_cross, transit
 
@@ -193,8 +193,9 @@ def test_both_hosts_integrate_the_same_wrist(wp):
 def test_the_three_d_host_cannot_intake_with_the_wrist_raised():
     """The hardware cannot: IntakeCommand.execute() sets BOTTOM and runs the roller in the
     same branch, so an action space that decouples them lets a policy learn a capture the
-    robot cannot perform. Here the wrist is stowed first, then the intake is held at a spot
-    that captures immediately when deployed — nothing may be captured until it is down."""
+    robot cannot perform. Here the wrist is stowed first — explicitly, via WRIST_CMD_TOP,
+    since releasing intake only idles it at MID — then the intake is held at a spot that
+    captures immediately when deployed. Nothing may be captured until it is down."""
     from pwrdrive.config.models import Alliance, FuelConfig
 
     cfg = Config(
@@ -211,8 +212,10 @@ def test_the_three_d_host_cannot_intake_with_the_wrist_raised():
     sim = Sim(cfg)
     sim.reset(0)
     sim.start_match()
+    stow = Controls.zeros(1)
+    stow.wrist_cmd[0] = WRIST_CMD_TOP
     for _ in range(200):  # stow: BOTTOM -> TOP is 2.61 s
-        sim.step(Controls.zeros(1))
+        sim.step(stow)
     assert not bool(sim.state().robot_intake_down[0])
 
     c = Controls.zeros(1)

@@ -13,8 +13,17 @@ __pycache__/
 sessions/
 # converted GLB->OBJ mesh cache (regenerate: make assets)
 assets/build/
+# downloaded model weights (depth ONNX etc.); a download cache like assets/build
+assets/models/
 # MuJoCo writes solver warnings to CWD; not source
 MUJOCO_LOG.TXT
+
+# Robot log data (5.4GB of .revlog/.wpilog binaries); tooling lives in scripts/logs/
+Logs/
+# source tarball snapshot, not source
+_pwrdrive_src.tgz
+# FRC game manual; notes distilled into docs/ground_truth/manual.md
+Manual.pdf
 
 # OS / editor cruft
 .DS_Store

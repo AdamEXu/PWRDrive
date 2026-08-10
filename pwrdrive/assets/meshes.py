@@ -5,12 +5,16 @@ Reads the converted OBJ groups + manifests produced by ``pwrdrive.assets.pipelin
 inclusion. The raw robot meshes total ~13M triangles (chassis alone ~11.5M) and the
 field ~4M; loading them verbatim busts both MJCF compile time and render throughput.
 
+The pipeline hands each group over already split into single-color PARTS (one per CAD
+material), which is what lets the scene render the real CAD colors. This module works
+per part and keeps that split intact.
+
 So this module:
 
-  * welds/dedups vertices per group (CAD exports carry massive positional
+  * welds/dedups vertices per part (CAD exports carry massive positional
     duplication — one vertex per face corner), then
-  * decimates heavy groups with ``fast_simplification`` to a per-group triangle
-    budget chosen to stay crisp at battleroom viewing distance, then
+  * shares the group's triangle budget across its parts by source size with a floor
+    (``_allocate``) and decimates each with ``fast_simplification``, then
   * writes the reduced meshes to a content-addressed cache
     (``assets/build/<asset>/decimated/``) keyed by (source sha, budget, welding),
     so the expensive reduction runs once and is skipped on every later build/run.
@@ -39,64 +43,75 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUILD_DIR = _REPO_ROOT / "assets" / "build"
 
 # Per-group triangle budgets. Groups above their budget are decimated down to it;
-# groups already under it are only vertex-welded (no shape change). Budgets are tuned
-# for clean silhouettes at the top-down + camera-feed viewing distances: the chassis
-# is a dense bolt-soup where 99% of triangles are invisible hardware, so it takes the
-# hardest cut; visible articulated mechanisms (turret, intake) keep more detail.
+# groups already under it are only vertex-welded (no shape change).
+#
+# These were an order of magnitude lower (chassis 40k from 11.5M). That reduction did not
+# read as "a simplified robot", it read as a smashed 3D print: quadric collapse across a
+# multi-part CAD assembly at 99.6% has to eat whole sub-parts, and what survived was
+# unrecognisable. Budgets now sit where every real part keeps its silhouette.
+#
+# A budget is a floor on quality, not a hard cap on output: the decimator cannot collapse
+# across the separate watertight sub-parts of a CAD assembly, so a group typically lands
+# ~2x its budget. Measured render cost at these values is ~5.7 ms per robot instance plus
+# ~14 ms for the field, resolution-independent (it is geometry submission, not fill), so
+# the 6-robot scene is ~48 ms per rendered view.
 ROBOT_BUDGETS: dict[str, int] = {
-    "chassis": 40000,
+    "chassis": 150000,
     "bumper": 810,  # already tiny; keep exact (it is the alliance-colored ring)
-    "index_wrist": 10000,
-    "turret": 6000,
-    "turret_gear": 5000,
-    "climber_inner": 8000,
-    "climber_outer": 6000,
+    "index_wrist": 55000,
+    "turret": 16000,
+    "turret_gear": 10000,
+    "climber_inner": 34000,
+    "climber_outer": 20000,
 }
 # Field groups: the perimeter + hubs are the triangle hogs. Tape/carpet/depot are
 # already trivial and pass through. Budgets keep field structure readable top-down.
-FIELD_DEFAULT_BUDGET = 12000
+FIELD_DEFAULT_BUDGET = 22000
 FIELD_BUDGETS: dict[str, int] = {
-    "FE-2026-02_Welded_Perimeter_Assy_1": 20000,
-    "GE-26300_Hub_1": 18000,
-    "GE-26300_Hub_2": 18000,
+    "FE-2026-02_Welded_Perimeter_Assy_1": 60000,
+    "GE-26300_Hub_1": 45000,
+    "GE-26300_Hub_2": 45000,
     # Outposts are thin/tall lattice; a harder cut collapses their fine features (~18 cm
     # boundary drift), so keep more triangles to preserve the silhouette.
-    "GE-26000_Outpost_1": 30000,
-    "GE-26000_Outpost_2": 30000,
+    "GE-26000_Outpost_1": 45000,
+    "GE-26000_Outpost_2": 45000,
 }
 # Groups below this triangle count are never decimated (only welded) — reduction of a
 # tiny mesh buys nothing and risks visible degradation.
 _MIN_DECIMATE_TRIS = 2000
 
-# Small-component cull threshold (bbox diagonal, metres) per group. CAD assemblies are
-# thousands of separate watertight sub-parts; a quadric decimator cannot collapse across
-# them, so they clamp the triangle floor (chassis stuck at ~1.37M). Culling sub-threshold
-# parts (invisible at battleroom distance — bolts, bearings, connectors) lets the decimator
-# reach its budget. Only the dense chassis needs it; visible mechanisms keep everything.
+# Small-component cull threshold (bbox diagonal, metres) per group. A quadric decimator
+# cannot collapse ACROSS the separate watertight sub-parts of a CAD assembly, so those
+# parts clamp the achievable triangle floor; culling the sub-threshold ones was how the
+# chassis was forced down to its old 40k budget.
+#
+# That cull is why the robot rendered with pieces floating in mid-air: it deletes whole
+# sub-parts by size, and the brackets and standoffs that visually CONNECT the surviving
+# structure are exactly the parts it deletes. It is now limited to genuinely invisible
+# hardware (sub-4 cm: bolts, nuts, washers, cable ends), with the raised budgets doing
+# the real reduction.
 ROBOT_CULL_DIAG: dict[str, float] = {
-    # Drop chassis sub-parts whose bbox diagonal < 22 cm (fasteners, bearings, electronics,
-    # connectors, small brackets) — invisible/negligible at battleroom viewing distance,
-    # and they otherwise clamp the decimator floor. This lets the chassis reach ~40k tris
-    # (from 11.5M) while keeping the parts a driver reads at a glance (frame rails, drive
-    # gearboxes, shooter flywheels, intake, battery, hopper). 6 robots -> ~240k tris.
-    "chassis": 0.22,
+    "chassis": 0.04,
 }
-# Field structures are ALSO multi-part CAD (rails + fasteners), clamping the decimator
-# floor. Cull their small sub-parts so the big structural surfaces reach the budget. The
-# structures are large, so thresholds are bigger than the robot's (10-20 cm hardware).
 FIELD_CULL_DIAG: dict[str, float] = {
-    "FE-2026-02_Welded_Perimeter_Assy_1": 0.15,
-    "GE-26300_Hub_1": 0.15,
-    "GE-26300_Hub_2": 0.15,
-    "GE-26200_Trench_1": 0.10,
-    "GE-26200_Trench_2": 0.10,
-    "GE-26100_Bump_1": 0.10,
-    "GE-26100_Bump_2": 0.10,
-    "GE-26100_Bump_3": 0.10,
-    "GE-26100_Bump_4": 0.10,
+    "FE-2026-02_Welded_Perimeter_Assy_1": 0.05,
+    "GE-26300_Hub_1": 0.05,
+    "GE-26300_Hub_2": 0.05,
 }
 
-_CACHE_SCHEMA = 4
+_CACHE_SCHEMA = 5
+
+
+@dataclass(frozen=True)
+class MeshPart:
+    """One single-color slice of a group — the unit MuJoCo can bind a material to."""
+
+    index: int
+    obj_path: Path
+    rgba: tuple[float, float, float, float]
+    src_triangles: int
+    triangles: int
+    vertices: int
 
 
 @dataclass(frozen=True)
@@ -104,7 +119,7 @@ class MeshGroup:
     """A prepared visual mesh group ready for MJCF asset inclusion."""
 
     key: str
-    obj_path: Path
+    parts: tuple[MeshPart, ...]
     src_triangles: int
     triangles: int
     vertices: int
@@ -252,6 +267,42 @@ def _cache_key(source_sha: str, key: str, budget: int) -> str:
     return h.hexdigest()[:16]
 
 
+# A part reduced below this many triangles stops reading as a shape at all, so a group's
+# budget is shared out with this as the floor rather than strictly by triangle share —
+# otherwise one huge part starves every small one to nothing.
+_MIN_PART_TRIS = 400
+
+
+def _allocate(src_counts: list[int], budget: int) -> list[int]:
+    """Share ``budget`` across parts by source triangle count, floored at _MIN_PART_TRIS.
+
+    Parts already under the floor keep every triangle. The remainder is distributed
+    proportionally, so a large flat panel absorbs the reduction rather than the small
+    detailed parts that carry the robot's readable shape.
+    """
+    total = sum(src_counts)
+    if total <= budget:
+        return list(src_counts)
+    floors = [min(n, _MIN_PART_TRIS) for n in src_counts]
+    spare = max(0, budget - sum(floors))
+    over = [max(0, n - f) for n, f in zip(src_counts, floors, strict=True)]
+    over_total = sum(over)
+    if over_total == 0:
+        return floors
+    return [f + int(spare * o / over_total) for f, o in zip(floors, over, strict=True)]
+
+
+def group_vertices(group: MeshGroup) -> np.ndarray:
+    """Every vertex of a prepared group, across its per-material parts.
+
+    Callers that reason about a group's placement or footprint (collider alignment, tag
+    face planes) want the whole group, not one color slice of it.
+    """
+    parts = [_read_obj(p.obj_path)[0] for p in group.parts]
+    parts = [v for v in parts if len(v)]
+    return np.concatenate(parts) if parts else np.zeros((0, 3))
+
+
 def prepare_asset(
     asset: str,
     build_dir: Path = DEFAULT_BUILD_DIR,
@@ -285,41 +336,62 @@ def prepare_asset(
     for key, grp in sorted(manifest["groups"].items()):
         budget = _budget_for(asset, key)
         ck = _cache_key(source_sha, key, budget)
-        out_path = cache_dir / f"{key}.obj"
+        src_parts = grp["parts"]
+        out_paths = [cache_dir / f"{key}__p{i:02d}.obj" for i in range(len(src_parts))]
         rec = prior.get("groups", {}).get(key)
         cached_ok = (
             rec is not None
             and rec.get("cache_key") == ck
-            and out_path.exists()
-            and out_path.stat().st_size > 0
+            and len(rec.get("parts", [])) == len(src_parts)
+            and all(p.exists() and p.stat().st_size > 0 for p in out_paths)
         )
         if cached_ok:
-            triangles = rec["triangles"]
-            vertices = rec["vertices"]
-            src_tris = rec["src_triangles"]
+            part_stats = [(p["src_triangles"], p["triangles"], p["vertices"]) for p in rec["parts"]]
         else:
-            verts, faces = _read_obj(asset_dir / grp["file"])
-            src_tris = len(faces)
-            verts, faces = _weld(verts, faces)
             cull_diag = (
                 ROBOT_CULL_DIAG.get(key, 0.0)
                 if asset == "robot"
                 else FIELD_CULL_DIAG.get(key, 0.0)
             )
-            if cull_diag > 0:
-                verts, faces = _cull_tiny_components(verts, faces, cull_diag)
-            if len(faces) > budget and src_tris >= _MIN_DECIMATE_TRIS:
-                verts, faces = _decimate(verts, faces, budget)
-            _write_obj(out_path, key, verts, faces)
-            triangles = len(faces)
-            vertices = len(verts)
+            prepared = []
+            for sp in src_parts:
+                verts, faces = _read_obj(asset_dir / sp["file"])
+                part_src = len(faces)
+                verts, faces = _weld(verts, faces)
+                if cull_diag > 0:
+                    verts, faces = _cull_tiny_components(verts, faces, cull_diag)
+                prepared.append((part_src, verts, faces))
+            targets = _allocate([len(f) for _, _, f in prepared], budget)
+            part_stats = []
+            for out_path, (part_src, verts, faces), target in zip(
+                out_paths, prepared, targets, strict=True
+            ):
+                if len(faces) > target and part_src >= _MIN_DECIMATE_TRIS:
+                    verts, faces = _decimate(verts, faces, target)
+                _write_obj(out_path, out_path.stem, verts, faces)
+                part_stats.append((part_src, len(faces), len(verts)))
+
+        parts = tuple(
+            MeshPart(
+                index=i,
+                obj_path=out_paths[i],
+                rgba=tuple(float(c) for c in src_parts[i]["rgba"]),  # type: ignore[arg-type]
+                src_triangles=s,
+                triangles=t,
+                vertices=v,
+            )
+            for i, (s, t, v) in enumerate(part_stats)
+        )
+        src_tris = sum(p.src_triangles for p in parts)
+        triangles = sum(p.triangles for p in parts)
+        vertices = sum(p.vertices for p in parts)
 
         src_total += src_tris
         out_total += triangles
-        meta = {k: v for k, v in grp.items() if k not in ("file", "nodes")}
+        meta = {k: v for k, v in grp.items() if k not in ("parts", "nodes")}
         groups[key] = MeshGroup(
             key=key,
-            obj_path=out_path,
+            parts=parts,
             src_triangles=src_tris,
             triangles=triangles,
             vertices=vertices,
@@ -332,6 +404,15 @@ def prepare_asset(
             "src_triangles": src_tris,
             "triangles": triangles,
             "vertices": vertices,
+            "parts": [
+                {
+                    "src_triangles": p.src_triangles,
+                    "triangles": p.triangles,
+                    "vertices": p.vertices,
+                    "rgba": list(p.rgba),
+                }
+                for p in parts
+            ],
         }
 
     (cache_dir / "load_manifest.json").write_text(

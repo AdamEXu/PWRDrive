@@ -485,6 +485,7 @@ def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
     Runs the real ``run_windowed`` with a fake SDL joystick layer (there is no controller in
     CI). Holding the right stick left must move the robot in +y — and the startup summary
     must name the pad as robot 0's source."""
+    from pwrdrive.config.models import StickLayout
     from pwrdrive.control import hid
     from tests.test_hid import StubBackend, StubJoystick
 
@@ -493,8 +494,15 @@ def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
     stub.ingest_pygame_events = lambda events: None
 
     config = load_config(None)
+    # Pin the stick layout: this test is about the pad BINDING, not about which stick the
+    # current default translates on.
     config = config.model_copy(
-        update={"render": config.render.model_copy(update={"meshes": False})}
+        update={
+            "render": config.render.model_copy(update={"meshes": False}),
+            "controls": config.controls.model_copy(
+                update={"stick_layout": StickLayout.FRC4765}
+            ),
+        }
     )
     d = AppDriver()
     probes: dict[str, object] = {}
@@ -766,9 +774,14 @@ def test_intake_wrist_visibly_moves_in_rendered_output():
     alliance corner so intaking captures nothing (a captured ball would keep the wrist
     deployed via hopper>0 and confound the stowed frame).
 
-    The compared frames are 3.3 s apart, not one tick apart: BOTTOM -> TOP is a 2.61 s
-    measured transit. And the deployed frame is the one at reset — the arm rests on its
-    hard stop unpowered, so a robot that has been commanded nothing starts down."""
+    The compared frames are 3.3 s apart, not one tick apart, to cover the full transit.
+    And the deployed frame is the one at reset — the arm rests on its hard stop unpowered,
+    so a robot that has been commanded nothing starts down.
+
+    Releasing intake settles the wrist at the MID idle setpoint (0.100 rot = 36 deg), not
+    at TOP: MID is what the real robot idles at, and TOP is the one pose that fouls the
+    trench. That is a far smaller silhouette change from directly above than the old
+    BOTTOM -> TOP swing, so this asserts movement, not a large-pixel-count swing."""
     import mujoco  # noqa: F401  (ensures the meshed model compiles in this env)
 
     from pwrdrive.assets.scene import build_visual_assets
@@ -794,30 +807,26 @@ def test_intake_wrist_visibly_moves_in_rendered_output():
         sim.step(c)  # wrist HELD on the bottom stop
         deployed = _robot_region(r.render(), 1.5, 1.0)
         assert int(sim.state().robot_hopper[0]) == 0, "unexpected capture; pick an empty spot"
-        for _ in range(165):  # release: 3.3 s covers the 2.61 s BOTTOM -> TOP transit
+        for _ in range(165):  # release: 3.3 s covers the BOTTOM -> MID transit
             sim.step(Controls.zeros(1))
         assert bool(sim.state().robot_intake_down[0]) is False
-        stowed = _robot_region(r.render(), 1.5, 1.0)
+        idle = _robot_region(r.render(), 1.5, 1.0)
     finally:
         r.close()
-    # The raised wrist changes the robot's rendered silhouette by many pixels.
-    assert _changed_px(deployed, stowed) > 150, "wrist travel not visible in the top-down render"
+    # The raised wrist changes the robot's rendered silhouette.
+    assert _changed_px(deployed, idle) > 25, "wrist travel not visible in the top-down render"
 
 
 @pytest.mark.skipif(not _mesh_cache_present(), reason="CAD build cache absent (make assets)")
-def test_turret_tracking_is_not_visible_in_the_topdown_render():
-    """The turret joint tracks the hub (test_visual_scene pins that), but the top-down view
-    is INSENSITIVE to it: sweeping the joint over 3 rad changes zero pixels in the robot
-    region, at 1600x900, because nothing in the turret group changes the silhouette from
-    directly above.
+def test_turret_tracking_is_visible_in_the_topdown_render():
+    """Sweeping the turret joint changes the robot region of the top-down render.
 
-    This replaces a test that asserted the opposite and passed for the wrong reason. It
-    compared a fuel-holding robot against an empty one and attributed the difference to the
-    turret; the difference was the WRIST, which the old code snapped between two display
-    poses that were swapped (q = -2.0 was labelled DEPLOYED and is in fact fully raised).
-    With the wrist driven by its encoder the confound is gone and the turret contributes
-    nothing. Pinned so that a render change which DOES expose the turret is a failure that
-    gets a real assertion written for it."""
+    This is the "real assertion" the previous version of this test asked for. It pinned the
+    turret as INVISIBLE from above, which was true only while every robot mesh was drawn in
+    one flat grey: the turret's silhouette from directly overhead barely changes, so a
+    uniformly-grey turret rotating under a uniformly-grey chassis moved no pixels. The
+    meshes now carry their CAD materials (a green shooter and black motors against
+    aluminium), so rotation moves colour even when it barely moves the outline."""
     import mujoco
 
     from pwrdrive.assets.scene import build_visual_assets
@@ -849,8 +858,8 @@ def test_turret_tracking_is_not_visible_in_the_topdown_render():
     finally:
         r.close()
     assert frames[0].std() > 10, "robot region is blank; the crop is wrong, not the turret"
-    assert _changed_px(frames[0], frames[1]) == 0
-    assert _changed_px(frames[0], frames[2]) == 0
+    assert _changed_px(frames[0], frames[1]) > 50, "turret rotation left the render untouched"
+    assert _changed_px(frames[0], frames[2]) > 50
 
 
 # ----------------------------------------------------------------------------------------

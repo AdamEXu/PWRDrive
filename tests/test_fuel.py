@@ -494,10 +494,13 @@ def test_ball_that_leaves_the_field_returns_through_the_human_player():
     assert abs(float(s.fuel_pos[0, 0]) + 1.0) > 0.5, "recovered ball was left where it landed"
 
     # The existing chute policy feeds it back: the robot is far from both outposts, so
-    # drive it to the blue one and wait for a release.
+    # drive it to the blue one and wait for a release. Down the low-y lane and then along
+    # it, not diagonally: the diagonal runs over `bump_blue_low`, and since the drivetrain
+    # started reading real wheel-ground contact a robot that crosses it at part throttle
+    # can high-centre on the crest — a fuel test should not be a bump-crossing test.
     c = Controls.zeros(1)
-    c.chassis[0] = [-3.5, -3.5, 0.0]
     for _ in range(300):
+        c.chassis[0] = [0.0, -3.5, 0.0] if float(s.robot_pose[0, 1]) > 1.2 else [-3.5, 0.0, 0.0]
         s = sm.step(c)
         if fs.state[0] == FuelState.IN_PLAY:
             break

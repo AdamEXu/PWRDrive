@@ -5,11 +5,17 @@ description = "FRC team 4765 robot simulator for the 2026 REBUILT game (v1 local
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "autobahn-client==0.1.4",
     "dracopy>=2.0.0",
     "fast-simplification>=0.1.13",
+    "huggingface-hub>=1.23.0",
+    "matplotlib>=3.9",
     "mujoco>=3.10.0",
     "numpy>=2.0",
+    "onnxruntime>=1.27.0",
     "opencv-python>=5.0.0.93",
+    "protobuf>=7.34.1",
+    "pyapriltags>=3.4.3.1",
     "pyarrow>=24.0.0",
     "pydantic>=2.13.4",
     "pygame-ce>=2.5.7",
@@ -25,6 +31,7 @@ pwrdrive = "pwrdrive.app.cli:main"
 
 [dependency-groups]
 dev = [
+    "matplotlib>=3.11.0",
     "pytest>=9.1.1",
     "ruff>=0.15.20",
 ]
@@ -39,6 +46,9 @@ packages = ["pwrdrive"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# The team's generated protobuf bindings are verbatim byte-copies (see
+# pwrdrive/perception/proto/__init__.py) — never lint or autofix them.
+extend-exclude = ["pwrdrive/perception/proto"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -46,3 +56,8 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.uv.workspace]
+members = [
+    "cliport",
+]

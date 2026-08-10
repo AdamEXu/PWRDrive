@@ -32,7 +32,7 @@ from pwrdrive.control.scripted import (
     observe_from_state,
 )
 from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
 # source during this window, then hands off to its teleop source (DESIGN §4).
@@ -211,13 +211,13 @@ def _print_control_summary(
     guessable only from the HUD."""
     labels = _source_labels(config, sources, manager)
     names = {
-        s.robot_index: s.source.pad_type
+        s.robot_index: s.source.pad_name
         for s in (manager.slots if manager is not None else [])
-        if s.instance_id is not None
+        if s.instance_id is not None and s.source.pad_name
     }
     print("control sources:")
     for i, entry in enumerate(config.robots):
-        detail = f" ({names[i]})" if i in names else ""
+        detail = f"  '{names[i]}'" if i in names else ""
         print(f"  R{i} {entry.name} [{entry.alliance.value}] <- {labels[i]}{detail}")
     if manager is not None and not manager.any_pad_connected():
         print("  (no controller detected — plug one in and it takes over live)")
@@ -390,6 +390,8 @@ def _controls_from_sources(
         controls.intake_active[i] = cmd.intake_active
         controls.extake[i] = cmd.extake
         controls.shoot[i] = cmd.shoot
+        if cmd.stow:
+            controls.wrist_cmd[i] = WRIST_CMD_TOP
     return controls
 
 
@@ -880,6 +882,12 @@ def run_windowed(
     pygame.display.set_caption("PWRDrive")
     clock = pygame.time.Clock()
 
+    # Turn the run loop once before ANY joystick call. Constructing the ControllerManager
+    # below calls backend.init() -> pygame.joystick.init(), which is this process's first
+    # IOKit HID enumeration; on macOS that blocks forever unless the Cocoa run loop is
+    # turning. The window exists now, so this pump is a real run-loop turn.
+    pygame.event.pump()
+
     # HID controller manager (joystick subsystem only). Built even with no pads present:
     # it services hot-plug so pads plugged in mid-session get picked up.
     slot_map = _pad_slot_map(config) if pads else {}
@@ -895,11 +903,10 @@ def run_windowed(
         else None
     )
     if manager is not None:
-        # Bind pads that were already plugged in, from INSIDE a pumped event loop: the
-        # manager opens nothing on construction, and an SDL device open enumerates HID
-        # devices, which on macOS wants the Cocoa run loop to be turning. One pump here
-        # also delivers SDL's own start-up JOYDEVICEADDED, so both routes agree before the
-        # sources are built and the startup summary is printed.
+        # Bind the pads that were already plugged in at launch. SDL posts their
+        # JOYDEVICEADDED during joystick init, so pump once more to let those reach us;
+        # bind_present_pads() (inside process_events) covers the case where they do not,
+        # which is the case that used to leave a plugged-in pad unbound.
         pygame.event.pump()
         backend.ingest_pygame_events(
             pygame.event.get([pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED])

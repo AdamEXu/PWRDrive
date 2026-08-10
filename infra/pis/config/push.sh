@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Regenerate the sim config blob (real Thrift + camera-path overlay) and push
-# all config files to every VM at /opt/blitz/B.L.I.T.Z/backend.
+# FALLBACK config delivery (pairs with the pi-shim). The PRIMARY path is
+# set_config_and_start.sh, which POSTs the byte-identical blob to the real
+# watchdog. This script instead COPIES config files onto disk for the shim to
+# read directly (no watchdog). Note: it uses the overlay blob + writes files at
+# backend/{config.b64,name.txt,basic_system_config.json}, whereas the watchdog
+# path uses config/config.b64 + system_data/. Use only with the shim.
 #
 # Files delivered per VM:
 #   config.b64               -- shared sim Thrift blob (--config-file-path)

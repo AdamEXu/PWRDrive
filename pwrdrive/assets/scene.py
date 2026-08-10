@@ -26,11 +26,21 @@ from pwrdrive.assets.meshes import DEFAULT_BUILD_DIR, LoadedAssets, prepare_asse
 
 
 @dataclass(frozen=True)
-class VisualMesh:
-    """One prepared visual mesh: an MJCF asset name + the OBJ file to load."""
+class VisualMeshPart:
+    """One single-color piece of a group: an MJCF asset name, its OBJ, and its CAD color."""
 
     name: str  # MJCF <mesh> name
     file: str  # absolute OBJ path
+    rgba: tuple[float, float, float, float]  # CAD baseColorFactor
+    triangles: int
+
+
+@dataclass(frozen=True)
+class VisualMesh:
+    """One prepared visual mesh group, as its per-material parts."""
+
+    name: str  # MJCF asset-name prefix
+    parts: tuple[VisualMeshPart, ...]
     group: str  # source group key
     frame: str
     triangles: int
@@ -192,9 +202,19 @@ def load_tag_poses(tag_json: str | Path) -> list[tuple[int, tuple[float, float, 
 def _mesh_from_group(prefix: str, la: LoadedAssets) -> dict[str, VisualMesh]:
     meshes: dict[str, VisualMesh] = {}
     for key, g in la.groups.items():
+        name = f"{prefix}_{key}"
         meshes[key] = VisualMesh(
-            name=f"{prefix}_{key}",
-            file=str(g.obj_path),
+            name=name,
+            parts=tuple(
+                VisualMeshPart(
+                    name=f"{name}__p{p.index:02d}",
+                    file=str(p.obj_path),
+                    rgba=p.rgba,
+                    triangles=p.triangles,
+                )
+                for p in g.parts
+                if p.triangles > 0
+            ),
             group=key,
             frame=g.frame,
             triangles=g.triangles,

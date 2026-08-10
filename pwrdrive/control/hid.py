@@ -25,20 +25,24 @@ hardware** (see ``tests/test_hid.py``). Production code uses :class:`PygameJoyst
 
 The control map (what the driver actually presses)
 --------------------------------------------------
-Sticks follow the REAL FRC 4765 layout by default (``controls.stick_layout = "4765"``):
-RIGHT stick translates (field-relative), LEFT stick X rotates — the FlightModule
-flight-stick convention their drivers use. ``"standard"`` flips it (LEFT translate, RIGHT
-rotate). Translate: stick +X = world -y, stick -Y = world +x; rotate left = +omega CCW.
+Sticks follow the standard twin-stick layout by default
+(``controls.stick_layout = "standard"``): LEFT stick translates (field-relative), RIGHT
+stick X rotates. ``"4765"`` flips it (RIGHT translate, LEFT rotate) — the FlightModule
+flight-stick convention the real team's drivers use. Translate: stick +X = world -y,
+stick -Y = world +x; rotate left = +omega CCW.
 
 Mechanisms are the three flags a robot command actually carries (core/intake.py,
-core/shooting.py) — there is no separate deploy/retract command: holding intake deploys
-the wrist and runs the rollers, releasing retracts it, and shooting is AUTOMATIC from a
-legal firing position:
+core/shooting.py) — there is no separate deploy/retract command: intake ON deploys the
+wrist and runs the rollers, intake OFF returns it to the idle setpoint, and shooting is
+AUTOMATIC from a legal firing position:
 
                             Xbox            Switch Pro
-    intake (hold)           RT  or  RB      ZR  or  R
+    intake (toggle)         RT  or  RB      ZR  or  R
     extake / unclog         X   or  B       Y   or  A
     manual fire             LT  or  LB      ZL  or  L    (shooting.manual_fire only)
+
+Intake LATCHES: one press turns it on, the next turns it off, mirroring the physical
+flip switch on the real driver station rather than a hold-to-run button.
 
 :func:`control_map_lines` renders this for the pad that is actually connected; the app
 prints it once at startup so nobody has to read this file.
@@ -134,10 +138,12 @@ class PadMapping:
     button_lb: int = 4  # left bumper
     button_rb: int = 5  # right bumper
     buttons_extake: tuple[int, ...] = (1, 2)  # east + west face buttons
+    button_stow: int = 3  # north face button: hold to stow the wrist to TOP
     trigger_threshold: float = 0.2  # analog trigger "pressed" cutoff (from -1..1 axis)
     label_intake: str = "RT / RB"
     label_extake: str = "B / X"
     label_shoot: str = "LT / LB"
+    label_stow: str = "Y"
 
 
 _XBOX_MAP = PadMapping()
@@ -151,9 +157,11 @@ _SWITCH_MAP = PadMapping(
     button_lb=9,
     button_rb=10,
     buttons_extake=(0, 3),
+    button_stow=2,  # north face button is X on a Pro (SDL maps Switch buttons by LABEL)
     label_intake="ZR / R",
     label_extake="A / Y",
     label_shoot="ZL / L",
+    label_stow="X",
 )
 _GENERIC_MAP = PadMapping()
 
@@ -232,22 +240,25 @@ def _sdl_mapping_entries(sdl_mapping) -> dict[str, str]:
     return {str(k).strip(): str(v).strip().lstrip("+-").rstrip("~") for k, v in pairs}
 
 
-def control_map_lines(pad_type: str = PadType.GENERIC, stick_layout: str = "4765") -> list[str]:
+def control_map_lines(
+    pad_type: str = PadType.GENERIC, stick_layout: str = "standard"
+) -> list[str]:
     """The driver-facing control map for a connected pad — printed at startup so the
     buttons are never a source-reading exercise."""
     m = mapping_for(pad_type)
-    if stick_layout == "standard":
-        sticks = ["  LEFT stick    drive (field-relative)", "  RIGHT stick X  rotate"]
-    else:
+    if stick_layout == "4765":
         sticks = [
             "  RIGHT stick    drive (field-relative)",
             "  LEFT stick X   rotate   [4765 layout — the real robot's]",
         ]
+    else:
+        sticks = ["  LEFT stick     drive (field-relative)", "  RIGHT stick X  rotate"]
     return [
         f"controller ({pad_type}):",
         *sticks,
-        f"  {m.label_intake:<14} intake — hold to deploy + run, release to retract",
+        f"  {m.label_intake:<14} intake — TOGGLE on/off (latches, like the DS switch)",
         f"  {m.label_extake:<14} extake / unclog",
+        f"  {m.label_stow:<14} hold to stow the intake fully (idles at MID otherwise)",
         f"  {m.label_shoot:<14} manual fire (only with shooting.manual_fire; "
         "shooting is otherwise automatic)",
     ]
@@ -445,7 +456,7 @@ class HidSource:
         *,
         deadband: float = 0.12,
         expo: float = 0.35,
-        stick_layout: str = "4765",
+        stick_layout: str = "standard",
     ):
         self._rp = robot_params
         self._handle = handle
@@ -453,9 +464,14 @@ class HidSource:
         self._map = mapping_for(pad_type)
         self._deadband = deadband
         self._expo = expo
-        # Stick layout: "4765" (default, the REAL robot) = RIGHT stick translate, LEFT
-        # stick X rotate; "standard" = LEFT stick translate, RIGHT stick X rotate.
+        # Stick layout: "standard" (default) = LEFT stick translate, RIGHT stick X rotate;
+        # "4765" = RIGHT stick translate, LEFT stick X rotate (the real robot's FlightModule
+        # convention).
         self._stick_layout = stick_layout
+        # Intake is a LATCHING toggle, mirroring the real driver station's physical
+        # flip switch: the press EDGE flips it, and it stays flipped when released.
+        self._intake_latched = False
+        self._intake_was_pressed = False
 
     @property
     def connected(self) -> bool:
@@ -464,6 +480,13 @@ class HidSource:
     @property
     def pad_type(self) -> str:
         return self._pad_type
+
+    @property
+    def pad_name(self) -> str | None:
+        """SDL's name for the attached pad, for the startup summary — with two controllers
+        plugged in, the family ('switch_pro') does not say WHICH one this slot got."""
+        h = self._handle
+        return h.get_name() if h is not None else None
 
     def attach(
         self, handle: JoystickHandle, pad_type: str, mapping: PadMapping | None = None
@@ -476,6 +499,10 @@ class HidSource:
 
     def detach(self) -> None:
         self._handle = None
+        # Drop the intake latch with the pad: a robot whose driver unplugged must idle,
+        # and must not resume running its intake the instant the pad comes back.
+        self._intake_latched = False
+        self._intake_was_pressed = False
 
     def _axis(self, idx: int) -> float:
         h = self._handle
@@ -505,12 +532,12 @@ class HidSource:
         m = self._map
 
         # Select which stick translates and which axis rotates by layout:
-        #   "4765" (default, the REAL robot): RIGHT stick translate, LEFT stick X rotate.
-        #   "standard":                       LEFT  stick translate, RIGHT stick X rotate.
-        if self._stick_layout == "standard":
-            tx_axis, ty_axis, rot_axis = m.axis_lx, m.axis_ly, m.axis_rx
-        else:  # "4765"
+        #   "standard" (default): LEFT  stick translate, RIGHT stick X rotate.
+        #   "4765":               RIGHT stick translate, LEFT  stick X rotate.
+        if self._stick_layout == "4765":
             tx_axis, ty_axis, rot_axis = m.axis_rx, m.axis_ry, m.axis_lx
+        else:  # "standard"
+            tx_axis, ty_axis, rot_axis = m.axis_lx, m.axis_ly, m.axis_rx
 
         # Translate stick -> field-relative translate (radial deadband + expo).
         sx, sy = shape_stick(self._axis(tx_axis), self._axis(ty_axis), self._deadband, self._expo)
@@ -523,9 +550,16 @@ class HidSource:
         rot = shape_axis(self._axis(rot_axis), self._deadband, self._expo)
         omega = -rot * self._rp.max_omega
 
-        intake = self._trigger_pressed(m.axis_rt, m.buttons_rt) or self._button(m.button_rb)
+        pressed = self._trigger_pressed(m.axis_rt, m.buttons_rt) or self._button(m.button_rb)
+        if pressed and not self._intake_was_pressed:
+            self._intake_latched = not self._intake_latched
+        self._intake_was_pressed = pressed
+        intake = self._intake_latched
         shoot = self._trigger_pressed(m.axis_lt, m.buttons_lt) or self._button(m.button_lb)
         extake = any(self._button(b) for b in m.buttons_extake)
+        # Stow is a HOLD, not a latch: TOP is the pose that fouls the trench, so a driver
+        # must never be able to leave the robot parked there by mistoggling.
+        stow = self._button(m.button_stow)
 
         return RobotCommand(
             vx=vx,
@@ -534,6 +568,7 @@ class HidSource:
             intake_active=intake,
             extake=extake,
             shoot=shoot,
+            stow=stow,
         )
 
 
@@ -574,7 +609,7 @@ class ControllerManager:
         deadband: float = 0.12,
         expo: float = 0.35,
         max_slots: int = 5,
-        stick_layout: str = "4765",
+        stick_layout: str = "standard",
     ):
         self._backend = backend
         self._rp = robot_params

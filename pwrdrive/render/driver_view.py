@@ -34,15 +34,23 @@ import numpy as np
 
 from pwrdrive.core.model import FieldData
 
-# Standing eye height of a 50th-percentile adult (ANSUR II standing eye height spans
-# ~1.52 m to ~1.73 m across the population; 1.65 m is mid-band). FRC drivers stand at
-# field level behind the alliance wall, so this is the eye, not a raised platform.
-DEFAULT_EYE_HEIGHT = 1.65
+# Eye height. A driver stands ON the driver-station platform, which is raised above the
+# carpet, so this is higher than a 1.65 m standing eye at field level. At field level the
+# near ~2.6 m of carpet falls below the frustum and the driver cannot see their own end of
+# the field — which is exactly what a driver looks at most.
+DEFAULT_EYE_HEIGHT = 2.20
 
-# Horizontal field of view. Human single-eye comfortable vision is ~60 deg; a driver
-# scanning the field sweeps wider, and a narrow frustum makes the field feel further away
-# than it is, so the default sits at the top of the plausible band.
-DEFAULT_HFOV_DEG = 70.0
+# Horizontal field of view. A human scanning a field has a usable horizontal field far
+# wider than a camera's: 70 deg framed a keyhole that read like standing well INTO the
+# field with the near half cut off. 100 deg shows wall-to-wall without the barrel-ish
+# edge stretch that sets in past ~105 deg.
+DEFAULT_HFOV_DEG = 100.0
+
+# Where the eye aims, as a fraction of field length from the driver's own wall. Aiming at
+# the far-away field CENTRE tips the frustum up and drops the near carpet out of frame;
+# aiming into the driver's own half keeps their end of the field on screen and still
+# reaches the far wall inside the vertical FOV.
+_AIM_FRACTION = 0.363
 
 # How far behind the alliance wall PLANE the eye stands. The wall itself is 0.1 m thick,
 # and drivers stand at the glass, so this is essentially "at the wall".
@@ -106,12 +114,16 @@ def driver_eye(
     eye_height: float = DEFAULT_EYE_HEIGHT,
     hfov_deg: float = DEFAULT_HFOV_DEG,
 ) -> DriverEye:
-    """The driver-station viewpoint for ``alliance`` ("blue" / "red"). Looks at the field
-    centre at carpet level, which puts the horizon high in frame and the carpet — where the
-    robot is — under the driver's eye."""
-    cx, cy = field.center
-    x = -_DRIVER_STANDOFF if alliance == "blue" else field.length + _DRIVER_STANDOFF
-    return DriverEye(pos=(x, cy, eye_height), target=(cx, cy, 0.0), hfov_deg=hfov_deg)
+    """The driver-station viewpoint for ``alliance`` ("blue" / "red"). Aims into the
+    driver's own half at carpet level, so their end of the field — where their robot spends
+    most of the match — stays in frame along with the far wall."""
+    _, cy = field.center
+    aim = field.length * _AIM_FRACTION
+    if alliance == "blue":
+        x, tx = -_DRIVER_STANDOFF, aim
+    else:
+        x, tx = field.length + _DRIVER_STANDOFF, field.length - aim
+    return DriverEye(pos=(x, cy, eye_height), target=(tx, cy, 0.0), hfov_deg=hfov_deg)
 
 
 def station_depth(field: FieldData, alliance: str) -> float:
@@ -206,10 +218,7 @@ class DriverViewRenderer:
         # cameras carry their own fovy, so the robot feeds are unaffected). Visual-only
         # field: nothing in physics or determinism reads it.
         self._model.vis.global_.fovy = self.eye.fovy_deg(self._width / self._height)
-        # Same driver aids the top-down view opts into (group 4: alliance topplate +
-        # heading nose) — they are the only thing marking which robot is yours.
         self._scene_option = mujoco.MjvOption()
-        self._scene_option.geomgroup[4] = 1
 
     @property
     def width(self) -> int:

@@ -47,7 +47,17 @@ import numpy as np
 
 from pwrdrive.assets import gltf as g
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# Colors closer than this in RGB are the same material to the eye; quantizing here keeps
+# near-duplicate CAD materials (83 in Robot-Full.glb, many differing in the 4th decimal)
+# from each becoming its own mesh asset.
+_COLOR_QUANT = 1 / 64.0
+# Per-group cap on distinct-color parts. Beyond this the smallest parts are folded into
+# the nearest surviving color — a part that small is a fastener, not a read.
+_MAX_PARTS_PER_GROUP = 32
+# glTF default base color when a primitive has no material.
+_DEFAULT_RGBA = (0.7, 0.7, 0.7, 1.0)
 
 # Change of basis Y-up (glTF) -> Z-up (MuJoCo): v' = (x, -z, y).
 YUP_TO_ZUP = np.array(
@@ -82,6 +92,10 @@ _SETTINGS = {
     "field_origin_shift_m": list(FIELD_ORIGIN_SHIFT),
     "obj_precision": "%.6f",
     "decimation": "skipped (no lightweight decimator; triangle counts recorded)",
+    "material_split": (
+        f"one OBJ part per glTF baseColorFactor, quantized to {_COLOR_QUANT}, "
+        f"max {_MAX_PARTS_PER_GROUP} parts/group"
+    ),
 }
 
 
@@ -118,23 +132,61 @@ def _node_name(gltf, idx: int) -> str:
     return gltf.nodes[idx].name or f"<node:{idx}>"
 
 
+def _material_rgba(gltf, material_index: int | None) -> tuple[float, float, float, float]:
+    """Base color of a glTF material, quantized so near-identical CAD materials merge."""
+    if material_index is None or not gltf.materials:
+        return _DEFAULT_RGBA
+    pbr = gltf.materials[material_index].pbrMetallicRoughness
+    factor = pbr.baseColorFactor if pbr is not None else None
+    if not factor:
+        return _DEFAULT_RGBA
+    rgba = [min(1.0, max(0.0, float(c))) for c in list(factor)[:4]]
+    while len(rgba) < 4:
+        rgba.append(1.0)
+    return tuple(round(c / _COLOR_QUANT) * _COLOR_QUANT for c in rgba)  # type: ignore[return-value]
+
+
 class _MeshCache:
     """Lazy per-mesh decode cache (meshes are instanced by multiple nodes)."""
 
     def __init__(self, gltf, blob: bytes):
         self._gltf = gltf
         self._blob = blob
-        self._cache: dict[int, list[tuple[np.ndarray, np.ndarray]]] = {}
+        self._cache: dict[int, list[tuple[tuple[float, ...], np.ndarray, np.ndarray]]] = {}
 
-    def primitives(self, mesh_index: int) -> list[tuple[np.ndarray, np.ndarray]]:
+    def primitives(self, mesh_index: int) -> list[tuple[tuple[float, ...], np.ndarray, np.ndarray]]:
         if mesh_index not in self._cache:
             prims = []
             for prim in self._gltf.meshes[mesh_index].primitives:
                 decoded = g.decode_primitive(self._gltf, self._blob, prim)
                 if decoded is not None:
-                    prims.append(decoded)
+                    prims.append((_material_rgba(self._gltf, prim.material), *decoded))
             self._cache[mesh_index] = prims
         return self._cache[mesh_index]
+
+
+def _merge_buckets(
+    buckets: dict[tuple[float, ...], tuple[list[np.ndarray], list[np.ndarray], int]],
+) -> list[tuple[tuple[float, ...], np.ndarray, np.ndarray]]:
+    """Concatenate each color bucket, then fold the smallest ones into their nearest
+    surviving color until at most ``_MAX_PARTS_PER_GROUP`` remain."""
+    parts = [
+        (rgba, np.concatenate(vs), np.concatenate(fs))
+        for rgba, (vs, fs, _) in buckets.items()
+        if vs
+    ]
+    parts.sort(key=lambda p: len(p[2]), reverse=True)
+    if len(parts) <= _MAX_PARTS_PER_GROUP:
+        return parts
+
+    keep = parts[:_MAX_PARTS_PER_GROUP]
+    merged: list[list] = [[rgba, [v], [f]] for rgba, v, f in keep]
+    keep_rgb = np.array([p[0][:3] for p in keep])
+    for rgba, v, f in parts[_MAX_PARTS_PER_GROUP:]:
+        nearest = int(np.argmin(np.sum((keep_rgb - np.array(rgba[:3])) ** 2, axis=1)))
+        merged[nearest][1].append(v)
+        merged[nearest][2].append(f + sum(len(x) for x in merged[nearest][1][:-1]))
+    return [(rgba, np.concatenate(vs), np.concatenate(fs)) for rgba, vs, fs in merged]
 
 
 def _collect_group(
@@ -143,27 +195,30 @@ def _collect_group(
     node_indices: list[int],
     world: dict[int, np.ndarray],
     pre: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Concatenate all mesh geometry under `node_indices`, transformed by
-    `pre @ world[node]`. Returns (vertices (n,3), faces (m,3) 0-based)."""
-    verts: list[np.ndarray] = []
-    faces: list[np.ndarray] = []
-    offset = 0
+) -> list[tuple[tuple[float, ...], np.ndarray, np.ndarray]]:
+    """Concatenate the mesh geometry under `node_indices` (transformed by
+    `pre @ world[node]`) into one part PER MATERIAL COLOR.
+
+    Splitting by material is what lets the scene render the CAD's real colors: MuJoCo
+    binds one material per geom, so a group that mixes black polycarbonate, bare
+    aluminium and green anodizing has to become one mesh per color or lose all three.
+    Returns [(rgba, vertices (n,3), faces (m,3) 0-based)], largest part first.
+    """
+    buckets: dict[tuple[float, ...], tuple[list[np.ndarray], list[np.ndarray], int]] = {}
     for idx in node_indices:
         node = gltf.nodes[idx]
         if node.mesh is None:
             continue
         m = pre @ world[idx]
         rot, trans = m[:3, :3], m[:3, 3]
-        for positions, prim_faces in cache.primitives(node.mesh):
+        for rgba, positions, prim_faces in cache.primitives(node.mesh):
             if not len(positions):
                 continue
-            verts.append(positions @ rot.T + trans)
-            faces.append(prim_faces + offset)
-            offset += len(positions)
-    if not verts:
-        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
-    return np.concatenate(verts), np.concatenate(faces)
+            vs, fs, offset = buckets.setdefault(rgba, ([], [], 0))
+            vs.append(positions @ rot.T + trans)
+            fs.append(prim_faces + offset)
+            buckets[rgba] = (vs, fs, offset + len(positions))
+    return _merge_buckets(buckets)
 
 
 def _write_obj(path: Path, group_name: str, verts: np.ndarray, faces: np.ndarray) -> int:
@@ -181,20 +236,45 @@ def _write_obj(path: Path, group_name: str, verts: np.ndarray, faces: np.ndarray
 
 
 def _group_entry(
-    file_name: str, node_names: list[str], verts: np.ndarray, faces: np.ndarray, **extra: Any
+    parts: list[tuple[tuple[float, ...], np.ndarray, np.ndarray]],
+    part_files: list[str],
+    node_names: list[str],
+    **extra: Any,
 ) -> dict[str, Any]:
+    all_verts = [v for _, v, _ in parts if len(v)]
     entry: dict[str, Any] = {
-        "file": file_name,
+        "parts": [
+            {
+                "file": file_name,
+                "rgba": [round(float(c), 6) for c in rgba],
+                "vertices": int(len(v)),
+                "triangles": int(len(f)),
+            }
+            for file_name, (rgba, v, f) in zip(part_files, parts, strict=True)
+        ],
         "node_count": len(node_names),
         "nodes": node_names,
-        "vertices": int(len(verts)),
-        "triangles": int(len(faces)),
+        "vertices": int(sum(len(v) for _, v, _ in parts)),
+        "triangles": int(sum(len(f) for _, _, f in parts)),
     }
-    if len(verts):
-        entry["bbox_min"] = _round3(verts.min(axis=0))
-        entry["bbox_max"] = _round3(verts.max(axis=0))
+    if all_verts:
+        entry["bbox_min"] = _round3(np.concatenate(all_verts).min(axis=0))
+        entry["bbox_max"] = _round3(np.concatenate(all_verts).max(axis=0))
     entry.update(extra)
     return entry
+
+
+def _write_parts(
+    out_dir: Path, key: str, parts: list[tuple[tuple[float, ...], np.ndarray, np.ndarray]]
+) -> tuple[list[str], int]:
+    """Write one OBJ per color part; returns (file names, total bytes)."""
+    names: list[str] = []
+    total = 0
+    for i, (_, verts, faces) in enumerate(parts):
+        file_name = f"{key}__p{i:02d}.obj"
+        total += _write_obj(out_dir / file_name, f"{key}_p{i:02d}", verts, faces)
+        names.append(file_name)
+    return names, total
 
 
 def _manifest_up_to_date(out_dir: Path, source_sha1: str) -> bool:
@@ -209,7 +289,11 @@ def _manifest_up_to_date(out_dir: Path, source_sha1: str) -> bool:
         return False
     if manifest.get("settings_sha1") != _settings_sha1():
         return False
-    return all((out_dir / grp["file"]).exists() for grp in manifest.get("groups", {}).values())
+    return all(
+        (out_dir / part["file"]).exists()
+        for grp in manifest.get("groups", {}).values()
+        for part in grp.get("parts", [])
+    )
 
 
 def _write_manifest(out_dir: Path, manifest: dict[str, Any]) -> Path:
@@ -276,13 +360,12 @@ def build_robot(
     totals = {"vertices": 0, "triangles": 0, "obj_bytes": 0}
 
     def emit(key: str, nodes: list[int], pre: np.ndarray, **extra: Any) -> None:
-        verts, faces = _collect_group(gltf, cache, nodes, world, pre)
-        file_name = f"{key}.obj"
-        size = _write_obj(out_dir / file_name, key, verts, faces)
+        parts = _collect_group(gltf, cache, nodes, world, pre)
+        part_files, size = _write_parts(out_dir, key, parts)
         names = [_node_name(gltf, i) for i in nodes if gltf.nodes[i].mesh is not None]
-        groups[key] = _group_entry(file_name, names, verts, faces, **extra)
-        totals["vertices"] += len(verts)
-        totals["triangles"] += len(faces)
+        groups[key] = _group_entry(parts, part_files, names, **extra)
+        totals["vertices"] += sum(len(v) for _, v, _ in parts)
+        totals["triangles"] += sum(len(f) for _, _, f in parts)
         totals["obj_bytes"] += size
 
     emit("chassis", chassis_nodes, robot_xform, frame="robot_root_zup")
@@ -389,16 +472,15 @@ def build_field(
         nodes: list[int] = []
         for top in group_nodes[key]:
             nodes.extend(g.subtree_indices(children, top))
-        verts, faces = _collect_group(gltf, cache, nodes, world, pre)
-        if not len(faces):
+        parts = _collect_group(gltf, cache, nodes, world, pre)
+        if not any(len(f) for _, _, f in parts):
             empty.append(key)
             continue
-        file_name = f"{key}.obj"
-        size = _write_obj(out_dir / file_name, key, verts, faces)
+        part_files, size = _write_parts(out_dir, key, parts)
         names = sorted({_node_name(gltf, i) for i in group_nodes[key]})
-        groups[key] = _group_entry(file_name, names, verts, faces, frame="wpilib_blue_corner_zup")
-        totals["vertices"] += len(verts)
-        totals["triangles"] += len(faces)
+        groups[key] = _group_entry(parts, part_files, names, frame="wpilib_blue_corner_zup")
+        totals["vertices"] += sum(len(v) for _, v, _ in parts)
+        totals["triangles"] += sum(len(f) for _, _, f in parts)
         totals["obj_bytes"] += size
 
     manifest = {

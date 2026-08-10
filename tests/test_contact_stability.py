@@ -238,8 +238,14 @@ def test_bump_crossing_full_speed_center():
 
 def test_bump_crossing_full_speed_partial_edge():
     """Crossing with only partial footprint overlap on the bump edge (the pre-fix
-    10 m/s launch case, y0=2.0 on bump_blue_low)."""
-    _bump_crossing(y0=2.0, hop_limit=0.16)
+    10 m/s launch case, y0=2.0 on bump_blue_low).
+
+    ``settles_on_carpet=False`` since the BUMP started costing real speed (drivetrain
+    wheel-ground support + belly drag): this lane now coasts to rest at x=5.54 with its
+    rear still on the far ramp and one corner unloaded (z=0.3044), where it used to carry
+    3.5 m/s clear to x=6.87. It still crosses, lands controlled and stays upright; the
+    ride height it stops at is the scenario's, not an invariant."""
+    _bump_crossing(y0=2.0, hop_limit=0.16, settles_on_carpet=False)
 
 
 def test_bump_crossing_full_speed_hub_side_edge():
@@ -261,7 +267,9 @@ def test_bump_crossing_full_speed_hub_side_edge():
     _bump_crossing(y0=3.0, hop_limit=0.16, x0=2.0)
 
 
-def _bump_crossing(y0: float, hop_limit: float, x0: float = 1.0) -> None:
+def _bump_crossing(
+    y0: float, hop_limit: float, x0: float = 1.0, settles_on_carpet: bool = True
+) -> None:
     crest_top_z = 0.16537 + 0.25  # crest height + body-center rest height
     cfg = Config(
         seed=0,
@@ -296,7 +304,10 @@ def _bump_crossing(y0: float, hop_limit: float, x0: float = 1.0) -> None:
     assert float(np.linalg.norm(s.robot_vel[0, :3])) < 0.2, "did not land/stop controlled"
     assert _upright(s.robot_quat[0]) > 0.95, "not upright after crossing"
     assert stats["max_z"] - 0.25 >= 0.02, "never got a wheel onto the bump (scenario missed)"
-    assert abs(float(s.robot_z[0]) - 0.25) < 0.02, "not resting on the carpet after crossing"
+    if settles_on_carpet:
+        assert abs(float(s.robot_z[0]) - 0.25) < 0.02, "not resting on the carpet after crossing"
+    else:
+        assert float(s.robot_z[0]) < crest_top_z - 0.05, "ended perched on the crest"
     assert s.robot_pose[0, 0] > 5.0, "never actually crossed the bump"
 
 

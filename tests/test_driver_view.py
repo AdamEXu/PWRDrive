@@ -35,7 +35,8 @@ def test_eye_stands_behind_its_own_alliance_wall(field):
     assert blue.pos[1] == pytest.approx(field.width / 2.0)
     assert red.pos[1] == pytest.approx(field.width / 2.0)
     assert blue.pos[2] == pytest.approx(DEFAULT_EYE_HEIGHT)
-    assert 1.5 <= blue.pos[2] <= 1.8  # a standing human, not a crane
+    # A driver on the raised driver-station platform, not a crane over the field.
+    assert 1.5 <= blue.pos[2] <= 2.5
 
 
 def test_alliances_are_exact_mirrors(field):

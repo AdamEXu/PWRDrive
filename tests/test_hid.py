@@ -249,7 +249,7 @@ def test_digital_trigger_buttons_fire_intake_and_shoot():
 def test_switch_pad_translates_off_its_own_right_stick():
     """A Pro Controller in the 4765 layout: right stick = axes 2/3, not the Xbox 3/4."""
     js = StubJoystick(1, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
-    src = HidSource(RP, js, PadType.SWITCH_PRO, deadband=0.0, expo=0.0)
+    src = HidSource(RP, js, PadType.SWITCH_PRO, deadband=0.0, expo=0.0, stick_layout="4765")
     js.axes[3] = -1.0  # right stick UP -> +x (down the field)
     cmd = src.poll()
     assert cmd.vx == pytest.approx(RP.max_vel)
@@ -263,7 +263,7 @@ def test_manager_refines_the_mapping_from_the_backends_sdl_row():
     js = StubJoystick(7, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
     backend = StubBackend(present=[js])
     backend.sdl_mapping = lambda index: {"rightx": "a2", "righty": "a3", "rightshoulder": "b10"}
-    manager = ControllerManager(RP, {0: 0}, backend)
+    manager = ControllerManager(RP, {0: 0}, backend, stick_layout="4765")
     manager.bind_present_pads()
     source = manager.source_for_robot(0)
     js.axes[3] = -1.0
@@ -291,10 +291,10 @@ def test_hidsource_absent_pad_emits_zero_command():
 
 
 def test_hidsource_4765_layout_right_stick_translates():
-    """Default (4765) layout: RIGHT stick translates, LEFT stick X rotates (the real robot).
+    """4765 layout: RIGHT stick translates, LEFT stick X rotates (the real robot).
     Right stick axes are 3 (X) / 4 (Y)."""
     js = StubJoystick(1, "Xbox Controller")
-    src = HidSource(RP, js, PadType.XBOX, deadband=0.1, expo=0.0)  # default stick_layout="4765"
+    src = HidSource(RP, js, PadType.XBOX, deadband=0.1, expo=0.0, stick_layout="4765")
     # Push RIGHT stick fully "up" (axis 4 = -1) -> world +x at max_vel.
     js.axes[3] = 0.0
     js.axes[4] = -1.0
@@ -310,18 +310,18 @@ def test_hidsource_4765_layout_right_stick_translates():
 
 
 def test_hidsource_4765_layout_left_stick_x_rotates():
-    """Default (4765) layout: LEFT stick X (axis 0) rotates (left = +omega CCW)."""
+    """4765 layout: LEFT stick X (axis 0) rotates (left = +omega CCW)."""
     js = StubJoystick(1, "Xbox Controller")
-    src = HidSource(RP, js, PadType.XBOX, deadband=0.1, expo=0.0)
+    src = HidSource(RP, js, PadType.XBOX, deadband=0.1, expo=0.0, stick_layout="4765")
     js.axes[0] = -1.0  # left stick left -> +omega (CCW)
     cmd = src.poll()
     assert cmd.omega == pytest.approx(RP.max_omega, rel=1e-6)
 
 
 def test_hidsource_standard_layout_left_stick_translates():
-    """"standard" layout: LEFT stick translates, RIGHT stick X rotates (the flip)."""
+    """Default ("standard") layout: LEFT stick translates, RIGHT stick X rotates."""
     js = StubJoystick(1, "Xbox Controller")
-    src = HidSource(RP, js, PadType.XBOX, deadband=0.1, expo=0.0, stick_layout="standard")
+    src = HidSource(RP, js, PadType.XBOX, deadband=0.1, expo=0.0)
     js.axes[0] = 0.0
     js.axes[1] = -1.0  # left stick up -> world +x.
     cmd = src.poll()
@@ -337,19 +337,25 @@ def test_hidsource_triggers_and_buttons():
     js = StubJoystick(1, "Xbox Controller")
     src = HidSource(RP, js, PadType.XBOX)
     m = mapping_for(PadType.XBOX)
-    # Right trigger pressed (axis -> +1) => intake.
+    # Intake LATCHES on the press edge and STAYS on when the trigger is released, the way
+    # the real driver station's flip switch does — it is not a hold-to-run button.
     js.axes[m.axis_rt] = 1.0
     assert src.poll().intake_active
-    # Left trigger pressed => shoot.
+    js.axes[m.axis_rt] = -1.0
+    assert src.poll().intake_active, "intake must stay latched after release"
+    # Left trigger pressed => shoot (an ordinary momentary press).
     js.axes[m.axis_lt] = 1.0
     assert src.poll().shoot
-    # Reset triggers, press an extake button.
-    js.axes[m.axis_rt] = -1.0
     js.axes[m.axis_lt] = -1.0
+    # Press an extake button.
     js.buttons[m.buttons_extake[0]] = 1
     assert src.poll().extake
-    # Right bumper also fires intake (button OR trigger).
     js.buttons[m.buttons_extake[0]] = 0
+    # The right bumper is the same toggle: pressing it now latches intake back OFF.
+    js.buttons[m.button_rb] = 1
+    assert not src.poll().intake_active
+    js.buttons[m.button_rb] = 0
+    src.poll()  # the release has to be SEEN before the next press is a new edge
     js.buttons[m.button_rb] = 1
     assert src.poll().intake_active
 
@@ -409,8 +415,8 @@ def test_manager_hotplug_add_then_remove():
     assert mgr.connection_status()[0] == "pad0:xbox"
     src = mgr.source_for_robot(0)
     assert src.connected
-    # Default (4765) layout: RIGHT stick translates -> push right-Y (axis 4) up for +x.
-    js.axes[4] = -1.0
+    # Default ("standard") layout: LEFT stick translates -> push left-Y (axis 1) up for +x.
+    js.axes[1] = -1.0
     assert src.poll().vx == pytest.approx(RP.max_vel, rel=1e-6)
     msgs = mgr.drain_messages()
     assert any("connected" in m for m in msgs)
@@ -506,23 +512,35 @@ def test_explicit_pad_bindings_keep_their_slots():
     assert _pad_slot_map(config) == {0: 1, 1: 0}
 
 
-def test_connected_pad_drives_the_human_robot_the_way_the_app_wires_it():
-    """The whole app path with a fake SDL layer: slot map -> manager -> sources. A stick
-    deflection must reach the robot's RobotCommand, and unplugging hands it to the keyboard."""
+@pytest.mark.parametrize(("layout", "translate_y_axis"), [("standard", 1), ("4765", 3)])
+def test_connected_pad_drives_the_human_robot_the_way_the_app_wires_it(
+    layout, translate_y_axis
+):
+    """The whole app path with a fake SDL layer: slot map -> manager -> sources, wired from
+    the config the way ``run_windowed`` wires it. A translate-stick deflection must reach the
+    robot's RobotCommand, and unplugging must hand the robot back to the keyboard.
+
+    Both layouts are covered so this stays a test of BINDING, not of whichever stick
+    assignment happens to be the default."""
     from pwrdrive.app.cli import _build_sources, _pad_slot_map
     from pwrdrive.control.keyboard import KeyboardSource
 
-    config = _human_config()
+    config = _human_config(stick_layout=layout)
     js = StubJoystick(9, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
     backend = StubBackend(present=[js])
-    manager = ControllerManager(RP, _pad_slot_map(config), backend)
+    manager = ControllerManager(
+        RP,
+        _pad_slot_map(config),
+        backend,
+        stick_layout=str(config.controls.stick_layout.value),
+    )
     manager.process_events()
 
     keyboard = KeyboardSource(config.robot_params)
     sources = _build_sources(config, keyboard=keyboard, manager=manager)
     assert isinstance(sources[0], HidSource)
 
-    js.axes[3] = -1.0  # right stick UP -> +x at max speed (4765 layout)
+    js.axes[translate_y_axis] = -1.0  # translate stick UP -> +x at max speed
     cmd = sources[0].poll()
     assert cmd.vx == pytest.approx(config.robot_params.max_vel, rel=1e-6)
 
@@ -540,3 +558,5 @@ def test_no_pad_connected_falls_back_to_the_keyboard():
     manager.process_events()
     keyboard = KeyboardSource(config.robot_params)
     assert _build_sources(config, keyboard=keyboard, manager=manager)[0] is keyboard
+    # --no-pad / PWRDRIVE_NO_JOYSTICK build no manager at all; the keyboard still drives.
+    assert _build_sources(config, keyboard=keyboard, manager=None)[0] is keyboard
