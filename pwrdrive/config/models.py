@@ -1057,14 +1057,16 @@ class MechanismConfig(BaseModel):
     #
     # DERIVED, not measured. The end points are pinned by geometry that IS known -- the
     # mouth end sits at ``intake.capture_center`` (the deployed roller, CAD) and the turret
-    # end at ``shooting.turret_offset`` -- but the two interior points are a plausible route
-    # between them, not a CAD trace of the real intestine. Its length (0.55 m) is what
-    # matters for behaviour: it sets queue throughput and how far a shove has to travel.
+    # end at ``shooting.turret_offset``, the CAD turret pivot, so a ball finishes transit
+    # exactly where the flywheel takes it and is then launched from the hood a muzzle_radius
+    # further out. The two interior points are a plausible route between them, not a CAD
+    # trace of the real intestine. Its length is what matters for behaviour: it sets queue
+    # throughput and how far a shove has to travel.
     path_points: tuple[tuple[float, float, float], ...] = (
         (0.58, 0.0, -0.175),
         (0.30, 0.0, -0.165),
         (0.08, 0.0, -0.060),
-        (0.00, 0.0, 0.000),
+        (-0.007431, -0.004719, 0.147),
     )
     # Jam roll rates (seeded, per event). Modest by default so jams are an occasional
     # texture, not a constant nuisance.

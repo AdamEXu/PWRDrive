@@ -153,24 +153,23 @@ From the **shooting system** (`core.shooting.ShotEvent`):
 
 | kind | payload |
 |---|---|
-| `FIRED` | `(ball_id, arrival_tick, accurate)` — valid auto-fire → ball in flight to the hub. `accurate=False` means the shot left the turret but missed the opening (the shooter accuracy model: aim error, wheel-speed error, chassis yaw at release, range beyond the regressed band). |
-| `DRIBBLE` | `(ball_id, reason)` — invalid auto-fire (`reason` ∈ `zone`/`range`/`los`); with `mechanism.eject_invalid=True` (default) the ball dribble-ejects low+slow out the turret (rejoins IN_PLAY next to the robot), NO flight, NO foul. |
-| `HELD` | `(reason,)` — invalid + `eject_invalid=False`, or `manual_fire` with no trigger, or the MECHANISM is not ready (`reason` ∈ `spinup`/`aim`, mirroring `ContinuousShooter`'s indexer gate): the ready front ball waits at the path end. |
-| `FOUL_G407` | `(beneficiary_alliance, 15)` — legacy G407 path preserved for `shooting.policy=miss_eject`: an out-of-zone dribble credits a MAJOR foul to the opponent. |
-| `ARRIVAL` | `(ball_id, alliance, scored_bool, accurate_bool)` — an inaccurate flight resolves to `scored=False` WITHOUT an FSM assessment, so it emits no `FUEL_SCORED`/`FUEL_MISSED`. |
+| `FIRED` | `(ball_id, arrival_tick, goes_in)` — the indexer fed and the ball left the muzzle. `arrival_tick` is the tick its ARC crosses the hub opening plane, or `-1` when the arc does not go in; `goes_in` is the same fact as a bool. Both are decided at release from the launch state — flight is analytic. |
+| `HELD` | `(reason,)` — the indexer did NOT feed. `reason` ∈ `spinup`/`aim` (the two gates in `ContinuousShooter.java:115-120`) or `manual` (`shooting.manual_fire` with no trigger — a sim-only seam). There are no others: the real robot has no position, range or line-of-sight check. |
+| `MISSED` | `(ball_id, long_m, left_m)` — the ball came down without going in, and WHERE it crossed the opening plane relative to the opening centre: metres along the shot line (positive = long) and across it (positive = left). Both `NaN` when the shot never climbed to the opening height at all. The ball is handed back to the physics engine and becomes loose IN_PLAY fuel where it lands. |
+| `FOUL_G407` | `(beneficiary_alliance, 15)` — `shooting.policy=miss_eject`: launching from outside your own ALLIANCE ZONE credits a MAJOR foul to the opponent (manual p65). The ball still flies; G407 is a scoring rule, not an interlock. |
+| `ARRIVAL` | `(ball_id, alliance, scored_bool, True)` — the ball fell through the opening. `scored=False` when the hub was inactive or G407 applied. The fourth field is retained for schema stability and is always `True` (a ball that did not go in emits `MISSED`, not `ARRIVAL`). |
 | `RECIRC` | `(ball_id, alliance)` |
 
-> **Mechanism rebuild** (`REFUSED` / `MISS_EJECT` retired). The real robot has no shoot
-> button and no hopper: an intaked ball flows through the "intestine" and AUTO-FIRES out the
-> turret. Invalid auto-fires now `DRIBBLE` (or `HELD`) rather than the old `REFUSED` /
-> `MISS_EJECT`. The `EventKind` class still lists the retired tags for back-compat readers.
+> `REFUSED`, `MISS_EJECT` and `DRIBBLE` are retired. The first two predate the mechanism
+> rebuild; `DRIBBLE` went with the out-of-zone dribble-eject, which had no counterpart in the
+> robot code — the real robot shoots from wherever it is standing.
 
 Synthesized from the **fuel-state diff** / detected in `Sim` (read-only):
 
 | kind | payload |
 |---|---|
 | `CAPTURE` | `(ball_id,)` — IN_PLAY → HOPPERED (into the flow-through path; owner = `robot`). |
-| `EXTAKE` | `(ball_id,)` — HOPPERED → IN_PLAY via the driver's **Unclog** (reverse-eject the frontmost path ball; owner_before = `robot`). A `DRIBBLE` is *not* synthesized as an `EXTAKE`. |
+| `EXTAKE` | `(ball_id,)` — HOPPERED → IN_PLAY via the driver's **Unclog** (reverse-eject the frontmost path ball; owner_before = `robot`). A launch is *not* synthesized as an `EXTAKE`. |
 | `INTAKE_IMPACT` | `(victim, aggressor, impulse_newtons)` — another robot slammed `victim`'s DEPLOYED intake with normal force ≥ `mechanism.impact_min_force`. A future-RL signal (no damage modeling); also bumps `robot_intake_impacts[victim]`. |
 
 Events **align** with the tick table: an event with tick `i` was produced during

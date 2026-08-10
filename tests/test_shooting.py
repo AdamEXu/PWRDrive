@@ -1243,7 +1243,7 @@ def test_state_copy_deep_copies_impacts():
 
 def test_recording_round_trip_v7(tmp_path):
     """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V7:
-    robot_intake_impacts and the new event kinds (DRIBBLE / INTAKE_IMPACT) survive, and the
+    robot_intake_impacts and the new event kinds (MISSED / INTAKE_IMPACT) survive, and the
     reconstructed State matches the recorded State bit-for-bit on the new field."""
     from pwrdrive.record.reader import SessionReader
     from pwrdrive.record.writer import ParquetRecorder
@@ -1296,7 +1296,8 @@ def test_an_out_of_zone_ball_leaves_and_does_not_come_straight_back():
         match=MatchConfig(practice_mode=False),  # match running -> auto-fire attempts fire.
         fuel=FuelConfig(pool_size=3, depot_count=0, chute_count=0, preload=0),
         # x=8 is the neutral zone (outside both alliance zones) -> every auto-fire is invalid
-        # (G407) -> DRIBBLE. Idle control so only our injected intake flag drives the mechanism.
+        # (G407) -> a launch that does not count. Idle control so only our injected intake
+        # flag drives the mechanism.
         robots=(
             RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(8.0, 4.0345, 0.0)),
         ),

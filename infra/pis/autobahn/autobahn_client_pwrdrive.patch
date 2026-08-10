@@ -1,0 +1,33 @@
+--- a/autobahn_client/client.py
++++ b/autobahn_client/client.py
+@@ -90,7 +90,10 @@
+         await self.__init_rpc_services()
+ 
+         if self.reconnect:
+-            asyncio.create_task(self._maintain_connection())
++            # PWRDrive patch 2026-07-06: asyncio only keeps weak references to
++            # tasks, so an unreferenced maintenance task can be garbage
++            # collected, silently disabling reconnection. Keep a strong ref.
++            self._maintain_task = asyncio.create_task(self._maintain_connection())
+ 
+     async def _connect(self) -> object | None:
+         """Establish the default websocket transport."""
+@@ -163,7 +166,17 @@
+             message_type=MessageType.PUBLISH, topic=topic, payload=payload
+         )
+ 
+-        await self._send_raw(message.SerializeToString())
++        # PWRDrive patch 2026-07-06: a publisher must never die because the
++        # transport dropped mid-send. Match the lib's own "drop when not
++        # connected" semantics and let _maintain_connection reconnect.
++        try:
++            await self._send_raw(message.SerializeToString())
++        except websockets.exceptions.ConnectionClosed:
++            logger.warning(
++                "Dropped publish message to topic %s because the connection closed",
++                topic,
++            )
++            self._set_connected(False)
+ 
+     async def subscribe(
+         self, topic: str, callback: Callable[[bytes], Awaitable[None]]

@@ -53,19 +53,16 @@ class EventKind:
     GAME_DATA_LATCH = EventType.GAME_DATA_LATCH.value
     G403_FOUL = EventType.G403_FOUL.value
     MATCH_END = EventType.MATCH_END.value
-    # From ShootingSystem (ShotEvent.kind — ShotResult values + scheduled/side tags):
+    # From ShootingSystem (ShotEvent.kind — ShotResult values + what became of the ball):
     SHOT_FIRED = "FIRED"
-    SHOT_REFUSED = "REFUSED"
-    SHOT_MISS_EJECT = "MISS_EJECT"
+    HELD = "HELD"
     ARRIVAL = "ARRIVAL"
+    MISSED = "MISSED"
     RECIRC = "RECIRC"
     FOUL_G407 = "FOUL_G407"
     # From the intake system (captures/extakes), synthesized by the recorder:
     CAPTURE = "CAPTURE"
     EXTAKE = "EXTAKE"
-    # From the shooting system (mechanism rebuild): invalid auto-fire dribble-eject.
-    DRIBBLE = "DRIBBLE"
-    HELD = "HELD"
     # Intake-impact signal: something hit a robot's intake collider above the free closing
     # speed. Payload (victim, aggressor, impulse_newton_seconds); aggressor is -1 when the
     # other party is field geometry. One event per contact episode, at onset.

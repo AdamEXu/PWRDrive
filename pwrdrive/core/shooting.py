@@ -23,8 +23,8 @@ Where the ball goes
 It is a projectile, not a schedule. It leaves the MUZZLE (the turret pivot plus the hood
 radius, ``shooting.turret_offset`` + ``shooting.muzzle_radius``), in the direction the
 turret is ACTUALLY pointing (chassis yaw + ``ShooterSystem.turret``, which is a slew with
-lag, not a teleport onto the bearing), at ``TurretConstants.kTurretTheta`` = 45 deg of
-elevation, at a speed that comes from the live flywheel state (``ballistics.muzzle_speed``),
+lag, not a teleport onto the bearing), at ``ballistics.LAUNCH_ELEVATION``, at a speed that
+comes from the live flywheel state (``ballistics.muzzle_speed``),
 plus the chassis' own velocity — the ball carries the robot's motion, which is the entire
 reason ContinuousAimCommand lead-compensates at all.
 

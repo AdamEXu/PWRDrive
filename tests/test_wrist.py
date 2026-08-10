@@ -194,8 +194,14 @@ def test_the_three_d_host_cannot_intake_with_the_wrist_raised():
     """The hardware cannot: IntakeCommand.execute() sets BOTTOM and runs the roller in the
     same branch, so an action space that decouples them lets a policy learn a capture the
     robot cannot perform. Here the wrist is stowed first — explicitly, via WRIST_CMD_TOP,
-    since releasing intake only idles it at MID — then the intake is held at a spot that
-    captures immediately when deployed. Nothing may be captured until it is down."""
+    since releasing intake only idles it at MID — then a ball is put in the mouth by hand
+    and the intake held. Nothing may be captured until the wrist is down.
+
+    The ball is placed rather than driven into: staging keeps fuel clear of every robot's
+    start footprint (fuel.py), and that clear radius is larger than the roller's own reach,
+    so a robot that has not moved yet never has a ball in range."""
+    import mujoco
+
     from pwrdrive.config.models import Alliance, FuelConfig
 
     cfg = Config(
@@ -204,7 +210,7 @@ def test_the_three_d_host_cannot_intake_with_the_wrist_raised():
                 name="b0",
                 alliance=Alliance.BLUE,
                 control="idle",
-                start_pose=(0.6, 5.9649, 3.14159265),
+                start_pose=(2.5, 4.0345, 0.0),
             ),
         ),
         fuel=FuelConfig(preload=0),
@@ -217,6 +223,11 @@ def test_the_three_d_host_cannot_intake_with_the_wrist_raised():
     for _ in range(200):  # stow: BOTTOM -> TOP is 2.61 s
         sim.step(stow)
     assert not bool(sim.state().robot_intake_down[0])
+
+    p = sim._robot_pose4()[0]  # noqa: SLF001
+    q = sim._fuel.qpos_slice(0)  # noqa: SLF001
+    sim._data.qpos[q.start : q.start + 3] = [p[0] + 0.51, p[1], 0.075]  # noqa: SLF001
+    mujoco.mj_forward(sim._model, sim._data)  # noqa: SLF001
 
     c = Controls.zeros(1)
     c.intake_active[0] = True

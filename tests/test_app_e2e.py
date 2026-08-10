@@ -526,20 +526,21 @@ def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
     assert "R0 robot0 [blue] <- pad0" in out, out
 
 
-def test_out_of_zone_autofire_dribbles_with_reason_and_hud_feedback():
-    """Mechanism-rebuild replacement for the old REFUSED-shot feedback test: a robot whose
-    path ball reaches the turret while it sits OUTSIDE its own alliance zone auto-fires an
-    INVALID shot, which DRIBBLE-ejects (no flight) and carries a 'zone' reason. The HUD must
-    surface a red 'can't score from here' line — the never-silent-again guarantee, now keyed
-    off the DRIBBLE event stream instead of a shoot-button REFUSED. Driven through the real
-    windowed loop with the robot started out of its zone (deterministic, no navigation)."""
-    from pwrdrive.config.models import Alliance, Config, FuelConfig, RenderConfig, RobotEntry
+def test_out_of_zone_launch_tells_the_driver_it_did_not_count():
+    """A robot shooting from OUTSIDE its own alliance zone is not refused — the real robot
+    has no such interlock, and the ball flies. What the driver must be told is that G407
+    means it did not COUNT. The HUD has to surface a red line saying so; a silent
+    not-counting shot is the never-silent-again failure in its newest disguise."""
+    from pwrdrive.config.models import (
+        Alliance, Config, FuelConfig, RenderConfig, RobotEntry, ShootingConfig, ShotPolicy,
+    )
 
     # Blue robot preloaded but started in the NEUTRAL zone (x=6, outside blue zone x<4.03).
     config = Config(
         robots=(RobotEntry(name="b0", alliance=Alliance.BLUE, start_pose=(6.0, 4.0, 0.0)),),
         render=RenderConfig(meshes=False),
         fuel=FuelConfig(preload=6, chute_count=0),
+        shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT),
     )
     d = AppDriver()
     seen: dict[str, int] = {}
@@ -566,11 +567,9 @@ def test_out_of_zone_autofire_dribbles_with_reason_and_hud_feedback():
     d.at(160, lambda drv: drv.quit())
     d.run(config)
 
-    dribbles = d.kinds("DRIBBLE")
-    assert dribbles, "expected a DRIBBLE auto-fire from outside the zone"
-    # DRIBBLE data is (ball, reason); the reason must ride on the event for the HUD.
-    assert dribbles[0][3][1] == "zone"
-    assert "refusal_seen" in seen, "no red 'can't score from here' line appeared in the HUD area"
+    assert d.kinds("FIRED"), "the ball must still leave the muzzle from outside the zone"
+    assert d.kinds("FOUL_G407"), "an out-of-zone launch must credit the opponent a G407 foul"
+    assert "refusal_seen" in seen, "no red 'that one doesn't count' line appeared in the HUD"
 
 
 def test_first_painted_frame_is_not_black(sandbox_session):
@@ -672,8 +671,8 @@ def test_meshed_session_zone_shots_fire_and_feeds_panel_open():
                            drv.quit()))
     d.run(config)
 
-    assert len(d.kinds("FIRED")) >= 3, "meshed auto-fire must fire (LOS self-hit regression)"
-    assert not d.kinds("DRIBBLE"), "in-zone starting-line shots must not dribble as invalid"
+    assert len(d.kinds("FIRED")) >= 3, "meshed auto-fire must fire"
+    assert not d.kinds("MISSED"), "in-zone starting-line shots must actually go in"
     assert probes["path"] < path_pre["n"]  # the path drained as it auto-fired
     assert probes["points"] > 0
     # Feeds panel open: the window is wider than the top-down area by the panel width.

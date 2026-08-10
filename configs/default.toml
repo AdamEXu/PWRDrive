@@ -67,24 +67,32 @@
 # jam_intake_rate = 0.08  # ) seeded jam texture: mouth jam / end jam / shover self-jam.
 # jam_end_rate = 0.08     # ) a jam NEVER clears on its own -- only a newly intaked ball
 # jam_shover_rate = 0.08  # ) driven into the chain, or X = Unclog, gets it moving again.
-# eject_invalid = true    # invalid auto-fire: true = dribble-eject out the turret (default,
-                          # matches the real robot); false = the ball HOLDS at the path end
-                          # until the shot becomes valid
 
-# --- Shooting validity + flight (abstracted, DESIGN §3.6) -------------------------------
+# --- Launch geometry + the HUB target (core/shooting.py, core/ballistics.py) ------------
+# There is NO validity gate here. The real robot (ContinuousShooter.java) has no position
+# check, no line-of-sight check and no range check: if the indexer feeds, the ball goes. It
+# then flies a real arc and either drops through the hub opening or lands on the carpet.
+# G407 (bumpers in your own ALLIANCE ZONE) is applied where the manual puts it -- as a
+# SCORING rule -- so an out-of-zone shot flies, lands, and simply does not count.
 # [shooting]
 # enabled = true
-# manual_fire = false     # false (default) = auto-fire on transit completion, F is ignored.
-                          # true = a ready ball waits for the F key / pad trigger.
-# los_check = true        # LOS gate. Real robot code has NO LOS check (robot_code.md §9),
-                          # so this is disableable. false = only zone + range gate a shot.
-# max_range = 8.0         # m, max turret->hub-opening distance for a legal shot
-# fire_rate = 4.0         # max auto-fire launches/s per robot
+# manual_fire = false     # false (default) = the ball leaves as soon as the indexer feeds,
+                          # F is ignored. true = a ready ball waits for F / the pad trigger.
+                          # The real robot has no such control; this is a policy seam.
+# fire_rate = 4.0         # max launches/s per robot
+# turret_offset = [-0.007431, -0.004719, 0.147]  # turret PIVOT in the robot frame, from the
+                          # CAD rig attachment; z is relative to the body centre.
+# muzzle_radius = 0.128   # m out along the pointing direction, the Deflector's own bbox --
+                          # the ball leaves the hood, not the axle.
+# hub_opening_z = 1.8288  # ) HUB top opening, manual p22/p46: 41.7 in across at 72 in up.
+# opening_radius = 0.52959 # ) FUEL scores by falling through it. This is the ONLY target.
+# handoff_z = 0.6         # m at which a shot that is not going in is handed back to the
+                          # physics engine, so it lands, bounces and rolls for real.
 
 # --- Shooter mechanism: flywheel + turret (core/shooter.py, mechanism_parameters.md §3-4) -
-# Position validity is necessary but not sufficient: the indexer feeds only once both wheels
-# are inside the 60 RPM band AND the turret is inside 4.584 deg, and a shot that clears both
-# still resolves against its residual errors and the chassis yaw it left at.
+# These two ARE the interlock, and they are the whole interlock (ContinuousShooter.java:115):
+# the indexer feeds only once both wheels are inside the 60 RPM band AND the turret is inside
+# 4.584 deg. What happens to the ball after that is geometry.
 # [shooter]
 # enabled = true          # false = ablation control: restores the old "a legal shot always
                           # fires and always scores" model, with no mechanism state at all.
@@ -94,8 +102,9 @@
                           # chassis yaw. CONTESTED 1.7x: the other log says 0.97 deg/rad/s
                           # (0.0169 s), which doubles the chassis yaw that still permits
                           # firing. Randomize over the pair; do not treat either as settled.
-# sigma_yaw_rate = 2.5    # rad/s, GUESS. How fast a spin has to be to spoil a shot. Nothing
-                          # in any log records per-shot outcome, so this cannot be fitted.
+# There are no shot-accuracy parameters. A shot misses because of where the turret was
+# pointing, how fast the wheels were turning and how fast the chassis was moving when the
+# ball left -- all already modelled above, all visible in the ball's own trajectory.
 
 # --- Match (DESIGN §3.7) ---------------------------------------------------------------
 # [match]
@@ -116,8 +125,8 @@
 # frame; omit to auto-place the robot on its alliance's ROBOT STARTING LINE (x = 2.4 blue /
 # 14.141 red), inside its own ALLIANCE ZONE, facing its hub — centered/staggered along the
 # width. Default (no [[robots]] here) = one blue human robot on the blue starting line.
-# A start_pose outside the robot's own alliance zone gets a load WARNING (its auto-fires
-# would dribble out as G407-invalid until it drives back into its zone).
+# A start_pose outside the robot's own alliance zone gets a load WARNING (it will shoot from
+# there, as the real robot does, but G407 means nothing it scores counts).
 #
 # auton = the AUTO-period source (DESIGN §4): every robot runs an autonomous routine during
 # the first 20 s, THEN the driver takes over at TELEOP — so a human robot no longer freezes

@@ -1,0 +1,21 @@
+# Byte-identical-config bridge: make the sim v4l2loopback devices appear at the
+# SAME /dev/usb_camN paths the REAL robot camera config pins, so the deployed
+# Thrift config blob needs ZERO sim overlay.
+#
+# The real image uses 90-usb-port-names.rules (BlitzImageModifier), which keys
+# on physical USB port topology (KERNELS=="3-1:1.0" ...). v4l2loopback devices
+# have no USB port, so we key instead on ATTR{name} — the card_label the
+# provisioning agent sets per loopback device (= the camera name). That name is
+# unique per device, so ONE rule file is correct on every cam VM; only the
+# devices that exist on a given VM match.
+#
+# Real camera_path map (src/config/cameras/a-bot/*.ts):
+#   agatha-king: front_left=/dev/usb_cam1  rear_left =/dev/usb_cam3
+#   tynan:       front_right=/dev/usb_cam1 rear_right=/dev/usb_cam4
+#
+# `uaccess` + GROUP video keeps the node readable by the ubuntu user's processes.
+
+SUBSYSTEM=="video4linux", ATTR{name}=="front_left",  SYMLINK+="usb_cam1", TAG+="uaccess", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTR{name}=="rear_left",   SYMLINK+="usb_cam3", TAG+="uaccess", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTR{name}=="front_right", SYMLINK+="usb_cam1", TAG+="uaccess", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTR{name}=="rear_right",  SYMLINK+="usb_cam4", TAG+="uaccess", GROUP="video", MODE="0660"

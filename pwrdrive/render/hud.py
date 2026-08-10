@@ -86,7 +86,7 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("SPACE", "intake (pull fuel into the flow-through path via the front mouth)"),
     ("X", "unclog (spit path fuel back out the mouth)"),
     ("", "shooting is AUTOMATIC: intaked fuel fires from YOUR alliance zone;"),
-    ("", "out of position it dribbles out and the HUD says why (no shoot button)"),
+    ("", "no shoot button: a ball leaves as soon as the wheels and turret are ready"),
     ("M", "start / restart the match (free-drive until you press it)"),
     ("R", "full reset — reseed back to PRE-MATCH (re-arms M for a fresh match)"),
     ("C", "toggle the camera-feed side panel (needs meshes built)"),
