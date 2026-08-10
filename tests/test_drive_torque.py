@@ -10,6 +10,13 @@ identification produced independently.
 Lanes: y = 5.7 is clear the whole 15 m length of the field (checked by driving +x from
 x = 1.0 and watching for any yaw or y excursion); the torque law needs several seconds and
 ~14 m to converge on its free speed, so shorter lanes measure acceleration, not envelopes.
+
+Every run here commands the wrist to BOTTOM. The bus gates below are calibrated against
+drivetrain-only statistics from the real log, and `pwrdrive/dynamics/power.py` refers its
+accessory load to exactly that pose (`PowerParams.standing_a`), so pinning the arm to its
+stop is what keeps these tests measuring the drivetrain. Left on AUTO the arm raises to
+MIDDLE at the 20 A smart limit for the first second of every launch, which is a real 0.75 V
+of extra sag and is gated on its own in `tests/test_power.py`.
 """
 
 from __future__ import annotations
@@ -19,7 +26,7 @@ import math
 import numpy as np
 
 from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry, RobotParams
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, Controls, Sim
 
 TICK = 0.02
 _NO_FUEL = FuelConfig(pool_size=0, depot_count=0, chute_count=0, preload=0)
@@ -39,9 +46,15 @@ def _sim(start_pose=LANE, **rp_kwargs) -> Sim:
     return sim
 
 
-def _drive(sim: Sim, cmd, ticks: int):
+def _controls(cmd) -> Controls:
     c = Controls.zeros(1)
     c.chassis[0] = cmd
+    c.wrist_cmd[0] = WRIST_CMD_BOTTOM  # see the module docstring
+    return c
+
+
+def _drive(sim: Sim, cmd, ticks: int):
+    c = _controls(cmd)
     return [sim.step(c) for _ in range(ticks)]
 
 
@@ -252,8 +265,7 @@ def test_emergent_response_matches_the_hardware_identification():
 
 def _launch_bus(sim: Sim, ticks: int = 60) -> tuple[np.ndarray, np.ndarray]:
     """(bus voltage, module 0 stator current) over a full-command launch from rest."""
-    c = Controls.zeros(1)
-    c.chassis[0] = [8.0, 0.0, 0.0]
+    c = _controls([8.0, 0.0, 0.0])
     v_bus, i_stat = [], []
     for _ in range(ticks):
         sim.step(c)
@@ -323,8 +335,7 @@ def test_bus_does_not_limit_cycle():
     the cycle straight back, which is what keeps this test honest.
     """
     sim = _sim(max_vel=8.0)
-    c = Controls.zeros(1)
-    c.chassis[0] = [8.0, 0.0, 0.0]
+    c = _controls([8.0, 0.0, 0.0])
     v_bus, i_stat = [], []
     for _ in range(190):
         st = sim.step(c)

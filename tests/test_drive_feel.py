@@ -31,7 +31,7 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry, RobotParams
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, Controls, Sim
 from tests.torque_law_ref import time_to_speed
 
 TICK = 0.02  # 50 Hz control tick
@@ -142,19 +142,27 @@ def test_launch_rides_the_torque_law_not_an_accel_envelope():
     2026-08-08_16-55-54 (t = 1676.96 s) goes 0.25 -> 3.40 m/s in 0.72 s, against 0.98 s
     here. The sim's first 140 ms are right and its droop is right; what it lacks is the real
     robot's mid-range recovery, which is one launch of evidence and cannot be identified
-    from it. See the drive_supply_limit note in RobotParams."""
+    from it. See the drive_supply_limit note in RobotParams.
+
+    The predictor is told the pack load the sim actually carries through the launch, which
+    is not zero: the wrist starts on its bottom hard stop and raises to MIDDLE at the 20 A
+    smart limit, and it is still raising when the robot reaches 3.4 m/s. That is not a
+    fudge and it is not circular -- the reference still solves the pack itself, from
+    RobotParams alone; it just has to be describing the same robot. A predictor with no
+    accessory term describes one whose intake and shooter are free."""
     rp = RobotParams()
-    predicted = time_to_speed(rp, 3.4, 3.5)
     sim = _sim((1.2, 5.7, 0.0))
     c = Controls.zeros(1)
     c.chassis[0] = [3.5, 0.0, 0.0]
-    t_34 = None
+    t_34, amps = None, []
     for t in range(150):
         s = sim.step(c)
+        amps.append(float(sim.power_state()[0][0]))
         if float(np.linalg.norm(s.robot_vel[0, :2])) >= 3.4:
             t_34 = (t + 1) * TICK
             break
     assert t_34 is not None, "never reached 3.4 m/s"
+    predicted = time_to_speed(rp, 3.4, 3.5, accessory_a=float(np.mean(amps)))
     # One tick of command latency plus at most one of setpoint hold; nothing else is allowed.
     assert predicted <= t_34 <= predicted + 3 * TICK, (
         f"0->3.4 m/s in {t_34:.2f} s against the law's own quasi-static integral of "
@@ -203,10 +211,15 @@ def test_wall_push_held_saturates_the_motor_not_the_traction_cap():
     V_oc - R_pack*4*I_supply and each delivers sqrt(I_supply*V_bus/R) of stator current —
     474 N total, comfortably UNDER the 671 N the carpet could hold. The physical content of
     this test is now that inequality: this robot's pushing is motor-limited, so mu never
-    enters, and a defense policy cannot buy push by assuming grip it will never use."""
+    enters, and a defense policy cannot buy push by assuming grip it will never use.
+
+    The wrist is pinned to BOTTOM because the predicted stall bus below is the drivetrain's
+    alone. On AUTO the arm raises at the 20 A smart limit and the shove really is weaker for
+    it -- that coupling is the subject of tests/test_power.py, not of this test."""
     sim = _sim((14.6, 6.5, 0.0))
     c = Controls.zeros(1)
     c.chassis[0] = [3.5, 0.0, 0.0]
+    c.wrist_cmd[0] = WRIST_CMD_BOTTOM
     for _ in range(60):
         sim.step(c)
     forces = []
