@@ -7,6 +7,10 @@ speed).
 `pwrdrive run --frames N --headless [--out DIR]` — dry-run: same loop with a scripted
 command, no window, saves 3 top-down PNG frames to DIR. Lets CI / non-GUI hosts verify
 the app path end-to-end.
+
+`pwrdrive run --view driver` — same loop, but the main view is the fixed driver-station
+perspective from the centre of the driven robot's alliance wall instead of the top-down
+field (render/driver_view.py). Works headless too.
 """
 
 from __future__ import annotations
@@ -46,6 +50,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 # build cache isn't present. Kept short so it fits the bottom-right toast panel; the
 # console note (below) carries the fuller phrasing.
 _MESH_FALLBACK_TOAST = "no camera feeds: run `make assets` to build CAD meshes"
+# The driver view has no feed panel at all — a driver sees the field, not the robot's
+# cameras. Say that rather than the mesh remedy, which is not the reason here.
+_DRIVER_NO_FEEDS_TOAST = "no feed panel in the driver view (run with --view topdown)"
 # Fuller console line (not width-constrained like the on-screen toast).
 _MESH_FALLBACK_CONSOLE = (
     "meshes not built — running primitives (no camera feeds). "
@@ -162,6 +169,41 @@ def _pad_slot_map(config: Config) -> dict[int, int]:
         if entry.control == ControlSourceKind.HUMAN and entry.pad_slot is not None:
             slots[entry.pad_slot] = i
     return slots
+
+
+def _print_control_map(manager: ControllerManager) -> None:
+    """Print the pad's control map once at startup, for the pad that is actually connected
+    (falling back to the generic labels when none is) — the buttons should never require
+    reading control/hid.py."""
+    from pwrdrive.control.hid import PadType, control_map_lines
+
+    pad_type = next(
+        (s.source.pad_type for s in manager.slots if s.instance_id is not None), PadType.GENERIC
+    )
+    for line in control_map_lines(pad_type, manager.stick_layout):
+        print(line)
+
+
+def _driver_alliance(config: Config) -> str:
+    """Whose driver station ``--view driver`` stands in: the first human-driven robot's
+    alliance (that is the robot being driven), else robot 0's."""
+    for entry in config.robots:
+        if entry.control == ControlSourceKind.HUMAN:
+            return str(entry.alliance.value)
+    return str(config.robots[0].alliance.value) if config.robots else "blue"
+
+
+def _make_view_renderer(sim, config: Config, view: str):
+    """The main-view renderer for ``view`` — the top-down ortho camera or the fixed
+    driver-station perspective. Constructed on the calling thread (GL contexts are
+    thread-bound), so headless and the first-paint path share it."""
+    if view == "driver":
+        from pwrdrive.render.driver_view import DriverViewRenderer
+
+        return DriverViewRenderer(sim, _driver_alliance(config))
+    from pwrdrive.render.topdown import TopDownRenderer
+
+    return TopDownRenderer(sim)
 
 
 def _build_sources(
@@ -356,18 +398,19 @@ def run_headless(
     record_path: Path | None = None,
     nt: bool = False,
     nt_port: int | None = None,
+    view: str = "topdown",
 ) -> list[Path]:
-    """Run the app loop without a window; save HUD-composited top-down PNG frames to
-    out_dir. Returns the saved paths. `auto_start` begins the match at tick 0 (headless has
-    no keyboard); `save_ticks` overrides the default first/middle/last frames. `nt` starts
-    the fake-robot NT4 server (headless-friendly observability, deliverable 2)."""
+    """Run the app loop without a window; save HUD-composited PNG frames of ``view``
+    (top-down or driver-station) to out_dir. Returns the saved paths. `auto_start` begins
+    the match at tick 0 (headless has no keyboard); `save_ticks` overrides the default
+    first/middle/last frames. `nt` starts the fake-robot NT4 server (headless-friendly
+    observability, deliverable 2)."""
     from pwrdrive.render.hud import HudRenderer
-    from pwrdrive.render.topdown import TopDownRenderer
 
     sim = Sim(config)
     state = sim.reset(config.seed)
-    renderer = TopDownRenderer(sim)
-    hud_renderer = HudRenderer() if hud else None
+    renderer = _make_view_renderer(sim, config, view)
+    hud_renderer = HudRenderer(world_marks=view != "driver") if hud else None
     alliance_names = sim.robot_alliance_names
 
     sources = _build_sources(config, keyboard=None)
@@ -655,8 +698,10 @@ class AppUxState:
         )
 
 
-def _paint_first_frame(sim, config, screen, *, alliance_names, labels, toasts, ux, td_w) -> None:
-    """Render one top-down + HUD frame synchronously and blit+flip it, so the window shows
+def _paint_first_frame(
+    sim, config, screen, *, alliance_names, labels, toasts, ux, td_w, view="topdown"
+) -> None:
+    """Render one main-view + HUD frame synchronously and blit+flip it, so the window shows
     the field immediately instead of a black hole while the render pipeline warms up (fix
     item 13). Uses the same renderers as the headless path, constructed + used + closed on
     THIS (main) thread. Never raises — a first-paint failure must not crash the app; the
@@ -666,13 +711,12 @@ def _paint_first_frame(sim, config, screen, *, alliance_names, labels, toasts, u
     try:
         from pwrdrive.core.model import load_field
         from pwrdrive.render.hud import HudRenderer
-        from pwrdrive.render.topdown import TopDownRenderer
 
-        renderer = TopDownRenderer(sim)
+        renderer = _make_view_renderer(sim, config, view)
         try:
             fd = load_field(config.field_file)
             hud = HudRenderer(field_length=fd.length, field_width=fd.width,
-                              margin=config.render.margin)
+                              margin=config.render.margin, world_marks=view != "driver")
             rgb = renderer.render()
             overlay = ux.overlay(0.0)
             surf = hud.render_surface(
@@ -753,6 +797,7 @@ def run_windowed(
     nt_port: int | None = None,
     cameras_export: str | None = None,
     perception: bool = False,
+    view: str = "topdown",
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -770,8 +815,9 @@ def run_windowed(
     ESC quits. HID game controllers hot-plug live (DESIGN §4): the app owns pygame video;
     the ControllerManager owns the joystick subsystem and assigns pads to `human:pad<n>`
     robot slots, falling a robot back to idle while its pad is unplugged and back to the
-    pad when it returns. Full-field top-down view is the default framing. If `auto_start`,
-    the match begins immediately."""
+    pad when it returns. Full-field top-down view is the default framing; ``view="driver"``
+    swaps it for the fixed driver-station perspective (and drops the camera-feed panel — a
+    driver has no such panel). If `auto_start`, the match begins immediately."""
     import pygame
 
     from pwrdrive.control.hid import PygameJoystickBackend
@@ -782,11 +828,14 @@ def run_windowed(
     visual = _try_build_visual(config)
 
     # Camera feeds (build step 5): rendered by the pipeline's feed workers for the first
-    # camera-configured robot. Only available when meshes/cameras are present.
+    # camera-configured robot. Only available when meshes/cameras are present. The driver
+    # view has no feed panel (a driver sees the field, not the robot's cameras), but
+    # `feed_robot` still drives the perception export, which is independent of the panel.
     feed_robots = list(config.camera_robots) if visual is not None else []
     feed_robot = feed_robots[0] if feed_robots else None
-    panel_w = config.render.feed_panel_width if feed_robot is not None else 0
-    show_feeds = feed_robot is not None and config.render.feeds_on
+    panel_robot = None if view == "driver" else feed_robot
+    panel_w = config.render.feed_panel_width if panel_robot is not None else 0
+    show_feeds = panel_robot is not None and config.render.feeds_on
 
     pygame.init()  # app owns video/display init (DESIGN §3.0)
     # Fit the window to the ACTUAL display BEFORE the model is compiled (the render size
@@ -832,7 +881,7 @@ def run_windowed(
     # App-side UX view-state (phase banners, help overlay, toasts). All HUD text is drawn
     # by the HUD worker under FONT_LOCK; the main thread renders none itself.
     ux = AppUxState(
-        feeds_available=feed_robot is not None,
+        feeds_available=panel_robot is not None,
         auton_name=_primary_auton_name(config),
         strict_auto=config.match.strict_auto_lockout,
         auto_human=bool(auto_human and auto_human[0]),
@@ -852,6 +901,8 @@ def run_windowed(
         human_robots,
     )
     t_start = pygame.time.get_ticks() / 1000.0
+    if manager is not None:
+        _print_control_map(manager)
     if mesh_notice is not None:
         print(f"note: {_MESH_FALLBACK_CONSOLE}")
         ux.toast(mesh_notice, 0.0)
@@ -868,7 +919,13 @@ def run_windowed(
     labels = _source_labels(config, sources, manager)
     # Decoupled render pipeline: top-down + HUD worker, 2 feed workers, panel compositor.
     # Started before the first step; the model copy it takes predates any fuel parking.
-    pipeline = RenderPipeline(sim, feed_robot=feed_robot, labels=labels)
+    pipeline = RenderPipeline(
+        sim,
+        feed_robot=panel_robot,
+        labels=labels,
+        view=view,
+        driver_alliance=_driver_alliance(config),
+    )
     pipeline.set_feeds_enabled(show_feeds)
 
     # Perception-in-the-loop (plan §5, `--perception`): the FULL stack — frame bridge to
@@ -915,7 +972,7 @@ def run_windowed(
     # driver sees the field (with the auto-shown help overlay) from frame 0, never a black
     # hole. Best-effort: any failure just leaves the pre-loop black frame (never crashes).
     _paint_first_frame(sim, config, screen, alliance_names=sim.robot_alliance_names,
-                       labels=labels, toasts=toasts, ux=ux, td_w=td_w)
+                       labels=labels, toasts=toasts, ux=ux, td_w=td_w, view=view)
 
     td_surf = None  # last blitted frames, kept while renderers catch up
     panel_surf = None
@@ -952,7 +1009,7 @@ def run_windowed(
                         _reset_auton(auton_sources)
                         shots.reset()
                     elif key == pygame.K_c:
-                        if feed_robot is not None:
+                        if panel_robot is not None:
                             # Toggle the camera-feed side panel (step 5 deliverable 5); the
                             # window shrinks/grows to fit and the idle feed workers return
                             # their GL budget to the top-down view.
@@ -960,9 +1017,14 @@ def run_windowed(
                             pipeline.set_feeds_enabled(show_feeds)
                             screen = _resize_window()
                         else:
-                            # Feeds unavailable (no meshes) — explain WHY + the remedy
-                            # instead of a silent no-op (UX deliverable 2b).
-                            ux.toast(_MESH_FALLBACK_TOAST, now)
+                            # Feeds unavailable — explain WHY + the remedy instead of a
+                            # silent no-op (UX deliverable 2b). In the driver view that
+                            # reason is the view itself, not missing meshes.
+                            ux.toast(
+                                _DRIVER_NO_FEEDS_TOAST if view == "driver"
+                                else _MESH_FALLBACK_TOAST,
+                                now,
+                            )
 
             # Hot-plug: hand joystick add/remove events to the manager, then rebuild the
             # source list if the connection set changed (a pad appearing/disappearing swaps
@@ -1066,6 +1128,13 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="output dir for headless frames (default: a temp dir)",
+    )
+    run_p.add_argument(
+        "--view",
+        choices=("topdown", "driver"),
+        default="topdown",
+        help="main view: full-field top-down (default), or the fixed driver-station "
+        "perspective from the centre of your alliance wall (no feed panel)",
     )
     run_p.add_argument(
         "--auto-start",
@@ -1177,6 +1246,7 @@ def main(argv: list[str] | None = None) -> int:
             record_path=record_path,
             nt=args.nt,
             nt_port=args.nt_port,
+            view=args.view,
         )
         return 0
 
@@ -1192,6 +1262,7 @@ def main(argv: list[str] | None = None) -> int:
         nt_port=args.nt_port,
         cameras_export=args.cameras_export,
         perception=args.perception,
+        view=args.view,
     )
     return 0
 

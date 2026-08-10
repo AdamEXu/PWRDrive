@@ -336,7 +336,8 @@ class RenderPipeline:
     and takes frames.
 
     Threads (all daemons, all started by :meth:`start`):
-      * ``topdown``  — 1600x900 ortho view + HUD composite, paced to render.fps.
+      * ``topdown`` / ``driver`` — the main view + HUD composite, paced to render.fps:
+        the 1600x900 ortho field, or the fixed driver-station perspective.
       * ``feeds-a/b`` — the 4 robot cameras split 2+2 (two GL contexts parallelize;
         measured ~2x the single-thread offscreen throughput), paced to render.feed_fps,
         publishing raw frames into a FeedStore.
@@ -350,7 +351,12 @@ class RenderPipeline:
         *,
         feed_robot: int | None = None,
         labels: Sequence[str] = (),
+        view: str = "topdown",
+        driver_alliance: str = "blue",
     ) -> None:
+        """``view`` selects what the main worker renders into ``topdown_frames``:
+        ``"topdown"`` (the ortho field view) or ``"driver"`` (the fixed driver-station
+        perspective for ``driver_alliance``). The feed workers are independent of it."""
         from pwrdrive.render.cameras import CAMERA_ORDER
 
         self._sim = sim
@@ -371,13 +377,14 @@ class RenderPipeline:
         self._workers: list[RenderWorker] = []
         self._feed_workers: list[RenderWorker] = []
 
+        driver = view == "driver"
         self._workers.append(
             RenderWorker(
                 self.bus,
-                self._topdown_setup(),
+                self._driver_setup(driver_alliance) if driver else self._topdown_setup(),
                 mailbox=self.topdown_frames,
                 target_fps=cfg.fps,
-                name="topdown",
+                name="driver" if driver else "topdown",
             )
         )
 
@@ -442,6 +449,38 @@ class RenderPipeline:
                 )
 
             return render, td.close
+
+        return setup
+
+    def _driver_setup(self, alliance: str) -> WorkerSetup:
+        import mujoco
+
+        sim = self._sim
+        model = self._model
+        alliance_names = sim.robot_alliance_names
+
+        def setup():
+            from pwrdrive.render.driver_view import DriverViewRenderer
+            from pwrdrive.render.hud import HudRenderer
+
+            data = mujoco.MjData(model)
+            dv = DriverViewRenderer(sim, alliance, model=model)
+            # No world-space marks: they are projected through the top-down ortho framing
+            # and would land in the wrong place on a perspective frame.
+            hud = HudRenderer(world_marks=False)
+
+            def render(snap: RenderSnapshot):
+                sync_render_data(model, data, snap.qpos)
+                return hud.render_surface(
+                    dv.render_from(data),
+                    snap.state,
+                    alliance_names,
+                    list(snap.labels),
+                    list(snap.toasts),
+                    snap.overlay,
+                )
+
+            return render, dv.close
 
         return setup
 

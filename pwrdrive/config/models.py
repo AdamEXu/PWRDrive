@@ -1332,6 +1332,11 @@ class RenderConfig(BaseModel):
     # (cli._resolve_meshes). An EXPLICIT value here — true or false — always wins over that
     # auto-detect.
     meshes: bool = False
+    # Driver-station view (`pwrdrive run --view driver`): a fixed perspective camera at the
+    # centre of the driven robot's alliance station. Both knobs are the human eye, not the
+    # field — see pwrdrive/render/driver_view.py for where the values come from.
+    driver_eye_height: float = 1.65  # m, standing eye height at field level
+    driver_hfov_deg: float = 70.0  # horizontal FOV of the driver's frustum
     # Camera feeds (build step 5 deliverable 4-5).
     feeds_on: bool = True  # feed side-panel visible by default (toggle with C)
     feed_fps: int = 24  # offscreen feed render rate, independent of top-down fps

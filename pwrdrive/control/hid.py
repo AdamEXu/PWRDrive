@@ -1,8 +1,9 @@
 """HID game-controller control sources (DESIGN §4, build step 4).
 
-SDL game controllers via pygame-ce's **joystick subsystem only** — this module NEVER
-initializes SDL video (DESIGN §3.0: the app owns display; ``control/`` touches joystick
-only). Supports hot-plug: controllers may be absent at launch and appear/disappear
+SDL game controllers via pygame-ce's **joystick subsystem only** — nothing on the control
+path initializes SDL video (DESIGN §3.0: the app owns display; ``control/`` touches
+joystick only; the standalone ``--probe`` diagnostic is the sole exception and forces the
+DUMMY driver). Supports hot-plug: controllers may be absent at launch and appear/disappear
 mid-session via pygame ``JOYDEVICEADDED`` / ``JOYDEVICEREMOVED`` events.
 
 Architecture
@@ -22,24 +23,59 @@ hardware** (see ``tests/test_hid.py``). Production code uses :class:`PygameJoyst
     or disappears. A slot whose pad is unplugged reports a zero command → the app falls
     the robot back to ``idle`` until its pad returns.
 
-Pad-type mappings (field-relative swerve). The DEFAULT stick layout matches the REAL FRC
-4765 robot (``controls.stick_layout = "4765"``): LEFT stick = rotation, RIGHT stick =
-translation (the FlightModule flight-stick convention). ``"standard"`` flips this (LEFT
-translate, RIGHT rotate) for drivers who prefer the common sim/game layout.
-------------------------------------------------------------------------------------
-The SDL *game-controller* axis layout is consistent across the common pads once we key
-off the reported GUID/name; we detect Xbox / Nintendo Switch Pro / generic and pick
-sensible per-pad button mappings:
+The control map (what the driver actually presses)
+--------------------------------------------------
+Sticks follow the REAL FRC 4765 layout by default (``controls.stick_layout = "4765"``):
+RIGHT stick translates (field-relative), LEFT stick X rotates — the FlightModule
+flight-stick convention their drivers use. ``"standard"`` flips it (LEFT translate, RIGHT
+rotate). Translate: stick +X = world -y, stick -Y = world +x; rotate left = +omega CCW.
 
-  axis 0 = left stick X, axis 1 = left stick Y, axis 3 = right stick X, axis 4 = right
-  stick Y; triggers: axis 2 (LT) / axis 5 (RT) on Xbox-style (SDL GameController layout).
+Mechanisms are the three flags a robot command actually carries (core/intake.py,
+core/shooting.py) — there is no separate deploy/retract command: holding intake deploys
+the wrist and runs the rollers, releasing retracts it, and shooting is AUTOMATIC from a
+legal firing position:
 
-  * "4765" (default): RIGHT stick -> field-relative translate; LEFT stick X -> rotate.
-  * "standard":       LEFT  stick -> field-relative translate; RIGHT stick X -> rotate.
-    (translate: X = +y world "left", -Y = +x world "up"; rotate left = +omega CCW.)
-  * Right trigger / right bumper -> intake (the one mechanism control; auto-fire handles
-    shooting, mechanism rebuild). Left trigger / left bumper -> manual-fire trigger (only
-    consulted with shooting.manual_fire). X / B face buttons -> extake / Unclog.
+                            Xbox            Switch Pro
+    intake (hold)           RT  or  RB      ZR  or  R
+    extake / unclog         X   or  B       Y   or  A
+    manual fire             LT  or  LB      ZL  or  L    (shooting.manual_fire only)
+
+:func:`control_map_lines` renders this for the pad that is actually connected; the app
+prints it once at startup so nobody has to read this file.
+
+What SDL reports (Switch Pro on macOS, measured — pygame-ce 2.5.7 / SDL 2.32.10)
+--------------------------------------------------------------------------------
+This module uses ``pygame.joystick`` — the SDL_Joystick API — so it sees the driver's RAW
+indices, not the SDL_GameController canonical ones, and those differ per pad AND per
+driver. Read off the connected pad with ``--probe`` (below):
+
+    name 'Nintendo Switch Pro Controller'  guid 0300d71f7e0500000920000001006803
+    6 axes, 20 buttons, 0 hats   (guid byte 14 = 'h' -> SDL's HIDAPI driver)
+    leftx:a0 lefty:a1 rightx:a2 righty:a3 lefttrigger:a4 righttrigger:a5
+    a:b0 b:b1 x:b2 y:b3  leftshoulder:b9 rightshoulder:b10  dpad:b11..b14
+
+That is SDL's canonical HIDAPI order and it is NOT the XInput-style order the Xbox table
+uses (rx:a3 ry:a4 lt:a2, shoulders b4/b5) — a Pro Controller driven by the Xbox indices
+would translate off the WRONG stick axes. ``a4``/``a5`` rest at -1.00 and ZL/ZR are digital
+switches, so they read rest-or-pressed, which the trigger threshold handles.
+
+Face buttons: SDL's HIDAPI Switch driver maps by LABEL (``SDL_HINT_GAMECONTROLLER_
+USE_BUTTON_LABELS``, default on), so raw ``b0`` is the button labelled **A** (east/right),
+``b1`` = **B** (south), ``b2`` = **X** (north), ``b3`` = **Y** (west) — physically swapped
+against an Xbox pad's b0=A(south), b1=B(east), b2=X(west), b3=Y(north). Extake is bound to
+the EAST + WEST buttons on both, which is X/B on an Xbox and A/Y on a Pro. INFERRED, not
+measured: reading an index needs a thumb on the button. If it turns out inverted, the fix
+is ``_SWITCH_MAP.buttons_extake`` and its label.
+
+The static tables are only the fallback. :meth:`ControllerManager._on_added` asks the
+backend for SDL's own mapping row for the connected device and takes the stick / trigger /
+shoulder indices from THAT (:func:`mapping_from_sdl`), so a pad that comes up on a
+different driver (the non-HIDAPI HID path reports triggers as buttons b6/b7) still maps
+correctly without a code change.
+
+``uv run python -m pwrdrive.control.hid --probe`` prints the connected pad's name, GUID,
+SDL mapping, resolved map and live axis/button values — the ten-second way to check or
+correct any of this against the hardware in hand.
 
 Deadband + expo are tunables (config-independent defaults here; the manager accepts
 overrides). Expo: ``out = (1-e)*x + e*x^3`` after radial deadband, preserving sign.
@@ -47,7 +83,7 @@ overrides). Expo: ``out = (1-e)*x + e*x^3`` after radial deadband, preserving si
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from pwrdrive.config.models import RobotParams
@@ -78,33 +114,46 @@ def detect_pad_type(name: str) -> str:
 
 @dataclass(frozen=True)
 class PadMapping:
-    """Axis/button indices for one pad family (SDL GameController-style layout).
+    """Raw SDL_Joystick axis/button indices for one pad family, plus the button LABELS to
+    print for it (see the module docstring for where every index comes from).
 
-    Buttons are given as *tuples* so either of a pair (e.g. trigger axis OR bumper
-    button) can fire the action; the source ORs a bumper button with an analog trigger.
+    An action may be bound to several inputs at once — the source ORs an analog trigger
+    with its bumper — and a trigger reported as a button instead of an axis is covered by
+    ``buttons_lt`` / ``buttons_rt`` (``axis_lt``/``axis_rt`` = -1 then).
     """
 
     axis_lx: int = 0  # left stick X
     axis_ly: int = 1  # left stick Y
     axis_rx: int = 3  # right stick X
-    axis_ry: int = 4  # right stick Y (SDL GameController layout)
-    axis_lt: int = 2  # left trigger (analog, -1 rest .. +1 pressed)
+    axis_ry: int = 4  # right stick Y
+    axis_lt: int = 2  # left trigger (analog, -1 rest .. +1 pressed); -1 = not an axis
     axis_rt: int = 5  # right trigger
+    buttons_lt: tuple[int, ...] = ()  # digital left trigger, when the driver reports one
+    buttons_rt: tuple[int, ...] = ()
     button_lb: int = 4  # left bumper
     button_rb: int = 5  # right bumper
-    # Extake face buttons (X / B). SDL default: A0 B1 X2 Y3.
-    buttons_extake: tuple[int, ...] = (1, 2)  # B, X
+    buttons_extake: tuple[int, ...] = (1, 2)  # east + west face buttons
     trigger_threshold: float = 0.2  # analog trigger "pressed" cutoff (from -1..1 axis)
+    label_intake: str = "RT / RB"
+    label_extake: str = "B / X"
+    label_shoot: str = "LT / LB"
 
 
-# Per-family maps. The SDL *GameController* axis order is uniform; families differ mainly
-# in face-button labels and trigger axis indices, so we tweak per type.
-_XBOX_MAP = PadMapping(axis_lt=2, axis_rt=5, button_lb=4, button_rb=5, buttons_extake=(1, 2))
-# Switch Pro via SDL: sticks/triggers map the same under the GameController layout; face
-# buttons are physically swapped (B/A, Y/X) but SDL normalizes to the same indices, so we
-# keep X(2)/B(1) for extake. Triggers (ZL/ZR) are digital on the Pro but SDL still exposes
-# them as axes 2/5 under the GameController mapping.
-_SWITCH_MAP = PadMapping(axis_lt=2, axis_rt=5, button_lb=4, button_rb=5, buttons_extake=(1, 2))
+_XBOX_MAP = PadMapping()
+# Switch Pro on SDL's HIDAPI driver — MEASURED off the pad on this machine, not assumed
+# (module docstring). Nothing here matches the Xbox defaults except the two left-stick axes.
+_SWITCH_MAP = PadMapping(
+    axis_rx=2,
+    axis_ry=3,
+    axis_lt=4,
+    axis_rt=5,
+    button_lb=9,
+    button_rb=10,
+    buttons_extake=(0, 3),
+    label_intake="ZR / R",
+    label_extake="A / Y",
+    label_shoot="ZL / L",
+)
 _GENERIC_MAP = PadMapping()
 
 _PAD_MAPS = {
@@ -116,6 +165,91 @@ _PAD_MAPS = {
 
 def mapping_for(pad_type: str) -> PadMapping:
     return _PAD_MAPS.get(pad_type, _GENERIC_MAP)
+
+
+# SDL mapping-row key -> the PadMapping field it fills. Face buttons are deliberately
+# absent: SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS decides whether a Nintendo pad's "a"
+# row means the button labelled A or the one in the Xbox A *position*, so a mapping row
+# cannot tell us which physical button an index is. Sticks, triggers and shoulders have no
+# such ambiguity.
+_SDL_AXIS_KEYS = {
+    "leftx": "axis_lx",
+    "lefty": "axis_ly",
+    "rightx": "axis_rx",
+    "righty": "axis_ry",
+}
+_SDL_TRIGGER_KEYS = {
+    "lefttrigger": ("axis_lt", "buttons_lt"),
+    "righttrigger": ("axis_rt", "buttons_rt"),
+}
+_SDL_BUTTON_KEYS = {"leftshoulder": "button_lb", "rightshoulder": "button_rb"}
+
+
+def mapping_from_sdl(sdl_mapping, base: PadMapping) -> PadMapping:
+    """Override ``base``'s stick / trigger / shoulder indices with SDL's own mapping row
+    for the connected device, so we use what the active driver really reports instead of
+    the family default. ``sdl_mapping`` is pygame's mapping dict or the raw mapping string;
+    anything unparseable leaves ``base`` untouched (this is a refinement, not a
+    requirement)."""
+    entries = _sdl_mapping_entries(sdl_mapping)
+    if not entries:
+        return base
+    fields: dict[str, object] = {}
+    for key, field in _SDL_AXIS_KEYS.items():
+        value = entries.get(key, "")
+        if value.startswith("a") and value[1:].isdigit():
+            fields[field] = int(value[1:])
+    for key, (axis_field, button_field) in _SDL_TRIGGER_KEYS.items():
+        value = entries.get(key, "")
+        if value.startswith("a") and value[1:].isdigit():
+            fields[axis_field] = int(value[1:])
+            fields[button_field] = ()
+        elif value.startswith("b") and value[1:].isdigit():
+            fields[axis_field] = -1
+            fields[button_field] = (int(value[1:]),)
+    for key, field in _SDL_BUTTON_KEYS.items():
+        value = entries.get(key, "")
+        if value.startswith("b") and value[1:].isdigit():
+            fields[field] = int(value[1:])
+    return replace(base, **fields) if fields else base
+
+
+def _sdl_mapping_entries(sdl_mapping) -> dict[str, str]:
+    """``{'leftx': 'a0', ...}`` from either pygame's mapping dict or an SDL mapping
+    string (``guid,name,a:b0,leftx:a0,...``). Values keep their ``a``/``b``/``h`` prefix
+    with SDL's inversion/sign modifiers (``+``/``-``/``~``) stripped."""
+    if isinstance(sdl_mapping, dict):
+        pairs = sdl_mapping.items()
+    elif isinstance(sdl_mapping, str):
+        pairs = (
+            tuple(part.split(":", 1))
+            for part in sdl_mapping.split(",")
+            if ":" in part
+        )
+    else:
+        return {}
+    return {str(k).strip(): str(v).strip().lstrip("+-").rstrip("~") for k, v in pairs}
+
+
+def control_map_lines(pad_type: str = PadType.GENERIC, stick_layout: str = "4765") -> list[str]:
+    """The driver-facing control map for a connected pad — printed at startup so the
+    buttons are never a source-reading exercise."""
+    m = mapping_for(pad_type)
+    if stick_layout == "standard":
+        sticks = ["  LEFT stick    drive (field-relative)", "  RIGHT stick X  rotate"]
+    else:
+        sticks = [
+            "  RIGHT stick    drive (field-relative)",
+            "  LEFT stick X   rotate   [4765 layout — the real robot's]",
+        ]
+    return [
+        f"controller ({pad_type}):",
+        *sticks,
+        f"  {m.label_intake:<14} intake — hold to deploy + run, release to retract",
+        f"  {m.label_extake:<14} extake / unclog",
+        f"  {m.label_shoot:<14} manual fire (only with shooting.manual_fire; "
+        "shooting is otherwise automatic)",
+    ]
 
 
 # ---------------------------------------------------------------------------------------
@@ -232,10 +366,34 @@ class PygameJoystickBackend:
             pg.joystick.init()
         self._initialized = True
 
+    def get_count(self) -> int:
+        """Pads present right now. Lets the manager bind pads that were already plugged in
+        at launch instead of waiting for SDL's start-up JOYDEVICEADDED events to be pumped
+        — the source list is built before the app's first event pump."""
+        return int(self._pygame.joystick.get_count())
+
     def open(self, device_index: int) -> JoystickHandle:
         js = self._pygame.joystick.Joystick(device_index)
         js.init()
         return js
+
+    def sdl_mapping(self, device_index: int) -> dict | None:
+        """SDL's own game-controller mapping row for this device, if SDL has one (see
+        :func:`mapping_from_sdl`). Opening the SDL_GameController wrapper is independent of
+        the SDL_Joystick handle we drive with; it is closed again immediately."""
+        try:
+            from pygame._sdl2 import controller
+
+            controller.init()
+            if not controller.is_controller(device_index):
+                return None
+            pad = controller.Controller(device_index)
+            try:
+                return pad.get_mapping()
+            finally:
+                pad.quit()
+        except Exception:  # noqa: BLE001 (diagnostic refinement only)
+            return None
 
     def ingest_pygame_events(self, events) -> None:
         """Translate pygame JOYDEVICE* events into our buffer. Called by the app loop with
@@ -299,10 +457,14 @@ class HidSource:
     def pad_type(self) -> str:
         return self._pad_type
 
-    def attach(self, handle: JoystickHandle, pad_type: str) -> None:
+    def attach(
+        self, handle: JoystickHandle, pad_type: str, mapping: PadMapping | None = None
+    ) -> None:
+        """Bind a pad. ``mapping`` overrides the family default — the manager passes the
+        one refined from SDL's own mapping row for this device."""
         self._handle = handle
         self._pad_type = pad_type
-        self._map = mapping_for(pad_type)
+        self._map = mapping or mapping_for(pad_type)
 
     def detach(self) -> None:
         self._handle = None
@@ -319,8 +481,13 @@ class HidSource:
             return False
         return bool(h.get_button(idx))
 
-    def _trigger_pressed(self, axis_idx: int) -> bool:
-        """Analog trigger rests near -1 and reads ~+1 pressed; threshold in 0..1 space."""
+    def _trigger_pressed(self, axis_idx: int, buttons: tuple[int, ...] = ()) -> bool:
+        """Analog trigger rests near -1 and reads ~+1 pressed; threshold in 0..1 space.
+        Drivers that report the trigger as a switch instead give button indices."""
+        if any(self._button(b) for b in buttons):
+            return True
+        if axis_idx < 0:
+            return False
         raw = self._axis(axis_idx)
         return ((raw + 1.0) * 0.5) >= self._map.trigger_threshold
 
@@ -348,8 +515,8 @@ class HidSource:
         rot = shape_axis(self._axis(rot_axis), self._deadband, self._expo)
         omega = -rot * self._rp.max_omega
 
-        intake = self._trigger_pressed(m.axis_rt) or self._button(m.button_rb)
-        shoot = self._trigger_pressed(m.axis_lt) or self._button(m.button_lb)
+        intake = self._trigger_pressed(m.axis_rt, m.buttons_rt) or self._button(m.button_rb)
+        shoot = self._trigger_pressed(m.axis_lt, m.buttons_lt) or self._button(m.button_lb)
         extake = any(self._button(b) for b in m.buttons_extake)
 
         return RobotCommand(
@@ -444,6 +611,10 @@ class ControllerManager:
     def slots(self) -> list[_Slot]:
         return list(self._slots)
 
+    @property
+    def stick_layout(self) -> str:
+        return self._stick_layout
+
     def source_for_robot(self, robot_index: int) -> HidSource | None:
         for s in self._slots:
             if s.robot_index == robot_index:
@@ -485,6 +656,18 @@ class ControllerManager:
         for device_index in range(int(get_count())):
             self._on_added(device_index)
 
+    def _mapping_for_device(self, device_index: int, pad_type: str) -> PadMapping:
+        """The family map, refined with SDL's own mapping row for this device when the
+        backend can supply one (see :func:`mapping_from_sdl`)."""
+        base = mapping_for(pad_type)
+        sdl_mapping = getattr(self._backend, "sdl_mapping", None)
+        if sdl_mapping is None:
+            return base
+        try:
+            return mapping_from_sdl(sdl_mapping(device_index), base)
+        except Exception:  # noqa: BLE001 (a refinement; never block a pad over it)
+            return base
+
     def _empty_slot(self) -> _Slot | None:
         for s in self._slots:
             if s.instance_id is None:
@@ -515,7 +698,7 @@ class ControllerManager:
             )
             return
         pad_type = detect_pad_type(handle.get_name())
-        slot.source.attach(handle, pad_type)
+        slot.source.attach(handle, pad_type, self._mapping_for_device(device_index, pad_type))
         slot.instance_id = instance_id
         self.messages.append(
             f"pad{slot.slot_index} connected: '{handle.get_name()}' ({pad_type}) "
@@ -531,3 +714,84 @@ class ControllerManager:
         self.messages.append(
             f"pad{slot.slot_index} disconnected -> robot {slot.robot_index} idles until it returns"
         )
+
+
+# ---------------------------------------------------------------------------------------
+# Probe — `uv run python -m pwrdrive.control.hid --probe`
+# ---------------------------------------------------------------------------------------
+
+
+def probe(poll_hz: float = 20.0) -> int:
+    """Print every connected pad's identity + resolved mapping, then stream its live axis
+    and button state until Ctrl-C. This is the ground truth to correct the tables above
+    against: press a button, read its index, fix the map.
+
+    Hot-plug is live here too — plug or unplug a pad and the listing reprints."""
+    import os
+    import time
+
+    # SDL only refreshes joystick state inside its event pump, and pygame's event module
+    # needs a video driver to run one. Force the DUMMY driver: no window, no GL context —
+    # the app still owns real video (DESIGN §3.0), and this is a standalone diagnostic.
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+    import pygame
+
+    pygame.display.init()
+    pygame.joystick.init()
+    backend = PygameJoystickBackend()
+    backend.init()
+    sdl_version = ".".join(str(v) for v in pygame.get_sdl_version())
+    print(f"pygame-ce {pygame.version.ver}, SDL {sdl_version}")
+
+    pads: dict[int, object] = {}
+
+    def describe() -> None:
+        count = pygame.joystick.get_count()
+        print(f"\n{count} controller(s) connected")
+        for index in range(count):
+            js = pads.get(index)
+            if js is None:
+                js = pygame.joystick.Joystick(index)
+                pads[index] = js
+            pad_type = detect_pad_type(js.get_name())
+            mapping = mapping_for(pad_type)
+            sdl = backend.sdl_mapping(index)
+            refined = mapping_from_sdl(sdl, mapping) if sdl else mapping
+            print(f"  [{index}] {js.get_name()!r}  guid={js.get_guid()}  detected={pad_type}")
+            print(
+                f"      axes={js.get_numaxes()} buttons={js.get_numbuttons()} "
+                f"hats={js.get_numhats()}"
+            )
+            print(f"      sdl mapping: {sdl if sdl else '(none — SDL has no row for this pad)'}")
+            print(f"      using: {refined}")
+            for line in control_map_lines(pad_type):
+                print(f"      {line}")
+
+    describe()
+    print("\nlive state (Ctrl-C to stop) — move sticks / press buttons:")
+    period = 1.0 / poll_hz
+    try:
+        while True:
+            events = pygame.event.get()
+            if any(e.type in (pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED) for e in events):
+                pads.clear()
+                describe()
+            for index, js in sorted(pads.items()):
+                axes = " ".join(f"a{i}:{js.get_axis(i):+.2f}" for i in range(js.get_numaxes()))
+                pressed = [i for i in range(js.get_numbuttons()) if js.get_button(i)]
+                hats = " ".join(f"h{i}:{js.get_hat(i)}" for i in range(js.get_numhats()))
+                print(f"\r[{index}] {axes} {hats} buttons={pressed}    ", end="", flush=True)
+            time.sleep(period)
+    except KeyboardInterrupt:
+        print()
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover - interactive diagnostic
+    import sys
+
+    if "--probe" not in sys.argv[1:]:
+        print("usage: python -m pwrdrive.control.hid --probe", file=sys.stderr)
+        raise SystemExit(2)
+    raise SystemExit(probe())
