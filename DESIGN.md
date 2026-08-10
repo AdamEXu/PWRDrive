@@ -121,11 +121,12 @@ sim.step(controls: Controls) -> State  # advances EXACTLY one 50 Hz control tick
 sim.state() -> State                   # current state, no advance
 ```
 
-- `Controls` (versioned schema, current `CONTROL_SCHEMA_V2`): per-robot dataclass — chassis
+- `Controls` (versioned schema, current `CONTROL_SCHEMA_V3`): per-robot dataclass — chassis
   command (vx, vy, omega — field-relative m/s, rad/s), intake_active: bool, extake: bool
   (added in V2), shoot: bool. No free-form dt anywhere in the API — the tick is fixed by
-  config. (History: `CONTROL_SCHEMA_V1` was chassis + reserved flags; V2 adds `extake`.)
-- `State` (versioned schema, current `STATE_SCHEMA_V3`): numpy-backed, fixed shapes for a
+  config. (History: `CONTROL_SCHEMA_V1` was chassis + reserved flags; V2 adds `extake`;
+  V3 adds `wrist_cmd`.)
+- `State` (versioned schema, current `STATE_SCHEMA_V7`): numpy-backed, fixed shapes for a
   given config: match (clock, period, shift index, hub states + deactivation
   timestamps, scores, RP progress, synthesized game data); robots[N] (pose2d + z,
   quat, vel, hopper count, control source id, last controls echo); fuel[504]
@@ -133,8 +134,9 @@ sim.state() -> State                   # current state, no advance
   the recording row (recording schema `RECORDING_SCHEMA_V1`, §6) and the future
   observation-extraction surface: a Gym wrapper selects/transforms from State; it does not
   reach into MuJoCo. (History: `STATE_SCHEMA_V1` was robots-only; V2 added the fuel block;
-  V3 added the fixed-width match block — the current schema. See `core/sim.py` for the full
-  per-version field list.)
+  V3 the fixed-width match block; V4 the intake-impact/deployed fields; V5 intake damage;
+  V6 the flywheel/turret block; V7 the flow-through path block. See `core/sim.py` for the
+  full per-version field list.)
 - Mid-episode mutation: control *sources* are an app concern (hot-plug remapping never
   touches core — core just receives `Controls` each tick). Config is immutable for a
   Sim instance's lifetime; tunable-param sweeps = new Sim.
