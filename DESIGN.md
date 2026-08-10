@@ -323,9 +323,23 @@ from mass + μ + cap and gets tuned by observation — open risk, not log-solvab
      drivetrain-idle* bus, so it absorbs a standing mechanism load that is neither small nor
      constant (`Shooter/VelocityRPM` never reaches zero while enabled and its median differs
      by 850 RPM between the two logs) — into a true open-circuit voltage and an accessory
-     current. Brownout is deliberately NOT modelled: the real robot reaches its 6.750 V
-     threshold 39 times in `_17-17-19`, the sim's deepest bus is 8.62 V, and the difference
-     is that unmodelled accessory load rather than the drivetrain.
+     current.
+   * **The accessory load and the brownout it causes** (`pwrdrive/dynamics/power.py`).
+     Wrist, roller, index, shooter flywheel and climber sum into one `accessory_current`
+     argument to `step_modules`, which joins the drivetrain's supply current in the same
+     pack. It is referred to `PowerParams.standing_a` — the wrist on its bottom stop plus
+     the shooter holding setpoint, the state the *drivetrain-idle* samples above are
+     dominated by — so the identified bus is reproduced exactly at that pose and only
+     *departures* move it: raising the intake to its DEFAULT MIDDLE idle costs ~9 A
+     continuously, the roller 18.5 A (61 A for the first 0.15 s), a ball out the turret the
+     measured 12.7% of flywheel speed and a current-limited recovery, the climber its
+     duty-weighted 2.2 A over ENDGAME. Below `battery_v_floor` the roboRIO trips: outputs
+     are disabled, the Talons coast, every mechanism stops drawing, and the unloaded pack
+     recovers through a 7.5 V release with a 0.10 s dwell. A/B on identical seed and chassis
+     command, full throttle from rest: 0.84 s to 3 m/s and a 7.544 V floor with the
+     drivetrain alone, 1.20 s and 6.698 V with the intake and shooter held, three brownouts
+     against none. Both the current sum and the 12.5 mΩ pack resistance it was regressed
+     against are output-side numbers; see the units note at the top of `power.py`.
    * **Known limitation, unchanged**: there is no wheel-speed state, so a module whose
      force is traction-clipped does not spin up and the loop never sees the slip it caused.
      Forward drive is torque-limited (motor ceiling ~9.5 m/s² against μg = 11.8), so the

@@ -173,6 +173,10 @@ class SwerveDrivetrain:
         self._m_normal = np.zeros(num_robots)
         self._m_cy = np.zeros(num_robots)
         self._m_sy = np.zeros(num_robots)
+        # Non-drivetrain pack load, amps, refreshed once per control tick by the Sim (the
+        # mechanisms it comes from all advance at 50 Hz, so a per-substep refresh would
+        # resample nothing). Zero here means a bare drivetrain probe still runs.
+        self._accessory_a = np.zeros(num_robots)
 
         self._g = float(-model.opt.gravity[2])
         # Everything a domain draw can move is held as a per-robot / per-module array and
@@ -257,6 +261,7 @@ class SwerveDrivetrain:
         self._out.wheel_speed_cmd[:] = 0.0
         self._out.azimuth_error[:] = 0.0
         self._f_cap_m[:] = 0.0
+        self._accessory_a[:] = 0.0
         self._substep_i = 0
         self._hold_left[:] = 0
         self._hold_mask[:] = False
@@ -635,6 +640,7 @@ class SwerveDrivetrain:
             dt=dt,
             new_tick=self._substep_i == 0,  # SwerveDrive.drive0 runs once per control tick
             hold=self._hold_mask,
+            accessory_current=self._accessory_a,
             out=self._out,
         )
         self._substep_i += 1
@@ -663,6 +669,22 @@ class SwerveDrivetrain:
     def domain(self) -> DomainSample:
         """This episode's sampled plant parameters (nominal when DR is off)."""
         return self._domain
+
+    def set_accessory_current(self, amps: np.ndarray) -> None:
+        """(N,) amps of non-drivetrain pack load for the coming control tick.
+
+        The pack is the one place the mechanisms and the drivetrain meet, and this is the
+        whole seam: the Sim owns which mechanisms are running, the core owns the bus."""
+        self._accessory_a[:] = amps
+
+    def power_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(bus voltage, browned-out, brownout count) as (N,), (N,), (N,) — V, bool, int.
+        Debug + validation accessor for the brownout latch; not part of ``State``."""
+        return (
+            self._bank.vbus.copy(),
+            self._bank.browned_out.copy(),
+            self._bank.brownout_count.copy(),
+        )
 
     def held_ticks(self) -> np.ndarray:
         """(N,) bool: whose control loop overran this tick and is holding its last

@@ -69,7 +69,7 @@ from pwrdrive.config.models import Config, ConfigError, EventTierName
 from pwrdrive.config.models import ControlSource as ControlSourceKind
 from pwrdrive.core.drivetrain import SwerveDrivetrain
 from pwrdrive.core.fuel import FuelSystem
-from pwrdrive.core.intake import IntakeSystem
+from pwrdrive.core.intake import IntakeSystem, PathState
 from pwrdrive.core.match import (
     FULL_MATCH_DURATION,
     TICK_DT,
@@ -92,8 +92,15 @@ from pwrdrive.core.randomize import DomainSample
 from pwrdrive.core.randomize import nominal as nominal_domain
 from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
-from pwrdrive.core.shooting import ShootingSystem
-from pwrdrive.dynamics import WristState, from_mechanism_config
+from pwrdrive.core.shooting import ShootingSystem, ShotResult
+from pwrdrive.dynamics import (
+    FlywheelState,
+    PowerParams,
+    WristState,
+    accessory_current,
+    from_mechanism_config,
+    step_flywheel,
+)
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -489,6 +496,16 @@ class Sim:
         self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
         self._wrist_down = self._wrist.deployed(self._wrist_p)
 
+        # Pack load above the drivetrain. The shooter is abstracted (there is no flywheel
+        # anywhere in core/shooting.py and this does not add one to the shot path) but it is
+        # the biggest single mechanism draw on the robot, so its SPEED is carried here for
+        # the sole purpose of spending amps: spin-up at the current limit, a measured 12.7%
+        # dip per ball out the turret, and a current-limited recovery from each dip.
+        self._power_p = PowerParams()
+        self._flywheel = FlywheelState.idle((self._n,), self._power_p)
+        self._accessory_a = np.zeros(self._n)
+        self._shots_this_tick = np.zeros(self._n)
+
         # Match lifecycle (DESIGN §3.7, §4). `_match_running` gates whether FSM ticks
         # advance. In practice_mode the match is idle until start_match(); otherwise it
         # starts at reset. `_match_start_tick` records the Sim tick at which AUTO began so
@@ -631,6 +648,9 @@ class Sim:
         self._last_intake_active[:] = False
         self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
         self._wrist_down = self._wrist.deployed(self._wrist_p)
+        self._flywheel.reset_where(np.ones(self._n, bool), self._power_p)
+        self._accessory_a[:] = 0.0
+        self._shots_this_tick[:] = 0.0
         self._drivetrain.reset()
         self._intake.reset()
         self._shooting.reset()
@@ -876,6 +896,12 @@ class Sim:
         # substeps, so a dumped XML no longer reflects the live model (the XML carries the
         # BOTTOM pose, which is where reset() leaves the arm).
         self._update_intake_collider()
+
+        # 3c) The pack. Everything commanded above draws from the same battery the four
+        # drive modules do, so the accessory total is assembled AFTER the mechanisms have
+        # been commanded and BEFORE the substeps that spend it. Without this the drivetrain
+        # is the only load on the bus and no combination of commands can brown the robot out.
+        self._update_accessory_current(gated, intake_flags, enabled)
 
         # 4) Latency queue advances once per control tick; physics substeps.
         effective = self._drivetrain.begin_tick(gated.chassis)
@@ -1125,6 +1151,66 @@ class Sim:
         if cmd.shape != (self._n,):
             return np.full(self._n, WRIST_CMD_AUTO, dtype=np.int8)
         return cmd
+
+    def _update_accessory_current(
+        self, gated: Controls, intake_flags: np.ndarray, enabled: np.ndarray
+    ) -> None:
+        """Sum this tick's non-drivetrain pack load and hand it to the drivetrain.
+
+        Roller and wrist are hard-coupled on hardware (IntakeCommand.execute sets BOTTOM and
+        spins the roller in the same branch), so the roller flag is the intake/extake command
+        itself and not the wrist pose.
+
+        The flywheel is commanded up whenever the robot is enabled, which is what the logs
+        show: Shooter/VelocityRPM never reaches zero while enabled, and its per-log median
+        (1503 vs 2355 RPM) is most of the 0.38 V that separates the two logs' idle buses.
+
+        The climber has no command anywhere in this sim and is not going to get one. It is
+        active on 14.1% of all logged samples at a 15.6 A median, so it enters as that
+        duty-weighted mean over ENDGAME — a standing load, deterministic, no RNG.
+        """
+        fired = {ShotResult.FIRED.value, ShotResult.DRIBBLE.value}
+        self._shots_this_tick[:] = 0.0
+        for ev in self._last_events:
+            if getattr(ev, "kind", None) in fired:
+                self._shots_this_tick[ev.robot] += 1.0
+
+        period = self._fsm.period if self._fsm is not None else None
+        flywheel_i = step_flywheel(
+            self._flywheel, enabled, self._shots_this_tick, self._power_p, TICK_DT
+        )
+        indexing = np.array(
+            [
+                any(s is PathState.MOVING for s in self._intake.path_occupancy(i))
+                for i in range(self._n)
+            ],
+            dtype=bool,
+        )
+        self._accessory_a[:] = accessory_current(
+            wrist_u=self._wrist.u,
+            wrist_w=self._wrist.w,
+            wrist_p=self._wrist_p,
+            roller_on=enabled & (intake_flags | np.asarray(gated.extake, dtype=bool)),
+            indexing=enabled & indexing,
+            flywheel_i=flywheel_i,
+            climbing=np.full(self._n, period is Period.ENDGAME) & enabled,
+            state=self._flywheel,
+            p=self._power_p,
+            dt=TICK_DT,
+        )
+        self._drivetrain.set_accessory_current(self._accessory_a)
+
+    def power_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """(accessory amps, flywheel RPM, bus V, browned-out) as (N,) arrays.
+
+        Debug + validation accessor for the pack, alongside ``module_drive_state``. Not part
+        of ``State``: nothing in the recording schema carries a bus channel yet."""
+        vbus, browned, _ = self._drivetrain.power_state()
+        return self._accessory_a.copy(), self._flywheel.rpm.copy(), vbus, browned
+
+    def brownout_count(self) -> np.ndarray:
+        """(N,) brownout trips since ``reset``."""
+        return self._drivetrain.power_state()[2]
 
     def _update_intake_collider(self) -> None:
         """Rewrite each robot's intake collider pose in ``mjModel`` from its wrist angle.

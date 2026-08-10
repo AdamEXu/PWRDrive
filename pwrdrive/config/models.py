@@ -521,13 +521,18 @@ class RobotParams(BaseModel):
     # it limit-cycles (drivetrain._drive_force). 40 ms leaves 3.3x headroom on R_pack.
     battery_tau: float = 0.040  # s
     # The roboRIO's own brownout threshold, logged as SystemStats/BrownoutVoltage = 6.750 V
-    # in both files. It is a GUARD, not a modelled behaviour: the shipped configuration
-    # never reaches it (the deepest bus over both replayed logs is 8.68 V), so no
-    # authority-cut cliff is implemented and none would ever fire. The real robot DOES reach
-    # it -- BrownedOut goes true 39 times in _17-17-19 with a 6.794 V minimum against the
-    # 7.453 V minimum of the faster log -- and the gap is the unmodelled mechanism load
-    # above, not the drivetrain. Model brownout when the accessory current is logged.
-    battery_v_floor: float = 6.75  # V; below this the roboRIO browns out and this model ends
+    # in both files, and a MODELLED TRIP rather than the clamp it used to be: below it the
+    # outputs are disabled, the drivetrain and every mechanism stop drawing, and the pack
+    # recovers (dynamics/swerve._step_brownout). The drivetrain alone still cannot reach it
+    # -- the deepest bus over both replayed logs is 8.68 V -- which was always the point:
+    # the real robot goes BrownedOut 39 times in _17-17-19 with a 6.794 V minimum, and the
+    # gap is the mechanism load, which pwrdrive/dynamics/power.py now supplies.
+    battery_v_floor: float = 6.75  # V, brownout trip
+    # Release voltage and dwell. The roboRIO re-enables outputs above 7.5 V; the dwell is
+    # NOT measured (nothing logs when authority returns) and is shipped as Phoenix's
+    # enable-frame timeout, the slowest link in the recovery chain.
+    battery_v_recover: float = 7.5  # V
+    battery_recover_s: float = 0.10  # s
     battery_v_ceiling: float = 14.6  # V, measured max under regen (16-55-54)
     # Wheel side-force stiffness, N per (m/s) of lateral slip, per module -- the SLOPE of
     # the side force near zero slip only. Its magnitude is bounded by the module's friction

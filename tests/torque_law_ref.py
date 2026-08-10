@@ -26,8 +26,14 @@ def _consts(rp: RobotParams) -> tuple[float, float, float, float]:
     return kt_gr, ke_w, rp.drive_kp / circ, rp.drive_kv / circ
 
 
-def stator_current(rp: RobotParams, v: float, s_cmd: float) -> tuple[float, float]:
+def stator_current(
+    rp: RobotParams, v: float, s_cmd: float, accessory_a: float = 0.0
+) -> tuple[float, float]:
     """(stator current A, bus voltage V) for one module rolling at ``v`` under ``s_cmd``.
+
+    ``accessory_a`` is the non-drivetrain pack load, net of the standing draw ``battery_v_oc``
+    already contains (`pwrdrive.dynamics.power`). It belongs here because it is in the same
+    pack: leaving it out predicts a robot whose intake and shooter are free.
 
     Solved by bisection, NOT by iterating the sim's own explicit update. Raising the bus
     raises the current, which raises the draw, which lowers the target bus, so
@@ -52,13 +58,12 @@ def stator_current(rp: RobotParams, v: float, s_cmd: float) -> tuple[float, floa
 
     def residual(vb: float) -> float:
         i = current(vb)
-        draw = 4.0 * i * (bemf + i * r_m) / max(vb, 1e-6)
-        target = np.clip(
-            rp.battery_v_oc - rp.battery_r_pack * draw, rp.battery_v_floor, rp.battery_v_ceiling
-        )
+        draw = 4.0 * i * (bemf + i * r_m) / max(vb, 1e-6) + accessory_a
+        # 0.0, not battery_v_floor: that is the brownout trip, not a clamp on the pack.
+        target = np.clip(rp.battery_v_oc - rp.battery_r_pack * draw, 0.0, rp.battery_v_ceiling)
         return float(target) - vb
 
-    lo, hi = rp.battery_v_floor, rp.battery_v_ceiling
+    lo, hi = 0.0, rp.battery_v_ceiling
     for _ in range(200):
         mid = 0.5 * (lo + hi)
         if residual(mid) > 0.0:
@@ -69,17 +74,19 @@ def stator_current(rp: RobotParams, v: float, s_cmd: float) -> tuple[float, floa
     return current(vb), vb
 
 
-def accel(rp: RobotParams, v: float, s_cmd: float) -> float:
+def accel(rp: RobotParams, v: float, s_cmd: float, accessory_a: float = 0.0) -> float:
     """Chassis acceleration, m/s^2, with all four modules aligned with the motion."""
     kt_gr, _, _, _ = _consts(rp)
-    i, _ = stator_current(rp, v, s_cmd)
+    i, _ = stator_current(rp, v, s_cmd, accessory_a)
     return 4.0 * rp.drive_efficiency * kt_gr * i / rp.mass
 
 
-def time_to_speed(rp: RobotParams, v_target: float, s_cmd: float, n: int = 2000) -> float:
+def time_to_speed(
+    rp: RobotParams, v_target: float, s_cmd: float, n: int = 2000, accessory_a: float = 0.0
+) -> float:
     """Seconds from rest to ``v_target``, integrating dv / a(v). Excludes transport delay."""
     v = np.linspace(0.0, v_target, n)
-    a = np.array([accel(rp, float(x), s_cmd) for x in v])
+    a = np.array([accel(rp, float(x), s_cmd, accessory_a) for x in v])
     if np.any(a <= 0.0):
         return float("inf")
     return float(np.trapezoid(1.0 / a, v))

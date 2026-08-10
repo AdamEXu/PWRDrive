@@ -121,7 +121,9 @@ class SwerveParams:
     battery_v_oc: np.ndarray | float = 11.42  # V
     battery_r_pack: np.ndarray | float = 0.050  # ohm
     battery_tau: float = 0.040  # s
-    battery_v_floor: float = 6.75  # V
+    battery_v_floor: float = 6.75  # V, the roboRIO brownout trip -- NOT a clamp
+    battery_v_recover: float = 7.5  # V, roboRIO output re-enable
+    battery_recover_s: float = 0.10  # s above the recover voltage before outputs come back
     battery_v_ceiling: float = 14.6  # V
     # Lateral slip stiffness, N per m/s of scrub. Only its slope near zero slip is free:
     # the force it reaches is the friction circle's.
@@ -172,6 +174,9 @@ class ModuleBankState:
     head: np.ndarray  # () int64, monotone ring write index (uniform across the batch)
     zeta: np.ndarray  # (*B, 4) V, Phoenix Slot0 kI accumulator (drive_law="torque")
     vbus: np.ndarray  # (*B,) V, pack terminal voltage (drive_law="torque")
+    browned_out: np.ndarray  # (*B,) bool, roboRIO outputs disabled -- no drive, no accessory
+    recover_t: np.ndarray  # (*B,) s left above battery_v_recover before outputs return
+    brownout_count: np.ndarray  # (*B,) int64, brownout trips since the last reset
 
     @classmethod
     def zeros(
@@ -195,6 +200,9 @@ class ModuleBankState:
             head=np.zeros((), np.int64),
             zeta=np.zeros((*batch, MODULES), dtype),
             vbus=np.zeros(batch, dtype) + np.asarray(p.battery_v_oc, dtype),
+            browned_out=np.zeros(batch, bool),
+            recover_t=np.zeros(batch, dtype),
+            brownout_count=np.zeros(batch, np.int64),
         )
 
     def reset_where(self, mask: np.ndarray, p: SwerveParams) -> None:
@@ -209,6 +217,9 @@ class ModuleBankState:
         self.chassis_cmd[...] = np.where(m2, 0.0, self.chassis_cmd)
         self.zeta[...] = np.where(mask[..., None], 0.0, self.zeta)
         self.vbus[...] = np.where(mask, np.asarray(p.battery_v_oc, self.vbus.dtype), self.vbus)
+        self.browned_out[...] = np.where(mask, False, self.browned_out)
+        self.recover_t[...] = np.where(mask, 0.0, self.recover_t)
+        self.brownout_count[...] = np.where(mask, 0, self.brownout_count)
 
 
 @dataclass(slots=True)
@@ -367,6 +378,7 @@ def _torque_law(
     p: SwerveParams,
     dt: float,
     out: ModuleBankOutput,
+    accessory: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """(f_long, f_lat) from the robot's own Phoenix VelocityVoltage loop.
 
@@ -391,6 +403,11 @@ def _torque_law(
     I*V_applied > 0 above the cap). Phoenix's supply limit caps battery DRAW, not regen, so
     braking is stator-limited at every speed while motoring droops — the asymmetry is what
     the log shows (chassis braking median 10.3 m/s^2 vs 5.4 accelerating at the same speeds).
+
+    ``accessory`` (*B,) is every non-drivetrain amp — `pwrdrive.dynamics.power` — and it
+    joins the drivetrain's supply current in the same pack. It is a first-class term, not a
+    correction: it is what lets the bus reach the brownout trip at all, and the real robot
+    reaches it 39 times in one 161 s log while this drivetrain alone bottoms out at 8.68 V.
     """
     nd = v_roll.ndim
     kp_w, ki_w, kv_w = p.gains_per_mps
@@ -413,6 +430,17 @@ def _torque_law(
         root = sg * (-b + np.sqrt(b * b + 4.0 * r_m * p_lim)) * (0.5 * inv_r)
         i_stat = np.where(over, np.clip(root, -i_lim, i_lim), i_stat)
         v_app = bemf + i_stat * r_m
+
+    # A browned-out roboRIO has no outputs: the Talons go neutral and every mechanism stops
+    # drawing. Neutral is COAST, not brake — the alternative would inject a 70 A dynamic
+    # brake the robot code never asked for, and the whole point of the trip is that a policy
+    # loses authority, not that it gains a stop. Zero load is also what lets the pack come
+    # back; a brownout that kept its own draw would be a latch and not a transient.
+    live = ~state.browned_out
+    if not live.all():
+        i_stat = np.where(live[..., None], i_stat, 0.0)
+        accessory = np.where(live, accessory, 0.0)
+        state.zeta[...] = np.where(live[..., None], state.zeta, 0.0)
 
     if ki_w:
         # Anti-windup by conditional integration: the accumulator is frozen whenever the
@@ -439,10 +467,14 @@ def _torque_law(
     # alpha = dt/tau is stable for alpha < 2/(1 + 4*R_pack/R_m), i.e. R_pack < 0.164 ohm at
     # the shipped tau, which is the margin any randomization of R_pack has to respect.
     alpha = min(1.0, dt / max(p.battery_tau, dt))
-    draw = (i_stat * v_app).sum(-1) / np.maximum(state.vbus, 1e-6)
+    draw = (i_stat * v_app).sum(-1) / np.maximum(state.vbus, 1e-6) + accessory
+    # 0.0, not battery_v_floor. Clamping at the brownout voltage is what USED to stand in
+    # for a brownout, and it is a fiction in the one direction that matters: it let a robot
+    # asking for more than the pack can give keep every amp it asked for. The trip below is
+    # what bounds the sag now, and it bounds it by removing the load, which is the physics.
     target = np.clip(
         _e(p.battery_v_oc, nd - 1) - _e(p.battery_r_pack, nd - 1) * draw,
-        p.battery_v_floor,
+        0.0,
         p.battery_v_ceiling,
     )
     # Report the bus this step's current was computed FROM, not the relaxed value the next
@@ -450,8 +482,30 @@ def _torque_law(
     # cannot diagnose a failing gate.
     out.bus_voltage[...] = state.vbus
     state.vbus += alpha * (target - state.vbus)
+    _step_brownout(state, p, dt)
     out.stator_current[...] = i_stat
     return _e(p.force_per_amp, nd) * i_stat, -p.module_lat_kp * v_lat
+
+
+def _step_brownout(state: ModuleBankState, p: SwerveParams, dt: float) -> None:
+    """Latch the roboRIO brownout on this substep's bus, and un-latch it on recovery.
+
+    Schmitt, not a threshold: the trip is battery_v_floor and the release is
+    battery_v_recover, because the instant outputs are cut the load vanishes and the pack
+    springs straight back through the trip voltage. A single threshold would chatter at the
+    substep rate and a policy would learn to ride it.
+
+    battery_recover_s is a shipped constant and not a measurement. Nothing in either log
+    times the return of output authority — BrownedOut is sampled at 20 ms and the DS enable
+    cycle behind it is not logged at all — and 0.10 s is Phoenix's own enable-frame timeout,
+    which is the slowest link in that chain.
+    """
+    tripped = (~state.browned_out) & (state.vbus < p.battery_v_floor)
+    state.brownout_count += tripped
+    state.browned_out |= tripped
+    above = state.vbus >= p.battery_v_recover
+    state.recover_t[...] = np.where(above, state.recover_t + dt, 0.0)
+    state.browned_out &= ~(above & (state.recover_t >= p.battery_recover_s))
 
 
 def _tracker_law(
@@ -517,6 +571,7 @@ def step_modules(
     new_tick: bool,
     hold: np.ndarray | None = None,
     yaw_cs: np.ndarray | None = None,
+    accessory_current: np.ndarray | float = 0.0,
     out: ModuleBankOutput | None = None,
 ) -> ModuleBankOutput:
     """Advance the four swerve modules by ``dt`` and return their ground-reaction forces.
@@ -530,6 +585,10 @@ def step_modules(
     50 Hz control tick but the transport delays are defined in ticks. ``hold`` (*B,) marks
     robots whose control loop overran this tick: their Talons still hold the setpoint
     pushed last tick, so the setpoint recompute is suppressed for them alone.
+
+    ``accessory_current`` (*B,) amps is every load on the pack that is not a drive module —
+    `pwrdrive.dynamics.power` builds it. ``drive_law="tracker"`` ignores it; it has no
+    electrical model at all.
 
     The field->body rotation arrives as either ``yaw`` (*B,) radians or ``yaw_cs`` (*B, 2)
     already resolved to (cos, sin) — the 3D host reads the latter off MuJoCo's body frame.
@@ -625,7 +684,7 @@ def step_modules(
     v_lat = v_g[..., 1] * ca - v_g[..., 0] * sa
 
     if p.drive_law == "torque":
-        f_long, f_lat = _torque_law(state, v_cmd, v_roll, v_lat, p, dt, out)
+        f_long, f_lat = _torque_law(state, v_cmd, v_roll, v_lat, p, dt, out, accessory_current)
         motor_cap = None
     else:
         f_long, f_lat, motor_cap = _tracker_law(v_cmd, v_g, ca, sa, v_roll, p, dt)

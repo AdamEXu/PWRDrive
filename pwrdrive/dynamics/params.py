@@ -53,6 +53,8 @@ FROM_ROBOT_PARAMS: dict[str, str] = {
     "battery_r_pack": "battery_r_pack",
     "battery_tau": "battery_tau",
     "battery_v_floor": "battery_v_floor",
+    "battery_v_recover": "battery_v_recover",
+    "battery_recover_s": "battery_recover_s",
     "battery_v_ceiling": "battery_v_ceiling",
     "module_lat_kp": "module_lat_kp",
 }
