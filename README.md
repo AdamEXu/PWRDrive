@@ -13,6 +13,10 @@ without touching the physics.
 - **Ground-truth game facts** (manual dims, robot constants): [docs/ground_truth/](docs/ground_truth/).
 - **Recording schema:** [docs/recording_schema.md](docs/recording_schema.md).
 - **Linux headless proof** (DoD): [docs/linux_headless_proof.md](docs/linux_headless_proof.md).
+- **BUMP terrain — PROVISIONAL, no validation data:**
+  [docs/bump_terrain.md](docs/bump_terrain.md). Crossing cost, high-centring and intake
+  damage are physics reasoning plus a verbal account; the practice field has no bump and the
+  replay harness cannot score any of it.
 
 Tooling is **`uv` only** (see [CLAUDE.md](CLAUDE.md)) — never `pip`. Python is pinned to
 the 3.12 series.

@@ -147,18 +147,21 @@ _INTAKE_M = (
 )
 _INTAKE_T = (0.233869, -0.260294, 0.204286)  # R_z(MESH_YAW) @ attachment translation
 
-# Collision bitmasks. Bit 0 is the ordinary world (carpet, FUEL, BUMP ramps, trench
-# ceilings, robot boxes); bit 1 is the INTAKE layer, which only the geoms the intake is
-# allowed to hit opt into — walls, HUB, TOWER, OUTPOST, trench LEGS and the robot boxes.
+# Collision bitmasks. Bit 0 is the ordinary world (carpet, FUEL, trench ceilings, robot
+# boxes); bit 1 is the INTAKE layer, which only the geoms the intake is allowed to hit opt
+# into — walls, HUB, TOWER, OUTPOST, trench LEGS, the BUMP and the robot boxes.
 # The exclusions are deliberate and each is load-bearing (§2.1a): FUEL, because the intake
 # collider sits exactly on top of intake.py's kinematic capture volume and a solid one
 # would bat balls away before capture; the carpet, because the CAD roller bottoms 11 mm
-# below z = 0 at BOTTOM and would jack the robot up on its own intake; the BUMP ramps,
-# because a deployed intake spanning z [-0.011, 0.247] against a 0.165 m crest would make
-# the robot unable to cross one; and the trench ceilings, because a 29 mm rigid
-# interference between carpet and slab is exactly the over-constrained squeeze MuJoCo
-# resolves by squirting the body sideways (the trench is handled analytically instead,
-# sim._check_trench_strike).
+# below z = 0 at BOTTOM and would jack the robot up on its own intake; and the trench
+# ceilings, because a 29 mm rigid interference between carpet and slab is exactly the
+# over-constrained squeeze MuJoCo resolves by squirting the body sideways (the trench is
+# handled analytically instead, sim._check_trench_strike).
+#
+# The BUMP was on that list, excluded because "a deployed intake spanning z [-0.011, 0.247]
+# against a 0.165 m crest would make the robot unable to cross one". That is the point: the
+# team raises to MIDDLE or TOP before a bump precisely because BOTTOM damages the arm. See
+# docs/bump_terrain.md §4.6 — MIDDLE and TOP still cross, by pitch rather than by exemption.
 MASK_WORLD = 1
 MASK_INTAKE = 2
 MASK_BOTH = MASK_WORLD | MASK_INTAKE

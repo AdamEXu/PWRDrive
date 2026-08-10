@@ -265,11 +265,15 @@ curbs (subject to the same exclude the robot box gets, `model.py:394-407`), and 
   clamp the box's lower face to z ≥ +0.005. Excluding the plane is cleaner and keeps the
   CAD dimensions honest.)
 * **The four `*_ceiling` slabs.** See (b) — this is deliberate, not an oversight.
-* **BUMP ramps/crests, at least initially.** Crest height is 0.165 m; a deployed intake
-  spans z `[-0.020, 0.240]` and would make the robot physically unable to cross a bump.
-  The real robot does cross bumps, so either the intake rides up or drivers raise to MIDDLE
-  first. Keep the exclude, but emit an analytic `BUMP_SCRAPE` diagnostic event on overlap
-  so we can count how often it would have mattered and ask Adam. **Open question for Adam.**
+* ~~**BUMP ramps/crests, at least initially.**~~ **ANSWERED, and the exclusion is gone**
+  (2026-08). The open question here was whether the real robot crosses bumps at BOTTOM.
+  Adam: they cross at MIDDLE or TOP, and BOTTOM "probably damages the intake, especially
+  the landing impact" — the intake is destroyed about once a competition and they cannot
+  afford more. So "the robot cannot cross with the arm down" was the correct behaviour all
+  along, not the objection to it. The BUMP is on the intake layer; a BOTTOM crossing takes
+  26-81 contacts at up to 436 N and costs a calibrated share of the arm's life, and MIDDLE
+  and TOP take zero because the front wheels are up the ramp and the pitch has lifted the
+  arm by the time it is over the crest. See `docs/bump_terrain.md` §4.6.
 
 **(b) Trench clearance — analytic, not a contact.**
 
@@ -805,10 +809,12 @@ deliberate non-model.
   which over-states the cost for a policy that plays the middle third and under-states it
   for one that lives near the trenches. Computable at zero cost from the existing
   `Odometry/Position` traces in both August logs; not yet done.
-* **Whether the real robot crosses BUMPs with the intake at BOTTOM.** Geometry says it
-  interferes (crest 0.165 m vs intake z from −0.020 m). This decides whether the intake
-  collider excludes the bump or the policy must raise to MIDDLE before every bump — a real
-  behavioural difference. **Needs Adam** — question 2 in the consolidated list below.
+* ~~**Whether the real robot crosses BUMPs with the intake at BOTTOM.**~~ **ANSWERED**
+  (2026-08): it does not — they raise to MIDDLE or TOP first, and BOTTOM damages the arm.
+  The policy must raise before every bump, and the simulator now charges it if it does not
+  (`docs/bump_terrain.md`). What is still open is the RATE: how often the arm really gets
+  dragged over a bump in a competition, which is the ASSUMED denominator in
+  `MechanismConfig.bump_strikes_to_destroy`.
 * **Whether MIDDLE is the intended trench pose.** With the August setpoint it clears by
   111 mm; with the March one, 17–76 mm. If the team intends to run MIDDLE under trenches,
   0.100 rot should be pinned as a safety-relevant constant, not a tuning knob.
