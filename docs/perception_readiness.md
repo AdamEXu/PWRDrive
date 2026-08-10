@@ -224,40 +224,88 @@ increasing order of cost:
 
 `pwrdrive/belief/batched.py` is the batched rewrite: `(W, R)` leading shape through the
 frustum tests, a vectorised mutual-best association, fixed-capacity batched track
-allocation, and no Python loop over agents anywhere (only over the four cameras). It passes
+allocation, and no Python loop over agents anywhere (only over the four cameras and the six
+occluding robots). It passes
 the layer's three headline behaviours (`tests/test_belief.py`) and reproduces the scalar
 layer's recall and jitter (`scripts/belief_diag/batched_ab.py`).
 
-**It buys 1.5-1.8x, not the ~600x this section assumed.**
-`uv run python /tmp/bench3.py`-style measurement, M3 Max, 6 robots, one warm-up second:
+**It buys 2.4x over its own first cut and ~5.7x over the scalar path — not the ~600x this
+section assumed.** `uv run python scripts/belief_diag/throughput.py`, M3 Max, 504 fuel, 6
+robots in the scene, 60 timed ticks after a warm-up. "N" is agents advanced per call:
 
-| fuel in play | scalar (6 agents) | batched W=8 x R=6 | batched W=64 x R=6 | batched W=256 x R=1 |
+| N | W x R | first batched cut | after this pass | vs scalar |
 |---|---|---|---|---|
-| 504 | 1 412/s | 2 483/s | 2 371/s | 2 488/s |
-| 120 | 1 642/s | 2 231/s | 2 536/s | 2 677/s |
-| 40 | 1 777/s | 2 461/s | 2 654/s | 2 902/s |
+| 1 | 1 x 1 | 457/s | 529/s | 0.47x |
+| 64 | 64 x 1 | 2 680/s | **6 112/s** | 5.4x |
+| 512 | 512 x 1 | 2 596/s | **6 427/s** | 5.7x |
+| 4096 | 4096 x 1 | 2 346/s | 4 949/s | 4.4x |
+| 510 | 85 x 6 | 2 389/s | **5 971/s** | 5.3x |
 
-The ceiling is ~2 900 robot-steps/s and it does not move with batch width. The reason is
-measurable rather than speculative: **the scalar path's advantage is sparsity and the
-batched path's advantage is per-call amortisation, and at these sizes they cancel.** The
-scalar model compacts to the ~10% of a 504-ball pool that is inside a frustum before doing
-any per-target work; a rectangular batch cannot, so it does roughly 10x the arithmetic per
-agent to save the interpreter overhead. Three rounds of profiling removed the pieces where
-that trade was worst — the two `arctan2` calls per ball became a tangent comparison, the
-occlusion and pile-cull work moved onto the nearest 48 in-frustum balls, association moved
-onto the ~56 tracks nearest the camera, and the state arrays became float32 — and the
-profile is now flat: gather/scatter (`take_along_axis` + `put_along_axis`, ~35% between
-them), the 228-slot predict, the 504-ball frustum scan, and association, none of them
-dominant.
+Scalar reference on the same scene: 1 135 robot-steps/s. Throughput is flat from N ~ 64 and
+falls off past N ~ 1 000 — the 228-slot filter state alone is 9.3 MB at N = 512 and 75 MB at
+N = 4 096, which stops fitting in cache, so **N ~ 512 is the operating point**, not "as large
+as possible".
 
-**So the conclusion of this section changes, not the premise.** The gap to `sim2d`'s
-~830 k robot-steps/s is ~285x and numpy batching will not close it. Closing it needs either
-option 2 (drop the tracker: a frustum mask plus a burst-Markov visibility model has no
-per-track Kalman and no association, which is where the irreducible arithmetic is) or a
-compiled/GPU backend for this same code. The batched layer is still worth having — it is
-1.5-1.8x, it is the shape a jax/torch port would need, and it is what lets a 3D-host
-fine-tune run six agents for the price of three — but it is not the answer to §10.1 on its
-own.
+**What the first cut was actually spending its time on was numpy layout, not arithmetic.**
+Three measurements, each a two-line numpy timing at the shapes this layer actually runs
+(W*R = 510, K = 228, O = 6):
+
+* `P[..., 0, :]` on a (W, R, K, 4, 4) covariance is a stride-16 read. numpy evaluates it at
+  **0.52 G element/s against 9.2 G/s** for the identical data stored component-major as
+  (4, 4, W, R, K) — 18x, and `_predict` is nothing but such references. The filter state is
+  now component-major throughout.
+* `np.take_along_axis` on the slot axis costs **96 us against 15 us** for the same gather
+  written as a flat 1-D fancy index, and 1 973 us against 367 us when all twenty filter
+  planes are gathered at once. Gather/scatter was 28% of the profile and is now 4%.
+* A (W, R, T, O) broadcast outer product with **O = 6** runs at ~1 G element/s — six
+  elements is too short a run to vectorise across. Six passes of the contiguous (W, R, T)
+  form are **2.9x faster** and allocate nothing of the wide shape. Occlusion now loops over
+  the six occluders.
+
+Two structural savings on top of the layout work: a camera no agent is due for is skipped
+entirely rather than rendered and discarded (at 30 Hz per camera against a 50 Hz tick, 40%
+of camera-ticks are idle), and `snapshot` walks eight planes of the covariance instead of
+sixteen because only the position block is ever read.
+
+**The conclusion of this section still stands, with a smaller number.** The gap to `sim2d`'s
+~830 k robot-steps/s is now ~130x rather than ~285x, and numpy will not close what is left.
+The profile is genuinely flat — association 19%, the 504-ball frustum scan 8%, occlusion 7%,
+detection-axis gathers 6%, predict 6%, the sorts and partitions 14% between them — so
+**deleting the single largest item outright would buy 1.23x.** The next tranche that is
+actually available (splitting association by kind, which is exact because cross-kind pairs
+are already gated out, ~1.5x on that 19%; flat indexing the detection axis; replacing the
+full-capacity argsorts in `_spawn` with partitions) is worth perhaps 1.3-1.5x in aggregate —
+call it 8-9 k/s. Nothing in that list is worth 3x, and 20 k/s single-process is not
+reachable from here without a compiled backend.
+
+One thing that is NOT available: trimming the 228 fixed track slots. Mean live ball tracks
+per agent is 45.5 against a 220-slot pool, which looks like a 5x saving — but the *maximum*
+over a 510-agent batch is 220, the pool saturates for somebody almost every tick, and a
+rectangular batch pays for its worst agent. That is the rectangular tax in its purest form
+and it is the strongest argument for a backend that can run ragged.
+
+**What does close it, and it is not exotic: worlds are independent and numpy is
+single-threaded.** Sharding the batch over worker processes, aggregate rate on 14 cores:
+
+| workers | N total | first batched cut | after this pass |
+|---|---|---|---|
+| 1 | 510 | 2 630/s | 6 074/s |
+| 4 | 2 040 | 9 090/s | 19 907/s |
+| 8 | 4 080 | — | **33 673/s** |
+| 12 | 6 120 | 19 223/s | **39 986/s** |
+
+This is the honest comparison only if it is labelled as one: `sim2d`'s ~830 k is a
+single-process figure, so 12 workers is not a like-for-like 130x → 20x. What it does settle
+is the feasibility question. `sim2d`'s own stated floor is "< 20 k/s is not feasible". Four
+workers land at 19.9 k/s — **at** that floor, not past it — and eight (33.7 k/s) are the
+first to clear it properly; before this pass, twelve workers did not reach it at all. A 50 M
+robot-step run costs ~2.2 hours of
+perception single-process and ~21 minutes on twelve workers, against ~5.3 hours and ~43
+minutes before. **A policy can now be trained against belief-derived observations at a
+useful rate.** What has not changed is that perception is ~99% of the step budget: every
+hour of that run is perception, and `sim2d` underneath it is free. Option 2 (a tracker-free
+surrogate) is still the only route to training at `sim2d`'s own rate, and a compiled or GPU
+backend is still the only route to doing it with this code.
 
 Three departures from the scalar model, all stated in the module docstring and bounded in
 `tests/test_belief.py`: detections per frame are capped at 12 balls (nearest first) + one

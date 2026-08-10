@@ -732,6 +732,24 @@ def test_batched_layer_reproduces_the_scalar_layers_recall_and_jitter():
     assert b_err < s_err + 0.05, (s_err, b_err)
 
 
+def test_batched_tracker_state_stays_contiguous():
+    """The tracker scatters into its state through `arr.reshape(...)[..., flat_idx] = v`,
+    which is a view — and therefore a real write — only while the array is contiguous. Make
+    one of them non-contiguous and numpy reshapes into a copy: every scatter silently goes
+    nowhere and the tracker quietly stops learning. Nothing else in the suite fails loudly
+    on that, so assert the invariant directly."""
+    pose, z, fuel, vis = _batched_scene(worlds=2, n_robots=6, n_fuel=120)
+    pipe = _batched_pipe(worlds=2, robots=3)
+    rng = np.random.default_rng(0)
+    for i in range(120):
+        pipe.step(0.02 * i, 0.02, pose, z, fuel, vis, rng)
+    trk = pipe.tracker
+    for name in ("x", "P", "p_exist", "kind", "alive", "hits", "last_meas_t", "identity"):
+        arr = getattr(trk, name)
+        assert arr.flags["C_CONTIGUOUS"], f"tracker.{name} lost contiguity"
+    assert trk.alive.any(), "nothing was tracked; the scene is wrong, not the invariant"
+
+
 def test_the_batched_layer_does_no_per_agent_work():
     """The property that makes the rewrite worth having, asserted structurally rather than
     on a stopwatch.
@@ -778,10 +796,17 @@ def test_the_batched_layer_does_no_per_agent_work():
             setattr(cls, attr, orig)
 
     small, big = counts[(1, 1)], counts[(12, 6)]
-    # 72x the agents, and every call count is unchanged. `_render_frame` is exactly n_cams
-    # per tick once the truth history covers the perception latency (the first two ticks
-    # have nothing to expose at t - latency and produce no frames at all).
+    # 72x the agents, and every call count is unchanged. A camera no agent is due for is
+    # skipped entirely, so the count tracks the SHUTTER, not the tick: 4 cameras at 30 Hz
+    # over 40 ticks of 0.02 s is 4 * 24 exposures, less the first two ticks, which have
+    # nothing to expose at t - latency.
     assert small["render"] == big["render"]
-    assert 4 * 37 <= small["render"] <= 4 * 40
-    assert abs(big["update"] - small["update"]) <= 4
-    assert abs(big["predict"] - small["predict"]) <= 4
+    assert 4 * 21 <= small["render"] <= 4 * 24
+    # `update` and `predict` run only when SOME agent has a usable frame, so their counts
+    # are agent-independent only up to that early-out: a lone agent skips a camera whenever
+    # its own frame fails the 0.95 motion-blur gate, which 72 agents effectively never all
+    # do at once. Over ~90 exposures that is ~5 skips with a spread of ~2, so the bound is
+    # on the mechanism, not on a per-agent cost — a real per-agent loop would show up as a
+    # 72x gap, not a handful.
+    assert abs(big["update"] - small["update"]) <= 15
+    assert abs(big["predict"] - small["predict"]) <= 15
