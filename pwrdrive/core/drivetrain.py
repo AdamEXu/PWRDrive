@@ -118,19 +118,12 @@ _OUT_FIELDS = tuple(f for f in ModuleBankOutput.__slots__ if f != "module_xy")
 
 # --- Wheel-ground sensing (see SwerveDrivetrain._sample_wheel_support) -----------------
 # The probe points sit on the WHEEL CONTACT PLANE (robot_height/2 below the body centre --
-# where the wheel spheres' bottom caps are), so a wheel is on the ground exactly when its
-# gap is zero. A suspension-free robot has no reach beyond that: the only give is tread and
-# carpet pile, which is what the taper is. This was `_FRAME_CLEARANCE = 0.06` measured from
-# the same origin, which merge 4 turned into 60 mm of phantom reach -- a corner hanging
-# 59 mm in the air read as fully loaded.
-# A loaded wheel is squashed into the ground, so it does not unload the instant the frame
-# lifts: `_TREAD_TOUCH` is how far the terrain may fall below the nominal contact point and
-# still be touched, and `_SUPPORT_TAPER` is the fade from there to nothing. DERIVED from the
-# model's own static wheel sag under m*g/4, 1.77 mm (model.WHEEL_SOLREF), rounded to 2 mm;
-# the taper is ASSUMED. Neither sizes the friction budget any more -- `_frame_share` does --
-# so the model is not sensitive to either. 20 mm, the value the taper inherited from the
-# frame-clearance reading of this constant, made a wheel 9 mm clear of the ramp carrying 6%
-# of the load by measurement read as 57% supported.
+# where the wheel spheres' bottom caps are), so a suspension-free wheel is on the ground
+# when its gap is zero. `_TREAD_TOUCH` is how far the terrain may fall below that and still
+# be touched, because a loaded wheel is squashed into the ground: DERIVED from the model's
+# own static sag under m*g/4, 1.77 mm (model.WHEEL_SOLREF). `_SUPPORT_TAPER` fades from
+# there to nothing and is ASSUMED. Neither sizes the friction budget -- `_frame_share` does
+# -- so the model is not sensitive to either.
 _TREAD_TOUCH = 0.002
 _SUPPORT_TAPER = 0.005
 # Ray origin above the wheel plane: over everything that can be under the chassis (0.16537 m
@@ -175,8 +168,7 @@ class SwerveDrivetrain:
                     self._geom_module[gid] = i * 4 + k
         # The same index for the frame box. Its ground contacts are, by construction, load
         # the wheels are NOT carrying: the box bottom sits model.BUMPER_CLEARANCE above the
-        # wheel contact plane, so it only ever touches terrain the wheels have already been
-        # lifted off. That measurement is what replaced the ray-derived belly estimate.
+        # wheel contact plane, so it only ever touches terrain the wheels are already off.
         self._geom_frame = np.full(model.ngeom, -1, dtype=np.int64)
         for i in range(num_robots):
             gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_box")
@@ -645,8 +637,7 @@ class SwerveDrivetrain:
 
             # --- Traction cap (DESIGN §3.5 item 1) -------------------------------
             # Grip follows the load measured ON THE WHEELS; the rest is on the frame and
-            # brakes below (see _load_share / _add_belly_drag). A robot with no corner in
-            # reach of the terrain has no grip at all whatever the contact scan measured.
+            # brakes below (see _load_share / _add_belly_drag).
             wheels_down = float(self._m_support[i].sum()) > 1e-9
             support = (1.0 - float(self._frame_share[i])) if wheels_down else 0.0
             cap = self._wheel_cof[i] * normal * rp.traction_cap_scale * authority * support
@@ -765,18 +756,16 @@ class SwerveDrivetrain:
         # authority-scaled, so at authority 0 every module tracks zero speed and the sum is
         # pure braking, which the enlarged cap admits as frame-on-carpet drag.
         #
-        # The chassis friction budget is mu times the load actually ON THE WHEELS, which is
-        # measured: `_load_share` reads the wheel colliders and the frame box separately, and
-        # `_frame_share` is the fraction resting on the frame. On carpet no frame contact
-        # exists, the share is exactly 0 and this is the flat mu*N it always was; astride the
-        # BUMP crest the frame carries most of the weight and the wheels get mu times what is
-        # left. That load is NOT credited back to the wheels — it is what high-centres a
-        # robot, and `_add_belly_drag` charges friction on it.
+        # The chassis friction budget is mu times the MEASURED load on the wheels. On carpet
+        # no frame contact exists, `_frame_share` is exactly 0 and this is the flat mu*N it
+        # always was; astride the BUMP crest the frame carries most of the weight and the
+        # wheels get mu times what is left. That load is not credited back to the wheels — it
+        # is what high-centres a robot, and `_add_belly_drag` charges friction on it.
         #
-        # `_m_support` (the terrain rays) decides WHICH corners spend that budget; it no
-        # longer sets how big it is. The budget is spread evenly over the corners that are
-        # down, so the chassis total is mu*N_wheels however many corners carry it — the
-        # per-corner split by MEASURED normal is `load_transfer_grip`'s job and stays off.
+        # `_m_support` decides WHICH corners spend the budget, not how big it is, and the
+        # budget is spread evenly over the corners that are down: the chassis total is
+        # mu*N_wheels however many carry it. The per-corner split by measured normal is
+        # `load_transfer_grip`'s job and stays off.
         quarter = 0.25 * self._wheel_cof * normal * rp.traction_cap_scale * authority
         drag = np.where(
             (normal > 0.0) & (authority < 1.0),
@@ -859,13 +848,13 @@ class SwerveDrivetrain:
         """(N, 4) each module's share of the chassis traction budget, from the measured
         normal force on its wheel collider.
 
-        Also fills ``_frame_nz`` / ``_frame_share``: the vertical load resting on the frame
-        box rather than on the wheels. Since merge 4 gave the robot real wheel colliders at
-        the module track, the wheel/frame split is a MEASURED quantity — it is the same
-        contact scan, read on the other geom — and that is what high-centring now runs on.
-        Frame contacts are gated the way ``_normal_force`` gates the chassis total: non-fuel
-        and normal-z above ``_MIN_GROUND_NZ``, so a robot shoved side-on into a wall does not
-        report its bumper as belly load.
+        Also fills ``_frame_nz`` / ``_frame_share`` / ``_frame_drag``: the vertical load
+        resting on the frame box rather than on the wheels, and the Coulomb brake that load
+        earns on the surface it is resting on. The wheel/frame split is what high-centring
+        runs on, and it is measured here rather than inferred because the wheel colliders
+        make it measurable. Frame contacts are gated the way ``_normal_force`` gates the
+        chassis total: non-fuel and normal-z above ``_MIN_GROUND_NZ``, so a robot shoved
+        side-on into a wall does not report its bumper as belly load.
 
         Falls back to an even quarter for any robot whose wheels report nothing this
         substep — airborne, or resting so lightly the solver has not built an impulse yet.
@@ -1005,13 +994,12 @@ class SwerveDrivetrain:
     ) -> None:
         """Coulomb brake for the share of the chassis load that is riding on the FRAME.
 
-        ``_load_share`` measures the vertical load resting on the frame box instead of on the
-        wheel colliders and multiplies it, per contact, by that surface's coefficient — carpet
-        for a tipped robot, ``bump_drag_mu`` for the HDPE crest a high-centred one is riding.
-        An underside dragged over either is friction, never propulsion. On carpet the
-        coefficient is ``tipped_drag_mu``, the same one the tipped surrogate uses, and the two
-        do not overlap because this term fades out with uprightness exactly as that one fades
-        in.
+        ``_load_share`` measures the load resting on the frame box instead of on the wheel
+        colliders and multiplies it, per contact, by that surface's coefficient — carpet for a
+        tipped robot, ``bump_drag_mu`` for the HDPE crest a high-centred one is riding. An
+        underside dragged over either is friction, never propulsion. The carpet coefficient is
+        ``tipped_drag_mu``, the same one the tipped surrogate uses, and the two do not overlap
+        because this term fades out with uprightness exactly as that one fades in.
 
         Applied here rather than folded into the traction cap because the cap is direction-
         agnostic: inside it, drag would push a beached robot forward at full command. Written
@@ -1079,12 +1067,12 @@ class SwerveDrivetrain:
 
         This says WHICH corners can spend the friction budget. HOW BIG that budget is comes
         from the measured wheel/frame load split (``_load_share``), so a corner that is
-        nominally down but carrying nothing buys nothing. Before merge 4 gave the robot wheel
-        colliders there was no such measurement, and this method carried both jobs through a
-        belly-line scan that inferred high-centring from how far the bottom face had sunk into
-        terrain. That inference is gone: it fired on any pitched robot (the scan line is
-        1.6x the wheelbase, so its ends dip below the carpet under 4 deg of nose-down and
-        zeroed all four corners against a wall) and the contact forces answer it directly.
+        nominally down but carrying nothing buys nothing.
+
+        Do not reintroduce the belly-line scan that used to infer high-centring from how deep
+        the bottom face had sunk into terrain. Its scan line is 1.6x the wheelbase, so its
+        ends dip below the carpet under 4 deg of nose-down and it zeroed all four corners
+        against a wall; the frame's contact force answers the same question directly.
         """
         for i in range(self._n):
             bid = self._body_ids[i]

@@ -1338,9 +1338,9 @@ class Sim:
         if ep is None:
             # Contact normal in the contact frame's first row; the field is static, so the
             # relative velocity against a wall is just the robot's own. Read in 3D: the
-            # projection onto the IN-PLANE normal, renormalised, reads a 15 deg BUMP ramp as
-            # a head-on hit at the robot's full ground speed and a flat landing as no hit at
-            # all. Against another robot the normal is horizontal and the two agree.
+            # projection onto the renormalised IN-PLANE normal reads a 15 deg BUMP ramp as a
+            # head-on hit at full ground speed and a flat landing as no hit at all. Against
+            # another robot the normal is horizontal and the two agree.
             n = np.asarray(con.frame[:3], dtype=np.float64)
             norm = float(np.linalg.norm(n))
             cpos = np.asarray(con.pos, dtype=np.float64)
@@ -1349,10 +1349,10 @@ class Sim:
                 rel = rel - self._point_vel(aggressor, cpos)
             v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.linalg.norm(rel))
             # JACKED: static field geometry bearing on the intake through a near-vertical
-            # normal — the arm is being levered against its own travel by something it should
-            # have been above. That is the BUMP, and it is graded on impulse (_jack_severity).
-            # A wall or another robot loads the arm through a horizontal normal and stays on
-            # the closing-speed path, so leaning on a wall is still free however long it lasts.
+            # normal, i.e. the arm levered against its own travel by something it should have
+            # been above — the BUMP, and nothing else on this field. A wall or another robot
+            # loads it horizontally and stays on the closing-speed path, which is what keeps
+            # leaning on a wall free however long it lasts.
             jacked = aggressor < 0 and abs(float(n[2]) / norm) >= _JACK_NZ if norm > 1e-9 else False
             ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked)
             self._impact_episodes[key] = ep
@@ -1397,16 +1397,13 @@ class Sim:
         """Damage from one JACKING episode — field geometry bearing up on the underside of a
         deployed intake, which is the BUMP and nothing else on this field.
 
-        Graded on IMPULSE, not on closing speed, because it is not an impact. The arm meets a
-        15 deg ramp at 0.34-0.68 m/s of closing speed however fast the robot is going (the
-        surface is nearly parallel to the approach), so the speed formula reads every crossing
-        as free — and the mechanism the team describes is not a collision but a plow: a
-        polycarbonate roller on a back-drivable 80:1 arm levered up by a 57 kg robot's
-        momentum, which is what puts 74-125 A back-drive transients through the wrist
-        (docs/intake_damage_and_trench.md §3.4).
+        Graded on IMPULSE, not on closing speed, because it is not an impact: the arm meets a
+        15 deg ramp at 0.34-0.68 m/s however fast the robot is going, so the speed formula
+        reads every crossing as free. It is a plow — a polycarbonate roller on a
+        back-drivable 80:1 arm levered up by a 57 kg robot, which is what puts 74-125 A
+        back-drive transients through the wrist (docs/intake_damage_and_trench.md §3.4).
 
-        The LEVEL is calibrated to a RATE, not to a speed. See
-        MechanismConfig.bump_strikes_to_destroy."""
+        The LEVEL is calibrated to a RATE. See MechanismConfig.bump_strikes_to_destroy."""
         mc = self._config.mechanism
         n = max(mc.bump_strikes_to_destroy, 1e-6)
         return min(1.0, j / max(mc.bump_strike_j_ref, 1e-6)) / n
@@ -1665,11 +1662,10 @@ class Sim:
     def _robot_twist(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """((N,3) linear velocity, (N,3) angular velocity, (N,3) body origin), world frame.
 
-        The impact grader needs all three. The z, because the BUMP descent lands the intake
-        on a nearly horizontal normal where a planar closing speed is zero by construction
-        however hard the arm hits. The angular part and the origin, because the intake sits
-        0.64 m ahead of the body: pitching over a crest at 2 rad/s whips its tip downward at
-        1.3 m/s that the body centre never sees, and that whip IS the landing impact."""
+        The impact grader needs all three: the z because a BUMP landing is a horizontal
+        normal where a planar closing speed is zero by construction, and the angular part
+        because the intake sits 0.64 m ahead of the body, where pitching over a crest whips
+        its tip down at more than a metre per second the body centre never sees."""
         vel = np.zeros((self._n, 3))
         omega = np.zeros((self._n, 3))
         pos = np.zeros((self._n, 3))
