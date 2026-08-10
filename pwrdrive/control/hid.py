@@ -83,6 +83,7 @@ overrides). Expo: ``out = (1-e)*x + e*x^3`` after radial deadband, preserving si
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, replace
 from typing import Protocol
 
@@ -358,6 +359,10 @@ class PygameJoystickBackend:
 
     def init(self) -> None:
         pg = self._pygame
+        if os.environ.get("PWRDRIVE_NO_JOYSTICK"):
+            self._disabled = True
+            self._initialized = True
+            return
         # Initialize ONLY the joystick subsystem — never pygame.display / video.
         if not pg.get_init():
             # pygame.init() would pull in video; init joystick alone instead.
@@ -369,7 +374,14 @@ class PygameJoystickBackend:
     def get_count(self) -> int:
         """Pads present right now. Lets the manager bind pads that were already plugged in
         at launch instead of waiting for SDL's start-up JOYDEVICEADDED events to be pumped
-        — the source list is built before the app's first event pump."""
+        — the source list is built before the app's first event pump.
+
+        Enumerating and opening a pad goes through IOKit HID on macOS, which can block
+        indefinitely for some devices; ``PWRDRIVE_NO_JOYSTICK=1`` is the escape hatch that
+        keeps a wedged pad from taking the whole app down with it.
+        """
+        if getattr(self, "_disabled", False):
+            return 0
         return int(self._pygame.joystick.get_count())
 
     def open(self, device_index: int) -> JoystickHandle:
@@ -600,10 +612,25 @@ class ControllerManager:
                 )
             )
 
-        # Open pads already present at launch. pygame exposes get_count(); a generic
-        # backend may not, so probe defensively via poll after init in tests. Here we try
-        # the pygame path if available.
-        self._open_initial_pads()
+        # Opening a pad here would run before the app has a display and an event pump. On
+        # macOS SDL enumerates HIDAPI devices through IOKit, which wants the Cocoa run loop;
+        # with no loop pumping yet the open blocks forever and the window never appears.
+        # Pads present at launch arrive as SDL's own start-up JOYDEVICEADDED once the app
+        # pumps, so binding stays event-driven and _open_initial_pads() is a no-op unless a
+        # display already exists (headless probes, tests).
+        if self._display_ready():
+            self._open_initial_pads()
+
+    def _display_ready(self) -> bool:
+        """True once something is pumping the platform event loop, so an IOKit-backed pad
+        open cannot block. A generic (test) backend has no pygame and is always safe."""
+        pg = getattr(self._backend, "_pygame", None)
+        if pg is None:
+            return True
+        try:
+            return bool(pg.display.get_init() and pg.display.get_surface() is not None)
+        except Exception:  # noqa: BLE001 — no display module on a headless build
+            return False
 
     # -- public API --------------------------------------------------------------------
 
