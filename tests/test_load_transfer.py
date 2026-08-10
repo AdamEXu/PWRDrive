@@ -254,8 +254,18 @@ def test_tractive_force_acts_at_the_contact_patch_not_the_com():
 def test_a_high_cg_robot_tips_over_the_module_track():
     """The tip threshold is g*module_offset/cg_height, and which polygon that is can be read
     straight off the outcome: at cg_height 0.40 the module track gives way at 7.2 m/s^2 and
-    the bumper perimeter would not until 11.2, and the brake in this lane peaks at ~9.5.
-    A robot that pitches 16 deg there is standing on its track."""
+    the bumper perimeter would not until 11.2, and the brake in this lane peaks at ~10.6.
+    A robot whose whole rear axle unloads there is standing on its track.
+
+    The evidence moved from the pitch ANGLE to the axle load. Pitch used to reach 9.4 deg
+    here, but only because the wheel-support rays granted every corner 60 mm of reach: the
+    rear wheels read fully supported while 60 mm in the air, so all four modules kept
+    braking all the way through the rotation. With the reach corrected to the tread (see
+    `drivetrain._TREAD_TOUCH`) the rear axle stops making force the moment it leaves the
+    ground, the brake halves to two motors, and the nod self-limits at 2.2 deg. That
+    negative feedback is real -- lifting an axle costs you its motors -- and it is why this
+    robot nods hard and recovers instead of going over. What it does NOT change is which
+    polygon gave way, which is what this test is for."""
     rp = RobotParams()
     cg = 0.40
     on_track = 9.81 * rp.module_offset / cg
@@ -270,11 +280,21 @@ def test_a_high_cg_robot_tips_over_the_module_track():
         f"the brake ({decel:.2f} m/s^2) has to land between the two polygons' thresholds "
         f"({on_track:.2f} / {on_bumper:.2f}) for this test to distinguish them"
     )
-    assert tippy["pitch"][80:].max() > 5.0, (
-        f"a cg {cg} m robot braking at {decel:.2f} m/s^2 barely pitched "
-        f"({tippy['pitch'][80:].max():.2f} deg) — the support polygon is still the bumper"
+    # The whole REAR axle (RL, RR — the canonical order's last two) off the ground, not just
+    # some wheel somewhere: that is the module track giving way and the bumper perimeter not.
+    rear = tippy["normals"][80:, 2:]
+    assert float(rear.max(axis=1).min()) <= 0.0, (
+        f"a cg {cg} m robot braking at {decel:.2f} m/s^2 never unloaded its rear axle "
+        f"(min over the brake {rear.max(axis=1).min():.1f} N) — the support polygon is still "
+        "the bumper"
     )
-    assert tippy["normals"][80:].min() <= 0.0, "no wheel ever left the carpet"
+    assert tippy["pitch"][80:].max() > 1.5, (
+        f"a cg {cg} m robot braking at {decel:.2f} m/s^2 barely pitched "
+        f"({tippy['pitch'][80:].max():.2f} deg)"
+    )
+    assert float(shipped["normals"][80:, 2:].max(axis=1).min()) > 0.0, (
+        "the shipped cg_height also unloads its rear axle — the test no longer separates them"
+    )
     assert shipped["pitch"][80:].max() < 0.5, "the shipped cg_height is not the calibrated one"
 
 

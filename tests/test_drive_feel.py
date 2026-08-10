@@ -523,7 +523,10 @@ def test_rotation_release_brakes_symmetric_with_linear():
     RobotParams.max_omega). The bounds below are re-derived at that rate and at the
     gyro-measured max_alpha_decel; they are not the old numbers relaxed."""
     rp = RobotParams()
-    sim = _sim((5.3, 4.0345, 0.0))
+    # (5.3, 4.0345) is `hub_blue`'s own centreline and the robot box overlaps it by 38 cm:
+    # the spin was grinding on the hub, which cost 1.1 rad/s and lifted a wheel. It passed
+    # only while the wheel-support rays granted 60 mm of reach; y = 0.8 is clear carpet.
+    sim = _sim((2.0, 0.8, 0.0))
     c = Controls.zeros(1)
     c.chassis[0] = [0.0, 0.0, rp.max_omega]  # full CCW yaw-rate command.
     s = sim.state()

@@ -309,6 +309,15 @@ class RobotParams(BaseModel):
     traction_upright_full: float = 0.95  # up_z at/above which authority is full
     traction_upright_zero: float = 0.85  # up_z at/below which authority is zero
     tipped_drag_mu: float = 0.35  # frame-on-carpet drag coefficient when off wheels
+    # The same surrogate where the frame is riding the BUMP instead of the carpet. The BUMP
+    # is HDPE, which is in the field for exactly this property: dry aluminium/polycarbonate
+    # on HDPE runs mu 0.10-0.20 (handbook range for the pairing; the same reason UHMW is the
+    # standard FRC wear strip), against 0.35 for a frame plate dragged over carpet. Charging
+    # a high-centred robot the carpet coefficient locks it to the crest outright -- 196 N of
+    # Coulomb brake against the ~30 N its unloaded wheels can still make.
+    # DERIVED (material pairing), NOT MEASURED: no one has dragged this robot across a bump
+    # with a scale on it, and the practice field has no bump to do it on.
+    bump_drag_mu: float = 0.15
 
     command_latency_ticks: int = 1  # control-source latency queue depth (DESIGN §3.5)
 

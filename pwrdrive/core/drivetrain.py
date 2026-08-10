@@ -49,6 +49,7 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.core.model import frame_drag_mu
 from pwrdrive.core.randomize import DomainSample, nominal
 from pwrdrive.dynamics import (
     ModuleBankOutput,
@@ -116,24 +117,26 @@ _OUT_FIELDS = tuple(f for f in ModuleBankOutput.__slots__ if f != "module_xy")
 
 
 # --- Wheel-ground sensing (see SwerveDrivetrain._sample_wheel_support) -----------------
-# Real chassis underside-to-carpet clearance (4765's 2026 frame; FRC frames run 50-75 mm).
-# Read the collision box's bottom face as the frame BELLY and a wheel reaches this far
-# below it, so terrain lower than this is out of that corner's reach. Not a free parameter
-# on the BUMP: the 0.16537 m / 15 deg crest leaves the ramp 0.0649 m below the belly at the
-# 0.2921 m module offset — a real robot astride this crest IS high-centred, by 4.9 mm.
-_FRAME_CLEARANCE = 0.06
-_SUPPORT_TAPER = 0.02  # tyre/carpet compliance; ramps the force instead of stepping it
-# Ray origin above the belly: over everything that can be under the chassis (0.16537 m
+# The probe points sit on the WHEEL CONTACT PLANE (robot_height/2 below the body centre --
+# where the wheel spheres' bottom caps are), so a wheel is on the ground exactly when its
+# gap is zero. A suspension-free robot has no reach beyond that: the only give is tread and
+# carpet pile, which is what the taper is. This was `_FRAME_CLEARANCE = 0.06` measured from
+# the same origin, which merge 4 turned into 60 mm of phantom reach -- a corner hanging
+# 59 mm in the air read as fully loaded.
+# A loaded wheel is squashed into the ground, so it does not unload the instant the frame
+# lifts: `_TREAD_TOUCH` is how far the terrain may fall below the nominal contact point and
+# still be touched, and `_SUPPORT_TAPER` is the fade from there to nothing. DERIVED from the
+# model's own static wheel sag under m*g/4, 1.77 mm (model.WHEEL_SOLREF), rounded to 2 mm;
+# the taper is ASSUMED. Neither sizes the friction budget any more -- `_frame_share` does --
+# so the model is not sensitive to either. 20 mm, the value the taper inherited from the
+# frame-clearance reading of this constant, made a wheel 9 mm clear of the ramp carrying 6%
+# of the load by measurement read as 57% supported.
+_TREAD_TOUCH = 0.002
+_SUPPORT_TAPER = 0.005
+# Ray origin above the wheel plane: over everything that can be under the chassis (0.16537 m
 # crest, 0.0254 m DEPOT curb), under the 0.5652 m TRENCH ceiling.
 _RAY_START_H = 0.35
 _RAY_DOWN = np.array([0.0, 0.0, -1.0])
-# Belly-scan trigger. MuJoCo's box-box collider drops the BUMP crest contact once
-# penetration passes ~0.06 m, so a robot astride the crest sinks 0.109 m into it and every
-# module ray then reports terrain ABOVE the belly. Carpet overlap is ~0.1 mm, so a gap this
-# negative means the belly is inside solid geometry and only the scan can say how deep. At
-# 13 samples the 0.0762 m spacing always lands one on the 0.10 m flat crest cap.
-_PENETRATION_PROBE = -0.008
-_BELLY_SAMPLES = 13
 # Below this contact-normal z a contact is a WALL: no vertical support, no traction. A
 # 15 deg BUMP ramp reads 0.966, a 45 deg face 0.707.
 _MIN_GROUND_NZ = 0.5
@@ -170,6 +173,15 @@ class SwerveDrivetrain:
                 gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_wheel{k}")
                 if gid >= 0:
                     self._geom_module[gid] = i * 4 + k
+        # The same index for the frame box. Its ground contacts are, by construction, load
+        # the wheels are NOT carrying: the box bottom sits model.BUMPER_CLEARANCE above the
+        # wheel contact plane, so it only ever touches terrain the wheels have already been
+        # lifted off. That measurement is what replaced the ray-derived belly estimate.
+        self._geom_frame = np.full(model.ngeom, -1, dtype=np.int64)
+        for i in range(num_robots):
+            gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_box")
+            if gid >= 0:
+                self._geom_frame[gid] = i
 
         # Command-latency queue (DESIGN §3.5, default 1 tick). One queue per robot; each
         # entry is the field-relative (vx, vy, omega) command for a control tick. The depth
@@ -207,6 +219,12 @@ class SwerveDrivetrain:
         )
         self._f_cap_m = np.zeros((num_robots, 4))  # this substep's per-module friction cap
         self._wheel_nz = np.zeros((num_robots, 4))  # measured per-wheel normal, world z
+        self._frame_nz = np.zeros(num_robots)  # measured frame-box ground normal, world z
+        self._frame_share = np.zeros(num_robots)  # of the total, the fraction on the frame
+        self._frame_drag = np.zeros(num_robots)  # N, Coulomb brake that normal earns
+        self._geom_drag_mu = frame_drag_mu(
+            model, self._rp.tipped_drag_mu, self._rp.bump_drag_mu
+        )
         self._substep_i = 0
         # Loop-overrun state (domain randomization): ticks left to hold, and the command
         # that is being held. See begin_tick.
@@ -255,6 +273,8 @@ class SwerveDrivetrain:
         self._con_body2: np.ndarray | None = None
         self._con_nz: np.ndarray | None = None
         self._con_module: np.ndarray | None = None
+        self._con_frame: np.ndarray | None = None
+        self._con_drag_mu: np.ndarray | None = None
         # Resting body-center height (box half-height); used for a robust grounded check
         # so a robot sitting flat on carpet always has traction even before the contact
         # solver reports a measurable normal force.
@@ -269,17 +289,10 @@ class SwerveDrivetrain:
         # _sample_wheel_support. Starts fully supported so a probe that reads the cap before
         # the first substep sees the flat-carpet case.
         self._m_support = np.ones((num_robots, 4))
-        # Body-frame ray origins: the four wheel contact patches, then the longitudinal
-        # belly scan line. Both sit on the box bottom face, which is the frame underside.
-        bottom = -self._rest_z
-        self._probe_modules = np.array([[x, y, bottom] for x, y in self._r_m])
-        half_len = self._rp.bumper_length / 2.0
-        self._probe_belly = np.array(
-            [[x, 0.0, bottom] for x in np.linspace(-half_len, half_len, _BELLY_SAMPLES)]
-        )
-        # Separate buffers: the belly scan runs while the module gaps are still live.
+        # Body-frame ray origins: the four wheel contact points, on the wheel colliders'
+        # bottom caps (robot_height/2 below the body centre).
+        self._probe_modules = np.array([[x, y, -self._rest_z] for x, y in self._r_m])
         self._gaps_modules = np.zeros(4)
-        self._gaps_belly = np.zeros(_BELLY_SAMPLES)
         self._ray_pnt = np.zeros(3)
         self._ray_gid = np.zeros(1, dtype=np.int32)
 
@@ -336,6 +349,9 @@ class SwerveDrivetrain:
         self._out.azimuth_error[:] = 0.0
         self._f_cap_m[:] = 0.0
         self._m_support[:] = 1.0
+        self._frame_nz[:] = 0.0
+        self._frame_share[:] = 0.0
+        self._frame_drag[:] = 0.0
         self._accessory_a[:] = 0.0
         self._substep_i = 0
         self._hold_left[:] = 0
@@ -356,6 +372,7 @@ class SwerveDrivetrain:
             "out": {f: getattr(self._out, f).copy() for f in _OUT_FIELDS},
             "substep_i": self._substep_i,
             "m_support": self._m_support.copy(),
+            "frame_share": self._frame_share.copy(),
             "cmd_queue": [[c.copy() for c in q] for q in self._cmd_queue],
             "hold_left": self._hold_left.copy(),
             "hold_mask": self._hold_mask.copy(),
@@ -370,6 +387,7 @@ class SwerveDrivetrain:
             getattr(self._out, f)[...] = v
         self._substep_i = snap["substep_i"]
         self._m_support[:] = snap["m_support"]
+        self._frame_share[:] = snap["frame_share"]
         self._hold_left[:] = snap["hold_left"]
         self._hold_mask[:] = snap["hold_mask"]
         self._effective[:] = snap["effective"]
@@ -563,9 +581,15 @@ class SwerveDrivetrain:
             self._con_nz = data.contact.frame[:ncon, 2]
             m1, m2 = self._geom_module[geom1], self._geom_module[geom2]
             self._con_module = np.where(m1 >= 0, m1, m2)
+            f1, f2 = self._geom_frame[geom1], self._geom_frame[geom2]
+            self._con_frame = np.where(f1 >= 0, f1, f2)
+            # The OTHER geom's drag coefficient: what the underside is sliding on.
+            self._con_drag_mu = np.where(
+                f1 >= 0, self._geom_drag_mu[geom2], self._geom_drag_mu[geom1]
+            )
         else:
             self._con_body1 = self._con_body2 = self._con_nz = None
-            self._con_module = None
+            self._con_module = self._con_frame = self._con_drag_mu = None
 
         # Wheel-ground support is terrain geometry, not solver state, and it costs rays; it
         # is refreshed on the same once-per-tick cadence as the module setpoint (see
@@ -583,6 +607,7 @@ class SwerveDrivetrain:
         """Holonomic velocity tracker: one planar force + one yaw torque per robot."""
         rp = self._rp
         gains = rp.gains
+        self._load_share(data)  # fills _frame_share; the per-module shares go unused here
 
         for i in range(self._n):
             bid = self._body_ids[i]
@@ -619,9 +644,11 @@ class SwerveDrivetrain:
             torque_z = gains.kp_angular * w_err
 
             # --- Traction cap (DESIGN §3.5 item 1) -------------------------------
-            # Only the corners with a wheel on the ground contribute grip (see
-            # _sample_wheel_support); the rest of the load is on the belly and brakes below.
-            support = float(self._m_support[i].mean())
+            # Grip follows the load measured ON THE WHEELS; the rest is on the frame and
+            # brakes below (see _load_share / _add_belly_drag). A robot with no corner in
+            # reach of the terrain has no grip at all whatever the contact scan measured.
+            wheels_down = float(self._m_support[i].sum()) > 1e-9
+            support = (1.0 - float(self._frame_share[i])) if wheels_down else 0.0
             cap = self._wheel_cof[i] * normal * rp.traction_cap_scale * authority * support
             if normal > 0.0 and authority < 1.0:
                 # Grounded but (partially) off the wheels: frame/bumper drag on carpet
@@ -636,7 +663,7 @@ class SwerveDrivetrain:
             torque_z = float(np.clip(torque_z, -torque_cap, torque_cap))
 
             # Belly drag (see _add_belly_drag on the module path for the reasoning).
-            brake = (1.0 - support) * authority * self._tipped_drag[i] if normal > 0.0 else 0.0
+            brake = float(self._frame_drag[i]) * authority if normal > 0.0 else 0.0
             if brake > 0.0:
                 speed = float(np.hypot(vel_world[0], vel_world[1]))
                 f = min(brake, self._mass[i] * speed / dt) / max(speed, _EPS_V)
@@ -738,12 +765,18 @@ class SwerveDrivetrain:
         # authority-scaled, so at authority 0 every module tracks zero speed and the sum is
         # pure braking, which the enlarged cap admits as frame-on-carpet drag.
         #
-        # The wheel budget is split by MEASURED support, not a flat quarter each: a module
-        # keeps its quarter while its wheel is down and gets nothing once it is not, so two
-        # corners in the air halve the grip and four leave none at all. The load a lifted
-        # wheel sheds is deliberately NOT credited to the others — on the BUMP it went onto
-        # the belly, which is the whole mechanism of high-centring, and the box collider
-        # cannot tell the drivetrain otherwise. Drag stays even: one frame.
+        # The chassis friction budget is mu times the load actually ON THE WHEELS, which is
+        # measured: `_load_share` reads the wheel colliders and the frame box separately, and
+        # `_frame_share` is the fraction resting on the frame. On carpet no frame contact
+        # exists, the share is exactly 0 and this is the flat mu*N it always was; astride the
+        # BUMP crest the frame carries most of the weight and the wheels get mu times what is
+        # left. That load is NOT credited back to the wheels — it is what high-centres a
+        # robot, and `_add_belly_drag` charges friction on it.
+        #
+        # `_m_support` (the terrain rays) decides WHICH corners spend that budget; it no
+        # longer sets how big it is. The budget is spread evenly over the corners that are
+        # down, so the chassis total is mu*N_wheels however many corners carry it — the
+        # per-corner split by MEASURED normal is `load_transfer_grip`'s job and stays off.
         quarter = 0.25 * self._wheel_cof * normal * rp.traction_cap_scale * authority
         drag = np.where(
             (normal > 0.0) & (authority < 1.0),
@@ -755,7 +788,11 @@ class SwerveDrivetrain:
         # FORCE path re-weights by it; off by default, and 4*0.25 = 1.0 is the flat quarter.
         share = self._load_share(data)
         transfer = 4.0 * share if rp.load_transfer_grip else 1.0
-        self._f_cap_m[:] = quarter[:, None] * transfer * self._m_support + drag[:, None]
+        down = self._m_support.sum(axis=1)
+        gate = self._m_support * np.where(
+            down > 1e-9, 4.0 * (1.0 - self._frame_share) / np.maximum(down, 1e-12), 0.0
+        )[:, None]
+        self._f_cap_m[:] = quarter[:, None] * transfer * gate + drag[:, None]
         cap = self._f_cap_m.sum(axis=1)
 
         self._m_yaw_cs[:, 0] = cy
@@ -822,6 +859,14 @@ class SwerveDrivetrain:
         """(N, 4) each module's share of the chassis traction budget, from the measured
         normal force on its wheel collider.
 
+        Also fills ``_frame_nz`` / ``_frame_share``: the vertical load resting on the frame
+        box rather than on the wheels. Since merge 4 gave the robot real wheel colliders at
+        the module track, the wheel/frame split is a MEASURED quantity — it is the same
+        contact scan, read on the other geom — and that is what high-centring now runs on.
+        Frame contacts are gated the way ``_normal_force`` gates the chassis total: non-fuel
+        and normal-z above ``_MIN_GROUND_NZ``, so a robot shoved side-on into a wall does not
+        report its bumper as belly load.
+
         Falls back to an even quarter for any robot whose wheels report nothing this
         substep — airborne, or resting so lightly the solver has not built an impulse yet.
         The chassis-level total (``_normal_force``) keeps its own floor/ceiling/level
@@ -829,6 +874,8 @@ class SwerveDrivetrain:
         """
         share = self._wheel_nz
         share[:] = 0.0
+        self._frame_nz[:] = 0.0
+        self._frame_drag[:] = 0.0
         cm = self._con_module
         if cm is not None:
             sel = np.flatnonzero(cm >= 0)
@@ -844,7 +891,28 @@ class SwerveDrivetrain:
                 for c in sel:
                     mujoco.mj_contactForce(self._model, data, int(c), force6)
                     flat[cm[c]] += abs(force6[0] * self._con_nz[c])
+        cf = self._con_frame
+        if cf is not None:
+            fsel = np.flatnonzero(cf >= 0)
+            if fsel.size:
+                mine = np.asarray(self._body_ids)[cf[fsel]]
+                b1, b2 = self._con_body1[fsel], self._con_body2[fsel]
+                other = np.where(b1 == mine, b2, b1)
+                fsel = fsel[
+                    (other < self._first_fuel_body)
+                    & (np.abs(self._con_nz[fsel]) >= _MIN_GROUND_NZ)
+                ]
+            if fsel.size:
+                force6 = np.zeros(6, dtype=np.float64)
+                for c in fsel:
+                    mujoco.mj_contactForce(self._model, data, int(c), force6)
+                    nz = abs(force6[0] * self._con_nz[c])
+                    self._frame_nz[cf[c]] += nz
+                    self._frame_drag[cf[c]] += nz * self._con_drag_mu[c]
         total = share.sum(-1, keepdims=True)
+        grand = total[:, 0] + self._frame_nz
+        np.divide(self._frame_nz, np.maximum(grand, 1e-12), out=self._frame_share)
+        self._frame_share[grand <= 1e-9] = 0.0
         return np.where(total > 1e-9, share / np.maximum(total, 1e-12), 0.25)
 
     @property
@@ -897,6 +965,12 @@ class SwerveDrivetrain:
         ``_sample_wheel_support``; not part of ``State``."""
         return self._m_support.copy()
 
+    def frame_load_share(self) -> np.ndarray:
+        """(N,) measured fraction of each robot's vertical load resting on the FRAME box
+        rather than on its four wheel colliders — 0 on carpet, most of the weight when the
+        robot is high-centred. Debug + validation accessor; not part of ``State``."""
+        return self._frame_share.copy()
+
     def wheel_normals(self) -> np.ndarray:
         """(N, 4) measured normal force on each wheel collider, world-z, from the last
         substep. This is the load transfer: it is what makes pitch, roll and the tip margin
@@ -931,11 +1005,13 @@ class SwerveDrivetrain:
     ) -> None:
         """Coulomb brake for the share of the chassis load that is riding on the FRAME.
 
-        ``_sample_wheel_support`` says what fraction of the footprint has a wheel under it;
-        the rest of the weight is on the underside, and an underside dragged over carpet or
-        over the BUMP crest is friction, never propulsion. mu is ``tipped_drag_mu``, the same
-        frame-on-carpet coefficient the tipped surrogate uses — and the two do not overlap,
-        because this term fades out with uprightness exactly as that one fades in.
+        ``_load_share`` measures the vertical load resting on the frame box instead of on the
+        wheel colliders and multiplies it, per contact, by that surface's coefficient — carpet
+        for a tipped robot, ``bump_drag_mu`` for the HDPE crest a high-centred one is riding.
+        An underside dragged over either is friction, never propulsion. On carpet the
+        coefficient is ``tipped_drag_mu``, the same one the tipped surrogate uses, and the two
+        do not overlap because this term fades out with uprightness exactly as that one fades
+        in.
 
         Applied here rather than folded into the traction cap because the cap is direction-
         agnostic: inside it, drag would push a beached robot forward at full command. Written
@@ -946,8 +1022,7 @@ class SwerveDrivetrain:
         the cap, two corners on the ramp still carry a robot over the crest at almost no
         speed loss, because half of mu*m*g is still four times the m*g*sin(15 deg) the climb
         needs. It is also what holds a high-centred robot where it beached."""
-        load = np.where(normal > 0.0, 1.0 - self._m_support.mean(axis=1), 0.0)
-        brake = load * authority * self._tipped_drag
+        brake = np.where(normal > 0.0, self._frame_drag, 0.0) * authority
         if not bool((brake > 0.0).any()):
             return
         speed = np.hypot(vel_world[:, 0], vel_world[:, 1])
@@ -994,42 +1069,30 @@ class SwerveDrivetrain:
         return out
 
     def _sample_wheel_support(self, data: mujoco.MjData) -> None:
-        """Fill ``_m_support``: how much of each module's nominal ground contact is real.
+        """Fill ``_m_support``: which corners have a wheel in reach of the terrain.
 
-        This is the fidelity the single-box collider cannot supply. MuJoCo's contact list
-        answers "is the robot touching something", which is not the question traction asks —
-        a robot lifted off the carpet and pinned against a wall is touching something, and a
-        robot bridging the BUMP crest on its bumper corners is touching something, and
+        MuJoCo's contact list answers "is the robot touching something", which is not the
+        question traction asks — a robot lifted off the carpet and pinned against a wall is
+        touching something, and a robot bridging the BUMP crest is touching something, and
         neither has a wheel on the ground. The question is whether the terrain under each
-        module is within a wheel's reach of the frame, and that is a ray cast.
+        module reaches that module's own contact point, and that is a downward ray from it.
 
-        Two failure modes have to be told apart, so two gaps are combined:
-
-          * AIRBORNE / lifted. The absolute gap from the belly to the terrain under a module
-            exceeds the frame clearance, so no wheel is down there. This is the whole of the
-            airborne case and it needs no correction.
-          * HIGH-CENTRED. The chassis is resting on terrain that is NOT under a module — the
-            BUMP crest between the module rows. Here the module gaps alone are useless,
-            because MuJoCo lets the box sink into the crest until the crest contact drops out
-            entirely and the module rays then report terrain ABOVE the belly. The deepest
-            probe on the belly line says how far the whole bottom face has sunk below the
-            terrain it is really riding on; shifting every gap up by that amount puts the
-            belly back on the surface, and the module gaps that remain are the real ones.
-
-        The scan is skipped whenever no module reports a penetrating gap, which is every
-        tick on flat ground."""
+        This says WHICH corners can spend the friction budget. HOW BIG that budget is comes
+        from the measured wheel/frame load split (``_load_share``), so a corner that is
+        nominally down but carrying nothing buys nothing. Before merge 4 gave the robot wheel
+        colliders there was no such measurement, and this method carried both jobs through a
+        belly-line scan that inferred high-centring from how far the bottom face had sunk into
+        terrain. That inference is gone: it fired on any pitched robot (the scan line is
+        1.6x the wheelbase, so its ends dip below the carpet under 4 deg of nose-down and
+        zeroed all four corners against a wall) and the contact forces answer it directly.
+        """
         for i in range(self._n):
             bid = self._body_ids[i]
-            rot = data.xmat[bid]
-            pos = data.xpos[bid]
-            gaps = self._terrain_gaps(data, bid, rot, pos, self._probe_modules, self._gaps_modules)
-            deepest = float(gaps.min())
-            if deepest < _PENETRATION_PROBE:
-                belly = self._terrain_gaps(data, bid, rot, pos, self._probe_belly, self._gaps_belly)
-                deepest = min(deepest, float(belly.min()))
-            sunk = -deepest if deepest < 0.0 else 0.0
+            gaps = self._terrain_gaps(
+                data, bid, data.xmat[bid], data.xpos[bid], self._probe_modules, self._gaps_modules
+            )
             np.clip(
-                (_FRAME_CLEARANCE - (gaps + sunk)) / _SUPPORT_TAPER,
+                1.0 - (gaps - _TREAD_TOUCH) / _SUPPORT_TAPER,
                 0.0,
                 1.0,
                 out=self._m_support[i],

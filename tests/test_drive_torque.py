@@ -30,7 +30,11 @@ from pwrdrive.core.sim import WRIST_CMD_BOTTOM, Controls, Sim
 
 TICK = 0.02
 _NO_FUEL = FuelConfig(pool_size=0, depot_count=0, chute_count=0, preload=0)
-LANE = (1.0, 5.7, 0.0)
+# A lane with nothing in it. y = 5.7 was not one: it runs straight over `bump_blue_high`
+# (y 4.552-6.786, x 3.96-5.29), which used to cost a crossing 0.060 s and now costs real
+# speed, so a droop measured along it was measuring the terrain. y = 0.8 clears both low
+# bumps (y >= 1.283) and the trench legs for the whole x span these tests use.
+LANE = (1.0, 0.8, 0.0)
 
 
 def _sim(start_pose=LANE, **rp_kwargs) -> Sim:

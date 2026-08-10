@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import mujoco
+import numpy as np
 
 from pwrdrive.config.models import Alliance, Config, MechanismConfig
 
@@ -172,12 +173,26 @@ MASK_BOTH = MASK_WORLD | MASK_INTAKE
 # transfer reaches the friction circle instead of every module being handed m*g/4.
 #
 # The box is lifted BUMPER_CLEARANCE off the carpet so it cannot short-circuit that support
-# polygon. 20 mm sits below the 63.5 mm BUMPER ZONE floor, so nothing a real bumper strikes
-# stops being struck, and the box stays clear of the ground through +-6.3 deg of body
-# attitude -- well past the ~18 deg where the uprightness taper has already cut drive.
+# polygon. It is also the robot's UNDERSIDE, and terrain is what makes that a measured
+# number rather than a safety margin: the bottom face is what grounds out on the BUMP crest,
+# and `drivetrain._load_share` reads its contact force as the load the wheels are not
+# carrying. So it is set to the real chassis underside-to-carpet clearance -- 60 mm on
+# 4765's 2026 frame, and 3.5 mm below the 63.5 mm BUMPER ZONE floor the bumper's own bottom
+# edge sits at, so a real bumper strike is still a strike. DERIVED (frame CAD).
+#
+# The earlier 20 mm was a clearance margin, not a measurement, and it made the box plow: on
+# a 15 deg ramp a 20 mm underside grounds 75 mm past the toe, which is BEFORE the front
+# wheels reach the ramp at all, so the frame lifted the robot off its own wheels at the foot
+# of every bump (measured: beached at x = 3.886, 77 mm short of the toe, all four wheels
+# reading full support with 80% of the weight on the box). At 60 mm the underside grounds
+# 224 mm past the toe, by which point the front wheels are up the ramp and the pitch has
+# carried the bumper edge clear -- the frame only touches terrain once the wheels are
+# genuinely astride the crest, which is what high-centring is.
+#
 # The box TOP stays at robot_height (the trench clearance the superstructure is checked
-# against), so the box is 20 mm shorter rather than 20 mm higher.
-BUMPER_CLEARANCE = 0.02
+# against), so the box is 60 mm shorter rather than 60 mm higher. A 75 mm FUEL ball still
+# cannot pass under it.
+BUMPER_CLEARANCE = 0.06
 # Vertical compliance of one wheel: tread + module + frame, the only path by which a
 # suspension-free robot pitches at all. An ESTIMATE, in the same class as cg_height. The
 # constraint timeconst is stated rather than a stiffness because that is MuJoCo's unit;
@@ -192,6 +207,22 @@ WHEEL_SOLREF = 0.12
 # The wheel colliders must be index-aligned with it: the drivetrain attributes a measured
 # contact normal to a module by geom name.
 MODULE_SIGNS = ((1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0))
+
+
+def frame_drag_mu(model: Any, carpet_mu: float, bump_mu: float) -> np.ndarray:
+    """(ngeom,) Coulomb coefficient for the robot's UNDERSIDE sliding on each geom.
+
+    The shell is condim=1, so MuJoCo contributes no tangential force anywhere and
+    `drivetrain._add_belly_drag` is the whole friction model for a grounded frame. Which
+    surface the frame is on changes the answer by more than a factor of two (see
+    RobotParams.bump_drag_mu), and only the geom knows which surface it is.
+    """
+    mu = np.full(model.ngeom, carpet_mu)
+    for g in range(model.ngeom):
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
+        if name.startswith("bump_"):
+            mu[g] = bump_mu
+    return mu
 
 
 def intake_collider_pose(
