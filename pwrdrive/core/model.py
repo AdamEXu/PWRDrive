@@ -541,14 +541,53 @@ def _build_depots(world: ET.Element, fd: FieldData) -> list[str]:
 # battleroom pitch.
 _START_LINE_X = 2.4
 _START_STAGGER_Y = 2.7345  # battleroom spacing (y = 1.3 / 4.0345 / 6.769)
-# The HUB is centered on the field width (y = width/2), so a robot auto-placed dead-center
-# on the starting line faces its own hub only ~0.6 m ahead — the cold-start reviewer held
-# W (drive toward the hub) and face-planted into it with no runway. A single/odd auto-placed
-# robot is therefore given the OUTER starting-line slot (y = width/2 + this offset) instead
-# of dead-center, so the whole field length ahead of it is open runway and it still starts
-# on its ROBOT STARTING LINE inside its own ALLIANCE ZONE, facing downfield toward the hub /
-# neutral zone. Even-count staggers already straddle the center line (no robot lands on it).
-_START_LONE_Y_OFFSET = _START_STAGGER_Y  # 2.7345 m -> y = 6.769 (battleroom's outer slot)
+# Fallback lone-robot y when a field carries no trenches to aim at (see _lone_runway_y).
+_START_LONE_Y_OFFSET = _START_STAGGER_Y
+
+
+def _lone_runway_y(fd: FieldData, x: float) -> float:
+    """Starting-line y for a lone auto-placed robot: the middle of the widest gap in the
+    wall of structure it is pointed at.
+
+    Each alliance's solid structures share one x line 1.63 m ahead of the starting line —
+    HUB and both trench arms at x = 4.6256 blue / 11.9154 red — so a slot either lines up
+    with a gap or faces a face about a metre away. Dead-center faces the HUB (bug 7,
+    cold-start review) and the battleroom outer slot y = 6.769, the previous choice here,
+    faces trench_blue_high_leg_lo: full throttle downfield travelled 1.00 m and stopped.
+    The four gaps are the two trench lanes (1.26 m) and the two HUB-to-trench-arm gaps
+    (1.86 m); the widest is picked because clearance is what survives CAD regeneration —
+    the 2026 rebuild already moved a trench opening 0.05 m and narrowed it 0.107 m — and
+    because the trench lanes leave a robot boxed against the guardrail with 0.12 m of
+    strafe. The winning gap spans a drive-over BUMP, which costs 0.25 m of the 2 s
+    downfield run and none of the cruise speed. Ties break high, keeping the documented
+    outer-slot placement clear of the hub's y-shadow."""
+    on_own_half = [
+        e
+        for key in ("hubs", "trenches")
+        for e in fd.raw.get(key, [])
+        if (float(e["center"][0]) < fd.length / 2.0) == (x < fd.length / 2.0)
+    ]
+    blocked: list[tuple[float, float]] = []
+    for e in on_own_half:
+        if "clear_span" in e:  # a trench arm blocks only where its legs stand
+            blocked += [(cy - hy, cy + hy) for _, _, cy, _, hy in trench_legs(e)]
+        else:
+            cy, hy = float(e["center"][1]), float(e["half"][1])
+            blocked.append((cy - hy, cy + hy))
+    if not blocked:
+        return fd.width / 2.0 + _START_LONE_Y_OFFSET
+    gaps: list[tuple[float, float]] = []
+    edge = 0.0
+    for lo, hi in sorted(blocked):
+        if lo > edge:
+            gaps.append((edge, lo))
+        edge = max(edge, hi)
+    if edge < fd.width:
+        gaps.append((edge, fd.width))
+    # Width to the millimetre, then the outer gap: the two HUB-to-trench gaps are the same
+    # 1.854 m to 15 decimal places, so an exact compare picks between them on float noise.
+    lo, hi = max(gaps, key=lambda g: (round(g[1] - g[0], 3), g[0] + g[1]))
+    return (lo + hi) / 2.0
 
 
 def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, float, float]]:
@@ -556,8 +595,8 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
     STARTING LINE, inside their own ALLIANCE ZONE, facing their own hub (blue faces +x,
     red faces -x). Robots of the same alliance stagger along y; the stagger is offset off
     the hub's y-shadow so no auto-placed robot starts nose-to-hub with zero runway (bug 7,
-    cold-start review). A lone robot lands on the outer starting-line slot with the full
-    field length open ahead of it."""
+    cold-start review). A lone robot is aimed at the widest gap in the structure it faces,
+    which is what actually leaves the field length open ahead of it (see _lone_runway_y)."""
     n_blue = sum(
         1 for e in config.robots if e.start_pose is None and e.alliance == Alliance.BLUE
     )
@@ -579,10 +618,10 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
             idx, count = red_i, n_red
             red_i += 1
         # Center the stagger on the field width for multi-robot alliances (they straddle the
-        # center line, none dead-ahead of the hub). A LONE auto-placed robot is nudged to the
-        # outer slot so it isn't nose-to-hub (bug 7): W/forward then gives it open runway.
+        # center line, none dead-ahead of the hub). A LONE auto-placed robot goes to the
+        # trench lane instead, the only slot where W/forward has open runway.
         if count == 1:
-            y = fd.width / 2.0 + _START_LONE_Y_OFFSET
+            y = _lone_runway_y(fd, x)
         else:
             y = fd.width / 2.0 + (idx - (count - 1) / 2.0) * _START_STAGGER_Y
         poses.append((x, y, yaw))

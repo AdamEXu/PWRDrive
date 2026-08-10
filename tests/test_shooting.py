@@ -1153,3 +1153,30 @@ def test_r_reset_restages_preloads():
     s = sim.reset(0)
     assert int(s.robot_hopper[0]) == sim.config.effective_preload
     assert sim._intake.has_staged()  # noqa: SLF001
+
+
+def test_spawn_validation_sees_the_deployed_intake():
+    """The intake collider reaches 0.636 m from the robot centre against the bumper's
+    0.457 m, so a pose can clear the bumper check and still bury the deployed roller in a
+    trench leg -- which reset then "fixed" by shoving the robot off its authored pose.
+    x=3.70 at y=6.65 sinks the bumper only 0.128 m into trench_blue_high_leg_lo (inside the
+    0.15 m typo tolerance) but the roller 0.307 m."""
+    from pwrdrive.config.models import ConfigError
+
+    cfg = Config(
+        seed=0,
+        robots=(
+            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(3.70, 6.65, 0.0)),
+        ),
+    )
+    try:
+        Sim(cfg).reset(0)
+    except ConfigError as e:
+        assert "b0" in str(e) and "deployed intake" in str(e) and "trench" in str(e)
+    else:
+        raise AssertionError("expected ConfigError for a buried-intake start pose")
+
+    # 0.10 m further back the roller only grazes the leg; still a legal spawn.
+    Sim(cfg.model_copy(update={"robots": (
+        RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(3.50, 6.65, 0.0)),
+    )})).reset(0)

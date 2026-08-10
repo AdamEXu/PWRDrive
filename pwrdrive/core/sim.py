@@ -1333,9 +1333,23 @@ class Sim:
         robot) without pretending to be a perfect collision query. A small penetration
         tolerance (``_SPAWN_PENETRATION_TOL``) means a mere edge-graze is allowed — only a
         pose that sinks meaningfully into an element is a typo — so borderline legal spawns
-        hugging an obstacle are not falsely rejected."""
-        # Robot bumper AABBs from the home qpos (reflects each robot's start pose).
+        hugging an obstacle are not falsely rejected.
+
+        The intake collider is checked against field geometry alongside the bumper. It is
+        collision geometry that reaches 0.636 m from the robot centre against the bumper's
+        0.457 m, so a pose clearing the bumper by 0.1 m can still bury the deployed roller
+        in a wall or trench leg — which validation passed and the reset settle then fixed by
+        shoving the robot ~0.3 m off its authored pose."""
+        # Bumper AABBs from the home qpos (reflects each robot's start pose), and the
+        # matching intake-collider AABBs. geom_xpos is not usable here: validation runs
+        # before the first mj_forward, so the collider pose is rebuilt from the wrist's
+        # reset angle (u_bottom, the deployed extreme) instead.
         boxes: list[tuple[float, float, float, float]] = []
+        intakes: list[tuple[float, float, float, float]] = []
+        ipos, iquat = intake_collider_pose(self._wrist_p.u_bottom, self._box_hz)
+        imat = np.zeros(9)
+        mujoco.mju_quat2Mat(imat, np.asarray(iquat, dtype=np.float64))
+        iaxis = imat.reshape(3, 3)[:2, 2] * INTAKE_HALF_LEN
         for i in range(self._n):
             qa = self._qpos_adr[i]
             rx, ry = float(self._home_qpos[qa]), float(self._home_qpos[qa + 1])
@@ -1344,6 +1358,14 @@ class Sim:
             ax = self._bumper_hx * c + self._bumper_hy * s
             ay = self._bumper_hx * s + self._bumper_hy * c
             boxes.append((rx - ax, ry - ay, rx + ax, ry + ay))
+            # Capsule endpoints yawed into the world; its plan projection is exactly that
+            # segment's AABB grown by the capsule radius.
+            rot = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
+            mid = rot @ np.asarray(ipos[:2]) + (rx, ry)
+            half = rot @ iaxis
+            lo = np.minimum(mid - half, mid + half) - INTAKE_RADIUS
+            hi = np.maximum(mid - half, mid + half) + INTAKE_RADIUS
+            intakes.append((float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1])))
 
         tol = _SPAWN_PENETRATION_TOL
 
@@ -1363,12 +1385,13 @@ class Sim:
         # vs field collision geometry.
         for i in range(self._n):
             for name, *obb in self._spawn_obstacles:
-                if _overlap(boxes[i], tuple(obb)):
-                    raise ConfigError(
-                        f"robot {self._config.robots[i].name!r} start pose {pose_str[i]} "
-                        f"overlaps field collision geometry {name!r}; move the start_pose "
-                        "clear of that element"
-                    )
+                for part, aabb in (("", boxes[i]), (" deployed intake", intakes[i])):
+                    if _overlap(aabb, tuple(obb)):
+                        raise ConfigError(
+                            f"robot {self._config.robots[i].name!r} start pose "
+                            f"{pose_str[i]}{part} overlaps field collision geometry "
+                            f"{name!r}; move the start_pose clear of that element"
+                        )
         # vs another robot's spawn box.
         for i in range(self._n):
             for j in range(i + 1, self._n):

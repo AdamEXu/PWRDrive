@@ -595,3 +595,34 @@ def test_command_envelope_is_the_robot_code_envelope():
     assert yaw_peak == pytest.approx(rp.max_omega, abs=0.05), (
         f"full yaw command should reach max_omega CCW, reached {yaw_peak:.3f}"
     )
+
+
+def test_default_lone_spawn_has_open_runway():
+    """A default Config -- the simulator a driver actually opens -- must be able to drive.
+
+    Regression: the lone auto-placed robot sat at the battleroom outer slot y = 6.769,
+    which faces trench_blue_high_leg_lo. Full throttle downfield travelled 1.00 m, stopped
+    dead on the deployed intake collider and thereafter only rotated in place, which read
+    as "the drivetrain is broken". Every alliance structure shares one x line, so a
+    starting-line slot either lines up with a trench opening or faces a solid wall ~1 m
+    ahead; there is no "mostly clear" middle ground for this to drift back into.
+    """
+    cfg = Config(seed=0, match=MatchConfig(practice_mode=True), fuel=_MINIMAL_FUEL)
+    sim = Sim(cfg)
+    s = sim.reset(0)
+    start = s.robot_pose[0, :2].copy()
+
+    c = Controls.zeros(1)
+    c.chassis[0] = [3.0, 0.0, 0.0]
+    for _ in range(100):
+        s = sim.step(c)
+
+    travelled = float(s.robot_pose[0, 0] - start[0])
+    assert travelled > 3.0, (
+        f"lone default spawn {tuple(np.round(start, 3))} drove only {travelled:.3f} m "
+        "downfield in 2 s -- it is aimed at field geometry, not open carpet"
+    )
+    assert float(s.robot_vel[0, 0]) > 2.5, (
+        f"still moving at the end, not pinned: vx={float(s.robot_vel[0, 0]):.3f}"
+    )
+    assert abs(float(s.robot_pose[0, 1] - start[1])) < 0.05, "drifted out of its lane"
