@@ -62,10 +62,14 @@ essentials:
   begins then. Configure the AUTO routine
   per-robot with `auton = "scripted:auton_shoot"` (default) or `auton = "idle"`
   (DESIGN §4).
-- **Shots always talk back.** **F** fires only from inside YOUR alliance zone (G407):
-  a refused shot prints its reason on the HUD (out of zone / no line of sight / out of
-  range), a fired shot shows a muzzle flash + a tracer to the hub, and a scoring arrival
-  pulses the hub and flashes the score.
+- **Shots always talk back, and the ball is a real object.** There is no shoot button and
+  nothing refuses a shot on position — the real robot has no such interlock. A ball leaves
+  the muzzle in the direction the turret is actually pointing, at a speed set by the
+  flywheel, and flies a real arc you can watch: it either drops through the hub's top
+  opening or lands on the carpet for someone to collect. The HUD says why the indexer is
+  holding (wheels not spun up / turret not there yet — the two gates in
+  `ContinuousShooter.java`), where a miss went ("0.6 m short", "0.4 m left"), and when
+  G407 means a shot did not count.
 - **Camera feeds need meshes.** `uv run pwrdrive run` **auto-enables real CAD meshes +
   camera feeds when the build cache is present** (run `make assets` once to build it). Toggle
   the feed panel with **C**. Without the build cache the app falls back to fast primitive
@@ -135,7 +139,7 @@ a 6th robot uses the keyboard.
 |---|---|
 | **W A S D** | Translate (field-relative, holonomic) |
 | **Q / E** | Rotate CCW / CW |
-| **SPACE** | Intake — the **one** mechanism control. The robot has no hopper: an intaked ball flows through the "intestine" and **auto-fires** out the turret when it reaches the end (in your alliance zone with LOS to your hub; otherwise it dribbles out). |
+| **SPACE** | Intake — the **one** mechanism control. The robot has no hopper: an intaked ball flows through the "intestine" and **leaves out the turret** as soon as the indexer feeds. Shoot from outside your alliance zone and it still flies; G407 just means it does not count. |
 | **X** | Extake / **Unclog** — reverse-eject the frontmost ball out the intake (clears a jam). |
 | **F** | Manual-fire trigger — only does anything for a robot with `shooting.manual_fire = true`; with the default **auto-fire** it is ignored. |
 | **M** | Start the match (leave PRE-MATCH); after a match, restart it |
@@ -194,8 +198,8 @@ The tunables you'll touch most:
 | `[fuel]` | `restitution`, `sliding_friction`, `linear_damping` | Ball bounce / friction / coast-down feel |
 | `[fuel]` | `depot_count`, `chute_count`, `preload`, `pool_size` | Staging layout & counts (preload is clamped to `mechanism.path_capacity`; budget uses the clamped value) |
 | `[intake]` | `capture_rate`, `dwell_ticks` | How forgiving/fast capture is |
-| `[mechanism]` | `path_capacity`, `transit_time`, `jam_*_rate`, `eject_invalid`, `impact_min_force` | Flow-through "intestine": path size, transit → auto-fire, jam rates, invalid-shot dribble-vs-hold, intake-impact threshold |
-| `[shooting]` | `manual_fire`, `policy`, `los_check`, `max_range`, `fire_rate` | Auto-fire vs. button-gated firing; shot legality & flight (LOS is disableable — the real robot code has none) |
+| `[mechanism]` | `path_capacity`, `transit_time`, `jam_*_rate`, `path_points`, `impact_min_force` | Flow-through "intestine": path size, transit, jam rates, the route through the robot, intake-impact threshold |
+| `[shooting]` | `manual_fire`, `policy`, `turret_offset`, `muzzle_radius`, `hub_opening_z`, `opening_radius`, `fire_rate` | Where the ball leaves from and what it has to hit. No validity gates — the robot code has none |
 | `[controls]` | `stick_layout` | Gamepad sticks: `"4765"` (default, LEFT rotate / RIGHT translate) or `"standard"` |
 | `[match]` | `practice_mode`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
 | `[[robots]]` | `control`, `auton`, `alliance`, `pad`, `start_pose` | Per-robot TELEOP source (`human`/`scripted`/`idle`), AUTO routine (`scripted:auton_shoot`/`idle`), color, controller slot, spawn |
@@ -269,11 +273,17 @@ unaffected by rendering on/off/slow — workers get read-only snapshot copies, n
 Honest list of the modeling shortcuts and open items. None block the definition of done;
 each has a documented rationale and, where relevant, is flagged for Adam.
 
-- **Shot-legality LOS is a horizontal simplification.** The shot-validity raycast is cast
-  in plan view at turret height (another robot physically between shooter and hub blocks
-  the shot); the ball's real arc up to the 1.83 m hub opening is not ray-traced (that's the
-  hub-net abstraction). Field geoms are excluded from the cast on purpose. LOS is also
-  disableable (`shooting.los_check`) since the real robot code has no LOS check (robot_code.md §9).
+- **The launch elevation is the one number in the shot that is assumed.** Everything else
+  comes from the robot code or the manual: the turret pivot and hood radius are CAD, the
+  flywheel setpoint is `ShooterConstants.DistanceFromTargetToVelocity`, the feed gates are
+  `ContinuousShooter.java:115-120`, the target is the manual's 41.7 in opening at 72 in.
+  `TurretConstants.kTurretTheta`'s 45° is dead code in the robot (its only reader sits in a
+  `@SuppressWarnings("unused")` method and a commented-out block) and cannot reach a 1.83 m
+  top opening from under 2.86 m, which would make the near-hub half of the alliance zone
+  unscoreable. The sim launches at 60° and says so — see `core/ballistics.py`. Relatedly,
+  the team's 135 RPM/m range regression is ~2.5x too shallow to be a fixed-geometry
+  launcher at all; the sim treats it as the calibration it is and models only deviation
+  from setpoint.
 - **CAD-vs-manual field element offset.** Where the field GLB and manual dimensions
   disagree, the sim commits to the manual dims for colliders. Notably the BUMP footprint:
   the manual's 1.128 m depth is geometrically inconsistent with two full 15° ramps to the

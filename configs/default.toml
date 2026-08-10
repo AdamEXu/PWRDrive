@@ -79,7 +79,11 @@
 # manual_fire = false     # false (default) = the ball leaves as soon as the indexer feeds,
                           # F is ignored. true = a ready ball waits for F / the pad trigger.
                           # The real robot has no such control; this is a policy seam.
-# fire_rate = 4.0         # max launches/s per robot
+# fire_rate = 12.0        # per-robot ceiling with NO counterpart in the robot code, kept
+                          # only to catch a pathological loop. The real cadence (~5/s) comes
+                          # from the queue pitch plus the flywheel recovering from each
+                          # ball's 12.7% dip. Lower it and you are limiting the robot by
+                          # fiat, not by mechanism.
 # turret_offset = [-0.007431, -0.004719, 0.147]  # turret PIVOT in the robot frame, from the
                           # CAD rig attachment; z is relative to the body centre.
 # muzzle_radius = 0.128   # m out along the pointing direction, the Deflector's own bbox --

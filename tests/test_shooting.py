@@ -936,22 +936,29 @@ def test_determinism_root_stream_unperturbed_by_shooting():
 # --------------------------------------------------------------------------------------
 
 
-def test_fire_rate_limits_auto_fires_per_second():
-    """At the default 4 balls/s, a robot in-zone with a full path auto-fires at ~4/s, not
-    every tick. Over ~1 s (50 ticks) the path drops by ~4 (bounded by the preload)."""
-    sim = Sim(_blue_cfg(mechanism=MechanismConfig(path_capacity=8, transit_time=0.1)))
-    s = sim.reset(0)
-    sim.start_match()
-    start = int(s.robot_hopper[0])  # up to path_capacity preloads.
-    # Let the first ball finish transit, then count fires over 1 s.
-    for _ in range(6):
-        s = sim.step(Controls.zeros(1))
-    mid = int(s.robot_hopper[0])
-    for _ in range(50):
-        s = sim.step(Controls.zeros(1))
-    fired = mid - int(s.robot_hopper[0])
-    assert 3 <= fired <= 5, f"auto-fire cadence off: {fired} in 1 s (expected ~4)"
-    assert start >= mid  # sanity.
+def test_launch_cadence_comes_from_the_mechanism_not_the_config_ceiling():
+    """Throughput must be set by the queue pitch and the flywheel's recovery from each
+    ball's 12.7% dip, NOT by shooting.fire_rate. The ceiling is a loop guard; if lowering it
+    changes the cadence a driver sees, the sim is limiting the robot by fiat."""
+    def cadence(fire_rate: float) -> int:
+        sim = Sim(
+            _blue_cfg(
+                shooting=ShootingConfig(fire_rate=fire_rate),
+                mechanism=MechanismConfig(path_capacity=8, transit_time=0.1),
+            )
+        )
+        s = sim.reset(0)
+        sim.start_match()
+        for _ in range(6):  # let the first ball finish transit
+            s = sim.step(Controls.zeros(1))
+        mid = int(s.robot_hopper[0])
+        for _ in range(50):
+            s = sim.step(Controls.zeros(1))
+        return mid - int(s.robot_hopper[0])
+
+    default = cadence(ShootingConfig().fire_rate)
+    assert 4 <= default <= 8, f"mechanism cadence off: {default} launches in 1 s"
+    assert cadence(50.0) == default, "the default ceiling is still binding the cadence"
 
 
 # --------------------------------------------------------------------------------------

@@ -1228,7 +1228,13 @@ class ShootingConfig(BaseModel):
     # makes a ball that finishes transit wait for it (a policy seam the robot does not
     # have). `Controls.shoot` is retained for schema stability regardless.
     manual_fire: bool = False
-    fire_rate: float = 4.0  # balls/s per robot (fire-rate limiter)
+    # A per-robot ceiling with NO counterpart in the robot code. The real cadence is set by
+    # the mechanism: a ball has to travel one queue pitch to reach the muzzle, and the wheels
+    # have to climb back through the 12.7% dip the last ball cost before IsSpunUp reopens the
+    # feed — together about 5 launches/s. At the old default of 4.0 this limiter was BINDING
+    # (a flat 12-tick gap where the mechanism wanted 7 to 10), so the throughput a driver saw
+    # was this number rather than the robot. It is kept only to catch a pathological loop.
+    fire_rate: float = 12.0  # balls/s per robot
     # Turret PIVOT in the robot frame (x forward, z up from body center), read off the CAD:
     # assets/build/robot/manifest.json groups.turret.attachment_transform_zup puts the rig
     # joint at (-0.004719, 0.007431, 0.341776) in the mesh-root frame, and the mesh root
