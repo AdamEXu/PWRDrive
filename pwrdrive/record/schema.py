@@ -95,6 +95,11 @@ _ROBOT_FIELDS: tuple[tuple[str, int, str], ...] = (
     ("robot_spun_up", 1, "bool"),  # both wheels inside the 60 RPM band
     ("robot_turret", 1, "float64"),  # robot-frame turret azimuth, rad
     ("robot_turret_err", 1, "float64"),  # signed shortest-path aim error, rad
+    # STATE_SCHEMA_V7 flow-through path. jammed is PRIVILEGED (unmeasurable on hardware,
+    # like robot_hopper); shot_exit and feed_dry are reconstructible on the real robot.
+    ("robot_path_jammed", 1, "uint8"),  # jammed balls in the path (STATE_SCHEMA_V7)
+    ("robot_shot_exit", 1, "bool"),  # a ball left the turret this tick (STATE_SCHEMA_V7)
+    ("robot_feed_dry", 1, "int32"),  # ticks intaking with no turret exit (STATE_SCHEMA_V7)
 )
 
 # Applied-controls block (the re-simulation inputs). Per-robot, fixed_size_list of N*K.
@@ -259,6 +264,9 @@ def state_to_row(state, controls) -> dict[str, np.ndarray]:
     row["robot_spun_up"] = np.asarray(state.robot_spun_up, dtype=np.bool_).reshape(-1)
     row["robot_turret"] = np.asarray(state.robot_turret, dtype=np.float64).reshape(-1)
     row["robot_turret_err"] = np.asarray(state.robot_turret_err, dtype=np.float64).reshape(-1)
+    row["robot_path_jammed"] = np.asarray(state.robot_path_jammed, dtype=np.uint8).reshape(-1)
+    row["robot_shot_exit"] = np.asarray(state.robot_shot_exit, dtype=np.bool_).reshape(-1)
+    row["robot_feed_dry"] = np.asarray(state.robot_feed_dry, dtype=np.int32).reshape(-1)
     # Applied controls (the re-simulation inputs).
     row["ctrl_chassis"] = np.asarray(controls.chassis, dtype=np.float64).reshape(-1)
     row["ctrl_intake_active"] = np.asarray(controls.intake_active, dtype=np.bool_).reshape(-1)

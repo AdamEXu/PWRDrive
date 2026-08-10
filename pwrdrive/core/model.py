@@ -1430,8 +1430,9 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     # untouched): longer timeconst = lower stiffness, dampratio 1 = dissipative
     # crush (no rebound), and a wide low-saturation solimp lets the ball give ~half
     # a radius under load instead of going rigid. condim=1 matches the slick robot
-    # shell (see the robot default class). Explicit pairs bypass contype filtering,
-    # which is safe here: parked balls sit meters away at the parking grid.
+    # shell (see the robot default class). Explicit pairs bypass contype filtering, so
+    # zeroing a ball's contype is NOT enough to take it out of the physics -- fuel.py drives
+    # these pairs' margin far negative alongside it (a held ball rides inside its robot).
     need_contact = config.num_robots > 0 and (
         config.fuel.pool_size > 0 or bool(depot_curb_bodies)
     )

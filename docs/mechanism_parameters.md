@@ -210,9 +210,22 @@ is.
 | `capture_rate_min` | 0.04 | /tick | — | **ASSUMED — prior** | Floor at very high approach speed |
 | `jam_slow_v` | 0.45 | m/s | — | **ASSUMED — prior** | Bottom of the band |
 | `jam_intake_rate` | 0.08 | P(stuck) | **calibrate at M4c** | **ASSUMED — prior** | `models.py:468` |
-| `capture_center` / `capture_half` | (0.58, 0, −0.175) / (0.13, 0.32, 0.10) | m | fixed | **DERIVED** (CAD) | `models.py:406-407`. A solid intake collider would sit exactly on top of this box and bat balls away — hence the fuel exclusion |
+| `capture_center` | (0.58, 0, −0.175) | m | fixed | **DERIVED** (CAD) | Mouth reference point only — it anchors the extake spawn and the mouth end of `mechanism.path_points`. `capture_half` is **withdrawn**: capture is now a point-to-capsule distance against the live intake collider (`INTAKE_RADIUS + ball radius + capture_reach`, `intake.py`), so the reach follows the wrist and nothing is ingested through clear air. Fuel stays masked off the collider (MASK_INTAKE vs MASK_WORLD) so the roller cannot bat balls away |
+| `capture_reach` | 0.0 | m | 0 – 0.02 | **ASSUMED** | Slack beyond roller contact. 0 = contact required. At the MID idle setpoint the roller clears a carpet ball by only **19 mm**, so a few cm here would restore "intakes with the wrist up" |
+| `capture_angle_power` | 1.5 | — | **calibrate at M4c** | **ASSUMED — prior** | Cosine-lobe exponent on the angle between chassis velocity and intake +x. A 45° crab captures at 0.59×, a pure strafe at 0 |
+| `path_points` arc length | 0.624 | m | fixed | **DERIVED** (end points) / **ASSUMED** (route) | The intestine as a polyline, mouth (`capture_center`) to muzzle (`shooting.turret_offset`). Balls occupy it serially at one ball diameter of pitch — this is what makes the path a queue with real length instead of parallel per-ball timers |
 | index (CAN 35) dynamics | — | — | — | **NOT IDENTIFIABLE** | The extracted parquet carries current/voltage/applied_output only — **no velocity, no position column** |
 | fire-rate ceiling | 2.15 | balls/s | — | **MEASURED** (empirical, index-limited) | p05 inter-shot gap 0.44 s over 395 gaps. Dip fraction is flat against previous gap (0.126 at 0.3–0.5 s vs 0.131 at > 3 s), so the flywheel fully recovers even at the fastest observed cadence — the limit is the **index/feed**, not the flywheel |
+
+**Implied feed ceiling.** With the path a serial queue, `transit_time` and the fire-rate
+ceiling stop being independent knobs: a ball cannot leave the muzzle until the one behind it
+has covered a ball diameter, so the queue's own throughput is `diameter / (path_length /
+transit_time)`. At `transit_time = 0.6 s` over a 0.624 m path that is **6.9 balls/s**, three
+times the **2.15 balls/s measured** from the p05 inter-shot gap. Either the intestine feed is
+slower than 0.6 s end to end, or the measured 0.44 s gap is dominated by index re-engage
+rather than transit. `shooting.fire_rate` (4.0/s) currently binds first, so nothing is broken
+today — but M4c should calibrate `transit_time` against that gap distribution rather than
+treating them as separate parameters.
 
 **Ball count is provably unobservable on the real robot.** Three independent tests over
 1 420 s of roller-on time, all negative: a rolling-median detrend gives 1 767 excursions with

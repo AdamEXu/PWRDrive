@@ -40,6 +40,14 @@ Schema history:
                         (N,) commanded RPM, ``robot_spun_up`` (N,) bool, ``robot_turret``
                         (N,) robot-frame azimuth rad, ``robot_turret_err`` (N,) signed
                         shortest-path aim error rad. Fixed width; nothing else changes.
+    STATE_SCHEMA_V7   — flow-through path visibility: adds `robot_path_jammed` (N,) uint8
+                        (PRIVILEGED — unmeasurable on hardware, like `robot_hopper`),
+                        `robot_shot_exit` (N,) bool and `robot_feed_dry` (N,) int32 (both
+                        reconstructible on hardware; see intake.py "What a policy is allowed
+                        to see"). The FUEL block is unchanged in shape but changes meaning:
+                        a HOPPERED ball now reports its real position INSIDE the robot at
+                        its place in the intestine queue, not an off-field parking slot.
+                        IN_FLIGHT and CHUTE_QUEUED balls still park.
 
 RNG stream split (DESIGN §3.1 determinism contract). The Sim seeds ONE root
 ``numpy.Generator`` from the seed, then derives independent child streams via
@@ -114,7 +122,8 @@ STATE_SCHEMA_V3 = "STATE_SCHEMA_V3"  # historical (step 3)
 STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # historical (mechanism rebuild)
 CONTROL_SCHEMA_V3 = "CONTROL_SCHEMA_V3"  # + wrist_cmd
 STATE_SCHEMA_V5 = "STATE_SCHEMA_V5"  # historical (+ robot_intake_damage / _destroyed)
-STATE_SCHEMA_V6 = "STATE_SCHEMA_V6"  # shooter: + flywheel/turret state
+STATE_SCHEMA_V6 = "STATE_SCHEMA_V6"  # historical (shooter: flywheel/turret state)
+STATE_SCHEMA_V7 = "STATE_SCHEMA_V7"  # + robot_path_jammed / robot_shot_exit / robot_feed_dry
 
 # `Controls.wrist_cmd` values. AUTO keeps the derived pose (BOTTOM while intaking or
 # holding fuel, MIDDLE otherwise); the three explicit values are the only setpoints the
@@ -310,6 +319,14 @@ class State:
     robot_spun_up: np.ndarray  # (N,) bool both wheels inside the 60 RPM band
     robot_turret: np.ndarray  # (N,) robot-frame turret azimuth, rad
     robot_turret_err: np.ndarray  # (N,) signed shortest-path aim error, rad
+    # Flow-through path (V7). ``robot_hopper`` (occupancy) and ``robot_path_jammed`` are
+    # PRIVILEGED: the real robot has no ball sensor, roller encoder or limit switch anywhere
+    # in the path and no fault bit that ever fires on a jam, so neither is measurable on
+    # hardware (docs/mechanism_parameters.md §2). Use them for reward shaping or a critic,
+    # never as policy input. The two that follow ARE measurable — see intake.py.
+    robot_path_jammed: np.ndarray  # (N,) uint8 jammed balls in the path (V7, PRIVILEGED)
+    robot_shot_exit: np.ndarray  # (N,) bool a ball left the turret this tick (V7)
+    robot_feed_dry: np.ndarray  # (N,) int32 ticks intaking with no turret exit (V7)
     # fuel[pool]:
     fuel_pos: np.ndarray  # (P, 3) float32 world position (parking pose when parked)
     fuel_vel: np.ndarray  # (P, 3) float32 linear velocity (zeros when parked)
@@ -337,6 +354,9 @@ class State:
             robot_spun_up=self.robot_spun_up.copy(),
             robot_turret=self.robot_turret.copy(),
             robot_turret_err=self.robot_turret_err.copy(),
+            robot_path_jammed=self.robot_path_jammed.copy(),
+            robot_shot_exit=self.robot_shot_exit.copy(),
+            robot_feed_dry=self.robot_feed_dry.copy(),
             fuel_pos=self.fuel_pos.copy(),
             fuel_vel=self.fuel_vel.copy(),
             fuel_state=self.fuel_state.copy(),
@@ -683,6 +703,7 @@ class Sim:
         for _ in range(self._settle_steps):
             mujoco.mj_step(self._model, self._data)
         self._data.time = 0.0
+        self._intake.place_carried(self._data, self._robot_pose4(), self._robot_planar_vel())
 
         mujoco.mj_forward(self._model, self._data)
         # Flywheel + turret start from the SETTLED pose, not the pre-settle one.
@@ -866,6 +887,7 @@ class Sim:
             enabled,
             self._rng,
             self._robot_planar_vel(),
+            self._wrist.u,
         )
         self._last_intake_active = intake_flags.copy()
 
@@ -928,6 +950,11 @@ class Sim:
         # 6b) G403 auto-foul rules check (DESIGN §3.7, manual G403). Runs on the post-physics
         # pose so it reflects where the robot actually ended this tick.
         self._check_g403()
+
+        # 6c) Held balls are drawn at their place in the intestine queue, on the pose the
+        # robot actually ended the tick at. After the chute policy so a ball fed this tick
+        # and captured next one is never placed twice.
+        self._intake.place_carried(self._data, self._robot_pose4(), self._robot_planar_vel())
 
         # 7) Kinematic visual-joint articulation (build step 5, DESIGN §3.4). No-op when
         # the model has no visual meshes; otherwise position-sets the turret + wrist
@@ -1524,7 +1551,7 @@ class Sim:
             vel[i] = self._data.qvel[va : va + 6]
         shooter = self._shooting.shooter
         return State(
-            schema=STATE_SCHEMA_V6,
+            schema=STATE_SCHEMA_V7,
             tick=self._tick,
             sim_time=self._tick * self._substeps * self._dt,
             match=self._build_match_block(),
@@ -1543,6 +1570,9 @@ class Sim:
             robot_spun_up=shooter.spun_up(),
             robot_turret=shooter.turret.copy(),
             robot_turret_err=shooter.turret_error(),
+            robot_path_jammed=self._intake.jammed_counts(),
+            robot_shot_exit=self._intake.shot_exits().copy(),
+            robot_feed_dry=self._intake.feed_dry_ticks().copy(),
             fuel_pos=self._fuel.positions(self._data).astype(np.float32),
             fuel_vel=self._fuel.velocities(self._data).astype(np.float32),
             fuel_state=self._fuel.state.copy(),

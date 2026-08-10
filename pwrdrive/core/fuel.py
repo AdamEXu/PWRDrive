@@ -81,6 +81,11 @@ _LEGAL: frozenset[tuple[FuelState, FuelState]] = frozenset(
 
 _QUAT_IDENTITY = np.array([1.0, 0.0, 0.0, 0.0])
 
+# Contact margin that switches an explicit robot<->ball pair off. MuJoCo only emits a contact
+# when the narrowphase distance is below the margin, and the deepest a 0.075 m ball can sit
+# inside a 0.9144 m robot box is ~0.53 m, so a metre of required penetration is unreachable.
+_PAIR_OFF_MARGIN = -1.0
+
 
 class FuelTransitionError(RuntimeError):
     """Raised on an illegal fuel state transition."""
@@ -134,6 +139,21 @@ class FuelSystem:
         # Stable parking poses per ball id.
         self._park = np.array([parking_pos(b) for b in range(self._pool)])
 
+        # The MJCF declares an explicit robot_box <-> fuel_geom contact pair per (robot, ball)
+        # to soften the 265:1 mass ratio (model.py). Explicit pairs BYPASS contype filtering,
+        # so zeroing contype does not take a ball out of the physics — which used to be
+        # harmless (parked balls sat metres below the carpet) and no longer is, because a
+        # HOPPERED ball now rides INSIDE its robot's collision box. Driving those pairs'
+        # margin far negative is the per-pair equivalent of contype 0: a contact would need a
+        # metre of penetration to be generated at all.
+        self._ball_of_geom = {int(g): b for b, g in enumerate(self._geom_ids)}
+        self._pairs: list[list[int]] = [[] for _ in range(self._pool)]
+        for p in range(model.npair):
+            for g in (int(model.pair_geom1[p]), int(model.pair_geom2[p])):
+                if g in self._ball_of_geom:
+                    self._pairs[self._ball_of_geom[g]].append(p)
+        self._pair_margin0 = np.array(model.pair_margin, copy=True)
+
     # -- address helpers ---------------------------------------------------------------
 
     def qpos_slice(self, ball: int) -> slice:
@@ -147,6 +167,13 @@ class FuelSystem:
     @property
     def pool_size(self) -> int:
         return self._pool
+
+    @property
+    def model(self) -> mujoco.MjModel:
+        """The compiled model this pool lives in. This system owns every runtime mutation of
+        it that concerns fuel (contype, gravcomp, robot-ball pair margins), so it is also the
+        handle callers use when they need to realize fuel qpos writes."""
+        return self._model
 
     def positions(self, data: mujoco.MjData) -> np.ndarray:
         """(P, 3) ball positions straight from qpos (parked balls -> parking pose)."""
@@ -173,6 +200,7 @@ class FuelSystem:
         self._model.geom_contype[gid] = 0
         self._model.geom_conaffinity[gid] = 0
         self._model.body_gravcomp[self._body_ids[ball]] = 1.0
+        self._model.pair_margin[self._pairs[ball]] = _PAIR_OFF_MARGIN
 
     def _activate_ball(
         self,
@@ -193,6 +221,8 @@ class FuelSystem:
         self._model.geom_contype[gid] = 1
         self._model.geom_conaffinity[gid] = 1
         self._model.body_gravcomp[self._body_ids[ball]] = 0.0
+        pairs = self._pairs[ball]
+        self._model.pair_margin[pairs] = self._pair_margin0[pairs]
 
     # -- state machine ------------------------------------------------------------------
 
@@ -205,8 +235,10 @@ class FuelSystem:
     def capture(self, data: mujoco.MjData, ball: int, robot: int) -> None:
         """IN_PLAY -> HOPPERED: intake capture into the flow-through path (mechanism rebuild;
         HOPPERED now means "in the robot's path", not "in a hopper"). Appends to the BACK of
-        the path FIFO. Caller enforces path capacity + jam/transit bookkeeping."""
-        if len(self.hoppers[robot]) >= self._config.mechanism.path_capacity:
+        the path FIFO. Caller enforces path capacity + jam/transit bookkeeping; the guard here
+        allows the IntakeSystem's one extra shove slot on a jammed path (see
+        ``IntakeSystem._has_room``) and only catches a genuinely runaway caller."""
+        if len(self.hoppers[robot]) > self._config.mechanism.path_capacity:
             raise FuelTransitionError(f"robot{robot} path full")
         self._transition(ball, FuelState.HOPPERED)
         self.owner[ball] = robot

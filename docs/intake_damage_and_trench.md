@@ -254,12 +254,12 @@ with: other robots' boxes, guardrails and alliance walls, hub, tower, outpost, d
 curbs (subject to the same exclude the robot box gets, `model.py:394-407`), and trench
 **legs**. It must be excluded from:
 
-* **FUEL.** Non-negotiable. `intake.py` capture is a kinematic point-in-box test against
-  `capture_center=(0.58,0,-0.175)` / `capture_half=(0.13,0.32,0.10)`
-  (`pwrdrive/config/models.py:334-335`) with a calibrated per-tick roll. A solid intake
-  collider sits *exactly on top of that box* (deployed intake x `[0.198,0.634]`,
-  z `[-0.020,0.240]`) and would physically bat balls away before they can be captured.
-  Every capture-rate, jam-rate and bounce number in `IntakeConfig` would be invalidated.
+* **FUEL.** Non-negotiable. `intake.py` capture is a kinematic point-to-capsule test against
+  *this very collider* at its live wrist angle, plus a calibrated per-tick roll. Letting the
+  solver see the same geometry would have it physically bat balls away before capture could
+  fire, and every capture-rate, jam-rate and bounce number in `IntakeConfig` would be
+  invalidated. Keeping fuel on a separate collision layer is what lets the roller *reach*
+  without *hitting*.
 * **The carpet plane.** At BOTTOM the CAD wrist bbox bottoms at z = −0.020 m, i.e. 20 mm
   *below* the floor. Left colliding it would jack the robot up on its intake. (Alternative:
   clamp the box's lower face to z ≥ +0.005. Excluding the plane is cleaner and keeps the

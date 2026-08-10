@@ -297,7 +297,7 @@ def test_disabled_shooter_restores_the_old_always_hits_model():
 
 def test_state_exposes_the_shooter_block():
     """Flywheel RPM, setpoint, spun-up, turret angle and turret error are all on State —
-    the policy/HUD observation surface (STATE_SCHEMA_V6)."""
+    the policy/HUD observation surface (STATE_SCHEMA_V7)."""
     sim = Sim(_cfg())
     s = sim.reset(0)
     assert s.robot_flywheel_rpm.shape == (1, 2)

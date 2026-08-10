@@ -937,11 +937,11 @@ class IntakeConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    # Capture box center/half-extents in the robot frame (x forward, z up from body
-    # center; body center sits at robot_height/2 above carpet). Defaults put the box
-    # just beyond the front bumper face, hugging the carpet.
+    # Mouth reference point in the robot frame (x forward, z up from body center; body
+    # center sits at robot_height/2 above carpet). It anchors the extake spawn pose and the
+    # mouth end of the flow-through path polyline. It is NOT the capture volume: capture is
+    # a point-to-capsule test against the LIVE intake collider (see ``capture_reach``).
     capture_center: tuple[float, float, float] = (0.58, 0.0, -0.175)
-    capture_half: tuple[float, float, float] = (0.13, 0.32, 0.10)
     dwell_ticks: int = 3  # 60 ms in the mouth before the first capture roll
     # Per-tick roll probability once dwelled. 0.35 makes capture speed-dependent in a
     # tasteful way: at 2.5 m/s a ball transits the mouth in ~5 ticks -> ~58% capture
@@ -966,6 +966,21 @@ class IntakeConfig(BaseModel):
     # at the intake instead of transiting.
     jam_slow_v: float = 0.45  # m/s
     jam_slow_extra: float = 0.34  # added to jam_intake_rate at zero approach speed
+    # APPROACH ANGLE. The speed band above is scalar; direction matters independently.
+    # Strafing past a ball sweeps it ALONG the roller bar and out the side instead of into
+    # the intestine, so the capture rate carries a cosine lobe on the angle between the
+    # chassis velocity and the intake's own +x. Exponent 1.5 puts a 45 deg crab at 0.59x and
+    # a pure strafe at 0. GUESS, same provenance as the speed band (M4c calibrates both).
+    capture_angle_power: float = 1.5
+    capture_angle_min_v: float = 0.25  # m/s below which velocity has no meaningful direction
+    # Slack beyond roller-surface contact within which the roller still drags a ball in.
+    # 0 = the roller has to touch it: the capture test is a point-to-capsule distance against
+    # the LIVE intake collider (model.intake_collider_pose at the current wrist angle), not a
+    # box on a forward projection, so nothing is ingested through clear air and the reach
+    # follows the arm. Keep it at 0 unless there is a reason to be generous — at the MID idle
+    # setpoint the roller clears a ball resting on the carpet by only 19 mm, so a few
+    # centimetres of slack here would let a stowing robot keep intaking.
+    capture_reach: float = 0.0  # m
     # A failed capture must actually EJECT the ball, not leave it in the box to re-roll
     # next tick. With a flat 0.35/tick and no ejection, P(capture within 5 ticks) is 88%
     # and "bouncing off" cannot happen at all.
@@ -987,10 +1002,10 @@ class MechanismConfig(BaseModel):
     Adam's ground truth: the robot has NO hopper and NO separate shoot control. A captured
     ball enters the flow-through path, transits it, and AUTO-FIRES out the turret. Balls
     occasionally JAM (stuck in the intake mouth, or stuck at the intestine end); a jam
-    blocks the path (no auto-fire) until another intaked ball SHOVES the jammed balls
-    through in quick succession (with a chance the shover jams itself). Extake (X) is the
-    real ``Unclog`` (robot_code.md §8): it reverse-ejects the frontmost ball(s) out the
-    intake.
+    blocks the path and NOTHING clears it on its own — only a newly intaked ball driven up
+    against the jammed chain shoves it through (with a chance the shover jams itself), or
+    the driver hitting extake (X), the real ``Unclog`` (robot_code.md §8), which
+    reverse-ejects the frontmost ball out the intake.
 
     The FuelState enum keeps its ``HOPPERED`` value for wire/schema stability, but it now
     means "in the robot's flow-through path" (DESIGN §3.6, mechanism rebuild).
@@ -1001,9 +1016,27 @@ class MechanismConfig(BaseModel):
     # Flow-through capacity: intake mouth + intestine + feed. Small + physical (Adam: "we
     # don't have a hopper"). A captured ball is refused when the path is full.
     path_capacity: int = 3
-    # Seconds a MOVING ball spends transiting the intestine before it reaches the end and
-    # (if the front is clear + fire is legal) AUTO-FIRES. ~0.6 s = a believable feed.
+    # Seconds a ball spends transiting an OTHERWISE EMPTY intestine before it reaches the
+    # end and (if fire is legal) AUTO-FIRES. Sets the feed speed, path_length/transit_time;
+    # a ball behind another one takes longer, because the path is a serial queue.
     transit_time: float = 0.6
+    # The intestine's actual route through the robot, as a polyline in the robot BODY frame
+    # (x forward, z up from body center), mouth first, turret muzzle last. Arc length along
+    # it is the queue coordinate: balls occupy the path serially at one fuel diameter of
+    # pitch and cannot pass each other, and a carried ball is drawn at its own arc length,
+    # so it stays a visible object inside the robot for the whole transit.
+    #
+    # DERIVED, not measured. The end points are pinned by geometry that IS known -- the
+    # mouth end sits at ``intake.capture_center`` (the deployed roller, CAD) and the turret
+    # end at ``shooting.turret_offset`` -- but the two interior points are a plausible route
+    # between them, not a CAD trace of the real intestine. Its length (0.55 m) is what
+    # matters for behaviour: it sets queue throughput and how far a shove has to travel.
+    path_points: tuple[tuple[float, float, float], ...] = (
+        (0.58, 0.0, -0.175),
+        (0.30, 0.0, -0.165),
+        (0.08, 0.0, -0.060),
+        (0.00, 0.0, 0.000),
+    )
     # Jam roll rates (seeded, per event). Modest by default so jams are an occasional
     # texture, not a constant nuisance.
     # GUESS: hand-set prior. STALL_WARNING and every FAULT/* bit are false in all 35 March
@@ -1012,9 +1045,6 @@ class MechanismConfig(BaseModel):
     jam_intake_rate: float = 0.08  # P(stuck in the intake mouth) at capture. GUESS
     jam_end_rate: float = 0.08  # P(stuck at the intestine end) at end-of-transit.
     jam_shover_rate: float = 0.08  # P(the shoving ball jams itself after a shove-through).
-    # Ticks between successive shove-through auto-fires when one intaked ball clears a
-    # chain of jammed balls ("shoves both balls through" in quick succession).
-    shove_interval_ticks: int = 2
     # What an AUTO-FIRE does when the shot is NOT valid (out of own zone / no LOS / out of
     # range). True (default, mirrors Adam's "immediately shoots"): the ball dribble-ejects
     # low+slow out the turret (rejoins IN_PLAY next to the robot, deterministic pose) — no

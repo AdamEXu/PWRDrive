@@ -19,6 +19,7 @@ from pwrdrive.config.models import (
     FuelConfig,
     IntakeConfig,
     MatchConfig,
+    MechanismConfig,
     RobotEntry,
 )
 from pwrdrive.core.sim import Controls, Sim
@@ -29,12 +30,17 @@ from pwrdrive.record.writer import ParquetRecorder, build_header, default_sessio
 
 def _gameplay_config(seed: int = 5) -> Config:
     """A small config that actually generates captures/shots/recirculation: one scripted
-    blue robot, match auto-started, a small fuel pool so the throughput test is quick."""
+    blue robot, match auto-started, a small fuel pool so the throughput test is quick.
+
+    Jams off: this robot never leaves its own zone, so the only fuel it will ever hold is its
+    preload, and a jam has nothing to shove it (that is the mechanism working — see
+    test_shooting.py). These tests are about the recording, so the shooting path has to run."""
     return Config(
         seed=seed,
         match=MatchConfig(practice_mode=False),
         fuel=FuelConfig(pool_size=120, depot_count=12, chute_count=12, preload=4),
         intake=IntakeConfig(hopper_capacity=8),
+        mechanism=MechanismConfig(jam_intake_rate=0.0, jam_end_rate=0.0),
         robots=(RobotEntry(name="a", alliance=Alliance.BLUE, control=ControlSource.SCRIPTED),),
     )
 
@@ -179,7 +185,7 @@ def test_header_completeness(tmp_path):
     reader = SessionReader(path)
     h = reader.header
     assert h.recording_schema == RECORDING_SCHEMA_V1
-    assert h.state_schema == "STATE_SCHEMA_V6"
+    assert h.state_schema == "STATE_SCHEMA_V7"
     assert h.seed == 99
     assert h.num_robots == cfg.num_robots
     assert h.pool_size == cfg.fuel.pool_size

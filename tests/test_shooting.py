@@ -5,8 +5,12 @@ The REAL FRC 4765 robot has no hopper and no shoot button: a ball intaked flows 
 "intestine" and AUTO-FIRES out the turret. Balls occasionally jam; intaking another ball
 shoves the jammed chain through. This suite covers the rebuilt model:
 
-  * transit auto-fire timing (a preload fires after one transit_time; no shoot input);
-  * jam -> shove-through chain (incl. the shover jamming itself);
+  * serial-queue auto-fire cadence (preloads leave one pitch apart; no shoot input);
+  * jams: a jam blocks until a NEWLY intaked ball closes up on it and shoves, never on a
+    timer; the shove has to travel; the shover may jam itself;
+  * a held ball is a real object riding the intestine, never a teleport off-field;
+  * capture geometry (the live roller capsule) and the approach-angle lobe;
+  * the OBSERVABLE feed signals (shot_exit / feed_dry) a policy is allowed to use;
   * unclog (extake reverse-ejects the frontmost path ball);
   * invalid-position dribble-eject (out of zone -> low+slow out the turret, no foul/flight);
   * path capacity; preload = min(preload, path_capacity);
@@ -16,7 +20,7 @@ shoves the jammed chain through. This suite covers the rebuilt model:
   * INTAKE_IMPACT emission with a staged two-robot hit + cumulative counter;
   * manual_fire (F-trigger gating) vs the default auto-fire;
   * AUTO phase gating / G403 / spawn validation (unchanged);
-  * default auton collects-and-scores across seeds; determinism bit-exact; schema V4.
+  * default auton collects-and-scores across seeds; determinism bit-exact; schema V7.
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ from pwrdrive.core.intake import FireRequest, PathState
 from pwrdrive.core.match import TICK_DT
 from pwrdrive.core.scoring import Alliance, FoulLevel
 from pwrdrive.core.shooting import ShotResult
-from pwrdrive.core.sim import STATE_SCHEMA_V6, WRIST_CMD_TOP, Controls, Sim
+from pwrdrive.core.sim import STATE_SCHEMA_V7, WRIST_CMD_TOP, Controls, Sim
 
 # --------------------------------------------------------------------------------------
 # Fixtures / helpers
@@ -93,28 +97,37 @@ def _fire_front(sim, robot=0, shoot=None, ready=True):
 # --------------------------------------------------------------------------------------
 
 
-def test_preload_auto_fires_after_transit_no_shoot_input():
-    """A preload fires out the turret after ~one transit_time with NO shoot input (there is
-    no shoot button — the flow-through mechanism auto-fires). It lands as AUTO fuel."""
+def test_preloads_auto_fire_serially_no_shoot_input():
+    """Preloads fire out the turret with NO shoot input (there is no shoot button — the
+    flow-through mechanism auto-fires), and they leave ONE AT A TIME: the path is a serial
+    queue, so the second preload has to travel a ball diameter up the intestine before it
+    can reach the muzzle. They land as AUTO fuel.
+
+    A preload is staged AT the feed (the queue front sits on the muzzle), which is where a
+    ball loaded through the intake before the match physically ends up, so the AUTO volley
+    opens immediately rather than a transit_time in."""
     # Spawn moved (2.5 -> 3.5) toward the hub for the CAD field geometry: the HUB
     # shifted ~0.6 m toward field center (blue hub center now x=4.626), lengthening the
     # turret->hub flight so the auto-fired ball no longer ARRIVED (and scored) inside
-    # this test's 89-tick window from the old x=2.5. x=3.5 keeps the bumper in-zone
+    # this test's window from the old x=2.5. x=3.5 keeps the bumper in-zone
     # (x_max 3.957 < 4.0033) and restores a short enough flight to score within window.
     sim = Sim(_blue_cfg(start_pose=(3.5, 4.0345, 0.0), mechanism=MechanismConfig(transit_time=0.6)))
     s = sim.reset(0)
     sim.start_match()
     start = int(s.robot_hopper[0])
     assert start == sim.config.effective_preload  # clamped preload in the path.
-    transit_ticks = max(1, int(round(0.6 / TICK_DT)))
-    # Before transit completes, nothing has left the path.
-    for _ in range(transit_ticks - 1):
+    # Queue spacing: one fuel diameter at the feed speed. Nothing can beat that cadence.
+    gap_ticks = int(
+        sim.config.fuel.diameter / (sim.intake.path_length / 0.6) / TICK_DT
+    )
+    seen = [start]
+    for _ in range(gap_ticks - 1):
         s = sim.step(Controls.zeros(1))
-    assert int(s.robot_hopper[0]) == start, "ball fired before transit completed"
-    # After transit completes, the front ball auto-fires (path count drops).
-    for _ in range(60):
+        seen.append(int(s.robot_hopper[0]))
+    assert min(seen) >= start - 1, "two preloads left within one queue pitch of each other"
+    for _ in range(120):
         s = sim.step(Controls.zeros(1))
-    assert int(s.robot_hopper[0]) < start, "front ball did not auto-fire after transit"
+    assert int(s.robot_hopper[0]) < start, "preloads did not auto-fire"
     assert int(s.match.auto_fuel[1]) >= 1  # BLUE scored AUTO fuel from the auto-fire.
 
 
@@ -261,26 +274,15 @@ def test_manual_fire_full_loop_needs_trigger():
 # --------------------------------------------------------------------------------------
 
 
-def test_jam_at_capture_blocks_then_shove_clears():
-    """A ball that jams in the intake blocks the path; intaking ANOTHER ball shoves the
-    jammed ball through (it fires), with a chance the shover jams itself. Forced with jam
-    rates = 1.0 (jam every ball) then a shove path.
-
-    Setup: a robot in its own zone, path forced to jam-at-intake on capture. After two
-    captures the front is jammed and the second ball is behind it; the shove releases the
-    front (it fires), and the shover jams (jam_shover_rate=1.0)."""
-    # Deterministic jams: everything jams at intake; the shover always jams itself too.
-    # jam_intake_rate=0 (the second/shover ball stays MOVING so it CAN jam itself on the
-    # shove); jam_shover_rate=1.0 so the shover deterministically jams after shoving.
+def _jam_rig(**mech_kwargs):
+    """A one-robot in-zone sim with an empty path, for hand-staging jam chains."""
     mech = MechanismConfig(
         path_capacity=3,
         transit_time=0.2,
         jam_intake_rate=0.0,
         jam_end_rate=0.0,
-        jam_shover_rate=1.0,
-        shove_interval_ticks=1,
+        **mech_kwargs,
     )
-    # preload=0 so the path starts empty (we stage the jam chain by hand).
     cfg = Config(
         seed=0,
         robots=(
@@ -292,34 +294,230 @@ def test_jam_at_capture_blocks_then_shove_clears():
     sim = Sim(cfg)
     sim.reset(0)
     sim.start_match()
-    fuel = sim.fuel
-    intake = sim._intake
-    data = sim._data
-    enabled = np.ones(1, dtype=bool)
-    # Manually stage two captures into the path so we control the jam chain precisely.
-    ids = np.flatnonzero(fuel.state == int(FuelState.IN_PLAY))[:2]
-    b0, b1 = int(ids[0]), int(ids[1])
-    intake._capture_into_path(data, b0, 0, tick=0, rng=sim._rng)
-    intake._capture_into_path(data, b1, 0, tick=0, rng=sim._rng)
-    assert fuel.hoppers[0] == [b0, b1]
-    # Force the FRONT ball to be jammed (as if it jammed at the intestine end), blocking the
-    # path — nothing behind it can fire until it clears.
+    return sim
+
+
+def _stage_jam_at_end(sim, n_extra: int) -> list[int]:
+    """Capture a jammed ball at the intestine end plus ``n_extra`` balls queued behind it,
+    each in contact with the one ahead. Returns the ball ids front-to-back."""
     from pwrdrive.core.intake import PathState as _PS
 
-    intake._path_state[b0] = _PS.JAMMED_END
-    intake._ready_tick.pop(b0, None)
+    intake, fuel = sim._intake, sim.fuel
+    pitch = sim.config.fuel.diameter
+    ids = [int(b) for b in np.flatnonzero(fuel.state == int(FuelState.IN_PLAY))[: 1 + n_extra]]
+    for k, b in enumerate(ids):
+        intake._capture_into_path(sim._data, b, 0, tick=0, rng=sim._rng)
+        intake._s[b] = intake.path_length - k * pitch
+    intake._path_state[ids[0]] = _PS.JAMMED_END
+    return ids
+
+
+def test_jam_blocks_the_path_until_a_new_ball_shoves_it_through():
+    """A jammed ball blocks the path; a ball intaked AFTER the jam formed, driven up against
+    it, shoves it through (it fires) — and here always jams itself in turn
+    (jam_shover_rate=1.0), which is Adam's "sometimes the shovy ball then gets stuck"."""
+    sim = _jam_rig(jam_shover_rate=1.0)
+    intake = sim._intake
+    enabled = np.ones(1, dtype=bool)
+    b0, b1 = _stage_jam_at_end(sim, n_extra=1)
     assert intake.jammed_count(0) == 1
-    reqs_blocked = intake._collect_fire_requests(1, enabled)
-    assert not reqs_blocked, "a jammed front ball must block the path (no fire)"
-    # Advance transit once: the shove releases the front jammed ball (-> READY) and the
-    # shover (b1, still MOVING) jams itself (jam_shover_rate=1.0).
-    intake._advance_transit(0, tick=1, rng=sim._rng)
+    assert not intake._collect_fire_requests(1, enabled), "a jammed front ball must block"
+
+    intake._resolve_shove(0, sim._rng)
+    intake._advance_queue(0, sim._rng)
     assert intake.path_state(b0) is PathState.READY  # front was shoved through.
     assert intake.path_state(b1) is PathState.JAMMED_END  # shover jammed itself.
-    # The released front ball fires this tick.
     reqs = intake._collect_fire_requests(2, enabled)
     assert reqs and reqs[0].ball == b0
     assert _fire_front(sim, robot=0) is ShotResult.FIRED
+
+
+def test_a_jam_never_clears_itself_no_matter_how_long_the_path_sits():
+    """Adam's ground truth is that a jam needs ANOTHER ball intaked to clear it. The old
+    model cleared any jam for free once the path held two balls and a two-tick cooldown had
+    elapsed — no driver input at all. Here two balls sit behind a jam for 15 s: the balls
+    already in the path when it formed have no shove in them, so nothing moves."""
+    sim = _jam_rig(jam_shover_rate=0.0)
+    intake = sim._intake
+    b0, b1, b2 = _stage_jam_at_end(sim, n_extra=2)
+    intake._shover[:] = -1  # these three were all in the path before the jam formed.
+    for t in range(750):
+        intake._resolve_shove(0, sim._rng)
+        intake._advance_queue(0, sim._rng)
+        assert not intake._collect_fire_requests(t, np.ones(1, dtype=bool))
+    assert intake.path_state(b0) is PathState.JAMMED_END
+    assert intake.jammed_count(0) == 1
+    assert sim.fuel.hoppers[0] == [b0, b1, b2]
+
+
+def test_the_shove_has_to_travel_up_the_intestine_first():
+    """A ball intaked at the mouth cannot shove a jam at the far end of the path until it has
+    physically closed up against it — the queue has real length, so the shove is late by the
+    transit distance, not instant."""
+    sim = _jam_rig(jam_shover_rate=0.0)
+    intake = sim._intake
+    pitch = sim.config.fuel.diameter
+    b0 = _stage_jam_at_end(sim, n_extra=0)[0]
+    intake._shover[:] = -1
+    # A fresh capture enters at the mouth, a full path length behind the jam.
+    b1 = int(np.flatnonzero(sim.fuel.state == int(FuelState.IN_PLAY))[0])
+    intake._capture_into_path(sim._data, b1, 0, tick=0, rng=sim._rng)
+    assert intake.path_s(b1) == 0.0
+    ticks = 0
+    while intake.path_state(b0) is PathState.JAMMED_END and ticks < 500:
+        intake._resolve_shove(0, sim._rng)
+        intake._advance_queue(0, sim._rng)
+        ticks += 1
+    assert intake.path_state(b0) is PathState.READY, "the shove never landed"
+    # It had to cover path_length - pitch at the feed speed to reach the jam.
+    expected = (intake.path_length - pitch) / (intake.path_length / 0.2) / TICK_DT
+    assert ticks >= expected - 1, f"shove landed in {ticks} ticks, travel needs {expected:.1f}"
+
+
+# --------------------------------------------------------------------------------------
+# The ball stays a real object, and the path is a serial queue
+# --------------------------------------------------------------------------------------
+
+
+def test_a_carried_ball_is_inside_the_robot_the_whole_way_through():
+    """The headline complaint: the ball used to vanish to an off-field slot below the carpet
+    from capture until it re-emerged from the hub. Now a held ball is at a real point on the
+    intestine polyline, above the carpet and within a robot's length of its owner, every tick
+    it is aboard — and it monotonically approaches the turret."""
+    from pwrdrive.core.model import PARK_Z
+
+    # On the neutral pile with shooting off, so real captures happen and the balls stay
+    # aboard long enough to watch them ride the intestine.
+    cfg = Config(
+        seed=0,
+        robots=(RobotEntry(name="r0", start_pose=(6.5, 4.0345, 0.0)),),
+        fuel=FuelConfig(preload=0),
+        shooting=ShootingConfig(enabled=False),
+    )
+    sim = Sim(cfg)
+    s = sim.reset(7)
+    c = Controls.zeros(1)
+    c.chassis[0] = [1.2, 0.0, 0.0]
+    c.intake_active[0] = True
+    reach = sim.config.robot_params.bumper_length  # generous: mouth to muzzle is well under.
+    seen = 0
+    prev: dict[int, float] = {}
+    for _ in range(250):
+        s = sim.step(c)
+        for b in np.flatnonzero(s.fuel_state == int(FuelState.HOPPERED)):
+            p = s.fuel_pos[b]
+            assert p[2] > 0.0, f"ball {b} is below the carpet (z={p[2]:.3f}, PARK_Z={PARK_Z})"
+            assert float(np.hypot(*(p[:2] - s.robot_pose[0, :2]))) < reach
+            sb = sim.intake.path_s(int(b))
+            assert sb is not None and sb >= prev.get(int(b), -1e9) - 1e-9, "ball ran backwards"
+            prev[int(b)] = sb
+            seen += 1
+    assert seen > 100, "no held ball was observed; the test never exercised the path"
+    assert max(prev.values()) > 0.5 * sim.intake.path_length, "nothing transited the path"
+
+
+def test_the_queue_is_serial_not_parallel_timers():
+    """Balls in the path keep at least one fuel diameter between them and never swap order —
+    the old model ran every ball on its own independent timer, so two captured a tick apart
+    both completed a transit a tick apart no matter how full the path was."""
+    cfg = Config(
+        seed=0,
+        robots=(RobotEntry(name="r0", start_pose=(6.5, 4.0345, 0.0)),),
+        fuel=FuelConfig(preload=0),
+        shooting=ShootingConfig(enabled=False),
+    )
+    sim = Sim(cfg)
+    sim.reset(7)
+    pitch = cfg.fuel.diameter
+    c = Controls.zeros(1)
+    c.chassis[0] = [1.2, 0.0, 0.0]
+    c.intake_active[0] = True
+    checked = 0
+    for _ in range(250):
+        sim.step(c)
+        coords = [sim.intake.path_s(b) for b in sim.fuel.hoppers[0]]
+        assert coords == sorted(coords, reverse=True), "queue order broke (a ball passed one)"
+        for a, b in zip(coords, coords[1:], strict=False):
+            assert a - b >= pitch - 1e-6, f"balls overlapped in the queue: {a:.3f} vs {b:.3f}"
+            checked += 1
+    assert checked > 0, "the path never held two balls; nothing was tested"
+
+
+# --------------------------------------------------------------------------------------
+# Capture geometry + approach angle
+# --------------------------------------------------------------------------------------
+
+
+def test_capture_reach_is_the_live_roller_not_a_fixed_forward_box():
+    """Capture is a contact test against the intake collider at its CURRENT wrist angle, so
+    the same ball resting on the carpet dead ahead is reachable deployed and unreachable at
+    the MID idle setpoint and stowed — the reach follows the arm.
+
+    The MID margin is only 19 mm, which is why ``capture_reach`` is 0: a few centimetres of
+    generosity there would hand back the "intakes with the wrist up" behaviour that
+    ``_wrist_down`` gating exists to prevent."""
+    from pwrdrive.core.intake import _dist_to_segment
+
+    sim = Sim(_blue_cfg())
+    mc = sim.config.mechanism
+    ball = np.array([sim.config.intake.capture_center]).reshape(1, 3)  # carpet, dead centre.
+    grab = sim._intake._grab_dist
+    reach = {}
+    poses = (("bottom", mc.wrist_u_bottom), ("mid", mc.wrist_u_mid), ("top", mc.wrist_u_top))
+    for name, u in poses:
+        a, b = sim.intake.roller_segment(u)
+        reach[name] = float(_dist_to_segment(ball, a, b)[0])
+    assert reach["bottom"] <= grab, f"deployed roller cannot reach the mouth ({reach})"
+    assert reach["mid"] > grab, f"MID idle still reaches the carpet ({reach})"
+    assert reach["top"] > grab, f"stowed roller still reaches the carpet ({reach})"
+
+
+def test_capture_falls_off_with_approach_angle():
+    """Approach ANGLE, not just speed: a strafe sweeps a ball along the roller bar and out
+    the side rather than into the intestine, and backing away captures nothing."""
+    sim = Sim(_blue_cfg())
+    v = 1.0
+    straight, _ = sim.intake.approach_rates(v, 0.0)
+    crab, _ = sim.intake.approach_rates(v * np.cos(np.pi / 4), v * np.sin(np.pi / 4))
+    strafe, _ = sim.intake.approach_rates(0.0, v)
+    backing, _ = sim.intake.approach_rates(-v, 0.0)
+    assert straight > crab > strafe, (straight, crab, strafe)
+    assert strafe == 0.0 and backing == 0.0
+    # Standing still has no approach direction, so no angle penalty is applied — but the
+    # slow-approach jam penalty is what bites there instead.
+    _, jam_still = sim.intake.approach_rates(0.0, 0.0)
+    _, jam_moving = sim.intake.approach_rates(v, 0.0)
+    assert jam_still > jam_moving
+
+
+# --------------------------------------------------------------------------------------
+# What a policy is allowed to see
+# --------------------------------------------------------------------------------------
+
+
+def test_feed_dry_counts_only_while_intaking_and_resets_on_a_turret_exit():
+    """``robot_feed_dry`` is the observable jam signal: ticks the roller has run deployed
+    with nothing leaving the turret. It must be zero whenever the intake is off (so it never
+    accumulates from idling) and must reset the tick a ball exits."""
+    sim = Sim(_blue_cfg(start_pose=(3.5, 4.0345, 0.0)))
+    s = sim.reset(0)
+    sim.start_match()
+    c = Controls.zeros(1)
+    c.intake_active[0] = True
+    exits = 0
+    for _ in range(200):
+        prev = int(s.robot_feed_dry[0])
+        s = sim.step(c)
+        now = int(s.robot_feed_dry[0])
+        if bool(s.robot_shot_exit[0]):
+            assert now == 0, "a turret exit must reset the dry counter"
+            exits += 1
+        elif bool(s.robot_intake_down[0]):
+            assert now == prev + 1, (prev, now)
+    assert exits > 0, "nothing ever left the turret; the reset path was not exercised"
+    for _ in range(40):  # intake released: the counter must not keep accumulating.
+        s = sim.step(Controls.zeros(1))
+        assert int(s.robot_feed_dry[0]) == 0
 
 
 def test_jam_never_permanently_blocks_with_intake():
@@ -943,14 +1141,16 @@ def test_auton_is_deterministic_pure_function_of_state():
 # --------------------------------------------------------------------------------------
 
 
-def test_schema_v6_and_fixed_width():
-    """State reports STATE_SCHEMA_V6, carries robot_intake_impacts (N,), the intake-damage
-    fields and the shooter block, and the match block stays fixed-width across phases."""
+def test_schema_v7_and_fixed_width():
+    """State reports STATE_SCHEMA_V7, carries robot_intake_impacts (N,), the intake-damage
+    fields, the shooter block and the path block, and the match block stays fixed-width
+    across phases."""
     sim = Sim(_blue_cfg())
     s0 = sim.reset(0)
-    assert s0.schema == STATE_SCHEMA_V6
+    assert s0.schema == STATE_SCHEMA_V7
     assert s0.robot_intake_impacts.shape == (1,)
     assert s0.robot_intake_impacts.dtype == np.int32
+    assert s0.robot_path_jammed.shape == s0.robot_shot_exit.shape == s0.robot_feed_dry.shape == (1,)
     m0 = s0.match
     shapes0 = _match_shapes(m0)
     sim.start_match()
@@ -979,8 +1179,8 @@ def test_state_copy_deep_copies_impacts():
     assert s.robot_intake_impacts[0] != 999
 
 
-def test_recording_round_trip_v5(tmp_path):
-    """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V6:
+def test_recording_round_trip_v7(tmp_path):
+    """A recorded session round-trips through the writer/reader at STATE_SCHEMA_V7:
     robot_intake_impacts and the new event kinds (DRIBBLE / INTAKE_IMPACT) survive, and the
     reconstructed State matches the recorded State bit-for-bit on the new field."""
     from pwrdrive.record.reader import SessionReader
@@ -1009,7 +1209,7 @@ def test_recording_round_trip_v5(tmp_path):
     rec.close()
 
     reader = SessionReader(path)
-    assert reader.header.state_schema == "STATE_SCHEMA_V6"
+    assert reader.header.state_schema == "STATE_SCHEMA_V7"
     for t in range(reader.num_ticks):
         st = reader.state_at(t)
         assert st.robot_intake_impacts.tobytes() == recorded_impacts[t]

@@ -389,8 +389,9 @@ teleport-like glide.
 **The MJCF body pool is fixed at compile time** (504 default, config up to 600).
 Fuel never gets created/destroyed at runtime — balls transition through states:
 
-`IN_PLAY` (free body on field) → `HOPPERED` (captured: teleported to an out-of-play
-parking grid, contacts disabled via mocap-style parking, owner = robot) → `IN_FLIGHT`
+`IN_PLAY` (free body on field) → `HOPPERED` (captured: contacts disabled, and kinematically
+carried along the intestine polyline INSIDE the robot at its place in the feed queue, so the
+ball stays a visible object the whole way through, owner = robot) → `IN_FLIGHT`
 (abstracted shot: parked, arrival timer running) → `IN_PLAY` again (recirculated out
 a HUB exit) — plus `CHUTE_QUEUED` (outpost chute reservoir, fed onto the field by a
 scripted human-player policy with tunable rate) and `DEPOT_STAGED`/preload initial
@@ -405,12 +406,14 @@ this the pool of playable fuel shrank monotonically over a match, which is not t
 Every ball has a stable id for the whole session → fixed-width recording (§6).
 
 - **Intake state machine**: wrist deployed/stowed (deployed required to capture;
-  visual joint mirrors it), intake/extake/off. Capture volume is a box transform at
-  the intake mouth (robot-frame, config); a ball inside it while deployed+running
-  passes a seeded capture roll after a tunable dwell time → `HOPPERED` (hopper is a
-  counter with tunable capacity). Failures get shoved physically — the default
-  outcome; driving through a pile scatters it. Extake: ball re-enters `IN_PLAY` at a
-  spawn pose behind the intake with small seeded velocity.
+  visual joint mirrors it), intake/extake/off. Capture is a distance test against the
+  intake collider capsule at its LIVE wrist angle, so the reach follows the arm; a ball
+  in contact while deployed+running passes a seeded capture roll after a tunable dwell,
+  scaled by approach speed and by a cosine lobe on approach angle → `HOPPERED`. The path
+  is a SERIAL queue along a polyline through the robot, not a counter: balls hold one
+  diameter apart, cannot pass each other, and a jammed ball is a wall. A jam clears only
+  when the newest intaked ball is driven into it (Adam's ground truth) or on extake — the
+  real `Unclog`. Failures get shoved physically — driving through a pile scatters it.
 - **Shooting (abstracted)**: shot valid iff (a) bumpers at least partially in own
   ALLIANCE ZONE (G407), (b) LOS raycast from turret to own HUB opening not blocked by
   a robot, (c) tunable range/pose envelope. LOS is a *sim gameplay abstraction* (the
@@ -523,7 +526,8 @@ emission deferred (documented as such in config).
 - One row per control tick (50 Hz), fixed width for the whole session: the full
   `State` schema (§3.2) — match/hub/score block, robots[N] block incl. the control
   inputs actually applied that tick, fuel[POOL] block (pose float32 + state enum +
-  owner; parked balls carry their parking pose — width never varies). Plus event
+  owner; a carried ball reports where it is inside the robot, a parked one its parking
+  pose — width never varies). Plus event
   stream (captures, shots, arrivals, recirculations, fouls, period transitions) as a
   second sparse table.
 - Session header: schema version, full resolved config (incl. pinned solver settings),
