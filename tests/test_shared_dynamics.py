@@ -231,16 +231,24 @@ def test_new_tick_fires_once_per_control_tick_in_the_three_d_host():
 
 
 def test_the_three_d_host_applies_exactly_the_cores_wrench():
-    """Whatever the core returns is what MuJoCo sees, at the module positions. Recomputed
-    independently from `module_ground_force` so a sign or frame error in the adapter cannot
-    cancel itself out."""
+    """Whatever the core returns is what MuJoCo sees, at the module CONTACT PATCHES.
+    Recomputed independently from `module_ground_force` so a sign or frame error in the
+    adapter cannot cancel itself out.
+
+    The patch is `cg_height` below the CoM, so all three moments are checked, not just yaw:
+    the pitch and roll channels the host used to hard-zero are the whole point. The lever
+    arm carries the body's full attitude while the ground force stays horizontal — the yaw
+    moment is therefore NOT the flat body-frame `sum(r x f)`, and differs from it by 0.2%
+    at the fifth of a degree this manoeuvre tilts the robot."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         sim = Sim(Config(robots=(RobotEntry(name="r0", start_pose=(3.0, 4.0, 0.0)),)))
         sim.reset(0)
     dt = sim._drivetrain  # noqa: SLF001
     bid = sim._body_ids[0]  # noqa: SLF001
-    r = module_positions(2.0 * RobotParams().module_offset, np.float64)
+    rp = RobotParams()
+    r = module_positions(2.0 * rp.module_offset, np.float64)
+    patch = np.concatenate([r, np.full((4, 1), -rp.cg_height)], axis=1)
     inner = dt.apply_substep
     checked = [0]
 
@@ -251,15 +259,23 @@ def test_the_three_d_host_applies_exactly_the_cores_wrench():
         ux, uy = np.cos(theta), np.sin(theta)
         fmx = f_ground[..., 0] * ux - f_ground[..., 1] * uy
         fmy = f_ground[..., 0] * uy + f_ground[..., 1] * ux
-        tau = (r[:, 0] * fmy - r[:, 1] * fmx).sum(-1)
         cy, sy = float(data.xmat[bid, 0]), float(data.xmat[bid, 3])
         h = math.hypot(cy, sy)
         cy, sy = cy / h, sy / h
-        fx = cy * fmx.sum(-1) - sy * fmy.sum(-1)
-        fy = sy * fmx.sum(-1) + cy * fmy.sum(-1)
+        fwx = cy * fmx - sy * fmy
+        fwy = sy * fmx + cy * fmy
+        arm = (data.xmat[bid].reshape(3, 3) @ patch.T).T
+        tau_x = -(arm[:, 2] * fwy).sum(-1)
+        tau_y = (arm[:, 2] * fwx).sum(-1)
+        tau_z = (arm[:, 0] * fwy - arm[:, 1] * fwx).sum(-1)
         applied = data.xfrc_applied[bid]
-        np.testing.assert_allclose([applied[0], applied[1], applied[5]],
-                                   [fx[0], fy[0], tau[0]], rtol=2e-3, atol=1e-6)
+        np.testing.assert_allclose(
+            [applied[0], applied[1], applied[3], applied[4], applied[5]],
+            [fwx.sum(-1)[0], fwy.sum(-1)[0], tau_x[0], tau_y[0], tau_z[0]],
+            rtol=2e-3,
+            atol=1e-6,
+        )
+        assert applied[2] == 0.0, "the ground reaction acquired a vertical component"
         checked[0] += 1
 
     dt.apply_substep = check

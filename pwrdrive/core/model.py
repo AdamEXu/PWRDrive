@@ -162,6 +162,37 @@ MASK_WORLD = 1
 MASK_INTAKE = 2
 MASK_BOTH = MASK_WORLD | MASK_INTAKE
 
+# --- Wheel colliders + bumper ground clearance (DESIGN §3.5) --------------------------
+# The robot stands on four WHEEL colliders at the module track, not on the bumper box.
+# That is the whole of the support polygon: a pitch or roll moment is resisted about
+# +-module_offset (0.2921 m), the track a real swerve base stands on, and not about the
+# +-0.4572 m bumper perimeter, which is 1.57x wider and puts traction-induced tip-over out
+# of reach at any achievable acceleration. It is also what makes the per-module normal
+# force a MEASURED quantity: `drivetrain._load_share` reads these four contacts, so load
+# transfer reaches the friction circle instead of every module being handed m*g/4.
+#
+# The box is lifted BUMPER_CLEARANCE off the carpet so it cannot short-circuit that support
+# polygon. 20 mm sits below the 63.5 mm BUMPER ZONE floor, so nothing a real bumper strikes
+# stops being struck, and the box stays clear of the ground through +-6.3 deg of body
+# attitude -- well past the ~18 deg where the uprightness taper has already cut drive.
+# The box TOP stays at robot_height (the trench clearance the superstructure is checked
+# against), so the box is 20 mm shorter rather than 20 mm higher.
+BUMPER_CLEARANCE = 0.02
+# Vertical compliance of one wheel: tread + module + frame, the only path by which a
+# suspension-free robot pitches at all. An ESTIMATE, in the same class as cg_height. The
+# constraint timeconst is stated rather than a stiffness because that is MuJoCo's unit;
+# what it buys is calibratable: it puts the robot's own bounce frequency at 11.9 Hz
+# (1.77 mm of static sag under m*g, measured off the compiled model), and hard braking then
+# pitches the nose down 0.19 deg where the MuJoCo default 0.02 gives 0.013. Load transfer
+# itself does NOT depend on this number -- the braking front/rear split is 216.6/63.0 N at
+# every value swept from 0.02 to 0.20 -- so softening it further buys visible attitude and
+# nothing else, at the cost of sinking into the BUMP ramps.
+WHEEL_SOLREF = 0.12
+# Canonical module order FL, FR, RL, RR -- `drivetrain._r_m` and `dynamics.MODULE_SIGNS`.
+# The wheel colliders must be index-aligned with it: the drivetrain attributes a measured
+# contact normal to a module by geom name.
+MODULE_SIGNS = ((1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0))
+
 
 def intake_collider_pose(
     u: float, box_hz: float
@@ -644,7 +675,7 @@ def _add_robot(
     # Free-floating base body. Spawn at bumper-zone mid-height so the collision box
     # sits in the BUMPER ZONE; z is refined by the free joint under gravity.
     box_hz = rp.robot_height / 2.0
-    spawn_z = box_hz  # box bottom flush with carpet -> in contact at reset
+    spawn_z = box_hz  # wheel colliders flush with carpet -> in contact at reset
     quat = f"{math.cos(yaw / 2):.9f} 0 0 {math.sin(yaw / 2):.9f}"
 
     body = ET.SubElement(
@@ -658,24 +689,31 @@ def _add_robot(
     )
     ET.SubElement(body, "freejoint", {"name": f"robot{entry_index}_free"})
     # Inertial: mass + MOI (about z drives yaw dynamics). ixx/iyy from box, izz = MOI.
+    # The CoM sits `cg_height` above the wheel contact patches, which is what sets the
+    # overturning moment a tractive force generates (drivetrain applies module forces at
+    # the patch). The default 0.25 m is exactly box_hz, so this offset is zero and the
+    # pre-existing trajectories are untouched; raising cg_height makes the robot tippier
+    # in the 3D sim as well as in the planar one.
     ixx = rp.mass * (rp.bumper_width**2 + rp.robot_height**2) / 12.0
     iyy = rp.mass * (rp.bumper_length**2 + rp.robot_height**2) / 12.0
     ET.SubElement(
         body,
         "inertial",
         {
-            "pos": "0 0 0",
+            "pos": f"0 0 {rp.cg_height - box_hz:.6f}",
             "mass": f"{rp.mass:.6f}",
             "diaginertia": f"{ixx:.6f} {iyy:.6f} {rp.moi:.6f}",
         },
     )
-    # Collision box: bumper footprint, spanning the superstructure height. When real
-    # meshes are shown the box stays as the collider but becomes invisible (group 3, so
-    # it is not drawn) — the traction/contact model is unchanged; the mesh is decoration.
+    # Collision box: bumper footprint, spanning the superstructure height above
+    # BUMPER_CLEARANCE. When real meshes are shown the box stays as the collider but
+    # becomes invisible (group 3, so it is not drawn) — the mesh is decoration.
+    box_hz2 = (rp.robot_height - BUMPER_CLEARANCE) / 2.0
     box_attrs = {
         "name": f"robot{entry_index}_box",
         "type": "box",
-        "size": f"{rp.bumper_length / 2:.6f} {rp.bumper_width / 2:.6f} {box_hz:.6f}",
+        "pos": f"0 0 {BUMPER_CLEARANCE / 2:.6f}",
+        "size": f"{rp.bumper_length / 2:.6f} {rp.bumper_width / 2:.6f} {box_hz2:.6f}",
         "rgba": rgba,
         "class": "robot",
         "contype": str(MASK_BOTH),
@@ -685,6 +723,33 @@ def _add_robot(
         box_attrs["group"] = "3"  # hidden render group; collision unaffected
         box_attrs["rgba"] = f"{rgba.rsplit(' ', 1)[0]} 0"  # alpha 0 as a belt-and-braces
     ET.SubElement(body, "geom", box_attrs)
+
+    # Wheel colliders: the support polygon (see BUMPER_CLEARANCE). Massless — the
+    # calibrated mass/MOI come from the <inertial> above — and condim=1 like the rest of
+    # the shell, because the drivetrain IS the tangential model and applies its forces at
+    # these patches itself. Hidden on both render paths: they sit inside the box footprint
+    # and only their bottom caps clear it.
+    for k, (sx, sy) in enumerate(MODULE_SIGNS):
+        ET.SubElement(
+            body,
+            "geom",
+            {
+                "name": f"robot{entry_index}_wheel{k}",
+                "type": "sphere",
+                "pos": (
+                    f"{sx * rp.module_offset:.6f} {sy * rp.module_offset:.6f} "
+                    f"{rp.wheel_radius - box_hz:.6f}"
+                ),
+                "size": f"{rp.wheel_radius:.6f}",
+                "mass": "0",
+                "class": "robot",
+                "contype": str(MASK_WORLD),
+                "conaffinity": str(MASK_WORLD),
+                "group": "3",
+                "rgba": "0.1 0.1 0.1 0",
+                "solref": f"{WHEEL_SOLREF} 1",
+            },
+        )
 
     # Articulated intake collider. It rides the SAME body as the box (massless, so the
     # robot's calibrated mass/MOI are untouched) and its geom_pos/geom_quat are rewritten

@@ -121,12 +121,23 @@ def test_no_module_transmits_more_than_its_share_of_the_friction_budget():
             normal = float(dt._m_normal[0])  # noqa: SLF001
             if not (1.5 < x < 14.5 and 5.2 < y < 6.2):
                 break
-            if abs(normal - float(dt._weight[0])) > 1e-6:  # noqa: SLF001
+            # Free driving on carpet: the CHASSIS total is the weight. Not to the bit --
+            # the robot rides on four compliant wheel contacts and pitches under load
+            # transfer, so the measured total bounces by a few tenths of a percent about
+            # m*g. A wall or bump squeeze is orders of magnitude away from this band.
+            if abs(normal / float(dt._weight[0]) - 1.0) > 0.02:  # noqa: SLF001
                 continue
             f_ground, cap_m = dt.module_ground_force()
+            # A module that has fully unloaded under load transfer has a zero cap and the
+            # circle clips its force to exactly zero; the ratio is 0/0.
             worst_module = max(
                 worst_module,
-                float(np.max(np.hypot(f_ground[0, :, 0], f_ground[0, :, 1]) / cap_m[0])),
+                float(
+                    np.max(
+                        np.hypot(f_ground[0, :, 0], f_ground[0, :, 1])
+                        / np.maximum(cap_m[0], 1e-9)
+                    )
+                ),
             )
             fx, fy, tz = sim._data.xfrc_applied[sim._body_ids[0], [0, 1, 5]]  # noqa: SLF001
             budget = rp.wheel_cof * normal

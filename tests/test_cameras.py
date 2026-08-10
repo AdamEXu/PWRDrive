@@ -125,8 +125,10 @@ def test_camera_centers_stay_clear_of_walls_by_near_plane():
         # near plane at ~0.25 m here and fail this bound.
         assert 0.005 <= eff_znear <= 0.04, f"effective znear {eff_znear:.3f} m"
         bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "robot0")
-        gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "robot0_box")
-        box_hz = float(m.geom_size[gid][2])
+        # Mount z is measured from the carpet; the body frame sits robot_height/2 above it
+        # (model.py's `camroot`). NOT the box half-height, which no longer equals it: the
+        # box is lifted clear of the carpet so the wheel colliders carry the robot.
+        box_hz = cfg.robot_params.robot_height / 2.0
         offsets = [np.array([mnt.x, mnt.y, mnt.z - box_hz]) for mnt in mounts]
         c = Controls.zeros(1)
         c.chassis[0] = cmd

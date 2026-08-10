@@ -91,7 +91,10 @@ def _record_substep_forces(sim: Sim):
 def test_release_stop_bites():
     """Full-speed key release stops like a swerve with wheels biting (pre-fix: 1.83 m /
     1.02 s of coasting)."""
-    sim = _sim((6.6, 1.0, 0.0))  # clear of trench_blue_low's CAD leg (y 1.277..1.583)
+    # x = 5.3 overlapped bump_blue_low_ramp_hi (x 4.660-5.299) AND trench_blue_low's CAD
+    # leg (y 1.277-1.583), so Sim.reset ejected the robot before the first step and the
+    # measurement ran wherever it landed. 6.6 is clear of both for the whole +y run.
+    sim = _sim((6.6, 1.0, 0.0))
     c = Controls.zeros(1)
     c.chassis[0] = [0.0, 3.5, 0.0]
     s = sim.state()
@@ -290,7 +293,11 @@ def test_transitions_no_overshoot_or_rubber_banding():
     3.5 m/s envelope (no rubber-band overshoot), and the 90° strafe transition
     completes faster than the symmetric-envelope behavior (decel blending helps kill
     the old velocity component)."""
-    sim = _sim((5.3, 2.0, 0.0))
+    # (5.3, 2.0) sits squarely inside `bump_blue_low_ramp_hi` (x 4.660-5.299,
+    # y 1.283-3.517) under the regenerated field CAD — `Sim.reset` ejected the robot before
+    # the first step and the three legs then ran from wherever it landed. (3.3, 0.8) is the
+    # nearest start from which all three legs stay on carpet for their full 80 ticks.
+    sim = _sim((3.3, 0.8, 0.0))
     c = Controls.zeros(1)
     legs = ((3.5, 0.0), (0.0, 3.5), (-2.4749, -2.4749))
     max_speed = 0.0
