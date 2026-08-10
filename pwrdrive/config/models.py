@@ -1074,25 +1074,10 @@ class MechanismConfig(BaseModel):
     jam_intake_rate: float = 0.08  # P(stuck in the intake mouth) at capture. GUESS
     jam_end_rate: float = 0.08  # P(stuck at the intestine end) at end-of-transit.
     jam_shover_rate: float = 0.08  # P(the shoving ball jams itself after a shove-through).
-    # What an AUTO-FIRE does when the shot is NOT valid (out of own zone / no LOS / out of
-    # range). True (default, mirrors Adam's "immediately shoots"): the ball dribble-ejects
-    # low+slow out the turret (rejoins IN_PLAY next to the robot, deterministic pose) — no
-    # foul, no flight (the real net blocks an out-of-zone launch; drivers just keep
-    # collecting). False: the ball HOLDS at the path end until the shot becomes valid.
-    eject_invalid: bool = True
-    # Dribble-eject kinematics for an invalid auto-fire (deterministic — a dribble is not a
-    # seeded event, keeps the RNG stream tidy). Speed out the turret front, low arc.
-    dribble_speed: float = 0.8  # m/s out the turret front
-    dribble_offset: float = 0.35  # m ahead of the turret point the ball rejoins play
-    # Per-ball recapture cooldown after a dribble-eject (washing-machine fix, cold-start
-    # review). An out-of-zone auto-fire dribbles the ball out the turret; without this, the
-    # SAME robot's still-running intake immediately re-captures it (the dribble lands in / rolls
-    # through the capture volume), producing an endless capture->dribble->capture loop (~0.7 s
-    # cycle) that pins the ball in front of the mouth. For this many seconds after robot i
-    # dribbles ball b, robot i cannot recapture b — the ball drifts clear of the mouth before
-    # it is eligible again. Deterministic (a tick countdown, no RNG); OTHER robots may still
-    # intake the ball immediately (it is loose fuel to them). 0 disables the cooldown.
-    recapture_cooldown_s: float = 1.5  # s the dribbling robot cannot re-intake its own dribble
+    # Per-ball recapture refractory: for this many seconds after robot i spits ball b back
+    # out, robot i cannot re-capture b. Deterministic (a tick countdown, no RNG); OTHER
+    # robots may intake the ball immediately (it is loose fuel to them). 0 disables it.
+    recapture_cooldown_s: float = 1.5
 
     # --- wrist geometry (docs/mechanism_parameters.md §1.1; CAD sweep of all 474 033
     # index_wrist.obj vertices in scripts/mechanism/wrist_envelope.py) ------------------
@@ -1222,47 +1207,51 @@ class MechanismConfig(BaseModel):
 
 
 class ShootingConfig(BaseModel):
-    """Abstracted shooting validity + flight model (DESIGN §3.6).
+    """Launch geometry and the HUB target (core/shooting.py, core/ballistics.py).
 
-    A shot fires on `Controls.shoot` with a non-empty hopper, subject to a fire-rate
-    limit. Validity has three gates: (a) G407 -- the robot's bumper box must be at least
-    partially inside its own ALLIANCE ZONE rectangle; (b) LOS -- a MuJoCo ray from the
-    turret point toward the own HUB opening center is not blocked by another robot's body
-    (field elements do not block: the hub net/geometry is why alliance-zone shots arc in,
-    so we cast with static geoms disabled -- a documented sim simplification, and LOS is
-    itself disableable since the real robot code has no LOS check, robot_code.md §9);
-    (c) a range/pose envelope (max turret->hub distance). Flight time to the hub is the
-    empirical `flight_a * d + flight_b` seconds. Invalid attempts follow `policy`.
+    The ball leaves the muzzle in the direction the turret is actually pointing and flies a
+    real arc; there is no validity gate here beyond the two mechanism gates in
+    ContinuousShooter.java, which live in `ShooterConfig`. G407 (bumpers in the own
+    ALLIANCE ZONE) is applied as a SCORING rule, and `policy = miss_eject` additionally
+    credits the opponent a MAJOR foul for an out-of-zone launch.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     enabled: bool = True
     policy: ShotPolicy = ShotPolicy.REFUSE
-    # Manual-fire gate (mechanism rebuild). The REAL robot has no shoot button and no
-    # hopper: a ball intaked flows through the "intestine" and AUTO-FIRES out the turret
-    # (mechanism.transit_time later). `manual_fire=false` (default, mirrors Adam's
-    # "it intakes then immediately shoots") ignores `Controls.shoot` entirely and fires on
-    # transit completion. `manual_fire=true` restores button-gated firing: a ball that
-    # finishes transit HOLDS at the path end until `Controls.shoot` is asserted (for a
-    # future policy that wants explicit trigger control). `Controls.shoot` is retained for
-    # schema stability regardless.
+    # Manual-fire gate. The REAL robot has no shoot button and no hopper: a ball intaked
+    # flows through the "intestine" and leaves out the turret as soon as the indexer feeds.
+    # `manual_fire=false` (default) ignores `Controls.shoot` entirely; `manual_fire=true`
+    # makes a ball that finishes transit wait for it (a policy seam the robot does not
+    # have). `Controls.shoot` is retained for schema stability regardless.
     manual_fire: bool = False
-    los_check: bool = True  # disableable: real robot code has no LOS gate (robot_code.md §9)
-    max_range: float = 8.0  # m, max turret->hub-opening distance (no minimum)
-    min_range: float = 0.0  # m, tunable min (default: none)
     fire_rate: float = 4.0  # balls/s per robot (fire-rate limiter)
-    # Turret muzzle offset in the robot frame (x forward, z up from body center). The LOS
-    # ray originates here at ~body-center height so it lies WITHIN the robot collision
-    # boxes: LOS is cast horizontally in plan view toward the hub (at the turret's own z),
-    # so another robot physically between the shooter and the hub blocks the shot. (The
-    # ball's real trajectory arcs up over the field to the 1.83 m opening -- that's the hub
-    # net abstraction -- but the *legality* raycast is a plan-view robot-occlusion test.)
-    turret_offset: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    # Empirical flight-time model t = flight_a * d + flight_b (DESIGN §3.6).
+    # Turret PIVOT in the robot frame (x forward, z up from body center), read off the CAD:
+    # assets/build/robot/manifest.json groups.turret.attachment_transform_zup puts the rig
+    # joint at (-0.004719, 0.007431, 0.341776) in the mesh-root frame, and the mesh root
+    # carries MESH_YAW = +90 deg, so R_z(90) takes that to (-0.007431, -0.004719) — the
+    # turret sits essentially on the robot's centreline. z is relative to the body centre at
+    # robot_height/2 = 0.25 m, and 0.397 m is the mid-height of the Deflector's CAD bbox
+    # (world z 0.302..0.491), which is where the ball leaves.
+    turret_offset: tuple[float, float, float] = (-0.007431, -0.004719, 0.147)
+    # How far out along the pointing direction the muzzle sits from the pivot: the
+    # Deflector's own CAD bbox half-extent (0.128 m), so the ball leaves the hood, not the
+    # axle, and the release point swings as the turret slews.
+    muzzle_radius: float = 0.128
+    # Empirical time-of-flight model, ShooterConstants.DistanceFromTargetToTime. It is what
+    # ContinuousAimCommand leads a moving target by. It is NOT the ball's real flight time
+    # (it is ~2.3x longer), and reproducing that over-lead is deliberate.
     flight_a: float = 0.295  # s/m
     flight_b: float = 0.433  # s
-    hub_opening_z: float = 1.83  # m, front edge of HUB opening off carpet (manual p23)
+    # HUB top opening, manual p22/p46: 41.7 in across, centred 72 in off the carpet. FUEL
+    # scores when it passes down through it and the sensor array beneath.
+    hub_opening_z: float = 1.8288  # m
+    opening_radius: float = 0.52959  # m
+    # Height at which a shot that is NOT going in is handed back to the physics engine, so
+    # it lands, bounces and rolls for real. Above the 0.5 m robot box so a ball can also
+    # come down on top of a robot.
+    handoff_z: float = 0.6
 
 
 class ShooterConfig(BaseModel):
@@ -1316,20 +1305,11 @@ class ShooterConfig(BaseModel):
     # makes "is this robot loaded" readable at a glance in the top-down view).
     park_when_empty: bool = True
 
-    # --- shot accuracy -----------------------------------------------------------------
-    # Nominal hit probability with zero aim error, zero speed error, a still chassis and a
-    # range inside the calibrated band. 1.0 by choice, not by measurement: no log in this
-    # project records per-shot outcome, so there is nothing to fit, and leaving the nominal
-    # case certain means every miss the sim produces is attributable to a named term below
-    # rather than to unexplained noise.
-    p_hit_nominal: float = 1.0
-    sigma_aim: float = 0.0698  # rad (4 deg), GUESS -- scaled to sit just inside the aim gate
-    sigma_rpm: float = 60.0  # RPM, GUESS -- anchored on the IsSpunUp band
-    # GUESS. The ball leaves carrying the chassis' tangential velocity and the aim keeps
-    # moving while it is in the wheels; nothing measures how much that costs.
-    sigma_yaw_rate: float = 2.5  # rad/s
-    range_calibrated: float = 4.436  # m, top of the band the shot model was regressed over
-    sigma_range: float = 1.5  # m beyond that band, GUESS -- the model is extrapolated there
+    # There are no shot-accuracy parameters. A shot misses because of where the turret was
+    # pointing, how fast the wheels were actually turning and how fast the chassis was
+    # moving when the ball left — all of which are already modelled above, and all of which
+    # show up in the ball's own trajectory. The Gaussian p_hit/sigma_* model that used to
+    # live here was four GUESSes standing in for geometry the sim can just do.
 
 
 class RecirculationConfig(BaseModel):

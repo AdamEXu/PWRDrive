@@ -261,18 +261,16 @@ class FuelSystem:
     # Legacy alias (kept so any external caller of the pre-rebuild name still works).
     extake = extake_front
 
-    def dribble_front(
-        self, data: mujoco.MjData, robot: int, pos: np.ndarray, vel: np.ndarray
-    ) -> int:
-        """HOPPERED -> IN_PLAY: the FRONTMOST path ball dribble-ejects out the TURRET (an
-        invalid auto-fire — out of zone / no LOS / out of range). Same state transition as an
-        extake, different spawn geometry (chosen by the caller). Returns id."""
-        return self.extake_front(data, robot, pos, vel)
+    def stow(self, data: mujoco.MjData, ball: int) -> None:
+        """Put an IN_FLIGHT ball out of sight at its parking slot — it is inside the HUB,
+        waiting out the processing delay before it recirculates."""
+        self._park_ball(data, ball)
 
     def begin_flight(self, robot: int) -> int:
-        """HOPPERED -> IN_FLIGHT: the FRONTMOST path ball leaves as an abstracted shot
-        (auto-fired out the turret). Ball stays parked (owner = shooter); arrival scheduling
-        is the ShootingSystem's job."""
+        """HOPPERED -> IN_FLIGHT: the FRONTMOST path ball leaves the muzzle. It keeps the
+        contact-free, gravity-compensated parking treatment so it costs the solver nothing,
+        but the ShootingSystem writes its qpos along the real arc every tick, so it is a
+        visible object the whole way."""
         if not self.hoppers[robot]:
             raise FuelTransitionError(f"robot{robot} path empty")
         ball = self.hoppers[robot].pop(0)

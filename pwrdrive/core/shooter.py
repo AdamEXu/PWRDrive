@@ -20,8 +20,10 @@ inertia; the follower dips 18% deeper (318 vs 270 RPM), which is why the two whe
 modelled separately: ``IsSpunUp`` needs BOTH inside 60 RPM, and a single-wheel model
 under-predicts gate-closed time.
 
-**Turret.** A slew, not a teleport. The commanded angle is the robot-frame bearing to the
-own hub; when the chassis yaws at omega the robot-frame target moves at -omega, so holding
+**Turret.** A slew, not a teleport. The commanded angle is ContinuousAimCommand's own
+solution — the LEAD-COMPENSATED robot-frame bearing to the own hub, ``atan2`` of
+``target_robot - v_robot * DistanceFromTargetToTime(d)``; when the chassis yaws at omega
+the robot-frame target moves at -omega, so holding
 a world-frame aim is a ramp-tracking problem. The measured residual is 1.66 deg per rad/s
 of chassis yaw, which is exactly the steady-state error of a first-order tracker with
 ``tau_track = 1.66 deg / 1 rad/s = 0.02897 s`` — that is where the default comes from, and
@@ -47,6 +49,7 @@ from __future__ import annotations
 import numpy as np
 
 from pwrdrive.config.models import ShooterConfig
+from pwrdrive.core import ballistics
 
 
 def wrap_pi(a):
@@ -97,11 +100,13 @@ class ShooterSystem:
     def update(self, distance: np.ndarray, bearing: np.ndarray, armed: np.ndarray) -> None:
         """Advance both mechanisms one control tick.
 
-        ``distance`` is turret->hub-opening range (m), ``bearing`` the robot-frame azimuth
-        of the hub (rad), ``armed`` whether the robot has fuel in its path (the shooter runs
-        the distance setpoint) or not (idle base speed). The chassis yaw rate is not an
-        argument: a yawing chassis enters through ``bearing``, which is recomputed from the
-        just-rotated pose and therefore arrives as a moving target.
+        Both inputs are ContinuousAimCommand's LEAD-COMPENSATED solution (ballistics.
+        aim_solution): ``distance`` the compensated range ContinuousShooter hands to
+        DistanceFromTargetToVelocity, ``bearing`` the compensated robot-frame azimuth it
+        commands the turret to. ``armed`` is whether the robot has fuel in its path (the
+        shooter runs the distance setpoint) or not (idle base speed). The chassis yaw rate
+        is not an argument: a yawing chassis enters through ``bearing``, which is recomputed
+        from the just-rotated pose and therefore arrives as a moving target.
         """
         self.setpoint[:] = self._command_rpm(distance, armed)
         self._advance_flywheel()
@@ -166,25 +171,13 @@ class ShooterSystem:
         """(N,) bool: aim-time-left <= 20 ms, i.e. |error| within ``aim_tolerance``."""
         return np.abs(self.turret_error()) <= self._c.aim_tolerance
 
-    def hit_probability(self, robot: int, distance: float, yaw_rate: float) -> float:
-        """P(this shot scores) given the state it is released from.
+    def exit_speed(self, robot: int, rise: float) -> float:
+        """Ball exit speed (m/s) for this robot's CURRENT wheel state — see
+        ``ballistics.muzzle_speed``. ``rise`` is the hub opening's height above the muzzle.
 
-        A product of independent Gaussian penalties on the four things that are known to
-        move a shot off the hub opening: residual turret azimuth error, residual wheel-speed
-        error, chassis yaw rate at release (the ball carries the chassis' tangential
-        velocity, and the aim keeps moving while it is in the wheels), and range beyond the
-        band the shot model was regressed over.
-
-        The scales are GUESSES — no log in this project records per-shot outcome, so there
-        is nothing to fit. What is NOT a guess is the shape: a perfectly-conditioned shot
-        (aimed, spun up, stationary, inside the calibrated range) is certain, so every miss
-        the sim produces is attributable to a named physical term rather than to noise.
-        """
+        The ball leaves on the mean of the two wheels: they are commanded together, and the
+        follower's deeper per-ball dip is exactly why a burst walks its shots short."""
         c = self._c
-        terms = (
-            float(self.turret_error()[robot]) / c.sigma_aim,
-            float(self.rpm_error()[robot]) / c.sigma_rpm,
-            float(yaw_rate) / c.sigma_yaw_rate,
-            max(0.0, float(distance) - c.range_calibrated) / c.sigma_range,
-        )
-        return float(c.p_hit_nominal * np.exp(-0.5 * sum(t * t for t in terms)))
+        setpoint = float(self.setpoint[robot])
+        d_cal = (setpoint - c.rpm_intercept) / c.rpm_per_m
+        return float(ballistics.muzzle_speed(float(self.rpm[robot].mean()), setpoint, d_cal, rise))

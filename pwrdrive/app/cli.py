@@ -16,6 +16,7 @@ field (render/driver_view.py). Works headless too.
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import tempfile
 from pathlib import Path
@@ -431,7 +432,11 @@ def run_headless(
     observability, deliverable 2)."""
     from pwrdrive.render.hud import HudRenderer
 
-    sim = Sim(config)
+    # Headless used to build the Sim with no visual bundle, so it always rendered the
+    # primitive path — which meant no --headless frame could ever show a mesh-only defect
+    # (the turret hood, for one). Same resolution the windowed path uses.
+    config, _ = _resolve_meshes(config, meshes_explicit=False)
+    sim = Sim(config, visual=_try_build_visual(config))
     state = sim.reset(config.seed)
     renderer = _make_view_renderer(sim, config, view)
     hud_renderer = HudRenderer(world_marks=view != "driver") if hud else None
@@ -488,19 +493,18 @@ class ShotFeedback:
     """Per-tick consumer of the sim's shot events -> HUD shot-feedback overlay state.
 
     The first real session's core UX failure was a SILENT shot: nothing on screen told the
-    driver why a ball didn't score. The mechanism rebuild (core/shooting.py) removed the
-    shoot button — a ball that transits the flow-through path AUTO-FIRES when the robot is in
-    a legal firing position, and DRIBBLE-EJECTS low+slow out the turret when it isn't (or
-    HELDs at the path end when ``mechanism.eject_invalid=false``). This class keys off that
-    EVENT STREAM (not a shoot-button result) so the feedback survives both firing models:
+    driver why a ball didn't score. There is no shoot button: a ball that transits the
+    flow-through path leaves the muzzle as soon as
+    the indexer feeds. This class keys off that EVENT STREAM (not a shoot-button result):
 
-      * FIRED    -> muzzle flash at the robot + a tracer dot that travels to the hub over the
-        shot's actual flight window (the sim reports the arrival tick).
-      * DRIBBLE / HELD (for human-driven robots) -> a reason line near the robot status area
-        ("can't score from here — drive into YOUR zone", "no line of sight", "out of range").
-        A DRIBBLE means a ball just auto-fired out of position; HELD means one is waiting at
-        the path end for a legal shot — both mean "you can't score standing here, and why".
-      * ARRIVAL   -> a hub pulse (color ring) and, when it scored, a score-pulse flag the HUD
+      * FIRED    -> a muzzle flash at the robot. No tracer: the ball itself is now a real
+        object flying a real arc, and the top-down view draws it.
+      * HELD     -> the indexer didn't feed; the two real reasons are the two mechanism
+        gates in ContinuousShooter.java (wheels not spun up, turret not there yet).
+      * MISSED   -> the ball came down without going in, with WHERE it crossed the opening
+        plane relative to the opening ("0.6 m short", "0.4 m left").
+      * FOUL_G407-> the ball went in from outside the alliance zone, so it doesn't count.
+      * ARRIVAL  -> a hub pulse (color ring) and, when it scored, a score-pulse flag the HUD
         uses to flash the alliance score.
 
     App-space and display-free (unit-testable headless); world coordinates go into the
@@ -532,28 +536,42 @@ class ShotFeedback:
 
     @staticmethod
     def _inactive_hub_msg() -> str:
-        """The miss reason for a legal shot that arrived at your OWN INACTIVE hub: the shot
-        was fine, the hub just isn't scoring this shift. Phrased as an action ("your shift is
-        next") so the driver keeps shooting rather than thinking the shot was refused."""
+        """The miss reason for a shot that went in your OWN INACTIVE hub: the shot was fine,
+        the hub just isn't scoring this shift (manual p44). Phrased as an action ("your shift
+        is next") so the driver keeps shooting rather than thinking the shot was refused."""
         return "hub inactive — your shift is next (shots don't score until it's active)"
 
     def _reason_msg(self, robot: int, reason: str) -> str:
-        """Why a ball couldn't score from here (auto-fire dribbled it, or it's held at the
-        path end). Phrased for the mechanism rebuild: there is no trigger to "refuse" — the
-        ball tried to score and the position was wrong, so the fix is always "go somewhere"."""
-        a = self._alliance_names[robot] if robot < len(self._alliance_names) else "blue"
-        if reason == "zone":
-            side = "LEFT" if a == "blue" else "RIGHT"
-            return (
-                f"can't score from here — drive {side} into YOUR {a.upper()} alliance zone"
-            )
-        if reason == "los":
-            return "can't score from here — no line of sight; another robot blocks your hub"
+        """Why the INDEXER didn't feed. There are exactly two of these on the real robot
+        (ContinuousShooter.java:115-120) plus the sim-only manual-fire seam; anything else
+        arriving here is a bug, and says so rather than borrowing another reason's copy."""
         if reason == "spinup":
             return "holding fire — shooter still spinning up; give it a moment"
         if reason == "aim":
             return "holding fire — turret still slewing; stop whipping the chassis to let it settle"
-        return "can't score from here — out of range; drive closer to your hub"
+        if reason == "manual":
+            return "ball ready at the shooter — press the trigger (manual_fire is on)"
+        return f"holding fire — {reason}"
+
+    def _miss_msg(self, long_m: float, left_m: float) -> str:
+        """Where the ball actually crossed the hub opening's plane, in plain words.
+
+        Every one of these is measured off the ball's own trajectory, so it is a statement
+        about the shot that was taken, not a diagnosis invented after the fact."""
+        if not math.isfinite(long_m):
+            return "shot fell short of the hub — wheels weren't up to speed"
+        side = "left" if left_m > 0 else "right"
+        if abs(long_m) >= abs(left_m):
+            over = "long" if long_m > 0 else "short"
+            return f"missed {abs(long_m):.1f} m {over} — the wheels weren't at speed when it left"
+        return f"missed {abs(left_m):.1f} m {side} — the turret wasn't there yet when it left"
+
+    def _zone_msg(self, robot: int) -> str:
+        """G407 (manual p65): the ball went in, but the bumpers weren't in the alliance zone,
+        so it doesn't count. The robot did NOT refuse the shot — the real one never does."""
+        a = self._alliance_names[robot] if robot < len(self._alliance_names) else "blue"
+        side = "LEFT" if a == "blue" else "RIGHT"
+        return f"that one doesn't count (G407) — shoot from inside YOUR {a.upper()} zone, {side}"
 
     @staticmethod
     def _hub_inactive(state, alliance_idx: int) -> bool:
@@ -572,29 +590,32 @@ class ShotFeedback:
         """Digest this tick's sim events (call once per tick, after ``sim.step``)."""
         for ev in events:
             kind = getattr(ev, "kind", None)
-            # Mechanism rebuild event stream: a DRIBBLE (ball auto-fired out of position) or
-            # a HELD (ball waiting at the path end) both mean "you can't score standing here".
-            # DRIBBLE data is (ball, reason); HELD data is (reason,) — read the reason by kind.
-            if kind in ("DRIBBLE", "HELD"):
-                if int(ev.robot) in self._feedback_robots:
-                    if kind == "DRIBBLE":
-                        reason = str(ev.data[1]) if len(ev.data) >= 2 else "zone"
-                    else:
-                        reason = str(ev.data[0]) if ev.data else "zone"
-                    self._msg = self._reason_msg(int(ev.robot), reason)
+            mine = int(getattr(ev, "robot", -1)) in self._feedback_robots
+            # HELD: the indexer didn't feed this tick. data is (reason,).
+            if kind == "HELD":
+                if mine and ev.data:
+                    self._msg = self._reason_msg(int(ev.robot), str(ev.data[0]))
+                    self._msg_until = now + self._MSG_SECS
+            elif kind == "MISSED":
+                # The ball came down without going in. data is (ball, long_m, left_m).
+                self._tracers.pop(int(ev.data[0]), None)
+                self._fired_by.pop(int(ev.data[0]), None)
+                if mine and len(ev.data) >= 3:
+                    self._msg = self._miss_msg(float(ev.data[1]), float(ev.data[2]))
+                    self._msg_until = now + self._MSG_SECS
+            elif kind == "FOUL_G407":
+                if mine:
+                    self._msg = self._zone_msg(int(ev.robot))
                     self._msg_until = now + self._MSG_SECS
             elif kind == "FIRED":
                 x = float(state.robot_pose[ev.robot, 0])
                 y = float(state.robot_pose[ev.robot, 1])
                 self._flashes.append((x, y, now + self._FLASH_SECS))
-                if len(ev.data) >= 2:  # (ball, arrival_tick)
-                    ball = int(ev.data[0])
-                    hx, hy = self._hub_xy[self._alliance_names[ev.robot]]
-                    self._tracers[ball] = (
-                        x, y, float(hx), float(hy), int(state.tick), int(ev.data[1])
-                    )
-                    if int(ev.robot) in self._feedback_robots:
-                        self._fired_by[ball] = int(ev.robot)
+                # No tracer: the ball is a real object on a real arc now, and the top-down
+                # view draws it. A synthetic dot sliding robot->hub in a straight line was
+                # the thing that made shots look like they floated.
+                if ev.data and int(ev.robot) in self._feedback_robots:
+                    self._fired_by[int(ev.data[0])] = int(ev.robot)
             elif kind == "ARRIVAL" and len(ev.data) >= 3:  # (ball, "R"/"B", scored)
                 ball = int(ev.data[0])
                 self._tracers.pop(ball, None)
@@ -603,20 +624,11 @@ class ShotFeedback:
                 if bool(ev.data[2]):
                     self._score_until[idx] = now + self._SCORE_SECS
                 else:
-                    # A LEGAL shot (it fired) that did NOT score. For a human driver this used
-                    # to be silent (fix item 14): the usual cause mid-match is that their own
-                    # hub is inactive/warning this shift. Surface a reason toast — but only
-                    # when the hub is actually inactive (a post-match/grace miss isn't the
-                    # driver's fault to act on).
+                    # The ball WENT IN and still didn't score. Only two things do that: the
+                    # hub isn't active this shift (manual p44), or G407 — and G407 already
+                    # gets its own message off the foul event, so this is the hub case.
                     robot = self._fired_by.pop(ball, None)
-                    errant = len(ev.data) >= 4 and not bool(ev.data[3])
-                    if robot is not None and errant:
-                        self._msg = (
-                            "shot went wide — the wheels or the turret weren't settled when "
-                            "it left"
-                        )
-                        self._msg_until = now + self._MSG_SECS
-                    elif robot is not None and self._hub_inactive(state, idx):
+                    if robot is not None and self._hub_inactive(state, idx):
                         self._msg = self._inactive_hub_msg()
                         self._msg_until = now + self._MSG_SECS
                 self._fired_by.pop(ball, None)

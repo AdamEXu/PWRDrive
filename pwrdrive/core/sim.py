@@ -438,12 +438,10 @@ class Sim:
                 mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_BODY, f"robot{i}")
             )
 
-        # Give the shooter the model + robot body ids for LOS raycasts.
         self._shooting.bind_model(self._model, self._body_ids)
-        # Bind the intake's path-cleanup callback so a fired/dribbled front ball is dropped
-        # from the flow-through bookkeeping (mechanism rebuild), plus the dribble callback that
-        # arms the per-ball recapture cooldown (washing-machine fix).
-        self._shooting.bind_intake(self._intake.on_fired, self._intake.on_dribbled)
+        # Bind the intake's path-cleanup callback so a launched front ball is dropped from
+        # the flow-through bookkeeping.
+        self._shooting.bind_intake(self._intake.on_fired)
 
         # Per-robot COLLISION-BOX geom ids (robot<i>_box) for intake-impact detection.
         self._robot_box_geom = np.array(
@@ -937,6 +935,7 @@ class Sim:
                     match_running=self._match_running,
                     match_start_tick=self._match_start_tick,
                     yaw_rate=self._yaw_rates(),
+                    vel=self._robot_planar_vel(),
                 )
             )
             # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
@@ -1034,17 +1033,9 @@ class Sim:
         this tick (and was not a recirculation/shot, which the shooting events already cover)
         is an EXTAKE. Shot-driven HOPPERED->IN_FLIGHT is covered by the shooting stream."""
         from pwrdrive.core.fuel import FuelState
-        from pwrdrive.core.shooting import ShotResult
 
         after = self._fuel.state
         owner_after = self._fuel.owner
-        # Balls the shooter DRIBBLE-ejected this tick (invalid auto-fire) also transitioned
-        # HOPPERED->IN_PLAY; the shooting stream already recorded them as DRIBBLE, so exclude
-        # them from the EXTAKE synthesis (an EXTAKE is the driver's Unclog, a distinct event).
-        dribbled: set[int] = set()
-        for ev in self._last_events:
-            if getattr(ev, "kind", None) == ShotResult.DRIBBLE.value and ev.data:
-                dribbled.add(int(ev.data[0]))
         captured = (state_before == FuelState.IN_PLAY) & (after == FuelState.HOPPERED)
         extaked = (state_before == FuelState.HOPPERED) & (after == FuelState.IN_PLAY)
         if captured.any():
@@ -1054,8 +1045,6 @@ class Sim:
                 )
         if extaked.any():
             for b in np.nonzero(extaked)[0]:
-                if int(b) in dribbled:
-                    continue
                 self._last_events.append(
                     _IntakeEvent(int(self._tick), int(owner_before[b]), "EXTAKE", (int(b),))
                 )
@@ -1226,7 +1215,7 @@ class Sim:
         active on 14.1% of all logged samples at a 15.6 A median, so it enters as that
         duty-weighted mean over ENDGAME — a standing load, deterministic, no RNG.
         """
-        fired = {ShotResult.FIRED.value, ShotResult.DRIBBLE.value}
+        fired = {ShotResult.FIRED.value}
         self._shots_this_tick[:] = 0.0
         for ev in self._last_events:
             if getattr(ev, "kind", None) in fired:
@@ -1616,19 +1605,19 @@ class Sim:
         core display-free: it derives targets from core state and writes qpos — no GL."""
         if not self._has_visual:
             return
-        from pwrdrive.core.model import MESH_YAW, wrist_qpos
+        from pwrdrive.core.model import wrist_qpos
 
-        hoppers = self._fuel.hopper_counts()
         turret = self._shooting.shooter.turret
         for i in range(self._n):
             tq = self._turret_qadr[i]
             if tq >= 0:
-                # Rig axis maps to world -Z, so flip sign. The mesh root carries a MESH_YAW
-                # rotation (the orientation-coherence fix, model.py) which rotates the
-                # turret's zero direction with it; compensate by the same yaw so the tracked
-                # pointing is preserved: dir = MESH_YAW + zero - q  =>  q gains +MESH_YAW.
-                ang = -float(turret[i]) + MESH_YAW
-                ang = (ang + np.pi) % (2 * np.pi) - np.pi
+                # Rig axis maps to world -Z, so the joint runs backwards: hood azimuth is
+                # robot_yaw - q, hence q = -turret. There is NO MESH_YAW term. The turret
+                # body is nested INSIDE robot{i}_meshroot, which already carries the +90 deg
+                # quat, so the joint frame is rotated with the mesh and its zero already
+                # points at robot +X. Compensating again aimed the hood 90 deg clockwise of
+                # wherever the logical turret said it was pointing, at every pose.
+                ang = (-float(turret[i]) + np.pi) % (2 * np.pi) - np.pi
                 self._data.qpos[tq] = float(np.clip(ang, -3.14, 3.14))
             wq = self._wrist_qadr[i]
             if wq >= 0:
