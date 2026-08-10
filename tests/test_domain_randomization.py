@@ -27,7 +27,7 @@ from pwrdrive.config.models import (
     RobotEntry,
     RobotParams,
 )
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, Controls, Sim
 
 START = (8.0, 4.0, 0.0)
 
@@ -45,10 +45,18 @@ def _cfg(**top) -> Config:
 
 
 def _run(cfg: Config, ticks: int, cmd=(3.5, 0.0, 0.0), seed: int | None = None):
+    """Drive one robot and return its chassis speed per tick.
+
+    The wrist is held on its bottom stop, where the accessory pack load is exactly the one
+    ``battery_v_oc`` already contains (`pwrdrive.dynamics.power`). On AUTO the arm raises to
+    MIDDLE at the 20 A smart limit on a wall clock of its own, which is a real load and a
+    real sag but not one that shifts with a drive-command latency draw -- and these tests
+    exist to isolate ONE randomized parameter, so it does not belong in them."""
     sim = Sim(cfg)
     sim.reset(cfg.seed if seed is None else seed)
     c = Controls.zeros(1)
     c.chassis[0] = cmd
+    c.wrist_cmd[0] = WRIST_CMD_BOTTOM
     speeds = np.zeros(ticks)
     for t in range(ticks):
         st = sim.step(c)
