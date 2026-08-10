@@ -31,8 +31,9 @@ Timestamp/seed are also inside the header, so a renamed file is still fully iden
 ## Tick table (`<stem>.parquet`)
 
 One row per control tick, in tick order (row `i` == control tick `i`). **Every row is
-exactly the same width** regardless of gameplay: parked balls (HOPPERED / IN_FLIGHT /
-CHUTE_QUEUED) carry their parking pose and zero velocity, and per-robot/per-ball arrays are
+exactly the same width** regardless of gameplay: a HOPPERED ball carries its real position
+inside the robot at its place in the intestine queue (STATE_SCHEMA_V6), IN_FLIGHT and
+CHUTE_QUEUED balls carry their parking pose, and per-robot/per-ball arrays are
 Arrow `fixed_size_list`s of a config-determined length. Captures, shots, and recirculations
 change *values*, never widths.
 
@@ -86,6 +87,11 @@ The tick-table schema also carries file-level Arrow metadata: `recording_schema`
 | `robot_hopper` | 1 | int16 | **flow-through-path** ball count (mechanism rebuild — there is no hopper; `HOPPERED` now means "in the robot's intestine"). |
 | `robot_intake_impacts` | 1 | int32 | **STATE_SCHEMA_V4** — cumulative `INTAKE_IMPACT` count (another robot slamming this robot's deployed intake). |
 | `robot_intake_down` | 1 | bool | **STATE_SCHEMA_V4** — intake deployed (wrist down) this tick. |
+| `robot_intake_damage` | 1 | float32 | **STATE_SCHEMA_V5** — cumulative impact severity on the intake. |
+| `robot_intake_destroyed` | 1 | bool | **STATE_SCHEMA_V5** — intake written off. |
+| `robot_path_jammed` | 1 | uint8 | **STATE_SCHEMA_V6** — jammed balls in the flow-through path. **PRIVILEGED**: like `robot_hopper`, no sensor on the real robot can produce it (no ball sensor, no roller encoder, no limit switch, and `STALL_WARNING` is false in all 35 March logs). Reward shaping and diagnostics only. |
+| `robot_shot_exit` | 1 | bool | **STATE_SCHEMA_V6** — a ball left the turret this tick. **Observable**: the flywheel velocity dip (`ShooterSubsystem.periodic` logs velocity; 395 inter-shot gaps segmented in `docs/mechanism_parameters.md` §3). |
+| `robot_feed_dry` | 1 | int32 | **STATE_SCHEMA_V6** — control ticks the roller has run deployed with no turret exit; 0 while the intake is not running. **Observable**: wrist absolute encoder + the robot's own roller command + those flywheel dips. This is the jam signal a driver actually reads. |
 
 ### Applied controls (the re-simulation inputs) — `fixed_size_list`, length `N·K`
 
@@ -106,8 +112,8 @@ Index == stable ball id for the whole session (`fuel.pool_size`, default 504).
 
 | column | K | dtype | meaning |
 |---|---|---|---|
-| `fuel_pos` | 3 | float32 | world position; parking pose when parked. |
-| `fuel_vel` | 3 | float32 | linear velocity; zeros when parked. |
+| `fuel_pos` | 3 | float32 | world position; inside the robot on the intestine polyline while `HOPPERED`, parking pose while `IN_FLIGHT` / `CHUTE_QUEUED`. |
+| `fuel_vel` | 3 | float32 | linear velocity; the prescribed feed velocity while `HOPPERED`, zeros while parked. |
 | `fuel_state` | 1 | uint8 | FuelState: `0` IN_PLAY, `1` HOPPERED, `2` IN_FLIGHT, `3` CHUTE_QUEUED. |
 | `fuel_owner` | 1 | int16 | owning robot id, `-1` when unowned. |
 
@@ -173,7 +179,7 @@ arrival-scored fuel — this is intentional and mirrors the FSM's assessment sem
 | field | meaning |
 |---|---|
 | `recording_schema` | `"RECORDING_SCHEMA_V1"` — validated on load. |
-| `state_schema` | the `State` schema the rows encode (`"STATE_SCHEMA_V4"` — mechanism rebuild: adds `robot_intake_impacts` + `robot_intake_down`; `robot_hopper` re-interpreted as flow-through-path occupancy). |
+| `state_schema` | the `State` schema the rows encode (`"STATE_SCHEMA_V6"` — adds `robot_path_jammed` / `robot_shot_exit` / `robot_feed_dry`, and a `HOPPERED` ball now reports its real position inside the robot rather than a parking slot). |
 | `rng_stream_doc_version` | version of the documented RNG spawn/draw order (sim.py). |
 | `seed` | the seed passed to `sim.reset` — re-simulation reseeds from this. |
 | `num_robots`, `pool_size`, `num_alliances` | fixed shapes the reader reshapes to. |

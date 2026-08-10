@@ -25,7 +25,7 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from pwrdrive.core.fuel import FuelState
-from pwrdrive.core.sim import STATE_SCHEMA_V5, Controls, MatchStateBlock, State
+from pwrdrive.core.sim import STATE_SCHEMA_V6, Controls, MatchStateBlock, State
 from pwrdrive.record.schema import RECORDING_SCHEMA_V1
 
 
@@ -126,9 +126,9 @@ class SessionReader:
                 f"{RECORDING_SCHEMA_V1!r}"
             )
         ss = self.header.state_schema
-        if ss and ss != STATE_SCHEMA_V5:
+        if ss and ss != STATE_SCHEMA_V6:
             raise SchemaVersionError(
-                f"session state schema {ss!r} != reader {STATE_SCHEMA_V5!r}; "
+                f"session state schema {ss!r} != reader {STATE_SCHEMA_V6!r}; "
                 "State reconstruction may be lossy"
             )
 
@@ -220,7 +220,7 @@ class SessionReader:
             rp_flags=np.asarray(r["rp_flags"], dtype=np.bool_).reshape(na, 5),
         )
         return State(
-            schema=STATE_SCHEMA_V5,
+            schema=STATE_SCHEMA_V6,
             tick=int(r["tick"]),
             sim_time=float(r["sim_time"]),
             match=match,
@@ -242,6 +242,9 @@ class SessionReader:
             robot_intake_destroyed=np.asarray(
                 r["robot_intake_destroyed"], dtype=np.bool_
             ).reshape(n),
+            robot_path_jammed=np.asarray(r["robot_path_jammed"], dtype=np.uint8).reshape(n),
+            robot_shot_exit=np.asarray(r["robot_shot_exit"], dtype=np.bool_).reshape(n),
+            robot_feed_dry=np.asarray(r["robot_feed_dry"], dtype=np.int32).reshape(n),
             fuel_pos=np.asarray(r["fuel_pos"], dtype=np.float32).reshape(pool, 3),
             fuel_vel=np.asarray(r["fuel_vel"], dtype=np.float32).reshape(pool, 3),
             fuel_state=np.asarray(r["fuel_state"], dtype=np.uint8).reshape(pool),

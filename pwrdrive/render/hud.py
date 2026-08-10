@@ -686,6 +686,7 @@ class HudRenderer:
         intake_down = getattr(state, "robot_intake_down", None)
         intake_damage = getattr(state, "robot_intake_damage", None)
         intake_dead = getattr(state, "robot_intake_destroyed", None)
+        path_jam = getattr(state, "robot_path_jammed", None)  # V6
         for i in range(n):
             aname = alliance_names[i] if i < len(alliance_names) else "?"
             color = _ALLIANCE_COLOR[0] if aname == "red" else _ALLIANCE_COLOR[1]
@@ -700,10 +701,16 @@ class HudRenderer:
             # Flow-through path occupancy dots (mechanism rebuild): one filled dot per ball
             # riding the robot's path — the at-a-glance "how loaded am I" the number alone
             # doesn't give at speed. Capped at 8 dots (the preload/manual cap).
+            # Jammed balls sit at the front of the path and block everything behind them, so
+            # the leading dots go warn-coloured: a jam only clears by intaking another ball
+            # into it or hitting Unclog, and the driver has to be told which.
+            jam = int(path_jam[i]) if path_jam is not None and i < len(path_jam) else 0
             dot_x = x + (300 if source_labels else 160)
             cy = row_y + 8
             for k in range(min(cnt, 8)):
-                pg.draw.circle(surf, color, (dot_x + k * 11, cy), 4)
+                pg.draw.circle(
+                    surf, _ACCENT_WARN if k < jam else color, (dot_x + k * 11, cy), 4
+                )
             # Intake-deployed indicator: a green down-wedge while the wrist is down, so the
             # driver sees the intake state without looking at the robot mesh.
             dead = intake_dead is not None and i < len(intake_dead) and bool(intake_dead[i])

@@ -41,10 +41,14 @@
 
 # --- Intake capture (DESIGN §3.6) ------------------------------------------------------
 # [intake]
-# dwell_ticks = 3         # control ticks a ball must sit in the mouth before a capture roll
+# dwell_ticks = 3         # control ticks a ball must sit in the roller's reach before a roll
 # capture_rate = 0.35     # per-tick capture probability once dwelled (speed-dependent feel:
                           # slow -> near-certain, fast plowing -> mostly shoves)
-# hopper_capacity = 12    # max balls held before intake refuses (must be >= preload)
+# capture_reach = 0.0     # m of slack past roller contact. Capture is a distance test against
+                          # the LIVE intake collider, so the reach follows the wrist; 0 means
+                          # the roller has to touch the ball.
+# capture_angle_power = 1.5  # cosine-lobe exponent on approach angle (a strafe captures 0)
+# hopper_capacity = 12    # legacy cap; mechanism.path_capacity is what actually binds
 
 # --- Flow-through mechanism (the "intestine"; DESIGN §3.6 mechanism rebuild) -----------
 # There is NO hopper and NO shoot button: an intaked ball transits the path and AUTO-FIRES
@@ -52,12 +56,17 @@
 # range) it flies to the hub; otherwise it DRIBBLE-ejects low+slow out the turret and the
 # HUD tells you why ("can't score from here — ...").
 # [mechanism]
-# path_capacity = 3       # balls the flow-through path holds (intake refuses when full;
-                          # also caps how many preloads actually ride the path at reset)
-# transit_time = 0.6      # seconds a ball transits the intestine before auto-firing
+# path_capacity = 3       # balls in transit at once (intake refuses when full; also caps how
+                          # many preloads ride the path at reset). A JAMMED path gets one
+                          # extra slot for the ball that would shove it.
+# transit_time = 0.6      # seconds a ball takes down an EMPTY intestine; sets the feed speed.
+                          # The path is a serial queue, so a ball behind another takes longer.
+# path_points = ...       # the intestine's route through the robot, mouth -> turret muzzle,
+                          # in the robot body frame. Its arc length is the queue's real length
+                          # and a held ball is drawn at its own place along it.
 # jam_intake_rate = 0.08  # ) seeded jam texture: mouth jam / end jam / shover self-jam.
-# jam_end_rate = 0.08     # ) a jam blocks auto-fire until another intaked ball shoves the
-# jam_shover_rate = 0.08  # ) chain through (X = Unclog reverse-ejects the front ball)
+# jam_end_rate = 0.08     # ) a jam NEVER clears on its own -- only a newly intaked ball
+# jam_shover_rate = 0.08  # ) driven into the chain, or X = Unclog, gets it moving again.
 # eject_invalid = true    # invalid auto-fire: true = dribble-eject out the turret (default,
                           # matches the real robot); false = the ball HOLDS at the path end
                           # until the shot becomes valid

@@ -29,7 +29,7 @@ that found four more dead or absent sources, corrected below: `Global/Position/I
 
 | Piece | Where | State |
 |---|---|---|
-| Observation encoder (266 dims) | `pwrdrive/belief/encode.py` | working; extended here to **306** (§1.13) |
+| Observation encoder (266 dims) | `pwrdrive/belief/encode.py` | working; extended here to **307** (§1.13) |
 | Belief tracker + camera sensor model | `pwrdrive/belief/{tracker,sensor,pipeline}.py` | working |
 | Per-module swerve dynamics (azimuth, wheel speed, slip, azimuth error) | `pwrdrive/sim2d/dynamics.py` | working, **not yet consumed by the 3D sim** |
 | Wrist dynamics model | `scripts/mechanism/wrist_model.py` | fitted and validated against 10 transits; **`pwrdrive/sim2d/params.py` `IntakeParams` carries a different, coarser parameterisation and must be reseeded from it** |
@@ -72,7 +72,7 @@ Current encoder layout, reproduced with
 
 ## 1. Observation vector
 
-Total **306 float32** (§1.13). Everything is either bounded to roughly unit scale or a flag in
+Total **307 float32** (§1.13). Everything is either bounded to roughly unit scale or a flag in
 {0,1}. Angles are always `cos`/`sin` pairs.
 
 **Frames — stated precisely, because the blanket claim in the previous draft was false for
@@ -228,13 +228,14 @@ sweep is `u = 0.282` at 0.614 m, which is 20 mm worse than the fully-retracted `
 at 0.594 m. An aborted raise is more dangerous than a completed one, which is precisely why
 this must be a threshold flag on the continuous position and not a function of the command.
 
-### 1.5 Flow-through path — 3 dims
+### 1.5 Flow-through path — 4 dims
 
 | # | Field | Dim | Units / normalisation | Real source | Sim source | Cost |
 |---|---|---|---|---|---|---|
 | 14 | `path_count_est` | 1 | estimate / capacity | **dead reckoning only** — see below | corrupted `State.robot_hopper` | **C** |
 | 15 | `path_count_sigma` | 1 | `tanh(sigma / 1.0)` | estimator's own variance | same | C |
-| 16 | `time_since_intake_run` | 1 | `tanh(s / 5.0)` | policy's own memory | same | A |
+| 16 | `feed_dry` | 1 | `tanh(s / 2.0)` | wrist encoder × own roller command × flywheel dip | `State.robot_feed_dry · TICK_DT` | **A** |
+| 17 | `shot_exit` | 1 | bool | flywheel velocity dip | `State.robot_shot_exit` | **A** |
 
 **This is the most likely single cause of a transfer failure in the whole vector, and it
 must not be fed as ground truth.** The intake-dynamics analysis tested for a per-ball
@@ -264,10 +265,24 @@ ground-truth ball positions, the two have completely different error distributio
 `path_count_sigma` is the estimator's own dispersion and grows with time since the last
 known-empty state.
 
-**Default for v1: drop dims 14–15 and feed only `time_since_intake_run`.** Given one week,
+**Default for v1: drop dims 14–15 and feed only `feed_dry` + `shot_exit`.** Given one week,
 the estimator is opt-in, not baseline. A policy with no count beats a policy with a fictional
 one, and it also beats a policy with a count whose sim and real error distributions were
 never shown to match.
+
+`shot_exit` and `feed_dry` are **grade A** because they are not estimates of anything. A ball
+leaving the turret dips the flywheel, and the flywheel *is* logged
+(`ShooterSubsystem.periodic` logs velocity/position/appliedOutput); dips are what the 395
+inter-shot gaps in `docs/mechanism_parameters.md` §3 were segmented from. `feed_dry` is then
+just an integrator over that dip train, gated on the wrist absolute encoder and the roller
+command the robot issued itself. Nothing about ball *count* is being inferred.
+
+That pair is also the whole jam channel, and it is enough. A jam in the sim clears only when
+a newly intaked ball is driven up against it, or on Unclog (`pwrdrive/core/intake.py`), so a
+policy has to learn a recovery behaviour, and `feed_dry` climbing past any plausible feed gap
+is the observation that has to trigger it. `State.robot_path_jammed` is the sim's ground
+truth for it and belongs in the same PRIVILEGED bucket as `robot_hopper`: reward shaping and
+an asymmetric critic, never the actor.
 
 ### 1.6 Shooter and turret — 6 dims
 
@@ -410,19 +425,19 @@ the whole vector. Apply the same identity-stable slot rule, or pool.
 | swerve modules | 16 | 26 | |
 | battery | 2 | 28 | |
 | intake | 5 | 33 | was 7: dropped `intake_cmd` (dup of `prev_intake`), added `t_up_now` |
-| flow-through path | 1 | 34 | was 3: dims 14–15 opt-in, off by default (§1.5) |
-| shooter + turret | 6 | 40 | |
-| trench hazard | 8 | 48 | was 4: per-slab `(d_k, v_k)` ×2 (4 dims), plus `pose_ok` |
-| previous action | 6 | 54 | |
-| match | 15 | 69 | was 21: score differential and the fabricated opponent hub one-hot removed |
-| levers | 1 | 70 | |
-| other robots | 40 | 110 | |
-| fuel top-K | 60 | 170 | |
-| fuel grid | 136 | **306** | |
+| flow-through path | 2 | 35 | was 3: dims 14–15 opt-in, off by default; `feed_dry` + `shot_exit` are the jam channel (§1.5) |
+| shooter + turret | 6 | 41 | |
+| trench hazard | 8 | 49 | was 4: per-slab `(d_k, v_k)` ×2 (4 dims), plus `pose_ok` |
+| previous action | 6 | 55 | |
+| match | 15 | 70 | was 21: score differential and the fabricated opponent hub one-hot removed |
+| levers | 1 | 71 | |
+| other robots | 40 | 111 | |
+| fuel top-K | 60 | 171 | |
+| fuel grid | 136 | **307** | |
 
-**306 float32** with the default (path-count estimator off); **308** if §1.5's estimator is
-turned on. Use **306** wherever a single number is needed. The figure of 312 that appears in
-earlier drafts predates all of the corrections above and should not be quoted.
+**307 float32** with the default (path-count estimator off); **309** if §1.5's estimator is
+turned on. Use **307** wherever a single number is needed. The figures of 306 and 312 that
+appear in earlier drafts predate the corrections above and should not be quoted.
 
 Of these, 39 are new relative to the shipping encoder and 33 of the 39 come from channels the
 robot already logs. Six (`ego_pose_quality` ×3, `pose_ok`, and the two `t_up_now`/wrist
@@ -870,7 +885,7 @@ right failure mode at 25 Hz.
 
 ## 4. Cost of each observation
 
-### Tier A — free today (**62** of 306 dims)
+### Tier A — free today (**64** of 307 dims)
 
 Already logged on the robot, or pure functions of things that are. Blocks 1.2, 1.3, most of
 1.4, 1.6, the geometric part of 1.7, 1.8, the surviving parts of 1.9, and 1.10. No perception
@@ -981,7 +996,7 @@ real field.
 
 `encode.py:120-126` documents that `ally_mask=None` — "the honest default until a
 bumper-colour classifier exists" — fills the feature with zeros. Honest, but it means five
-of the 306 dims are a constant. Either fill it from an alliance-side positional prior (cheap,
+of the 307 dims are a constant. Either fill it from an alliance-side positional prior (cheap,
 imperfect, and better than nothing) or drop the feature to `_ROBOT_FEATS = 7` until the
 classifier exists.
 

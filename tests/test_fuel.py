@@ -183,11 +183,8 @@ def test_capture_roll_determinism():
 
 def test_path_capacity_enforced():
     """The flow-through path holds at most ``mechanism.path_capacity`` balls at once. With a
-    robot parked ON the pile (not in its own zone, so nothing auto-fires — G407 refuses and
-    eject_invalid dribbles are gated by transit) the path fills to capacity and stops. We use
-    a large transit_time so balls dwell in the path long enough to observe the cap, and place
-    the robot in the neutral zone (out of any alliance zone) so a ready ball dribbles rather
-    than flying away — but capacity is about how many can be HELD mid-transit."""
+    robot parked ON the pile and shooting disabled, so nothing ever leaves the path, the
+    queue fills forward from the muzzle and refuses the next ball at the cap."""
     from pwrdrive.config.models import ShootingConfig
 
     cfg = Config(
@@ -197,9 +194,7 @@ def test_path_capacity_enforced():
         # alliance zone, so nothing auto-fires) while clearing the hub collider.
         robots=(RobotEntry(name="r0", start_pose=(6.5, 4.0345, 0.0)),),
         fuel=FuelConfig(preload=0),
-        # Big transit so captured balls stay in the path; disable shooting so nothing leaves
-        # the path via auto-fire — the capacity cap is what we are testing.
-        mechanism=MechanismConfig(path_capacity=3, transit_time=30.0),
+        mechanism=MechanismConfig(path_capacity=3),
         shooting=ShootingConfig(enabled=False),
     )
     sm = Sim(cfg)

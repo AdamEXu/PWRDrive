@@ -65,10 +65,16 @@ def test_jam_rises_as_approach_speed_falls_to_zero():
     assert jam_still < 1.0
 
 
-def test_rates_are_symmetric_in_reverse():
-    """Backing into fuel at speed is just as bad as driving into it."""
+def test_reversing_over_fuel_captures_nothing():
+    """Reversing is NOT the mirror of driving in. The roller only pulls one way, so the
+    approach-angle lobe zeroes capture at 90 deg and past it — backing over a ball leaves it
+    behind. The jam-at-intake penalty still tracks speed either way (it is about whether
+    anything is driving the ball through, which has no sign)."""
     for v in (0.5, 2.0, 3.0):
-        assert _rates(v) == _rates(-v)
+        fwd_rate, fwd_jam = _rates(v)
+        rev_rate, rev_jam = _rates(-v)
+        assert fwd_rate > 0.0 and rev_rate == 0.0
+        assert rev_jam == fwd_jam
 
 
 # -- end to end ------------------------------------------------------------------------

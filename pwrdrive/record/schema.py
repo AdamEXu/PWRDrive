@@ -90,6 +90,11 @@ _ROBOT_FIELDS: tuple[tuple[str, int, str], ...] = (
     ("robot_intake_down", 1, "bool"),  # intake deployed (wrist down) this tick (STATE_SCHEMA_V4)
     ("robot_intake_damage", 1, "float32"),  # cumulative impact severity (STATE_SCHEMA_V5)
     ("robot_intake_destroyed", 1, "bool"),  # intake written off (STATE_SCHEMA_V5)
+    # STATE_SCHEMA_V6 flow-through path. jammed is PRIVILEGED (unmeasurable on hardware,
+    # like robot_hopper); shot_exit and feed_dry are reconstructible on the real robot.
+    ("robot_path_jammed", 1, "uint8"),  # jammed balls in the path (STATE_SCHEMA_V6)
+    ("robot_shot_exit", 1, "bool"),  # a ball left the turret this tick (STATE_SCHEMA_V6)
+    ("robot_feed_dry", 1, "int32"),  # ticks intaking with no turret exit (STATE_SCHEMA_V6)
 )
 
 # Applied-controls block (the re-simulation inputs). Per-robot, fixed_size_list of N*K.
@@ -249,6 +254,9 @@ def state_to_row(state, controls) -> dict[str, np.ndarray]:
     row["robot_intake_destroyed"] = np.asarray(
         state.robot_intake_destroyed, dtype=np.bool_
     ).reshape(-1)
+    row["robot_path_jammed"] = np.asarray(state.robot_path_jammed, dtype=np.uint8).reshape(-1)
+    row["robot_shot_exit"] = np.asarray(state.robot_shot_exit, dtype=np.bool_).reshape(-1)
+    row["robot_feed_dry"] = np.asarray(state.robot_feed_dry, dtype=np.int32).reshape(-1)
     # Applied controls (the re-simulation inputs).
     row["ctrl_chassis"] = np.asarray(controls.chassis, dtype=np.float64).reshape(-1)
     row["ctrl_intake_active"] = np.asarray(controls.intake_active, dtype=np.bool_).reshape(-1)
