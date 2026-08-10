@@ -158,9 +158,9 @@ def build_header(config: Config) -> dict:
 
 def _state_schema_version() -> str:
     # Imported lazily to avoid a core import at module import time in TYPE_CHECKING mode.
-    from pwrdrive.core.sim import STATE_SCHEMA_V4
+    from pwrdrive.core.sim import STATE_SCHEMA_V5
 
-    return STATE_SCHEMA_V4
+    return STATE_SCHEMA_V5
 
 
 @dataclass

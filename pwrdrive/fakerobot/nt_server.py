@@ -303,6 +303,7 @@ class FakeRobotNTServer:
             int_pub(f"{p}/Mechanism/PathOccupancy")
             bool_pub(f"{p}/IntakeSubsystem/Deployed")
             int_pub(f"{p}/Mechanism/IntakeImpacts")
+            dbl_pub(f"{p}/Mechanism/IntakeDamage")
 
         # Match block (shared) under a sensible MatchStatus tree (deliverable 1).
         m = f"{AK_ROOT}/MatchStatus"
@@ -413,6 +414,9 @@ class FakeRobotNTServer:
             pubs[f"{p}/Mechanism/PathOccupancy"].set(hopper, now_us)
             pubs[f"{p}/IntakeSubsystem/Deployed"].set(deployed, now_us)
             pubs[f"{p}/Mechanism/IntakeImpacts"].set(int(state.robot_intake_impacts[i]), now_us)
+            pubs[f"{p}/Mechanism/IntakeDamage"].set(
+                float(state.robot_intake_damage[i]), now_us
+            )
 
         self._publish_match(state, now_us)
         self._publish_hud(state, now_us)
