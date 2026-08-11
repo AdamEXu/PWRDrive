@@ -326,5 +326,5 @@ def test_the_wrist_comes_up_when_the_button_is_released_even_holding_fuel():
     c = Controls.zeros(1)
     for _ in range(40):  # 0.8 s, past the 0.71 s MID -> BOTTOM deploy either way
         s = sim.step(c)
-    assert int(s.robot_hopper[0]) > 0, "the robot has to still be holding fuel for this to mean anything"
+    assert int(s.robot_hopper[0]) > 0, "the robot has to still be holding fuel for this to mean it"
     assert not bool(s.robot_intake_down[0]), "the intake stayed deployed while carrying a ball"

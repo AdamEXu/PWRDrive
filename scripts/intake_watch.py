@@ -113,7 +113,7 @@ def watch(out: Path, speed: float, png: bool) -> None:
     prev_state = None
     seen = False
     for t in range(280):
-        st = sim.step(c)
+        sim.step(c)
         pose = sim._robot_pose4()[0]  # noqa: SLF001
         bp = sim._fuel.positions(sim._data)[ball]  # noqa: SLF001
         cy, sy = np.cos(-pose[3]), np.sin(-pose[3])
