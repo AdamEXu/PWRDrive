@@ -38,6 +38,32 @@ Two corrections to numbers quoted elsewhere:
 
 ---
 
+## 1.1 Two venues, not one — the practice field has no terrain
+
+The practice field has **no BUMP and no trench**. Neither does any log: the robot has never
+driven over either, so every terrain number in the simulator today is derived from the game
+manual and from Adam's recollection, and **none of it is measured**. That is the single
+largest unvalidated surface in the model, and no amount of practice-field time closes it.
+
+So this protocol covers two sessions at two venues:
+
+| | Practice field (§7) | Community field (§13) |
+|---|---|---|
+| When | The session this doc was written for | **≥ 1 week out**, contingent on access |
+| Covers | M0–M6, M8, M9 — drivetrain, intake, shooter, turret, power | T0–T4 — bump, trench, and everything about losing wheel contact |
+| Terrain | None exists | The only place it exists |
+
+**Nothing in §7 should be deferred waiting on §13**, and nothing in §13 can be faked at the
+practice site. Run §7 as written; run §13 when the field becomes available. If the two ever
+compete for the same afternoon, §7 wins — it feeds every part of the model, whereas §13
+feeds one part that is currently a placeholder either way.
+
+Until §13 runs, treat every terrain quantity in the sim — crossing time cost, high-centring
+threshold, landing impact, pitch/roll excursion, intake fouling on the crest — as
+**provisional and labelled as such at the point of use**, not as calibration.
+
+---
+
 ## 2. Section 0 — desk work, before anyone touches the robot
 
 None of this costs practice time. All of it changes what the practice time is worth. **If
@@ -254,13 +280,18 @@ model.
 Six questions, all on the critical path, all cheaper to answer than to measure. **Send them
 before the session, not at it.** The canonical copy is
 `docs/intake_damage_and_trench.md` §8.1; it is reproduced here so the operator has one
-sheet.
+sheet. Three are now answered — verbally, by Adam, on 2026-08-09; there is no telemetry
+behind any of the three, so anything built on them is provisional and must say so.
 
 1. **At what impact speed does the intake actually break?** (`v_ref` in the damage model.)
    Everything about the impact penalty is currently a guess anchored on
-   `capture_v_good = 1.1 m/s`.
-2. **Does the robot cross BUMPs with the intake at BOTTOM?** Geometry says it interferes
-   (bump crest 0.165 m; intake underside reaches z = −0.020 m).
+   `capture_v_good = 1.1 m/s`. **Partially answered:** not a speed, but a rate — the intake
+   is destroyed **about once per competition**, they carry one spare, and it is hard to
+   rebuild in the pit. Calibrate the damage model to that rate rather than to a threshold.
+2. **Does the robot cross BUMPs with the intake at BOTTOM?** — **ANSWERED: no.** They cross
+   at MIDDLE or TOP. BOTTOM probably damages the intake, specifically on the landing impact,
+   because the robot "kinda jumps" coming off the crest. Consistent with the geometry that
+   prompted the question (crest 0.165 m; intake underside z = −0.020 m).
 3. **At BOTTOM, does the intake touch the carpet, and is it safe to brake hard from 5 m/s
    with it down?** The CAD envelope bottoms at z = −0.020 m, i.e. 20 mm *below* the carpet
    plane, and reaches 177 mm past the bumper. Under forward load transfer during 25 hard
@@ -268,7 +299,9 @@ sheet.
    **M1 and M4c default to MIDDLE until Adam confirms BOTTOM is ground-safe.**
 4. **Which motor is on SPARK CAN 34 (the wrist), NEO 550 or NEO?**
 5. **Is the 80:1 wrist stage back-drivable at all?**
-6. **Does the practice site have a physical trench structure?** If not, M7 is cancelled.
+6. **Does the practice site have a physical trench structure?** — **ANSWERED: no, and no
+   bump either.** M7 is cancelled at the practice site and moves to §13, a separate
+   community-field session. See §1.1.
 
 Plus one logistics item that is not a question for Adam but must be written down before the
 session: **how many balls are available, and is there a hopper to reload from.** M4c and
@@ -1055,7 +1088,12 @@ sag the pack; nothing after it is trustworthy, which is why it is last.
 
 ---
 
-### M7 — Trench transits *(≈ 5 min; CONDITIONAL — only if a real trench exists, §0.5 q3)*
+### M7 — Trench transits *(≈ 5 min; **NOT AT THE PRACTICE FIELD** — runs as T4 in §13)*
+
+§0.5 q6 is answered: the practice site has no trench, so this cannot run there and is not a
+candidate for improvisation with a floor marking — the entire quantity it measures is
+vertical clearance. It runs at the community field as **T4**. The procedure and the safety
+notes below are the authority; §13 does not repeat them.
 
 **What.** Straight, slow transits of the trench opening at **≤ 1.5 m/s**, with the wrist at
 **BOTTOM** for the first three passes and at **MIDDLE** for the next three. Approach
@@ -1144,7 +1182,7 @@ been evaluated on the same data it was fitted to.
 | Drive with the intake at **BOTTOM** anywhere except M4c, until Adam answers §0.5 q3 | The CAD envelope bottoms 20 mm below the carpet plane; hard braking ploughs it |
 | Raise the drive stator limit above 70 A for anything except a deliberate, desk-decided M6 traction run | It is the only thing bounding push force, and 70 A is what every other number this session assumes |
 | Any deliberate impact to characterise `v_ref` | The number is worth having but not at the cost of the mechanism. Ask Adam (§0.5 q1) |
-| Cross a BUMP with the intake at BOTTOM, until Adam confirms | Geometry says interference: crest 0.165 m vs intake underside z = −0.020 m |
+| Cross a BUMP with the intake at BOTTOM | **Answered, 2026-08-09: they never do.** MIDDLE or TOP only; BOTTOM probably damages the intake on the landing impact. Geometry agrees — crest 0.165 m vs intake underside z = −0.020 m |
 | Change `kRobotMaxSpeed`, the yaw convention, a wrist setpoint, or `kMotorTelemetryHz` **mid-maneuver-set** | Invalidates takes on both sides of the change. Change it, re-run the gate, restart the set |
 | Leave `kLogMotorTelemetry = true` on a competition deploy | CAN bus already peaks at 100% utilization |
 | Run M6 on a pack you plan to reuse | Heats motors and sags the pack; everything downstream inherits both |
@@ -1352,3 +1390,121 @@ Stated so nobody mistakes silence for coverage:
   (318 vs 270 RPM), and `IsSpunUp` requires **both** inside 60 RPM. A single-flywheel sim
   model will under-predict gate-closed time. `Shooter/VelocityRPM` is their mean and hides
   this — do not fit to it alone.
+- **Everything about terrain.** No log contains a BUMP or a trench transit, because the
+  practice field has neither (§1.1). §13 is the only thing that closes this, and it is
+  ≥ 1 week out.
+
+---
+
+## 13. The community-field session — terrain
+
+**Everything in this section is unrunnable at the practice field.** It exists because the
+simulator's terrain model is currently built from the game manual, from CAD, and from
+Adam's recollection, and is calibrated against nothing. The sim's own terrain document
+(`docs/bump_terrain.md`) states its provenance honestly; this session is what would let it
+stop saying PROVISIONAL.
+
+The geometry the sim assumes, so the survey has something to disagree with: BUMP crest
+**0.16542 m**, ramp **15°**, span **2.2333 m** (`assets/field/rebuilt_2026.toml`; the crest
+height and span are CAD, the 15° is a physics overlay chosen because two full ramps need
+more run than the manual's 1.128 m footprint). **Expect the community field to differ.**
+A field built by another team to the same drawings is exactly the kind of thing that is
+±20 mm at the crest and a different surface material entirely, and both of those change the
+answer.
+
+### Prerequisites — non-negotiable, and different from §7's
+
+- **§0.2c (IMU acceleration) is mandatory here, not merely valuable.** Pitch, roll, the loss
+  of wheel contact and the landing impact are the entire content of this session, and
+  `Odometry` cannot see any of them — a robot balanced on its belly with the wheels turning
+  reports that it is driving. Without the IMU channel, T1–T3 produce a stopwatch reading and
+  nothing else.
+- **§0.1 (motor telemetry) ON.** The current spike as wheels unload and reload is the
+  cleanest available proxy for contact loss.
+- **A person with a phone at ground level, square to the bump.** Wheel contact is visible in
+  video and in nothing else. Frame the wheels and the crest, not the whole robot.
+- **Wrist at MIDDLE or TOP for every rep. Never BOTTOM.** Adam, 2026-08-09: they cross at
+  MIDDLE or TOP, and BOTTOM probably damages the intake on the landing impact. The geometry
+  agrees — the intake underside reaches z = −0.020 m against a 0.165 m crest, so at BOTTOM it
+  fouls on *level* ground, let alone the ramp.
+
+### T0 — Survey before driving *(≈ 10 min, no robot)*
+
+**What.** Measure the actual structure. Crest height at three points along its length; ramp
+run on both sides; total span; surface material; whether the plate flexes underfoot; whether
+the two ramps are symmetric. Photograph it against a tape.
+
+**Why first.** Every number T1–T3 produce is meaningless attached to the wrong geometry, and
+this is ten minutes that cannot be recovered afterwards from a log.
+
+**Good-take test.** Crest height, both ramp runs, span, and material written down, with a
+photo showing the tape.
+
+### T1 — Bump crossing speed ladder *(≈ 10 min; the highest-value item here)*
+
+**What.** Square, perpendicular crossings at commanded **0.5, 1.0, 1.5, 2.0, 2.5 m/s**,
+wrist at MIDDLE, 3 reps each. Call out the speed before each rep. Full stop between reps.
+
+**Reps.** 15. If time collapses, keep 1.0 and 2.0 m/s and drop the rest — the shape of the
+curve matters more than its ends.
+
+**Identifies.** The crossing time cost (Adam's recollection is **~1 s**; the sim currently
+produces its own figure from a model nobody has checked), the pitch and roll trajectory, how
+much speed the crest actually takes out, whether the far ramp launches the robot, and how
+hard it lands. The last of those is the input to the intake damage model, which is presently
+calibrated only to "about one destroyed intake per competition".
+
+**Good-take test.** IMU pitch shows a clean up-over-down; the entry and exit speeds are
+recoverable from `Odometry`; the video shows whether all four wheels stayed down.
+
+**Unusable if.** The approach was not square, or the robot was still accelerating at the toe
+of the ramp — give it a run-up long enough to be at commanded speed **before** the ramp, and
+say so on the call-out.
+
+### T2 — Deliberate high-centre *(≈ 5 min)*
+
+**What.** Creep onto the crest at ~0.3 m/s and stop astride it. Then try to drive off:
+forward at full command for 3 s, then reverse, then a yaw. Three reps.
+
+**Identifies.** Whether the real robot high-centres at all, and if so what gets it off. Adam
+says getting stuck is "incredibly common", which the sim now reproduces — a robot astride the
+modelled crest puts ~90% of its weight on the frame box and moves 5 mm under three seconds of
+full command. **That is a simulated result standing in for a real one, and this maneuver is
+the only thing that can confirm or kill it.**
+
+**Good-take test.** Video shows the wheel-to-ramp gap; the drive currents show the motors
+loaded but the robot not moving; `Odometry` disagrees with the video, which is itself the
+finding.
+
+**Unusable if.** The driver bailed out early. Hold the command for the full 3 s — the
+question is whether it escapes, and an aborted attempt answers nothing.
+
+**Safety.** Stop if anything scrapes that is not the frame belly. Adam has said the bottom of
+the robot does scrape and that this is expected and not worth simulating; the intake is a
+different matter and must not be the contact point.
+
+### T3 — Oblique and one-sided crossings *(≈ 5 min)*
+
+**What.** Cross at **30°** and **45°** to the bump, 1.5 m/s, 2 reps each; then two passes
+with only the left-hand wheels on the structure.
+
+**Identifies.** Asymmetric wheel support and the yaw disturbance it produces — the case a
+policy will meet constantly and that a square-crossing-only dataset never shows. The sim
+models the four wheels independently, so this is the maneuver that tests whether that model
+is right rather than merely plausible.
+
+**Good-take test.** Roll excursion is visible in the IMU and the commanded-versus-actual yaw
+divergence is recoverable.
+
+### T4 — Trench transits *(≈ 5 min)*
+
+The maneuver formerly listed as M7 in §7. **Its procedure and its safety notes are written
+there and are not repeated here** — read them, including the part about never commanding the
+wrist to TOP within 10 m of a trench, and the non-monotonic interference that makes an
+aborted raise worse than a completed one.
+
+### If this session is cut short
+
+**T0 then T1.** T0 costs ten minutes and makes everything else interpretable; T1 is the only
+item that produces a curve rather than a point. T2 is third and is worth more than it looks,
+because it is the one maneuver that can falsify a behaviour the simulator currently asserts.
