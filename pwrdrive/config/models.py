@@ -1472,6 +1472,67 @@ class RobotEntry(BaseModel):
         return self
 
 
+class Lighting(BaseModel):
+    """How the field is lit.
+
+    ``overhead`` puts a grid of fixed downward fixtures over the field, the way an FRC
+    venue's high bays light it: shading is then a property of the world, so a surface
+    keeps its brightness as a camera moves past it. ``headlight`` is MuJoCo's default
+    camera-attached lamp — every camera carries its own light at the lens, so scene
+    brightness tracks the camera and nothing casts a shadow. Only ``overhead`` is a
+    lighting model the hardware will ever see; ``headlight`` is kept so the old renders
+    stay reproducible.
+
+    MuJoCo's renderer uses at most 8 lights no matter how many the model declares
+    (measured: a 12- and a 16-fixture grid render identically to the brightest 8), so
+    ``cols * rows`` must not exceed 8.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mode: Literal["overhead", "headlight"] = "overhead"
+    cols: int = 4
+    rows: int = 2
+    height: float = 9.0  # m above the carpet; arena high-bay height
+    # Per-fixture diffuse. MuJoCo point lights default to no distance attenuation, so
+    # every fixture lights every point and the total irradiance is ~5.5x one fixture:
+    # 0.12 is what keeps a white field panel off the 255 rail. Measured over 20 onboard
+    # frames: 0% of pixels clipped and 0% crushed to black, against 0.59% and 0.22% under
+    # the headlight. Raising it to 0.30 clips 10% of pixels, and clipping a saturated
+    # colour distorts its hue enough to move a chroma threshold (it flipped the fuel
+    # detector's yellow gate on the depot floor).
+    diffuse: float = 0.12
+    ambient: float = 0.25  # bounce fill, so shadowed carpet is dim rather than black
+    # Shadows are physically right and, at this rig, not worth their price. Cost is
+    # +21 ms/frame per CASTING light at 800x600 and flat in `shadowsize` (1024, 2048 and
+    # 4096 all measure the same) — it is an extra geometry pass, not a fill cost. What it
+    # buys is small, because a venue lit by eight fixtures has eight overlapping soft
+    # shadows and no dark one: blocking one fixture of eight leaves the ambient floor and
+    # the other seven. Measured carpet luminance beside a robot, 68.3 unshadowed against
+    # 68.0 with one caster (0.4%) and 61.9 with all eight (9%); deep under the hub
+    # overhang, 23.6 / 23.4 / 17.8 (25% at eight casters). Eight casters is 184 ms/frame,
+    # 11.6x the 15.7 ms base, against a perception budget that is already ~99% of the
+    # step. Turn it on for offline work — domain-randomisation datasets, shadow-
+    # robustness studies — where the frame rate does not matter.
+    shadows: bool = False
+    shadow_casters: int = 8  # how many of the fixtures cast; the rest are fill
+    shadowsize: int = 2048  # per-light shadow map edge, px
+
+    @model_validator(mode="after")
+    def _check(self) -> Lighting:
+        if self.mode == "overhead" and self.cols * self.rows > 8:
+            raise ValueError(
+                f"lighting asks for {self.cols}x{self.rows} fixtures; MuJoCo renders at "
+                "most 8 lights, so the extras would be silently dropped"
+            )
+        if self.shadow_casters > self.cols * self.rows:
+            raise ValueError(
+                f"{self.shadow_casters} shadow casters but only "
+                f"{self.cols * self.rows} fixtures"
+            )
+        return self
+
+
 class RenderConfig(BaseModel):
     """Top-down + camera-feed renderer settings (DESIGN §5)."""
 
@@ -1500,6 +1561,7 @@ class RenderConfig(BaseModel):
     feeds_on: bool = True  # feed side-panel visible by default (toggle with C)
     feed_fps: int = 24  # offscreen feed render rate, independent of top-down fps
     feed_panel_width: int = 320  # px width of each stacked feed in the side panel
+    lighting: Lighting = Field(default_factory=Lighting)
 
 
 class Config(BaseModel):

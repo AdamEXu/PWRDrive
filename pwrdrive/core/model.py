@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 import mujoco
 import numpy as np
 
-from pwrdrive.config.models import Alliance, Config, MechanismConfig
+from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core
@@ -41,6 +41,24 @@ _FUEL_RGBA = "0.95 0.82 0.15 1"
 # Bumper material RGB tuples (dashboard parity), for the visual mesh materials.
 _RED_RGB = "0.867 0.067 0.067 1"
 _BLUE_RGB = "0.067 0.067 0.867 1"
+
+# An AprilTag is matte paper. Emission is self-luminance, so an emissive tag cannot be
+# shadowed, dimmed or reddened — precisely the variable a real detector has to survive,
+# and the one this simulator existed to rehearse. 0.55 was propping the tags up against a
+# camera-attached headlight; with fixed overhead lights there is nothing left to prop up.
+#
+# Measured cost of dropping it (scripts/perception/lighting_ab.py tags, tag 20 head-on):
+# the detection envelope is 1.5-6.0 m either way — the 6.5 m cliff is angular resolution,
+# the tag subtending ~12 px — and corner reprojection error is identical to 0.01 px. What
+# changes is decision margin, which halves (120 -> 59 at 2 m, 42 -> 20 at 6 m): the
+# detector keeps the same reach with realistic headroom instead of a 2x synthetic cushion.
+#
+# The tag now reads DIMMER than a real one would (white modules ~99/255 against a p99
+# frame level of ~194), because MuJoCo has no global illumination: a vertical surface
+# under downward fixtures is lit by grazing light plus the flat `ambient` term, with no
+# bounce off the venue's walls. That errs pessimistic on tag detection, which is the safe
+# direction for sim2real.
+_TAG_EMISSION = 0.0
 
 def cad_material_name(rgba: tuple[float, float, float, float]) -> str:
     """MJCF material name for a CAD base color — keyed by the color so it is shared."""
@@ -984,12 +1002,10 @@ def _add_visual_asset_block(
                 "name": f"mat_tag{tp.tag_id}",
                 "texture": tex_name,
                 # UV-mapped quad mesh -> texuniform stays false (explicit texcoords).
-                # Matte print + emission so the black/white squares read cleanly on
-                # camera regardless of light angle (an AprilTag is flat matte paper).
                 "specular": "0",
                 "shininess": "0",
                 "reflectance": "0",
-                "emission": "0.55",
+                "emission": f"{_TAG_EMISSION}",
             },
         )
 
@@ -1262,6 +1278,78 @@ def _add_robot_cameras(
         )
 
 
+def _add_lighting_visual(visual_el: ET.Element, lt: Lighting) -> None:
+    """The <visual> half of the lighting model: headlight level and shadow-map size.
+
+    Under ``overhead`` the headlight is switched off entirely rather than merely dimmed.
+    A dim headlight is not a cheap approximation of bounce light — it is still glued to
+    the lens, so it reintroduces exactly the artefact the fixed rig exists to remove
+    (measured: with a 0.10 headlight a carpet patch still brightens 1.15x as the camera
+    tilts from grazing to overhead; with it off, 1.06x). World-invariant fill belongs in
+    the headlight's `ambient` term, which is a constant and does not track the camera.
+    """
+    if lt.mode == "headlight":
+        ET.SubElement(
+            visual_el, "headlight", {"diffuse": "0.7 0.7 0.7", "ambient": "0.4 0.4 0.4"}
+        )
+        return
+    amb = f"{lt.ambient:.4f}"
+    ET.SubElement(
+        visual_el,
+        "headlight",
+        {"diffuse": "0 0 0", "specular": "0 0 0", "ambient": f"{amb} {amb} {amb}"},
+    )
+    ET.SubElement(
+        visual_el,
+        "quality",
+        {"shadowsize": str(lt.shadowsize if lt.shadows and lt.shadow_casters else 0)},
+    )
+
+
+def _add_field_lights(world: ET.Element, fd: FieldData, lt: Lighting) -> None:
+    """A grid of downward fixtures over the field, high-bay style (DESIGN §5).
+
+    Geometry: MuJoCo renders at most 8 lights, so the grid is 4 along the 16.54 m length
+    by 2 across the 8.07 m width — the squarest 8-cell tiling of a 2:1 field — hung at
+    9 m. Height is what buys uniformity once the count is capped: measured max/min over
+    plain carpet is 1.56 at 6 m, 1.42 at 9 m, 1.34 at 12 m, against the <=2:1 an arena
+    lighting spec asks for. 9 m is a real arena high-bay height and takes most of that.
+
+    `cutoff`/`exponent` are set explicitly because MuJoCo's <light> defaults (45 deg,
+    exponent 10) are a tightly focused theatre spot, not an area fixture; left alone they
+    put a bright pool under each unit and leave the field between them dark.
+    """
+    if lt.mode != "overhead":
+        return
+    # Shadow cost is per CASTING light and independent of shadowsize (measured: 1024,
+    # 2048 and 4096 all render in 186 ms with 8 casters; the map resolution is free, the
+    # extra geometry pass is not). So the casters are the centre fixtures, which are the
+    # ones whose shadows fall on the played area rather than off the field edge.
+    order = sorted(
+        ((i, j) for i in range(lt.cols) for j in range(lt.rows)),
+        key=lambda c: (abs(c[0] + 0.5 - lt.cols / 2), abs(c[1] + 0.5 - lt.rows / 2)),
+    )
+    casters = set(order[: lt.shadow_casters]) if lt.shadows else set()
+    for i, j in ((i, j) for i in range(lt.cols) for j in range(lt.rows)):
+        ET.SubElement(
+            world,
+            "light",
+            {
+                "name": f"highbay_{i}_{j}",
+                "pos": f"{fd.length * (i + 0.5) / lt.cols:.4f} "
+                f"{fd.width * (j + 0.5) / lt.rows:.4f} {lt.height:.4f}",
+                "dir": "0 0 -1",
+                "directional": "false",
+                "diffuse": f"{lt.diffuse:.4f} {lt.diffuse:.4f} {lt.diffuse:.4f}",
+                "specular": "0.05 0.05 0.05",
+                "castshadow": "true" if (i, j) in casters else "false",
+                "attenuation": "1 0 0",
+                "cutoff": "120",
+                "exponent": "0",
+            },
+        )
+
+
 def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     """Assemble the full MJCF XML string for this config.
 
@@ -1325,7 +1413,7 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     # well inside the collider face for all four mounts (worst measured scrape leaves a
     # camera 0.118 m from the wall). Fraction form self-scales with stat.extent.
     ET.SubElement(visual_el, "map", {"znear": "0.001"})
-    ET.SubElement(visual_el, "headlight", {"diffuse": "0.7 0.7 0.7", "ambient": "0.4 0.4 0.4"})
+    _add_lighting_visual(visual_el, config.render.lighting)
 
     ET.SubElement(mujoco_el, "compiler", {"angle": "radian", "autolimits": "true"})
 
@@ -1406,6 +1494,8 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     )
 
     world = ET.SubElement(mujoco_el, "worldbody")
+
+    _add_field_lights(world, fd, config.render.lighting)
 
     # Carpet plane.
     fr = fd.carpet_friction

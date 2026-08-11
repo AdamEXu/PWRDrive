@@ -27,10 +27,14 @@ warnings.filterwarnings("ignore")
 
 FUEL_POSES = [(8.2, 2.0, 0.6), (4.0, 4.0, 1.2), (12.0, 6.0, -2.0), (2.5, 1.5, 0.4)]
 
+# `--lighting headlight` re-runs the whole protocol under the pre-2026-08 camera-attached
+# headlight, so a lighting change can be attributed rather than guessed at.
+LIGHTING = None
+
 
 def _sim(poses, seed=7):
     from pwrdrive.assets.scene import build_visual_assets
-    from pwrdrive.config.models import Config, RenderConfig, RobotEntry
+    from pwrdrive.config.models import Config, Lighting, RenderConfig, RobotEntry
     from pwrdrive.core.sim import Sim
 
     visual = build_visual_assets()
@@ -39,8 +43,9 @@ def _sim(poses, seed=7):
     )
     from pwrdrive.perception.calibration import CALIB_RES
 
-    cfg = Config(seed=seed, robots=robots,
-                 render=RenderConfig(meshes=True, width=CALIB_RES[0], height=CALIB_RES[1]))
+    render = RenderConfig(meshes=True, width=CALIB_RES[0], height=CALIB_RES[1],
+                          **({"lighting": Lighting(mode=LIGHTING)} if LIGHTING else {}))
+    cfg = Config(seed=seed, robots=robots, render=render)
     sim = Sim(cfg, visual=visual)
     return sim, sim.reset(seed)
 
@@ -212,5 +217,12 @@ def robot_pass() -> None:
 
 
 if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lighting", choices=("overhead", "headlight"))
+    args = ap.parse_args()
+    LIGHTING = args.lighting
+    print(f"lighting: {LIGHTING or 'config default'}")
     fuel_pass()
     robot_pass()
