@@ -258,6 +258,25 @@ class FuelSystem:
         self._activate_ball(data, ball, pos, vel)
         return ball
 
+    def extake_back(
+        self, data: mujoco.MjData, robot: int, pos: np.ndarray, vel: np.ndarray
+    ) -> int:
+        """HOPPERED -> IN_PLAY: reverse-eject the ball CLOSEST TO THE MOUTH at pos/vel.
+        Returns id. Back = ``hoppers[robot][-1]``.
+
+        This is what the Unclog does. Reversing the feed (`IntakeCommand.java:71-72` for the
+        roller, `ContinuousShooter.java:110-112` / `Unclog.java:25` for the index) drives the
+        whole column back toward the intake, so the ball nearest the mouth is the one that
+        comes out; the ball at the muzzle end would have to travel the entire intestine
+        backwards first."""
+        if not self.hoppers[robot]:
+            raise FuelTransitionError(f"robot{robot} path empty")
+        ball = self.hoppers[robot].pop()
+        self._transition(ball, FuelState.IN_PLAY)
+        self.owner[ball] = -1
+        self._activate_ball(data, ball, pos, vel)
+        return ball
+
     # Legacy alias (kept so any external caller of the pre-rebuild name still works).
     extake = extake_front
 

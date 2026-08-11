@@ -59,8 +59,13 @@
 # path_capacity = 3       # balls in transit at once (intake refuses when full; also caps how
                           # many preloads ride the path at reset). A JAMMED path gets one
                           # extra slot for the ball that would shove it.
-# transit_time = 0.6      # seconds a ball takes down an EMPTY intestine; sets the feed speed.
-                          # The path is a serial queue, so a ball behind another takes longer.
+# transit_time = 2.20     # seconds a ball takes down an EMPTY intestine; sets the feed speed.
+                          # The path is a serial queue, so a ball behind another takes longer,
+                          # and this is therefore NOT independent of the fire rate: consecutive
+                          # shots are one ball diameter of feed travel apart. Pinned by the
+                          # measured p05 inter-shot gap, 0.44 s over 395 real gaps
+                          # (docs/mechanism_parameters.md §2). Shorten it and the robot feeds
+                          # faster than it has ever been observed to feed.
 # path_points = ...       # the intestine's route through the robot, mouth -> turret muzzle,
                           # in the robot body frame. Its arc length is the queue's real length
                           # and a held ball is drawn at its own place along it.

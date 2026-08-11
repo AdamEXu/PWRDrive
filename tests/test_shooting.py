@@ -604,20 +604,24 @@ def test_jam_never_permanently_blocks_with_intake():
 # --------------------------------------------------------------------------------------
 
 
-def test_extake_unclogs_front_ball():
-    """Extake (X = the real Unclog) reverse-ejects the FRONTMOST path ball out the intake,
-    rate-limited. Out of zone so the preloads don't auto-fire away first."""
+def test_extake_unclogs_the_ball_nearest_the_mouth():
+    """Extake (X = the real Unclog) runs the roller and the index in REVERSE
+    (`IntakeCommand.java:71-72`, `ContinuousShooter.java:110-112`), so the column is driven
+    back toward the intake and the ball nearest the MOUTH is the one that comes out —
+    never the one at the muzzle end, which would have to travel the whole intestine
+    backwards to get there. Rate-limited. Out of zone so the preloads don't fire first."""
     sim = Sim(_blue_cfg(start_pose=(8.0, 4.0, 0.0)))
     s = sim.reset(0)
     start = int(s.robot_hopper[0])
-    assert start >= 1
-    front = sim._fuel.hoppers[0][0]
+    assert start >= 2, "need at least two balls for 'which end' to mean anything"
+    muzzle_end, mouth_end = sim._fuel.hoppers[0][0], sim._fuel.hoppers[0][-1]
     c = Controls.zeros(1)
     c.extake[0] = True
     s = sim.step(c)
     assert int(s.robot_hopper[0]) == start - 1
-    assert s.fuel_state[front] == int(FuelState.IN_PLAY)
-    assert s.fuel_owner[front] == -1
+    assert s.fuel_state[mouth_end] == int(FuelState.IN_PLAY)
+    assert s.fuel_owner[mouth_end] == -1
+    assert s.fuel_state[muzzle_end] == int(FuelState.HOPPERED), "the muzzle-end ball teleported"
 
 
 def test_an_out_of_zone_launch_is_a_launch_not_an_extake():

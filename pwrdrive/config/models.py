@@ -1010,13 +1010,26 @@ class IntakeConfig(BaseModel):
     # setpoint the roller clears a ball resting on the carpet by only 19 mm, so a few
     # centimetres of slack here would let a stowing robot keep intaking.
     capture_reach: float = 0.0  # m
-    # A failed capture must actually EJECT the ball, not leave it in the box to re-roll
-    # next tick. With a flat 0.35/tick and no ejection, P(capture within 5 ticks) is 88%
-    # and "bouncing off" cannot happen at all.
-    bounce_min_v: float = 0.7  # m/s approach speed above which a failure bounces
-    bounce_restitution: float = 0.45  # fraction of approach speed returned to the ball
-    bounce_lateral: float = 0.35  # m/s max |uniform| sideways scatter
-    bounce_cooldown_s: float = 0.35  # this robot cannot re-attempt that ball for a while
+    # A failed capture above the band EJECTS the ball. Below the band a failed roll just
+    # leaves it in the mouth to be re-rolled, which is the roller visibly working on it.
+    #
+    # This threshold is the SAME PHYSICAL FACT as ``capture_v_good`` and must not drift away
+    # from it: the band's top is where the roller stops being able to accelerate the ball,
+    # and being overrun is what throws the ball out. At the old 0.7 the eject fired INSIDE
+    # the band, so a 1.0 m/s approach — the middle of the sweet spot, where the model claims
+    # capture is near-certain — failed 65% of the time and then sat out a refractory.
+    bounce_min_v: float = 1.1  # m/s; keep equal to capture_v_good
+    # An overrun ball is squeezed out of the MOUTH, not knocked back down the field: the
+    # robot is still driving forward over it, so an eject that only reverses the ball leaves
+    # it pinned against the bumper for the whole refractory (visibly: the roller runs, the
+    # ball touches it, and nothing happens for a third of a second). It has to clear the
+    # roller bar sideways, which means a lateral speed with a FLOOR, not a zero-mean scatter.
+    bounce_restitution: float = 0.45  # fraction of the approach speed lost to the roller
+    bounce_lateral: float = 0.35  # m/s of |uniform| lateral spread above the floor
+    bounce_lateral_min: float = 0.9  # m/s floor, enough to clear the half-bar in one pass
+    bounce_pop: float = 0.6  # m/s up the face of the roller
+    # Only as long as the eject needs to physically separate; NOT a hidden dice-roll timer.
+    bounce_cooldown_s: float = 0.12
     # Task spec: "tunable hopper capacity, default 8+". 12 keeps the default preload
     # (8) legal while leaving headroom so intaking is demonstrable out of the box.
     hopper_capacity: int = 12
@@ -1048,7 +1061,18 @@ class MechanismConfig(BaseModel):
     # Seconds a ball spends transiting an OTHERWISE EMPTY intestine before it reaches the
     # end and (if fire is legal) AUTO-FIRES. Sets the feed speed, path_length/transit_time;
     # a ball behind another one takes longer, because the path is a serial queue.
-    transit_time: float = 0.6
+    #
+    # MEASURED, via the one number the real robot does emit per ball. With the path a serial
+    # queue the transit time is not free: consecutive shots are one ball diameter of feed
+    # travel apart, so the p05 inter-shot gap of 0.44 s over 395 gaps
+    # (mechanism_parameters.md §2) pins the feed at 0.15 / 0.44 = 0.341 m/s, and the 0.749 m
+    # route at 2.20 s. That gap is the FEED's, not the flywheel's — the per-ball velocity dip
+    # is the same fraction at a 0.3-0.5 s cadence as at > 3 s, so the wheels are fully
+    # recovered even at the fastest cadence ever observed and cannot be what spaced the shots.
+    # The old 0.6 s was a hand-set prior; it fed 6.9 balls/s, three times the ceiling the
+    # robot has ever demonstrated, and it put a ball through the robot faster than a driver
+    # could see it happen.
+    transit_time: float = 2.20
     # The intestine's actual route through the robot, as a polyline in the robot BODY frame
     # (x forward, z up from body center), mouth first, turret muzzle last. Arc length along
     # it is the queue coordinate: balls occupy the path serially at one fuel diameter of
