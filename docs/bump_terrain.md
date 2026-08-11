@@ -305,8 +305,13 @@ carpet gets the blend:
 | cost at a 3.5 m/s command | +0.260 s | +0.260 s |
 | cost at 1.0 m/s | +0.140 s | +0.200 s |
 | minimum speed on the crest, full command | 2.063 m/s | 2.034 m/s |
-| beached states that reverse off | 20/21 | **1/21** |
-| beached states freed by 40 s of 0.5 Hz rocking | — | **0/4 lanes** |
+| the y = 2.71 beach reversing off (§4.5, the pinned one) | frees, x 4.607 → 0.507 | **stuck, 4.551 → 4.541** |
+
+Recovery was then swept only under the HDPE draw, 21 beached states over 5 lanes × 5
+approach speeds: **1 escapes**, and the one that does had `frame_share` 0.000 — it stopped
+short of the crest rather than high-centring on it. 40 s of 0.5 Hz rocking frees **0 of 4**
+lanes. The shipped configuration was not swept the same way; what is pinned for it is the
+single y = 2.71 case above.
 
 It buys **nothing measurable** on the thing it was for — a committed crossing is not
 traction-limited, because the wheels are barely loaded while the robot is going over — and
