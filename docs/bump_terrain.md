@@ -11,8 +11,10 @@ be read at a different confidence from the drivetrain it sits on top of.
 The drivetrain around it is measured: pooled yaw RMSE 0.322 rad/s against the Pigeon gyro
 and 0.196 m/s on speed, over two logs. **Terrain numbers do not inherit that.**
 
-Evidence generator: `uv run python scripts/sim/bump_census.py` (`--intake`, `--angled`).
-Acceptance tests: `tests/test_bump_terrain.py`.
+Evidence generators: `uv run python scripts/sim/bump_census.py` (`--intake`, `--angled`) for
+the grid, `scripts/sim/bump_probe.py` for a single crossing traced tick by tick with the
+energy budget and the traction cap alongside it.
+Acceptance tests: `tests/test_bump_terrain.py`, `tests/test_wheel_support.py`.
 
 Cost of the whole subsystem, measured either side of it: replay pooled yaw RMSE 0.3225 →
 0.3220 rad/s and speed 0.1955 → 0.1955 m/s (both logs, unchanged to three decimals — terrain
@@ -86,6 +88,27 @@ frame box's ground contacts alongside the wheels', and the budget is μ times wh
 carry, spread over the corners the rays say are down. On carpet the box has no ground
 contact, the frame share is exactly 0, and every flat-carpet trajectory is bit-identical.
 The belly scan is deleted.
+
+**That fixed the load resting on the FRAME and left the load resting on NOTHING.** The
+budget is sized by `_normal_force`, which floors at m·g·up_z for any contacted, level robot,
+and the frame-share deduction cannot touch a robot whose frame share is 0 because nothing is
+carrying it at all. Crossing the crest at full command the two mid contacts register
+geometrically and carry **0.0 N**, `_load_share` therefore measures nothing, `_frame_share`
+is 0, and the floor handed the robot the full **668 N** of traction budget — m·g of shove
+applied at the contact patches of a body in free flight, which is a pitch moment as well as
+a push. Measured on lane y = 2.4 at a 3.5 m/s command:
+
+| x | measured wheel load | budget before | budget after |
+|---|---|---|---|
+| 4.828 | 252.9 N | 670.4 N | 303.4 N |
+| 4.874 | 288.8 N | 670.9 N | 346.6 N |
+| **4.920** | **0.0 N** | **668.3 N** | **0.0 N** |
+
+The floor now also requires all four corners to have terrain in reach. Its job is the
+settling case — a robot resting square on the carpet whose solver impulse has not built yet
+— and that case is exactly "every wheel is down"; the airborne case has the same signature
+(measured zero) and the opposite meaning. Flat carpet is still bit-identical, and
+`test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels` pins it.
 
 ### 3.2 The frame was plowing at the foot of every bump
 
@@ -186,13 +209,29 @@ A prior census had **6% of straight crossings throwing the robot 1–3.9 m into 
 |ω| up to 17.6 rad/s** — solver energy injection where the 20 mm bumper box met the thin
 ramp plate at the toe. Over a 390-run grid, measured within 1.6 m of the crest:
 
-* air above the crest ride height: median −0.029 m, p95 −0.011 m, **max −0.008 m** — i.e.
-  nothing in the grid leaves the ground at all;
+* air above the crest ride height: median −0.029 m, p95 −0.011 m, **max −0.008 m**;
 * |yaw rate| over the bump: p95 1.9 rad/s, **max 2.1** (was 17.6).
 
-"Kinda jumps" is *under*-produced now rather than over-produced. That is the safer error and
-it is the one to revisit with real footage: a real crossing has a small hop on the descent
-and this model has none.
+**That first metric cannot see a launch and should not be read as if it could.** It is body-
+centre z against a fixed ride height, and a robot pitched 17° over the crest carries its
+centre *below* that height while genuinely off the ground — the metric reports −0.008 m for
+a robot in free flight. Re-measured on the honest question, "does the body have any contact
+at all", over the same 120-run grid:
+
+| | |
+|---|---|
+| crossings that leave the ground at all | **40%** (48/120) |
+| airtime | median 0.000 s, p95 0.040 s, **max 0.040 s** |
+| ballistic apex from the free-flight vertical velocity | **0.0000 m** at p95 and max |
+| \|yaw rate\| | p95 1.80, max 2.02 rad/s |
+
+So the launches really are gone — nothing in the grid rises by a measurable amount, against
+1–3.9 m before — but the robot does briefly lose contact at the crest, for up to two ticks,
+with no upward velocity. It is a coast, not a hop.
+
+"Kinda jumps" is *under*-produced rather than over-produced. That is the safer error and it
+is the one to revisit with real footage: a real crossing has a small hop on the descent and
+this model has none.
 
 ### 4.5 High-centring is real, and it is geometry
 
@@ -247,6 +286,42 @@ says a BOTTOM crossing costs the same wherever you do it and only an *aborted* s
 less. The lead's "especially the landing impact" says fast should be worse; nothing measures
 how much worse, and a guessed exponent is exactly what this calibration exists to avoid.
 
+### 4.7 The wheels are charged the CARPET coefficient on the BUMP, and that was left alone
+
+`wheel_cof = 1.2` is a carpet number — an untouched PathPlanner default, and every log it
+was checked against is carpet — while the BUMP is the HDPE the field uses precisely because
+it is slick. FRC tread on carpet runs μ ≈ 1.0–1.3 and the same tread on dry HDPE runs
+≈ 0.4–0.6, so charging 1.2 on the ramps gives a robot roughly twice the climbing grip it
+has. The obvious counterpart to `bump_drag_mu`, and the obvious candidate for the missing
+crossing cost in §4.3.
+
+**It was implemented, measured, and reverted.** Per-geom tread coefficient at 0.50 on the
+BUMP, load-weighted across the wheels, so a robot with one axle on the ramp and one on
+carpet gets the blend:
+
+| | carpet μ on the BUMP (shipped) | HDPE μ = 0.50 |
+|---|---|---|
+| crossings that make it | 87% | 87% |
+| cost at a 3.5 m/s command | +0.260 s | +0.260 s |
+| cost at 1.0 m/s | +0.140 s | +0.200 s |
+| minimum speed on the crest, full command | 2.063 m/s | 2.034 m/s |
+| beached states that reverse off | 20/21 | **1/21** |
+| beached states freed by 40 s of 0.5 Hz rocking | — | **0/4 lanes** |
+
+It buys **nothing measurable** on the thing it was for — a committed crossing is not
+traction-limited, because the wheels are barely loaded while the robot is going over — and
+it converts high-centring from a force balance into an absorbing state. Escape needs
+μ_wheel·N_wheel > μ_belly·N_belly, and beached the split is 30.9 N on the wheels against
+528.3 N on the belly: 15 N of push against 79 N of Coulomb brake, which no plausible tread
+coefficient closes. What actually frees the shipped model is *gravity* — the belly slides
+back down the ramp — and the lower grip beaches the robot 56 mm earlier, in the flat pocket
+where the ramp plate meets the crest cap, where there is no slope to slide down.
+
+The physics of the ratio is not in doubt; the model is not yet good enough to carry it. It
+should come back **together with** an escape mechanism, and the field session should settle
+§5.4 first. Reverting it is recorded here rather than left as an off-by-default parameter
+because a physics switch nobody turns on is worse than a documented measurement.
+
 ---
 
 ## 5. What a community-field session has to settle
@@ -254,10 +329,18 @@ how much worse, and a guessed exponent is exactly what this calibration exists t
 In rough order of how much the model depends on it:
 
 1. **What a crossing actually costs**, in seconds, at a known command speed — timed over a
-   marked 2 m. §4.3 is 0.26 s against a verbal ~1 s and the gap is unexplained.
+   marked 2 m. §4.3 is 0.26 s against a verbal ~1 s and the gap is unexplained. One
+   hypothesis has since been tested and rejected (§4.7: tread grip on HDPE changes it by
+   0.00 s at full command), which narrows the remaining candidates to contact dissipation —
+   the far ramp is elastic in energy and `condim=1` means no tangential loss anywhere, so a
+   robot with the momentum to reach the crest is refunded its whole climb on the way down.
+   That is where the missing ~0.7 s is, and it should be added as measured dissipation
+   rather than as a speed penalty.
 2. **How high the descent hop is**, from footage. The model produces none; the lead says it
-   "kinda jumps". If the hop is real the toe/crest contact is handing back energy it should
-   be dissipating.
+   "kinda jumps". Measured honestly (§4.4) the robot does leave the ground on 40% of
+   crossings, but with zero upward velocity — a two-tick coast, not a hop. If the hop is
+   real the toe/crest contact is handing back energy it should be dissipating, which is the
+   same defect as item 1.
 3. **How often a crossing strands the robot**, and at what approach speed. The model's cliff
    is sharp — 0/20 at 0.5 m/s, 20/20 at 1.0 — and real experience will be messier.
 4. **How a stranded robot gets off**, and how long it takes. The model says reverse and

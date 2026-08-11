@@ -212,6 +212,9 @@ def frame_drag_mu(model: Any, carpet_mu: float, bump_mu: float) -> np.ndarray:
     `drivetrain._add_belly_drag` is the whole friction model for a grounded frame. Carpet and
     HDPE differ by more than a factor of two (RobotParams.bump_drag_mu) and only the geom
     knows which it is.
+
+    The WHEELS are deliberately NOT split this way; see docs/bump_terrain.md §4.7 for the
+    measurement that rejected it.
     """
     mu = np.full(model.ngeom, carpet_mu)
     for g in range(model.ngeom):
