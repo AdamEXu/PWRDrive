@@ -95,7 +95,11 @@ def inventory() -> None:
             )
     m = _model(HEADLIGHT)
     names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MATERIAL, i) or "" for i in range(m.nmat)]
-    em = {n: round(float(m.mat_emission[i]), 3) for i, n in enumerate(names) if m.mat_emission[i] > 0}
+    em = {
+        n: round(float(m.mat_emission[i]), 3)
+        for i, n in enumerate(names)
+        if m.mat_emission[i] > 0
+    }
     tags = sorted({v for k, v in em.items() if k.startswith("mat_tag")})
     print(f"emissive materials: {len(em)} ({sum(k.startswith('mat_tag') for k in em)} tags)")
     print(f"tag emission values: {tags}")

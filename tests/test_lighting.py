@@ -129,7 +129,8 @@ def _carpet_luma_vs_tilt(model, elevations):
             cam.elevation = e
             r.update_scene(data, camera=cam)
             px = r.render()[140:160, 140:160].astype(np.float64)
-            out.append(float((0.2126 * px[..., 0] + 0.7152 * px[..., 1] + 0.0722 * px[..., 2]).mean()))
+            luma = 0.2126 * px[..., 0] + 0.7152 * px[..., 1] + 0.0722 * px[..., 2]
+            out.append(float(luma.mean()))
     finally:
         r.close()
     return out

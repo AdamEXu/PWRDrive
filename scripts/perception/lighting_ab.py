@@ -23,14 +23,13 @@ import math
 import sys
 from pathlib import Path
 
-import mujoco
 import numpy as np
 
 from pwrdrive.assets.scene import build_visual_assets
 from pwrdrive.config.models import Config, Lighting, RenderConfig, RobotEntry
 from pwrdrive.core.sim import Sim
 from pwrdrive.perception.calibration import CALIB_RES, CAMERA_CALIB
-from pwrdrive.perception.depth.anchors import DEFAULT_TAG_SIZE_M, _TAG_CORNER_SIGNS
+from pwrdrive.perception.depth.anchors import _TAG_CORNER_SIGNS, DEFAULT_TAG_SIZE_M
 
 REPO = Path(__file__).resolve().parents[2]
 TAG_JSON = REPO / "assets" / "field" / "2026-rebuilt-welded.json"
@@ -91,9 +90,7 @@ def _reproj_px(det, cam: str) -> float:
 
 
 def tags() -> None:
-    from pwrdrive.render.cameras import FeedRenderer
-
-    from pwrdrive.render.cameras import reconciled_mounts
+    from pwrdrive.render.cameras import FeedRenderer, reconciled_mounts
 
     cam = "front_left"
     mount = reconciled_mounts()[cam]
@@ -207,15 +204,14 @@ def contrast() -> None:
     """
     import cv2
 
-    from pwrdrive.render.cameras import FeedRenderer
-
-    from pwrdrive.render.cameras import reconciled_mounts
+    from pwrdrive.render.cameras import FeedRenderer, reconciled_mounts
 
     cam = "front_left"
     d = 2.5
     x = TAG_XY[0] + math.sqrt(d * d - (LANE_Y - TAG_XY[1]) ** 2)
     yaw = math.atan2(TAG_XY[1] - LANE_Y, TAG_XY[0] - x) - reconciled_mounts()[cam].yaw
-    print(f"{'lighting':<26} {'emission':>9} {'black':>7} {'white':>7} {'michelson':>10} {'det':>5}")
+    hdr = f"{'lighting':<24}{'emission':>9}{'black':>7}{'white':>7}{'michelson':>11}{'det':>5}"
+    print(hdr)
     for mode in MODES:
         for em in (0.55, 0.0):
             import pwrdrive.core.model as M
@@ -237,11 +233,17 @@ def contrast() -> None:
                 continue
             t = hit[0]
             gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float64)
+            # Shrink to 78% of the detected quad: the corners sit on the black frame's
+            # outer edge, so the full quad drags the white panel border in and pins every
+            # Michelson reading at 1.0. Split the interior at its own median — a tag is
+            # roughly half black modules and half white by construction.
             c = np.asarray(t.corners)
+            inner = (c.mean(axis=0) + (c - c.mean(axis=0)) * 0.78).astype(np.int32)
             mask = np.zeros(gray.shape, np.uint8)
-            cv2.fillPoly(mask, [c.astype(np.int32)], 1)
+            cv2.fillPoly(mask, [inner], 1)
             px = gray[mask.astype(bool)]
-            lo, hi = np.percentile(px, [15, 85])
+            lo = px[px <= np.median(px)].mean()
+            hi = px[px > np.median(px)].mean()
             print(
                 f"{mode:<26} {em:>9.2f} {lo:>7.1f} {hi:>7.1f} "
                 f"{(hi - lo) / max(hi + lo, 1e-6):>10.3f} {t.decision_margin:>5.0f}"
