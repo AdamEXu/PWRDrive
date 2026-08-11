@@ -67,18 +67,20 @@ SHIPPED = Lighting()
 
 
 def rigs() -> dict[str, Lighting]:
-    u = SHIPPED.model_copy
+    def shadowed(n: int, **kw) -> Lighting:
+        return SHIPPED.model_copy(update={"shadows": True, "shadow_casters": n, **kw})
+
     return {
         "headlight (was)": HEADLIGHT,
-        "overhead, no shadow": u(update={"shadows": False}),
-        "overhead, 1 caster @2048": SHIPPED,
-        "overhead, 1 caster @1024": u(update={"shadowsize": 1024}),
-        "overhead, 1 caster @4096": u(update={"shadowsize": 4096}),
-        "overhead, 2 casters @2048": u(update={"shadow_casters": 2}),
-        "overhead, 4 casters @2048": u(update={"shadow_casters": 4}),
-        "overhead, 8 casters @2048": u(update={"shadow_casters": 8}),
-        "overhead @6m, 1 caster": u(update={"height": 6.0}),
-        "overhead @12m, 1 caster": u(update={"height": 12.0}),
+        "overhead, no shadow (ships)": SHIPPED,
+        "overhead, 1 caster @2048": shadowed(1),
+        "overhead, 1 caster @1024": shadowed(1, shadowsize=1024),
+        "overhead, 1 caster @4096": shadowed(1, shadowsize=4096),
+        "overhead, 2 casters @2048": shadowed(2),
+        "overhead, 4 casters @2048": shadowed(4),
+        "overhead, 8 casters @2048": shadowed(8),
+        "overhead @6m, no shadow": SHIPPED.model_copy(update={"height": 6.0}),
+        "overhead @12m, no shadow": SHIPPED.model_copy(update={"height": 12.0}),
     }
 
 
@@ -236,12 +238,12 @@ def cost() -> None:
         print(f"  {name:30s} {ms:6.2f} ms/frame   mean luma {lum:6.1f}")
     td = (1600, 900)
     print("\ntop-down ortho view, 1600x900:")
-    for name in ("headlight (was)", "overhead, no shadow", "overhead, 1 caster @2048"):
+    for name in ("headlight (was)", "overhead, no shadow (ships)", "overhead, 1 caster @2048"):
         ms, lum = _bench(_model(rigs()[name], res=td), "topdown", res=td)
         print(f"  {name:30s} {ms:6.2f} ms/frame   mean luma {lum:6.1f}")
     # mjRND_SHADOW is a per-SCENE flag, so one shadow-casting model can serve a shadowed
     # feed renderer and an unshadowed top-down renderer at the same time.
-    m = _model(SHIPPED, res=td)
+    m = _model(rigs()["overhead, 8 casters @2048"], res=td)
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     r = mujoco.Renderer(m, height=td[1], width=td[0])
@@ -255,7 +257,7 @@ def cost() -> None:
         if k >= 8:
             ts.append((time.perf_counter() - t0) * 1e3)
     r.close()
-    print(f"  {'same model, mjRND_SHADOW off':30s} {np.median(ts):6.2f} ms/frame")
+    print(f"  {'8-caster model, RND_SHADOW off':30s} {np.median(ts):6.2f} ms/frame")
 
 
 def frames() -> None:
@@ -264,8 +266,8 @@ def frames() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     keep = {
         "headlight (was)": "headlight",
-        "overhead, no shadow": "overhead_noshadow",
-        "overhead, 1 caster @2048": "overhead_shadow",
+        "overhead, no shadow (ships)": "overhead_noshadow",
+        "overhead, 1 caster @2048": "overhead_shadow1",
         "overhead, 8 casters @2048": "overhead_shadow8",
     }
     for name, slug in keep.items():
