@@ -86,6 +86,29 @@ this census invalidates as much learned behaviour per line of config.
 The 12% height error also shifts every camera mount and every occlusion the perception stack
 sees, though I did not quantify that.
 
+### Rebuttal, from the agent that owns the terrain model — read this before acting
+
+The comparison above is **not established**, and the fix was deliberately not applied:
+
+- **0.568 m is a bounding-box SIZE, not a height above carpet.** `glb_inventory.md:190` gives
+  frame-only Z as min −0.0528, max **+0.5152** — the 0.568 spans 53 mm *below* the GLB origin.
+  Whether the frame top clears 0.5652 m depends entirely on where that origin sits relative to
+  the carpet, which the inventory never pins down. Read as floor-level it **clears by 50 mm**;
+  aligned through the bumper ring to the real BUMPER ZONE it **fouls by 35 mm**. That is
+  ±85 mm of datum ambiguity against a claimed 3 mm margin, and the inventory's own notes #4
+  and #5 flag both problems.
+- **`robot_height = 0.5` is load-bearing in three subsystems** — `_rest_z`, the wheel-support
+  probe origins, `box_hz2`, the inertia tensor, and `cameras.py`'s `FRONT_MOUNT_Z_MAX` /
+  `TRENCH_CEILING_Z`. Moving it 68 mm invalidates the wheel-support calibration and every
+  pinned pose in the test suite.
+- Adam has said the real robot does trench transits, so a change that makes them impossible is
+  probably the wrong change.
+
+**Resolution is a tape measure, not an argument:** frame top to carpet, on the built robot,
+battery in, bumpers on. Until that number exists this finding is *unresolved*, not *wrong* —
+the sim's +65 mm margin is still asserted rather than measured, and the parenthetical comment
+at `models.py:160` still claims a clearance nobody has checked.
+
 ---
 
 ## 2. Shot outcome is deterministic geometry, and moving fast makes it *more* accurate — **breaks transfer** [HEAD-measured]
@@ -153,26 +176,17 @@ percentages are harness-dependent. The *structure* — non-monotonic in speed, i
 top end, flat in yaw — reproduced in the unpinned harness, so I am confident in the shape and
 not in the exact numbers.
 
-**Third harness, written independently against this section** (free-driving robot standing
-off the hub along −X and strafing in +Y, 6-ball path, 40 resolved shots). Pooled 52.5%, a
-different number again — but the same shape, and the bands are if anything sharper:
-
-```
-   d      strafe    yaw     hit/total
- 1.5 m    0.0        0       1/3    33%
- 1.5 m    3.0        0       2/3    67%
- 2.5 m    0.0        0       3/3   100%
- 3.5 m    0.0        0       0/3     0%     <- stationary misses every time
- 3.5 m    1.5        0       3/3   100%     <- strafing hits every time
- 3.5 m    3.0        0       3/3   100%
- 5.0 m    any        0       0/9     0%
- 2.5 m    0.0      3.0       1/1   100%     <- 3 rad/s yaw, still perfect
-```
-
-Two of the three inversions land harder here than in the sweep above: at 3.43-3.5 m a
-**stationary** robot misses every shot while one strafing at 1.5 or 3.0 m/s hits every shot,
-and 5 m is a dead zone rather than a degradation. The rate differs across all three harnesses;
-the shape does not. Treat the shape as the finding.
+**A third harness was attempted and its results are WITHDRAWN — recorded here so nobody
+re-derives them.** It let a free-driving robot strafe in +Y from a standoff along −X and
+counted 40 resolved shots, and appeared to corroborate the strafe inversion hard (0/3
+stationary vs 3/3 strafing at 3.43 m). Instrumenting the chassis afterwards showed the
+"strafing" robot **ran into the field wall within about a second** and spent the rest of the
+run parked against it at y = 7.56 m instead of y = 4.03 — a different range and a different
+bearing to the hub. It was comparing two poses, not two speeds. This is the trap the pinned
+sweep above was built to avoid, and it is why that sweep pins `qpos`/`qvel` despite the
+artificiality: on an 8 m wide field there is no room to hold 3 m/s of strafe long enough to
+resolve a shot from a fixed pose. Any future harness for this must either pin the pose or
+drive a closed path that keeps range and bearing constant.
 
 ---
 
