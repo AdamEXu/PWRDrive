@@ -887,17 +887,19 @@ class Sim:
         enabled = ~self._gate_mask
         if self._fsm is not None and self._match_running and self._fsm.state is MatchState.AUTO:
             enabled = enabled & ~self._auton_is_idle
-        # The wrist is commanded down while intaking or while holding fuel (the real
-        # deployed-to-intake/index pose) and to the MID idle setpoint otherwise, then
-        # integrated for this tick. Idle is MID, not TOP: TOP is the stow pose the real
-        # robot only drives to deliberately, and it is the one pose that FOULS the trench
-        # (u_trench_safe = 0.175 < u_top), so idling there is both unfaithful and unsafe.
-        # Capture is gated on where the arm ACTUALLY is: the hardware cannot intake with
-        # the wrist raised (IntakeCommand.execute sets BOTTOM and runs the roller in the
-        # same branch), and the MID -> BOTTOM transit is committed travel.
+        # AUTO wrist pose, exactly the two branches of IntakeCommand.execute (lines 62-84):
+        # button held -> BOTTOM and the roller runs; button released -> the alternate raise
+        # location and the roller stops. Nothing anywhere consults what is in the path — the
+        # arm comes up the moment the button is released whether or not the robot is carrying
+        # a ball, because the index that moves the ball on is a different motor on a different
+        # command. The old `| holding fuel` term kept the intake deployed for the whole
+        # transit, which is a pose the hardware never adopts and which fouls the BUMP.
+        # Idle is MID (the default alternateRaiseLocation), not TOP: TOP is the deliberate
+        # stow, and it is the one pose that fouls the trench (u_trench_safe = 0.175 < u_top).
+        # Capture is gated on where the arm ACTUALLY is, and the MID -> BOTTOM transit is
+        # committed travel.
         wp = self._wrist_p
-        want_down = intake_flags | (self._fuel.hopper_counts() > 0)
-        auto_sp = np.where(want_down, wp.u_bottom, wp.u_mid)
+        auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_mid)
         cmd = self._wrist_cmd(gated)
         self._wrist.command(
             np.select(

@@ -217,15 +217,20 @@ is.
 | index (CAN 35) dynamics | — | — | — | **NOT IDENTIFIABLE** | The extracted parquet carries current/voltage/applied_output only — **no velocity, no position column** |
 | fire-rate ceiling | 2.15 | balls/s | — | **MEASURED** (empirical, index-limited) | p05 inter-shot gap 0.44 s over 395 gaps. Dip fraction is flat against previous gap (0.126 at 0.3–0.5 s vs 0.131 at > 3 s), so the flywheel fully recovers even at the fastest observed cadence — the limit is the **index/feed**, not the flywheel |
 
-**Implied feed ceiling.** With the path a serial queue, `transit_time` and the fire-rate
-ceiling stop being independent knobs: a ball cannot leave the muzzle until the one behind it
-has covered a ball diameter, so the queue's own throughput is `diameter / (path_length /
-transit_time)`. At `transit_time = 0.6 s` over a 0.624 m path that is **6.9 balls/s**, three
-times the **2.15 balls/s measured** from the p05 inter-shot gap. Either the intestine feed is
-slower than 0.6 s end to end, or the measured 0.44 s gap is dominated by index re-engage
-rather than transit. `shooting.fire_rate` (4.0/s) currently binds first, so nothing is broken
-today — but M4c should calibrate `transit_time` against that gap distribution rather than
-treating them as separate parameters.
+**Implied feed ceiling — now the calibration.** With the path a serial queue, `transit_time`
+and the fire-rate ceiling are not independent knobs: a ball cannot leave the muzzle until the
+one behind it has covered a ball diameter, so the queue's own throughput is `diameter /
+(path_length / transit_time)`. The old `transit_time = 0.6 s` fed **6.9 balls/s**, three times
+the **2.15 balls/s measured**, and `shooting.fire_rate` was the only thing holding the
+cadence down — a config number, not the robot.
+
+`transit_time` is therefore now **set from that gap**: 0.15 m of pitch at the p05 gap of
+0.44 s is a feed of **0.341 m/s**, and the 0.749 m route is **2.20 s** end to end. The gap is
+attributed to the FEED rather than to the flywheel because the per-ball velocity dip is the
+same fraction at a 0.3–0.5 s cadence as at > 3 s: the wheels are fully recovered even at the
+fastest cadence ever observed, so they cannot be what spaced the shots. What remains open for
+M4c is the split between transit and index re-engage *within* that 0.44 s; a shorter route
+with a slower feed would satisfy the same measurement.
 
 **Ball count is provably unobservable on the real robot.** Three independent tests over
 1 420 s of roller-on time, all negative: a rolling-median detrend gives 1 767 excursions with

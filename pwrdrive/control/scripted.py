@@ -184,9 +184,10 @@ _AUTON_HOLD_X_RED = 16.541 - 2.4
 _AUTON_NUDGE_MAX = 0.9  # m from the start y
 _AUTON_NUDGE_STEP = 0.35  # m per nudge attempt
 # Ticks a shot may stall (path not dropping) before the robot nudges sideways to try to
-# clear a blocked line of sight. 16 ticks ~= 0.32 s: longer than the fire-rate gap (0.25 s
-# at the 4 balls/s default) so a normal auto-fire cadence is never mistaken for a block.
-_AUTON_STALL_TICKS = 16
+# clear a blocked line of sight. Must clear the QUEUE's own inter-shot gap — one ball pitch
+# of feed travel, 0.44 s at the measured feed speed (mechanism.transit_time) — or a healthy
+# cadence reads as a block. 40 ticks = 0.8 s leaves most of a gap in hand.
+_AUTON_STALL_TICKS = 40
 
 # Center line (field mid-x). A blue robot must keep its bumper from going FULLY across it
 # (G403); the near collect target sits a safe margin short of the line on the robot's own
@@ -198,9 +199,11 @@ _CENTER_X = 16.541 / 2.0
 _AUTON_COLLECT_STANDOFF = 0.9
 # Unclog reflex. A jam does not clear itself (intake.py) and a path jammed at capacity has
 # no room for the ball that would shove it, so the only way out is the real Unclog button.
-# 90 ticks = 1.8 s of running the intake with nothing leaving the turret: far longer than any
-# legitimate feed gap, and the signal is one the real robot can produce (obs.feed_dry).
-_AUTON_UNCLOG_AFTER = 90
+# The floor here is a FULL EMPTY-PATH TRANSIT (2.2 s at the measured feed speed) plus a
+# spin-up: below that the routine unclogs a perfectly healthy ball halfway down the
+# intestine. 200 ticks = 4 s is comfortably past it and still far shorter than a jam lasts.
+# The signal is one the real robot can produce (obs.feed_dry).
+_AUTON_UNCLOG_AFTER = 200
 _AUTON_UNCLOG_TICKS = 12  # extake_interval_ticks is 5, so this ejects two balls.
 
 
@@ -288,15 +291,17 @@ class AutonShootSource:
             self._prev_hopper = obs.hopper
             self._stall = 0
             self._collecting = True
-            # Drive out toward the nearest IN_PLAY fuel that is still on our own side (never
-            # cross the center line), with the intake running. Fall back to the collect edge.
+            # Drive out toward the nearest IN_PLAY fuel in the CORRIDOR between the hold line
+            # and the collect edge, with the intake running. Fall back to the collect edge.
+            # The corridor, not the whole half: "on our own side" also admits fuel piled
+            # against the robot's own alliance wall BEHIND the start line, and a robot that
+            # picks one of those drives into its own corner, presses on the wall and spends
+            # the rest of AUTO reaching for a ball the wall keeps 0.4 m out of the mouth.
             tx, ty = self._collect_x, (self._start_y or obs.y)
             if obs.fuel_xy is not None and len(obs.fuel_xy):
-                own = obs.fuel_xy[
-                    obs.fuel_xy[:, 0] < self._collect_x
-                    if self._alliance == "blue"
-                    else obs.fuel_xy[:, 0] > self._collect_x
-                ]
+                lo, hi = sorted((self._hold_x, self._collect_x))
+                fx = obs.fuel_xy[:, 0]
+                own = obs.fuel_xy[(fx > lo) & (fx < hi)]
                 if len(own):
                     d2 = (own[:, 0] - obs.x) ** 2 + (own[:, 1] - obs.y) ** 2
                     k = int(np.argmin(d2))

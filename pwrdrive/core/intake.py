@@ -39,10 +39,22 @@ feel): full rate up to ``capture_v_good``, decaying above it because the roller 
 accelerate the ball before it is overrun; multiplied by a cosine lobe on the angle between
 the chassis velocity and the intake's own +x, because strafing sweeps a ball along the
 roller bar and out the side; and with a jam-at-intake penalty that grows as the approach
-speed falls to zero, because nothing then drives the ball through. A failed capture above
-``bounce_min_v`` EJECTS the ball with a short refractory — otherwise it just sits in the
-mouth and re-rolls, making capture effectively certain (88% within 5 ticks) and "bouncing
-off" impossible.
+speed falls to zero, because nothing then drives the ball through.
+
+INSIDE the band a failed roll changes nothing — the ball stays in the mouth and is rolled
+again next tick, which is the roller visibly working on it, and capture follows within a
+few ticks. ABOVE the band (``bounce_min_v``, which is the same physical threshold as
+``capture_v_good`` and must be kept equal to it) a failure means the ball was OVERRUN, and
+it is squeezed out of the mouth: forward with the chassis, sideways past the end of the
+roller bar, and up off the roller face. It has to leave sideways. The robot is still driving
+over it, so an eject that merely reverses the ball parks it against the bumper and the robot
+re-plows it for the whole refractory — which is what the mechanism used to do, and what it
+looked like was the roller running with a ball touching it and nothing happening for a third
+of a second.
+
+A ball joins the queue at the arc length it is ALREADY AT, not at ``s = 0``: the roller
+reaches several centimetres past the mouth reference point, so entering at zero threw the
+ball forward at the instant of capture and then pulled it back.
 
 Each ball in the path carries a PATH SUBSTATE:
 
@@ -93,8 +105,9 @@ What the real robot CAN see is exposed alongside them:
     command the robot issued itself, and those flywheel dips. It is what a driver actually
     reads a jam off: "I've been intaking for a second and nothing has come out."
 
-Extake (X) is the real ``Unclog`` (robot_code.md §8): while held, it reverse-ejects the
-FRONTMOST ball(s) out the intake, one per ``extake_interval_ticks``.
+Extake (X) is the real ``Unclog`` (robot_code.md §8): while held, the roller and the index
+both run in reverse, so the column is driven back toward the intake and the ball nearest the
+MOUTH comes out, one per ``extake_interval_ticks``.
 
 Fire orchestration: this system does NOT fire directly (the ShootingSystem owns validity +
 flight). ``tick`` returns a list of ``FireRequest`` (ball, robot) the Sim feeds to the
@@ -105,8 +118,8 @@ Determinism (DESIGN §3.1) — RNG call order per control tick, robots in index 
     * an extaking robot draws 2 uniforms per ejected ball;
     * an intaking robot draws, per *eligible* ball (in roller contact, dwelled, path not
       full) in ascending ball-id order: 1 uniform (capture roll); on success 1 more
-      (jam-at-intake roll); on FAILURE above ``bounce_min_v``, 2 more (bounce lateral +
-      spin);
+      (jam-at-intake roll); on FAILURE above ``bounce_min_v``, 2 more (eject side, eject
+      pop);
     * end-of-transit jam rolls: 1 uniform per ball arriving at ``s = L`` this tick;
     * shove self-jam rolls: 1 uniform per shove resolved.
 Eligibility/order are pure functions of state, so the draw sequence replays exactly.
@@ -201,6 +214,27 @@ class PathGeometry:
             return self._dir[-1]
         k = int(np.searchsorted(self._cum, s, side="right")) - 1
         return self._dir[k]
+
+    def nearest_s(self, p: np.ndarray) -> float:
+        """Queue coordinate of the point on the route closest to body-frame point ``p``.
+
+        What a ball's arc length ALREADY IS at the moment the roller takes it. Entering it at
+        a fixed ``s = 0`` instead teleports it to the mouth reference point, which for a ball
+        the robot has plowed a few centimetres into the mouth is a visible jump forward
+        followed by a reversal. The first segment extrapolates below zero, so a ball still
+        hanging out of the mouth gets a negative coordinate rather than being snapped in."""
+        best_s, best_d2 = 0.0, np.inf
+        for k in range(len(self._dir)):
+            a, d = self._pts[k], self._dir[k]
+            seg_len = self._cum[k + 1] - self._cum[k]
+            t = float((p - a) @ d)
+            t = t if k == 0 else max(0.0, t)
+            t = min(t, seg_len)
+            off = p - (a + d * t)
+            d2 = float(off @ off)
+            if d2 < best_d2:
+                best_d2, best_s = d2, float(self._cum[k] + t)
+        return best_s
 
 
 class IntakeSystem:
@@ -447,9 +481,9 @@ class IntakeSystem:
             rx, ry, rz, yaw = robot_pose[i]
 
             if extake[i]:
-                # Extake = Unclog: reverse-eject the FRONTMOST path ball out the intake.
+                # Extake = Unclog: the reversed feed pushes the column back out the mouth.
                 if self._extake_cd[i] == 0 and fuel.hoppers[i]:
-                    self._eject_front(data, i, rx, ry, yaw, rng)
+                    self._eject_mouth_ball(data, i, rx, ry, yaw, rng)
                     self._extake_cd[i] = ic.extake_interval_ticks
                 continue
 
@@ -497,11 +531,15 @@ class IntakeSystem:
                 if self._dwell_robot[ball] != i or self._dwell[ball] < ic.dwell_ticks:
                     continue
                 if rng.random() < cap_rate:
-                    self._capture_into_path(data, int(ball), i, tick, rng, jam_rate)
+                    self._capture_into_path(
+                        data, int(ball), i, tick, rng, jam_rate, local[ball]
+                    )
                     self._dwell[ball] = 0
                     self._dwell_robot[ball] = -1
                 elif abs(v_app) >= ic.bounce_min_v:
-                    self._bounce_off(data, int(ball), i, yaw, v_app, rng)
+                    self._bounce_off(
+                        data, int(ball), i, yaw, v_app, rng, float(local[ball, 1])
+                    )
                     self._dwell[ball] = 0
                     self._dwell_robot[ball] = -1
 
@@ -547,20 +585,31 @@ class IntakeSystem:
         yaw: float,
         v_app: float,
         rng: np.random.Generator,
+        lateral_offset: float = 0.0,
     ) -> None:
-        """A failed capture at speed throws the ball back out (2 uniform draws).
+        """The roller overran the ball: it is squeezed OUT OF THE MOUTH (2 uniform draws).
 
-        Without this a failed roll left the ball sitting in the mouth to be re-rolled next
-        tick, so capture was effectively certain given contact and "bouncing off" could not
-        happen. Ejecting it — plus a short refractory so this robot cannot immediately
-        re-attempt the same ball — is what makes high-speed approaches actually fail.
+        The ball is directly in front of a robot that is still driving forward, so it cannot
+        leave backwards — reversing it only parks it against the bumper, where the robot
+        catches up within a tick and plows it along for the whole refractory. What it can do
+        is ride up the face of the roller and out past the end of the bar, which is what
+        overrunning an over-the-bumper intake actually looks like. So the eject keeps most of
+        the chassis' forward speed (the ball is not going to end up under the robot), takes a
+        lateral component with a FLOOR toward one side, and pops up off the roller.
         """
         ic = self._ic
         c, s = np.cos(yaw), np.sin(yaw)
-        back = -abs(v_app) * ic.bounce_restitution
-        lat = rng.uniform(-ic.bounce_lateral, ic.bounce_lateral)
-        spin = rng.uniform(-ic.bounce_lateral, ic.bounce_lateral)
-        vel = np.array([c * back - s * (lat + spin), s * back + c * (lat + spin), 0.0])
+        fwd = abs(v_app) * (1.0 - ic.bounce_restitution)
+        mag = rng.uniform(-1.0, 1.0)
+        # Which END of the bar the ball goes out is set by which end it is already nearer,
+        # not by a fresh coin every eject: a ball that has started sliding one way keeps
+        # going. Re-drawing the side sent successive ejects in opposite directions and the
+        # ball just rattled around the middle of the mouth until the roller happened to take
+        # it. Only a ball still on the centreline gets its side from the draw.
+        side = np.sign(lateral_offset) if abs(lateral_offset) > 0.02 else np.sign(mag) or 1.0
+        lat = side * (ic.bounce_lateral_min + ic.bounce_lateral * abs(mag))
+        pop = ic.bounce_pop * rng.uniform(0.5, 1.0)
+        vel = np.array([c * fwd - s * lat, s * fwd + c * lat, pop])
         # Written straight to qvel: the ball never leaves IN_PLAY on a bounce, so there is
         # no FuelSystem transition to make.
         dof = self._fuel.dof_slice(ball)
@@ -577,14 +626,24 @@ class IntakeSystem:
         tick: int,
         rng: np.random.Generator,
         jam_rate: float | None = None,
+        local: np.ndarray | None = None,
     ) -> None:
-        """IN_PLAY -> HOPPERED: the ball joins the BACK of the serial queue, at the mouth or
-        (if the queue has already backed up to the mouth) hanging one pitch out of it. It may
-        JAM in the mouth on a seeded roll; either way it is marked a SHOVER, so if there is a
-        jam ahead of it, closing up against that jam will clear it."""
+        """IN_PLAY -> HOPPERED: the ball joins the BACK of the serial queue AT THE ARC LENGTH
+        IT IS ALREADY AT (``local`` is its body-frame position), backed off to a pitch behind
+        whatever is already queued. It may JAM in the mouth on a seeded roll; either way it is
+        marked a SHOVER, so if there is a jam ahead of it, closing up against that jam will
+        clear it.
+
+        Entering at a fixed ``s = 0`` teleported the ball to the mouth reference point. The
+        roller reaches ~8 cm past that point, so a ball being plowed into the mouth jumped
+        FORWARD at the instant of capture and then reversed — the one frame in the transit
+        where the ball visibly does something no ball does."""
         fuel = self._fuel
         path = fuel.hoppers[robot]
-        s_enter = 0.0 if not path else min(0.0, self._s[path[-1]] - self._pitch)
+        s_enter = 0.0 if local is None else self._path.nearest_s(np.asarray(local, float))
+        if path:
+            s_enter = min(s_enter, self._s[path[-1]] - self._pitch)
+        s_enter = max(s_enter, self._s_min)
         fuel.capture(data, ball, robot)  # appends to the back of the queue.
         self._s[ball] = s_enter
         jr = self._mc.jam_intake_rate if jam_rate is None else jam_rate
@@ -723,7 +782,7 @@ class IntakeSystem:
 
     # -- extake (Unclog) ----------------------------------------------------------------
 
-    def _eject_front(
+    def _eject_mouth_ball(
         self,
         data: mujoco.MjData,
         robot: int,
@@ -732,8 +791,13 @@ class IntakeSystem:
         yaw: float,
         rng: np.random.Generator,
     ) -> None:
-        """Reverse-eject the FRONTMOST path ball out the intake mouth (the real Unclog),
-        with seeded velocity (2 uniform draws: forward-speed jitter, lateral jitter)."""
+        """Reverse-eject the ball nearest the MOUTH out the intake (the real Unclog), with
+        seeded velocity (2 uniform draws: forward-speed jitter, lateral jitter).
+
+        Which ball leaves is decided by which way the feed runs, not by which end of the
+        queue is more interesting: reversing the roller and the index drives the column back
+        toward the intake, so the ball at the mouth is the one that comes out. Ejecting the
+        muzzle-end ball instead teleported it the full length of the intestine."""
         ic = self._ic
         c, s = np.cos(yaw), np.sin(yaw)
         ex = ic.capture_center[0]
@@ -746,7 +810,7 @@ class IntakeSystem:
         v_fwd = ic.extake_speed + rng.uniform(-ic.extake_jitter, ic.extake_jitter)
         v_lat = rng.uniform(-ic.extake_jitter, ic.extake_jitter)
         vel = np.array([c * v_fwd - s * v_lat, s * v_fwd + c * v_lat, 0.0])
-        ball = self._fuel.extake_front(data, robot, pos, vel)
+        ball = self._fuel.extake_back(data, robot, pos, vel)
         self._path_state.pop(ball, None)
         self._s.pop(ball, None)
         self._ds.pop(ball, None)
