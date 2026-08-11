@@ -255,3 +255,50 @@ def test_crest_transition_unloads_half_the_modules():
             seen_full = True
     assert seen_half, "no module ever came off the ground crossing the bump"
     assert seen_full, "robot never regained full support back on the carpet"
+
+
+def test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels():
+    """The floor is for the SETTLING case, and the settling case is "all four wheels down".
+
+    Ungated it also fired on the airborne one, which is the opposite situation with the same
+    signature — measured zero load. Crossing the crest at full command the two mid contacts
+    register geometrically and carry 0.0 N, and the robot was handed the full m*g floor:
+    668 N of traction budget, applied at the contact patches of a body in free flight, which
+    is a pitch moment as well as a shove. Measured at x = 4.920 on lane y = 2.4: cap
+    668.3 -> 0.0 N with the wheels reporting 0.0 N, and 670.4 -> 303.4 N one tick earlier
+    where they really do carry 252.9 N.
+    """
+    sim = _sim((2.5, 2.4, 0.0))
+    c = Controls.zeros(1)
+    c.chassis[0] = [3.5, 0.0, 0.0]
+    dt = sim._drivetrain  # noqa: SLF001
+
+    seen_unloaded = False
+    for _ in range(400):
+        s = sim.step(c)
+        x = float(s.robot_pose[0, 0])
+        if not (4.0 < x < 5.4):
+            continue
+        wheel_n = float(dt.wheel_normals()[0].sum())
+        cap = float(dt._f_cap_m[0].sum())  # noqa: SLF001
+        # Whatever sits in the budget above mu*N_wheels is the tipped frame-drag surrogate,
+        # which is brake-only by construction (the module targets are authority-scaled, so
+        # its residual can never propel). Grip is what this test bounds.
+        auth = float(dt._m_auth[0])  # noqa: SLF001
+        allowance = (1.0 - auth) * float(dt._tipped_drag[0])  # noqa: SLF001
+        grip = cap - allowance
+        if wheel_n <= 1e-6:
+            seen_unloaded = True
+            assert grip <= 1e-6, (
+                f"grip {grip:.1f} N at x={x:.3f} with 0 N measured on the wheels"
+            )
+            continue
+        # Loaded: the same bound to 2%. It is not exact because the chassis total and the
+        # per-wheel sum are two different contact filters — `_normal_force` counts every
+        # non-fuel body contact steeper than _MIN_GROUND_NZ, `wheel_normals` only the four
+        # wheel colliders — so mid-transit they disagree by about a percent.
+        assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001
+            f"grip {grip:.1f} N at x={x:.3f} exceeds mu*N = "
+            f"{dt._wheel_cof[0] * wheel_n:.1f} N on {wheel_n:.1f} N of measured wheel load"  # noqa: SLF001
+        )
+    assert seen_unloaded, "the crest transit never unloaded the wheels — probe is not testing"

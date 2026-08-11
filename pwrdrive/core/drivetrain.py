@@ -1133,6 +1133,17 @@ class SwerveDrivetrain:
         heavy-contact normals, so a robot nosing up a ball pile or a depot curb loses
         drive as its weight comes off the carpet instead of powering itself over. The
         uprightness authority taper itself lives in apply_substep.
+
+        The floor ALSO requires all four corners to have terrain in reach. Its job is to
+        cover the settling case — a robot resting square on the carpet whose solver impulse
+        has not built yet — and that case is exactly "every wheel is down". Without the
+        gate the floor is the only thing sizing the budget whenever the measured load is
+        zero, which is not the settling case but the AIRBORNE one: crossing the BUMP crest
+        the two mid contacts register geometrically and carry 0 N, and the robot claimed a
+        full 668 N of traction — m*g of shove with nothing under it, applied at the contact
+        patches, i.e. a pitch moment on a body in free flight. `_sample_wheel_support` and
+        `_load_share` between them already answer this honestly; the floor was overriding
+        both.
         """
         total_nz = 0.0
         contacted = False
@@ -1160,7 +1171,12 @@ class SwerveDrivetrain:
         # robot has full traction even before the solver reports a force). Tilted: only the
         # measured vertical contact normal supports traction. Ceiling in both cases so a
         # collision-normal spike can't inflate tractive authority.
-        floor = float(self._weight[robot]) * up_z if up_z >= self._up_floor else 0.0
+        square = bool(self._m_support[robot].min() >= 1.0)
+        floor = (
+            float(self._weight[robot]) * up_z
+            if (up_z >= self._up_floor and square)
+            else 0.0
+        )
         if total_nz < floor:
             return floor
         return min(total_nz, float(self._normal_ceiling[robot]))
