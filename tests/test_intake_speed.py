@@ -263,6 +263,41 @@ def test_an_overrun_ball_leaves_the_mouth_sideways():
     assert cleared >= len(SEEDS) * 0.7, f"only {cleared}/{len(SEEDS)} balls got out of the mouth"
 
 
+def test_a_full_path_shoves_a_ball_aside_instead_of_bulldozing_it():
+    """A robot whose path is full has nowhere to put the next ball — but the ball is still
+    against a spinning roller, with the robot still driving at it, so above the band it goes
+    out the side like any other overrun ball. The capture loop used to break out on a full
+    path, taking no roll and no eject, so a loaded robot pushed a ball around the field for
+    as long as it kept driving. Now common: the path holds three and each takes 2.2 s."""
+    from pwrdrive.core.model import INTAKE_HALF_LEN
+
+    cfg = Config(
+        seed=7,
+        fuel=FuelConfig(pool_size=8, depot_count=0, chute_count=0, preload=3),
+        robots=(RobotEntry(name="r0", start_pose=(1.6, 4.0, 0.0)),),
+    )
+    sim = Sim(cfg)
+    sim.reset(7)
+    assert int(sim.state().robot_hopper[0]) == cfg.mechanism.path_capacity, "path must be full"
+    loose = cfg.fuel.preload  # first ball not preloaded into the path.
+    pose0 = sim._robot_pose4()[0]
+    qp, dof = sim.fuel.qpos_slice(loose), sim.fuel.dof_slice(loose)
+    sim._data.qpos[qp.start : qp.start + 3] = [pose0[0] + 1.4, pose0[1], 0.075]
+    sim._data.qvel[dof.start : dof.start + 6] = 0.0
+
+    c = Controls.zeros(1)
+    c.intake_active[0] = True
+    c.chassis[0] = [3.2, 0.0, 0.0]
+    lateral = 0.0
+    for _ in range(120):
+        sim.step(c)
+        pose = sim._robot_pose4()[0]
+        b = sim.fuel.positions(sim._data)[loose]
+        dx, dy = b[0] - pose[0], b[1] - pose[1]
+        lateral = max(lateral, abs(np.sin(-pose[3]) * dx + np.cos(-pose[3]) * dy))
+    assert lateral > INTAKE_HALF_LEN, f"ball never left the mouth ({lateral:.2f} m off axis)"
+
+
 def test_the_path_cannot_feed_faster_than_the_robot_has_ever_fed():
     """``mechanism.transit_time`` and the fire-rate ceiling are not independent knobs: the
     queue is serial, so consecutive shots are one ball diameter of feed travel apart. The p05

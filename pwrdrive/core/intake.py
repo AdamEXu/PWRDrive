@@ -116,10 +116,10 @@ path queue and substates stay consistent.
 
 Determinism (DESIGN §3.1) — RNG call order per control tick, robots in index order:
     * an extaking robot draws 2 uniforms per ejected ball;
-    * an intaking robot draws, per *eligible* ball (in roller contact, dwelled, path not
-      full) in ascending ball-id order: 1 uniform (capture roll); on success 1 more
-      (jam-at-intake roll); on FAILURE above ``bounce_min_v``, 2 more (eject side, eject
-      pop);
+    * an intaking robot draws, per *eligible* ball (in roller contact, dwelled) in ascending
+      ball-id order: 1 uniform (capture roll), skipped entirely when the path has no room;
+      on success 1 more (jam-at-intake roll); on FAILURE above ``bounce_min_v``, 2 more
+      (eject side, eject pop);
     * end-of-transit jam rolls: 1 uniform per ball arriving at ``s = L`` this tick;
     * shove self-jam rolls: 1 uniform per shove resolved.
 Eligibility/order are pure functions of state, so the draw sequence replays exactly.
@@ -525,12 +525,16 @@ class IntakeSystem:
             cap_rate, jam_rate = self.approach_rates(v_app, v_lat)
 
             # Capture rolls: eligible = dwelled in this robot's reach; ascending ball id.
+            # A path with no room takes NO capture roll, but the ball is still against a
+            # spinning roller and the robot is still driving at it — so above the band it
+            # still gets squeezed out the side. It used to just break out of the loop, which
+            # left a full robot silently bulldozing a ball around the field for as long as it
+            # kept driving.
             for ball in ids:
-                if not self._has_room(i):
-                    break  # path full, or the queue has backed out of the mouth.
+                room = self._has_room(i)
                 if self._dwell_robot[ball] != i or self._dwell[ball] < ic.dwell_ticks:
                     continue
-                if rng.random() < cap_rate:
+                if room and rng.random() < cap_rate:
                     self._capture_into_path(
                         data, int(ball), i, tick, rng, jam_rate, local[ball]
                     )
