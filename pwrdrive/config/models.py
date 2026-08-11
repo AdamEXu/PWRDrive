@@ -1470,7 +1470,14 @@ class Lighting(BaseModel):
     cols: int = 4
     rows: int = 2
     height: float = 9.0  # m above the carpet; arena high-bay height
-    diffuse: float = 0.30  # per fixture
+    # Per-fixture diffuse. MuJoCo point lights default to no distance attenuation, so
+    # every fixture lights every point and the total irradiance is ~5.5x one fixture:
+    # 0.12 is what keeps a white field panel off the 255 rail. Measured over 20 onboard
+    # frames: 0% of pixels clipped and 0% crushed to black, against 0.59% and 0.22% under
+    # the headlight. Raising it to 0.30 clips 10% of pixels, and clipping a saturated
+    # colour distorts its hue enough to move a chroma threshold (it flipped the fuel
+    # detector's yellow gate on the depot floor).
+    diffuse: float = 0.12
     ambient: float = 0.25  # bounce fill, so shadowed carpet is dim rather than black
     shadows: bool = True
     shadow_casters: int = 1  # how many of the fixtures cast; the rest are fill

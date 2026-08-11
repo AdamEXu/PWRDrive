@@ -42,6 +42,8 @@ _FUEL_RGBA = "0.95 0.82 0.15 1"
 _RED_RGB = "0.867 0.067 0.067 1"
 _BLUE_RGB = "0.067 0.067 0.867 1"
 
+_TAG_EMISSION = 0.55
+
 def cad_material_name(rgba: tuple[float, float, float, float]) -> str:
     """MJCF material name for a CAD base color — keyed by the color so it is shared."""
     r, g, b, a = (int(round(min(1.0, max(0.0, c)) * 255)) for c in rgba)
@@ -981,12 +983,10 @@ def _add_visual_asset_block(
                 "name": f"mat_tag{tp.tag_id}",
                 "texture": tex_name,
                 # UV-mapped quad mesh -> texuniform stays false (explicit texcoords).
-                # Matte print + emission so the black/white squares read cleanly on
-                # camera regardless of light angle (an AprilTag is flat matte paper).
                 "specular": "0",
                 "shininess": "0",
                 "reflectance": "0",
-                "emission": "0.55",
+                "emission": f"{_TAG_EMISSION}",
             },
         )
 
