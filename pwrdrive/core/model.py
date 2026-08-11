@@ -42,7 +42,23 @@ _FUEL_RGBA = "0.95 0.82 0.15 1"
 _RED_RGB = "0.867 0.067 0.067 1"
 _BLUE_RGB = "0.067 0.067 0.867 1"
 
-_TAG_EMISSION = 0.55
+# An AprilTag is matte paper. Emission is self-luminance, so an emissive tag cannot be
+# shadowed, dimmed or reddened — precisely the variable a real detector has to survive,
+# and the one this simulator existed to rehearse. 0.55 was propping the tags up against a
+# camera-attached headlight; with fixed overhead lights there is nothing left to prop up.
+#
+# Measured cost of dropping it (scripts/perception/lighting_ab.py tags, tag 20 head-on):
+# the detection envelope is 1.5-6.0 m either way — the 6.5 m cliff is angular resolution,
+# the tag subtending ~12 px — and corner reprojection error is identical to 0.01 px. What
+# changes is decision margin, which halves (120 -> 59 at 2 m, 42 -> 20 at 6 m): the
+# detector keeps the same reach with realistic headroom instead of a 2x synthetic cushion.
+#
+# The tag now reads DIMMER than a real one would (white modules ~99/255 against a p99
+# frame level of ~194), because MuJoCo has no global illumination: a vertical surface
+# under downward fixtures is lit by grazing light plus the flat `ambient` term, with no
+# bounce off the venue's walls. That errs pessimistic on tag detection, which is the safe
+# direction for sim2real.
+_TAG_EMISSION = 0.0
 
 def cad_material_name(rgba: tuple[float, float, float, float]) -> str:
     """MJCF material name for a CAD base color — keyed by the color so it is shared."""

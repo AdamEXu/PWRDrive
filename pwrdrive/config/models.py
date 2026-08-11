@@ -1479,8 +1479,19 @@ class Lighting(BaseModel):
     # detector's yellow gate on the depot floor).
     diffuse: float = 0.12
     ambient: float = 0.25  # bounce fill, so shadowed carpet is dim rather than black
-    shadows: bool = True
-    shadow_casters: int = 1  # how many of the fixtures cast; the rest are fill
+    # Shadows are physically right and, at this rig, not worth their price. Cost is
+    # +21 ms/frame per CASTING light at 800x600 and flat in `shadowsize` (1024, 2048 and
+    # 4096 all measure the same) — it is an extra geometry pass, not a fill cost. What it
+    # buys is small, because a venue lit by eight fixtures has eight overlapping soft
+    # shadows and no dark one: blocking one fixture of eight leaves the ambient floor and
+    # the other seven. Measured carpet luminance beside a robot, 68.3 unshadowed against
+    # 68.0 with one caster (0.4%) and 61.9 with all eight (9%); deep under the hub
+    # overhang, 23.6 / 23.4 / 17.8 (25% at eight casters). Eight casters is 184 ms/frame,
+    # 11.6x the 15.7 ms base, against a perception budget that is already ~99% of the
+    # step. Turn it on for offline work — domain-randomisation datasets, shadow-
+    # robustness studies — where the frame rate does not matter.
+    shadows: bool = False
+    shadow_casters: int = 8  # how many of the fixtures cast; the rest are fill
     shadowsize: int = 2048  # per-light shadow map edge, px
 
     @model_validator(mode="after")
@@ -1489,6 +1500,11 @@ class Lighting(BaseModel):
             raise ValueError(
                 f"lighting asks for {self.cols}x{self.rows} fixtures; MuJoCo renders at "
                 "most 8 lights, so the extras would be silently dropped"
+            )
+        if self.shadow_casters > self.cols * self.rows:
+            raise ValueError(
+                f"{self.shadow_casters} shadow casters but only "
+                f"{self.cols * self.rows} fixtures"
             )
         return self
 

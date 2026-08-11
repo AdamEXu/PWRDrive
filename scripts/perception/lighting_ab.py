@@ -97,33 +97,40 @@ def tags() -> None:
 
     cam = "front_left"
     mount = reconciled_mounts()[cam]
-    ranges = [1.0, 2.0, 3.0, 4.0, 5.0, 6.5, 8.0, 9.5, 11.0, 12.5]
+    import pwrdrive.core.model as M
+
+    cases = [("headlight", 0.55), ("overhead", 0.55), ("overhead", 0.0)]
+    ranges = [1.5, 2.0, 3.0, 4.0, 5.0, 5.5, 6.0, 6.5, 8.0]
     print(f"tag {TAG_ID} at {TAG_XY}, robot on the y={LANE_Y} lane, tag centred in {cam}")
-    print(f"{'range':>6} | " + " | ".join(f"{m:^32}" for m in MODES))
-    print(f"{'m':>6} | " + " | ".join(f"{'det margin  reproj px   luma':^32}" for _ in MODES))
+    print(f"{'range':>6} | " + " | ".join(f"{m + ' em=' + str(e):^30}" for m, e in cases))
+    print(f"{'m':>6} | " + " | ".join(f"{'det margin  reproj px  luma':^30}" for _ in cases))
     for d in ranges:
         x = TAG_XY[0] + math.sqrt(max(d * d - (LANE_Y - TAG_XY[1]) ** 2, 0.01))
         # Point the mount (not the chassis) at the tag: the camera sits off-centre and
         # 45 deg off the chassis axis, so a chassis-aimed robot loses the tag by 4 m.
         yaw = math.atan2(TAG_XY[1] - LANE_Y, TAG_XY[0] - x) - mount.yaw
         cells = []
-        for mode in MODES:
-            sim, _ = _sim(mode, [(x, LANE_Y, yaw)])
-            fr = FeedRenderer(sim, 0)
+        for mode, em in cases:
+            old, M._TAG_EMISSION = M._TAG_EMISSION, em
             try:
-                rgb = fr.render(cam)
+                sim, _ = _sim(mode, [(x, LANE_Y, yaw)])
+                fr = FeedRenderer(sim, 0)
+                try:
+                    rgb = fr.render(cam)
+                finally:
+                    fr.close()
             finally:
-                fr.close()
+                M._TAG_EMISSION = old
             hit = [t for t in _detect(rgb, cam) if t.tag_id == TAG_ID]
             f = rgb.astype(np.float64)
             luma = (0.2126 * f[..., 0] + 0.7152 * f[..., 1] + 0.0722 * f[..., 2]).mean()
             if hit:
                 t = hit[0]
                 cells.append(
-                    f"{'Y':^4}{t.decision_margin:7.1f}{_reproj_px(t, cam):11.2f}{luma:9.1f} "
+                    f"{'Y':^4}{t.decision_margin:7.1f}{_reproj_px(t, cam):10.2f}{luma:8.1f} "
                 )
             else:
-                cells.append(f"{'.':^4}{'--':>7}{'--':>11}{luma:9.1f} ")
+                cells.append(f"{'.':^4}{'--':>7}{'--':>10}{luma:8.1f} ")
         print(f"{d:6.1f} | " + " | ".join(cells))
 
 
@@ -140,6 +147,7 @@ def _depth_poses() -> list[tuple[float, float, float]]:
 
 def depth() -> None:
     from pwrdrive.perception.depth import DepthEstimator, run_frame
+    from pwrdrive.perception.depth.geometry_anchors import FieldGeometryAnchorSource
     from pwrdrive.perception.depth.truth import TruthRenderer
     from pwrdrive.render.cameras import CAMERA_ORDER
 
@@ -151,11 +159,16 @@ def depth() -> None:
         for pose in _depth_poses():
             sim, _ = _sim(mode, [pose])
             tr = TruthRenderer(sim, robot_index=0)
+            geo = FieldGeometryAnchorSource(sim, robot_index=0)
             try:
                 for cam in CAMERA_ORDER:
                     rgb, gt = tr.render_rgbd(cam)
                     for src in rows:
-                        kw = {"est_pose": pose} if src == "geometry" else {}
+                        kw = (
+                            {"est_pose": pose, "geometry_source": geo}
+                            if src == "geometry"
+                            else {}
+                        )
                         try:
                             r = run_frame(rgb, cam, est, anchor_source=src, depth_gt=gt, **kw)
                         except Exception:

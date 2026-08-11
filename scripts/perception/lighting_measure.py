@@ -264,24 +264,25 @@ def frames() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     keep = {
         "headlight (was)": "headlight",
-        "overhead 4x2@9m no shadow": "overhead_noshadow",
-        "overhead 4x2@9m shadow 2048": "overhead_shadow",
+        "overhead, no shadow": "overhead_noshadow",
+        "overhead, 1 caster @2048": "overhead_shadow",
+        "overhead, 8 casters @2048": "overhead_shadow8",
     }
     for name, slug in keep.items():
         m = _model(rigs()[name])
         d = mujoco.MjData(m)
         mujoco.mj_forward(m, d)
         r = mujoco.Renderer(m, height=RES[1], width=RES[0])
-        for cam in ("robot0_cam_front", "robot0_cam_rear_left", "topdown"):
+        for cam in ("robot0_cam_front_left", "robot0_cam_rear_left"):
             cid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, cam)
             r.update_scene(d, camera=cid)
             Image.fromarray(r.render()).save(OUT / f"{slug}_{cam}.png")
         cam = mujoco.MjvCamera()
         cam.type = mujoco.mjtCamera.mjCAMERA_FREE
-        cam.lookat[:] = [6.0, 4.0, 0.6]
-        cam.distance = 8.0
-        cam.elevation = -22.0
-        cam.azimuth = 150.0
+        cam.lookat[:] = [7.2, 4.0, 0.4]
+        cam.distance = 5.0
+        cam.elevation = -20.0
+        cam.azimuth = 140.0
         r.update_scene(d, camera=cam)
         Image.fromarray(r.render()).save(OUT / f"{slug}_oblique.png")
         r.close()
