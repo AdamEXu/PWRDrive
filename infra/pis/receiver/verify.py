@@ -84,7 +84,7 @@ def main() -> int:
     fps = n / dt if dt > 0 else 0.0
     # continuity: counters should be strictly increasing (allow the stream to
     # start mid-sequence; just require no backward jumps and no stalls).
-    gaps = sum(1 for a, b in zip(counters, counters[1:]) if b <= a)
+    gaps = sum(1 for a, b in zip(counters, counters[1:], strict=False) if b <= a)
     span = counters[-1] - counters[0]
     print(f"[verify] read {n} frames in {dt:.2f}s => {fps:.1f} fps")
     print(f"[verify] counter span {counters[0]}..{counters[-1]} (delta {span}), "

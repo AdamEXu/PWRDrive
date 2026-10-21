@@ -14,6 +14,7 @@ Supported pixel formats: YUYV (YUY2), GRAY8 (GREY), MJPG.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import fcntl
 import os
@@ -135,12 +136,10 @@ class V4L2Output:
         os.write(self.fd, frame)
 
     def close(self) -> None:
-        try:
+        with contextlib.suppress(OSError):
             os.close(self.fd)
-        except OSError:
-            pass
 
-    def __enter__(self) -> "V4L2Output":
+    def __enter__(self) -> V4L2Output:
         return self
 
     def __exit__(self, *exc) -> None:

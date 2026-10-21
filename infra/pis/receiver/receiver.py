@@ -28,6 +28,7 @@ via the --latency-log option.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import socket
 import struct
 import sys
@@ -58,25 +59,24 @@ def serve(device: str, host: str, port: int, latency_log: str | None) -> None:
     srv.listen(1)
     print(f"[receiver] listening on {host}:{port} -> {device}", flush=True)
 
-    latf = open(latency_log, "w") if latency_log else None
-    if latf:
-        latf.write("frame_idx,latency_ms\n")
-
-    try:
-        while True:
-            conn, addr = srv.accept()
-            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            print(f"[receiver] connection from {addr}", flush=True)
-            try:
-                _handle_conn(conn, device, latf)
-            except (ConnectionError, OSError) as e:
-                print(f"[receiver] connection ended: {e}", flush=True)
-            finally:
-                conn.close()
-    finally:
+    with (
+        open(latency_log, "w") if latency_log else contextlib.nullcontext()
+    ) as latf:
         if latf:
-            latf.close()
-        srv.close()
+            latf.write("frame_idx,latency_ms\n")
+        try:
+            while True:
+                conn, addr = srv.accept()
+                conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                print(f"[receiver] connection from {addr}", flush=True)
+                try:
+                    _handle_conn(conn, device, latf)
+                except (ConnectionError, OSError) as e:
+                    print(f"[receiver] connection ended: {e}", flush=True)
+                finally:
+                    conn.close()
+        finally:
+            srv.close()
 
 
 def _handle_conn(conn: socket.socket, device: str, latf) -> None:

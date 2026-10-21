@@ -72,9 +72,9 @@ def overlay_camera_paths(b64_blob: str) -> str:
     """Decode, swap camera_path per CAMERA_PATH_OVERLAY, re-encode to base64."""
     # Import the team's generated thrift types (needs PYTHONPATH=src at runtime;
     # this function is run under _team_python() with that env set by main()).
-    from thrift.transport import TTransport
-    from thrift.protocol import TBinaryProtocol
     from backend.generated.thrift.config.ttypes import Config
+    from thrift.protocol import TBinaryProtocol
+    from thrift.transport import TTransport
 
     raw = base64.b64decode(b64_blob)
     tin = TTransport.TMemoryBuffer(raw)
@@ -110,7 +110,10 @@ def main() -> int:
     # Step 1+2+3 must run under a Python that can import the generated thrift
     # package. If we're not that Python, re-exec ourselves under it.
     tp = _team_python()
-    if os.path.realpath(tp) != os.path.realpath(sys.executable) or "GENCFG_REEXEC" not in os.environ:
+    if (
+        os.path.realpath(tp) != os.path.realpath(sys.executable)
+        or "GENCFG_REEXEC" not in os.environ
+    ):
         env = dict(os.environ)
         env["PYTHONPATH"] = f"{TEAM_REPO / 'src'}:{env.get('PYTHONPATH', '')}"
         env["GENCFG_REEXEC"] = "1"

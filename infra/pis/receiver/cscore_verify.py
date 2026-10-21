@@ -98,7 +98,10 @@ def main() -> int:
             continue
         h, w = frame.shape[:2]
         if (w, h) != (args.width, args.height):
-            print(f"RESULT=FAIL reason=geometry_{w}x{h} negotiated={pf_name}_{got.width}x{got.height}")
+            print(
+                f"RESULT=FAIL reason=geometry_{w}x{h} "
+                f"negotiated={pf_name}_{got.width}x{got.height}"
+            )
             return 1
         counters.append(decode_counter(frame))
         n += 1
@@ -109,7 +112,7 @@ def main() -> int:
         return 1
 
     fps = n / dt if dt > 0 else 0.0
-    gaps = sum(1 for a, b in zip(counters, counters[1:]) if b <= a)
+    gaps = sum(1 for a, b in zip(counters, counters[1:], strict=False) if b <= a)
     span = counters[-1] - counters[0]
     print(f"[cscore] grabbed {n} frames in {dt:.2f}s => {fps:.1f} fps")
     print(f"[cscore] counter span {counters[0]}..{counters[-1]} (delta {span}), "
