@@ -155,7 +155,6 @@ class Surface:
         normal /= np.linalg.norm(normal, axis=-1, keepdims=True) + 1e-12
         return p + normal * self.relief(u, t)[..., None]
 
-
     def drape(self, u, t, lift):
         """Points `lift` above the cover mesh (not the exact surface, which it only approximates)."""
         for us, ts, grid in self.grids:
@@ -350,9 +349,7 @@ def build_bumpers(spec, rng, robot_id, collection, parent):
     board = materials.simple(f"{tag}_board", (0.62, 0.47, 0.30), 0.85, variation=0.3)
 
     verts, faces, uvs, slots, attrs = _cover_mesh(surface, pieces, closed)
-    objects = [
-        _make_object(f"{tag}_bumper", verts, faces, uvs, (cover, board), slots, attrs, collection, parent)
-    ]
+    objects = [_make_object(f"{tag}_bumper", verts, faces, uvs, (cover, board), slots, attrs, collection, parent)]
 
     ink = materials.numeral(f"{tag}_ink", number["white"], number["peel"], b["wear"], b["wrinkle"], offset)
     sides = []
@@ -376,7 +373,9 @@ def build_bumpers(spec, rng, robot_id, collection, parent):
         gx, gy = np.meshgrid(np.linspace(-w / 2, w / 2, nu), np.linspace(-h / 2, h / 2, nt), indexing="ij")
         flat = np.stack((gx.ravel(), gy.ravel()), 1)
         quads = [
-            (a * nt + c, a * nt + nt + c, a * nt + nt + 1 + c, a * nt + 1 + c) for a in range(nu - 1) for c in range(nt - 1)
+            (a * nt + c, a * nt + nt + c, a * nt + nt + 1 + c, a * nt + 1 + c)
+            for a in range(nu - 1)
+            for c in range(nt - 1)
         ]
         draped, uv = _drape(surface, flat, centre, surface.t_face + rng.uniform(-0.01, 0.04), 0.0013)
         shade = tuple(float(np.clip(c * rng.uniform(0.75, 1.3), 0, 1)) for c in b["shade"])

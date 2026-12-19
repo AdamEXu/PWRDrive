@@ -76,10 +76,14 @@ def main():
         faces.append(info["faces"])
         if problems:
             failed += 1
-            print(f"CHECK seed {spec['seed']} {spec['bumper']['layout']} {spec['number']['font']}: {'; '.join(problems)}")
+            print(
+                f"CHECK seed {spec['seed']} {spec['bumper']['layout']} {spec['number']['font']}: {'; '.join(problems)}"
+            )
         remove_robot(info)
     left = len(bpy.data.objects) + len(bpy.data.meshes) + len(bpy.data.materials)
-    print(f"CHECK {args.count - failed}/{args.count} passed, faces {min(faces)}-{max(faces)}, {left} datablocks left over")
+    print(
+        f"CHECK {args.count - failed}/{args.count} passed, faces {min(faces)}-{max(faces)}, {left} datablocks left over"
+    )
     if failed or left:
         raise SystemExit(1)
 

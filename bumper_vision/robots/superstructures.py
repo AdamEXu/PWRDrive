@@ -30,7 +30,9 @@ def _elevator(mb, x, half, height, raised, lean=0.0, stages=2):
             h = half - 0.034 * k
             low = raised * k / max(1, stages - 1) * 0.9 if k else 0.0
             for side in (-1, 1):
-                mb.beam("holes" if k == 0 else "structure", (0, side * h, low), (0, side * h, low + height), 0.0254, 0.05)
+                mb.beam(
+                    "holes" if k == 0 else "structure", (0, side * h, low), (0, side * h, low + height), 0.0254, 0.05
+                )
             _crossbar(mb, 0, low + height - 0.02, h, "structure")
             _crossbar(mb, 0, low + 0.03, h, "structure")
             mb.cylinder("steel", (0.03, -h, low + height * 0.97), (0.03, h, low + height * 0.97), 0.006, 8)
@@ -52,7 +54,14 @@ def _elevator(mb, x, half, height, raised, lean=0.0, stages=2):
 def _claw(mb, origin, angle, half, rng, reach=0.28):
     """Two plates holding wheeled rollers."""
     with mb.at(origin, rot((0, 1, 0), -angle)):
-        plate = [(-0.03, -0.05), (reach * 0.5, -0.075), (reach, -0.03), (reach, 0.03), (reach * 0.5, 0.085), (-0.03, 0.05)]
+        plate = [
+            (-0.03, -0.05),
+            (reach * 0.5, -0.075),
+            (reach, -0.03),
+            (reach, 0.03),
+            (reach * 0.5, 0.085),
+            (-0.03, 0.05),
+        ]
         key = ("clear", "structure", "black", "print")[rng.integers(4)]
         for side in (-1, 1):
             mb.plate(key, plate, (0, side * half, 0), (1, 0, 0), (0, 0, 1), 0.006)
@@ -137,7 +146,11 @@ def double_arm(mb, spec, hx, hy, rng):
     mb.beam("holes", elbow, tip, 0.05)
     mb.cylinder("steel", elbow - Y * half, elbow + Y * half, 0.012, 10)
     mb.cylinder("accent", elbow + Y * half * 0.75, elbow + Y * (half * 0.75 + 0.012), 0.07, 24)
-    mb.tube("black", [(x, half, height - 0.1), (x, half, height + 0.1), elbow + (0, half, 0.05), (elbow + tip) / 2, tip], 0.01)
+    mb.tube(
+        "black",
+        [(x, half, height - 0.1), (x, half, height + 0.1), elbow + (0, half, 0.05), (elbow + tip) / 2, tip],
+        0.01,
+    )
     _claw(mb, tip, rng.uniform(-1.4, 0.2), 0.09, rng, 0.18)
     signal_light(mb, (x - 0.1, 0, height * 0.6))
     return height
@@ -157,7 +170,14 @@ def _hood(mb, centre, half, radius, start, end, key):
         p0, p1 = c + _polar(t0, radius), c + _polar(t1, radius)
         mb.beam(key, p0, p1 + (p1 - p0) * 0.02, 0.004, 2 * half, up=Y)
     for side in (-1, 1):
-        mb.plate("structure", _arc_plate(radius + 0.03, 0.05, start - 0.3, end + 0.2), c + Y * side * half, (1, 0, 0), (0, 0, 1), 0.006)
+        mb.plate(
+            "structure",
+            _arc_plate(radius + 0.03, 0.05, start - 0.3, end + 0.2),
+            c + Y * side * half,
+            (1, 0, 0),
+            (0, 0, 1),
+            0.006,
+        )
 
 
 def hooded_shooter(mb, spec, hx, hy, rng):
@@ -166,7 +186,9 @@ def hooded_shooter(mb, spec, hx, hy, rng):
     radius = rng.uniform(0.17, 0.22)
     for side in (-1, 1):
         panel = [(-0.2, DECK), (0.28, DECK), (0.16, z + 0.02), (0.02, z + 0.1), (-0.14, z + 0.04)]
-        mb.plate(("structure", "black", "clear")[rng.integers(3)], panel, (x, side * half, 0), (1, 0, 0), (0, 0, 1), 0.006)
+        mb.plate(
+            ("structure", "black", "clear")[rng.integers(3)], panel, (x, side * half, 0), (1, 0, 0), (0, 0, 1), 0.006
+        )
     _hood(mb, (x, 0, z), half * 0.95, radius, 1.2, 2.9, "clear" if rng.random() < 0.6 else "smoke")
     roller(mb, (x, -half, z), (x, half, z), "wheel_b", 0.051, int(rng.integers(3, 8)))
     roller(mb, (x + 0.06, -half, z - 0.15), (x + 0.06, half, z - 0.15), "wheel_a", 0.03, 5)
@@ -181,7 +203,12 @@ def hooded_shooter(mb, spec, hx, hy, rng):
 
 def _hopper(mb, x0, x1, half, z0, z1, flare, key, posts=True):
     corners = [(x0, -half), (x1, -half), (x1, half), (x0, half)]
-    top = [(x0 - flare, -half - flare), (x1 + flare, -half - flare), (x1 + flare, half + flare), (x0 - flare, half + flare)]
+    top = [
+        (x0 - flare, -half - flare),
+        (x1 + flare, -half - flare),
+        (x1 + flare, half + flare),
+        (x0 - flare, half + flare),
+    ]
     for i in range(4):
         j = (i + 1) % 4
         a, b = np.array((*corners[i], z0)), np.array((*corners[j], z0))
@@ -217,7 +244,14 @@ def turret_hopper(mb, spec, hx, hy, rng):
             mb.beam("holes", (x + sx * 0.12, sy * 0.12, DECK), (x + sx * 0.12, sy * 0.12, z - 0.02), 0.0254)
     with mb.at((x, 0, z), rot((0, 0, 1), rng.uniform(-np.pi, np.pi))):
         for side in (-1, 1):
-            mb.plate("structure", [(-0.11, 0), (0.11, 0), (0.06, 0.16), (-0.07, 0.16)], (0, side * 0.07, 0), (1, 0, 0), (0, 0, 1), 0.006)
+            mb.plate(
+                "structure",
+                [(-0.11, 0), (0.11, 0), (0.06, 0.16), (-0.07, 0.16)],
+                (0, side * 0.07, 0),
+                (1, 0, 0),
+                (0, 0, 1),
+                0.006,
+            )
         _hood(mb, (0, 0, 0.12), 0.066, 0.13, 1.0, 2.8, "print")
         roller(mb, (0, -0.07, 0.12), (0, 0.07, 0.12), "wheel_b", 0.048, 2)
         motor(mb, (0, 0.075, 0.1), Y, 0.08)
@@ -255,14 +289,27 @@ def telescope_arm(mb, spec, hx, hy, rng):
     x, height = -hx * 0.7, rng.uniform(0.3, 0.5)
     half = hy * 0.3
     for side in (-1, 1):
-        mb.plate("structure", [(-0.1, DECK), (0.14, DECK), (0.05, height + 0.05), (-0.05, height + 0.05)], (x, side * half, 0), (1, 0, 0), (0, 0, 1), 0.008)
+        mb.plate(
+            "structure",
+            [(-0.1, DECK), (0.14, DECK), (0.05, height + 0.05), (-0.05, height + 0.05)],
+            (x, side * half, 0),
+            (1, 0, 0),
+            (0, 0, 1),
+            0.008,
+        )
     pivot = np.array((x, 0, height))
     angle = rng.uniform(0.15, 1.2)
     total = 0.0
     for k, w in enumerate((0.075, 0.06, 0.045)):
         length = 0.6 - 0.05 * k
         start = pivot + _polar(angle, total)
-        mb.beam(("holes", "structure", "alu")[k], start - _polar(angle, 0.08 if k == 0 else 0), start + _polar(angle, length), w, w)
+        mb.beam(
+            ("holes", "structure", "alu")[k],
+            start - _polar(angle, 0.08 if k == 0 else 0),
+            start + _polar(angle, length),
+            w,
+            w,
+        )
         reach = total + length
         total += length * rng.uniform(0.25, 0.75)
     tip = pivot + _polar(angle, reach)
@@ -300,7 +347,9 @@ def ramp_bot(mb, spec, hx, hy, rng):
     for x, z in ((-hx * 0.8, high * 0.5), (hx * 0.6, low * 0.75)):
         _crossbar(mb, x, z, half)
     if spec["game_piece"]:
-        mb.cylinder("white", (hx * 0.1, -0.15, (high + low) / 2 + 0.03), (hx * 0.1, 0.15, (high + low) / 2 + 0.03), 0.057, 20)
+        mb.cylinder(
+            "white", (hx * 0.1, -0.15, (high + low) / 2 + 0.03), (hx * 0.1, 0.15, (high + low) / 2 + 0.03), 0.057, 20
+        )
     signal_light(mb, (-hx * 0.8, half, high))
     return high
 
@@ -317,7 +366,9 @@ def climber_tower(mb, spec, hx, hy, rng):
         mb.plate("accent", hook, (x - 0.015, y, height + extend - 0.01), (1, 0, 0), (0, 0, 1), 0.012)
         mb.beam("holes", (x, y, height * 0.8), (-hx * 0.85, y, DECK), 0.0254)
         motor(mb, (x - 0.07, y, DECK + 0.05), np.array((0, -side, 0)), 0.09)
-        mb.cylinder("yellow", (x - 0.06, y - side * 0.03, height * 0.3), (x - 0.06, y - side * 0.03, height * 0.75), 0.012, 10)
+        mb.cylinder(
+            "yellow", (x - 0.06, y - side * 0.03, height * 0.3), (x - 0.06, y - side * 0.03, height * 0.75), 0.012, 10
+        )
     _crossbar(mb, x, height * 0.55, half)
     _crossbar(mb, x, height - 0.02, half)
     z = rng.uniform(0.3, 0.45)
@@ -345,7 +396,14 @@ def clear_hopper(mb, spec, hx, hy, rng):
 def tilting_shooter(mb, spec, hx, hy, rng):
     x, height, half = hx * rng.uniform(-0.1, 0.25), rng.uniform(0.35, 0.5), hy * rng.uniform(0.35, 0.55)
     for side in (-1, 1):
-        mb.plate("structure", [(-0.16, DECK), (0.16, DECK), (0.04, height + 0.04), (-0.04, height + 0.04)], (x, side * (half + 0.03), 0), (1, 0, 0), (0, 0, 1), 0.006)
+        mb.plate(
+            "structure",
+            [(-0.16, DECK), (0.16, DECK), (0.04, height + 0.04), (-0.04, height + 0.04)],
+            (x, side * (half + 0.03), 0),
+            (1, 0, 0),
+            (0, 0, 1),
+            0.006,
+        )
     with mb.at((x, 0, height), rot((0, 1, 0), -rng.uniform(0.2, 1.1))):
         for side in (-1, 1):
             side_plate = [(-0.36, -0.05), (0.28, -0.07), (0.31, 0.07), (-0.3, 0.06)]
@@ -372,7 +430,14 @@ def over_bumper_intake(mb, spec, hx, hy, rng):
     half = hy * rng.uniform(0.55, 0.85)
     out = hx + spec["bumper"]["depth"] + rng.uniform(0.10, 0.2)
     top = spec["bumper"]["top"] + rng.uniform(0.04, 0.09)
-    path = [(hx - 0.12, top), (out - 0.05, top), (out + 0.04, 0.12), (out - 0.02, 0.09), (out - 0.09, top - 0.05), (hx - 0.12, top - 0.05)]
+    path = [
+        (hx - 0.12, top),
+        (out - 0.05, top),
+        (out + 0.04, 0.12),
+        (out - 0.02, 0.09),
+        (out - 0.09, top - 0.05),
+        (hx - 0.12, top - 0.05),
+    ]
     key = ("clear", "structure", "accent", "black")[rng.integers(4)]
     for side in (-1, 1):
         mb.plate(key, path, (0, side * half, 0), (1, 0, 0), (0, 0, 1), 0.007)

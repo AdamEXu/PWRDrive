@@ -45,7 +45,9 @@ def swerve_module(mb, x, y, sx, sy, steer, tall, covered):
         return
     for dx, dy in ((-0.035, 0.03), (0.035, 0.03)):
         motor(mb, (x - sy * dx, y - sy * dy, DECK + 0.02), (0, 0, 1), 0.075 + 0.03 * tall)
-    mb.cylinder("print", (x + sx * 0.03, y + sy * 0.035, DECK + 0.02), (x + sx * 0.03, y + sy * 0.035, DECK + 0.04), 0.02)
+    mb.cylinder(
+        "print", (x + sx * 0.03, y + sy * 0.035, DECK + 0.02), (x + sx * 0.03, y + sy * 0.035, DECK + 0.04), 0.02
+    )
 
 
 def build_chassis(mb, spec, rng):
@@ -76,7 +78,9 @@ def _electronics(mb, hx, hy, rng):
     mb.box("battery", (bx, by, floor + 0.084), (0.077, 0.181, 0.167))
     mb.box("black", (bx, by, floor + 0.17), (0.04, 0.2, 0.004))
     for dy, key in ((-0.05, "red"), (0.05, "black")):
-        mb.tube(key, [(bx, by + dy, floor + 0.17), (bx + 0.05, by + dy, floor + 0.2), (bx + 0.12, by, floor + 0.05)], 0.006)
+        mb.tube(
+            key, [(bx, by + dy, floor + 0.17), (bx + 0.05, by + dy, floor + 0.2), (bx + 0.12, by, floor + 0.05)], 0.006
+        )
 
     px, py = hx * rng.uniform(0.0, 0.35), -side * hy * rng.uniform(0.1, 0.4)
     mb.box("black", (px, py, floor + 0.015), (0.12, 0.22, 0.03))
