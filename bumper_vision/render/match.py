@@ -214,7 +214,7 @@ class Plan:
             roll = rng.random()
             if roll < 0.45:
                 robot |= {"cart": True, "bumpers_on": bool(rng.random() > 0.08)}
-            elif roll < 0.57:
+            elif roll < 0.67:
                 robot["lift"] = float(rng.uniform(0.25, 0.75))
         return robot
 
