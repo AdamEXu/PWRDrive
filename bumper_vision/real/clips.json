@@ -1,0 +1,27 @@
+{
+  "berkeley": {
+    "match":              {"file": "2025/Comp/Berkeley/match.MP4",              "view": "clear",     "field": [0, 430],  "play": [200, 362]},
+    "match2":             {"file": "2025/Comp/Berkeley/match2.MP4",             "view": "clear",     "field": [0, 497],  "play": [228, 392]},
+    "match-travel":       {"file": "2025/Comp/Berkeley/match-travel.MP4",       "view": "mechanism", "field": [0, 420],  "play": [170, 332]},
+    "match-travel2":      {"file": "2025/Comp/Berkeley/match-travel2.MP4",      "view": "clear",     "field": [0, 520],  "play": [183, 345]},
+    "queue-match":        {"file": "2025/Comp/Berkeley/queue-match.MP4",        "view": "clear",     "field": [10, 690], "play": [428, 590]},
+    "queue-match-travel": {"file": "2025/Comp/Berkeley/queue-match-travel.MP4", "view": "mechanism", "field": [0, 620],  "play": [290, 452]}
+  },
+  "sfr": {
+    "GX010203": {"file": "2025/Comp/SFR/GX010203.MP4", "view": "clear",     "field": [90, 560], "play": [285, 445]},
+    "GX010205": {"file": "2025/Comp/SFR/GX010205.MP4", "view": "clear",     "field": [0, 600],  "play": [265, 428]},
+    "GX010206": {"file": "2025/Comp/SFR/GX010206.MP4", "view": "clear",     "field": [10, 580], "play": [280, 445]},
+    "GX010214": {"file": "2025/Comp/SFR/GX010214.MP4", "view": "mechanism", "field": [0, 711],  "play": [485, 645]},
+    "GX010217": {"file": "2025/Comp/SFR/GX010217.MP4", "view": "mechanism", "field": [0, 440],  "play": [195, 355]},
+    "GX010218": {"file": "2025/Comp/SFR/GX010218.MP4", "view": "mechanism", "field": [0, 500],  "play": [205, 372]},
+    "GX010219": {"file": "2025/Comp/SFR/GX010219.MP4", "view": "mechanism", "field": [0, 560],  "play": [245, 410]},
+    "GX010221": {"file": "2025/Comp/SFR/GX010221.MP4", "view": "mechanism", "field": [0, 560],  "play": [305, 465]},
+    "GX010224": {"file": "2025/Comp/SFR/GX010224.MP4", "view": "mechanism", "field": [0, 630],  "play": [365, 525]}
+  },
+  "cvde": {
+    "GX010288": {"file": "2026/CVDE/GoPro/GX010288.MP4", "view": "plate", "field": [0, 711],  "play": [485, 660]},
+    "GX020288": {"file": "2026/CVDE/GoPro/GX020288.MP4", "view": "plate", "field": [0, 145],  "play": [0, 0], "match": "GX010288"},
+    "GX010290": {"file": "2026/CVDE/GoPro/GX010290.MP4", "view": "plate", "field": [75, 711], "play": [425, 600]},
+    "GX020290": {"file": "2026/CVDE/GoPro/GX020290.MP4", "view": "plate", "field": [0, 55],   "play": [0, 0], "match": "GX010290"}
+  }
+}
