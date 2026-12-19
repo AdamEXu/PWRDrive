@@ -16,6 +16,8 @@ MIN_FILL = 0.22
 # At any size, scattered slivers make a box around mostly other things: the largest part spans little of the box, the
 # pixels fill little of it, and that part is too small to recognise alone.
 MAX_PART, SCATTER_FILL, MIN_PART = 0.30, 0.25, 100.0
+# A small patch broken up by wires, branches or another robot must also stand out from what is around it.
+BROKEN_FILL, MIN_CONTRAST = 0.5, 42.0
 SIDE_METRES = 0.85 * 0.13
 
 
@@ -61,6 +63,20 @@ def _colourful(image, mask, cls):
     return float(np.percentile(lean, 60)), float(np.percentile(np.maximum(np.maximum(r, g), b), 60))
 
 
+def _contrast(image, mask, cls):
+    """How much more alliance colour the strongest bumper pixels have than the surroundings, within about 4 px of 640."""
+    cover = cv2.resize(mask.astype(np.float32), image.shape[1::-1], interpolation=cv2.INTER_AREA)
+    ys, xs = np.nonzero(cover > 0.02)
+    pad = max(3, round(4 * image.shape[1] / 640))
+    window = np.s_[max(0, ys.min() - pad) : ys.max() + 1 + pad, max(0, xs.min() - pad) : xs.max() + 1 + pad]
+    b, g, r = np.moveaxis(image[window].astype(float), 2, 0)
+    lean = r - np.maximum(g, b) if cls == 0 else b - r
+    cover = cover[window]
+    inside = cover > min(0.5, cover.max() * 0.9)
+    around = cv2.dilate((cover > 0.02).astype(np.uint8), np.ones((3, 3), np.uint8)) == 0
+    return float(np.percentile(lean[inside], 85) - np.median(lean[around]))
+
+
 def find(ids, robots, image, focal_px640):
     """Boxes and skipped bumpers in pixels of `image`. ids may be larger than image.
 
@@ -98,6 +114,8 @@ def find(ids, robots, image, focal_px640):
         else:
             clear = colour >= (MIN_COLOUR_SMALL if area < PATCH_AREA else MIN_COLOUR_LARGE)
         reason = "size" if not big else "hidden" if hidden else "colour" if not clear else None
+        if not reason and area < PATCH_AREA and fill < BROKEN_FILL and _contrast(image, mask, cls) < MIN_CONTRAST:
+            reason = "faint"
         if reason:
             skipped.append({**entry, "reason": reason})
         else:
