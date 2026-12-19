@@ -401,7 +401,7 @@ class Trainer:
             fh.write(json.dumps(entry, default=str) + "\n")
 
 
-def main() -> None:
+def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", default="main", help="folder name; an existing run resumes")
     p.add_argument("--init", type=Path, help="checkpoint a new run starts from")
@@ -427,7 +427,11 @@ def main() -> None:
     p.add_argument("--eval-minutes", type=float, default=1.5)
     p.add_argument("--eval-episodes", type=int, default=400, help="per scenario")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
-    Trainer(p.parse_args()).run()
+    return p.parse_args()
+
+
+def main() -> None:
+    Trainer(parse_args()).run()
 
 
 if __name__ == "__main__":
