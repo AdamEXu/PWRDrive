@@ -2,6 +2,9 @@
 continues from it, so it can run in short chunks.
 
     uv run python -m pwrdrive.learned_driving.tune_baseline --minutes 8
+    uv run python -m pwrdrive.learned_driving.tune_baseline --arena --minutes 8
+
+`--arena` tunes for the arena's contact rules and delays, against the training behaviours only.
 """
 
 from __future__ import annotations
@@ -15,7 +18,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .baseline import Baseline, BaselineConfig
+from .arena_config import Lineup
+from .arena_eval import NEEDS_OPPONENTS, run_worlds
+from .baseline import ARENA_BASELINE, Baseline, BaselineConfig
 from .config import Outcome, Scenario
 from .env import DEFAULT_THREADS
 from .evaluate import run_episodes
@@ -50,6 +55,35 @@ SPACE: dict[str, tuple[float, float]] = {
 }
 
 
+ARENA_SPACE = {
+    **SPACE,
+    "lag_s": (0.04, 0.25),
+    "brake": (1.5, 8.0),
+    "pos_gain": (1.0, 6.0),
+    "yaw_gain": (1.0, 7.0),
+    "impact_cost": (0.2, 30.0),
+}
+ARENA_LINEUPS = [k for k in Lineup if k not in (*NEEDS_OPPONENTS, Lineup.UNSEEN)]
+# What one unit of hit cost takes off an arrival worth at most 1: 3 m/s head-on costs 0.11.
+HIT_WEIGHT = 0.03
+
+
+def arena_score(config: BaselineConfig, episodes: int, threads: int) -> dict[str, float]:
+    """As `score`, less the price of the impacts, with scripted defence counted twice."""
+    out = {}
+    for k in ARENA_LINEUPS:
+        seeds = np.arange(episodes, dtype=np.uint64) + np.uint64(int(k) * 1_000_000)
+        e = run_worlds(
+            partial(Baseline, config=config, threads=threads),
+            k, seeds, split="train", threads=threads,
+        )  # fmt: skip
+        good = e["outcome"] == Outcome.ARRIVED
+        worth = good * (1.0 - e["tick"] * 0.02 / 30.0) - HIT_WEIGHT * e["hit_cost"][:, 0]
+        out[k.name.lower()] = float(np.mean(worth))
+    out["mean"] = float(np.mean([*out.values(), out["defended"]]))
+    return out
+
+
 def score(config: BaselineConfig, episodes: int, threads: int) -> dict[str, float]:
     """Mean over episodes of 1 - t/30 for an arrival at t seconds and 0 for anything else."""
     out = {}
@@ -65,13 +99,15 @@ def score(config: BaselineConfig, episodes: int, threads: int) -> dict[str, floa
     return out
 
 
-def propose(best: BaselineConfig, trial: int, rng: np.random.Generator) -> BaselineConfig:
+def propose(
+    best: BaselineConfig, trial: int, rng: np.random.Generator, space: dict = SPACE
+) -> BaselineConfig:
     """Perturb a few constants of the best trial so far, in smaller steps as trials go on."""
     width = 0.35 * 0.985**trial
-    names = rng.choice(list(SPACE), size=rng.integers(2, 6), replace=False)
+    names = rng.choice(list(space), size=rng.integers(2, 6), replace=False)
     change = {}
     for n in names:
-        lo, hi = SPACE[n]
+        lo, hi = space[n]
         change[n] = float(np.clip(getattr(best, n) + rng.normal(0.0, width) * (hi - lo), lo, hi))
     return replace(best, **change)
 
@@ -81,10 +117,14 @@ def main() -> None:
     p.add_argument("--minutes", type=float, default=8.0)
     p.add_argument("--episodes", type=int, default=150, help="per scenario")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
-    p.add_argument(
-        "--log", type=Path, default=REPO_ROOT / "runs/learned_driving/tune_baseline.jsonl"
-    )
+    p.add_argument("--arena", action="store_true")
+    p.add_argument("--log", type=Path)
     args = p.parse_args()
+    start, space, rate = BaselineConfig(), SPACE, score
+    name = "tune_baseline"
+    if args.arena:
+        start, space, rate, name = ARENA_BASELINE, ARENA_SPACE, arena_score, "tune_arena_baseline"
+    args.log = args.log or REPO_ROOT / f"runs/learned_driving/{name}.jsonl"
     args.log.parent.mkdir(parents=True, exist_ok=True)
     rows = [json.loads(x) for x in args.log.read_text().splitlines()] if args.log.exists() else []
     deadline = time.monotonic() + 60.0 * args.minutes
@@ -92,12 +132,13 @@ def main() -> None:
         trial = len(rows)
         if rows:
             top = max(rows, key=lambda r: r["score"]["mean"])
-            config = propose(BaselineConfig(**top["config"]), trial, np.random.default_rng(trial))
+            best = BaselineConfig(**top["config"])
+            config = propose(best, trial, np.random.default_rng(trial), space)
         else:
-            config = BaselineConfig()
+            config = start
         row = {
             "trial": trial,
-            "score": score(config, args.episodes, args.threads),
+            "score": rate(config, args.episodes, args.threads),
             "config": asdict(config),
         }
         rows.append(row)

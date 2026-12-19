@@ -1,0 +1,191 @@
+"""Run a controller as the primary robot of fixed arena episodes and report how it did.
+
+    uv run python -m pwrdrive.learned_driving.arena_eval baseline
+    uv run python -m pwrdrive.learned_driving.arena_eval pwrdrive.learned_driving.policy:learned
+    uv run python -m pwrdrive.learned_driving.arena_eval baseline --lineups duel match \\
+        --opponents baseline pwrdrive.learned_driving.policy:learned
+
+Controllers are those of `evaluate`: version 1's run unchanged. Opponents fill the slots that
+line-ups leave to brains, in either role; as a defender, a version 1 controller simply drives at
+its mark. Tune against `validation`. `held_out_v2` is for final numbers, adds the line-up with
+the held-out behaviours, and logs that it was opened.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import time
+from collections.abc import Callable, Sequence
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+
+from .arena import ArenaEnv, Controller, OpponentPool
+from .arena_config import HELD_OUT_SPLITS, MAX_ROBOTS, ArenaConfig, Lineup
+from .baseline import ARENA_BASELINE, Baseline
+from .config import Outcome, seeds_for
+from .env import DEFAULT_THREADS, EnvSpec
+from .evaluate import load_controller
+
+Factory = str | Callable[[EnvSpec], Controller]
+NEEDS_OPPONENTS = (Lineup.DUEL, Lineup.MATCH)
+BUILT_IN = {
+    "baseline": partial(Baseline, config=ARENA_BASELINE),
+    "baseline_v1": Baseline,
+}
+
+
+def factory(name: Factory) -> Callable[[EnvSpec], Controller]:
+    if not isinstance(name, str):
+        return name
+    return BUILT_IN.get(name) or partial(load_controller, name)
+
+
+def run_worlds(
+    controller: Factory,
+    lineup: Lineup,
+    seeds: np.ndarray,
+    *,
+    split: str = "validation",
+    config: ArenaConfig | None = None,
+    opponents: Sequence[Factory] = (),
+    threads: int = DEFAULT_THREADS,
+) -> np.ndarray:
+    """EPISODE records of one world per seed, in seed order. Slot 0 is the controller."""
+    if lineup in NEEDS_OPPONENTS and not opponents:
+        raise ValueError(f"{lineup.name} needs opponents")
+    env = ArenaEnv(len(seeds), config, split=split, autoreset=False, threads=threads)
+    if opponents:
+        each = (0.0, *(1.0 for _ in opponents))
+        env.set_brains(driver=each, defender=each)
+    pool = OpponentPool(env.spec, [factory(f) for f in opponents])
+    mine = factory(controller)(env.spec)
+    obs = env.reset(seeds=seeds, lineups=lineup)
+    actions = np.zeros((len(seeds), MAX_ROBOTS, 3), np.float32)
+    active = np.ones(len(seeds), bool)
+    while active.any():
+        if opponents:
+            pool.act(obs, np.where(active[:, None], env.brain, -1), actions)
+        actions[:, 0] = mine.act(obs[:, 0], active)
+        obs, *_ = env.step(actions)
+        active = env.state["outcome"] == 0
+    return env.records()
+
+
+def summarize(e: np.ndarray) -> dict[str, float]:
+    """Statistics of the primary robot. Rates are fractions of all episodes; hard hits are
+    impacts of 2 m/s or more and count for the robot that brought most of the speed."""
+    out, n = e["outcome"], len(e)
+    arrived = out == Outcome.ARRIVED
+    rate = float(arrived.mean())
+    t = e["tick"][arrived] * 0.02
+    theirs = e["team"] != e["team"][:, :1]
+    return {
+        "episodes": n,
+        "arrived": rate,
+        "arrived_se": math.sqrt(rate * (1.0 - rate) / n),
+        "crashed": float((out == Outcome.HIT_STRUCTURE).mean()),
+        "timed_out": float((out == Outcome.TIMED_OUT).mean()),
+        "touched_robot": float((e["contact_s"][:, 0] > 0).mean()),
+        "hard_hit": float((e["hard_hits"][:, 0] > 0).mean()),
+        "was_hit_hard": float((e["hard_taken"][:, 0] > 0).mean()),
+        "hit_cost": float(e["hit_cost"][:, 0].mean()),
+        "contact_s": float(e["contact_s"][:, 0].mean()),
+        "pinned_s": float(e["pinned_s"][:, 0].mean()),
+        "fouls": float(e["fouls"][:, 0].mean()),
+        "fouls_against": float((e["fouls"] * theirs).sum(1).mean()),
+        "time_mean": float(t.mean()) if len(t) else math.nan,
+        "return_mean": float(e["ret"][:, 0].mean()),
+    }
+
+
+COLUMNS = (
+    ("arrived", "arrive%", 100),
+    ("arrived_se", "+-se", 100),
+    ("crashed", "crash%", 100),
+    ("timed_out", "timeout%", 100),
+    ("touched_robot", "touch%", 100),
+    ("hard_hit", "hit>2%", 100),
+    ("was_hit_hard", "taken%", 100),
+    ("hit_cost", "hitcost", 1),
+    ("contact_s", "touch s", 1),
+    ("pinned_s", "pinned s", 1),
+    ("fouls_against", "foul/ep", 1),
+    ("time_mean", "t mean", 1),
+    ("return_mean", "return", 1),
+)
+
+
+def format_table(results: dict[str, dict[str, float]]) -> str:
+    lines = [f"{'line-up':10s}{'n':>6s}" + "".join(f"{h:>9s}" for _, h, _ in COLUMNS)]
+    for name, r in results.items():
+        cells = "".join(f"{r[k] * m:9.2f}" for k, _, m in COLUMNS)
+        lines.append(f"{name:10s}{r['episodes']:6d}{cells}")
+    return "\n".join(lines)
+
+
+def default_lineups(split: str, opponents: Sequence) -> list[Lineup]:
+    out = [k for k in Lineup if k != Lineup.UNSEEN and (opponents or k not in NEEDS_OPPONENTS)]
+    return out + [Lineup.UNSEEN] if split in HELD_OUT_SPLITS else out
+
+
+def evaluate(
+    controller: Factory,
+    *,
+    split: str = "validation",
+    episodes: int = 500,
+    lineups: Sequence[Lineup] | None = None,
+    config: ArenaConfig | None = None,
+    opponents: Sequence[Factory] = (),
+    threads: int = DEFAULT_THREADS,
+) -> dict[str, dict[str, float]]:
+    runs = {
+        k.name.lower(): run_worlds(
+            controller,
+            k,
+            seeds_for(split, k, episodes),
+            split=split,
+            config=config,
+            opponents=opponents,
+            threads=threads,
+        )
+        for k in lineups or default_lineups(split, opponents)
+    }
+    results = {k: summarize(v) for k, v in runs.items()}
+    results["all"] = summarize(np.concatenate(list(runs.values())))
+    return results
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("controller", help=f"{', '.join(BUILT_IN)} or module:factory")
+    p.add_argument("--split", choices=("validation", "held_out_v2"), default="validation")
+    p.add_argument("--episodes", type=int, default=500, help="per line-up")
+    p.add_argument("--lineups", nargs="+", choices=[k.name.lower() for k in Lineup])
+    p.add_argument("--opponents", nargs="+", default=(), help="controllers for brain slots")
+    p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
+    p.add_argument("--json", type=Path, help="also write the results here")
+    args = p.parse_args()
+    start = time.perf_counter()
+    results = evaluate(
+        args.controller,
+        split=args.split,
+        episodes=args.episodes,
+        lineups=[Lineup[k.upper()] for k in args.lineups] if args.lineups else None,
+        opponents=args.opponents,
+        threads=args.threads,
+    )
+    print(f"{args.controller}  split={args.split}  opponents={list(args.opponents)}")
+    print(format_table(results))
+    print(f"{time.perf_counter() - start:.1f} s")
+    if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        meta = {k: getattr(args, k) for k in ("controller", "split", "episodes", "opponents")}
+        args.json.write_text(json.dumps({**meta, "results": results}, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

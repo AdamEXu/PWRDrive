@@ -80,6 +80,13 @@ class BaselineConfig:
     track_vel_sigma: float = 0.15  # m/s
     wheel_trust: float = 0.5  # weight of the observed velocity in the wheel-angle estimate
     track_gate: float = 0.8  # m, farthest a sighting may land from its track
+    # Per (m/s)^2 of predicted impact. Above zero a plan may touch other robots and is stopped by
+    # them; at zero a touch ends the plan at `hit_cost`, as it ends a version 1 episode.
+    impact_cost: float = 0.0
+
+
+# For the arena, where contact is priced by speed and commands arrive up to 260 ms late.
+ARENA_BASELINE = BaselineConfig(lag_s=0.13, impact_cost=3.0)
 
 
 class _Params(NamedTuple):
@@ -111,6 +118,7 @@ class _Params(NamedTuple):
     track_vel_sigma: float
     wheel_trust: float
     track_gate: float
+    impact_cost: float
     plant: np.ndarray  # nominal plant for `body_accel`; a0 is replaced by the observed limit
     module_offset: float
 
@@ -164,6 +172,7 @@ def _go_to(P, x, y, vx, vy, wx, wy, tail, vmax):
     return v * dx / d, v * dy / d
 
 
+SENT = 4
 TRACK = np.dtype(
     [
         ("n", "i8"),
@@ -171,6 +180,7 @@ TRACK = np.dtype(
         ("p", "f8", (MAX_OTHERS, 3)),  # per-axis covariance: pos, cross, vel
         ("age", "f8", (MAX_OTHERS,)),
         ("az", "f8", (4,)),  # dead-reckoned wheel azimuths
+        ("sent", "f8", (SENT, 3)),  # commands possibly still on their way, newest first
     ],
     align=True,
 )
@@ -380,10 +390,20 @@ def _plan(F, P, o, max_omega, period, T, action):
                 _square_to_disc(ox[j] - gx, oy[j] - gy, yaw0 + err0, half, P.other_radius), 0.02
             )
 
+    first = o[OBS_TIME] > 1.0 - 1e-6
+    if first:
+        T.sent[:] = 0.0
+    for k in range(SENT - 1, 0, -1):
+        T.sent[k] = T.sent[k - 1]
+    T.sent[0, 0], T.sent[0, 1], T.sent[0, 2] = px, py, pw
+
     tau, gain, _, droop, steer_k, cof, mass, moi = P.plant
     plant = (tau, gain, a0, droop, steer_k, cof, mass, moi)
     az = np.empty(4)
-    _track_wheels(P, plant, T, vx0, vy0, yaw0, w0, px, py, pw, period, o[OBS_TIME] > 1.0 - 1e-6)
+    acted = T.sent[min(int(P.lag_s / period), SENT - 1)]
+    _track_wheels(
+        P, plant, T, vx0, vy0, yaw0, w0, acted[0], acted[1], acted[2], period, first
+    )  # fmt: skip
     az0 = T.az.copy()
 
     steps = int(round(P.horizon_s / P.step_s))
@@ -434,8 +454,10 @@ def _plan(F, P, o, max_omega, period, T, action):
                 if k == 0:
                     first_x, first_y, first_w = ux, uy, uw
                     cost = P.switch_cost * math.hypot(ux - px, uy - py) / vmax
-            late = t + 1e-9 < P.lag_s
-            ex, ey, ew = (px, py, pw) if late else (ux, uy, uw)
+            ex, ey, ew = ux, uy, uw
+            if t + 1e-9 < P.lag_s:
+                old = T.sent[min(int((P.lag_s - t - 1e-9) / period), SENT - 1)]
+                ex, ey, ew = old[0], old[1], old[2]
             cs, sn = math.cos(yaw), math.sin(yaw)
             ax, ay, alpha = body_accel(
                 plant, P.module_offset, dt,
@@ -470,7 +492,14 @@ def _plan(F, P, o, max_omega, period, T, action):
                 margin = min(margin + P.stale_growth * age[j], room[j])
                 if gap < margin:
                     cost += P.margin_cost * (1.0 - max(gap, 0.0) / margin) * weight
-                    if gap < 0.0:
+                    if gap < 0.0 and P.impact_cost > 0.0:
+                        d = max(math.hypot(rx, ry), 1e-6)
+                        closing = ((vx - ovx[j]) * rx + (vy - ovy[j]) * ry) / d
+                        if closing > 0.0:
+                            cost += P.impact_cost * max(closing - 0.25, 0.0) ** 2 * weight
+                            vx -= closing * rx / d
+                            vy -= closing * ry / d
+                    elif gap < 0.0:
                         cost += P.hit_cost * weight
                         hit = True
             if hit:
