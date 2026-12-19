@@ -1,0 +1,200 @@
+"""Numba geometry shared by the simulator and the baseline: square-bumper separation tests
+and shortest paths around fixed structures."""
+
+from __future__ import annotations
+
+import math
+
+import numba as nb
+
+njit = nb.njit(cache=True, error_model="numpy")
+
+
+@njit
+def wrap(a):
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+@njit
+def clip(x, lo, hi):
+    return min(max(x, lo), hi)
+
+
+@njit
+def boundary_gap(F, x, y, yaw, half):
+    """Gap from a square's outline to the field boundary; negative when outside."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    gap = 1e9
+    for k in range(F.bound.shape[0]):
+        nx, ny = F.bound[k, 0], F.bound[k, 1]
+        reach = half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+        gap = min(gap, F.bound[k, 2] - nx * x - ny * y - reach)
+    return gap
+
+
+@njit
+def obstacle_gap(F, o, x, y, yaw, half):
+    """Separating-axis gap between a square and obstacle `o`; negative means overlap.
+
+    Positive values are a lower bound on the true distance, exact for face contact.
+    """
+    c, s = math.cos(yaw), math.sin(yaw)
+    gap = -1e9
+    lo1 = lo2 = 1e9
+    hi1 = hi2 = -1e9
+    for k in range(F.poly_n[o]):
+        nx, ny = F.poly_h[o, k, 0], F.poly_h[o, k, 1]
+        reach = half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+        gap = max(gap, nx * x + ny * y - F.poly_h[o, k, 2] - reach)
+        dx, dy = F.poly_v[o, k, 0] - x, F.poly_v[o, k, 1] - y
+        a, b = dx * c + dy * s, dy * c - dx * s
+        lo1, hi1 = min(lo1, a), max(hi1, a)
+        lo2, hi2 = min(lo2, b), max(hi2, b)
+    return max(gap, lo1 - half, -hi1 - half, lo2 - half, -hi2 - half)
+
+
+@njit
+def structure_gap(F, x, y, yaw, half):
+    gap = boundary_gap(F, x, y, yaw, half)
+    for o in range(F.poly_n.shape[0]):
+        gap = min(gap, obstacle_gap(F, o, x, y, yaw, half))
+    return gap
+
+
+@njit
+def robot_gap(x0, y0, yaw0, h0, x1, y1, yaw1, h1):
+    """Separating-axis gap between two squares; negative means overlap."""
+    dx, dy = x1 - x0, y1 - y0
+    c0, s0, c1, s1 = math.cos(yaw0), math.sin(yaw0), math.cos(yaw1), math.sin(yaw1)
+    spread = abs(c0 * c1 + s0 * s1) + abs(s0 * c1 - c0 * s1)
+    e0 = h0 + h1 * spread
+    e1 = h1 + h0 * spread
+    return max(
+        abs(dx * c0 + dy * s0) - e0,
+        abs(dy * c0 - dx * s0) - e0,
+        abs(dx * c1 + dy * s1) - e1,
+        abs(dy * c1 - dx * s1) - e1,
+    )
+
+
+@njit
+def closest_on_obstacle(F, o, x, y):
+    """Vector from (x, y) to the nearest point of obstacle `o`."""
+    best, bx, by = 1e18, 0.0, 0.0
+    n = F.poly_n[o]
+    for k in range(n):
+        ax, ay = F.poly_v[o, k, 0], F.poly_v[o, k, 1]
+        ex = F.poly_v[o, (k + 1) % n, 0] - ax
+        ey = F.poly_v[o, (k + 1) % n, 1] - ay
+        t = clip(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0.0, 1.0)
+        dx, dy = ax + t * ex - x, ay + t * ey - y
+        d = dx * dx + dy * dy
+        if d < best:
+            best, bx, by = d, dx, dy
+    return bx, by
+
+
+@njit
+def ray_distance(F, x, y, ux, uy, reach):
+    best = reach
+    for k in range(F.edges.shape[0]):
+        ax, ay = F.edges[k, 0] - x, F.edges[k, 1] - y
+        ex, ey = F.edges[k, 2] - F.edges[k, 0], F.edges[k, 3] - F.edges[k, 1]
+        den = ux * ey - uy * ex
+        if abs(den) < 1e-12:
+            continue
+        t = (ax * ey - ay * ex) / den
+        if 0.0 <= t < best and 0.0 <= (ax * uy - ay * ux) / den <= 1.0:
+            best = t
+    return best
+
+
+@njit
+def push_to_free(F, x, y, radius):
+    """Nearest-face projection of a point out of every obstacle grown by the route radius
+    and into the boundary shrunk by `radius`."""
+    for _ in range(4):
+        moved = False
+        for o in range(F.grown_n.shape[0]):
+            worst, at = -1e9, 0
+            for k in range(F.grown_n[o]):
+                d = F.grown_h[o, k, 0] * x + F.grown_h[o, k, 1] * y - F.grown_h[o, k, 2]
+                if d > worst:
+                    worst, at = d, k
+            if worst < 0.0:
+                x += F.grown_h[o, at, 0] * (0.005 - worst)
+                y += F.grown_h[o, at, 1] * (0.005 - worst)
+                moved = True
+        for k in range(F.bound.shape[0]):
+            over = F.bound[k, 0] * x + F.bound[k, 1] * y - F.bound[k, 2] + radius
+            if over > 1e-9:
+                x -= F.bound[k, 0] * over
+                y -= F.bound[k, 1] * over
+                moved = True
+        if not moved:
+            break
+    return x, y
+
+
+@njit
+def line_free(F, x0, y0, x1, y1):
+    for o in range(F.grown_n.shape[0]):
+        t0, t1 = 0.0, 1.0
+        for k in range(F.grown_n[o]):
+            h0 = F.grown_h[o, k, 0]
+            h1 = F.grown_h[o, k, 1]
+            h2 = F.grown_h[o, k, 2]
+            a = h0 * x0 + h1 * y0 - h2
+            b = h0 * x1 + h1 * y1 - h2
+            if a >= 0.0 and b >= 0.0:
+                t1 = -1.0
+                break
+            if a > 0.0:
+                t0 = max(t0, a / (a - b))
+            elif b > 0.0:
+                t1 = min(t1, a / (a - b))
+        if t0 < t1:
+            return False
+    return True
+
+
+@njit
+def route_table(F, gx, gy, table):
+    """Fill `table` with each routing node's shortest distance to the goal."""
+    px, py = push_to_free(F, gx, gy, F.route_radius)
+    m = F.nav.shape[0]
+    table[:] = 1e9
+    for j in range(m):
+        if line_free(F, F.nav[j, 0], F.nav[j, 1], px, py):
+            d = math.hypot(F.nav[j, 0] - gx, F.nav[j, 1] - gy)
+            for i in range(m):
+                table[i] = min(table[i], F.nav_d[i, j] + d)
+
+
+@njit
+def route(F, table, x, y, gx, gy):
+    """(path length, waypoint x, waypoint y) from a point to the goal `table` was built for.
+
+    Either end may lie inside the grown obstacles (a robot beside a structure). Visibility
+    is then judged from its projection into free space while lengths use the true point,
+    which keeps the path length continuous and zero at the goal.
+    """
+    px, py = push_to_free(F, x, y, F.route_radius)
+    qx, qy = push_to_free(F, gx, gy, F.route_radius)
+    if line_free(F, px, py, qx, qy):
+        return math.hypot(x - gx, y - gy), gx, gy
+    best, at = 1e9, -1
+    for i in range(F.nav.shape[0]):
+        d = math.hypot(F.nav[i, 0] - x, F.nav[i, 1] - y) + table[i]
+        if d < best and line_free(F, px, py, F.nav[i, 0], F.nav[i, 1]):
+            best, at = d, i
+    if at < 0:
+        return math.hypot(x - gx, y - gy), gx, gy
+    if math.hypot(F.nav[at, 0] - x, F.nav[at, 1] - y) < 0.05:
+        # Standing on the node: aim at its successor, or the waypoint direction is noise.
+        for j in range(F.nav.shape[0]):
+            step = F.nav_d[at, j]
+            if step > 0.05 and abs(step + table[j] - table[at]) < 1e-9:
+                return best, F.nav[j, 0], F.nav[j, 1]
+        return best, gx, gy
+    return best, F.nav[at, 0], F.nav[at, 1]
