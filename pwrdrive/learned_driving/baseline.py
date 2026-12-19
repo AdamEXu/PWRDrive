@@ -50,31 +50,33 @@ _RP = RobotParams()
 
 @dataclass(frozen=True, slots=True)
 class BaselineConfig:
+    """Constants found by `tune_baseline` on training seeds."""
+
     headings: int = 16
     horizon_s: float = 1.6
     step_s: float = 0.04
-    lag_s: float = 0.04  # command delay the rollout assumes
+    lag_s: float = 0.034  # command delay the rollout assumes
     brake: float = 4.0  # m/s^2, deceleration planned for at the target
-    pos_gain: float = 3.0  # 1/s, approach speed per metre close to the target
-    lead_s: float = 0.15  # s, steer from where the robot will be, to damp the steering lag
-    yaw_gain: float = 4.0  # 1/s
-    yaw_accel: float = 9.0  # rad/s^2, deceleration planned for at the target heading
-    max_turn: float = 4.0  # rad/s
-    other_radius: float = 0.60  # m, between a bumper square's inscribed and corner radius
+    pos_gain: float = 2.1  # 1/s, approach speed per metre close to the target
+    lead_s: float = 0.0  # s, steer from where the robot will be, to damp the steering lag
+    yaw_gain: float = 2.5  # 1/s
+    yaw_accel: float = 8.8  # rad/s^2, deceleration planned for at the target heading
+    max_turn: float = 3.5  # rad/s
+    other_radius: float = 0.66  # m, between a bumper square's inscribed and corner radius
     robot_margin: float = 0.20  # m of gap below which another robot costs
     margin_growth: float = 0.12  # m of extra margin per second of prediction
-    stale_growth: float = 0.4  # m of extra margin per second since the last sighting
-    structure_margin: float = 0.08
-    hit_cost: float = 30.0
-    margin_cost: float = 0.3
+    stale_growth: float = 1.2  # m of extra margin per second since the last sighting
+    structure_margin: float = 0.09
+    hit_cost: float = 77.0
+    margin_cost: float = 1.2
     discount_s: float = 1.2  # how fast predicted contact loses weight with lead time
     switch_cost: float = 0.10
     yaw_cost: float = 0.30  # metres of path one radian of heading error is worth
     end_cost: float = 1.0  # weight of the path left at the end of the horizon
     detour_speed: float = 0.5  # m/s, robots slower than this are routed around
-    detour_radius: float = 1.10  # m, centre distance that route keeps from them
+    detour_radius: float = 1.29  # m, centre distance that route keeps from them
     track_accel: float = 4.0  # m/s^2, how hard the tracker expects others to manoeuvre
-    track_pos_sigma: float = 0.05  # m, assumed sighting error
+    track_pos_sigma: float = 0.044  # m, assumed sighting error
     track_vel_sigma: float = 0.15  # m/s
     wheel_trust: float = 0.5  # weight of the observed velocity in the wheel-angle estimate
     track_gate: float = 0.8  # m, farthest a sighting may land from its track
