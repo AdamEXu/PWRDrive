@@ -14,7 +14,7 @@ from spec import sample_spec
 
 REEF_APOTHEM, REEF_CIRCUM = 0.832, 0.961
 INTAKE_REACH = 0.22
-ACTIONS = {"near": 0.15, "contact": 0.20, "reef": 0.26, "station": 0.10, "barge": 0.08, "drive": 0.21}
+ACTIONS = {"near": 0.09, "contact": 0.20, "reef": 0.25, "station": 0.11, "barge": 0.08, "drive": 0.27}
 COUNTS = (0.09, 0.15, 0.23, 0.24, 0.17, 0.12)
 
 
@@ -112,7 +112,7 @@ class Plan:
             x = other["x"] + out * math.cos(side) - slide * math.sin(side)
             y = other["y"] + out * math.sin(side) + slide * math.cos(side)
             return x, y, side + math.pi * (rng.random() < 0.7) + rng.normal(0, 0.1)
-        distance = rng.uniform(0.75, 2.6) if action in ("near", "contact") else rng.uniform(2.2, 10)
+        distance = rng.uniform(0.75, 2.6) if action == "near" else rng.uniform(2.2, 12)
         bearing = camera["yaw"] + rng.uniform(-0.95, 0.95) * half
         return camera["x"] + distance * math.cos(bearing), camera["y"] + distance * math.sin(bearing), rng.uniform(-math.pi, math.pi)
 

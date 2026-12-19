@@ -6,7 +6,8 @@ import numpy as np
 CLASSES = ("red_bumper", "blue_bumper")
 # In pixels of a frame 640 wide. Real labels go down to about 3 px high and 10 px wide (5th percentile 4 x 10).
 MIN_WIDTH, MIN_HEIGHT, MIN_AREA = 7.0, 3.0, 20.0
-MIN_COLOUR = 22.0
+# Small patches need a clear colour; on large ones a person can read a dim or navy bumper.
+MIN_COLOUR_SMALL, MIN_COLOUR_LARGE = 16.0, 5.0
 # A patch smaller than PATCH_AREA must also show this share of the bumper side facing the camera.
 MIN_SHARE, PATCH_AREA = 0.08, 150.0
 SIDE_METRES = 0.85 * 0.13
@@ -63,7 +64,7 @@ def find(ids, robots, image, focal_px640):
         big = (x1 - x0) / per_px >= MIN_WIDTH and (y1 - y0) / per_px >= MIN_HEIGHT and len(xs) / per_px**2 >= MIN_AREA
         area = len(xs) / per_px**2
         hidden = area < PATCH_AREA and area < MIN_SHARE * SIDE_METRES * (focal_px640 / robot["distance"]) ** 2
-        reason = "size" if not big else "hidden" if hidden else "colour" if colour < MIN_COLOUR else None
+        reason = "size" if not big else "hidden" if hidden else "colour" if colour < (MIN_COLOUR_SMALL if area < PATCH_AREA else MIN_COLOUR_LARGE) else None
         if reason:
             skipped.append({**entry, "reason": reason})
         else:
