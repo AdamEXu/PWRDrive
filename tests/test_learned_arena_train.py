@@ -106,3 +106,12 @@ def test_self_play_trains_resumes_and_selects_off_the_reported_seeds(tmp_path, m
     np.testing.assert_allclose(
         policy.act(obs[:, 0], active), on_gpu.act(obs[:, 0], active), atol=1e-4
     )
+
+    branching = f"--init {tmp_path}/t/last.npz --restart defender --freeze driver"
+    branch = at.Trainer(at.parse_args(f"{argv} --run b {branching}".split()))
+    untrained = np.array(branch.learners["defender"].params["pi"]["t0w"])
+    assert np.abs(untrained - stored).max() > 0.01
+    branch.run()
+    again = at.Trainer(at.parse_args(f"{argv} --run b --restart defender".split()))
+    np.testing.assert_array_equal(np.array(again.learners["driver"].params["pi"]["t0w"]), stored)
+    assert np.abs(np.array(again.learners["defender"].params["pi"]["t0w"]) - untrained).max() < 0.01

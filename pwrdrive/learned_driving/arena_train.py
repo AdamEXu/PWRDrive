@@ -26,7 +26,7 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from . import arena_policy as ap
 from . import policy as v1
 from .arena import ArenaEnv
-from .arena_config import MAX_ROBOTS, ArenaConfig, Lineup, Role
+from .arena_config import MAX_ROBOTS, ArenaConfig, ArenaReward, Lineup, Role
 from .arena_eval import BUILT_IN, run_worlds, summarize
 from .arena_kernel import (
     ARENA_OBS_SIZE,
@@ -191,6 +191,15 @@ class Learner:
         std[new] = np.sqrt(ego.var(0)[new] + STD_FLOOR**2)
         self.norm = (mx.array(mean), mx.array(std))
 
+    def forget(self, seed: int, std: float, lr: float) -> None:
+        """Replace the policy by an untrained one; the critic stays."""
+        rng = np.random.default_rng((seed, 99))
+        net = ap.init_net(rng, ap.EGO_SIZE, ap.TRACK_FEATURES, 3, 0.01)
+        fresh = {"pi": net, "log_std": np.full(3, np.log(std), np.float32)}
+        self.params = {**self.params, **tree_map(mx.array, fresh)}
+        self.m, self.v = tree_map(mx.zeros_like, self.params), tree_map(mx.zeros_like, self.params)
+        self.lr, self.updates = lr, 0
+
     def state(self) -> dict:
         mean, std = self.norm
         return {**self.params, "m": self.m, "v": self.v, "norm": {"mean": mean, "std": std}}
@@ -244,14 +253,21 @@ class Trainer:
             "best": {r: None for r in ROLES},
         }  # fmt: skip
         last = self.dir / "last.npz"
-        if last.exists():
-            self.load(last)
+        source = last if last.exists() else args.init
+        if source:
+            self.load(source)
+            for names in self.meta["pool"].values():
+                for n in names:
+                    copy = self.dir / "snapshots" / n
+                    if not copy.exists():
+                        copy.parent.mkdir(exist_ok=True)
+                        copy.hardlink_to(source.parent / "snapshots" / n)
         else:
             self.learners = {
-                r: Learner.fresh(args.start, r, args.seed, args.start_std, args.lr) for r in ROLES
+                r: Learner.fresh(args.start, r, args.seed, args.std[r], args.lr) for r in ROLES
             }
         self.start_env()
-        if not last.exists():
+        if not source:
             brain, role = self.env.brain, self.env.role
             obs, priv = self.env._obs, self.env.privileged()
             for r, k in ROLES.items():
@@ -262,7 +278,10 @@ class Trainer:
 
     def start_env(self) -> None:
         a = self.args
-        cfg = ArenaConfig(lineup_weights=tuple(a.lineups))
+        reward = ArenaReward(defend_time=a.defend_time, defend_approach=a.defend_approach)
+        cfg = ArenaConfig(
+            lineup_weights=tuple(a.lineups), defender_knows_goal=a.knows_goal, reward=reward
+        )
         self.env = ArenaEnv(a.worlds, cfg, threads=a.threads)
         share = lambda mine: (mine, *((1.0 - mine) / POOL,) * POOL)  # noqa: E731
         self.env.set_brains(
@@ -282,6 +301,11 @@ class Trainer:
             )
         opt = self.meta["optimizer"]
         self.learners = {r: Learner.restore(tree[r], **opt[r]) for r in ROLES}
+        for r in ROLES if path.parent != self.dir else ():
+            self.meta["best"][r] = None
+            if r == self.args.restart:
+                self.learners[r].forget(self.args.seed, self.args.std[r], self.args.lr)
+                self.meta["pool"][r] = self.meta["pool"][r][:1]
 
     def save(self) -> None:
         self.meta["optimizer"] = {
@@ -428,7 +452,11 @@ class Trainer:
     def iterate(self) -> dict:
         rolls, outcome, episodes, sim_s = self.rollout()
         rolled = time.perf_counter()
-        record = {r: self.learn(r, roll, outcome) for r, roll in rolls.items() if roll.size}
+        record = {
+            r: self.learn(r, roll, outcome)
+            for r, roll in rolls.items()
+            if roll.size and r != self.args.freeze
+        }
         record["learn_s"] = time.perf_counter() - rolled
         record["sim_s"] = sim_s
         self.meta["steps"] += sum(len(x) for k in rolls.values() for x in k.rows)
@@ -573,11 +601,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", default="main", help="folder name; an existing run resumes")
     p.add_argument("--start", type=Path, default=v1.DEFAULT_CHECKPOINT, help="version 1 policy")
+    p.add_argument("--init", type=Path, help="last.npz of another run that a new run continues")
+    p.add_argument(
+        "--restart", choices=tuple(ROLES), help="with --init: begin this policy again from nothing"
+    )
+    p.add_argument("--freeze", choices=tuple(ROLES), help="do not train this one")
     p.add_argument("--minutes", type=float, default=30.0)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--worlds", type=int, default=2560)
     p.add_argument("--horizon", type=int, default=32)
-    p.add_argument("--epochs", type=int, default=4)
+    p.add_argument("--epochs", type=int, default=3)
     p.add_argument("--driver-batch", type=int, default=16384)
     p.add_argument("--defender-batch", type=int, default=8192)
     p.add_argument("--gamma", type=float, default=0.99)
@@ -587,6 +620,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--kl", type=float, default=0.012)
     p.add_argument("--entropy", type=float, default=0.002)
     p.add_argument("--start-std", type=float, default=0.25)
+    p.add_argument("--defender-start-std", type=float, default=0.5)
     p.add_argument("--min-std", type=float, default=0.2)
     p.add_argument("--critic-warmup", type=int, default=30, help="iterations before policies move")
     p.add_argument(
@@ -599,12 +633,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--primary-share", type=float, default=0.94, help="rest goes to checkpoints")
     p.add_argument("--driver-share", type=float, default=0.75)
     p.add_argument("--defender-share", type=float, default=0.6)
+    p.add_argument(
+        "--defend-time",
+        type=float,
+        default=0.15,
+        help="what delaying the mark earns a defender per decision. At the arena's own 0.05 an "
+        "idle defender earns more than one that tries, and learners settle on idling",
+    )
+    p.add_argument("--defend-approach", type=float, default=0.3, help="per metre")
+    p.add_argument(
+        "--knows-goal",
+        type=float,
+        default=0.3,
+        help="share of brain defenders told their mark's target; validation never tells them",
+    )
     p.add_argument("--pool-every", type=int, default=20, help="iterations between pool draws")
-    p.add_argument("--eval-minutes", type=float, default=5.0)
+    p.add_argument("--eval-minutes", type=float, default=6.0)
     p.add_argument("--eval-episodes", type=int, default=300, help="per line-up")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
     a = p.parse_args(argv)
     a.batch = {"driver": a.driver_batch, "defender": a.defender_batch}
+    a.std = {"driver": a.start_std, "defender": a.defender_start_std}
     return a
 
 
