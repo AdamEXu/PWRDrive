@@ -42,6 +42,11 @@ SPACE: dict[str, tuple[float, float]] = {
     "end_cost": (0.2, 4.0),
     "detour_speed": (0.2, 1.5),
     "detour_radius": (0.95, 1.30),
+    "stale_growth": (0.0, 1.2),
+    "wheel_trust": (0.0, 1.0),
+    "track_accel": (1.0, 10.0),
+    "track_pos_sigma": (0.01, 0.15),
+    "track_vel_sigma": (0.05, 0.50),
 }
 
 

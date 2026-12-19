@@ -4,11 +4,12 @@ Global layer: the shortest path around the fixed structures, from the same routi
 the environment uses. Local layer: sampling-based predictive control. Each decision it rolls
 out a few hundred two-phase plans (hold one velocity for a while, then head for the target
 along the global path) through a model of the drivetrain, predicts the other
-robots at constant velocity from their last sighting, and takes the cheapest plan. The
+robots at constant velocity from a Kalman-filtered track, and takes the cheapest plan. The
 rollout uses the simulator's own swerve force law at its nominal constants; the episode's
 true plant, command delay and wheel angles stay hidden from it, as they are from a policy.
 
-It sees only the observation vector plus the field map, and it carries no state.
+It sees only the observation vector plus the field map. The tracks are its only memory; they
+restart by themselves when an episode does.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from .kernel import (
     OBS_PREV,
     OBS_TARGET,
     OBS_TARGET_YAW,
+    OBS_TIME,
     OBS_VEL,
     OBS_YAW,
     OMEGA_SCALE,
@@ -61,6 +63,7 @@ class BaselineConfig:
     other_radius: float = 0.60  # m, between a bumper square's inscribed and corner radius
     robot_margin: float = 0.20  # m of gap below which another robot costs
     margin_growth: float = 0.12  # m of extra margin per second of prediction
+    stale_growth: float = 0.4  # m of extra margin per second since the last sighting
     structure_margin: float = 0.08
     hit_cost: float = 30.0
     margin_cost: float = 0.3
@@ -70,6 +73,11 @@ class BaselineConfig:
     end_cost: float = 1.0  # weight of the path left at the end of the horizon
     detour_speed: float = 0.5  # m/s, robots slower than this are routed around
     detour_radius: float = 1.10  # m, centre distance that route keeps from them
+    track_accel: float = 4.0  # m/s^2, how hard the tracker expects others to manoeuvre
+    track_pos_sigma: float = 0.05  # m, assumed sighting error
+    track_vel_sigma: float = 0.15  # m/s
+    wheel_trust: float = 0.5  # weight of the observed velocity in the wheel-angle estimate
+    track_gate: float = 0.8  # m, farthest a sighting may land from its track
 
 
 class _Params(NamedTuple):
@@ -86,6 +94,7 @@ class _Params(NamedTuple):
     other_radius: float
     robot_margin: float
     margin_growth: float
+    stale_growth: float
     structure_margin: float
     hit_cost: float
     margin_cost: float
@@ -95,6 +104,11 @@ class _Params(NamedTuple):
     end_cost: float
     detour_speed: float
     detour_radius: float
+    track_accel: float
+    track_pos_sigma: float
+    track_vel_sigma: float
+    wheel_trust: float
+    track_gate: float
     plant: np.ndarray  # nominal plant for `body_accel`; a0 is replaced by the observed limit
     module_offset: float
 
@@ -146,6 +160,77 @@ def _go_to(P, x, y, vx, vy, wx, wy, tail, vmax):
         return 0.0, 0.0
     v = min(vmax, math.sqrt(2.0 * P.brake * dist), P.pos_gain * dist)
     return v * dx / d, v * dy / d
+
+
+TRACK = np.dtype(
+    [
+        ("n", "i8"),
+        ("x", "f8", (MAX_OTHERS, 4)),  # x, y, vx, vy
+        ("p", "f8", (MAX_OTHERS, 3)),  # per-axis covariance: pos, cross, vel
+        ("age", "f8", (MAX_OTHERS,)),
+        ("az", "f8", (4,)),  # dead-reckoned wheel azimuths
+    ],
+    align=True,
+)
+
+
+@njit
+def _track(P, o, x0, y0, vx0, vy0, T, dt):
+    """Kalman-filter the other robots. Sightings carry no identity, so each is matched to
+    the nearest prediction; one that matches nothing starts a new track."""
+    if o[OBS_TIME] > 1.0 - 1e-6:
+        T.n = 0
+    old = T.x.copy()
+    old_p = T.p.copy()
+    old_n = T.n
+    q = P.track_accel**2
+    for i in range(old_n):
+        old[i, 0] += old[i, 2] * dt
+        old[i, 1] += old[i, 3] * dt
+        a, b, c = old_p[i, 0], old_p[i, 1], old_p[i, 2]
+        old_p[i, 0] = a + 2.0 * dt * b + dt * dt * c + 0.25 * dt**4 * q
+        old_p[i, 1] = b + dt * c + 0.5 * dt**3 * q
+        old_p[i, 2] = c + dt * dt * q
+    taken = np.zeros(MAX_OTHERS, np.bool_)
+    T.n = 0
+    for j in range(MAX_OTHERS):
+        k = OBS_OTHERS + j * N_OTHER_OBS
+        if o[k] < 0.5:
+            continue
+        age = o[k + 5]
+        vx, vy = o[k + 3] * VEL_SCALE + vx0, o[k + 4] * VEL_SCALE + vy0
+        x = x0 + o[k + 1] * TARGET_SCALE
+        y = y0 + o[k + 2] * TARGET_SCALE
+        best, at = P.track_gate, -1
+        for i in range(old_n):
+            d = math.hypot(old[i, 0] - x - vx * age, old[i, 1] - y - vy * age)
+            if not taken[i] and d < best + 3.0 * age:
+                best, at = d, i
+        n = T.n
+        T.n += 1
+        T.age[n] = age
+        rp, rv = P.track_pos_sigma**2, P.track_vel_sigma**2
+        if at < 0:
+            T.x[n, 0], T.x[n, 1], T.x[n, 2], T.x[n, 3] = x + vx * age, y + vy * age, vx, vy
+            T.p[n, 0], T.p[n, 1], T.p[n, 2] = rp, 0.0, rv
+            continue
+        taken[at] = True
+        T.x[n] = old[at]
+        T.p[n] = old_p[at]
+        if age > 1e-6:
+            continue
+        a, b, c = old_p[at, 0], old_p[at, 1], old_p[at, 2]
+        det = (a + rp) * (c + rv) - b * b
+        k00, k01 = (a * (c + rv) - b * b) / det, (b * (a + rp) - a * b) / det
+        k10, k11 = (b * (c + rv) - b * c) / det, (c * (a + rp) - b * b) / det
+        for axis in range(2):
+            ep = (x if axis == 0 else y) - old[at, axis]
+            ev = (vx if axis == 0 else vy) - old[at, 2 + axis]
+            T.x[n, axis] += k00 * ep + k01 * ev
+            T.x[n, 2 + axis] += k10 * ep + k11 * ev
+        T.p[n, 0] = (1.0 - k00) * a - k01 * b
+        T.p[n, 1] = (1.0 - k00) * b - k01 * c
+        T.p[n, 2] = (1.0 - k11) * c - k10 * b
 
 
 @njit
@@ -233,7 +318,30 @@ def _route_around(F, P, gx, gy, ox, oy, slow):
 
 
 @njit
-def _plan(F, P, o, max_omega, action):
+def _track_wheels(P, plant, T, vx, vy, yaw, w, px, py, pw, period, first):
+    """Estimate the wheel angles, which the observation leaves out: steer them through the
+    last command, then trust the ground velocity of any corner that is really rolling."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    bx, by = c * vx + s * vy, -s * vx + c * vy
+    if first:
+        T.az[:] = 0.0
+    else:
+        ux, uy = c * px + s * py, -s * px + c * py
+        for _ in range(2):
+            body_accel(plant, P.module_offset, 0.5 * period, ux, uy, pw, bx, by, w, T.az)
+    for i in range(4):
+        rx = P.module_offset if i < 2 else -P.module_offset
+        ry = P.module_offset if i % 2 == 0 else -P.module_offset
+        mx, my = bx - w * ry, by + w * rx
+        speed = math.hypot(mx, my)
+        err = wrap(math.atan2(my, mx) - T.az[i])
+        if abs(err) > 0.5 * math.pi:
+            err = wrap(err + math.pi)
+        T.az[i] = wrap(T.az[i] + P.wheel_trust * min(speed, 1.0) * err)
+
+
+@njit
+def _plan(F, P, o, max_omega, period, T, action):
     x0, y0 = o[OBS_POS] * F.length, o[OBS_POS + 1] * F.width
     yaw0 = math.atan2(o[OBS_YAW + 1], o[OBS_YAW])
     vx0, vy0 = o[OBS_VEL] * VEL_SCALE, o[OBS_VEL + 1] * VEL_SCALE
@@ -243,20 +351,12 @@ def _plan(F, P, o, max_omega, action):
     vmax, a0, half = o[OBS_LIMITS] * VEL_SCALE, o[OBS_LIMITS + 1] * ACCEL_SCALE, o[OBS_LIMITS + 2]
     px, py, pw = o[OBS_PREV] * vmax, o[OBS_PREV + 1] * vmax, o[OBS_PREV + 2] * max_omega
 
-    n = 0
-    ox, oy = np.empty(MAX_OTHERS), np.empty(MAX_OTHERS)
-    ovx, ovy, age = np.empty(MAX_OTHERS), np.empty(MAX_OTHERS), np.empty(MAX_OTHERS)
-    for j in range(MAX_OTHERS):
-        q = OBS_OTHERS + j * N_OTHER_OBS
-        if o[q] < 0.5:
-            continue
-        age[n] = o[q + 5]
-        ovx[n], ovy[n] = o[q + 3] * VEL_SCALE + vx0, o[q + 4] * VEL_SCALE + vy0
-        if math.hypot(ovx[n], ovy[n]) < 0.15:
-            ovx[n] = ovy[n] = 0.0
-        ox[n] = x0 + o[q + 1] * TARGET_SCALE + ovx[n] * age[n]
-        oy[n] = y0 + o[q + 2] * TARGET_SCALE + ovy[n] * age[n]
-        n += 1
+    _track(P, o, x0, y0, vx0, vy0, T, period)
+    n = T.n
+    ox, oy, ovx, ovy, age = T.x[:, 0], T.x[:, 1], T.x[:, 2].copy(), T.x[:, 3].copy(), T.age
+    for j in range(n):
+        if math.hypot(ovx[j], ovy[j]) < 0.15:
+            ovx[j] = ovy[j] = 0.0
 
     slow = np.zeros(n, np.int64)
     for j in range(n):
@@ -268,19 +368,11 @@ def _plan(F, P, o, max_omega, action):
         G, table = _route_around(F, P, gx, gy, ox, oy, slow)
         path0, wx0, wy0 = route(G, table, x0, y0, gx, gy)
 
-    # Rolling wheels point along the ground velocity of their corner, which is as much as
-    # this observation says about wheel angles. At a crawl assume the last command's.
     tau, gain, _, droop, steer_k, cof, mass, moi = P.plant
     plant = (tau, gain, a0, droop, steer_k, cof, mass, moi)
-    az0, az = np.empty(4), np.empty(4)
-    c0, s0 = math.cos(yaw0), math.sin(yaw0)
-    for i in range(4):
-        rx = P.module_offset if i < 2 else -P.module_offset
-        ry = P.module_offset if i % 2 == 0 else -P.module_offset
-        mx, my = c0 * vx0 + s0 * vy0 - w0 * ry, -s0 * vx0 + c0 * vy0 + w0 * rx
-        if math.hypot(mx, my) < 0.15:
-            mx, my = c0 * px + s0 * py - pw * ry, -s0 * px + c0 * py + pw * rx
-        az0[i] = math.atan2(my, mx)
+    az = np.empty(4)
+    _track_wheels(P, plant, T, vx0, vy0, yaw0, w0, px, py, pw, period, o[OBS_TIME] > 1.0 - 1e-6)
+    az0 = T.az.copy()
 
     steps = int(round(P.horizon_s / P.step_s))
     dt = P.step_s
@@ -362,7 +454,8 @@ def _plan(F, P, o, max_omega, action):
                     continue
                 gap = _square_to_disc(rx, ry, yaw, half, P.other_radius)
                 moving = min(math.hypot(ovx[j], ovy[j]), 1.0)
-                margin = P.robot_margin + P.margin_growth * moving * (ahead + age[j])
+                margin = P.robot_margin + P.margin_growth * moving * ahead
+                margin += P.stale_growth * age[j]
                 if gap < margin:
                     cost += P.margin_cost * (1.0 - max(gap, 0.0) / margin) * weight
                     if gap < 0.0:
@@ -381,11 +474,11 @@ def _plan(F, P, o, max_omega, action):
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _act_batch(F, P, obs, active, max_omega, actions):
+def _act_batch(F, P, obs, active, max_omega, period, tracks, actions):
     for i in nb.prange(obs.shape[0]):
         if not active[i]:
             continue
-        _plan(F, P, obs[i].astype(np.float64), max_omega, actions[i])
+        _plan(F, P, obs[i].astype(np.float64), max_omega, period, tracks[i], actions[i])
 
 
 class Baseline:
@@ -400,8 +493,11 @@ class Baseline:
         self.spec = spec
         self.threads = threads
         self._p = _params(config or BaselineConfig())
+        self._tracks = np.zeros(0, TRACK)
 
     def act(self, obs: np.ndarray, active: np.ndarray | None = None) -> np.ndarray:
+        if len(obs) != len(self._tracks):
+            self._tracks = np.zeros(len(obs), TRACK)
         out = np.zeros((len(obs), 3), np.float32)
         with thread_limit(self.threads):
             _act_batch(
@@ -410,6 +506,8 @@ class Baseline:
                 np.ascontiguousarray(obs, np.float32),
                 np.ones(len(obs), bool) if active is None else active,
                 self.spec.max_omega,
+                self.spec.decision_dt,
+                self._tracks,
                 out,
             )
         return out

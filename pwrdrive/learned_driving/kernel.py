@@ -269,10 +269,11 @@ def _plan_crossing(e, F, j, place):
     """
     dx, dy = e.wx - e.x, e.wy - e.y
     leg = math.hypot(dx, dy)
-    if leg < 1.0:
+    # Crossing closer than this would be running over a robot that has not moved yet.
+    if leg < 2.2:
         _wander_goal(e, F, j)
         return not place
-    f = _uni(e, 0.35, 0.85)
+    f = max(_uni(e, 0.35, 0.85), 1.7 / leg)
     mx, my = e.x + f * dx, e.y + f * dy
     speed = 0.8 * e.max_speed
     eta = max(f * leg / speed + 0.4 + _uni(e, -0.4, 0.4), 0.2)
@@ -609,12 +610,15 @@ def _steer_toward(e, j, speed):
 
 @njit
 def _block(F, e, j):
-    """Stand between the robot under test and where it is going, without ramming it and
-    without sealing off the target itself."""
+    """Velocity toward a station between the robot under test and where it is going, never
+    so close to the target that it is sealed off. A second blocker takes a deeper station."""
     dx, dy = e.wx - e.x, e.wy - e.y
     leg = math.hypot(dx, dy)
     if leg > 1e-6:
-        ahead = min(1.6, 0.6 * max(leg, 1.0))
+        depth = 0
+        for i in range(j):
+            depth += e.okind[i] == BLOCKER
+        ahead = min(1.6 + 1.5 * depth, 0.6 * max(leg, 1.0))
         gx, gy = e.x + dx / leg * ahead, e.y + dy / leg * ahead
         tx, ty = gx - e.tx, gy - e.ty
         near = math.hypot(tx, ty)
@@ -629,12 +633,17 @@ def _block(F, e, j):
     if d < 1e-6:
         return 0.0, 0.0
     v = min(e.ospeed[j], 3.0 * d)
-    vx, vy = v * dx / d, v * dy / d
+    return v * dx / d, v * dy / d
+
+
+@njit
+def _hold_off(e, j, vx, vy):
+    """Remove closing speed a blocker could not brake away before touching."""
     rx, ry = e.x - e.ox[j], e.y - e.oy[j]
     gap = math.hypot(rx, ry)
-    if gap < 1.7 and gap > 1e-6:
+    if 1e-6 < gap < 4.0:
         closing = (vx * rx + vy * ry) / gap
-        allowed = max(1.5 * (gap - 1.35), 0.0)
+        allowed = math.sqrt(2.0 * 0.6 * e.oaccel[j] * max(gap - 1.45, 0.0))
         if closing > allowed:
             vx -= (closing - allowed) * rx / gap
             vy -= (closing - allowed) * ry / gap
@@ -675,6 +684,8 @@ def others_tick(e, F):
                 if 1e-6 < d < 1.6:
                     vx += 4.0 * (1.6 - d) * rx / d
                     vy += 4.0 * (1.6 - d) * ry / d
+        if kind == BLOCKER:
+            vx, vy = _hold_off(e, j, vx, vy)
         speed = math.hypot(vx, vy)
         if speed > e.ospeed[j]:
             vx, vy = vx * e.ospeed[j] / speed, vy * e.ospeed[j] / speed
