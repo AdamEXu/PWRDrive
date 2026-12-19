@@ -23,10 +23,18 @@ from pwrdrive.learned_driving.arena_config import (
     Lineup,
     Role,
 )
+from pwrdrive.learned_driving.arena_eval import run_worlds, summarize
 from pwrdrive.learned_driving.baseline import Baseline, _route_around
 from pwrdrive.learned_driving.config import SEED_RANGES, Outcome
 from pwrdrive.learned_driving.geometry import robot_gap, route, route_table, structure_gap
-from pwrdrive.learned_driving.kernel import OBS_OTHERS, OBS_SIZE, OBS_TARGET, OBS_TIME
+from pwrdrive.learned_driving.kernel import (
+    OBS_LIMITS,
+    OBS_OTHERS,
+    OBS_SIZE,
+    OBS_TARGET,
+    OBS_TARGET_YAW,
+    OBS_TIME,
+)
 
 HALF = 0.4572
 NOMINAL = replace(
@@ -468,7 +476,7 @@ def test_detour_is_the_shortest_route_the_baseline_finds():
         ox, oy = e["x"][:n].copy(), e["y"][:n].copy()
         G, table = _route_around(F, gx, gy, ox, oy, slow, 1.1)
         want, wx, wy = route(G, table, x, y, gx, gy)
-        got, ax, ay = ak.route_between(F, x, y, gx, gy, ox, oy, slow, 1.1)
+        got, ax, ay = ak.route_between(F, x, y, gx, gy, ox, oy, 1.1 * slow)
         if want < 1e8 and got < 1e8:
             assert got == pytest.approx(want, abs=0.12)
             checked += 1
@@ -485,6 +493,52 @@ def test_a_parked_robot_on_the_route_bends_the_hint():
     assert o[ak.OBS_HINT + 1] == pytest.approx(0.0, abs=0.05)
     assert abs(o[ak.OBS_DETOUR + 2]) > 0.3
     assert o[ak.OBS_DETOUR + 4] > 0.0
+
+
+class HintFollower:
+    """Drives slowly along one of the two route hints and ignores everything else."""
+
+    def __init__(self, hint):
+        self.hint, self.flips, self.steps, self.last = hint, 0, 0, None
+
+    def act(self, obs, active):
+        d, left = obs[:, self.hint : self.hint + 2], obs[:, ak.OBS_HINT + 3] * 10
+        if self.last is not None:
+            far = active & (left > 1.0)
+            self.flips += ((d * self.last).sum(1)[far] < 0.5).sum()
+            self.steps += far.sum()
+        self.last = d.copy()
+        v = np.minimum(left * 1.3 / (4 * obs[:, OBS_LIMITS]), 0.35)
+        yaw = np.arctan2(obs[:, OBS_TARGET_YAW + 1], obs[:, OBS_TARGET_YAW])
+        return np.column_stack((d * v[:, None], np.clip(0.25 * yaw, -1, 1)))
+
+
+def test_following_the_detour_hint_gets_around_parked_robots():
+    seeds = np.arange(8_000_000, 8_000_300, dtype=np.uint64)
+
+    def follow(hint):
+        follower = HintFollower(hint)
+        e = run_worlds(lambda _: follower, Lineup.PARKED, seeds, split="train")
+        return summarize(e), follower
+
+    plain, _ = follow(ak.OBS_HINT)
+    bent, follower = follow(ak.OBS_DETOUR + 1)
+    assert bent["touched_robot"] < 0.6 * plain["touched_robot"]
+    assert bent["arrived"] > plain["arrived"] + 0.04
+    # It once jumped between ways around on one decision in nine.
+    assert follower.flips < 0.04 * follower.steps
+
+
+def test_evaluation_fills_every_slot_that_needs_a_brain():
+    seeds = seeds_for("validation", Lineup.MATCH, 20)
+    with pytest.raises(ValueError, match="needs opponents"):
+        run_worlds("baseline", Lineup.MATCH, seeds)
+    e = run_worlds("baseline", Lineup.MATCH, seeds, opponents=("path_follower", "baseline_v1"))
+    assert (e["outcome"] != Outcome.RUNNING).all()
+    others = e["behaviour"][:, 1:] == Behaviour.BRAIN
+    assert set(e["brain"][:, 1:][others]) == {1, 2}
+    assert (e["brain"][:, 0] == 0).all()
+    assert (e["travel"][:, 1:][others & (np.arange(1, 6) < e["n"][:, None])] > 0).mean() > 0.9
 
 
 def test_defenders_are_not_told_the_targets_unless_configured():

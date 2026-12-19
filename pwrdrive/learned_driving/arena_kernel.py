@@ -552,9 +552,10 @@ def update_track(w, i, j, dt, first):
     f = dt / 2.0
     w.slow[i, j, 0] += f * (t[2] - w.slow[i, j, 0])
     w.slow[i, j, 1] += f * (t[3] - w.slow[i, j, 1])
-    if math.hypot(t[2], t[3]) < STILL_SPEED:
+    speed = math.hypot(t[2], t[3])
+    if speed < STILL_SPEED:
         w.still[i, j] = min(w.still[i, j] + dt, 2.0)
-    else:
+    elif speed > 2.0 * STILL_SPEED:
         w.still[i, j] = 0.0
 
 
@@ -580,44 +581,45 @@ def _unit(dx, dy):
 
 
 @njit
-def route_between(F, x, y, gx, gy, ox, oy, slow, radius):
-    """(length, waypoint) of the shortest route that also keeps `radius` from the centres of the
-    robots marked in `slow`; length 1e9 if there is none. A* over the field's routing nodes and
-    eight more around each such robot, testing visibility only where it could shorten a path."""
+def route_between(F, x, y, gx, gy, ox, oy, radii):
+    """(length, waypoint) of the shortest route that also stays out of a circle around each
+    (ox, oy) whose radius is above zero; length 1e9 if there is none. A* over the field's routing
+    nodes and eight more per circle, testing visibility only where it could shorten a path."""
     base, m0 = F.grown_n.shape[0], F.nav.shape[0]
-    count = int(slow.sum())
+    count = int((radii > 0.0).sum())
     grown_h = np.zeros((base + count, max(F.grown_h.shape[1], 8), 3))
     grown_n = np.full(base + count, 8)
     grown_h[:base, : F.grown_h.shape[1]] = F.grown_h
     grown_n[:base] = F.grown_n
     size = m0 + 8 * count + 1
     nodes = np.empty((size, 2))
-    corner = (radius + 0.01) / math.cos(math.pi / 8)
     at, m = base, 0
-    centres = np.empty((count, 2))
-    for j in range(slow.shape[0]):
-        if slow[j]:
-            _add_octagon(grown_h, at, ox[j], oy[j], radius)
+    centres, keep = np.empty((count, 2)), np.empty(count)
+    for j in range(radii.shape[0]):
+        if radii[j] > 0.0:
+            _add_octagon(grown_h, at, ox[j], oy[j], radii[j])
             centres[at - base, 0], centres[at - base, 1] = ox[j], oy[j]
+            keep[at - base] = radii[j]
             at += 1
     G = FieldArrays(
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         F.route_radius, grown_h, grown_n, F.nav, F.nav_d,
     )  # fmt: skip
-    outer = corner * corner
+    outer = 1.0 / math.cos(math.pi / 8)
     for i in range(size - 1):
         q = i - m0
         if q < 0:
             px, py = F.nav[i, 0], F.nav[i, 1]
         else:
             a = 0.25 * math.pi * (q % 8)
+            corner = (keep[q // 8] + 0.01) * outer
             px = centres[q // 8, 0] + corner * math.cos(a)
             py = centres[q // 8, 1] + corner * math.sin(a)
         ok = True
         for c in range(count):
             if q >= 0 and c == q // 8:
                 continue
-            ok = ok and (px - centres[c, 0]) ** 2 + (py - centres[c, 1]) ** 2 >= radius * radius
+            ok = ok and (px - centres[c, 0]) ** 2 + (py - centres[c, 1]) ** 2 >= keep[c] ** 2
         if ok and q >= 0:
             cx, cy = push_to_free(F, px, py, F.route_radius)
             ok = abs(cx - px) + abs(cy - py) < 1e-6
@@ -632,7 +634,7 @@ def route_between(F, x, y, gx, gy, ox, oy, slow, radius):
     closed = np.zeros(goal + 1, np.bool_)
     fx, fy, g, here = px, py, 0.0, -1
     while True:
-        for q in range(goal + 1):
+        for q in range(goal, -1, -1):
             if closed[q]:
                 continue
             if here < 0:
@@ -649,10 +651,10 @@ def route_between(F, x, y, gx, gy, ox, oy, slow, radius):
                 cx, cy = centres[c, 0] - fx, centres[c, 1] - fy
                 s = clip((cx * ex + cy * ey) / span, 0.0, 1.0)
                 near = (cx - s * ex) ** 2 + (cy - s * ey) ** 2
-                if near < radius * radius * 0.999:
+                if near < 0.999 * keep[c] ** 2:
                     clear = False
                     break
-                maybe = maybe or near < outer
+                maybe = maybe or near < (keep[c] * outer) ** 2
             if clear and line_free(G if maybe else F, fx, fy, nodes[q, 0], nodes[q, 1]):
                 cost[q], parent[q] = d, here
         best, at = 1e9, -1
@@ -679,30 +681,32 @@ def route_between(F, x, y, gx, gy, ox, oy, slow, radius):
 
 @njit
 def _detour(w, F, i, gx, gy, length, wx, wy):
-    """The route bent around robots that stand still near its first leg: (bent, length, waypoint).
-    Built from the robot's own tracks, like the baseline's."""
+    """The route bent around robots that stand still: (bent, length, waypoint). Built from the
+    robot's own tracks, like the baseline's.
+
+    It is planned whenever such a robot is known, not only when one is in the way: a separate
+    test for that disagrees with the planner at the margin and makes the hint flicker."""
     x, y = w.x[i], w.y[i]
-    ux, uy, leg = _unit(wx - x, wy - y)
-    blocked = False
-    slow = np.zeros(w.n, np.int64)
+    radii, room = np.zeros(w.n), np.zeros(w.n)
     ox, oy = np.empty(w.n), np.empty(w.n)
+    any_still = False
     for j in range(w.n):
         ox[j], oy[j] = w.track[i, j, 0], w.track[i, j, 1]
-        if j == i or w.still[i, j] < 0.4:
-            continue
-        slow[j] = 1
-        rx, ry = ox[j] - x, oy[j] - y
-        along = clip(rx * ux + ry * uy, 0.0, leg)
-        if math.hypot(rx - along * ux, ry - along * uy) < DETOUR_RADIUS:
-            blocked = True
-    if not blocked:
+        if j != i and w.still[i, j] >= 0.4:
+            any_still = True
+            # Neither end may start inside a circle, or the route leaves it sideways.
+            near = min(math.hypot(ox[j] - x, oy[j] - y), math.hypot(ox[j] - gx, oy[j] - gy))
+            room[j] = max(0.92 * near, 0.5)
+    if not any_still:
         return False, length, wx, wy
     tight = w.half[i] + OTHER_RADIUS + 0.02
     for attempt in range(3):
         radius = DETOUR_RADIUS + 0.5 * attempt * (tight - DETOUR_RADIUS)
-        d, ax, ay = route_between(F, x, y, gx, gy, ox, oy, slow, radius)
+        for j in range(w.n):
+            radii[j] = min(radius, room[j])
+        d, ax, ay = route_between(F, x, y, gx, gy, ox, oy, radii)
         if d < 1e8:
-            return True, d, ax, ay
+            return abs(ax - wx) + abs(ay - wy) > 1e-6, d, ax, ay
     return False, length, wx, wy
 
 
