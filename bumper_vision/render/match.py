@@ -189,7 +189,7 @@ class Plan:
             reef = min(self.reefs, key=lambda r: abs(math.remainder(math.atan2(r[1] - camera["y"], r[0] - camera["x"]) - camera["yaw"], 2 * math.pi)))
             away = math.hypot(reef[0] - camera["x"], reef[1] - camera["y"])
             distance = away + REEF_CIRCUM + reach + rng.uniform(0.02, 3.0)
-            bearing = math.atan2(reef[1] - camera["y"], reef[0] - camera["x"]) + rng.normal(0, 0.25) / away
+            bearing = math.atan2(reef[1] - camera["y"], reef[0] - camera["x"]) + rng.normal(0, 0.45) / away
         elif action == "screened" and placed:
             other = placed[int(rng.integers(len(placed)))]
             distance = other["distance"] + other["half_width"] + reach + rng.uniform(0.03, 1.4)
@@ -245,7 +245,7 @@ class Plan:
         alliances = [str(a) for a in rng.permutation([ours] * 2 + [theirs] * 3)]
         half = math.radians(camera["hfov_deg"]) / 2
         odds = np.array(list(ACTIONS.values()))
-        odds[list(ACTIONS).index("behind")] *= 3 if camera["z"] > 0.75 else 0
+        odds[list(ACTIONS).index("behind")] *= 8 if camera["z"] > 0.75 else 0
         placed, sizes = [], []
         for k in range(count):
             robot = {"alliance": alliances.pop(), "spec_seed": self.seed * 10 + k, **self.state(rng)}
