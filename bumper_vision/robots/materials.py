@@ -115,7 +115,7 @@ def fabric(name, shade, cloth, wear, wrinkle, offset):
     g = Graph(name)
     base = linear(shade)
     grey = sum(base) / 3
-    faded = tuple(c * 1.2 + grey * 0.12 for c in base)
+    faded = tuple(c * 1.2 + grey * 0.04 for c in base)
     deep = tuple(c * 0.78 for c in base)
 
     colour = g.mix(g.remap(g.noise(g.uv((3, 8, 1), offset), 1.0, 4.0), 0.3, 0.7), deep, base)
@@ -123,23 +123,27 @@ def fabric(name, shade, cloth, wear, wrinkle, offset):
     colour = g.mix(worn, colour, faded)
     low = g.remap(g.attribute("height"), 0.0, 0.55, 1.0, 0.0)
     grime = g.math("MULTIPLY", low, g.remap(g.noise(g.uv((9, 22, 1), offset), 1.0, 5.0), 0.35, 0.7))
-    colour = g.mix(g.math("MULTIPLY", grime, 0.05 + 0.35 * wear), colour, tuple(c * 0.35 + 0.012 for c in base))
+    colour = g.mix(g.math("MULTIPLY", grime, 0.05 + 0.35 * wear), colour, tuple(c * 0.35 + 0.005 for c in base))
     scuff = g.math("MULTIPLY", _scuffs(g, offset, wear), 0.08 + 0.5 * wear)
     tone = g.remap(g.noise(g.uv((2, 4, 1), offset), 1.0, 1.0), 0.45, 0.55)
-    colour = g.mix(scuff, colour, g.mix(tone, (0.02, 0.02, 0.022), tuple(0.07 + 0.8 * c for c in base)))
+    colour = g.mix(scuff, colour, g.mix(tone, (0.02, 0.02, 0.022), tuple(0.05 + 0.8 * c for c in base)))
     crease = g.math("MULTIPLY", g.attribute("crease"), 0.75)
     colour = g.mix(crease, colour, tuple(c * 0.12 for c in base))
 
     normal, folds = _wrinkles(g, wrinkle, offset)
     colour = g.mix(g.math("MULTIPLY", folds, 0.05 + 0.15 * wrinkle), colour, deep)
     normal = g.bump(g.noise(g.uv((900, 900, 1)), 1.0, 0.0), weave, 0.0008, normal)
+    # Overhead lamps light the top of a real bumper far more than its sides; the rendered halls are more even.
+    up = g.node("ShaderNodeSeparateXYZ", {0: g.node("ShaderNodeNewGeometry", out=1)}, out=2)
+    lit = g.remap(up, 0.2, 0.95, 0.88, 1.45)
+    colour = g.mix(1.0, colour, g.node("ShaderNodeCombineColor", {0: lit, 1: lit, 2: lit}), "MULTIPLY")
     return g.set(
         Base_Color=colour,
         Roughness=rough,
         Sheen_Weight=sheen,
         Sheen_Roughness=0.5,
         Sheen_Tint=tuple(min(1.0, c / max(base)) for c in base),
-        Specular_IOR_Level=0.08,
+        Specular_IOR_Level=0.04,
         Normal=normal,
     )
 
@@ -223,6 +227,9 @@ ACCENTS = (
     (0.05, 0.05, 0.055),
     (0.62, 0.63, 0.64),
     (0.62, 0.63, 0.64),
+    (0.62, 0.63, 0.64),
+    (0.05, 0.05, 0.055),
+    (0.05, 0.05, 0.055),
     (0.85, 0.22, 0.05),
     (0.65, 0.06, 0.07),
     (0.08, 0.16, 0.55),

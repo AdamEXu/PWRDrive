@@ -1,5 +1,6 @@
 """Random robot descriptions. Plain Python, so specs can be sampled and checked outside Blender."""
 
+import math
 import random
 
 IN = 0.0254
@@ -19,30 +20,11 @@ SUPERSTRUCTURES = (
     "tilting_shooter",
 )
 
-# sRGB cover colours, eyeballed from real bumpers and fabric swatches.
-RED_SHADES = (
-    (0.80, 0.05, 0.09),
-    (0.72, 0.03, 0.07),
-    (0.62, 0.03, 0.07),
-    (0.84, 0.10, 0.08),
-    (0.78, 0.20, 0.19),
-    (0.50, 0.03, 0.06),
-    (0.90, 0.04, 0.12),
-)
-BLUE_SHADES = (
-    (0.09, 0.24, 0.72),
-    (0.08, 0.18, 0.62),
-    (0.25, 0.31, 0.80),
-    (0.07, 0.33, 0.78),
-    (0.10, 0.42, 0.86),
-    (0.06, 0.12, 0.44),
-    (0.17, 0.35, 0.70),
-    (0.03, 0.11, 0.86),
-    (0.03, 0.09, 0.42),
-    (0.02, 0.07, 0.34),
-    (0.03, 0.12, 0.52),
-    (0.02, 0.06, 0.46),
-)
+# Cover colour as linear light: (median of the main channel, its log spread, lowest, highest), then the share of
+# the two other channels as (median, log spread). Fitted so that bumpers match SFR training frames once rendered
+# and put through render/camera.py, which roughly halve the light and add haze. Refit with robots/colour.py.
+RED_CLOTH = ((0.42, 0.20, 0.20, 0.75), (0.042, 0.5), (0.023, 0.5))
+BLUE_CLOTH = ((0.155, 0.70, 0.04, 0.75), (0.004, 0.8), (0.19, 0.35))
 
 FONTS = (
     "block",
@@ -117,6 +99,15 @@ def _team_number(rng):
             return str(number)
 
 
+def _shade(rng, alliance):
+    """sRGB cover colour."""
+    (main, spread, low, high), *others = RED_CLOTH if alliance == "red" else BLUE_CLOTH
+    main = min(high, max(low, main * math.exp(rng.gauss(0, spread))))
+    first, second = (main * min(0.5, share * math.exp(rng.gauss(0, s))) for share, s in others)
+    colour = (main, first, second) if alliance == "red" else (first, second, main)
+    return tuple(12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in colour)
+
+
 def _frame_size(rng):
     while True:
         length = rng.uniform(24, 33)
@@ -129,8 +120,6 @@ def _bumper(rng, alliance, width):
     layout = _weighted(rng, BUMPER_LAYOUTS)
     bottom = rng.uniform(1.4, 2.5) * IN
     top = max(rng.uniform(5.8, 6.9) * IN, bottom + 4.5 * IN)
-    shade = rng.choice(RED_SHADES if alliance == "red" else BLUE_SHADES)
-    shade = tuple(min(1.0, max(0.02, c * rng.uniform(0.9, 1.1))) for c in shade)
     corner_protection = rng.uniform(5.2, 8.0) * IN
     boxy = rng.random() < 0.55
     return {
@@ -145,7 +134,7 @@ def _bumper(rng, alliance, width):
         "lumps": rng.uniform(0.0015, 0.003) if rng.random() < 0.2 else rng.uniform(0.0003, 0.0013),
         "noodle_groove": rng.uniform(0.0, 0.0025),
         "dents": rng.choice((0, 0, 1, 2, 3)),
-        "shade": shade,
+        "shade": _shade(rng, alliance),
         "cloth": rng.choice(("cordura", "cordura", "nylon", "canvas")),
         "wear": rng.random() ** 1.5,
         "wrinkle": rng.uniform(0.25, 1.0),
