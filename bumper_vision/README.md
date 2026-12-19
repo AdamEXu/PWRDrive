@@ -61,8 +61,18 @@ In Blender, with `robots/` on `sys.path`:
 - Set a true `see_through` property on clear objects (polycarbonate walls) so labels pass through them.
 - Use the Standard view transform. AgX washes the bumper colours out.
 
-`robots/render_sheet.py` renders a contact set; `robots/check_robots.py` builds robots without rendering and
-checks bumper size, tags, number placement and leaks. Run both the same way as `check_cycles.py`.
+- `sample_spec(..., cart=True)` puts the robot on a cart and lifts its root; `bumpers_on=False` leaves the bumpers
+  off, so it never gets a box. To show a robot being carried, raise `location` and tilt `info["root"]`.
+- `spec["covers"]` lists what hangs over each bumper side (`covering.py`). Place robots by `spec.footprint(spec)`,
+  which counts covers and the cart.
+- Cloth colours (`RED_CLOTH`, `BLUE_CLOTH` in `spec.py`) are fitted to SFR training frames after the whole pipeline.
+  After changing lights, exposure or `render/camera.py`, compare again:
+
+      uv run --no-project --with opencv-python-headless --with numpy robots/colour.py real=data/real/yolo synth=data/synth/yolo --only sfr --out runs/robots/colour
+
+`robots/render_sheet.py` renders a contact set (`--close`, `--cart`, `--covers`); `robots/check_robots.py` builds
+robots without rendering and checks bumper size, tags, number placement, footprint and leaks. Run both the same way
+as `check_cycles.py`.
 
 ## Synthetic dataset
 
@@ -73,17 +83,21 @@ checks bumper size, tags, number placement and leaks. Run both the same way as `
 `render_set.py` skips finished seeds, so it can be stopped and resumed, and split across machines by seed
 range (`--device cpu` without a GPU). The other two run anywhere and never re-render.
 
-- `match.py`: match poses (scoring, loading, defending in contact, driving, close to the lens), without overlaps.
-- `extras.py`: barge lights, people on the field, the camera robot's own mechanism, camera and robot motion blur.
+- `match.py`: where the camera is (`VIEWS`: low, high, beside a reef looking down, queueing outside the rail), whether it is
+  a match or the set-up around one, and what each robot does (`ACTIONS`, including behind the reef branches, behind another
+  robot, cut off at the frame edge and almost touching). In set-up, robots also stand on carts or are lifted by two people.
+- `extras.py`: barge lights, people, the camera robot's own mechanism, clear plastic over the lens, motion blur.
+- `clutter.py`: bins, totes, crates, carts, tool chests, mats and clothing, mostly red and blue, never labelled.
 - `camera.py`: lens softness, noise, exposure, white balance, sharpening and JPEG for GoPros and robot cameras.
 - `boxes.py`: label rule. Boxes come from a robot-id map at twice the image size, so they cover visible bumper
-  pixels only and ignore motion blur. Bumpers too small, too hidden or without visible colour go to `ignore.json`.
+  pixels only and ignore motion blur. Clear sheets, nets and fences are left out of that map. Bumpers too small, too hidden or without visible colour go to `ignore.json`.
 
+Each JSON has `view`, `phase`, `loose`, `guard` and `reef_top_px640`, the visible area of the coloured reef tops.
 Sizes there are in pixels of a frame 640 wide. Frames with a deck across the bottom are cropped like the real ones;
 the camera robot's bumper is never drawn.
 
 The pilot set is seeds 1000-1499 at 832 px wide and 48 samples. Seeds 1310-1499 came from a Linux CPU, where
-every bumper number uses the built-in block font. Mean time per frame: 14.2 s on an M1 Pro (Metal), 24.6 s on a
+every bumper number uses the built-in block font. It predates the `VIEWS`, clutter and carts above. Mean time per frame: 14.2 s on an M1 Pro (Metal), 24.6 s on a
 Ryzen 7 5700G. `data.yaml` points val at the same images; use real frames for validation.
 
 ## Training comparison
