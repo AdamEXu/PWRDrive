@@ -27,3 +27,6 @@ Manual.pdf
 
 # OS / editor cruft
 .DS_Store
+
+# learned-driving checkpoints, videos and logs
+runs/learned_driving/
