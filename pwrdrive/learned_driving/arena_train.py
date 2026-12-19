@@ -673,7 +673,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--foul",
         type=float,
         default=-18.0,
-        help="each. At -14 the defender fouled 1.6 times in the average episode it won; at -25 it gave up defending",
+        help="each. At -14 the defender fouled 1.6 times in the average episode it won; "
+        "at -25 it gave up defending",
     )
     p.add_argument(
         "--knows-goal",
