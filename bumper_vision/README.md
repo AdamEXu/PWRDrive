@@ -80,3 +80,7 @@ range (`--device cpu` without a GPU). The other two run anywhere and never re-re
 
 Sizes there are in pixels of a frame 640 wide. Frames with a deck across the bottom are cropped like the real ones;
 the camera robot's bumper is never drawn.
+
+The pilot set is seeds 1000-1499 at 832 px wide and 48 samples. Seeds 1310-1499 came from a Linux CPU, where
+every bumper number uses the built-in block font. Mean time per frame: 14.2 s on an M1 Pro (Metal), 24.6 s on a
+Ryzen 7 5700G. `data.yaml` points val at the same images; use real frames for validation.
