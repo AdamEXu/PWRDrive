@@ -23,7 +23,7 @@ SUPERSTRUCTURES = (
 # Cover colour as linear light: (median of the main channel, its log spread, lowest, highest), then the share of
 # the two other channels as (median, log spread). Fitted so that bumpers match SFR training frames once rendered
 # and put through render/camera.py, which roughly halve the light and add haze. Refit with robots/colour.py.
-RED_CLOTH = ((0.42, 0.20, 0.20, 0.75), (0.042, 0.5), (0.023, 0.5))
+RED_CLOTH = ((0.42, 0.20, 0.20, 0.75), (0.042, 0.35), (0.023, 0.45))
 BLUE_CLOTH = ((0.155, 0.70, 0.04, 0.75), (0.004, 0.8), (0.19, 0.35))
 
 FONTS = (

@@ -207,9 +207,11 @@ def dress(mb, spec, hx, hy, top, rng):
                 gusset(mb, ("alu", "structure", "print", "truss")[rng.integers(4)], (x * hx, side * (hy - 0.028), DECK + 0.04), (0, -side, 0), rng.uniform(0.03, 0.05))
         if rng.random() < 0.7:
             sprocket = gearbox(mb, (rng.uniform(-0.5, 0.45) * hx, side * hy * rng.uniform(0.35, 0.65), DECK + rng.uniform(0.05, 0.12)), side, rng, int(rng.integers(1, 3)))
-            up = np.array((rng.normal(0, 0.1), 0, rng.uniform(0.15, 0.4)))
+            up = np.array((rng.normal(0, 0.1), 0, min(rng.uniform(0.15, 0.4), max(0.06, top - sprocket[2]))))
+            post = np.array((0, side * 0.02, 0))
+            mb.beam(("holes", "structure")[rng.integers(2)], sprocket + post - (0, 0, 0.06), sprocket + up * 1.08 + post, 0.0254)
             chain(mb, sprocket, 0.018, sprocket + up, rng.uniform(0.02, 0.045), (0, side, 0))
-            shaft(mb, sprocket + up - (0, side * 0.04, 0), sprocket + up * 1.0 - (0, side * rng.uniform(0.15, hy), 0), rng)
+            shaft(mb, sprocket + up - (0, side * 0.04, 0), sprocket + up - (0, side * rng.uniform(0.15, hy), 0), rng)
     for _ in range(int(rng.integers(1, 4))):
         z = DECK + rng.uniform(0.05, 0.22)
         x = rng.uniform(-0.7, 0.7) * hx
