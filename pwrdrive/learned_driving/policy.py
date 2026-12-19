@@ -24,6 +24,8 @@ from .kernel import (
     OBS_TARGET,
     OBS_TIME,
     OBS_VEL,
+    TARGET_SCALE,
+    VEL_SCALE,
 )
 
 DEFAULT_CHECKPOINT = REPO_ROOT / "runs" / "learned_driving" / "best.npz"
@@ -31,9 +33,33 @@ DEFAULT_CHECKPOINT = REPO_ROOT / "runs" / "learned_driving" / "best.npz"
 HISTORY = 3  # earlier decisions whose own velocity and action the policy still sees
 _MOTION = [OBS_VEL, OBS_VEL + 1, OBS_VEL + 2, OBS_PREV, OBS_PREV + 1, OBS_PREV + 2]
 EGO_SIZE = OBS_OTHERS + HISTORY * len(_MOTION)
+OTHER_SIZE = N_OTHER_OBS + 9
 CONTEXT = [OBS_VEL, OBS_VEL + 1, OBS_TARGET, OBS_TARGET + 1, OBS_LIMITS]
 WIDTHS = (256, 256, 128)
 ENTITY_WIDTH = 64
+
+
+def encounter(x, y, vx, vy):
+    """What matters for a near miss, from relative position (m) and velocity (m/s): (..., 9).
+    The raw observation is scaled for the whole field, so bumper distances are tiny in it."""
+    d = np.maximum(np.hypot(x, y), 1e-3)
+    speed = np.hypot(vx, vy) + 0.05
+    ux, uy = x / d, y / d
+    closest = np.clip(-(x * vx + y * vy) / speed**2, 0.0, 2.0)
+    return np.stack(
+        [
+            ux,
+            uy,
+            np.clip(x, -2.0, 2.0),
+            np.clip(y, -2.0, 2.0),
+            np.minimum(np.exp((1.0 - d) / 0.5), 2.0),
+            -(ux * vx + uy * vy) / VEL_SCALE,
+            np.clip((x * vy - y * vx) / speed, -2.0, 2.0),
+            closest,
+            np.minimum(np.hypot(x + vx * closest, y + vy * closest), 3.0),
+        ],
+        -1,
+    )
 
 
 class Memory:
@@ -47,7 +73,11 @@ class Memory:
         self.past[obs[:, OBS_TIME] >= 1.0] = 0.0
         n = len(obs)
         ego = np.concatenate((obs[:, :OBS_OTHERS], self.past.reshape(n, -1)), 1)
-        others = obs[:, OBS_OTHERS:OBS_SIZE].reshape(n, -1, N_OTHER_OBS).copy()
+        others = obs[:, OBS_OTHERS:OBS_SIZE].reshape(n, -1, N_OTHER_OBS)
+        x, y = others[..., 1] * TARGET_SCALE, others[..., 2] * TARGET_SCALE
+        vx, vy = others[..., 3] * VEL_SCALE, others[..., 4] * VEL_SCALE
+        close = encounter(x, y, vx, vy) * others[..., :1]
+        others = np.concatenate((others, close), -1, dtype=np.float32)
         self.past[:, 1:] = self.past[:, :-1].copy()
         self.past[:, 0] = obs[:, _MOTION]
         return ego, others

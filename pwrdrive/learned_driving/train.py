@@ -24,8 +24,16 @@ from .config import MAX_OTHERS, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv
 from .evaluate import run_episodes, summarize
 from .field import DEFAULT_FIELD, REPO_ROOT
-from .kernel import N_OTHER_OBS
-from .policy import EGO_SIZE, LearnedPolicy, Memory, forward, init_net, normalize
+from .policy import (
+    EGO_SIZE,
+    OTHER_SIZE,
+    LearnedPolicy,
+    Memory,
+    encounter,
+    forward,
+    init_net,
+    normalize,
+)
 
 RUNS = REPO_ROOT / "runs" / "learned_driving" / "train"
 OPEN_FIELD = DEFAULT_FIELD.with_name("open.toml")
@@ -46,14 +54,14 @@ class Stage:
 
 
 STAGES = (
-    Stage("open", OPEN_FIELD, (1, 0, 0, 0, 0, 0), 0.95, 60e6),
-    Stage("structures", DEFAULT_FIELD, (1, 0, 0, 0, 0, 0), 0.95, 100e6),
-    Stage("robots", DEFAULT_FIELD, (0.2, 0.3, 0.3, 0.2, 0, 0), 0.85, 150e6),
+    Stage("open", OPEN_FIELD, (1, 0, 0, 0, 0, 0), 0.95, 20e6),
+    Stage("structures", DEFAULT_FIELD, (1, 0, 0, 0, 0, 0), 0.90, 30e6),
+    Stage("robots", DEFAULT_FIELD, (0.2, 0.3, 0.3, 0.2, 0, 0), 0.80, 80e6),
     Stage("full", DEFAULT_FIELD, (0.06, 0.12, 0.17, 0.22, 0.21, 0.22), 2.0, np.inf),
 )
 
 PRIV_EGO = 19
-PRIV_OTHER = 19
+PRIV_OTHER = 28
 
 
 def privileged(s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -98,7 +106,10 @@ def privileged(s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         ],
         -1,
     )
-    other = other * other[:, :, :1]
+    close = encounter(
+        s["ox"] - col("x"), s["oy"] - col("y"), s["ovx"] - col("vx"), s["ovy"] - col("vy")
+    )
+    other = np.concatenate((other, close), -1) * other[:, :, :1]
     return ego.astype(np.float32), other.astype(np.float32)
 
 
@@ -135,7 +146,7 @@ def log_prob(mean, log_std, action):
 
 
 @mx.compile
-def update(params, m, v, t, lr, entropy, batch):
+def update(params, m, v, t, lr, entropy, min_log_std, batch):
     (_, stats), g = mx.value_and_grad(losses)(params, batch, entropy)
     norm = mx.sqrt(sum(mx.square(x).sum() for _, x in tree_flatten(g)))
     scale = mx.minimum(1.0, 1.0 / (norm + 1e-6))
@@ -143,7 +154,7 @@ def update(params, m, v, t, lr, entropy, batch):
     v = tree_map(lambda a, b: 0.999 * a + 0.001 * mx.square(scale * b), v, g)
     c1, c2 = 1 - 0.9**t, 1 - 0.999**t
     params = tree_map(lambda p, a, b: p - lr * (a / c1) / (mx.sqrt(b / c2) + 1e-5), params, m, v)
-    params["log_std"] = mx.clip(params["log_std"], -3.0, 0.0)
+    params["log_std"] = mx.clip(params["log_std"], min_log_std, 0.0)
     return params, m, v, stats
 
 
@@ -191,7 +202,7 @@ class Trainer:
             self.params = tree_map(
                 mx.array,
                 {
-                    "pi": init_net(rng, EGO_SIZE, N_OTHER_OBS, 3, 0.01),
+                    "pi": init_net(rng, EGO_SIZE, OTHER_SIZE, 3, 0.01),
                     "vf": init_net(rng, EGO_SIZE + PRIV_EGO, PRIV_OTHER, 1, 1.0),
                     "log_std": np.full(3, -0.5, np.float32),
                 },
@@ -282,6 +293,7 @@ class Trainer:
         kls, vls = [], []
         size = T * N // a.minibatches
         lr, entropy = mx.array(self.meta["lr"]), mx.array(a.entropy)
+        min_log_std = mx.array(float(np.log(a.min_std)))
         for _ in range(a.epochs):
             order = mx.array(rng.permutation(T * N).astype(np.uint32))
             for b in range(a.minibatches):
@@ -289,7 +301,7 @@ class Trainer:
                 self.meta["updates"] += 1
                 self.params, self.m, self.v, (vl, kl) = update(
                     self.params, self.m, self.v, mx.array(float(self.meta["updates"])),
-                    lr, entropy, tuple(d[pick] for d in data),
+                    lr, entropy, min_log_std, tuple(d[pick] for d in data),
                 )  # fmt: skip
                 mx.eval(self.params, self.m, self.v, vl, kl)
                 kls.append(kl.item())
@@ -403,8 +415,15 @@ def main() -> None:
     p.add_argument("--lam", type=float, default=0.95)
     p.add_argument("--lr", type=float, default=5e-4)
     p.add_argument("--lr-max", type=float, default=2e-3)
-    p.add_argument("--kl", type=float, default=0.01)
+    p.add_argument("--kl", type=float, default=0.015)
     p.add_argument("--entropy", type=float, default=0.002)
+    p.add_argument(
+        "--min-std",
+        type=float,
+        default=0.25,
+        help="floor on exploration noise; without it the easy stages use it all up and the "
+        "policy barely learns to avoid robots",
+    )
     p.add_argument("--eval-minutes", type=float, default=1.5)
     p.add_argument("--eval-episodes", type=int, default=400, help="per scenario")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
