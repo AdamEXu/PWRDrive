@@ -521,6 +521,10 @@ class Trainer:
             "fouls": float(np.mean([e["fouls"][:, 1].mean() for e in duels.values()])),
             "score": float(np.mean([duels[k]["ret"][:, 1].mean() for k in ("baseline", "v1")])),
         }
+        if a.sparring:
+            fixed_defender = partial(lambda f, _: Frozen.load(f), a.sparring)
+            e = play(me, Lineup.DUEL, (fixed_defender,))
+            result["driver"]["sparring"] = float((e["outcome"] == Outcome.ARRIVED).mean())
         for r in ROLES:
             best = self.meta["best"][r]
             if best is None or result[r]["score"] > best["score"]:
@@ -646,8 +650,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--foul",
         type=float,
-        default=-14.0,
-        help="each. The arena's -7 is about what three seconds of delay earn at this defend-time",
+        default=-25.0,
+        help="each. Holding a driver off for a whole episode is worth 42 at this defend-time, and "
+        "a defender that gains by fouling twice on the way teaches the driver nothing it can use",
     )
     p.add_argument(
         "--knows-goal",
@@ -658,6 +663,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--pool-every", type=int, default=20, help="iterations between pool draws")
     p.add_argument("--eval-minutes", type=float, default=6.0)
     p.add_argument("--eval-episodes", type=int, default=300, help="per line-up")
+    p.add_argument("--sparring", type=Path, help="a defender to measure every driver against")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
     a = p.parse_args(argv)
     a.batch = {"driver": a.driver_batch, "defender": a.defender_batch}
