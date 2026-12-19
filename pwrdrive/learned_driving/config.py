@@ -158,6 +158,11 @@ class EnvConfig:
     near_structure_targets: float = 0.5  # share of targets placed square against a face
     other_half_size: Pair = (0.40, 0.4826)  # m; frames 120 in round plus bumpers
     other_speed: Pair = (1.0, 3.5)  # m/s
+    blocker_speed: Pair = (0.5, 0.9)  # as a share of the robot under test's top speed
+    blocker_lead: float = 1.6  # m ahead of the robot that a blocker tries to stand
+    # m between centres that a blocker will not go below. Two default-size squares cannot touch
+    # at this distance at any heading; below about 1.3 a blocker can cause contact itself.
+    blocker_standoff: float = 1.45
     randomization: Randomization = field(default_factory=Randomization)
     reward: RewardConfig = field(default_factory=RewardConfig)
     # Sampling weight of each Scenario when the caller does not name one.
@@ -193,6 +198,10 @@ class KernelConfig(NamedTuple):
     other_half_hi: float
     other_speed_lo: float
     other_speed_hi: float
+    blocker_speed_lo: float
+    blocker_speed_hi: float
+    blocker_lead: float
+    blocker_standoff: float
     scenario_cdf: np.ndarray
     r_progress: float
     r_heading: float
@@ -235,6 +244,9 @@ def kernel_config(cfg: EnvConfig) -> KernelConfig:
         float(cfg.near_structure_targets),
         *map(float, cfg.other_half_size),
         *map(float, cfg.other_speed),
+        *map(float, cfg.blocker_speed),
+        float(cfg.blocker_lead),
+        float(cfg.blocker_standoff),
         np.cumsum(w / w.sum()),
         *(
             float(v)

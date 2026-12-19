@@ -451,3 +451,16 @@ def test_baseline_gets_past_parked_robots_it_used_to_stop_for():
     seeds = np.array([7003029, 7003143, 7003234, 7003003, 7003031, 7003157], np.uint64)
     s = run_episodes(Baseline, Scenario.PARKED, seeds, split="train")
     assert (s["outcome"] == Outcome.ARRIVED).sum() >= 5
+
+
+def test_a_blocker_only_makes_contact_when_its_standoff_allows_it():
+    def contact(**blocker):
+        n = 200
+        env = DriveEnv(n, replace(EnvConfig(), **blocker), split="validation", autoreset=False)
+        env.reset(seeds=seeds_for("validation", Scenario.BLOCKING, n), scenarios=Scenario.BLOCKING)
+        for _ in range(100):
+            env.step(np.zeros((n, 3), np.float32))
+        return (env.state["outcome"] == Outcome.HIT_ROBOT).mean()
+
+    assert contact() == 0.0
+    assert contact(blocker_standoff=0.0, blocker_lead=0.0, blocker_speed=(1.0, 1.3)) > 0.9

@@ -70,8 +70,6 @@ R_POS_SIG, R_VEL_SIG, R_DROP, R_DROP_S = (
     R["other_pos_sigma"], R["other_vel_sigma"], R["dropout_start"], R["dropout_seconds"],
 )  # fmt: skip
 
-BLOCKER_STANDOFF = 1.45  # m between centres; two squares cannot touch at any heading
-
 STEER_RATE_CAP = 6.11
 STEER_DEADBAND = 0.026
 GRAVITY = 9.81
@@ -315,7 +313,7 @@ def _place_other(e, F, K, j, kind):
     e.ovx[j] = e.ovy[j] = e.ow[j] = e.owait[j] = 0.0
     e.oyaw[j] = _uni(e, -math.pi, math.pi)
     if kind == BLOCKER:
-        e.ospeed[j] = _uni(e, 0.5, 0.9) * e.max_speed
+        e.ospeed[j] = _uni(e, K.blocker_speed_lo, K.blocker_speed_hi) * e.max_speed
     if kind == CROSSER:
         for _ in range(30):
             if _plan_crossing(e, F, j, True):
@@ -591,7 +589,7 @@ def drive_tick(e, K, cx, cy, cw):
 
 
 @njit
-def _plan_others(e, F):
+def plan_others(e, F):
     """Refresh the route waypoints once per decision; they move slowly."""
     for j in range(e.n):
         if e.okind[j] == WANDERER or e.okind[j] == CROSSER:
@@ -612,7 +610,7 @@ def _steer_toward(e, j, speed):
 
 
 @njit
-def _block(F, e, j):
+def _block(F, K, e, j):
     """Velocity toward a station between the robot under test and where it is going, never
     so close to the target that it is sealed off. A second blocker takes a deeper station."""
     dx, dy = e.wx - e.x, e.wy - e.y
@@ -621,7 +619,7 @@ def _block(F, e, j):
         depth = 0
         for i in range(j):
             depth += e.okind[i] == BLOCKER
-        ahead = min(1.6 + 1.5 * depth, 0.6 * max(leg, 1.0))
+        ahead = min(K.blocker_lead + 1.5 * depth, 0.6 * max(leg, 1.0))
         gx, gy = e.x + dx / leg * ahead, e.y + dy / leg * ahead
         tx, ty = gx - e.tx, gy - e.ty
         near = math.hypot(tx, ty)
@@ -640,13 +638,13 @@ def _block(F, e, j):
 
 
 @njit
-def _hold_off(e, j, vx, vy):
+def _hold_off(K, e, j, vx, vy):
     """Remove closing speed a blocker could not brake away before touching."""
     rx, ry = e.x - e.ox[j], e.y - e.oy[j]
     gap = math.hypot(rx, ry)
     if 1e-6 < gap < 4.0:
         closing = (vx * rx + vy * ry) / gap
-        allowed = math.sqrt(2.0 * 0.6 * e.oaccel[j] * max(gap - BLOCKER_STANDOFF, 0.0))
+        allowed = math.sqrt(2.0 * 0.6 * e.oaccel[j] * max(gap - K.blocker_standoff, 0.0))
         if closing > allowed:
             vx -= (closing - allowed) * rx / gap
             vy -= (closing - allowed) * ry / gap
@@ -654,7 +652,7 @@ def _hold_off(e, j, vx, vy):
 
 
 @njit
-def others_tick(e, F):
+def others_tick(e, F, K):
     for j in range(e.n):
         kind = e.okind[j]
         if kind == PARKED:
@@ -663,7 +661,7 @@ def others_tick(e, F):
         if e.owait[j] > 0.0:
             e.owait[j] -= TICK
         elif kind == BLOCKER:
-            vx, vy = _block(F, e, j)
+            vx, vy = _block(F, K, e, j)
         else:
             vx, vy, dist = _steer_toward(e, j, e.ospeed[j])
             if dist < 0.25:
@@ -688,7 +686,7 @@ def others_tick(e, F):
                     vx += 4.0 * (1.6 - d) * rx / d
                     vy += 4.0 * (1.6 - d) * ry / d
         if kind == BLOCKER:
-            vx, vy = _hold_off(e, j, vx, vy)
+            vx, vy = _hold_off(K, e, j, vx, vy)
         speed = math.hypot(vx, vy)
         if speed > e.ospeed[j]:
             vx, vy = vx * e.ospeed[j] / speed, vy * e.ospeed[j] / speed
@@ -702,7 +700,7 @@ def others_tick(e, F):
         nx, ny = push_to_free(F, x, y, F.route_radius)
         if kind == BLOCKER:
             after = math.hypot(nx - e.x, ny - e.y)
-            if after < min(BLOCKER_STANDOFF, math.hypot(e.ox[j] - e.x, e.oy[j] - e.y)):
+            if after < min(K.blocker_standoff, math.hypot(e.ox[j] - e.x, e.oy[j] - e.y)):
                 nx, ny = e.ox[j], e.oy[j]
         if nx != x or ny != y:
             e.ovx[j], e.ovy[j] = (nx - e.ox[j]) / TICK, (ny - e.oy[j]) / TICK
@@ -737,6 +735,43 @@ def _potential(e, K):
 
 
 @njit
+def world_tick(e, F, K, x0, y0):
+    """The rest of a tick once the robot has moved from (x0, y0): the others move, then
+    contact, arrival and the clock are judged. Returns the gap to the nearest robot."""
+    others_tick(e, F, K)
+    e.tick += 1
+    e.travel += math.hypot(e.x - x0, e.y - y0)
+    struct = structure_gap(F, e.x, e.y, e.yaw, e.half) < 0.0
+    gap, at = _robot_gap_min(e)
+    e.min_gap = min(e.min_gap, gap)
+    if struct or gap < 0.0:
+        e.outcome = 4 if struct and gap < 0.0 else 2 if struct else 3
+        e.hit_speed = math.hypot(e.vx, e.vy)
+        if gap < 0.0:
+            rx, ry = e.ox[at] - e.x, e.oy[at] - e.y
+            e.hit_closing = ((e.vx - e.ovx[at]) * rx + (e.vy - e.ovy[at]) * ry) / max(
+                math.hypot(rx, ry), 1e-6
+            )
+    elif (
+        math.hypot(e.tx - e.x, e.ty - e.y) <= K.arrive_pos
+        and abs(wrap(e.tyaw - e.yaw)) <= K.arrive_yaw
+        and math.hypot(e.vx, e.vy) <= K.arrive_speed
+        and abs(e.w) <= K.arrive_omega
+    ):
+        e.outcome = 1
+    elif e.tick >= K.timeout_ticks:
+        e.outcome = 5
+    return gap
+
+
+@njit
+def end_decision(e, F, K, ax, ay, aw):
+    e.prev[0], e.prev[1], e.prev[2] = ax, ay, aw
+    e.path, e.wx, e.wy = route(F, e.table, e.x, e.y, e.tx, e.ty)
+    _sense(e, K, False)
+
+
+@njit
 def step_one(e, F, K, action):
     """Advance one decision; returns the reward. A finished episode is left untouched."""
     if e.outcome != 0:
@@ -749,39 +784,14 @@ def step_one(e, F, K, action):
     cx, cy, cw = ax * e.max_speed, ay * e.max_speed, aw * K.max_omega
     before = _potential(e, K)
     gap = 10.0
-    _plan_others(e, F)
+    plan_others(e, F)
     for _ in range(K.decision_ticks):
         x0, y0 = e.x, e.y
         drive_tick(e, K, cx, cy, cw)
-        others_tick(e, F)
-        e.tick += 1
-        e.travel += math.hypot(e.x - x0, e.y - y0)
-        struct = structure_gap(F, e.x, e.y, e.yaw, e.half) < 0.0
-        gap, at = _robot_gap_min(e)
-        e.min_gap = min(e.min_gap, gap)
-        if struct or gap < 0.0:
-            e.outcome = 4 if struct and gap < 0.0 else 2 if struct else 3
-            e.hit_speed = math.hypot(e.vx, e.vy)
-            if gap < 0.0:
-                rx, ry = e.ox[at] - e.x, e.oy[at] - e.y
-                e.hit_closing = ((e.vx - e.ovx[at]) * rx + (e.vy - e.ovy[at]) * ry) / max(
-                    math.hypot(rx, ry), 1e-6
-                )
+        gap = world_tick(e, F, K, x0, y0)
+        if e.outcome != 0:
             break
-        if (
-            math.hypot(e.tx - e.x, e.ty - e.y) <= K.arrive_pos
-            and abs(wrap(e.tyaw - e.yaw)) <= K.arrive_yaw
-            and math.hypot(e.vx, e.vy) <= K.arrive_speed
-            and abs(e.w) <= K.arrive_omega
-        ):
-            e.outcome = 1
-            break
-        if e.tick >= K.timeout_ticks:
-            e.outcome = 5
-            break
-    e.prev[0], e.prev[1], e.prev[2] = ax, ay, aw
-    e.path, e.wx, e.wy = route(F, e.table, e.x, e.y, e.tx, e.ty)
-    _sense(e, K, False)
+    end_decision(e, F, K, ax, ay, aw)
 
     reward = (
         before
