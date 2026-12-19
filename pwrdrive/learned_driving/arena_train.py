@@ -224,6 +224,13 @@ def write_npz(path: Path, arrays: dict) -> None:
     tmp.replace(path)
 
 
+def read_state(path: Path) -> tuple[dict, dict]:
+    with np.load(path) as f:
+        meta = json.loads(str(f["meta"]))
+        names = [k for k in f.files if k != "meta"]
+        return tree_unflatten([(k.replace("/", "."), mx.array(f[k])) for k in names]), meta
+
+
 class Rollout:
     """What one learner lived through: padded blocks on the GPU and which rows of them count."""
 
@@ -256,12 +263,13 @@ class Trainer:
         source = last if last.exists() else args.init
         if source:
             self.load(source)
-            for names in self.meta["pool"].values():
+            for r, names in self.meta["pool"].items():
+                origin = args.defender_init if r == "defender" and args.defender_init else source
                 for n in names:
                     copy = self.dir / "snapshots" / n
                     if not copy.exists():
                         copy.parent.mkdir(exist_ok=True)
-                        copy.hardlink_to(source.parent / "snapshots" / n)
+                        copy.hardlink_to(origin.parent / "snapshots" / n)
         else:
             self.learners = {
                 r: Learner.fresh(args.start, r, args.seed, args.std[r], args.lr) for r in ROLES
@@ -300,18 +308,19 @@ class Trainer:
     # --- checkpoints
 
     def load(self, path: Path) -> None:
-        with np.load(path) as f:
-            self.meta = json.loads(str(f["meta"]))
-            tree = tree_unflatten(
-                [(k.replace("/", "."), mx.array(f[k])) for k in f.files if k != "meta"]
-            )
+        tree, self.meta = read_state(path)
         opt = self.meta["optimizer"]
+        branching = path.parent != self.dir
+        if branching:
+            self.meta["best"] = dict.fromkeys(ROLES)
+            if self.args.defender_init:
+                other, meta = read_state(self.args.defender_init)
+                tree["defender"], opt["defender"] = other["defender"], meta["optimizer"]["defender"]
+                self.meta["pool"]["defender"] = meta["pool"]["defender"]
         self.learners = {r: Learner.restore(tree[r], **opt[r]) for r in ROLES}
-        for r in ROLES if path.parent != self.dir else ():
-            self.meta["best"][r] = None
-            if r == self.args.restart:
-                self.learners[r].forget(self.args.seed, self.args.std[r], self.args.lr)
-                self.meta["pool"][r] = self.meta["pool"][r][:1]
+        if branching and (r := self.args.restart):
+            self.learners[r].forget(self.args.seed, self.args.std[r], self.args.lr)
+            self.meta["pool"][r] = self.meta["pool"][r][:1]
 
     def save(self) -> None:
         self.meta["optimizer"] = {
@@ -612,6 +621,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--run", default="main", help="folder name; an existing run resumes")
     p.add_argument("--start", type=Path, default=v1.DEFAULT_CHECKPOINT, help="version 1 policy")
     p.add_argument("--init", type=Path, help="last.npz of another run that a new run continues")
+    p.add_argument("--defender-init", type=Path, help="with --init: take the defender from here")
     p.add_argument(
         "--restart", choices=tuple(ROLES), help="with --init: begin this policy again from nothing"
     )
@@ -662,9 +672,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--foul",
         type=float,
-        default=-25.0,
-        help="each. Holding a driver off for a whole episode is worth 42 at this defend-time, and "
-        "a defender that gains by fouling twice on the way teaches the driver nothing it can use",
+        default=-18.0,
+        help="each. At -14 the defender fouled 1.6 times in the average episode it won; at -25 it gave up defending",
     )
     p.add_argument(
         "--knows-goal",

@@ -130,3 +130,11 @@ def test_self_play_trains_resumes_and_selects_off_the_reported_seeds(tmp_path, m
     again = at.Trainer(at.parse_args(f"{argv} --run b --restart defender".split()))
     np.testing.assert_array_equal(np.array(again.learners["driver"].params["pi"]["t0w"]), stored)
     assert np.abs(np.array(again.learners["defender"].params["pi"]["t0w"]) - untrained).max() < 0.01
+
+    mixing = f"--init {tmp_path}/t/last.npz --defender-init {tmp_path}/b/last.npz"
+    mixed = at.Trainer(at.parse_args(f"{argv} --run m {mixing}".split()))
+    for r, learner in (("driver", first), ("defender", again)):
+        np.testing.assert_array_equal(
+            np.array(mixed.learners[r].params["pi"]["t0w"]),
+            np.array(learner.learners[r].params["pi"]["t0w"]),
+        )
