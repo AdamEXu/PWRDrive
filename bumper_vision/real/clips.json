@@ -21,7 +21,7 @@
   "cvde": {
     "GX010288": {"file": "2026/CVDE/GoPro/GX010288.MP4", "view": "plate", "field": [0, 711],  "play": [485, 660]},
     "GX020288": {"file": "2026/CVDE/GoPro/GX020288.MP4", "view": "plate", "field": [0, 145],  "play": [0, 0], "match": "GX010288"},
-    "GX010290": {"file": "2026/CVDE/GoPro/GX010290.MP4", "view": "plate", "field": [75, 711], "play": [425, 600]},
-    "GX020290": {"file": "2026/CVDE/GoPro/GX020290.MP4", "view": "plate", "field": [0, 55],   "play": [0, 0], "match": "GX010290"}
+    "GX010290": {"file": "2026/CVDE/GoPro/GX010290.MP4", "view": "plate", "field": [75, 711], "play": [425, 600], "crops": [[439, 455, 900], [456, 459, 735], [577, 580, 900], [581, 586, 850], [595, 711, 900]]},
+    "GX020290": {"file": "2026/CVDE/GoPro/GX020290.MP4", "view": "plate", "field": [0, 55],   "play": [0, 0], "match": "GX010290", "crops": [[0, 75, 900]]}
   }
 }

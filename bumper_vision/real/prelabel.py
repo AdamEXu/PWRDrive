@@ -1,4 +1,4 @@
-"""Propose bumper boxes with LLMDet, an open-vocabulary detector. Run on Side B (MPS)."""
+"""Propose bumper boxes with LLMDet, an open-vocabulary detector. Uses MPS, else the CPU."""
 
 import argparse
 import json
@@ -21,11 +21,13 @@ def main():
     parser.add_argument("--threshold", type=float, default=0.15)
     args = parser.parse_args()
 
+    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    dtype = torch.float16 if device == "mps" else torch.float32
     processor = AutoProcessor.from_pretrained(MODEL)
-    processor.image_processor.size = {"shortest_edge": 768, "longest_edge": 1366}
+    processor.image_processor.size = {"shortest_edge": 704, "longest_edge": 1252}
     # Full precision at higher resolution pushed a 16 GB Mac 5 GB into swap.
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL, dtype=torch.float16)
-    model = model.to("mps").eval()
+    model = AutoModelForZeroShotObjectDetection.from_pretrained(MODEL, dtype=dtype)
+    model = model.to(device).eval()
 
     done = set()
     if args.out.exists():
@@ -35,8 +37,8 @@ def main():
         for path in frames:
             start = time.time()
             image = Image.open(path).convert("RGB")
-            inputs = processor(images=image, text=args.prompt, return_tensors="pt").to("mps")
-            inputs["pixel_values"] = inputs["pixel_values"].half()
+            inputs = processor(images=image, text=args.prompt, return_tensors="pt").to(device)
+            inputs["pixel_values"] = inputs["pixel_values"].to(dtype)
             with torch.no_grad():
                 outputs = model(**inputs)
             found = processor.post_process_grounded_object_detection(
