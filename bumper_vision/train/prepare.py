@@ -50,6 +50,7 @@ def main():
     arms = {
         "real": lambda rng: fill(real, EPOCH, rng),
         "synth": lambda rng: fill(synth, EPOCH, rng),
+        "synth124": lambda rng: fill(synth[::4][:124], EPOCH, rng),
         "both": lambda rng: fill(real, half, rng) + fill(synth, half, rng),
         "both75": lambda rng: fill(real, EPOCH * 3 // 4, rng) + fill(synth, EPOCH // 4, rng),
     }

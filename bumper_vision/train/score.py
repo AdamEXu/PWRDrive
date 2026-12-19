@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 
 NAMES = ("red", "blue")
+NMS = 0.5  # highest F1 on validation in every arm; AP is flat from 0.7 down
 IOUS = np.arange(0.5, 0.96, 0.05)
 
 
@@ -30,6 +31,20 @@ def load_truth(root, ignore_file, split):
             "cls": rows[:, 0].astype(int), "box": np.hstack([centre - size / 2, centre + size / 2]), "ignore": skipped,
         }
     return truth
+
+
+def load_detections(path, nms=NMS):
+    """Detections from predict.py, with overlaps of the same class above nms removed."""
+    out = {}
+    for name, dets in json.loads(Path(path).read_text()).items():
+        kept = []
+        rows = np.array(dets, float).reshape(-1, 6)
+        ious = overlap(rows[:, 2:], rows[:, 2:])
+        for i in np.argsort(-rows[:, 1], kind="stable"):
+            if all(rows[j, 0] != rows[i, 0] or ious[i, j] <= nms for j in kept):
+                kept.append(i)
+        out[name] = rows[kept].tolist()
+    return out
 
 
 def overlap(a, b, over_a=False):

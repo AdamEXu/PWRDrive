@@ -69,12 +69,13 @@ def main():
         rows = defaultdict(list)
         per_arm[arm] = []
         for path in runs[arm]:
-            pred = json.loads(path.read_text())
+            pred = score.load_detections(path)
             per_arm[arm].append(pred)
-            threshold, _ = score.best_threshold(json.loads((args.pred / "val" / path.name).read_text()), val)
+            threshold, _ = score.best_threshold(score.load_detections(args.pred / "val" / path.name), val)
             ap = score.evaluate(pred, truth)
             rows["mAP50"].append(ap[:, 0].mean())
             rows["mAP50-95"].append(ap.mean())
+            rows["mAP30"].append(np.nanmean(score.evaluate(pred, truth, ious=np.array([0.3]))))
             rows["threshold"].append(threshold)
             precision, recall, f1 = score.rates(score.counts(pred, truth, threshold))
             for c, name in enumerate(score.NAMES):
@@ -101,8 +102,8 @@ def main():
         draws = bootstrap(per_arm, truth)
         base = next(iter(draws))
         for arm in list(draws)[1:]:
-            low, high = np.percentile(draws[arm] - draws[base], [2.5, 97.5])
-            print(f"mAP50 {arm} minus {base}: {np.mean(draws[arm] - draws[base]):+.3f}, 95% interval {low:+.3f} to {high:+.3f}")
+            low, high = np.nanpercentile(draws[arm] - draws[base], [2.5, 97.5])
+            print(f"mAP50 {arm} minus {base}: {np.nanmean(draws[arm] - draws[base]):+.3f}, 95% interval {low:+.3f} to {high:+.3f}")
     if args.out:
         args.out.write_text(json.dumps({a: {k: [float(x) for x in v] for k, v in r.items()} for a, r in table.items()}, indent=1))
 
