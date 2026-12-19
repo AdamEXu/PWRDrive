@@ -25,7 +25,7 @@ def apply(image, seed, lens):
     px = w / 640
     x = (image.astype(np.float32) / 255) ** 2.2
 
-    warm, tint = np.clip(rng.normal(0, 0.055), -0.13, 0.13), np.clip(rng.normal(0, 0.025), -0.06, 0.06)
+    warm, tint = np.clip(rng.normal(0, 0.055), -0.13, 0.13), np.clip(rng.normal(0.07, 0.03), 0.0, 0.14)
     stops = float(np.clip(rng.normal(-0.05, 0.25), -0.7, 0.6))
     x *= np.array([1 - warm, 1 + tint, 1 + warm], np.float32) * 2**stops
 

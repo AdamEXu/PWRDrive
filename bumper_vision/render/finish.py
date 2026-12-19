@@ -53,9 +53,9 @@ def main():
         (args.out / "labels/train" / f"{name}.txt").write_text("".join(lines))
         if skipped:
             ignore[f"{name}.jpg"] = [[s["class"], *(round(v) for v in s["box"])] for s in skipped]
-        records.append(
-            {"name": name, "seed": info["seed"], "size": [w, h], "boxes": found, "skipped": skipped, "robots": len(info["robots"]), "lens": info["camera"]["lens"], "venue": info["arena"]["venue"], "own": info["own_mechanism"], "motion": info["motion"], "look": look, "seconds": info["seconds"]}
-        )
+        record = {"name": name, "seed": info["seed"], "size": [w, h], "boxes": found, "skipped": skipped, "robots": len(info["robots"]), "look": look}
+        record |= {"lens": info["camera"]["lens"], "venue": info["arena"]["venue"], "own": info["own_mechanism"]}
+        records.append(record | {"motion": info["motion"], "seconds": info["seconds"]})
     (args.out / "ignore.json").write_text(json.dumps(ignore, indent=1))
     (args.out / "frames.json").write_text(json.dumps(records, indent=1))
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(boxes.CLASSES))

@@ -107,6 +107,8 @@ def render_one(seed, args, scene):
     r.image_settings.file_format, r.image_settings.color_mode, r.image_settings.color_depth = "PNG", "RGB", "8"
     r.filepath = str(args.out / f"{seed:06d}.png")
     bpy.ops.render.render(write_still=True)
+    if not Path(r.filepath).exists():
+        raise SystemExit(f"{seed}: render was interrupted")
     times.append(time.perf_counter())
 
     for spawn, robot in zip(info["robots"], robots):

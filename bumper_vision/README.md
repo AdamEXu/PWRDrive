@@ -14,6 +14,7 @@ a Rubik Pi 3.
 
 - `blender/`: scripts run by Blender's own Python.
 - `robots/`: procedural robot generator, see below.
+- `render/`: synthetic frames with labels, see below.
 - `real/`: builds the labelled dataset of real footage.
 - `data/` (ignored): datasets, renders, CAD, downloads, and the portable Blender in `data/tools/`.
 - `runs/` (ignored): checkpoints and run output.
@@ -61,3 +62,21 @@ In Blender, with `robots/` on `sys.path`:
 
 `robots/render_sheet.py` renders a contact set; `robots/check_robots.py` builds robots without rendering and
 checks bumper size, tags, number placement and leaks. Run both the same way as `check_cycles.py`.
+
+## Synthetic dataset
+
+    <Blender> -b --factory-startup --python-exit-code 1 -P render/render_set.py -- --seeds 1000-1499 --out data/synth/raw
+    uv run --no-project --with opencv-python-headless --with numpy render/finish.py data/synth/raw data/synth/yolo
+    uv run --no-project --with opencv-python-headless --with numpy render/sheet.py data/synth/yolo runs/render/sheet.jpg
+
+`render_set.py` skips finished seeds, so it can be stopped and resumed, and split across machines by seed
+range (`--device cpu` without a GPU). The other two run anywhere and never re-render.
+
+- `match.py`: match poses (scoring, loading, defending in contact, driving, close to the lens), without overlaps.
+- `extras.py`: barge lights, people on the field, the camera robot's own mechanism, camera and robot motion blur.
+- `camera.py`: lens softness, noise, exposure, white balance, sharpening and JPEG for GoPros and robot cameras.
+- `boxes.py`: label rule. Boxes come from a robot-id map at twice the image size, so they cover visible bumper
+  pixels only and ignore motion blur. Bumpers too small, too hidden or without visible colour go to `ignore.json`.
+
+Sizes there are in pixels of a frame 640 wide. Frames with a deck across the bottom are cropped like the real ones;
+the camera robot's bumper is never drawn.
