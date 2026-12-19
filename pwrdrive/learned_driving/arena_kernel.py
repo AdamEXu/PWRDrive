@@ -74,7 +74,7 @@ OBS_PAST = OBS_TOUCH + 2  # HISTORY earlier decisions, newest first: vx, vy, ome
 OBS_TRACKS = OBS_PAST + 6 * HISTORY  # filtered tracks of the others, nearest first:
 #   present, dx, dy, relative vx, vy, own vx, vy, seconds unseen, position sigma, time standing
 #   still, two-second mean vx, vy, opponent, my mark, distance along and across the first leg of
-#   the route, touching, its pin count on me, my pin count on it
+#   the route, touching, its count toward a foul against me, mine against it
 ARENA_OBS_SIZE = OBS_TRACKS + TRACK_SIZE * (MAX_ROBOTS - 1)
 
 PRIV_SELF = 20
@@ -162,6 +162,9 @@ WORLD = np.dtype(
         ("porigin", "f8", (_N, _N, 4)),
         ("pfouls", "i8", (_N, _N)),
         ("pins_open", "i8"),
+        # defenders camping on a driver's target, by driver
+        *((name, "f8", (_N,)) for name in ("camp", "cclear")),
+        ("cfouls", "i8", (_N,)),
         # costs gathered during one decision
         *((name, "f8", (_N,)) for name in ("c_hit", "c_shit", "c_scrape")),
         ("c_foul", "i8", (_N,)),
@@ -247,8 +250,8 @@ def _start_task(w, F, K, i):
     w.path[i], w.wx[i], w.wy[i] = route(F, w.table[i], w.x[i], w.y[i], w.tx[i], w.ty[i])
     w.path0[i] = w.path[i]
     w.t0[i] = w.tick
-    w.prev[i] = 0.0
-    w.past[i] = 0.0
+    w.camp[i] = w.cclear[i] = 0.0
+    w.cfouls[i] = 0
     return found
 
 
@@ -711,6 +714,14 @@ def _detour(w, F, i, gx, gy, length, wx, wy):
 
 
 @njit
+def _foul_count(w, i, j):
+    """Seconds counted toward robot `i`'s next foul against `j`, as a referee would call out."""
+    if w.role[i] == DEFENDER and w.team[i] != w.team[j]:
+        return max(w.pin[i, j], w.camp[j])
+    return w.pin[i, j]
+
+
+@njit
 def write_agent(w, F, K, i, o):
     """Robot `i`'s observation. Everything in it comes from its own state, its own target, the
     field map and its own sightings."""
@@ -805,8 +816,8 @@ def write_agent(w, F, K, i, o):
         o[q + 14] = clip((rx * ux + ry * uy) / TARGET_SCALE, -1.0, 1.0)
         o[q + 15] = clip(ux * ry - uy * rx, -2.0, 2.0)
         o[q + 16] = 1.0 if w.touch[i, at] < 0.1 else 0.0
-        o[q + 17] = min(w.pin[at, i] / K.pin_limit_s, 3.0)
-        o[q + 18] = min(w.pin[i, at] / K.pin_limit_s, 3.0)
+        o[q + 17] = min(_foul_count(w, at, i) / K.pin_limit_s, 3.0)
+        o[q + 18] = min(_foul_count(w, i, at) / K.pin_limit_s, 3.0)
 
 
 @njit
@@ -891,6 +902,9 @@ def _defend(w, F, K, j):
     rx, ry, apart = _unit(w.x[j] - w.x[m], w.y[j] - w.y[m])
     if w.lawful[j] and w.pin[j, m] > 0.5 * K.pin_limit_s:
         return _go(w, F, j, w.x[m] + 3.0 * rx, w.y[m] + 3.0 * ry, 3.0)
+    if w.lawful[j] and w.camp[m] > 0.5 * K.pin_limit_s:
+        ux, uy, _ = _unit(w.x[j] - w.tx[m], w.y[j] - w.ty[m])
+        return _go(w, F, j, w.tx[m] + 3.0 * ux, w.ty[m] + 3.0 * uy, 3.0)
     gx, gy, leg = _unit(w.wx[m] - w.x[m], w.wy[m] - w.y[m])
     if kind == BLOCKER:
         depth = 0
@@ -982,7 +996,10 @@ def decide(w, F, K, j):
             return 0.0, 0.0, turn
         w.path[j], w.wx[j], w.wy[j] = length, wx, wy
         ux, uy, _ = _unit(wx - w.x[j], wy - w.y[j])
-        v = min(w.speed[j], math.sqrt(2.0 * 3.0 * max(length - 0.1, 0.0)))
+        # Braking has to allow for the command delay, or the robot circles its goal for good.
+        late = 3.0 * (TICK * (w.delay[j] + w.jitter[j]) + 0.1)
+        brake = math.sqrt(late * late + 2.0 * 3.0 * max(length - 0.1, 0.0)) - late
+        v = min(w.speed[j], brake)
         vx, vy = v * ux, v * uy
         if kind == WANDERER and w.yields[j]:
             rx, ry = w.x[0] - w.x[j], w.y[0] - w.y[j]
@@ -1192,6 +1209,40 @@ def _judge_pins(w, K, cs, count):
 
 
 @njit
+def _judge_camping(w, K, dt):
+    """The count for every driver that is kept off its target. It belongs to the driver, not to
+    a defender, so two defenders cannot take turns."""
+    for m in range(w.n):
+        if w.behaviour[m] != BRAIN or w.role[m] != DRIVER:
+            continue
+        inside = 0
+        for i in range(w.n):
+            if w.role[i] == DEFENDER and w.team[i] != w.team[m]:
+                gap = robot_gap(
+                    w.tx[m], w.ty[m], w.tyaw[m], w.half[m], w.x[i], w.y[i], w.yaw[i], w.half[i]
+                )
+                if gap < K.camp_gap:
+                    inside |= 1 << i
+        if not inside:
+            if w.camp[m] > 0.0:
+                w.cclear[m] += dt
+                if w.cclear[m] > K.pin_clear_s:
+                    w.camp[m] = 0.0
+                    w.cfouls[m] = 0
+            continue
+        w.cclear[m] = 0.0
+        if math.hypot(w.x[m] - w.tx[m], w.y[m] - w.ty[m]) > K.camp_reach:
+            continue
+        w.camp[m] += dt
+        if w.camp[m] > K.pin_limit_s * (w.cfouls[m] + 1):
+            w.cfouls[m] += 1
+            for i in range(w.n):
+                if inside >> i & 1:
+                    w.c_foul[i] += 1
+                    w.fouls[i] += 1
+
+
+@njit
 def physics_tick(w, F, K, cs, V, H, work):
     n = w.n
     for i in range(n):
@@ -1302,6 +1353,7 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
         if w.verdict[0] != 0:
             w.outcome = w.verdict[0]
             break
+    _judge_camping(w, K, TICK * K.decision_ticks)
 
     for i in range(w.n):
         if w.behaviour[i] == BRAIN and w.role[i] == DRIVER:
@@ -1375,6 +1427,15 @@ def _write_world(w, F, K, obs):
             obs[i] = 0.0
 
 
+@njit
+def _write_privileged_world(w, F, K, out):
+    for i in range(MAX_ROBOTS):
+        if i < w.n and w.behaviour[i] == BRAIN:
+            write_privileged(w, F, K, i, out[i])
+        else:
+            out[i] = 0.0
+
+
 @nb.njit(parallel=True, cache=True, error_model="numpy")
 def step_batch(S, F, K, actions, obs, reward, terminated, truncated):
     for i in nb.prange(S.shape[0]):
@@ -1404,11 +1465,12 @@ def record_batch(S, mask, out):
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def autoreset_batch(S, F, K, obs, final_obs, ended, seed_span):
+def autoreset_batch(S, F, K, obs, final_obs, final_priv, ended, seed_span):
     for i in nb.prange(S.shape[0]):
         w = S[i]
         if w.outcome != 0:
             final_obs[i] = obs[i]
+            _write_privileged_world(w, F, K, final_priv[i])
             _record(w, ended[i])
             nxt = (w.seed + np.uint64(S.shape[0])) % np.uint64(seed_span)
             S[i] = _BLANK[0]
@@ -1419,8 +1481,4 @@ def autoreset_batch(S, F, K, obs, final_obs, ended, seed_span):
 @nb.njit(parallel=True, cache=True, error_model="numpy")
 def privileged_batch(S, F, K, out):
     for i in nb.prange(S.shape[0]):
-        for j in range(MAX_ROBOTS):
-            if j < S[i].n and S[i].behaviour[j] == BRAIN:
-                write_privileged(S[i], F, K, j, out[i, j])
-            else:
-                out[i, j] = 0.0
+        _write_privileged_world(S[i], F, K, out[i])

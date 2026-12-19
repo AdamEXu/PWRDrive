@@ -13,7 +13,8 @@ Arrays are (worlds, MAX_ROBOTS, ...). `env.brain` says who drives a robot: 0 the
 pool member k, -1 a script or an empty slot. `env.role` is its `Role`. Both change when a world
 restarts. Slot 0 is the primary robot and always a driver; the world ends with its task. Another
 driver that finishes is `terminated` and gets a new target in the same world. When the world ends
-under a robot whose own task is still open it is `truncated`: bootstrap from `info["final_obs"]`.
+under a robot whose own task is still open it is `truncated`: bootstrap from `info["final_obs"]`
+and `info["final_privileged"]`, since `privileged()` already describes the next world.
 
 See `arena_config` for the rules, the rewards and what training must not touch.
 """
@@ -74,6 +75,7 @@ class ArenaEnv:
         self._obs = np.zeros((n, MAX_ROBOTS, ak.ARENA_OBS_SIZE), np.float32)
         self._final_obs = np.zeros_like(self._obs) if self.autoreset else self._obs
         self._priv = np.zeros((n, MAX_ROBOTS, ak.PRIV_SIZE), np.float32)
+        self._final_priv = np.zeros_like(self._priv)
         self._reward = np.zeros((n, MAX_ROBOTS), np.float32)
         self._terminated = np.zeros((n, MAX_ROBOTS), bool)
         self._truncated = np.zeros((n, MAX_ROBOTS), bool)
@@ -135,8 +137,9 @@ class ArenaEnv:
         """Advance one decision. `actions` is (worlds, MAX_ROBOTS, 3) in [-1, 1], as in
         `DriveEnv`; rows of scripted robots are ignored.
 
-        `info` holds `done` (worlds,), `final_obs`, and `episodes`, the EPISODE records of the
-        worlds that ended. The returned arrays are buffers the next step overwrites."""
+        `info` holds `done` (worlds,), `final_obs`, `final_privileged` (autoreset only) and
+        `episodes`, the EPISODE records of the worlds that ended. The returned arrays are buffers
+        the next step overwrites."""
         if not self._ready:
             raise RuntimeError("call reset() before step()")
         a = np.ascontiguousarray(actions, np.float32)
@@ -155,11 +158,14 @@ class ArenaEnv:
                 if done.any():
                     lo, hi = SEED_RANGES["train"]
                     ak.autoreset_batch(
-                        self.state, F, self._k, self._obs, self._final_obs, self._ended, hi - lo
-                    )
+                        self.state, F, self._k, self._obs, self._final_obs, self._final_priv,
+                        self._ended, hi - lo,
+                    )  # fmt: skip
             else:
                 ak.record_batch(self.state, done, self._ended)
         info = {"done": done, "final_obs": self._final_obs, "episodes": self._ended[done]}
+        if self.autoreset:
+            info["final_privileged"] = self._final_priv
         return self._obs, self._reward, self._terminated, self._truncated, info
 
     def privileged(self) -> np.ndarray:

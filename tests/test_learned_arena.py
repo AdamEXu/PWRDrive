@@ -280,6 +280,70 @@ def test_the_pin_count_survives_a_short_retreat_and_ends_after_a_long_one():
     assert w["fouls"].sum() == 0
 
 
+def camped(config=NOMINAL, others=1):
+    """A driver 1.5 m short of its target, and defenders on or beside the target."""
+    poses = [(13.5, 1.2, 0.0), (15.0, 1.2, 0.0), (15.0, 2.5, 0.0)][: others + 1]
+    env, w = stage(poses, config, Lineup.DUEL)
+    w["role"][1:], w["team"][1:], w["behaviour"][1:], w["mark"][1:] = 1, 1, 0, 0
+    for k in ("plant", "mass", "moi", "half", "max_speed", "delay"):
+        w[k][2] = w[k][1]
+    return env, w
+
+
+def test_camping_on_the_target_draws_fouls_and_leaving_ends_the_count():
+    env, w = camped()
+    total, (obs, *_) = drive(env, 36)
+    assert w["fouls"][1] == 0
+    mine, against = ak.OBS_TRACKS + 18, ak.OBS_TRACKS + 17
+    assert obs[0, 1, mine] == obs[0, 0, against] == pytest.approx(36 * 0.08 / 3)
+    drive(env, 4)
+    assert w["fouls"][1] == 1 and w["fouls"][0] == 0
+    total, _ = drive(env, 36)
+    assert w["fouls"][1] == 2 and total[1] < env.config.reward.foul + 3.0
+
+    env, w = camped()
+    drive(env, 30)
+    w["x"][1] = 11.0
+    drive(env, 30)
+    assert w["camp"][0] == pytest.approx(2.4)
+    drive(env, 10)
+    assert w["camp"][0] == 0.0 and w["fouls"].sum() == 0
+
+
+def test_camping_counts_only_while_the_driver_is_near_and_not_per_defender():
+    env, w = camped()
+    w["x"][0] = 9.0
+    drive(env, 60)
+    assert w["camp"][0] == 0.0
+
+    env, w = camped(others=2)
+    for k in range(40):
+        w["x"][1:3] = (15.0, 11.0) if k // 10 % 2 else (11.0, 15.0)
+        w["vx"][:] = w["vy"][:] = 0.0
+        env.step(STILL)
+    assert w["fouls"][1:3].sum() == 1
+
+
+def test_lawful_scripts_leave_the_target_before_a_foul():
+    def camped_out(lawful):
+        n = 200
+        c = replace(ArenaConfig(), lawful=lawful, defender_weights=(0, 1, 0, 0))
+        env = ArenaEnv(n, c, autoreset=False)
+        env.reset(0, lineups=Lineup.DEFENDED)
+        s = env.state
+        s["x"][:, 0] = s["tx"][:, 0] + np.where(s["tx"][:, 0] > 8, -1.8, 1.8)
+        s["y"][:, 0] = s["ty"][:, 0]
+        fouled = np.zeros(n, bool)
+        for _ in range(120):
+            env.step(np.zeros((n, MAX_ROBOTS, 3)))
+            fouled |= s["cfouls"][:, 0] > 0
+        return fouled.mean()
+
+    stubborn = camped_out(0.0)
+    assert stubborn > 0.3
+    assert camped_out(1.0) < 0.2 * stubborn
+
+
 def test_rewards_keep_their_order():
     c, r = ArenaConfig(), ArenaReward()
     steps = c.timeout_s / c.decision_dt
@@ -357,6 +421,41 @@ def test_other_drivers_get_new_targets_and_are_truncated_with_the_world():
     assert truncated[other].all()
     on_primary = brains & (s["role"] == Role.DEFENDER) & (s["mark"] == 0) & ended[:, None]
     assert terminated[on_primary].all() and not truncated[on_primary].any()
+
+
+def test_a_new_target_does_not_wipe_a_moving_drivers_memory():
+    """Its last commands are still on their way, so it has to go on seeing them."""
+    env = ArenaEnv(200, autoreset=False)
+    env.reset(0, lineups=Lineup.MATCH)
+    s = env.state
+    driver = (s["behaviour"] == Behaviour.BRAIN) & (s["role"] == Role.DRIVER)
+    q, i = np.argwhere(driver[:, 1:])[0] + [0, 1]
+    a = np.full((200, MAX_ROBOTS, 3), 0.3, np.float32)
+    for _ in range(5):
+        env.step(a)
+    s["t0"][q, i] = -10_000
+    _, _, terminated, *_ = env.step(a)
+    assert terminated[q, i] and s["t0"][q, i] == s["tick"][q]
+    np.testing.assert_allclose(s["prev"][q, i], 0.3, rtol=1e-6)
+    assert np.abs(s["past"][q, i, :, 3:]).min() > 0.2
+
+
+def test_wanderers_do_not_circle_their_goals():
+    env = ArenaEnv(200, autoreset=False)
+    env.reset(0, lineups=Lineup.WANDER)
+    s = env.state
+    here = np.arange(MAX_ROBOTS) < s["n"][:, None]
+    here[:, 0] = False
+    goal, since = s["tx"].copy(), np.zeros((200, MAX_ROBOTS))
+    worst = 0
+    for _ in range(150):
+        env.step(np.zeros((200, MAX_ROBOTS, 3)))
+        near = np.hypot(s["x"] - s["tx"], s["y"] - s["ty"]) < 1.5
+        moving = np.hypot(s["vx"], s["vy"]) > 0.5
+        since = np.where(here & near & moving & (goal == s["tx"]), since + 1, 0)
+        goal = s["tx"].copy()
+        worst = max(worst, (since >= 40).sum() / here.sum())
+    assert worst < 0.01
 
 
 # --- delay ----------------------------------------------------------------------------
@@ -578,6 +677,31 @@ def test_defenders_are_not_told_the_targets_unless_configured():
             assert np.array_equal(after, before[q, 1]) == (share == 0.0)
 
 
+def test_observations_do_not_depend_on_what_the_robot_cannot_know():
+    """Change every state field of the other robots in turn. Team colours and the referee's
+    counts are public; a defender also shares its mark's clock."""
+    env = ArenaEnv(40, autoreset=False)
+    env.reset(1, lineups=Lineup.MATCH)
+    for _ in range(15):
+        env.step(np.full((40, MAX_ROBOTS, 3), 0.2))
+    s, F = env.state, env.field.arrays
+    seen = set()
+    per_robot = [k for k in s.dtype.names if s.dtype[k].shape[:1] == (MAX_ROBOTS,)]
+    before, after = np.zeros((2, ak.ARENA_OBS_SIZE), np.float32)
+    for q, i in np.argwhere((s["behaviour"] == 0) & (np.arange(MAX_ROBOTS) < s["n"][:, None])):
+        ak.write_agent(s[q], F, env._k, i, before)
+        for k in per_robot:
+            old = s[k][q].copy()
+            others = np.arange(MAX_ROBOTS) != i
+            s[k][q][others] += 1
+            ak.write_agent(s[q], F, env._k, i, after)
+            s[k][q] = old
+            if not np.array_equal(before, after):
+                seen.add((k, int(s["role"][q, i])))
+    assert {k for k, _ in seen} <= {"team", "role", "pin", "camp", "t0"}
+    assert ("t0", Role.DRIVER) not in seen
+
+
 # --- opponents ------------------------------------------------------------------------
 
 
@@ -699,6 +823,9 @@ def test_autoreset_hands_over_the_last_observation_and_fresh_seeds():
             assert (obs[done, 0, OBS_TIME] == 1.0).all()
             assert (info["final_obs"][done, 0, OBS_TIME] < 1.0).all()
             assert terminated[done, 0].all()
+            old = info["final_privileged"][done]
+            assert old.shape[1:] == (MAX_ROBOTS, ak.PRIV_SIZE) and old[:, 0].any(-1).all()
+            assert not np.array_equal(old, env.privileged()[done])
             seeds.append(env.state["seed"][done].copy())
     seeds = np.concatenate(seeds)
     assert len(seeds) > 120 and len(np.unique(seeds)) == len(seeds)

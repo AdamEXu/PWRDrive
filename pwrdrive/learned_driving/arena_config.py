@@ -20,8 +20,13 @@ manual (TU22) repeats the pin rule as G418, p. 72.
   forbidden.
 - G417, p. 69: the banned field interactions are grabbing, grasping, attaching, entangling and
   suspending. Touching a structure with a bumper is not among them.
-- Not modelled: G427 zone protection (contact with an opponent inside its own reef or barge zone
-  is a MAJOR FOUL) and G426 (two robots closing off part of the field).
+- G427 protects a robot inside its own reef or barge zone from any contact. Targets here are
+  anywhere, so a simpler rule of ours stands in for it. Without one, a defender that sits on the
+  target wins every episode and is never called for a pin. While a driver is within `camp_reach`
+  of its target, opposing defenders may be within `camp_gap` of the target pose for 3 seconds in
+  all; whoever is there then draws a foul, and again every further 3 seconds. The count ends
+  once the place has been clear for 3 seconds.
+- Not modelled: G426 (two robots closing off part of the field).
 """
 
 from __future__ import annotations
@@ -129,7 +134,7 @@ class ArenaReward:
     free_speed: float = 0.25  # m/s; below it is leaning, not hitting
     victim_share: float = 0.25
     scrape: float = -0.05  # while touching a structure without having been pushed there
-    foul: float = -7.0  # each, for pinning
+    foul: float = -7.0  # each, for pinning or for camping on a target
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
@@ -177,6 +182,8 @@ class ArenaConfig:
     pin_distance: float = 6 * 0.3048  # m
     pin_clear_s: float = 3.0
     pin_recognise_s: float = 0.3  # trapped this long before a count starts, then backdated
+    camp_gap: float = 0.5  # m, bumper to the driver's outline at its target
+    camp_reach: float = 2.5  # m, driver to target; farther out nobody is being kept off it
     detour_hint: bool = True
     randomization: ArenaRandomization = field(default_factory=ArenaRandomization)
     reward: ArenaReward = field(default_factory=ArenaReward)
