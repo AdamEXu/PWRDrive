@@ -1,7 +1,6 @@
-"""Combine proposals with the hand review in review/*.txt into labels.json.
+"""Turn the hand review in review/*.txt into labels.json.
 
 One line per frame, `<event>/<clip>/<frame>: tokens`, in 1920x1080 frame pixels:
-  3                 accept proposal 3 as it is
   R x1 y1 x2 y2     add a red box, tightened to the red pixels inside it (B for blue)
   =R x1 y1 x2 y2    add a red box exactly as given
   ~R x1 y1 x2 y2    not labelled, but not a fair false positive either: a reflection, or a real
@@ -16,7 +15,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from common import DATA, HERE, colour_mask, load, proposals
+from common import DATA, HERE, colour_mask, load
 
 
 def tighten(image: np.ndarray, cls: str, box: list[int]) -> list[int]:
@@ -33,7 +32,7 @@ def tighten(image: np.ndarray, cls: str, box: list[int]) -> list[int]:
     return [int(x1 + left), int(y1 + top), int(x1 + right), int(y1 + bottom)]
 
 
-def parse(path: Path, candidates: dict, labels: dict, ignore: dict, unsure: dict):
+def parse(path: Path, labels: dict, ignore: dict, unsure: dict):
     prefix = ""
     for line in path.read_text().splitlines():
         line = line.strip()
@@ -55,9 +54,6 @@ def parse(path: Path, candidates: dict, labels: dict, ignore: dict, unsure: dict
         boxes = []
         while tokens:
             token = tokens.pop(0)
-            if token.isdigit():
-                boxes.append(candidates[frame][int(token)][:5])
-                continue
             box = [int(tokens.pop(0)) for _ in range(4)]
             cls = token[-1]
             if cls not in "RB" or box[0] >= box[2] or box[1] >= box[3]:
@@ -73,12 +69,11 @@ def parse(path: Path, candidates: dict, labels: dict, ignore: dict, unsure: dict
 
 
 def main():
-    candidates = proposals(DATA / "prelabels.jsonl")
     labels: dict = {}
     ignore: dict = {}
     unsure: dict = {}
     for path in sorted((HERE / "review").glob("*.txt")):
-        parse(path, candidates, labels, ignore, unsure)
+        parse(path, labels, ignore, unsure)
     missing = sorted(set((HERE / "frames.txt").read_text().split()) - set(labels))
     kept = {f: b for f, b in labels.items() if b is not None}
     (DATA / "labels.json").write_text(json.dumps(kept, indent=0))
