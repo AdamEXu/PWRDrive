@@ -2,6 +2,11 @@
 
 import bpy
 
+# Extent of the carpet scuff map in field metres: x0, y0, x1, y1.
+CARPET_AREA = (-2.51, -0.55, 20.06, 8.60)
+# Panel under the clear dome of each reef. The CAD gives plain red and blue, the same as the cages.
+REEF_RED, REEF_BLUE = (0.42, 0.006, 0.010), (0.005, 0.022, 0.26)
+
 
 class Nodes:
     """Thin builder over a material node tree."""
@@ -141,7 +146,10 @@ def polycarbonate(name="polycarbonate", tint=(0.93, 0.96, 0.97), haze=0.03):
     n.plug(clear, dusty.inputs[1])
     n.plug(film, dusty.inputs[2])
     gloss = n.add("ShaderNodeBsdfGlossy", {"Color": (1, 1, 1), "Roughness": scratches})
-    fresnel = n.add("ShaderNodeFresnel", {"IOR": 1.5})
+    # Cycles inverts the IOR on back faces, which would turn the far side of a sheet into a mirror.
+    behind = n.add("ShaderNodeNewGeometry").outputs["Backfacing"]
+    ior = n.math("SUBTRACT", 1.5, n.math("MULTIPLY", behind, 1.5 - 1 / 1.5))
+    fresnel = n.add("ShaderNodeFresnel", {"IOR": ior})
     facing = n.math("MINIMUM", fresnel, 0.7)
     top = n.add("ShaderNodeMixShader", {"Fac": facing})
     n.plug(dusty, top.inputs[1])
@@ -164,21 +172,31 @@ def perforated(name, color, axes, cell, wire):
 
 
 def carpet():
-    """Grey needle-punch carpet. The randomizer drives the carpet_tone and carpet_wear value nodes."""
+    """Grey needle-punch carpet. The randomizer drives carpet_tone, carpet_wear and the carpet_scuff image.
+
+    carpet_scuff covers CARPET_AREA; 0.5 leaves the carpet as it is, darker marks it, brighter fades it.
+    """
     mat, n = new("carpet")
     tone = n.add("ShaderNodeValue", name="carpet_tone")
     tone.outputs[0].default_value = 0.085
     wear = n.add("ShaderNodeValue", name="carpet_wear")
     wear.outputs[0].default_value = 0.35
-    fibre = n.ramp(n.noise(260.0, 2.0, 0.7), [(0.34, 0.15), (0.50, 0.75), (0.66, 2.3)])
-    tufts = n.ramp(n.noise(55.0, 3.0, 0.75), [(0.3, 0.4), (0.7, 1.7)])
+    fibre = n.ramp(n.noise(260.0, 2.0, 0.7), [(0.34, 0.10), (0.50, 0.70), (0.66, 2.6)])
+    tufts = n.ramp(n.noise(95.0, 3.0, 0.8), [(0.32, 0.30), (0.68, 1.9)])
+    clumps = n.ramp(n.noise(27.0, 4.0, 0.7), [(0.32, 0.55), (0.68, 1.5)])
     blotch = n.ramp(n.noise(1.1, 7.0, 0.65), [(0.3, 0.55), (0.7, 1.35)])
     stretched = n.add("ShaderNodeMapping", {"Vector": n.add("ShaderNodeTexCoord").outputs["Object"], "Scale": (0.5, 9.0, 1.0), "Rotation": (0, 0, 0.7)})
-    streaks = n.ramp(n.noise(1.0, 5.0, 0.6, stretched), [(0.35, 0.88), (0.65, 1.06)])
+    streaks = n.ramp(n.noise(1.0, 5.0, 0.6, stretched), [(0.35, 0.80), (0.65, 1.10)])
     grime = n.mix(wear.outputs[0], (1, 1, 1), n.mix(1.0, blotch, streaks, "MULTIPLY"))
-    level = n.math("MULTIPLY", n.math("MULTIPLY", fibre, tufts), tone.outputs[0])
+    x0, y0, x1, y1 = CARPET_AREA
+    where = n.add("ShaderNodeMapping", {"Vector": n.add("ShaderNodeTexCoord").outputs["Object"], "Location": (-x0 / (x1 - x0), -y0 / (y1 - y0), 0), "Scale": (1 / (x1 - x0), 1 / (y1 - y0), 1)})
+    plain = bpy.data.images.get("carpet_unmarked") or bpy.data.images.new("carpet_unmarked", 4, 4, is_data=True)
+    plain.generated_color = (0.5, 0.5, 0.5, 1)
+    scuff = n.add("ShaderNodeTexImage", {"Vector": where}, image=plain, extension="EXTEND", name="carpet_scuff")
+    marks = n.math("MULTIPLY", scuff.outputs["Color"], 2.0)
+    level = n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", fibre, tufts), n.math("MULTIPLY", clumps, marks)), tone.outputs[0])
     color = n.mix(1.0, n.mix(1.0, n.add("ShaderNodeCombineColor", {"Red": level, "Green": level, "Blue": level}), grime, "MULTIPLY"), (0.96, 1.0, 0.97), "MULTIPLY")
-    bump = n.bump(fibre, 0.5, 0.002)
+    bump = n.bump(n.math("ADD", fibre, clumps), 0.6, 0.002)
     n.surface(n.principled(Base_Color=color, Roughness=0.95, Normal=bump, Sheen_Weight=0.15, Specular_IOR_Level=0.15))
     return mat
 

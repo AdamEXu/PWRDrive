@@ -103,6 +103,9 @@ def decimate(co, tris, target):
 
 
 def budget(part, co, count):
+    # The coloured reef top and the clear dome over it lose whole facets when decimated.
+    if part.startswith(("GE-25306", "GE-25307")):
+        return count
     size = float(np.ptp(co, axis=0).max())
     if part.startswith("GE-25301"):
         return 900
@@ -133,11 +136,15 @@ def classify(assembly, part, source):
             return "sign_panel"
         if part.startswith("FE-00082"):
             return "white_plastic"
+        if part.startswith("GE-25306"):
+            return "reef_dome"
         return "polycarbonate"
     if source == "mat_21":
         return "net"
     if part.startswith("FE-00004-01"):
         return "diamond_plate"
+    if part.startswith("GE-25307"):
+        return {"mat_14": "reef_top_red", "mat_15": "reef_top_blue"}[source]
     if source == "mat_5":
         return "black_hdpe"
     return {
@@ -168,12 +175,15 @@ def build_materials():
         "steel": M.aluminium("steel", (0.45, 0.45, 0.46), 0.3),
         "diamond_plate": M.diamond_plate(),
         "polycarbonate": M.polycarbonate(),
+        "reef_dome": M.polycarbonate("reef_dome", haze=0.12),
+        "reef_top_red": M.solid("reef_top_red", M.REEF_RED, 0.35),
+        "reef_top_blue": M.solid("reef_top_blue", M.REEF_BLUE, 0.35),
         "net": M.perforated("net", (0.015, 0.015, 0.015), ("X", "Y"), 0.045, 0.004),
         "fence": M.perforated("fence", (0.01, 0.01, 0.01), ("X", "Z"), 0.0508, 0.004),
         "black_hdpe": M.solid("black_hdpe", (0.012, 0.012, 0.013), 0.38, variation=0.4),
         "black": M.solid("black", (0.01, 0.01, 0.01), 0.5),
         "white_plastic": M.solid("white_plastic", (0.78, 0.78, 0.76), 0.4),
-        "reef_purple": M.solid("reef_purple", (0.115, 0.016, 0.105), 0.32, coat=0.2),
+        "reef_purple": M.solid("reef_purple", (0.22, 0.032, 0.16), 0.32, coat=0.2),
         "gloss_red": M.solid("gloss_red", (0.42, 0.006, 0.010), 0.22, coat=0.4),
         "gloss_blue": M.solid("gloss_blue", (0.005, 0.022, 0.26), 0.22, coat=0.4),
         "vinyl_red": M.solid("vinyl_red", (0.45, 0.012, 0.015), 0.35),

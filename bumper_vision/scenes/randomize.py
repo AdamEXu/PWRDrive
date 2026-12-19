@@ -20,6 +20,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arena
+import field_materials as M
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELD_BLEND = ROOT / "data/field/field.blend"
@@ -272,6 +273,56 @@ def set_cages(rng):
     return states
 
 
+def scuff_map(rng, field, width=3072):
+    """Tyre marks and drag scuffs, thickest around the reefs and coral stations. 0.5 is clean carpet."""
+    x0, y0, x1, y1 = M.CARPET_AREA
+    scale = width / (x1 - x0)
+    height = round((y1 - y0) * scale)
+    dark = np.zeros(width * height, np.float32)
+    busy = [*field["reefs"].values(), (0.9, 0.9), (0.9, field["width"] - 0.9), (field["length"] - 0.9, 0.9), (field["length"] - 0.9, field["width"] - 0.9)]
+    for _ in range(int(rng.integers(60, 420))):
+        if rng.random() < 0.6:
+            cx, cy = busy[int(rng.integers(len(busy)))]
+            x, y = rng.normal(cx, 1.3), rng.normal(cy, 1.3)
+        else:
+            x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        length, turn = rng.exponential(1.1) + 0.15, rng.normal(0, 1.1)
+        s = np.arange(0, length, 0.6 / scale)
+        angle = rng.uniform(0, 2 * math.pi) + turn * s + rng.normal(0, 0.6) * s**2
+        path = np.stack((x + np.cumsum(np.cos(angle)) * 0.6 / scale, y + np.cumsum(np.sin(angle)) * 0.6 / scale))
+        across = np.stack((-np.sin(angle), np.cos(angle)))
+        strength = rng.uniform(0.02, 0.11) * np.sin(np.pi * np.clip(s / length, 0.02, 0.98)) * (0.6 + 0.4 * np.sin(s * rng.uniform(8, 60)))
+        wheel = rng.uniform(0.006, 0.022)
+        # One wheel, or the pair of one side of a drivetrain.
+        for offset in ((0.0,), (0.0, rng.uniform(0.45, 0.6)))[int(rng.random() < 0.45)]:
+            for _ in range(7):
+                px = path + across * (offset + rng.uniform(-wheel, wheel, len(s)))
+                u, v = ((px[0] - x0) * scale).astype(int), ((px[1] - y0) * scale).astype(int)
+                ok = (u >= 0) & (u < width) & (v >= 0) & (v < height)
+                np.add.at(dark, v[ok] * width + u[ok], strength[ok])
+    marks = 0.5 * np.exp(-dark)
+    for _ in range(int(rng.integers(0, 60))):
+        # Dropped paper, zip ties and lint show up as pale specks.
+        u, v = int(rng.integers(0, width - 4)), int(rng.integers(0, height - 4))
+        marks.reshape(height, width)[v : v + int(rng.integers(1, 4)), u : u + int(rng.integers(1, 4))] = 1.0
+    rgba = np.ones((width * height, 4), np.float32)
+    rgba[:, :3] = marks[:, None]
+    image = bpy.data.images.new("RND_scuffs", width, height, is_data=True)
+    image.pixels.foreach_set(rgba.ravel())
+    return image
+
+
+def wear_field(rng):
+    """Vary what gets dirty or is bought in different shades: clear sheets, and the coloured reef tops."""
+    for name, most in (("polycarbonate", 0.14), ("reef_dome", 0.45)):
+        if name in bpy.data.materials:
+            M.polycarbonate(name, haze=float(rng.uniform(0.02, most)))
+    for name, base in (("reef_top_red", M.REEF_RED), ("reef_top_blue", M.REEF_BLUE)):
+        if name in bpy.data.materials:
+            lift = rng.uniform(0, 0.03)
+            M.solid(name, tuple(float(c * k + lift) for c, k in zip(base, rng.uniform(0.75, 1.5, 3))), float(rng.uniform(0.2, 0.5)))
+
+
 def people_on_field(rng, people, space):
     """Field crew between matches: hard negatives in red, blue and other shirts."""
     if rng.random() > 0.18:
@@ -346,6 +397,13 @@ def setup(seed, lens=None, robots=None, plan=None):
     carpet = bpy.data.materials["carpet"].node_tree.nodes
     carpet["carpet_tone"].outputs[0].default_value = float(rng.uniform(0.024, 0.06))
     carpet["carpet_wear"].outputs[0].default_value = float(rng.uniform(0.1, 0.8))
+    if "carpet_scuff" in carpet:
+        carpet["carpet_scuff"].image = scuff_map(np.random.default_rng([seed, 41]), field)
+    wear_field(np.random.default_rng([seed, 42]))
+    # Label passes must see through anything a person can see through.
+    for name in ("polycarbonate", "reef_dome", "net", "fence"):
+        if f"FIELD_{name}" in bpy.data.objects:
+            bpy.data.objects[f"FIELD_{name}"]["see_through"] = True
     for i in range(3):
         bpy.data.objects[f"FIELD_seam_{i}"].hide_render = bool(rng.random() < 0.3)
 
