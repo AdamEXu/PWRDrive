@@ -5,7 +5,8 @@
 
 A controller is any object with `act(obs, active) -> (N, 3) actions`, where `active` marks
 the episodes still running and the other rows are ignored. A factory is called with the
-environment's `EnvSpec` and returns a fresh controller for every scenario. Tune against `validation` and report `held_out`.
+environment's `EnvSpec` and returns a fresh controller for every scenario. Tune against
+`validation` and report `held_out`.
 """
 
 from __future__ import annotations
