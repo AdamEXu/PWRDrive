@@ -10,12 +10,28 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "robots"))
-from spec import sample_spec
+from spec import footprint, sample_spec
 
 REEF_APOTHEM, REEF_CIRCUM = 0.832, 0.961
 INTAKE_REACH = 0.22
-ACTIONS = {"near": 0.09, "contact": 0.20, "reef": 0.25, "station": 0.11, "barge": 0.08, "drive": 0.27}
+ACTIONS = {
+    "near": 0.08,
+    "touch": 0.07,
+    "edge": 0.13,
+    "contact": 0.15,
+    "screened": 0.10,
+    "reef": 0.17,
+    "behind": 0.07,
+    "station": 0.08,
+    "barge": 0.05,
+    "drive": 0.10,
+}
 COUNTS = (0.09, 0.15, 0.23, 0.24, 0.17, 0.12)
+# Where the camera is: on a low or a tall robot, close to a reef looking down on it, or waiting outside the field.
+VIEWS = {"low": 0.50, "high": 0.22, "reef": 0.17, "queue": 0.11}
+# Above this a camera sees over the reef base, between the branches.
+REEF_BASE = 0.50
+HELPER = 0.2
 
 
 def rectangle(x, y, yaw, front, back, half_width):
@@ -36,10 +52,11 @@ def gap(a, b):
 
 
 class Plan:
-    """Passed to randomize.setup(plan=...)."""
+    """Passed to randomize.setup(plan=...). `view` and `phase` ("match" or "setup") are known after camera()."""
 
     def __init__(self, seed):
         self.seed = seed
+        self.people = []
 
     def obstacles(self, space):
         reefs = [(x, y) for x, y, r in space.round if r > 0.5]
@@ -62,26 +79,74 @@ class Plan:
     def fits_field(self, poly):
         return self.fits(self.space, poly)
 
+    def outside(self, space, poly):
+        """On the floor beside the field, between the rail and the stands."""
+        x, y = poly[:, 0], poly[:, 1]
+        beside = (y < -0.12).all() and (y > -2.0).all() or (y > space.W + 0.12).all() and (y < space.W + 2.0).all()
+        return bool(beside and (x > 0.2).all() and (x < space.L - 0.2).all())
+
+    def fits_anywhere(self, poly, clearance=0.03):
+        if self.outside(self.space, poly):
+            return all(gap(poly, other) > clearance for other in self.polys)
+        return self.fits_field(poly)
+
     def camera(self, rng, space, lens):
         self.space = space
         self.reefs, self.polys = self.obstacles(space)
+        self.view = str(rng.choice(list(VIEWS), p=list(VIEWS.values())))
+        self.phase = "setup" if rng.random() < (0.6 if self.view == "queue" else 0.25) else "match"
+        gopro = lens == "gopro"
         for _ in range(500):
-            x, y = rng.uniform(0.3, space.L - 0.3), rng.uniform(0.3, space.W - 0.3)
-            if rng.random() < 0.85:
-                target = rng.uniform(0.15, 0.85) * space.L, rng.uniform(0.15, 0.85) * space.W
-                yaw = math.atan2(target[1] - y, target[0] - x) + rng.normal(0, 0.2)
+            if self.view == "reef":
+                rx, ry = self.reefs[int(rng.integers(len(self.reefs)))]
+                away, distance = rng.uniform(-math.pi, math.pi), REEF_CIRCUM + 0.5 + 2.4 * rng.beta(1.2, 1.8)
+                x, y = rx + distance * math.cos(away), ry + distance * math.sin(away)
+                yaw = away + math.pi + rng.normal(0, 0.25)
+            elif self.view == "queue":
+                side = rng.choice((-1, 1))
+                x, y = rng.uniform(0.9, space.L - 0.9), space.W / 2 + side * (space.W / 2 + rng.uniform(0.75, 1.4))
+                if rng.random() < 0.6:
+                    yaw = math.atan2(space.W / 2 - y, rng.uniform(0.15, 0.85) * space.L - x)
+                else:
+                    yaw = (0.0 if x < space.L / 2 else math.pi) + rng.normal(0, 0.3)
             else:
-                yaw = rng.uniform(-math.pi, math.pi)
-            front = rng.uniform(0.12, 0.75)
+                x, y = rng.uniform(0.3, space.L - 0.3), rng.uniform(0.3, space.W - 0.3)
+                if rng.random() < 0.85:
+                    target = rng.uniform(0.15, 0.85) * space.L, rng.uniform(0.15, 0.85) * space.W
+                    yaw = math.atan2(target[1] - y, target[0] - x) + rng.normal(0, 0.2)
+                else:
+                    yaw = rng.uniform(-math.pi, math.pi)
+            front = rng.uniform(0.08, 0.3) if rng.random() < 0.35 else rng.uniform(0.12, 0.75)
             own = rectangle(x, y, yaw, front, 0.88 - front, 0.44)
-            if self.fits(space, own):
+            if self.view == "queue" or self.fits(space, own):
                 break
+        self.front = front
         self.polys.append(own)
-        if lens == "gopro":
-            height, pitch = rng.triangular(0.18, 0.32, 0.85), np.clip(rng.normal(0.5, 5), -14, 14)
+        if self.view == "low":
+            if gopro:
+                height, pitch = rng.triangular(0.18, 0.32, 0.85), np.clip(rng.normal(0.5, 5), -14, 14)
+            else:
+                height, pitch = rng.triangular(0.18, 0.40, 1.0), np.clip(rng.normal(2, 8), -20, 20)
+        elif self.view == "high":
+            height, pitch = rng.triangular(0.65, 0.95, 1.35), np.clip(rng.normal(-15, 8), -38, 2)
+        elif self.view == "reef":
+            height = rng.triangular(0.6, 0.95, 1.4)
+            pitch = math.degrees(math.atan2(0.55 - height, distance)) * rng.uniform(0.4, 1.1) + rng.normal(0, 5)
         else:
-            height, pitch = rng.triangular(0.18, 0.40, 1.0), np.clip(rng.normal(2, 8), -20, 20)
+            height, pitch = rng.triangular(0.35, 0.8, 1.5), np.clip(rng.normal(-5, 7), -25, 10)
         return x, y, float(height), yaw, math.radians(float(pitch)), math.radians(float(rng.normal(0, 1.6)))
+
+    def over_reef(self, camera, x, y, z):
+        """Whether the line from the lens to (x, y, z) crosses a reef above its base, so through the branches."""
+        start, end = np.array((camera["x"], camera["y"], camera["z"])), np.array((x, y, z))
+        line = end - start
+        for reef in self.reefs:
+            along = np.linspace(0, 1, 60)
+            points = start + along[:, None] * line
+            off = np.hypot(points[:, 0] - reef[0], points[:, 1] - reef[1])
+            if off.min() < 0.75 and points[off < REEF_APOTHEM + 0.05, 2].min() > REEF_BASE:
+                return True
+        return False
 
     def propose(self, rng, space, camera, action, reach, half_width, placed):
         """One candidate (x, y, yaw) for a robot doing `action`."""
@@ -112,9 +177,66 @@ class Plan:
             x = other["x"] + out * math.cos(side) - slide * math.sin(side)
             y = other["y"] + out * math.sin(side) + slide * math.cos(side)
             return x, y, side + math.pi * (rng.random() < 0.7) + rng.normal(0, 0.1)
-        distance = rng.uniform(0.75, 2.6) if action == "near" else rng.uniform(2.2, 12)
         bearing = camera["yaw"] + rng.uniform(-0.95, 0.95) * half
-        return camera["x"] + distance * math.cos(bearing), camera["y"] + distance * math.sin(bearing), rng.uniform(-math.pi, math.pi)
+        if action == "touch":
+            distance = self.front + half_width + rng.uniform(0.02, 0.3)
+            bearing = camera["yaw"] + rng.uniform(-0.6, 0.6) * half
+        elif action == "edge":
+            distance = rng.uniform(0.9, 3.4)
+            side = rng.choice((-1, 1))
+            bearing = camera["yaw"] + side * (half + rng.uniform(-0.5, 0.7) * math.atan(0.45 / distance))
+        elif action == "behind":
+            reef = min(self.reefs, key=lambda r: abs(math.remainder(math.atan2(r[1] - camera["y"], r[0] - camera["x"]) - camera["yaw"], 2 * math.pi)))
+            away = math.hypot(reef[0] - camera["x"], reef[1] - camera["y"])
+            distance = away + REEF_CIRCUM + reach + rng.uniform(0.02, 3.0)
+            bearing = math.atan2(reef[1] - camera["y"], reef[0] - camera["x"]) + rng.normal(0, 0.25) / away
+        elif action == "screened" and placed:
+            other = placed[int(rng.integers(len(placed)))]
+            distance = other["distance"] + other["half_width"] + reach + rng.uniform(0.03, 1.4)
+            bearing = math.atan2(other["y"] - camera["y"], other["x"] - camera["x"]) + rng.normal(0, 0.3) / distance
+        else:
+            distance = rng.uniform(0.75, 2.6) if action == "near" else rng.uniform(2.2, 12)
+        yaw = rng.uniform(-math.pi, math.pi)
+        x, y = camera["x"] + distance * math.cos(bearing), camera["y"] + distance * math.sin(bearing)
+        if self.view == "queue" and action in ("near", "touch", "edge", "screened"):
+            # The queue runs along the rail.
+            lane = space.W + 1.05 if camera["y"] > space.W else -1.05
+            y, yaw = lane + rng.normal(0, 0.12), math.pi * int(rng.integers(2)) + rng.normal(0, 0.12)
+        return x, y, yaw
+
+    def spec(self, robot):
+        return sample_spec(robot["spec_seed"], robot["alliance"], cart=robot["cart"], bumpers_on=robot["bumpers_on"])
+
+    def state(self, rng):
+        """How a robot stands: on the carpet, on a cart, or lifted by two people."""
+        robot = {"cart": False, "bumpers_on": True, "lift": 0.0}
+        if self.phase == "setup":
+            roll = rng.random()
+            if roll < 0.45:
+                robot |= {"cart": True, "bumpers_on": bool(rng.random() > 0.08)}
+            elif roll < 0.57:
+                robot["lift"] = float(rng.uniform(0.25, 0.75))
+        return robot
+
+    def attend(self, rng, robot, front, back, half_width):
+        """People who lift, push or work on a robot, where there is room."""
+        spots = []
+        if robot["lift"]:
+            pose = "lift" if robot["lift"] > 0.5 else "bend"
+            spots = [(pose, 0, side * (half_width + 0.34), -side * math.pi / 2) for side in (-1, 1)]
+        elif robot["cart"] and rng.random() < 0.5:
+            spots = [("push", -back - 0.5, 0, 0.0)]
+        elif self.phase == "setup" and rng.random() < 0.5:
+            side = rng.choice((-1, 1))
+            pose = str(rng.choice(("kneel", "crouch", "bend", "stand")))
+            spots = [(pose, rng.uniform(-0.3, 0.3), side * (half_width + rng.uniform(0.3, 0.5)), -side * math.pi / 2 + rng.normal(0, 0.3))]
+        c, s = math.cos(robot["yaw"]), math.sin(robot["yaw"])
+        for pose, along, across, turn in spots:
+            x, y = robot["x"] + c * along - s * across, robot["y"] + s * along + c * across
+            poly = rectangle(x, y, 0, HELPER, HELPER, HELPER)
+            if self.fits_anywhere(poly, -0.1):
+                self.polys.append(poly)
+                self.people.append((pose, float(x), float(y), robot["yaw"] + turn))
 
     def robots(self, rng, space, camera):
         count = int(rng.choice(len(COUNTS), p=COUNTS))
@@ -122,28 +244,34 @@ class Plan:
         ours, theirs = rng.permutation(["red", "blue"])
         alliances = [str(a) for a in rng.permutation([ours] * 2 + [theirs] * 3)]
         half = math.radians(camera["hfov_deg"]) / 2
-        placed = []
+        odds = np.array(list(ACTIONS.values()))
+        odds[list(ACTIONS).index("behind")] *= 3 if camera["z"] > 0.75 else 0
+        placed, sizes = [], []
         for k in range(count):
-            action = str(rng.choice(list(ACTIONS), p=list(ACTIONS.values())))
-            alliance = alliances.pop()
-            spec = sample_spec(self.seed * 10 + k, alliance)
-            depth = spec["bumper"]["depth"]
-            back, half_width = spec["length"] / 2 + depth, spec["width"] / 2 + depth
-            front = back + (INTAKE_REACH if spec["intake"] else 0)
+            robot = {"alliance": alliances.pop(), "spec_seed": self.seed * 10 + k, **self.state(rng)}
+            action = str(rng.choice(list(ACTIONS), p=odds / odds.sum()))
+            front, back, half_width = footprint(self.spec(robot))
+            low = robot["lift"] + 0.11
             for attempt in range(160):
                 # After many failures fall back to anywhere in view.
-                x, y, yaw = self.propose(rng, space, camera, action if attempt < 80 else "drive", front, half_width, placed)
+                now = action if attempt < 80 else "drive"
+                x, y, yaw = self.propose(rng, space, camera, now, front, half_width, placed)
+                distance = math.hypot(x - camera["x"], y - camera["y"])
                 bearing = math.remainder(math.atan2(y - camera["y"], x - camera["x"]) - camera["yaw"], 2 * math.pi)
-                if abs(bearing) > half * 1.05 and rng.random() > 0.02:
+                limit = half + math.atan(0.5 / max(distance, 0.5)) if now in ("edge", "touch") else half * 1.05
+                if abs(bearing) > limit and rng.random() > 0.02:
+                    continue
+                if now == "behind" and not self.over_reef(camera, x, y, low):
                     continue
                 poly = rectangle(x, y, yaw, front, back, half_width)
-                if not self.fits(space, poly, 0.01):
+                if not (self.fits(space, poly, 0.01) or self.outside(space, poly) and self.fits_anywhere(poly, 0.01)):
                     continue
                 self.polys.append(poly)
                 space.take(x, y, math.hypot(front, half_width))
-                distance = math.hypot(x - camera["x"], y - camera["y"])
-                placed.append(
-                    {"x": float(x), "y": float(y), "yaw": float(yaw), "alliance": alliance, "distance": distance, "action": action, "half_width": half_width, "spec_seed": self.seed * 10 + k}
-                )
+                robot |= {"x": float(x), "y": float(y), "yaw": float(yaw), "distance": distance, "action": now, "half_width": half_width}
+                placed.append(robot)
+                sizes.append((front, back, half_width))
                 break
+        for robot, size in zip(placed, sizes):
+            self.attend(rng, robot, *size)
         return placed

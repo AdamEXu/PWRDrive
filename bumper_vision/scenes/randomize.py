@@ -381,7 +381,7 @@ def setup(seed, lens=None, robots=None, plan=None):
 
     lens: None for random, or "normal", "wide", "gopro". robots: None for 0-5, or a fixed count.
     plan: an object with camera(rng, space, lens) -> (x, y, height, yaw, pitch, roll) and
-    robots(rng, space, camera) -> spawns, replacing the random poses.
+    robots(rng, space, camera) -> spawns, replacing the random poses. A plan may pass its own crew, so none is added.
     """
     rng = np.random.default_rng(seed)
     scene = bpy.context.scene
@@ -416,8 +416,8 @@ def setup(seed, lens=None, robots=None, plan=None):
     else:
         count = int(rng.integers(0, 6)) if robots is None else robots
         info["robots"] = robot_spawns(rng, space, info["camera"], count)
-    info["arena"], people = arena.build(rng, col, field, scene)
-    info["crew_on_field"] = people_on_field(rng, people, space)
+    info["arena"], people = arena.build(rng, col, field, scene, list(space.taken))
+    info["crew_on_field"] = 0 if plan else people_on_field(rng, people, space)
     info["pieces"] = game_pieces(rng, col, space, field)
     info["look"] = look(rng, scene)
     scene.cycles.seed = seed

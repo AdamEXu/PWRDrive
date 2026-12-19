@@ -81,11 +81,16 @@ class Boxes:
         return obj
 
 
-class People:
-    """Places instances of the people library."""
+def blocked(taken, x, y, radius):
+    """Whether something of this radius at (x, y) would stand in a spot (x, y, r) already given away."""
+    return any(math.hypot(x - cx, y - cy) < radius + 0.9 * r for cx, cy, r in taken)
 
-    def __init__(self, col, rng):
-        self.col, self.rng = col, rng
+
+class People:
+    """Places instances of the people library, skipping anyone who would stand in a spot listed in `avoid`."""
+
+    def __init__(self, col, rng, avoid=()):
+        self.col, self.rng, self.avoid = col, rng, avoid
         names = [n for n in bpy.data.meshes.keys() if n.startswith("P_")]
         if not names:
             with bpy.data.libraries.load(str(PEOPLE), link=False) as (src, dst):
@@ -96,6 +101,8 @@ class People:
 
     def place(self, pose, x, y, z=0.0, yaw=0.0, shirt=None, detail=False, stripes=False):
         rng = self.rng
+        if z < 0.1 and blocked(self.avoid, x, y, 0.22):
+            return None
         options = [m for m in self.meshes if m.name.startswith(f"P_{pose}_") and m.name.endswith("_lo") != detail]
         obj = bpy.data.objects.new("RND_person", pick(rng, options))
         obj.location = (x, y, z)
@@ -483,7 +490,7 @@ def prop(rng, col, kind, x, y, yaw, color):
 PROPS = ["totes", "mats", "cooler", "bin", "chair", "table", "sign", "backpack", "case", "cart"]
 
 
-def surroundings(rng, col, field):
+def surroundings(rng, col, field, taken=()):
     L, W = field["length"], field["width"]
     count = int(rng.integers(6, 26))
     for _ in range(count):
@@ -496,12 +503,16 @@ def surroundings(rng, col, field):
             side = pick(rng, [-1, 1])
             x, y, yaw = (L + gap + 1.2 if side > 0 else -gap - 1.2), rng.uniform(0, W), math.pi if side > 0 else 0.0
         color = alliance_color(rng) if rng.random() < 0.8 else pick(rng, NEUTRAL + BRIGHT)
+        if blocked(taken, x, y, 0.6):
+            continue
         prop(rng, col, kind, x, y, yaw + rng.normal(0, 0.35), color)
     if rng.random() < 0.4:
         color = alliance_color(rng)
         side = pick(rng, [-1, 1])
         y = W + 2.0 if side > 0 else -2.0
         for i in range(int(rng.integers(5, 18))):
+            if blocked(taken, 2 + i * 0.62, y, 0.3):
+                continue
             prop(rng, col, "chair", 2 + i * 0.62, y, -side * math.pi / 2 + rng.normal(0, 0.06), color)
     return count
 
@@ -559,8 +570,9 @@ def dressing(rng, col, box, field):
     return info
 
 
-def build(rng, col, field, scene):
-    people = People(col, rng)
+def build(rng, col, field, scene, taken=()):
+    """`taken` lists floor circles (x, y, r) beside the field to leave empty."""
+    people = People(col, rng, taken)
     info = {}
     if rng.random() < 0.25:
         info["venue"] = "photo"
@@ -575,6 +587,7 @@ def build(rng, col, field, scene):
         info["lights"] = house_lights(rng, col, box, field)
         info["crowd"] = bleachers(rng, col, people, box, field)
     staff(rng, col, people, field, box)
-    info["props"] = surroundings(rng, col, field)
+    info["props"] = surroundings(rng, col, field, taken)
     info["dressing"] = dressing(rng, col, box, field)
+    people.avoid = ()
     return json.loads(json.dumps(info, default=float)), people

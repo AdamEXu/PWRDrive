@@ -15,13 +15,19 @@ SIDE_METRES = 0.85 * 0.13
 
 
 def _visible(mask, per_px):
-    """Drop specks seen through gaps in a robot: they would stretch the box without helping a person."""
-    count, parts, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    """Drop specks seen through gaps in a robot: they would stretch the box without helping a person.
+
+    Parts closer than about 4 px count as one, since wires, branches and bars cut a visible bumper into strips.
+    """
+    size = max(3, int(round(4 * per_px)) | 1)
+    joined = cv2.dilate(mask.astype(np.uint8), np.ones((size, size), np.uint8))
+    count, parts = cv2.connectedComponents(joined, connectivity=8)
     if count < 2:
         return mask
-    areas = stats[1:, cv2.CC_STAT_AREA] / per_px**2
-    keep = np.flatnonzero(areas >= max(4.0, 0.015 * areas.sum())) + 1
-    return np.isin(parts, keep)
+    areas = np.bincount(parts[mask], minlength=count) / per_px**2
+    keep = areas >= max(4.0, 0.015 * areas.sum())
+    keep[0] = False
+    return mask & keep[parts]
 
 
 def _colourful(image, mask, cls):

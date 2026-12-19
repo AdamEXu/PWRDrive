@@ -272,13 +272,13 @@ def build(name, verts, faces, groups, skeleton, weights, owner, pose, sleeve, sh
     # Clothes hang over the body instead of following it: flatten first, then stand off by more where they are loose.
     cloth = np.isin(label, ["top", "bottom", "shoes"])
     shaped = smooth(verts.copy(), body_faces, np.isin(label, ["top", "bottom"]), 16)
-    shaped = smooth(shaped, body_faces, label == "shoes", 10)
+    shaped = smooth(shaped, body_faces, label == "shoes", 45)
     normals = vertex_normals(shaped, body_faces)
     down = np.clip((hip + 2.5 - verts[:, 1]) / 3.5, 0, 1)
     ankle = np.clip((head_of["upperleg01.L"][1] - verts[:, 1]) / 8.0, 0, 1)
     arm = np.array([(b or "").startswith(("upperarm", "lowerarm")) for b in owner])
     baggy = rng.uniform(0.6, 1.5)
-    stand_off = np.select([arm & (label == "top"), label == "top", label == "bottom", label == "shoes"], [0.26, 0.20 + 0.26 * down, 0.14 + 0.42 * baggy * ankle, 0.20], 0.0)
+    stand_off = np.select([arm & (label == "top"), label == "top", label == "bottom", label == "shoes"], [0.26, 0.20 + 0.26 * down, 0.14 + (0.10 if shorts else 0.26 * baggy) * ankle, 0.30], 0.0)
     shaped = shaped + normals * (cloth * stand_off)[:, None]
     scalp = (label == "skin") & (verts[:, 1] > crown - 0.95)
     shaped += normals * (scalp * 0.13)[:, None]
@@ -354,7 +354,7 @@ def fold_cloth(obj, rng):
     mesh.vertices.foreach_get("normal", normal)
     co, normal = co.reshape(-1, 3), normal.reshape(-1, 3)
     amount = np.zeros(count)
-    depth = np.array([0.0, 0.006, 0.009, 0.011, 0.0, 0.0])
+    depth = np.array([0.0, 0.006, 0.006, 0.006, 0.0, 0.0])
     for poly in mesh.polygons:
         amount[list(poly.vertices)] = depth[poly.material_index]
     co += normal * (wrinkle(co, rng, 1.0) * amount)[:, None]

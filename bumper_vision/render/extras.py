@@ -7,9 +7,13 @@ import math
 
 import arena
 import bpy
+import clutter
+import details
 import field_materials as M
 import match
 import materials
+import numpy as np
+from chassis import motor, roller
 from mathutils import Matrix, Quaternion, Vector
 from mesh import MeshBuilder
 
@@ -47,23 +51,40 @@ def camera_response(rng, scene):
 
 
 def field_crew(rng, col, plan, camera):
-    """People around the robots before and after a match, often close to the lens and in front of bumpers."""
-    if rng.random() > 0.2:
-        return 0
+    """People handling the planned robots, and others walking about, often close to the lens, before and after a match."""
     people = arena.People(col, rng)
+    for pose, x, y, yaw in plan.people:
+        people.place(pose, x, y, 0, yaw, None, True)
+    placed = len(plan.people)
+    if rng.random() > (0.85 if plan.phase == "setup" else 0.06):
+        return placed
     half = math.radians(camera["hfov_deg"]) / 2
-    placed = 0
     for _ in range(int(rng.integers(2, 9))):
-        distance = rng.uniform(0.8, 5.5)
+        close = rng.random() < 0.35
+        distance = rng.uniform(0.5, 1.2) if close else rng.uniform(1.0, 6.0)
         bearing = camera["yaw"] + rng.uniform(-0.95, 0.95) * half
         x, y = camera["x"] + distance * math.cos(bearing), camera["y"] + distance * math.sin(bearing)
-        spot = match.rectangle(x, y, 0, 0.22, 0.22, 0.22)
-        if not plan.fits_field(spot):
+        spot = match.rectangle(x, y, 0, 0.2, 0.2, 0.2)
+        if not plan.fits_anywhere(spot):
             continue
         plan.polys.append(spot)
-        people.place(str(rng.choice(("stand", "walk", "crouch", "hip"))), x, y, 0, rng.uniform(0, 6.28), None, True)
+        if close and rng.random() < 0.5:
+            # Reaching for the camera robot puts hands right in front of the lens.
+            pose, yaw = str(rng.choice(("bend", "kneel", "lift", "crouch"))), bearing + math.pi + rng.normal(0, 0.4)
+        else:
+            pose, yaw = str(rng.choice(("stand", "walk", "walk", "crouch", "hip", "kneel", "push", "drive"))), rng.uniform(0, 6.28)
+        people.place(pose, x, y, 0, yaw, None, True)
         placed += 1
     return placed
+
+
+def loose_things(rng, col, plan, camera):
+    """Bins, carts, crates and clothing: plenty around robots being set up, little during a match."""
+    if plan.phase == "setup":
+        count = int(rng.integers(1, 8))
+    else:
+        count = int(rng.integers(1, 4)) if rng.random() < (0.6 if plan.view == "queue" else 0.15) else 0
+    return clutter.scatter(rng, col, plan, camera, count)
 
 
 def _chain(mb, x, z, y0, y1, pitch=0.0127):
@@ -113,10 +134,77 @@ def _cables(mb, rng, edge):
 
 
 def _panel(mb, rng, edge):
+    """Clear plate over part of the view, sometimes with lightening holes marked by their rims."""
     depth = rng.uniform(0.15, 0.35)
-    x, y = rng.uniform(-0.5, 0.5) * depth * edge, rng.uniform(-0.04, 0.08)
+    x, y = rng.uniform(-0.6, 0.6) * depth * edge, rng.uniform(-0.05, 0.10)
     w, h = rng.uniform(0.08, 0.3), rng.uniform(0.06, 0.2)
-    mb.plate("clear", [(-w, -h), (w, -h), (w, h), (-w, h)], (x, y, -depth), (1, 0, 0), (0, 1, 0), 0.004)
+    with mb.at((x, y, -depth), Matrix.Rotation(rng.normal(0, 0.3), 4, "Y") @ Matrix.Rotation(rng.normal(0, 0.2), 4, "X")):
+        mb.plate("sheet", [(-w, -h), (w, -h), (w, h), (-w, h)], (0, 0, 0), (1, 0, 0), (0, 1, 0), 0.005)
+        for s in (-1, 1):
+            mb.beam("edge", (s * w, -h, 0), (s * w, h, 0), 0.003, 0.006, (0, 0, 1))
+            mb.beam("edge", (-w, s * h, 0), (w, s * h, 0), 0.003, 0.006, (0, 0, 1))
+        for _ in range(int(rng.integers(0, 6))):
+            cx, cy = rng.uniform(-0.9, 0.9) * w, rng.uniform(-0.9, 0.9) * h
+            mb.cylinder("steel", (cx, cy, -0.004), (cx, cy, 0.006), 0.005, 8)
+
+
+def _guard(mb, rng, edge):
+    """A clear sheet in front of the whole lens, tilted so that it catches the lights."""
+    depth = rng.uniform(0.06, 0.2)
+    size = depth * edge * 2.5 + 0.1
+    with mb.at((0, 0, -depth), Matrix.Rotation(rng.normal(0, 0.25), 4, "X") @ Matrix.Rotation(rng.normal(0, 0.2), 4, "Y")):
+        mb.raw("sheet", [(-size, -size, 0), (size, -size, 0), (size, size, 0), (-size, size, 0)], [(0, 1, 2, 3)])
+
+
+def _bay(mb, rng, edge, edge_y):
+    """The view out through the robot's own inside: shelves, wires, rollers, motors and a bent strap."""
+    depth = rng.uniform(0.2, 0.42)
+    reach = depth * edge * rng.uniform(0.5, 1.1)
+    middle = rng.uniform(-0.35, 0.35) * depth * edge
+    left, right = middle - reach, middle + reach
+    tall = depth * edge_y
+    for k in range(int(rng.integers(2, 5))):
+        y = rng.uniform(-0.95, 0.7) * tall
+        key = str(rng.choice(("alu", "holes", "structure", "black")))
+        size = float(rng.choice((0.012, 0.0254, 0.0254)))
+        mb.beam(key, (left, y, -depth), (right, y + rng.normal(0, 0.01), -depth), size, size)
+    for x in (left, right):
+        if rng.random() < 0.7:
+            mb.beam(str(rng.choice(("alu", "holes", "truss", "structure"))), (x, -0.6, -depth), (x + rng.normal(0, 0.04), 0.6, -depth), 0.0254, 0.0508, (0, 0, 1))
+    for _ in range(int(rng.integers(1, 5))):
+        x = rng.uniform(left, right)
+        z = -depth + rng.uniform(0.0, 0.08)
+        points = [(x + rng.normal(0, 0.05), y, z + rng.normal(0, 0.012)) for y in np.linspace(-1.2 * tall, rng.uniform(0.1, 1.2) * tall, 5)]
+        details.harness(mb, points, rng, int(rng.integers(3, 9)))
+    if rng.random() < 0.5:
+        x = rng.uniform(left, right)
+        bow = rng.normal(0, 0.05)
+        for y0, y1 in zip(np.linspace(-0.5, 0.5, 13)[:-1], np.linspace(-0.5, 0.5, 13)[1:]):
+            a, b = x + bow * (1 - (2 * y0) ** 2), x + bow * (1 - (2 * y1) ** 2)
+            mb.beam("steel", (a, y0, -depth + 0.06), (b, y1, -depth + 0.06), 0.03, 0.002, (0, 0, 1))
+    if rng.random() < 0.6:
+        y = rng.uniform(-0.6, 0.9) * tall
+        roller(mb, (left, y, -depth - 0.04), (right, y, -depth - 0.04), str(rng.choice(("wheel_a", "wheel_b"))), float(rng.uniform(0.02, 0.05)), int(rng.integers(2, 9)))
+    for _ in range(int(rng.integers(0, 4))):
+        base = (rng.uniform(left, right), rng.uniform(-0.9, 0.9) * tall, -depth - rng.uniform(0, 0.06))
+        motor(mb, base, (rng.choice((-1, 1)), 0, 0), 0.08, 0.026)
+    for _ in range(int(rng.integers(0, 5))):
+        size = rng.uniform(0.02, 0.07, 3)
+        mb.box(str(rng.choice(("pcb", "black", "print", "white", "accent", "green"))), (rng.uniform(left, right), rng.uniform(-1, 0.5) * tall, -depth + 0.02), size)
+
+
+def _arm(mb, rng, edge, edge_y):
+    """Painted bar or tube across the view. Many teams paint these in red or blue."""
+    key = str(rng.choice(("paint_red", "paint_blue")))
+    depth = rng.uniform(0.15, 0.45)
+    angle = rng.uniform(0, math.pi)
+    offset = rng.uniform(0.15, 0.9) * depth * (edge if abs(math.sin(angle)) > 0.6 else edge_y) * rng.choice((-1, 1))
+    c, s = math.cos(angle), math.sin(angle)
+    a, b = (-0.9 * c - offset * s, -0.9 * s + offset * c, -depth), (0.9 * c - offset * s, 0.9 * s + offset * c, -depth - rng.uniform(0, 0.4))
+    if rng.random() < 0.4:
+        mb.cylinder(key, a, b, float(rng.uniform(0.012, 0.028)), 20)
+    else:
+        mb.beam(key, a, b, float(rng.choice((0.0254, 0.0508))), float(rng.choice((0.0254, 0.0508))), (0, 0, 1))
 
 
 def _deck(mb, rng, edge_y):
@@ -130,9 +218,35 @@ def _deck(mb, rng, edge_y):
         mb.tube(str(rng.choice(WIRES)), [a, (a[0] * 0.6 + b[0] * 0.4, y + rng.uniform(0.015, 0.04), a[2]), b], rng.uniform(0.0015, 0.003), 6, 6)
 
 
+def _finish(mb, name, palette, col):
+    objects = mb.finish(name, palette, col, None)
+    for obj in objects:
+        obj.parent = bpy.context.scene.camera
+        if obj.data.materials[0] in [palette.get("clear"), palette.get("sheet")]:
+            obj["see_through"] = True
+    for key, mat in palette.items():
+        if key not in mb.parts:
+            bpy.data.materials.remove(mat)
+
+
+def _clear_palette(rng):
+    haze = float(rng.uniform(0.03, 0.22))
+    return {
+        "sheet": M.polycarbonate("RND_sheet", haze=haze, detail=float(rng.uniform(4, 14))),
+        "edge": M.solid("RND_sheet_edge", (0.45, 0.52, 0.52), 0.3),
+        "steel": M.aluminium("RND_sheet_bolt", rough=0.3),
+    }
+
+
+def clear_guard(rng, col, camera_info):
+    """Scratched plastic right in front of the lens."""
+    mb = MeshBuilder()
+    _guard(mb, rng, math.tan(math.radians(min(camera_info["hfov_deg"], 125)) / 2))
+    _finish(mb, "RND_guard", _clear_palette(rng), col)
+
+
 def own_mechanism(rng, col, camera_info, aspect):
     """Parts of the camera robot that stand between the lens and the field. They move with the camera."""
-    camera = bpy.context.scene.camera
     half = math.radians(min(camera_info["hfov_deg"], 125)) / 2
     edge = math.tan(half)
     edge_y = math.tan(min(half / aspect, 1.0))
@@ -143,23 +257,23 @@ def own_mechanism(rng, col, camera_info, aspect):
         _upright(mb, rng, side, edge)
         names.append("upright")
     for name, chance, build in (
+        ("bay", 0.45, lambda: _bay(mb, rng, edge, edge_y)),
+        ("arm", 0.22, lambda: _arm(mb, rng, edge, edge_y)),
         ("crossbar", 0.45, lambda: _crossbar(mb, rng, edge_y)),
-        ("cables", 0.6, lambda: _cables(mb, rng, edge)),
-        ("panel", 0.3, lambda: _panel(mb, rng, edge)),
+        ("cables", 0.5, lambda: _cables(mb, rng, edge)),
+        ("panel", 0.45, lambda: _panel(mb, rng, edge)),
         ("deck", 0.5, lambda: _deck(mb, rng, edge_y)),
     ):
         if rng.random() < chance:
             build()
             names.append(name)
     palette = materials.robot_palette("RND_own", rng)
-    objects = mb.finish("RND_own", palette, col, None)
-    for obj in objects:
-        obj.parent = camera
-        if obj.data.materials[0] == palette["clear"]:
-            obj["see_through"] = True
-    for key, mat in palette.items():
-        if key not in mb.parts:
-            bpy.data.materials.remove(mat)
+    clear = _clear_palette(rng)
+    palette |= {"sheet": clear["sheet"], "edge": clear["edge"]}
+    bpy.data.materials.remove(clear["steel"])
+    for key, family in (("paint_red", clutter.RED), ("paint_blue", clutter.BLUE)):
+        palette[key] = M.solid(f"RND_own_{key}", family[int(rng.integers(len(family)))], float(rng.uniform(0.2, 0.5)), coat=0.3)
+    _finish(mb, "RND_own", palette, col)
     return names
 
 

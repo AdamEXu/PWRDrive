@@ -133,16 +133,17 @@ def diamond_plate():
     return mat
 
 
-def polycarbonate(name="polycarbonate", tint=(0.93, 0.96, 0.97), haze=0.03):
+def polycarbonate(name="polycarbonate", tint=(0.93, 0.96, 0.97), haze=0.03, detail=1.0):
     """Thin sheet: straight-through Transparent BSDF plus a Fresnel reflection.
 
-    No refraction, so object-index and Cryptomatte passes see what is behind it.
+    No refraction, so object-index and Cryptomatte passes see what is behind it. `detail` above 1 makes
+    the scratches and smears finer, for sheets close to the lens.
     """
     mat, n = new(name)
     clear = n.add("ShaderNodeBsdfTransparent", {"Color": tint})
-    scratches = n.ramp(n.noise(6.0, 8.0, 0.7), [(0.35, 0.02), (0.8, 0.16)])
+    scratches = n.ramp(n.noise(6.0 * detail, 8.0, 0.7), [(0.35, 0.02), (0.8, 0.16)])
     film = n.add("ShaderNodeBsdfDiffuse", {"Color": (0.75, 0.78, 0.8)})
-    dusty = n.add("ShaderNodeMixShader", {"Fac": n.math("MULTIPLY", n.ramp(n.noise(1.7, 6.0), [(0.3, 0.2), (0.75, 1.0)]), haze)})
+    dusty = n.add("ShaderNodeMixShader", {"Fac": n.math("MULTIPLY", n.ramp(n.noise(1.7 * detail, 6.0), [(0.3, 0.2), (0.75, 1.0)]), haze)})
     n.plug(clear, dusty.inputs[1])
     n.plug(film, dusty.inputs[2])
     gloss = n.add("ShaderNodeBsdfGlossy", {"Color": (1, 1, 1), "Roughness": scratches})

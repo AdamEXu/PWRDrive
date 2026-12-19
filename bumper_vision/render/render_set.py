@@ -24,9 +24,11 @@ import labels
 import match
 import randomize
 from robot import build_robot, remove_robot
-from spec import sample_spec
 
 SCALE = 2
+# Share of frames with the camera robot's mechanism in view, and with clear plastic over the whole lens.
+MECHANISM, GUARD = 0.42, 0.14
+REEF_TOPS = {"FIELD_reef_top_red": 250, "FIELD_reef_top_blue": 251}
 LENSES, LENS_WEIGHTS = ("gopro", "wide", "normal"), (0.6, 0.18, 0.22)
 # Share of the frame kept when the camera robot's own deck fills the bottom, as in the cropped real frames.
 CROP_KEEP = 0.834
@@ -75,7 +77,7 @@ def render_one(seed, args, scene):
     times = [time.perf_counter()]
     rng = np.random.default_rng([seed, 7])
     lens = str(rng.choice(LENSES, p=LENS_WEIGHTS))
-    mechanism = bool(rng.random() < 0.3)
+    mechanism = bool(rng.random() < MECHANISM)
     scene.render.use_motion_blur = False
     scene.frame_set(1)
     plan = match.Plan(seed)
@@ -85,12 +87,17 @@ def render_one(seed, args, scene):
     field = json.loads(scene["field_meta"])
     info["barge_light"] = extras.light_barge(rng, col, field)
     info["look"]["view"] = extras.camera_response(rng, scene)
+    info["view"], info["phase"] = plan.view, plan.phase
+    info["loose"] = extras.loose_things(rng, col, plan, info["camera"])
     info["people_near"] = extras.field_crew(rng, col, plan, info["camera"])
     robots = [
-        build_robot(sample_spec(r["spec_seed"], r["alliance"]), k + 1, (r["x"], r["y"], 0), r["yaw"])
+        build_robot(plan.spec(r), k + 1, (r["x"], r["y"], r["lift"]), r["yaw"])
         for k, r in enumerate(info["robots"])
     ]
     info["own_mechanism"] = extras.own_mechanism(rng, col, info["camera"], ratio) if mechanism else []
+    info["guard"] = bool(rng.random() < GUARD)
+    if info["guard"]:
+        extras.clear_guard(rng, col, info["camera"])
     times.append(time.perf_counter())
     info["exposure"] = randomize.auto_expose(seed)
     times.append(time.perf_counter())
@@ -99,6 +106,11 @@ def render_one(seed, args, scene):
     r.resolution_percentage = 100 * SCALE
     index = labels.render_index(scene, str(args.out / f"{seed:06d}_tmp{os.getpid()}.exr"))
     r.resolution_percentage = 100
+    info["reef_top_px640"] = {}
+    for name, value in REEF_TOPS.items():
+        seen = index == value
+        info["reef_top_px640"][name.rsplit("_", 1)[1]] = int(seen.sum() / (index.shape[1] / 640) ** 2)
+        index[seen] = 0
     write_gray(args.out / f"{seed:06d}_id.png", index)
     times.append(time.perf_counter())
 
@@ -131,6 +143,10 @@ def main():
     scene = randomize.render_settings(args.width, 468, args.samples)
     if args.device == "gpu":
         randomize.use_gpu()
+    # Counted to report how often the coloured reef tops are in view, then removed from the saved map.
+    for name, value in REEF_TOPS.items():
+        if name in bpy.data.objects:
+            bpy.data.objects[name].pass_index = value
     for seed in seeds_of(args.seeds):
         if args.deadline and time.time() > args.deadline:
             print("DEADLINE", seed, flush=True)
