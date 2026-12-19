@@ -526,8 +526,10 @@ class Baseline:
 
 
 class PathFollower:
-    """The global layer alone: follows the shortest path and ignores other robots. It shows
-    how much of a result comes from avoidance."""
+    """The global layer alone: follows the shortest path and ignores other robots.
+
+    A floor, not a measure of what avoidance is worth: without the predictive layer it also
+    clips structure corners at speed, in nearly half of the empty-field episodes."""
 
     def __init__(self, spec: EnvSpec, threads: int = DEFAULT_THREADS):
         self.spec = spec
