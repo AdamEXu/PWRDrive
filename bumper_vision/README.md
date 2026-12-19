@@ -16,6 +16,7 @@ a Rubik Pi 3.
 - `robots/`: procedural robot generator, see below.
 - `render/`: synthetic frames with labels, see below.
 - `real/`: builds the labelled dataset of real footage.
+- `train/`: trains and compares detectors, see below.
 - `data/` (ignored): datasets, renders, CAD, downloads, and the portable Blender in `data/tools/`.
 - `runs/` (ignored): checkpoints and run output.
 
@@ -84,3 +85,25 @@ the camera robot's bumper is never drawn.
 The pilot set is seeds 1000-1499 at 832 px wide and 48 samples. Seeds 1310-1499 came from a Linux CPU, where
 every bumper number uses the built-in block font. Mean time per frame: 14.2 s on an M1 Pro (Metal), 24.6 s on a
 Ryzen 7 5700G. `data.yaml` points val at the same images; use real frames for validation.
+
+## Training comparison
+
+YOLO11n at 640x640 from COCO weights, 16 epochs of 928 images (928 steps) for every arm, so arms differ only in what
+the images are. `prepare.py` writes the arms, `train.py` and `predict.py` run on Side B in `train/.venv`
+(torch 2.16.0, ultralytics 8.4.249), and the rest run anywhere:
+
+    uv run --no-project --with opencv-python-headless --with numpy python train/prepare.py data/real/yolo data/synth/yolo data/train640
+    .venv/bin/python train.py both --seed 0 --epochs 16 --project ../runs/train/main
+    .venv/bin/python predict.py test ../runs/train/pred/test ../runs/train/main/both_s*
+    uv run --no-project --with opencv-python-headless --with numpy python train/report.py runs/train/pred --split test --arms real both synth synth124
+
+- `score.py` drops detections inside `ignore.json` regions, which Ultralytics' own validation counts as false alarms.
+- Checkpoint, NMS (0.5) and confidence threshold come from the validation split. Berkeley was scored once.
+- `intervals.py` resamples matches, `disagree.py` draws consistent errors for review, `examples.py` makes one summary image.
+
+Berkeley, 3 seeds, mean and standard deviation:
+
+| | real | real + synthetic | synthetic | 124 synthetic |
+|---|---|---|---|---|
+| mAP50 | 0.544 ± 0.023 | 0.599 ± 0.024 | 0.518 ± 0.033 | 0.426 ± 0.029 |
+| mAP50-95 | 0.284 ± 0.014 | 0.321 ± 0.008 | 0.253 ± 0.007 | 0.197 ± 0.012 |

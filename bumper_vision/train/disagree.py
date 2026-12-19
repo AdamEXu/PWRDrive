@@ -37,7 +37,7 @@ def find(preds, thresholds, truth):
     out = []
     for name, frame in truth.items():
         missed, alarms = np.zeros(len(frame["cls"]), int), []
-        for pred, threshold in zip(preds, thresholds, strict=True):
+        for run, (pred, threshold) in enumerate(zip(preds, thresholds, strict=True)):
             kept = [d for d in pred[name] if d[1] >= threshold]
             for c in (0, 1):
                 dets, outcome, which, _ = score.match(kept, frame, c, 0.5)
@@ -46,13 +46,14 @@ def find(preds, thresholds, truth):
                 for det in dets[outcome == 0]:
                     for seen in alarms:
                         if seen["cls"] == c and score.overlap(det[None, 2:], seen["box"][None])[0, 0] > 0.4:
-                            seen["runs"] += 1
+                            seen["by"].add(run)
                             break
                     else:
-                        alarms.append({"cls": c, "box": det[2:], "score": det[1], "runs": 1})
+                        alarms.append({"cls": c, "box": det[2:], "score": det[1], "by": {run}})
         for i in np.flatnonzero(missed >= need):
             out.append({"type": "miss", "frame": name, "cls": int(frame["cls"][i]), "box": frame["box"][i], "runs": int(missed[i])})
         for a in alarms:
+            a["runs"] = len(a.pop("by"))
             if a["runs"] >= need:
                 out.append({"type": "alarm", "kind": kind(a["box"], a["cls"], frame), "frame": name, **a})
     return out
