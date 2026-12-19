@@ -20,6 +20,7 @@ from .train import RUNS  # noqa: E402
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, MUTED = "#191919", "#666666"
+POOL = 15  # iterations
 BASELINE = REPO_ROOT / "runs" / "learned_driving" / "eval" / "baseline_validation.json"
 
 
@@ -57,7 +58,15 @@ def main() -> None:
         ax.grid(axis="y", color="#ebebeb", lw=0.8)
         ax.set_axisbelow(True)
 
-    train = [(r["steps"] / 1e6, 100 * r["arrived"]) for r in rows if "arrived" in r]
+    # Every resume restarts all environments, so its first endings are mostly early crashes.
+    # Pooling iterations keeps that artefact from reading as forgetting.
+    logged = [r for r in rows if "arrived" in r]
+    train = []
+    for i in range(0, len(logged), POOL):
+        pool = logged[i : i + POOL]
+        ended = sum(r["episodes"] for r in pool)
+        arrived = sum(r["episodes"] * r["arrived"] for r in pool)
+        train.append((pool[-1]["steps"] / 1e6, 100 * arrived / max(ended, 1)))
     main_ax.plot(*zip(*train, strict=True), color=AQUA, lw=1, label="training episodes, with exploration noise")  # noqa: E501 # fmt: skip
     main_ax.plot(*curve(rows, "all"), color=BLUE, lw=2, label="validation, all six scenarios")
     if args.repeat:
