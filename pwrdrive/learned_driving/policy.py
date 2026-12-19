@@ -83,17 +83,25 @@ class Memory:
         return ego, others
 
 
-def init_net(rng: np.random.Generator, ego: int, entity: int, out: int, gain: float) -> dict:
+def init_net(
+    rng: np.random.Generator,
+    ego: int,
+    entity: int,
+    out: int,
+    gain: float,
+    widths: tuple[int, ...] = WIDTHS,
+    entity_width: int = ENTITY_WIDTH,
+) -> dict:
     def layer(name: str, a: int, b: int, g: float) -> dict:
         q, _ = np.linalg.qr(rng.standard_normal((max(a, b), min(a, b))))
         w = q if a >= b else q.T
         return {f"{name}w": (g * w).astype(np.float32), f"{name}b": np.zeros(b, np.float32)}
 
     g = 2.0**0.5
-    p = layer("e0", entity + len(CONTEXT), ENTITY_WIDTH, g)
-    p |= layer("e1", ENTITY_WIDTH, ENTITY_WIDTH, g)
-    size = ego + 2 * ENTITY_WIDTH
-    for i, width in enumerate(WIDTHS):
+    p = layer("e0", entity + len(CONTEXT), entity_width, g)
+    p |= layer("e1", entity_width, entity_width, g)
+    size = ego + 2 * entity_width
+    for i, width in enumerate(widths):
         p |= layer(f"t{i}", size, width, g)
         size = width
     return p | layer("out", size, out, gain)
@@ -112,7 +120,7 @@ def forward(xp, p: dict, ego, entities):
     h = elu(h @ p["e0w"] + p["e0b"])
     h = elu(h @ p["e1w"] + p["e1b"]) * entities[:, :, :1]
     x = xp.concatenate([ego, h.max(1), h.sum(1) / m], -1)
-    for i in range(len(WIDTHS)):
+    for i in range(sum(k[0] == "t" and k[-1] == "w" for k in p)):
         x = elu(x @ p[f"t{i}w"] + p[f"t{i}b"])
     return x @ p["outw"] + p["outb"]
 
