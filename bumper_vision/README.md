@@ -25,7 +25,8 @@ is test only. The scripts in `real/` run in this order:
 
 1. `extract.py` decodes keyframes (1 fps) of the clips in `clips.json` and drops near-duplicates.
 2. `select_frames.py` picks an even spread per clip into `frames.txt`.
-3. `prelabel.py` proposes boxes with LLMDet. Run it on Side B.
+3. `prelabel.py` proposes boxes with LLMDet (`uv run` reads its inline dependencies). Run it on
+   Side B.
 4. `apply_review.py` turns the hand review in `review/*.txt` into `labels.json`.
 5. `export.py` writes `data/real/yolo/` and contact sheets, and refreshes `real/COUNTS.md`.
 

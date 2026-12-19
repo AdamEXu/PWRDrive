@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["pillow", "torch==2.16.0", "torchvision", "transformers==5.27.1"]
+# ///
 """Propose bumper boxes with LLMDet, an open-vocabulary detector. Uses MPS, else the CPU."""
 
 import argparse

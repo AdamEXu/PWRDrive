@@ -35,12 +35,6 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.15.20",
 ]
-bumper-vision = [
-    "pillow>=11.0",
-    "torch>=2.10",
-    "torchvision>=0.25",
-    "transformers>=5.0",
-]
 
 [build-system]
 requires = ["hatchling"]
