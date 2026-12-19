@@ -23,11 +23,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .arena import ArenaEnv, Controller, OpponentPool
+from .arena import ArenaEnv, Controller, LegacyObserver, OpponentPool
 from .arena_config import HELD_OUT_SPLITS, MAX_ROBOTS, ArenaConfig, Lineup
 from .baseline import ARENA_BASELINE, Baseline
-from .config import Outcome, seeds_for
-from .env import DEFAULT_THREADS, EnvSpec
+from .config import EnvConfig, Outcome, Scenario, seeds_for
+from .env import DEFAULT_THREADS, DriveEnv, EnvSpec
 from .evaluate import load_controller
 
 Factory = str | Callable[[EnvSpec], Controller]
@@ -73,6 +73,28 @@ def run_worlds(
         obs, *_ = env.step(actions)
         active = env.state["outcome"] == 0
     return env.records()
+
+
+def run_legacy(
+    controller: Factory,
+    scenario: Scenario,
+    seeds: np.ndarray,
+    *,
+    split: str = "validation",
+    config: EnvConfig | None = None,
+    threads: int = DEFAULT_THREADS,
+) -> np.ndarray:
+    """Version 1's `run_episodes` for controllers that want the arena's observation: its world,
+    its rule that any contact ends the episode, its STATE records (see `evaluate.summarize`)."""
+    env = DriveEnv(len(seeds), config, split=split, autoreset=False, threads=threads)
+    mine = factory(controller)(env.spec)
+    env.reset(seeds=seeds, scenarios=scenario)
+    see = LegacyObserver(env)
+    active = np.ones(len(seeds), bool)
+    while active.any():
+        env.step(mine.act(see(), active))
+        active = env.state["outcome"] == 0
+    return env.state.copy()
 
 
 def summarize(e: np.ndarray) -> dict[str, float]:

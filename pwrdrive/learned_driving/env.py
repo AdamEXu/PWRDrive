@@ -20,7 +20,7 @@ import numba as nb
 import numpy as np
 
 from . import kernel
-from .config import SEED_RANGES, EnvConfig, Scenario, check_seeds, kernel_config
+from .config import SEED_RANGES, EnvConfig, Scenario, kernel_config, open_seeds
 from .field import FieldMap, load_field
 
 DEFAULT_THREADS = 6
@@ -100,7 +100,7 @@ class DriveEnv:
             base = int(np.random.SeedSequence(0 if seed is None else seed).generate_state(1)[0])
             seeds = lo + (base + np.arange(n, dtype=np.uint64)) % (hi - lo)
         seeds = np.array(np.broadcast_to(seeds, (n,)), np.uint64)
-        check_seeds(self.split, seeds)
+        open_seeds(self.split, seeds)
         kinds = np.array(np.broadcast_to(-1 if scenarios is None else scenarios, (n,)), np.int64)
         if kinds.max() >= len(Scenario):
             raise ValueError("unknown scenario")

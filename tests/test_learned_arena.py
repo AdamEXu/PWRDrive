@@ -9,7 +9,7 @@ import numba as nb
 import numpy as np
 import pytest
 
-from pwrdrive.learned_driving import DriveEnv, Scenario, arena, seeds_for
+from pwrdrive.learned_driving import DriveEnv, Scenario, config, seeds_for
 from pwrdrive.learned_driving import arena_kernel as ak
 from pwrdrive.learned_driving import contact as ct
 from pwrdrive.learned_driving.arena import ArenaEnv, LegacyObserver, OpponentPool
@@ -23,9 +23,10 @@ from pwrdrive.learned_driving.arena_config import (
     Lineup,
     Role,
 )
-from pwrdrive.learned_driving.arena_eval import run_worlds, summarize
+from pwrdrive.learned_driving.arena_eval import run_legacy, run_worlds, summarize
 from pwrdrive.learned_driving.baseline import Baseline, _route_around
 from pwrdrive.learned_driving.config import SEED_RANGES, Outcome
+from pwrdrive.learned_driving.evaluate import run_episodes
 from pwrdrive.learned_driving.geometry import robot_gap, route, route_table, structure_gap
 from pwrdrive.learned_driving.kernel import (
     OBS_LIMITS,
@@ -529,6 +530,14 @@ def test_following_the_detour_hint_gets_around_parked_robots():
     assert follower.flips < 0.04 * follower.steps
 
 
+def test_version_1s_world_judges_arena_controllers_as_it_always_did():
+    """Whatever reads only version 1's part of the observation must get version 1's result."""
+    seeds = seeds_for("validation", Scenario.MIXED, 40)
+    want = run_episodes(Baseline, Scenario.MIXED, seeds)
+    got = run_legacy("baseline_v1", Scenario.MIXED, seeds)
+    assert got.tobytes() == want.tobytes()
+
+
 def test_evaluation_fills_every_slot_that_needs_a_brain():
     seeds = seeds_for("validation", Lineup.MATCH, 20)
     with pytest.raises(ValueError, match="needs opponents"):
@@ -620,11 +629,11 @@ def test_training_and_validation_cannot_meet_held_out_behaviours():
 def test_opening_the_held_out_seeds_is_logged(tmp_path, monkeypatch):
     """With stand-in seeds, so the test itself does not open them."""
     monkeypatch.setitem(SEED_RANGES, "held_out_v2", SEED_RANGES["sandbox"])
-    monkeypatch.setattr(arena, "LEDGER", tmp_path / "log.jsonl")
-    env = ArenaEnv(3, split="held_out_v2")
-    assert not arena.LEDGER.exists()
-    env.reset(seeds=seeds_for("sandbox", Scenario.EMPTY, 3), lineups=Lineup.EMPTY)
-    assert len(arena.LEDGER.read_text().splitlines()) == 1
+    monkeypatch.setattr(config, "LEDGER", tmp_path / "log.jsonl")
+    seeds = seeds_for("sandbox", Scenario.EMPTY, 3)
+    for uses, make in enumerate((ArenaEnv, DriveEnv), start=1):
+        make(3, split="held_out_v2").reset(seeds=seeds)
+        assert len(config.LEDGER.read_text().splitlines()) == uses
 
 
 @pytest.mark.parametrize("kind", HELD_OUT_BEHAVIOURS)

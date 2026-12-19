@@ -4,7 +4,7 @@ training may not see.
 **Held out.** Final numbers for anything trained in the arena come from the "held_out_v2" seeds
 and include the `HELD_OUT_BEHAVIOURS`. Training, tuning and checkpoint selection must use neither.
 `ArenaEnv` enforces both: those behaviours are refused on the "train" and "validation" splits, and
-every use of the seeds is written to a ledger (`arena.LEDGER`).
+every use of the seeds is written to a ledger (`config.LEDGER`).
 
 **Rules.** Contact follows the 2025 FRC Game Manual V11, the game this field belongs to. The 2026
 manual (TU22) repeats the pin rule as G418, p. 72.

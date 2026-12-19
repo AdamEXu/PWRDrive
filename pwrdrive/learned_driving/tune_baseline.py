@@ -58,9 +58,13 @@ SPACE: dict[str, tuple[float, float]] = {
 ARENA_SPACE = {
     **SPACE,
     "lag_s": (0.04, 0.25),
-    "brake": (1.5, 8.0),
-    "pos_gain": (1.0, 6.0),
-    "yaw_gain": (1.0, 7.0),
+    "brake": (0.5, 8.0),
+    "pos_gain": (0.6, 6.0),
+    "yaw_gain": (0.6, 7.0),
+    "max_turn": (1.2, 7.0),
+    "other_radius": (0.48, 0.80),
+    "yaw_cost": (0.0, 1.5),
+    "end_cost": (0.0, 4.0),
     "impact_cost": (0.2, 30.0),
 }
 ARENA_LINEUPS = [k for k in Lineup if k not in (*NEEDS_OPPONENTS, Lineup.UNSEEN)]

@@ -20,9 +20,6 @@ See `arena_config` for the rules, the rewards and what training must not touch.
 
 from __future__ import annotations
 
-import json
-import sys
-import time
 from collections.abc import Sequence
 from typing import Protocol
 
@@ -38,20 +35,9 @@ from .arena_config import (
     Lineup,
     arena_kernel_config,
 )
-from .config import SEED_RANGES, check_seeds
+from .config import SEED_RANGES, open_seeds
 from .env import DEFAULT_THREADS, DriveEnv, EnvSpec, thread_limit
-from .field import REPO_ROOT, load_field
-
-LEDGER = REPO_ROOT / "runs" / "learned_driving" / "held_out_v2_uses.jsonl"
-SCRIPT = -1
-LEARNER = 0
-
-
-def _open_held_out(seeds: np.ndarray) -> None:
-    LEDGER.parent.mkdir(parents=True, exist_ok=True)
-    entry = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "seeds": len(seeds), "argv": sys.argv}
-    with LEDGER.open("a") as fh:
-        fh.write(json.dumps(entry) + "\n")
+from .field import load_field
 
 
 class ArenaEnv:
@@ -132,14 +118,12 @@ class ArenaEnv:
             base = int(np.random.SeedSequence(0 if seed is None else seed).generate_state(1)[0])
             seeds = lo + (base + np.arange(n, dtype=np.uint64)) % (hi - lo)
         seeds = np.array(np.broadcast_to(seeds, (n,)), np.uint64)
-        check_seeds(self.split, seeds)
+        open_seeds(self.split, seeds)
         kinds = np.array(np.broadcast_to(-1 if lineups is None else lineups, (n,)), np.int64)
         if kinds.max() >= len(Lineup):
             raise ValueError("unknown line-up")
         if (kinds == Lineup.UNSEEN).any() and self.split not in HELD_OUT_SPLITS:
             raise ValueError(f"held-out behaviours are not available on split {self.split!r}")
-        if self.split == "held_out_v2":
-            _open_held_out(seeds)
         with thread_limit(self.threads):
             ak.reset_batch(self.state, self.field.arrays, self._k, seeds, kinds, self._obs)
         self._ready = True

@@ -6,7 +6,10 @@ from `DomainRandomization`; nothing here restates them.
 
 from __future__ import annotations
 
+import json
 import math
+import sys
+import time
 from dataclasses import dataclass, field, fields, replace
 from enum import IntEnum
 from pathlib import Path
@@ -16,7 +19,7 @@ import numpy as np
 
 from pwrdrive.config.models import DomainRandomization, RobotParams
 
-from .field import DEFAULT_FIELD
+from .field import DEFAULT_FIELD, REPO_ROOT
 
 _RP = RobotParams()
 _DR = DomainRandomization()
@@ -44,8 +47,8 @@ class Outcome(IntEnum):
 
 # Seeds are partitioned so a training environment cannot draw an evaluation episode.
 # Tune on "validation"; "held_out" is for the number that gets reported. Version 1 was reported
-# on "held_out", so later versions report on "held_out_v2". Only `arena` opens that one, and it
-# logs every opening. "sandbox" is for tests of behaviours that training must not meet; never
+# on "held_out", so later versions report on "held_out_v2"; both environments log every use of
+# that one in LEDGER. "sandbox" is for tests of behaviours that training must not meet; never
 # train, tune or report on it.
 SEED_RANGES: dict[str, tuple[int, int]] = {
     "train": (0, 2**31),
@@ -55,6 +58,7 @@ SEED_RANGES: dict[str, tuple[int, int]] = {
     "sandbox": (2**34, 2**34 + 2**24),
 }
 _SCENARIO_STRIDE = 2**20
+LEDGER = REPO_ROOT / "runs" / "learned_driving" / "held_out_v2_uses.jsonl"
 
 
 def seeds_for(split: str, scenario: Scenario, count: int) -> np.ndarray:
@@ -67,11 +71,17 @@ def seeds_for(split: str, scenario: Scenario, count: int) -> np.ndarray:
     return np.arange(start, start + count, dtype=np.uint64)
 
 
-def check_seeds(split: str, seeds: np.ndarray) -> None:
+def open_seeds(split: str, seeds: np.ndarray) -> None:
+    """Refuse seeds from outside the split, and log the use of the sealed block."""
     lo, hi = SEED_RANGES[split]
     s = np.asarray(seeds, np.uint64)
     if s.size and (int(s.min()) < lo or int(s.max()) >= hi):
         raise ValueError(f"seeds outside the {split!r} range [{lo}, {hi})")
+    if split == "held_out_v2":
+        LEDGER.parent.mkdir(parents=True, exist_ok=True)
+        entry = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "seeds": int(s.size), "argv": sys.argv}
+        with LEDGER.open("a") as fh:
+            fh.write(json.dumps(entry) + "\n")
 
 
 @dataclass(frozen=True, slots=True)
