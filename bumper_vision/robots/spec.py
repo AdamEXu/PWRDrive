@@ -1,0 +1,154 @@
+"""Random robot descriptions. Plain Python, so specs can be sampled and checked outside Blender."""
+
+import random
+
+IN = 0.0254
+
+SUPERSTRUCTURES = (
+    "elevator_claw",
+    "braced_elevator",
+    "single_arm",
+    "double_arm",
+    "hooded_shooter",
+    "turret_hopper",
+    "low_box",
+    "telescope_arm",
+    "ramp_bot",
+    "climber_tower",
+    "clear_hopper",
+    "tilting_shooter",
+)
+
+# sRGB cover colours, eyeballed from real bumpers and fabric swatches.
+RED_SHADES = (
+    (0.78, 0.10, 0.13),
+    (0.70, 0.07, 0.10),
+    (0.60, 0.06, 0.10),
+    (0.82, 0.16, 0.12),
+    (0.74, 0.20, 0.20),
+    (0.50, 0.07, 0.09),
+    (0.85, 0.09, 0.17),
+)
+BLUE_SHADES = (
+    (0.13, 0.20, 0.60),
+    (0.10, 0.14, 0.48),
+    (0.18, 0.22, 0.66),
+    (0.10, 0.28, 0.66),
+    (0.14, 0.38, 0.74),
+    (0.09, 0.11, 0.33),
+    (0.20, 0.33, 0.62),
+)
+
+FONTS = (
+    "block",
+    "block",
+    "block",
+    "Arial Black",
+    "Arial Bold",
+    "Arial Bold Italic",
+    "Arial Narrow Bold",
+    "Arial Rounded Bold",
+    "Impact",
+    "DIN Condensed Bold",
+    "DIN Alternate Bold",
+    "Verdana Bold",
+    "Tahoma Bold",
+    "Trebuchet MS Bold",
+    "Courier New Bold",
+    "Georgia Bold",
+    "Comic Sans MS Bold",
+    "Krungthep",
+)
+
+# Teams legible in our own footage; synthetic robots must not reuse them.
+REAL_TEAMS_IN_FOOTAGE = {4765, 7667, 8840, 4973, 4159, 8793, 417, 9986, 9121, 10281, 199, 682, 254}
+
+BUMPER_LAYOUTS = (
+    ("continuous", 0.30),
+    ("four_piece", 0.18),
+    ("two_halves", 0.20),
+    ("front_gap", 0.32),
+)
+
+
+def _weighted(rng, pairs):
+    return rng.choices([p[0] for p in pairs], [p[1] for p in pairs])[0]
+
+
+def _team_number(rng):
+    while True:
+        digits = rng.choices((1, 2, 3, 4, 5), (1, 3, 12, 68, 16))[0]
+        number = rng.randint(10 ** (digits - 1), 11999 if digits == 5 else 10**digits - 1)
+        if number not in REAL_TEAMS_IN_FOOTAGE:
+            return str(number)
+
+
+def _frame_size(rng):
+    while True:
+        length = rng.uniform(24, 33)
+        width = length if rng.random() < 0.4 else rng.uniform(24, 33)
+        if 2 * (length + width) <= 120:
+            return length * IN, width * IN
+
+
+def _bumper(rng, alliance, width):
+    layout = _weighted(rng, BUMPER_LAYOUTS)
+    bottom = rng.uniform(1.4, 2.5) * IN
+    top = max(rng.uniform(5.8, 6.9) * IN, bottom + 4.5 * IN)
+    shade = rng.choice(RED_SHADES if alliance == "red" else BLUE_SHADES)
+    shade = tuple(min(1.0, max(0.02, c * rng.uniform(0.9, 1.1))) for c in shade)
+    corner_protection = rng.uniform(5.2, 8.0) * IN
+    boxy = rng.random() < 0.55
+    return {
+        "layout": layout,
+        "bottom": bottom,
+        "top": top,
+        "depth": rng.uniform(3.0, 3.9) * IN,
+        "corner_radius": rng.uniform(0.012, 0.03) if boxy else rng.uniform(0.04, 0.085),
+        "edge_radius": rng.uniform(0.014, 0.03),
+        "gap": rng.uniform(0.35, 1.2) * IN,
+        "front_gap": max(0.2, width - 2 * corner_protection),
+        "lumps": rng.uniform(0.0012, 0.0035),
+        "noodle_groove": rng.uniform(0.0, 0.0025),
+        "dents": rng.choice((0, 0, 1, 2, 3)),
+        "shade": shade,
+        "cloth": rng.choice(("cordura", "cordura", "nylon", "canvas")),
+        "wear": rng.random() ** 1.5,
+        "wrinkle": rng.uniform(0.25, 1.0),
+        "patches": rng.choice((0, 0, 0, 1, 2)),
+    }
+
+
+def _number(rng):
+    return {
+        "text": _team_number(rng),
+        "font": rng.choice(FONTS),
+        "height": rng.uniform(3.75, 4.6) * IN,
+        "stretch": rng.uniform(0.85, 1.2),
+        "spacing": rng.uniform(1.0, 1.18),
+        "align": rng.choice(("centre", "centre", "centre", "left", "right")),
+        "sides": 4 if rng.random() < 0.7 else 3,
+        "drop": rng.uniform(-0.006, 0.006),
+        "tilt": rng.gauss(0, 0.012),
+        "white": rng.uniform(0.78, 0.93),
+        "peel": rng.random() ** 3,
+    }
+
+
+def sample_spec(seed, alliance=None, superstructure=None):
+    rng = random.Random(seed)
+    alliance = alliance or rng.choice(("red", "blue"))
+    length, width = _frame_size(rng)
+    superstructure = superstructure or rng.choice(SUPERSTRUCTURES)
+    return {
+        "seed": seed,
+        "alliance": alliance,
+        "length": length,
+        "width": width,
+        "superstructure": superstructure,
+        "bumper": _bumper(rng, alliance, width),
+        "number": _number(rng),
+        "intake": rng.random() < 0.35,
+        "leds": rng.random() < 0.4,
+        "game_piece": rng.random() < 0.3,
+    }
