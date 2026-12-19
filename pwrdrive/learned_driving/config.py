@@ -43,19 +43,24 @@ class Outcome(IntEnum):
 
 
 # Seeds are partitioned so a training environment cannot draw an evaluation episode.
-# Tune on "validation"; "held_out" is for the number that gets reported.
+# Tune on "validation"; "held_out" is for the number that gets reported. Version 1 was reported
+# on "held_out", so later versions report on "held_out_v2". Only `arena` opens that one, and it
+# logs every opening. "sandbox" is for tests of behaviours that training must not meet; never
+# train, tune or report on it.
 SEED_RANGES: dict[str, tuple[int, int]] = {
     "train": (0, 2**31),
     "validation": (2**31, 2**31 + 2**24),
     "held_out": (2**32, 2**32 + 2**24),
+    "held_out_v2": (2**33, 2**33 + 2**24),
+    "sandbox": (2**34, 2**34 + 2**24),
 }
 _SCENARIO_STRIDE = 2**20
 
 
 def seeds_for(split: str, scenario: Scenario, count: int) -> np.ndarray:
     """The first `count` fixed seeds of a scenario's block in an evaluation split."""
-    if split not in ("validation", "held_out"):
-        raise ValueError("fixed evaluation seeds exist only for validation and held_out")
+    if split == "train" or split not in SEED_RANGES:
+        raise ValueError("fixed evaluation seeds exist only for the evaluation splits")
     if count > _SCENARIO_STRIDE:
         raise ValueError(f"at most {_SCENARIO_STRIDE} episodes per scenario")
     start = SEED_RANGES[split][0] + int(scenario) * _SCENARIO_STRIDE

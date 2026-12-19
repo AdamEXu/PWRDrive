@@ -1,0 +1,268 @@
+"""`ArenaEnv`: many worlds of up to six robots, any of which may be driven by a policy.
+
+    env = ArenaEnv(512)
+    env.set_brains(defender=(0.5, 0.25, 0.25))   # the learner, then pool members 1 and 2
+    pool = OpponentPool(env.spec, [member_1, member_2])
+    obs = env.reset(seed=0)
+    while training:
+        actions = learner(obs)                    # any value where env.brain != 0
+        pool.act(obs, env.brain, actions)         # fills in the rest
+        obs, reward, terminated, truncated, info = env.step(actions)
+
+Arrays are (worlds, MAX_ROBOTS, ...). `env.brain` says who drives a robot: 0 the learner, k >= 1
+pool member k, -1 a script or an empty slot. `env.role` is its `Role`. Both change when a world
+restarts. Slot 0 is the primary robot and always a driver; the world ends with its task. Another
+driver that finishes is `terminated` and gets a new target in the same world. When the world ends
+under a robot whose own task is still open it is `truncated`: bootstrap from `info["final_obs"]`.
+
+See `arena_config` for the rules, the rewards and what training must not touch.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from collections.abc import Sequence
+from typing import Protocol
+
+import numpy as np
+
+from . import arena_kernel as ak
+from . import kernel
+from .arena_config import (
+    HELD_OUT_BEHAVIOURS,
+    HELD_OUT_SPLITS,
+    MAX_ROBOTS,
+    ArenaConfig,
+    Lineup,
+    arena_kernel_config,
+)
+from .config import SEED_RANGES, check_seeds
+from .env import DEFAULT_THREADS, DriveEnv, EnvSpec, thread_limit
+from .field import REPO_ROOT, load_field
+
+LEDGER = REPO_ROOT / "runs" / "learned_driving" / "held_out_v2_uses.jsonl"
+SCRIPT = -1
+LEARNER = 0
+
+
+def _open_held_out(seeds: np.ndarray) -> None:
+    LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    entry = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "seeds": len(seeds), "argv": sys.argv}
+    with LEDGER.open("a") as fh:
+        fh.write(json.dumps(entry) + "\n")
+
+
+class ArenaEnv:
+    def __init__(
+        self,
+        num_worlds: int,
+        config: ArenaConfig | None = None,
+        *,
+        split: str = "train",
+        autoreset: bool | None = None,
+        threads: int = DEFAULT_THREADS,
+    ):
+        if split not in SEED_RANGES:
+            raise ValueError(f"split must be one of {tuple(SEED_RANGES)}")
+        if split == "held_out":
+            raise ValueError("version 1 was reported on 'held_out'; use 'held_out_v2'")
+        self.autoreset = split == "train" if autoreset is None else bool(autoreset)
+        if self.autoreset and split != "train":
+            raise ValueError("autoreset draws training seeds; use it only with split='train'")
+        self.config = config or ArenaConfig()
+        self.split = split
+        if self.config.lineup_weights[Lineup.UNSEEN] > 0 and split not in HELD_OUT_SPLITS:
+            raise ValueError(f"{split!r} must not contain {[b.name for b in HELD_OUT_BEHAVIOURS]}")
+        self.num_worlds = n = int(num_worlds)
+        self.threads = int(threads)
+        self.field = load_field(self.config.field_path)
+        self.spec = EnvSpec(
+            self.field, self.config.decision_dt, self.config.max_omega, ak.ARENA_OBS_SIZE
+        )
+        self._brains = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
+        self._k = arena_kernel_config(self.config, self._brains)
+        self.state = np.zeros(n, ak.WORLD)
+        self._ended = np.zeros(n, ak.EPISODE)
+        self._obs = np.zeros((n, MAX_ROBOTS, ak.ARENA_OBS_SIZE), np.float32)
+        self._final_obs = np.zeros_like(self._obs) if self.autoreset else self._obs
+        self._priv = np.zeros((n, MAX_ROBOTS, ak.PRIV_SIZE), np.float32)
+        self._reward = np.zeros((n, MAX_ROBOTS), np.float32)
+        self._terminated = np.zeros((n, MAX_ROBOTS), bool)
+        self._truncated = np.zeros((n, MAX_ROBOTS), bool)
+        self._ready = False
+
+    @property
+    def brain(self) -> np.ndarray:
+        return self.state["brain"]
+
+    @property
+    def role(self) -> np.ndarray:
+        return self.state["role"]
+
+    def set_brains(
+        self,
+        *,
+        primary: Sequence[float] | None = None,
+        driver: Sequence[float] | None = None,
+        defender: Sequence[float] | None = None,
+    ) -> None:
+        """How often each brain drives the primary, other drivers and defenders, as sampling
+        weights indexed by brain. Applies to worlds started from now on."""
+        for name, w in (("primary", primary), ("driver", driver), ("defender", defender)):
+            if w is not None:
+                self._brains[name] = tuple(float(v) for v in w)
+        self._k = arena_kernel_config(self.config, self._brains)
+
+    def reset(
+        self,
+        seed: int | None = None,
+        *,
+        seeds: np.ndarray | None = None,
+        lineups: np.ndarray | Lineup | None = None,
+    ) -> np.ndarray:
+        """Start every world. `seed` picks a training stream, `seeds` (N,) exact episodes;
+        `lineups` fixes the line-up of these first episodes."""
+        n = self.num_worlds
+        lo, hi = SEED_RANGES[self.split]
+        if seeds is None:
+            if self.split != "train":
+                raise ValueError("evaluation splits need explicit seeds; see seeds_for")
+            base = int(np.random.SeedSequence(0 if seed is None else seed).generate_state(1)[0])
+            seeds = lo + (base + np.arange(n, dtype=np.uint64)) % (hi - lo)
+        seeds = np.array(np.broadcast_to(seeds, (n,)), np.uint64)
+        check_seeds(self.split, seeds)
+        kinds = np.array(np.broadcast_to(-1 if lineups is None else lineups, (n,)), np.int64)
+        if kinds.max() >= len(Lineup):
+            raise ValueError("unknown line-up")
+        if (kinds == Lineup.UNSEEN).any() and self.split not in HELD_OUT_SPLITS:
+            raise ValueError(f"held-out behaviours are not available on split {self.split!r}")
+        if self.split == "held_out_v2":
+            _open_held_out(seeds)
+        with thread_limit(self.threads):
+            ak.reset_batch(self.state, self.field.arrays, self._k, seeds, kinds, self._obs)
+        self._ready = True
+        return self._obs
+
+    def step(
+        self, actions: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]:
+        """Advance one decision. `actions` is (worlds, MAX_ROBOTS, 3) in [-1, 1], as in
+        `DriveEnv`; rows of scripted robots are ignored.
+
+        `info` holds `done` (worlds,), `final_obs`, and `episodes`, the EPISODE records of the
+        worlds that ended. The returned arrays are buffers the next step overwrites."""
+        if not self._ready:
+            raise RuntimeError("call reset() before step()")
+        a = np.ascontiguousarray(actions, np.float32)
+        if a.shape != (self.num_worlds, MAX_ROBOTS, 3):
+            raise ValueError(f"actions must be ({self.num_worlds}, {MAX_ROBOTS}, 3)")
+        if not np.isfinite(a).all():
+            raise ValueError("actions must be finite")
+        F = self.field.arrays
+        with thread_limit(self.threads):
+            ak.step_batch(
+                self.state, F, self._k, a, self._obs, self._reward, self._terminated,
+                self._truncated,
+            )  # fmt: skip
+            done = self.state["outcome"] != 0
+            if self.autoreset:
+                if done.any():
+                    lo, hi = SEED_RANGES["train"]
+                    ak.autoreset_batch(
+                        self.state, F, self._k, self._obs, self._final_obs, self._ended, hi - lo
+                    )
+            else:
+                ak.record_batch(self.state, done, self._ended)
+        info = {"done": done, "final_obs": self._final_obs, "episodes": self._ended[done]}
+        return self._obs, self._reward, self._terminated, self._truncated, info
+
+    def privileged(self) -> np.ndarray:
+        """(worlds, MAX_ROBOTS, PRIV_SIZE) of hidden truth for a critic: never for a policy."""
+        with thread_limit(self.threads):
+            ak.privileged_batch(self.state, self.field.arrays, self._k, self._priv)
+        return self._priv
+
+    def records(self) -> np.ndarray:
+        """EPISODE records of all worlds as they stand."""
+        with thread_limit(self.threads):
+            ak.record_batch(self.state, np.ones(self.num_worlds, bool), self._ended)
+        return self._ended.copy()
+
+
+class Controller(Protocol):
+    def act(self, obs: np.ndarray, active: np.ndarray) -> np.ndarray: ...
+
+
+class OpponentPool:
+    """Frozen controllers that drive brains 1, 2, ... Each is a factory taking an `EnvSpec`, as
+    for `evaluate`; version 1's `LearnedPolicy` and the baseline fit, because the observation
+    starts with the one they know. Every (world, slot) keeps its own controller memory."""
+
+    def __init__(self, spec: EnvSpec, factories: Sequence):
+        self.members: list[Controller] = [make(spec) for make in factories]
+
+    def act(self, obs: np.ndarray, brain: np.ndarray, actions: np.ndarray) -> np.ndarray:
+        """Fill in `actions` wherever `brain` names a pool member."""
+        n = len(obs)
+        if brain.max(initial=0) > len(self.members):
+            raise ValueError(f"brain {brain.max()} but only {len(self.members)} pool members")
+        flat = obs.reshape(n * MAX_ROBOTS, -1)
+        for k, member in enumerate(self.members, start=1):
+            mine = (brain == k).reshape(-1)
+            if mine.any():
+                out = member.act(flat, mine)
+                actions.reshape(-1, 3)[mine] = out[mine]
+        return actions
+
+
+class LegacyObserver:
+    """Gives arena-trained policies their observation inside version 1's `DriveEnv`, so versions
+    can be compared on version 1's own terms."""
+
+    def __init__(self, env: DriveEnv, config: ArenaConfig | None = None):
+        self.env = env
+        n = env.num_envs
+        self._k = arena_kernel_config(
+            config or ArenaConfig(), {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
+        )
+        self._k = self._k._replace(timeout_ticks=env._k.timeout_ticks)
+        self.mirror = np.zeros(n, ak.WORLD)
+        self._obs = np.zeros((n, ak.ARENA_OBS_SIZE), np.float32)
+
+    def __call__(self) -> np.ndarray:
+        """Call once after the reset and once after every step."""
+        with thread_limit(self.env.threads):
+            _mirror(self.env.state, self.mirror, self.env.field.arrays, self._k, self._obs)
+        return self._obs
+
+
+@ak.nb.njit(parallel=True, cache=True, error_model="numpy")
+def _mirror(S, M, F, K, obs):
+    for q in ak.nb.prange(S.shape[0]):
+        e, w = S[q], M[q]
+        first = e.tick == 0
+        if first:
+            M[q] = ak._BLANK[0]
+            w.touch[:] = ak.LONG_AGO
+            w.stouch[:] = ak.LONG_AGO
+            w.mark[:] = -1
+            w.team[1:] = 1
+        else:
+            ak.remember(w, 0)
+        w.n = e.n + 1
+        w.tick = e.tick
+        w.x[0], w.y[0], w.yaw[0] = e.x, e.y, e.yaw
+        w.vx[0], w.vy[0], w.w[0] = e.vx, e.vy, e.w
+        w.tx[0], w.ty[0], w.tyaw[0] = e.tx, e.ty, e.tyaw
+        w.path[0], w.wx[0], w.wy[0] = e.path, e.wx, e.wy
+        w.max_speed[0], w.plant[0, 2], w.half[0] = e.max_speed, e.a0, e.half
+        w.prev[0] = e.prev
+        w.table[0] = e.table
+        for j in range(e.n):
+            w.sx[0, j + 1], w.sy[0, j + 1] = e.sx[j], e.sy[j]
+            w.svx[0, j + 1], w.svy[0, j + 1] = e.svx[j], e.svy[j]
+            w.sage[0, j + 1] = e.sage[j]
+            ak.update_track(w, 0, j + 1, kernel.TICK * K.decision_ticks, first)
+        ak.write_agent(w, F, K, 0, obs[q])

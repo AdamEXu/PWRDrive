@@ -437,28 +437,33 @@ def _sense(e, K, first):
 
 
 @njit
-def write_obs(e, F, K, o):
-    c, s = math.cos(e.yaw), math.sin(e.yaw)
-    o[OBS_POS], o[OBS_POS + 1] = e.x / F.length, e.y / F.width
-    o[OBS_YAW], o[OBS_YAW + 1] = c, s
-    o[OBS_VEL], o[OBS_VEL + 1] = e.vx / VEL_SCALE, e.vy / VEL_SCALE
-    o[OBS_VEL + 2] = e.w / OMEGA_SCALE
-    dx, dy = e.tx - e.x, e.ty - e.y
+def observe(F, o, body, task, limits, prev, skip, n, sx, sy, svx, svy, sage):
+    """Write one robot's observation. `body` is (x, y, yaw, vx, vy, w), `task` (tx, ty, tyaw,
+    share of the time left), `limits` (max speed, launch acceleration, half size). The last
+    arrays are its sightings of robots 0..n-1, of which `skip` is left out."""
+    x, y, yaw, vx, vy, w = body
+    tx, ty, tyaw, time_left = task
+    o[OBS_POS], o[OBS_POS + 1] = x / F.length, y / F.width
+    o[OBS_YAW], o[OBS_YAW + 1] = math.cos(yaw), math.sin(yaw)
+    o[OBS_VEL], o[OBS_VEL + 1] = vx / VEL_SCALE, vy / VEL_SCALE
+    o[OBS_VEL + 2] = w / OMEGA_SCALE
+    dx, dy = tx - x, ty - y
     o[OBS_TARGET], o[OBS_TARGET + 1] = dx / TARGET_SCALE, dy / TARGET_SCALE
     o[OBS_TARGET_FINE] = clip(dx, -1.0, 1.0)
     o[OBS_TARGET_FINE + 1] = clip(dy, -1.0, 1.0)
-    o[OBS_TARGET_YAW] = math.cos(e.tyaw - e.yaw)
-    o[OBS_TARGET_YAW + 1] = math.sin(e.tyaw - e.yaw)
-    o[OBS_TIME] = 1.0 - e.tick / K.timeout_ticks
+    o[OBS_TARGET_YAW] = math.cos(tyaw - yaw)
+    o[OBS_TARGET_YAW + 1] = math.sin(tyaw - yaw)
+    o[OBS_TIME] = time_left
     for k in range(3):
-        o[OBS_PREV + k] = e.prev[k]
-    o[OBS_LIMITS] = e.max_speed / VEL_SCALE
-    o[OBS_LIMITS + 1] = e.a0 / ACCEL_SCALE
-    o[OBS_LIMITS + 2] = e.half
-    o[OBS_GAP] = clip(structure_gap(F, e.x, e.y, e.yaw, e.half), -1.0, 1.0)
+        o[OBS_PREV + k] = prev[k]
+    max_speed, a0, half = limits
+    o[OBS_LIMITS] = max_speed / VEL_SCALE
+    o[OBS_LIMITS + 1] = a0 / ACCEL_SCALE
+    o[OBS_LIMITS + 2] = half
+    o[OBS_GAP] = clip(structure_gap(F, x, y, yaw, half), -1.0, 1.0)
     for k in range(N_RAYS):
         a = 2.0 * math.pi * k / N_RAYS
-        o[OBS_RAYS + k] = ray_distance(F, e.x, e.y, math.cos(a), math.sin(a), RAY_REACH) / RAY_REACH
+        o[OBS_RAYS + k] = ray_distance(F, x, y, math.cos(a), math.sin(a), RAY_REACH) / RAY_REACH
 
     count = F.poly_n.shape[0]
     used = 0
@@ -467,10 +472,10 @@ def write_obs(e, F, K, o):
         for i in range(min(count, 63)):
             if used >> i & 1:
                 continue
-            vx, vy = closest_on_obstacle(F, i, e.x, e.y)
-            d = vx * vx + vy * vy
+            cx, cy = closest_on_obstacle(F, i, x, y)
+            d = cx * cx + cy * cy
             if d < best:
-                best, at, bx, by = d, i, vx / RAY_REACH, vy / RAY_REACH
+                best, at, bx, by = d, i, cx / RAY_REACH, cy / RAY_REACH
         if at >= 0:
             used |= 1 << at
         o[OBS_NEAR + 2 * rank], o[OBS_NEAR + 2 * rank + 1] = bx, by
@@ -478,9 +483,9 @@ def write_obs(e, F, K, o):
     used = 0
     for rank in range(MAX_OTHERS):
         best, at = 1e18, -1
-        for j in range(e.n):
-            if not used >> j & 1:
-                d = (e.sx[j] - e.x) ** 2 + (e.sy[j] - e.y) ** 2
+        for j in range(n):
+            if j != skip and not used >> j & 1:
+                d = (sx[j] - x) ** 2 + (sy[j] - y) ** 2
                 if d < best:
                     best, at = d, j
         q = OBS_OTHERS + rank * N_OTHER_OBS
@@ -489,11 +494,30 @@ def write_obs(e, F, K, o):
             continue
         used |= 1 << at
         o[q] = 1.0
-        o[q + 1] = (e.sx[at] - e.x) / TARGET_SCALE
-        o[q + 2] = (e.sy[at] - e.y) / TARGET_SCALE
-        o[q + 3] = (e.svx[at] - e.vx) / VEL_SCALE
-        o[q + 4] = (e.svy[at] - e.vy) / VEL_SCALE
-        o[q + 5] = e.sage[at]
+        o[q + 1] = (sx[at] - x) / TARGET_SCALE
+        o[q + 2] = (sy[at] - y) / TARGET_SCALE
+        o[q + 3] = (svx[at] - vx) / VEL_SCALE
+        o[q + 4] = (svy[at] - vy) / VEL_SCALE
+        o[q + 5] = sage[at]
+
+
+@njit
+def write_obs(e, F, K, o):
+    observe(
+        F,
+        o,
+        (e.x, e.y, e.yaw, e.vx, e.vy, e.w),
+        (e.tx, e.ty, e.tyaw, 1.0 - e.tick / K.timeout_ticks),
+        (e.max_speed, e.a0, e.half),
+        e.prev,
+        -1,
+        e.n,
+        e.sx,
+        e.sy,
+        e.svx,
+        e.svy,
+        e.sage,
+    )
 
 
 # --- dynamics -------------------------------------------------------------------------
@@ -506,14 +530,19 @@ def body_accel(plant, r, dt, ux, uy, uw, bx, by, w, az):
     `plant` is (tau, gain, a0, droop, steer_k, wheel_cof, mass, moi), `r` the module offset.
     Advances the four wheel azimuths in `az` in place.
     """
+    return body_accel_into(plant, r, dt, ux, uy, uw, bx, by, w, az, np.empty((5, 4)))
+
+
+@njit
+def body_accel_into(plant, r, dt, ux, uy, uw, bx, by, w, az, work):
+    """`body_accel` with (5, 4) scratch space supplied, for loops where allocating shows."""
     tau, gain, a0, droop, steer_k, cof, mass, moi = plant
     sum_r2 = 8.0 * r * r
     quarter = 0.25 * mass
     k = quarter / tau
     blend = 1.0 - math.exp(-steer_k * dt)
     most = STEER_RATE_CAP * dt
-    slip_x, slip_y = np.empty(4), np.empty(4)
-    ca, sa, roll = np.empty(4), np.empty(4), np.empty(4)
+    slip_x, slip_y, ca, sa, roll = work[0], work[1], work[2], work[3], work[4]
     mean_x = mean_y = yaw_slip = 0.0
     for i in range(4):
         rx = r if i < 2 else -r

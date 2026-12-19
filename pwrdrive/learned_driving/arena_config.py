@@ -1,0 +1,249 @@
+"""Configuration of the multi-robot arena: who is on the field, what they are paid for, and what
+training may not see.
+
+**Held out.** Final numbers for anything trained in the arena come from the "held_out_v2" seeds
+and include the `HELD_OUT_BEHAVIOURS`. Training, tuning and checkpoint selection must use neither.
+`ArenaEnv` enforces both: those behaviours are refused on the "train" and "validation" splits, and
+every use of the seeds is written to a ledger (`arena.LEDGER`).
+
+**Rules.** Contact follows the 2025 FRC Game Manual V11, the game this field belongs to. The 2026
+manual (TU22) repeats the pin rule as G418, p. 72.
+
+- G425, p. 71: "A ROBOT may not PIN an opponent's ROBOT for more than 3 seconds. A ROBOT is
+  PINNING if it is preventing the movement of an opponent ROBOT by contact, either direct or
+  transitive (such as against a FIELD element)." The count ends once the robots are 6 ft apart, or
+  either has moved 6 ft from where the pin began, for more than 3 seconds, or when the pinning
+  robot gets pinned; it pauses while one of the first two holds. "A team's desired direction of
+  travel is not a consideration." A MINOR FOUL, then a MAJOR FOUL for every further 3 seconds.
+- G423, p. 70: a robot may not damage an opponent; high-speed ramming is an example only when it
+  causes damage. Bumper contact as such is legal at any speed, so impact speed is priced, not
+  forbidden.
+- G417, p. 69: the banned field interactions are grabbing, grasping, attaching, entangling and
+  suspending. Touching a structure with a bumper is not among them.
+- Not modelled: G427 zone protection (contact with an opponent inside its own reef or barge zone
+  is a MAJOR FOUL) and G426 (two robots closing off part of the field).
+"""
+
+from __future__ import annotations
+
+from collections import namedtuple
+from dataclasses import dataclass, field, fields
+from enum import IntEnum
+from pathlib import Path
+
+import numpy as np
+
+from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
+from .field import DEFAULT_FIELD
+
+MAX_ROBOTS = MAX_OTHERS + 1
+MAX_BRAINS = 16
+CMD_QUEUE = 8  # decisions in flight
+BRAIN_ROLES = ("primary", "driver", "defender")
+
+
+class Lineup(IntEnum):
+    """What surrounds the primary robot. The first six are version 1's scenarios, replayed with
+    arena physics; they share its numbers and so its validation seeds."""
+
+    EMPTY = 0
+    PARKED = 1
+    WANDER = 2
+    CROSSING = 3
+    BLOCKING = 4
+    MIXED = 5
+    DEFENDED = 6  # 1-2 scripted defenders that make contact, 0-2 robots of traffic
+    DUEL = 7  # one defender driven by a brain
+    MATCH = 8  # three against three: drivers and defenders, brains and scripts
+    UNSEEN = 9  # DEFENDED with the held-out behaviours
+
+
+class Role(IntEnum):
+    DRIVER = 0
+    DEFENDER = 1
+
+
+class Behaviour(IntEnum):
+    BRAIN = 0  # actions come from the caller
+    PARKED = 1
+    WANDERER = 2
+    CROSSER = 3
+    BLOCKER = 4  # stands in the way and gives ground before touching, as in version 1
+    WALL = 5  # stands in the way and does not give ground
+    RAMMER = 6  # drives at where its mark is about to be, flat out
+    PUSHER = 7  # gets on the target side of its mark and pushes it back
+    # Held out from training from here on.
+    GOALKEEPER = 8  # waits beside its mark's target and steps out to meet it
+    HIT_AND_RUN = 9  # charges, backs off, charges again
+    SWEEPER = 10  # runs back and forth across its mark's path
+
+
+TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
+TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
+HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
+HELD_OUT_SPLITS = ("held_out_v2", "sandbox")
+
+
+@dataclass(frozen=True, slots=True)
+class ArenaRandomization(Randomization):
+    """Drawn for every robot separately. Delay is fixed for an episode; on top of it each
+    command is late by its own whole number of ticks, up to the robot's jitter."""
+
+    command_delay: tuple[int, int] = (1, 10)  # 20-200 ms
+    command_jitter: tuple[int, int] = (0, 3)  # up to 60 ms more
+    bumper_friction: Pair = (0.2, 0.6)  # cloth on cloth; no measurement behind it
+
+    @classmethod
+    def nominal(cls) -> ArenaRandomization:
+        base = Randomization.nominal()
+        return cls(
+            **{f.name: getattr(base, f.name) for f in fields(Randomization)},
+            command_jitter=(0, 0),
+            bumper_friction=(0.4, 0.4),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ArenaReward:
+    """Per decision unless noted.
+
+    An impact at closing speed v costs `hit * max(v - free_speed, 0)**2`, split by who was
+    driving into whom; the robot that was hit still pays `victim_share` of it, so dodging is
+    worth something. With the defaults 0.5 m/s costs 0.03, 1 m/s 0.28 and 4 m/s 7.
+
+    Three relations must survive retuning. Waiting out the clock costs a driver less than a
+    crash. A defender's foul costs more than three seconds of delay are worth. Pinning a driver
+    for a whole episode costs more in fouls than stopping it earns."""
+
+    progress: float = 1.0  # per metre of path removed
+    heading_progress: float = 0.5
+    heading_fade: float = 2.0  # m
+    time: float = -0.05
+    proximity: float = -0.02  # at zero gap to another robot, fading linearly to 0
+    proximity_range: float = 0.25  # m
+    arrive: float = 10.0  # once
+    timeout: float = -2.0  # once
+    crash: float = -15.0  # once
+    hit: float = 0.5  # per (m/s)^2
+    structure_hit: float = 1.0  # per (m/s)^2
+    free_speed: float = 0.25  # m/s; below it is leaning, not hitting
+    victim_share: float = 0.25
+    scrape: float = -0.05  # while touching a structure without having been pushed there
+    foul: float = -7.0  # each, for pinning
+
+    defend_progress: float = 1.0  # per metre the mark's path grows
+    defend_time: float = 0.05  # while the mark is still under way
+    defend_arrive: float = -10.0  # once, when the mark arrives
+    defend_hold: float = 4.0  # once, when the mark runs out of time
+    defend_approach: float = 0.1  # per metre moved closer to the mark
+
+
+@dataclass(frozen=True, slots=True)
+class ArenaConfig:
+    """Fields shared with `EnvConfig` mean the same and default to the same values.
+
+    A touch of a structure does not end an episode; a crash does. Robots are now pushed into
+    walls, which is what a pin usually is, and if that ended the episode a defender could win by
+    nudging and no pin could ever be timed. The manual does not forbid the touch either. So the
+    first contact is resolved like any other and priced by speed, scraping along costs extra, and
+    the episode ends only when the robot drives in at `crash_speed` or more without another robot
+    having touched it in the last `shove_window_s`.
+    """
+
+    field_path: str | Path = DEFAULT_FIELD
+    decision_ticks: int = 4
+    timeout_s: float = 15.0
+    arrive_pos: float = EnvConfig().arrive_pos
+    arrive_yaw: float = EnvConfig().arrive_yaw
+    arrive_speed: float = EnvConfig().arrive_speed
+    arrive_omega: float = EnvConfig().arrive_omega
+    max_omega: float = EnvConfig().max_omega
+    module_offset: float = EnvConfig().module_offset
+    target_clearance: float = 0.15
+    min_travel: float = 2.0
+    near_structure_targets: float = 0.5
+    other_half_size: Pair = EnvConfig().other_half_size
+    other_speed: Pair = EnvConfig().other_speed  # m/s, traffic
+    blocker_speed: Pair = EnvConfig().blocker_speed  # share of its mark's top speed
+    blocker_lead: float = 1.6
+    blocker_standoff: float = 1.45
+    defender_speed: Pair = (0.7, 1.1)  # share of its mark's top speed, contact-making scripts
+    lawful: float = 0.75  # share of scripted defenders that back off before a pin is called
+    defender_knows_goal: float = 0.0  # share of brain defenders told their mark's target
+    crash_speed: float = 1.0  # m/s into the surface
+    shove_window_s: float = 0.5
+    hard_hit_speed: float = 2.0  # m/s; only for the statistics
+    pin_limit_s: float = 3.0
+    pin_distance: float = 6 * 0.3048  # m
+    pin_clear_s: float = 3.0
+    pin_recognise_s: float = 0.3  # trapped this long before a count starts, then backdated
+    detour_hint: bool = True
+    randomization: ArenaRandomization = field(default_factory=ArenaRandomization)
+    reward: ArenaReward = field(default_factory=ArenaReward)
+    # Sampling weight of each Lineup when the caller does not name one.
+    lineup_weights: tuple[float, ...] = (0.04, 0.10, 0.08, 0.08, 0.05, 0.10, 0.20, 0.20, 0.15, 0.0)
+    # Sampling weights of the scripted defenders, in TRAINING_DEFENDERS order.
+    defender_weights: tuple[float, ...] = (0.1, 0.35, 0.25, 0.3)
+
+    @property
+    def decision_dt(self) -> float:
+        return TICK * self.decision_ticks
+
+
+ARENA_RAND = tuple(f.name for f in fields(ArenaRandomization))
+
+
+_SHARED = tuple(
+    f.name
+    for f in fields(ArenaConfig)
+    if f.name
+    not in (
+        "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
+    )
+)  # fmt: skip
+_CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")
+
+# `ArenaConfig` flattened for numba, which does not take nested tuples into a parallel loop:
+# the scalar fields, rewards as r_<name>, cumulative sampling weights and `rand`, (lo, hi) rows
+# in ARENA_RAND order.
+ArenaKernelConfig = namedtuple(
+    "ArenaKernelConfig",
+    (*_SHARED, "timeout_ticks", *(f"r_{f.name}" for f in fields(ArenaReward)), *_CDFS, "rand"),
+)
+
+
+def _cdf(weights, size: int, name: str) -> np.ndarray:
+    w = np.zeros(size)
+    given = np.asarray(weights, float)
+    if given.ndim != 1 or len(given) > size or np.any(given < 0) or given.sum() <= 0:
+        raise ValueError(f"{name} needs up to {size} non-negative weights, not all zero")
+    w[: len(given)] = given
+    cdf = np.cumsum(w / w.sum())
+    cdf[np.flatnonzero(w)[-1] :] = 1.0
+    return cdf
+
+
+def arena_kernel_config(cfg: ArenaConfig, brains: dict[str, tuple[float, ...]]):
+    if cfg.decision_ticks < 1:
+        raise ValueError("decision_ticks must be at least 1")
+    if len(cfg.lineup_weights) != len(Lineup):
+        raise ValueError("lineup_weights needs one weight per Lineup")
+    rand = np.array([getattr(cfg.randomization, n) for n in ARENA_RAND], float)
+    if np.any(rand[:, 0] > rand[:, 1]):
+        raise ValueError("randomization ranges must be (low, high)")
+    worst = cfg.randomization.command_delay[1] + cfg.randomization.command_jitter[1]
+    if worst > (CMD_QUEUE - 2) * cfg.decision_ticks:
+        raise ValueError(f"delay plus jitter must fit {CMD_QUEUE - 2} decisions")
+    values = {"timeout_ticks": int(round(cfg.timeout_s / TICK)), "rand": rand}
+    for name in _SHARED:
+        v = getattr(cfg, name)
+        if isinstance(v, tuple):
+            v = np.asarray(v, float)
+        values[name] = v if isinstance(v, (bool, int, np.ndarray)) else float(v)
+    for f in fields(ArenaReward):
+        values[f"r_{f.name}"] = float(getattr(cfg.reward, f.name))
+    weights = (cfg.lineup_weights, cfg.defender_weights, *(brains[k] for k in BRAIN_ROLES))
+    sizes = (len(Lineup), len(TRAINING_DEFENDERS), MAX_BRAINS, MAX_BRAINS, MAX_BRAINS)
+    for name, w, size in zip(_CDFS, weights, sizes, strict=True):
+        values[name] = _cdf(w, size, name)
+    return ArenaKernelConfig(**values)
