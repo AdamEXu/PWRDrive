@@ -250,12 +250,46 @@ def test_arrival_needs_position_heading_and_low_speed():
     assert terminated[0] and env.state["outcome"][0] == Outcome.ARRIVED and reward[0] > 5.0
 
 
-def test_standing_still_times_out_as_a_truncation():
+def test_running_out_of_time_ends_the_episode_for_good():
+    """The clock is observed and running out is penalized, so a trainer that bootstrapped
+    here would add the value of a state it never visits."""
     env = DriveEnv(4, NOMINAL, autoreset=False)
     env.reset(1, scenarios=Scenario.EMPTY)
     for _ in range(1 + int(NOMINAL.timeout_s / NOMINAL.decision_dt)):
         _, _, terminated, truncated, _ = env.step(np.zeros((4, 3)))
-    assert truncated.all() and not terminated.any()
+    assert terminated.all() and not truncated.any()
+    assert (env.state["outcome"] == Outcome.TIMED_OUT).all()
+
+
+def test_waiting_out_the_clock_costs_less_than_contact():
+    cfg = EnvConfig()
+    r = cfg.reward
+    steps = cfg.timeout_s / cfg.decision_dt
+    assert r.time * steps + r.timeout > r.collide
+    assert r.heading_progress * math.pi < r.progress * r.heading_fade
+
+
+def test_shaping_depends_only_on_where_an_episode_starts_and_ends():
+    """Otherwise a policy can loop for reward, such as turning toward the target heading
+    close in and away from it further out."""
+    r = replace(EnvConfig().reward, time=0.0, proximity=0.0)
+    env = DriveEnv(256, replace(NOMINAL, reward=r), autoreset=False)
+    env.reset(0, scenarios=Scenario.EMPTY)
+
+    def potential():
+        s = env.state
+        yaw = np.abs((s["tyaw"] - s["yaw"] + math.pi) % (2 * math.pi) - math.pi)
+        near = np.exp(-s["path"] / r.heading_fade)
+        return r.progress * s["path"] + r.heading_progress * near * yaw
+
+    start, rng = potential(), np.random.default_rng(0)
+    for t in range(60):
+        if t % 6 == 0:
+            actions = rng.uniform(-0.5, 0.5, (256, 3))
+        env.step(actions)
+    live = env.state["outcome"] == Outcome.RUNNING
+    assert live.sum() > 50
+    np.testing.assert_allclose(env.state["ret"][live], (start - potential())[live], atol=1e-9)
 
 
 # --- scenarios and sensing ------------------------------------------------------------
@@ -286,6 +320,14 @@ def test_scenarios_start_clear_and_others_stay_on_the_field(scenario):
             assert step == 0.0 or e["okind"][j] != k.PARKED
             moved = max(moved, step)
     assert (moved > 2.0) == (scenario not in (Scenario.EMPTY, Scenario.PARKED))
+
+
+def test_blockers_never_run_into_a_robot_that_stands_still():
+    env = DriveEnv(1500, autoreset=False)
+    env.reset(seeds=np.arange(9_500_000, 9_501_500, dtype=np.uint64), scenarios=Scenario.BLOCKING)
+    for _ in range(100):
+        env.step(np.zeros((1500, 3)))
+    assert (env.state["outcome"] == Outcome.RUNNING).all()
 
 
 def test_dropouts_hold_the_last_sighting_and_age_it():
@@ -368,6 +410,17 @@ def test_an_episode_depends_only_on_its_seed_and_actions():
     assert run(np.array([7]), 1)[0].tobytes() == full[7].tobytes()
 
 
+def test_a_reset_forgets_the_previous_episode():
+    clean = DriveEnv(2000, autoreset=False)
+    dirty = DriveEnv(2000, autoreset=False)
+    noise = np.random.default_rng(0).integers(0, 255, dirty.state.nbytes, np.uint8)
+    dirty.state.view(np.uint8).reshape(-1)[:] = noise
+    seeds = np.arange(9_010_000, 9_012_000, dtype=np.uint64)
+    for env in (clean, dirty):
+        env.reset(seeds=seeds, scenarios=Scenario.MIXED)
+    assert clean.state.tobytes() == dirty.state.tobytes()
+
+
 def test_bad_actions_are_rejected():
     env = DriveEnv(2)
     with pytest.raises(RuntimeError):
@@ -390,3 +443,11 @@ def test_baseline_is_competent_on_validation_seeds():
 
     assert arrive(Scenario.EMPTY) >= 0.95
     assert arrive(Scenario.PARKED) >= 0.80
+
+
+def test_baseline_gets_past_parked_robots_it_used_to_stop_for():
+    """Reachable targets: the first three behind a gap narrower than the preferred berth,
+    the rest beside a parked robot."""
+    seeds = np.array([7003029, 7003143, 7003234, 7003003, 7003031, 7003157], np.uint64)
+    s = run_episodes(Baseline, Scenario.PARKED, seeds, split="train")
+    assert (s["outcome"] == Outcome.ARRIVED).sum() >= 5

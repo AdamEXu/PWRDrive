@@ -70,6 +70,8 @@ R_POS_SIG, R_VEL_SIG, R_DROP, R_DROP_S = (
     R["other_pos_sigma"], R["other_vel_sigma"], R["dropout_start"], R["dropout_seconds"],
 )  # fmt: skip
 
+BLOCKER_STANDOFF = 1.45  # m between centres; two squares cannot touch at any heading
+
 STEER_RATE_CAP = 6.11
 STEER_DEADBAND = 0.026
 GRAVITY = 9.81
@@ -271,7 +273,8 @@ def _plan_crossing(e, F, j, place):
     leg = math.hypot(dx, dy)
     # Crossing closer than this would be running over a robot that has not moved yet.
     if leg < 2.2:
-        _wander_goal(e, F, j)
+        if not place:
+            _wander_goal(e, F, j)
         return not place
     f = max(_uni(e, 0.35, 0.85), 1.7 / leg)
     mx, my = e.x + f * dx, e.y + f * dy
@@ -643,7 +646,7 @@ def _hold_off(e, j, vx, vy):
     gap = math.hypot(rx, ry)
     if 1e-6 < gap < 4.0:
         closing = (vx * rx + vy * ry) / gap
-        allowed = math.sqrt(2.0 * 0.6 * e.oaccel[j] * max(gap - 1.45, 0.0))
+        allowed = math.sqrt(2.0 * 0.6 * e.oaccel[j] * max(gap - BLOCKER_STANDOFF, 0.0))
         if closing > allowed:
             vx -= (closing - allowed) * rx / gap
             vy -= (closing - allowed) * ry / gap
@@ -697,6 +700,10 @@ def others_tick(e, F):
             e.ovy[j] += dy / d * step
         x, y = e.ox[j] + e.ovx[j] * TICK, e.oy[j] + e.ovy[j] * TICK
         nx, ny = push_to_free(F, x, y, F.route_radius)
+        if kind == BLOCKER:
+            after = math.hypot(nx - e.x, ny - e.y)
+            if after < min(BLOCKER_STANDOFF, math.hypot(e.ox[j] - e.x, e.oy[j] - e.y)):
+                nx, ny = e.ox[j], e.oy[j]
         if nx != x or ny != y:
             e.ovx[j], e.ovy[j] = (nx - e.ox[j]) / TICK, (ny - e.oy[j]) / TICK
             lim = math.hypot(e.ovx[j], e.ovy[j])
@@ -723,6 +730,13 @@ def _robot_gap_min(e):
 
 
 @njit
+def _potential(e, K):
+    """Shaping is the drop in this, so no loop of states can collect it twice."""
+    near = math.exp(-e.path / K.r_heading_fade)
+    return K.r_progress * e.path + K.r_heading * near * abs(wrap(e.tyaw - e.yaw))
+
+
+@njit
 def step_one(e, F, K, action):
     """Advance one decision; returns the reward. A finished episode is left untouched."""
     if e.outcome != 0:
@@ -733,8 +747,7 @@ def step_one(e, F, K, action):
     if size > 1.0:
         ax, ay = ax / size, ay / size
     cx, cy, cw = ax * e.max_speed, ay * e.max_speed, aw * K.max_omega
-    old_path = e.path
-    old_yaw = abs(wrap(e.tyaw - e.yaw))
+    before = _potential(e, K)
     gap = 10.0
     _plan_others(e, F)
     for _ in range(K.decision_ticks):
@@ -770,10 +783,9 @@ def step_one(e, F, K, action):
     e.path, e.wx, e.wy = route(F, e.table, e.x, e.y, e.tx, e.ty)
     _sense(e, K, False)
 
-    near = math.exp(-e.path / K.r_heading_fade)
     reward = (
-        K.r_progress * (old_path - e.path)
-        + K.r_heading * near * (old_yaw - abs(wrap(e.tyaw - e.yaw)))
+        before
+        - _potential(e, K)
         + K.r_time
         + K.r_proximity * clip(1.0 - gap / K.r_proximity_range, 0.0, 1.0)
     )
@@ -787,21 +799,24 @@ def step_one(e, F, K, action):
     return reward
 
 
+_BLANK = np.zeros(1, STATE)
+
+
 @nb.njit(parallel=True, cache=True, error_model="numpy")
 def reset_batch(S, F, K, mask, seeds, scenarios, obs):
     for i in nb.prange(S.shape[0]):
         if mask[i]:
+            S[i] = _BLANK[0]
             reset_one(S[i], F, K, seeds[i], scenarios[i])
             write_obs(S[i], F, K, obs[i])
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def step_batch(S, F, K, actions, obs, reward, terminated, truncated):
+def step_batch(S, F, K, actions, obs, reward, terminated):
     for i in nb.prange(S.shape[0]):
         e = S[i]
         reward[i] = step_one(e, F, K, actions[i])
-        terminated[i] = 1 <= e.outcome <= 4
-        truncated[i] = e.outcome == 5
+        terminated[i] = e.outcome != 0
         write_obs(e, F, K, obs[i])
 
 
@@ -815,5 +830,6 @@ def autoreset_batch(S, F, K, obs, final_obs, ended, seed_span):
             ended[i] = S[i]
             # Striding by the batch width keeps every environment on its own seeds.
             nxt = (e.seed + np.uint64(S.shape[0])) % np.uint64(seed_span)
+            S[i] = _BLANK[0]
             reset_one(e, F, K, nxt, -1)
             write_obs(e, F, K, obs[i])

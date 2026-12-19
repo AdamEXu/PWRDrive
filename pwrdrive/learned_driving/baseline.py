@@ -244,11 +244,8 @@ def _add_octagon(h, i, x, y, r):
 
 
 @njit
-def _route_around(F, P, gx, gy, ox, oy, slow):
-    """The field with slow robots added as routing obstacles, and its distance table.
-
-    Falls back to the bare field when the robots seal off the goal.
-    """
+def _route_around(F, gx, gy, ox, oy, slow, radius):
+    """The field with slow robots added as routing obstacles, and its distance table."""
     base = F.grown_n.shape[0]
     count = 0
     for j in range(slow.shape[0]):
@@ -260,10 +257,10 @@ def _route_around(F, P, gx, gy, ox, oy, slow):
     grown_h[:base, : F.grown_h.shape[1]] = F.grown_h
     grown_n[:base] = F.grown_n
     at, m = base, F.nav.shape[0]
-    corner = (P.detour_radius + 0.01) / math.cos(math.pi / 8)
+    corner = (radius + 0.01) / math.cos(math.pi / 8)
     for j in range(slow.shape[0]):
         if slow[j]:
-            _add_octagon(grown_h, at, ox[j], oy[j], P.detour_radius)
+            _add_octagon(grown_h, at, ox[j], oy[j], radius)
             grown_n[at] = 8
             at += 1
             for k in range(8):
@@ -363,12 +360,25 @@ def _plan(F, P, o, max_omega, period, T, action):
     slow = np.zeros(n, np.int64)
     for j in range(n):
         slow[j] = math.hypot(ovx[j], ovy[j]) < P.detour_speed
-    G, table = _route_around(F, P, gx, gy, ox, oy, slow)
-    path0, wx0, wy0 = route(G, table, x0, y0, gx, gy)
-    if path0 > 1e8:
-        slow[:] = 0
-        G, table = _route_around(F, P, gx, gy, ox, oy, slow)
+    # A wide berth can close a gap the robot fits through, so narrow it before giving up on
+    # routing around the robots at all.
+    tight = half + P.other_radius + 0.02
+    for attempt in range(4):
+        if attempt == 3:
+            slow[:] = 0
+        radius = P.detour_radius + 0.5 * attempt * (min(tight, P.detour_radius) - P.detour_radius)
+        G, table = _route_around(F, gx, gy, ox, oy, slow, radius)
         path0, wx0, wy0 = route(G, table, x0, y0, gx, gy)
+        if path0 < 1e8:
+            break
+    # The target can sit closer to a standing robot than the margins allow; they must not
+    # charge more there than arriving is worth.
+    room = np.full(n, 1e9)
+    for j in range(n):
+        if slow[j] or math.hypot(ovx[j], ovy[j]) < P.detour_speed:
+            room[j] = max(
+                _square_to_disc(ox[j] - gx, oy[j] - gy, yaw0 + err0, half, P.other_radius), 0.02
+            )
 
     tau, gain, _, droop, steer_k, cof, mass, moi = P.plant
     plant = (tau, gain, a0, droop, steer_k, cof, mass, moi)
@@ -457,7 +467,7 @@ def _plan(F, P, o, max_omega, period, T, action):
                 gap = _square_to_disc(rx, ry, yaw, half, P.other_radius)
                 moving = min(math.hypot(ovx[j], ovy[j]), 1.0)
                 margin = P.robot_margin + P.margin_growth * moving * ahead
-                margin += P.stale_growth * age[j]
+                margin = min(margin + P.stale_growth * age[j], room[j])
                 if gap < margin:
                     cost += P.margin_cost * (1.0 - max(gap, 0.0) / margin) * weight
                     if gap < 0.0:

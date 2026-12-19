@@ -90,7 +90,8 @@ class DriveEnv:
         scenarios: np.ndarray | Scenario | None = None,
     ) -> np.ndarray:
         """Start every environment. Pass `seed` for a training stream or `seeds` (N,) to
-        pick exact episodes; `scenarios` fixes the scenario type instead of drawing it."""
+        pick exact episodes; `scenarios` fixes the scenario type of these first episodes,
+        while autoreset always draws from `EnvConfig.scenario_weights`."""
         n = self.num_envs
         lo, hi = SEED_RANGES[self.split]
         if seeds is None:
@@ -115,9 +116,11 @@ class DriveEnv:
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]:
         """Advance one decision period.
 
-        `terminated` covers arrival and contact, `truncated` the time limit. `info` holds
-        `done`, the true `final_obs` of finished environments (with autoreset `obs` already
-        belongs to the next episode) and `episodes`, the finished episodes' STATE records.
+        Every ending is `terminated`, the time limit included: the clock is observed and
+        running out is penalized, so there is nothing to bootstrap. `truncated` is always
+        False. `info` holds `done`, the `final_obs` of finished environments (with autoreset
+        `obs` already belongs to the next episode) and `episodes`, the finished episodes'
+        STATE records.
         """
         if not self._ready:
             raise RuntimeError("call reset() before step()")
@@ -128,11 +131,8 @@ class DriveEnv:
             raise ValueError("actions must be finite")
         F = self.field.arrays
         with thread_limit(self.threads):
-            kernel.step_batch(
-                self.state, F, self._k, a, self._obs, self._reward, self._terminated,
-                self._truncated,
-            )  # fmt: skip
-            done = self._terminated | self._truncated
+            kernel.step_batch(self.state, F, self._k, a, self._obs, self._reward, self._terminated)
+            done = self._terminated.copy()
             if self.autoreset:
                 if done.any():
                     lo, hi = SEED_RANGES["train"]

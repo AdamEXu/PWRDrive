@@ -124,17 +124,22 @@ class Randomization:
 @dataclass(frozen=True, slots=True)
 class RewardConfig:
     """Per decision unless noted. Progress is measured along the shortest path around the
-    fixed structures, so driving straight at a reef earns nothing."""
+    fixed structures, so driving straight at a reef earns nothing.
+
+    Two relations must survive retuning. Waiting out the clock has to cost less than contact,
+    |time| * steps + |timeout| < |collide|, or crashing is the best way out of a standoff.
+    heading_progress * pi < progress * heading_fade, or approaching with the wrong heading
+    costs more than it earns."""
 
     progress: float = 1.0  # per metre of path removed
     heading_progress: float = 0.5  # per radian of heading error removed, faded in near target
-    heading_fade: float = 1.5  # m, distance scale of that fade
+    heading_fade: float = 2.0  # m, distance scale of that fade
     time: float = -0.05
     proximity: float = -0.10  # at zero gap to another robot, fading linearly to 0
     proximity_range: float = 0.35  # m
     arrive: float = 10.0  # once
-    collide: float = -10.0  # once
-    timeout: float = -5.0  # once
+    collide: float = -15.0  # once
+    timeout: float = -2.0  # once
 
 
 @dataclass(frozen=True, slots=True)
