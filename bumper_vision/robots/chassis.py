@@ -30,7 +30,7 @@ def roller(mb, p0, p1, key, wheel_radius=0.05, wheels=4, width=0.022):
         mb.cylinder("black", c - direction * width * 0.6, c + direction * width * 0.6, wheel_radius * 0.45, 12)
 
 
-def swerve_module(mb, x, y, sx, sy, steer, tall, rng):
+def swerve_module(mb, x, y, sx, sy, steer, tall, covered):
     mb.box("alu", (x, y, DECK - 0.004), (0.13, 0.13, 0.008))
     mb.box("black", (x, y, DECK + 0.012), (0.10, 0.10, 0.02))
     with mb.at((x - sx * 0.012, y - sy * 0.012, 0), rot((0, 0, 1), steer)):
@@ -39,6 +39,10 @@ def swerve_module(mb, x, y, sx, sy, steer, tall, rng):
         for side in (-1, 1):
             mb.box("black", (0, side * 0.028, 0.075), (0.05, 0.008, 0.06))
         mb.cylinder("alu", (0, 0, 0.098), (0, 0, 0.108), 0.048, 24)
+    if covered:
+        mb.box("print", (x, y, DECK + 0.05), (0.118, 0.118, 0.06))
+        mb.cylinder("black", (x, y, DECK + 0.08), (x, y, DECK + 0.084), 0.045, 20)
+        return
     for dx, dy in ((-0.035, 0.03), (0.035, 0.03)):
         motor(mb, (x - sy * dx, y - sy * dy, DECK + 0.02), (0, 0, 1), 0.075 + 0.03 * tall)
     mb.cylinder("print", (x + sx * 0.03, y + sy * 0.035, DECK + 0.02), (x + sx * 0.03, y + sy * 0.035, DECK + 0.04), 0.02)
@@ -56,11 +60,12 @@ def build_chassis(mb, spec, rng):
         mb.beam("holes", (x, -hy, mid), (x, hy, mid), 0.0254, tall)
 
     steer = rng.uniform(-np.pi, np.pi)
+    covered = rng.random() < 0.35
     crossed = rng.random() < 0.2
     for sx in (-1, 1):
         for sy in (-1, 1):
             angle = np.arctan2(sy, sx) if crossed else steer + rng.normal(0, 0.12)
-            swerve_module(mb, sx * (hx - 0.072), sy * (hy - 0.072), sx, sy, angle, rng.random(), rng)
+            swerve_module(mb, sx * (hx - 0.072), sy * (hy - 0.072), sx, sy, angle, rng.random(), covered)
     _electronics(mb, hx, hy, rng)
 
 
@@ -85,7 +90,7 @@ def _electronics(mb, hx, hy, rng):
         x, y = rng.uniform(-hx * 0.75, hx * 0.75), rng.uniform(-hy * 0.6, hy * 0.6)
         mb.box("black", (x, y, floor + 0.02), (0.07, 0.035, 0.03))
         mb.box("green" if rng.random() < 0.5 else "white", (x, y, floor + 0.0365), (0.02, 0.02, 0.003))
-    for _ in range(rng.integers(14, 32)):
+    for _ in range(rng.integers(25, 60)):
         a = np.array((rng.uniform(-hx, hx) * 0.85, rng.uniform(-hy, hy) * 0.85, floor + rng.uniform(0.02, 0.09)))
         b = a + (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), 0)
         b[:2] = np.clip(b[:2], (-hx * 0.88, -hy * 0.88), (hx * 0.88, hy * 0.88))

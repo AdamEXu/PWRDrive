@@ -7,7 +7,7 @@ import bpy
 import numpy as np
 
 FONT_DIRS = ("/System/Library/Fonts/Supplemental", os.path.expanduser("~/bumper-vision/fonts"))
-CUT = 0.009
+CUT = 0.0065
 
 # Varsity-style strokes on a 6 x 10 grid. A closed stroke repeats its first point.
 _C = 1.6

@@ -53,7 +53,7 @@ def setup(args):
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = args.size, args.size * 3 // 4
     scene.render.resolution_percentage = 100
-    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.view_transform = "Standard"
 
     bpy.ops.mesh.primitive_plane_add(size=30)
     g = materials.Graph("carpet")
@@ -65,12 +65,12 @@ def setup(args):
     world.use_nodes = True
     background = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
     background.inputs[0].default_value = (0.75, 0.72, 0.66, 1)
-    background.inputs[1].default_value = 0.35
+    background.inputs[1].default_value = 0.30
     scene.world = world
     for x in (-3, 0, 3):
         for y in (-3, 0, 3):
             light = bpy.data.lights.new("bay", "AREA")
-            light.energy, light.size, light.color = 160, 0.7, (1.0, 0.95, 0.87)
+            light.energy, light.size, light.color = 100, 0.7, (1.0, 0.95, 0.87)
             lamp = bpy.data.objects.new("bay", light)
             lamp.location = (x, y, 6)
             scene.collection.objects.link(lamp)
@@ -83,9 +83,9 @@ def setup(args):
 def aim(camera, info, rng, close):
     angle = rng.uniform(-math.pi, math.pi) if not close else rng.uniform(-0.7, 0.7)
     if close:
-        distance, height, target, camera.data.lens = rng.uniform(1.1, 1.7), rng.uniform(0.2, 0.6), 0.15, 24
+        distance, height, target, camera.data.lens = rng.uniform(1.1, 1.7), rng.uniform(0.2, 0.7), 0.15, 30
     else:
-        distance, height, target, camera.data.lens = 2.6, rng.uniform(0.7, 1.5), 0.36, 38
+        distance, height, target, camera.data.lens = 3.1, rng.uniform(0.7, 1.6), 0.42, 38
     camera.location = (distance * math.cos(angle), distance * math.sin(angle), height)
     camera.rotation_euler = (Vector((0, 0, target)) - camera.location).to_track_quat("-Z", "Y").to_euler()
 

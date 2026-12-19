@@ -21,22 +21,23 @@ SUPERSTRUCTURES = (
 
 # sRGB cover colours, eyeballed from real bumpers and fabric swatches.
 RED_SHADES = (
-    (0.78, 0.10, 0.13),
-    (0.70, 0.07, 0.10),
-    (0.60, 0.06, 0.10),
-    (0.82, 0.16, 0.12),
-    (0.74, 0.20, 0.20),
-    (0.50, 0.07, 0.09),
-    (0.85, 0.09, 0.17),
+    (0.80, 0.05, 0.09),
+    (0.72, 0.03, 0.07),
+    (0.62, 0.03, 0.07),
+    (0.84, 0.10, 0.08),
+    (0.78, 0.20, 0.19),
+    (0.50, 0.03, 0.06),
+    (0.90, 0.04, 0.12),
 )
 BLUE_SHADES = (
-    (0.13, 0.20, 0.60),
-    (0.10, 0.14, 0.48),
-    (0.18, 0.22, 0.66),
-    (0.10, 0.28, 0.66),
-    (0.14, 0.38, 0.74),
-    (0.09, 0.11, 0.33),
-    (0.20, 0.33, 0.62),
+    (0.09, 0.24, 0.72),
+    (0.08, 0.18, 0.62),
+    (0.25, 0.31, 0.80),
+    (0.07, 0.33, 0.78),
+    (0.10, 0.42, 0.86),
+    (0.06, 0.12, 0.44),
+    (0.17, 0.35, 0.70),
+    (0.03, 0.11, 0.86),
 )
 
 FONTS = (
@@ -55,7 +56,6 @@ FONTS = (
     "Tahoma Bold",
     "Trebuchet MS Bold",
     "Courier New Bold",
-    "Georgia Bold",
     "Comic Sans MS Bold",
     "Krungthep",
 )
@@ -104,11 +104,11 @@ def _bumper(rng, alliance, width):
         "bottom": bottom,
         "top": top,
         "depth": rng.uniform(3.0, 3.9) * IN,
-        "corner_radius": rng.uniform(0.012, 0.03) if boxy else rng.uniform(0.04, 0.085),
-        "edge_radius": rng.uniform(0.014, 0.03),
+        "corner_radius": rng.uniform(0.010, 0.028) if boxy else rng.uniform(0.03, 0.075),
+        "edge_radius": rng.uniform(0.008, 0.024),
         "gap": rng.uniform(0.35, 1.2) * IN,
         "front_gap": max(0.2, width - 2 * corner_protection),
-        "lumps": rng.uniform(0.0012, 0.0035),
+        "lumps": rng.uniform(0.0015, 0.003) if rng.random() < 0.2 else rng.uniform(0.0003, 0.0013),
         "noodle_groove": rng.uniform(0.0, 0.0025),
         "dents": rng.choice((0, 0, 1, 2, 3)),
         "shade": shade,
@@ -131,7 +131,7 @@ def _number(rng):
         "drop": rng.uniform(-0.006, 0.006),
         "tilt": rng.gauss(0, 0.012),
         "white": rng.uniform(0.78, 0.93),
-        "peel": rng.random() ** 3,
+        "peel": rng.uniform(0.3, 1.0) if rng.random() < 0.15 else 0.0,
     }
 
 

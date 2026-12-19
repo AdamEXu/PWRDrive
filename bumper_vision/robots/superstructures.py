@@ -263,8 +263,9 @@ def telescope_arm(mb, spec, hx, hy, rng):
         length = 0.6 - 0.05 * k
         start = pivot + _polar(angle, total)
         mb.beam(("holes", "structure", "alu")[k], start - _polar(angle, 0.08 if k == 0 else 0), start + _polar(angle, length), w, w)
+        reach = total + length
         total += length * rng.uniform(0.25, 0.75)
-    tip = pivot + _polar(angle, total + 0.3)
+    tip = pivot + _polar(angle, reach)
     _claw(mb, tip, angle - rng.uniform(0.3, 1.4), 0.11, rng, 0.22)
     mb.cylinder("steel", (x, -half, height), (x, half, height), 0.015, 12)
     for side in (-1, 1):
@@ -400,5 +401,5 @@ def build_superstructure(mb, spec, rng):
     if spec["leds"]:
         led_strips(mb, hx, hy, top, rng)
     if spec["game_piece"] and "elevator" in spec["superstructure"]:
-        mb.sphere("algae", (hx * 0.55, 0, rng.uniform(0.55, 0.8)), 0.206, 28)
+        mb.sphere("algae", (hx * 0.35 + 0.22, 0, rng.uniform(0.55, 0.8)), 0.206, 28)
     return top

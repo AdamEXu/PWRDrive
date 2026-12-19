@@ -34,6 +34,9 @@ def build_robot(spec, robot_id, location=(0, 0, 0), heading=0.0, collection=None
     chassis.build_chassis(mb, spec, body)
     superstructures.build_superstructure(mb, spec, body)
     parts = mb.finish(name, palette, own, root)
+    for obj in parts:
+        if obj.data.materials[0] in (palette["clear"], palette["smoke"]):
+            obj["see_through"] = True
     for key, mat in palette.items():
         if key not in mb.parts:
             bpy.data.materials.remove(mat)

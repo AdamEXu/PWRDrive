@@ -76,21 +76,31 @@ class Graph:
 
 CLOTH = {
     # roughness, sheen, weave strength
-    "cordura": (0.78, 0.25, 0.30),
-    "nylon": (0.50, 0.10, 0.10),
-    "canvas": (0.92, 0.45, 0.45),
+    "cordura": (0.78, 0.08, 0.30),
+    "nylon": (0.50, 0.03, 0.10),
+    "canvas": (0.92, 0.16, 0.45),
 }
 
 
+def _ridges(g, vector, width):
+    """Thin creased lines where a noise field crosses its midpoint."""
+    off_middle = g.math("ABSOLUTE", g.math("SUBTRACT", g.noise(vector, 1.0, 1.5, 0.4), 0.5))
+    return g.remap(off_middle, 0.0, width, 1.0, 0.0)
+
+
 def _wrinkles(g, amount, offset):
-    """Tension folds gathered around corners, weaker along the straights."""
+    """Folds gathered around corners plus faint tension lines; returns (normal, fold mask)."""
     corner = g.attribute("corner")
-    folds = g.noise(g.uv((26, 5, 1), offset), 1.0, 3.0, 0.6)
-    broad = g.noise(g.uv((7, 4, 1), offset), 1.0, 2.0, 1.0)
-    strength = g.math("MULTIPLY_ADD", corner, 0.75)
-    strength.node.inputs[2].default_value = 0.25
-    height = g.math("ADD", g.math("MULTIPLY", folds, strength), g.math("MULTIPLY", broad, 0.6))
-    return g.bump(height, min(1.0, 0.35 + 0.6 * amount), 0.011 * amount)
+    gathered = _ridges(g, g.uv((15, 5, 1), offset), 0.07)
+    slanted = g.node("ShaderNodeMapping", {"Vector": g.uv(), "Rotation": (0, 0, 0.7), "Scale": (17, 4, 1)})
+    gathered = g.math("MAXIMUM", gathered, g.math("MULTIPLY", _ridges(g, slanted, 0.06), 0.8))
+    tension = _ridges(g, g.uv((2.5, 11, 1), offset), 0.05)
+    patchy = g.remap(g.noise(g.uv((4, 6, 1), offset), 1.0, 1.0), 0.45, 0.6)
+    folds = g.math("MULTIPLY", gathered, g.math("MAXIMUM", corner, g.math("MULTIPLY", patchy, 0.45)))
+    folds = g.math("MAXIMUM", folds, g.math("MULTIPLY", g.math("MULTIPLY", tension, patchy), 0.4))
+    broad = g.noise(g.uv((9, 7, 1), offset), 1.0, 2.5, 0.8)
+    height = g.math("ADD", folds, g.math("MULTIPLY", broad, 1.3))
+    return g.bump(height, 1.0, 0.0012 + 0.0032 * amount), folds
 
 
 def _scuffs(g, offset, wear):
@@ -105,29 +115,30 @@ def fabric(name, shade, cloth, wear, wrinkle, offset):
     g = Graph(name)
     base = linear(shade)
     grey = sum(base) / 3
-    faded = tuple(c * 0.72 + (grey + 0.12) * 0.28 for c in base)
+    faded = tuple(c * 0.82 + (grey + 0.10) * 0.18 for c in base)
     deep = tuple(c * 0.72 for c in base)
 
     colour = g.mix(g.remap(g.noise(g.uv((3, 8, 1), offset), 1.0, 4.0), 0.3, 0.7), deep, base)
-    worn = g.math("MULTIPLY", g.remap(g.noise(g.uv((5, 14, 1), offset), 1.0, 5.0), 0.42, 0.75), 0.15 + 0.75 * wear)
+    worn = g.math("MULTIPLY", g.remap(g.noise(g.uv((5, 14, 1), offset), 1.0, 5.0), 0.42, 0.75), 0.05 + 0.75 * wear)
     colour = g.mix(worn, colour, faded)
     low = g.remap(g.attribute("height"), 0.0, 0.55, 1.0, 0.0)
     grime = g.math("MULTIPLY", low, g.remap(g.noise(g.uv((9, 22, 1), offset), 1.0, 5.0), 0.35, 0.7))
     colour = g.mix(g.math("MULTIPLY", grime, 0.10 + 0.50 * wear), colour, (0.045, 0.042, 0.04))
     scuff = g.math("MULTIPLY", _scuffs(g, offset, wear), 0.25 + 0.6 * wear)
     tone = g.remap(g.noise(g.uv((2, 4, 1), offset), 1.0, 1.0), 0.45, 0.55)
-    colour = g.mix(scuff, colour, g.mix(tone, (0.02, 0.02, 0.022), tuple(0.35 + 0.5 * c for c in base)))
+    colour = g.mix(scuff, colour, g.mix(tone, (0.02, 0.02, 0.022), tuple(0.16 + 0.8 * c for c in base)))
     crease = g.math("MULTIPLY", g.attribute("crease"), 0.75)
     colour = g.mix(crease, colour, tuple(c * 0.12 for c in base))
 
-    normal = _wrinkles(g, wrinkle, offset)
+    normal, folds = _wrinkles(g, wrinkle, offset)
+    colour = g.mix(g.math("MULTIPLY", folds, 0.05 + 0.15 * wrinkle), colour, deep)
     normal = g.bump(g.noise(g.uv((900, 900, 1)), 1.0, 0.0), weave, 0.0008, normal)
     return g.set(
         Base_Color=colour,
         Roughness=rough,
         Sheen_Weight=sheen,
         Sheen_Roughness=0.5,
-        Specular_IOR_Level=0.3,
+        Specular_IOR_Level=0.2,
         Normal=normal,
     )
 
@@ -139,10 +150,10 @@ def numeral(name, white, peel, wear, wrinkle, offset):
     colour = g.mix(scuff, tint, (0.16, 0.15, 0.15))
     grime = g.remap(g.noise(g.uv((8, 18, 1), offset), 1.0, 5.0), 0.5, 0.8)
     colour = g.mix(g.math("MULTIPLY", grime, 0.08 + 0.3 * wear), colour, tuple(c * 0.55 for c in tint))
-    values = {"Base_Color": colour, "Roughness": 0.45, "Normal": _wrinkles(g, wrinkle, offset)}
+    values = {"Base_Color": colour, "Roughness": 0.45, "Normal": _wrinkles(g, wrinkle, offset)[0]}
     if peel > 0.15:
-        flakes = g.noise(g.uv((60, 60, 1), offset), 1.0, 6.0)
-        values["Alpha"] = g.remap(flakes, 0.28 + 0.12 * peel, 0.30 + 0.12 * peel)
+        flakes = g.noise(g.uv((110, 110, 1), offset), 1.0, 5.0)
+        values["Alpha"] = g.remap(flakes, 0.27 + 0.09 * peel, 0.28 + 0.09 * peel)
     return g.set(**values)
 
 
@@ -175,9 +186,9 @@ def perforated(name, rgb, roughness, metallic, pitch=0.0127, radius=0.0028):
 
 
 def clear(name, tint, alpha):
-    """Alpha rather than refraction: cheaper, and the index pass sees through it to the bumper."""
+    """Alpha rather than refraction, which would need many more samples."""
     g = Graph(name)
-    smears = g.remap(g.noise(g.node("ShaderNodeNewGeometry"), 9.0, 5.0), 0.45, 0.75, 0.0, 0.12)
+    smears = g.remap(g.noise(g.node("ShaderNodeNewGeometry"), 9.0, 5.0), 0.45, 0.8, 0.0, 0.08)
     return g.set(Base_Color=linear(tint), Roughness=0.08, Alpha=g.math("ADD", smears, alpha))
 
 
@@ -227,7 +238,7 @@ def robot_palette(name, rng):
         "wheel_a": simple(f"{n}_wheel_a", pick(WHEELS), 0.7),
         "wheel_b": simple(f"{n}_wheel_b", pick(WHEELS), 0.7),
         "print": simple(f"{n}_print", pick(PRINTS), 0.6),
-        "clear": clear(f"{n}_clear", (0.85, 0.9, 0.92), 0.12),
+        "clear": clear(f"{n}_clear", (0.80, 0.86, 0.88), 0.07),
         "smoke": clear(f"{n}_smoke", (0.08, 0.08, 0.09), 0.45),
         "wood": simple(f"{n}_wood", (0.66, 0.50, 0.32), 0.8, variation=0.35),
         "battery": simple(f"{n}_battery", pick(((0.06, 0.06, 0.06), (0.15, 0.15, 0.4), (0.5, 0.5, 0.5))), 0.5),
@@ -239,6 +250,6 @@ def robot_palette(name, rng):
         "green": simple(f"{n}_green", (0.08, 0.50, 0.12), 0.5),
         "algae": simple(f"{n}_algae", (0.12, 0.62, 0.55), 0.75),
         "fuel": simple(f"{n}_fuel", (0.93, 0.85, 0.08), 0.8),
-        "led": glow(f"{n}_led", led, float(rng.uniform(2, 10))),
-        "rsl": glow(f"{n}_rsl", (1.0, 0.22, 0.01), float(rng.uniform(1, 8))),
+        "led": glow(f"{n}_led", led, float(rng.uniform(1.5, 6))),
+        "rsl": glow(f"{n}_rsl", (1.0, 0.22, 0.01), float(rng.uniform(0.8, 4))),
     }

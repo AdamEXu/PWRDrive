@@ -1,8 +1,8 @@
 """Fabric-over-foam bumpers, built as padded grids swept around the frame perimeter.
 
 The surface is an analytic function of (u, t): metres along the outer edge, counter-clockwise from
-the middle of the front side, and metres around the cross-section. Numbers and tape patches are
-draped by evaluating the same function, so they follow every dent.
+the middle of the front side, and metres around the cross-section. The cover mesh samples it on a
+grid; numbers and tape patches are draped on that same grid, so they never sink into the cloth.
 """
 
 import bpy
@@ -13,7 +13,7 @@ import numerals
 
 SIDES = (((1, 0), (0, 1)), ((0, 1), (-1, 0)), ((-1, 0), (0, -1)), ((0, -1), (1, 0)))
 SIDE_NAMES = ("front", "left", "back", "right")
-END_CAP = 0.028
+END_CAP = 0.014
 INNER_RADIUS = 0.004
 WRAP = 0.03
 
@@ -41,7 +41,7 @@ class Surface:
         b, d, r = self.b, self.depth, self.b["edge_radius"]
         z0, z1 = b["bottom"], b["top"]
         sag = rng.uniform(0.0, 0.004)
-        bulge = rng.uniform(0.001, 0.005)
+        bulge = rng.uniform(0.0, 0.003)
         a = np.linspace(0, np.pi / 2, 12)
         face = np.linspace(0, 1, 24)[1:-1]
         points = [(-0.002, z0 + WRAP), (-0.002, z0 + 0.003), (0.002, z0)]
@@ -68,11 +68,12 @@ class Surface:
         frequency = 2 * np.pi / rng.uniform(0.09, 0.5, n)
         self.waves = np.stack((np.cos(angle) * frequency, np.sin(angle) * frequency, rng.uniform(0, 6.28, n)))
         self.dents = [
-            (rng.uniform(0, self.length), rng.uniform(-0.03, 0.04), rng.uniform(0.025, 0.07), rng.uniform(0.003, 0.009))
+            (rng.uniform(0, self.length), rng.uniform(-0.03, 0.04), rng.uniform(0.025, 0.07), rng.uniform(0.002, 0.006))
             for _ in range(self.b["dents"])
         ]
         self.flaps = [(rng.choice((-1, 1)), rng.uniform(0.03, 0.09), rng.uniform(0.001, 0.0035)) for _ in range(4)]
         self.seams = []
+        self.grids = []
 
     def wrap(self, du):
         return (du + self.length / 2) % self.length - self.length / 2
@@ -138,13 +139,13 @@ class Surface:
         z = np.interp(t, self.arclen, self.points[:, 1])
         if ends:
             e = np.clip(np.minimum(u - ends[0], ends[1] - u) / END_CAP, 0, 1)
-            shrink = 0.72 + 0.28 * np.sqrt(np.clip(1 - (1 - e) ** 2, 0, 1))
+            shrink = 0.84 + 0.16 * np.sqrt(np.clip(1 - (1 - e) ** 2, 0, 1))
             middle = (self.b["bottom"] + self.b["top"]) / 2
             d = np.where(d > 0, d * (0.5 + 0.5 * shrink), d)
             z = middle + (z - middle) * shrink
         return self.place(u, d, z)
 
-    def __call__(self, u, t, ends=None, lift=0.0):
+    def __call__(self, u, t, ends=None):
         u, t = np.broadcast_arrays(np.asarray(u, float), np.asarray(t, float))
         eps = 5e-4
         p = self.smooth(u, t, ends)
@@ -152,7 +153,26 @@ class Surface:
         dt = self.smooth(u, np.minimum(t + eps, self.perimeter)) - self.smooth(u, np.maximum(t - eps, 0))
         normal = np.cross(du, dt)
         normal /= np.linalg.norm(normal, axis=-1, keepdims=True) + 1e-12
-        return p + normal * (self.relief(u, t) + lift)[..., None]
+        return p + normal * self.relief(u, t)[..., None]
+
+
+    def drape(self, u, t, lift):
+        """Points `lift` above the cover mesh (not the exact surface, which it only approximates)."""
+        for us, ts, grid in self.grids:
+            shifted = us[0] + (u - us[0]) % self.length
+            if shifted.max() <= us[-1]:
+                break
+        else:
+            raise ValueError("decal crosses the end of a bumper piece")
+        i = np.clip(np.searchsorted(us, shifted) - 1, 0, len(us) - 2)
+        j = np.clip(np.searchsorted(ts, t) - 1, 0, len(ts) - 2)
+        a = ((shifted - us[i]) / (us[i + 1] - us[i]))[:, None]
+        b = ((t - ts[j]) / (ts[j + 1] - ts[j]))[:, None]
+        low = grid[i, j] * (1 - a) + grid[i + 1, j] * a
+        high = grid[i, j + 1] * (1 - a) + grid[i + 1, j + 1] * a
+        normal = np.cross(grid[i + 1, j] - grid[i, j], grid[i, j + 1] - grid[i, j])
+        normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+        return low * (1 - b) + high * b + normal * lift
 
 
 def segments(surface, spec, rng):
@@ -177,7 +197,7 @@ def segments(surface, spec, rng):
 
 
 def _samples(surface, start, end, closed):
-    marks = [np.arange(start, end, 0.014)]
+    marks = [np.arange(start, end, 0.011)]
     for c in surface.corners:
         marks.append(c + np.linspace(-0.11, 0.11, 49))
     for s in surface.seams:
@@ -195,7 +215,7 @@ def _samples(surface, start, end, closed):
 
 
 def _cover_mesh(surface, pieces, closed):
-    t_fine = np.unique(np.concatenate((np.linspace(0, surface.t_board, 44), [surface.perimeter])))[:-1]
+    t_fine = np.unique(np.concatenate((np.linspace(0, surface.t_board, 60), [surface.perimeter])))[:-1]
     n = len(t_fine)
     verts, faces, uvs, slots, attrs, base = [], [], [], [], {"corner": [], "crease": [], "height": []}, 0
     z0, z1 = surface.b["bottom"], surface.b["top"]
@@ -205,6 +225,10 @@ def _cover_mesh(surface, pieces, closed):
         uu, tt = np.meshgrid(u, t_fine, indexing="ij")
         grid = surface(uu, tt, None if closed else (start, end))
         verts.append(grid.reshape(-1, 3))
+        if closed:
+            surface.grids.append((np.append(u, u[0] + surface.length), t_fine, np.concatenate((grid, grid[:1]))))
+        else:
+            surface.grids.append((u, t_fine, grid))
         attrs["corner"].append(np.exp(-((surface.corner_distance(uu) / 0.09) ** 2)).ravel())
         attrs["crease"].append(surface.crease(uu, tt).ravel())
         attrs["height"].append(((grid[..., 2] - z0) / (z1 - z0)).ravel())
@@ -230,7 +254,7 @@ def _cover_mesh(surface, pieces, closed):
 
 def _drape(surface, flat, u0, t0, lift):
     u, t = u0 + flat[:, 0], t0 + flat[:, 1]
-    return surface(u, t, lift=lift), np.stack((u, t), 1)
+    return surface.drape(u, t, lift), np.stack((u, t), 1)
 
 
 def _make_object(name, verts, faces, loop_uv, mats, slots, attrs, collection, parent):
@@ -335,7 +359,7 @@ def build_bumpers(spec, rng, robot_id, collection, parent):
     for text, centre, k, flat, flat_faces in _layout_numbers(surface, pieces, closed, spec, rng):
         c, s = np.cos(number["tilt"]), np.sin(number["tilt"])
         turned = flat @ np.array(((c, s), (-s, c)))
-        draped, uv = _drape(surface, turned, centre, surface.t_face + number["drop"], 0.0009)
+        draped, uv = _drape(surface, turned, centre, surface.t_face + number["drop"], 0.0018)
         loop_uv = [uv[i] for f in flat_faces for i in f]
         corner = np.exp(-((surface.corner_distance(uv[:, 0]) / 0.09) ** 2))
         name = f"{tag}_bumper_number_{SIDE_NAMES[k]}_{len(sides)}"
@@ -348,10 +372,13 @@ def build_bumpers(spec, rng, robot_id, collection, parent):
         low, high = pieces[int(rng.integers(len(pieces)))]
         w, h = rng.uniform(0.03, 0.10), rng.uniform(0.04, 0.12)
         centre = rng.uniform(low + END_CAP + w, high - END_CAP - w)
-        gx, gy = np.meshgrid(np.linspace(-w / 2, w / 2, 13), np.linspace(-h / 2, h / 2, 15), indexing="ij")
+        nu, nt = 13, 36
+        gx, gy = np.meshgrid(np.linspace(-w / 2, w / 2, nu), np.linspace(-h / 2, h / 2, nt), indexing="ij")
         flat = np.stack((gx.ravel(), gy.ravel()), 1)
-        quads = [(a * 15 + c, a * 15 + 15 + c, a * 15 + 16 + c, a * 15 + 1 + c) for a in range(12) for c in range(14)]
-        draped, uv = _drape(surface, flat, centre, surface.t_face + rng.uniform(-0.01, 0.04), 0.0005)
+        quads = [
+            (a * nt + c, a * nt + nt + c, a * nt + nt + 1 + c, a * nt + 1 + c) for a in range(nu - 1) for c in range(nt - 1)
+        ]
+        draped, uv = _drape(surface, flat, centre, surface.t_face + rng.uniform(-0.01, 0.04), 0.0013)
         shade = tuple(float(np.clip(c * rng.uniform(0.75, 1.3), 0, 1)) for c in b["shade"])
         tape = materials.simple(f"{tag}_tape{i}", shade, 0.4)
         loop_uv = [uv[j] for f in quads for j in f]

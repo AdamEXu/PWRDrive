@@ -10,11 +10,13 @@ def render_index(scene, path):
     """Render a one-sample index map (H x W ints, 0 = not bumper) with the current camera.
 
     Kept separate from the beauty render because motion blur, depth of field and antialiasing
-    would make the index noisy. Clear panels let the index through, as they do for a person.
+    would make the index noisy. Objects with a true "see_through" property (clear panels) are left
+    out, because a person can see and label a bumper behind them.
     """
     import OpenImageIO as oiio
 
     layer = bpy.context.view_layer
+    panels = [o for o in scene.objects if o.get("see_through") and not o.hide_render]
     render, cycles, camera = scene.render, scene.cycles, scene.camera.data
     image = render.image_settings
     saved = [
@@ -27,7 +29,6 @@ def render_index(scene, path):
         (cycles, "filter_width"),
         (camera.dof, "use_dof"),
         (layer, "use_pass_object_index"),
-        (layer, "pass_alpha_threshold"),
         (image, "file_format"),
         (image, "color_depth"),
     ]
@@ -39,13 +40,17 @@ def render_index(scene, path):
     cycles.samples, cycles.use_denoising, cycles.use_adaptive_sampling = 1, False, False
     cycles.filter_width = 0.01
     camera.dof.use_dof = False
-    layer.use_pass_object_index, layer.pass_alpha_threshold = True, 0.5
+    layer.use_pass_object_index = True
+    for obj in panels:
+        obj.hide_render = True
     if hasattr(image, "media_type"):
         image.media_type = "MULTI_LAYER_IMAGE"
     image.file_format, image.color_depth = "OPEN_EXR_MULTILAYER", "32"
     try:
         bpy.ops.render.render(write_still=True)
     finally:
+        for obj in panels:
+            obj.hide_render = False
         for owner, key, value in saved:
             setattr(owner, key, value)
 
