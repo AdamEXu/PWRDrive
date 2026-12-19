@@ -16,8 +16,8 @@ import camera
 import cv2
 import numpy as np
 
-# Frames where a camera effect or the scene leaves nothing to learn from.
-DARK = 14
+# Median level below which a frame is darker than any real one.
+DARK = 24
 
 
 def main():

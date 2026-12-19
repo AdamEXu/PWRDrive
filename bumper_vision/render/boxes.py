@@ -7,7 +7,8 @@ CLASSES = ("red_bumper", "blue_bumper")
 # In pixels of a frame 640 wide. Real labels go down to about 3 px high and 10 px wide (5th percentile 4 x 10).
 MIN_WIDTH, MIN_HEIGHT, MIN_AREA = 7.0, 3.0, 20.0
 # Small patches need a clear colour; on large ones a person can read a dim or navy bumper.
-MIN_COLOUR_SMALL, MIN_COLOUR_LARGE = 16.0, 5.0
+# The very large ones only need light, since white digits and warm lamps can cancel their colour.
+MIN_COLOUR_SMALL, MIN_COLOUR_LARGE, LARGE_AREA, MIN_LIGHT = 20.0, 5.0, 400.0, 28.0
 # A patch smaller than PATCH_AREA must also show this share of the bumper side facing the camera.
 MIN_SHARE, PATCH_AREA = 0.08, 150.0
 SIDE_METRES = 0.85 * 0.13
@@ -24,15 +25,15 @@ def _visible(mask, per_px):
 
 
 def _colourful(image, mask, cls):
-    """How far the pixels lean to the alliance colour, 0-255. Low for silhouettes and blown-out bumpers."""
+    """Lean of the pixels to the alliance colour (low for silhouettes and blown-out bumpers) and their brightness."""
     small = cv2.resize(mask.astype(np.float32), image.shape[1::-1], interpolation=cv2.INTER_AREA) > 0.6
     if not small.any():
         small = cv2.resize(mask.astype(np.float32), image.shape[1::-1], interpolation=cv2.INTER_AREA) > 0.25
     if not small.any():
-        return 0.0
+        return 0.0, 0.0
     b, g, r = image[small].astype(float).T
     lean = r - np.maximum(g, b) if cls == 0 else b - r
-    return float(np.percentile(lean, 60))
+    return float(np.percentile(lean, 60)), float(np.percentile(np.maximum(np.maximum(r, g), b), 60))
 
 
 def find(ids, robots, image, focal_px640):
@@ -60,11 +61,16 @@ def find(ids, robots, image, focal_px640):
             "visible_px640": round(len(xs) / per_px**2, 1),
             "robot": robot["id"],
         }
-        colour = entry["colour"] = round(_colourful(image, mask, cls), 1)
+        colour, light = _colourful(image, mask, cls)
+        entry["colour"] = round(colour, 1)
         big = (x1 - x0) / per_px >= MIN_WIDTH and (y1 - y0) / per_px >= MIN_HEIGHT and len(xs) / per_px**2 >= MIN_AREA
         area = len(xs) / per_px**2
         hidden = area < PATCH_AREA and area < MIN_SHARE * SIDE_METRES * (focal_px640 / robot["distance"]) ** 2
-        reason = "size" if not big else "hidden" if hidden else "colour" if colour < (MIN_COLOUR_SMALL if area < PATCH_AREA else MIN_COLOUR_LARGE) else None
+        if area >= LARGE_AREA:
+            clear = light >= MIN_LIGHT
+        else:
+            clear = colour >= (MIN_COLOUR_SMALL if area < PATCH_AREA else MIN_COLOUR_LARGE)
+        reason = "size" if not big else "hidden" if hidden else "colour" if not clear else None
         if reason:
             skipped.append({**entry, "reason": reason})
         else:
