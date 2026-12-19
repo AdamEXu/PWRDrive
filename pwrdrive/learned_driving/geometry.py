@@ -183,17 +183,17 @@ def route(F, table, x, y, gx, gy):
     qx, qy = push_to_free(F, gx, gy, F.route_radius)
     if line_free(F, px, py, qx, qy):
         return math.hypot(x - gx, y - gy), gx, gy
-    best, at = 1e9, -1
+    best, at = 1e18, -1
     for i in range(F.nav.shape[0]):
-        d = math.hypot(F.nav[i, 0] - x, F.nav[i, 1] - y) + table[i]
-        if d < best and line_free(F, px, py, F.nav[i, 0], F.nav[i, 1]):
-            best, at = d, i
+        away = math.hypot(F.nav[i, 0] - x, F.nav[i, 1] - y)
+        if away + table[i] < best and line_free(F, px, py, F.nav[i, 0], F.nav[i, 1]):
+            best, at = away + table[i], i
     if at < 0:
         return math.hypot(x - gx, y - gy), gx, gy
     if math.hypot(F.nav[at, 0] - x, F.nav[at, 1] - y) < 0.05:
         # Standing on the node: aim at its successor, or the waypoint direction is noise.
         for j in range(F.nav.shape[0]):
-            step = F.nav_d[at, j]
+            step = math.hypot(F.nav[j, 0] - F.nav[at, 0], F.nav[j, 1] - F.nav[at, 1])
             if step > 0.05 and abs(step + table[j] - table[at]) < 1e-9:
                 return best, F.nav[j, 0], F.nav[j, 1]
         return best, gx, gy

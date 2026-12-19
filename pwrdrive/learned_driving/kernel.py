@@ -498,55 +498,46 @@ def write_obs(e, F, K, o):
 
 
 @njit
-def drive_tick(e, K, cx, cy, cw):
-    """One 50 Hz tick of the robot under test: delay, steering lag, tire and motor limits."""
-    e.head = (e.head + 1) % CMD_RING
-    e.cmd[e.head, 0], e.cmd[e.head, 1], e.cmd[e.head, 2] = cx, cy, cw
-    at = (e.head - e.delay) % CMD_RING
-    c, s = math.cos(e.yaw), math.sin(e.yaw)
-    ux = c * e.cmd[at, 0] + s * e.cmd[at, 1]
-    uy = -s * e.cmd[at, 0] + c * e.cmd[at, 1]
-    uw = e.cmd[at, 2]
-    bx = c * e.vx + s * e.vy
-    by = -s * e.vx + c * e.vy
+def body_accel(plant, r, dt, ux, uy, uw, bx, by, w, az):
+    """Swerve force law for one step: body-frame command and velocity to body acceleration.
 
-    r = K.module_offset
+    `plant` is (tau, gain, a0, droop, steer_k, wheel_cof, mass, moi), `r` the module offset.
+    Advances the four wheel azimuths in `az` in place.
+    """
+    tau, gain, a0, droop, steer_k, cof, mass, moi = plant
     sum_r2 = 8.0 * r * r
-    quarter = 0.25 * e.mass
-    k = quarter / e.tau
-    blend = 1.0 - math.exp(-e.steer_k * TICK)
-    slip_x = np.empty(4)
-    slip_y = np.empty(4)
-    ca = np.empty(4)
-    sa = np.empty(4)
-    roll = np.empty(4)
+    quarter = 0.25 * mass
+    k = quarter / tau
+    blend = 1.0 - math.exp(-steer_k * dt)
+    most = STEER_RATE_CAP * dt
+    slip_x, slip_y = np.empty(4), np.empty(4)
+    ca, sa, roll = np.empty(4), np.empty(4), np.empty(4)
     mean_x = mean_y = yaw_slip = 0.0
     for i in range(4):
         rx = r if i < 2 else -r
         ry = r if i % 2 == 0 else -r
         mx, my = ux - uw * ry, uy + uw * rx
         speed = math.hypot(mx, my)
-        err = wrap(math.atan2(my, mx) - e.az[i])
+        err = wrap(math.atan2(my, mx) - az[i])
         if abs(err) > 0.5 * math.pi:
             err = wrap(err + math.pi)
             speed = -speed
         if abs(err) >= STEER_DEADBAND:
-            turn = clip(err * blend, -STEER_RATE_CAP * TICK, STEER_RATE_CAP * TICK)
-            e.az[i] = wrap(e.az[i] + turn)
-        ca[i], sa[i] = math.cos(e.az[i]), math.sin(e.az[i])
-        gx, gy = bx - e.w * ry, by + e.w * rx
+            az[i] = wrap(az[i] + clip(err * blend, -most, most))
+        ca[i], sa[i] = math.cos(az[i]), math.sin(az[i])
+        gx, gy = bx - w * ry, by + w * rx
         roll[i] = gx * ca[i] + gy * sa[i]
-        slip_x[i] = e.gain * speed * ca[i] - gx
-        slip_y[i] = e.gain * speed * sa[i] - gy
+        slip_x[i] = gain * speed * ca[i] - gx
+        slip_y[i] = gain * speed * sa[i] - gy
         mean_x += 0.25 * slip_x[i]
         mean_y += 0.25 * slip_y[i]
         yaw_slip += (rx * slip_y[i] - ry * slip_x[i]) / sum_r2
 
-    q = TICK / e.tau
+    q = dt / tau
     g_t = (1.0 - math.exp(-q)) / q - 1.0
-    q = TICK * k * sum_r2 / e.moi
+    q = dt * k * sum_r2 / moi
     g_w = (1.0 - math.exp(-q)) / q - 1.0
-    grip = e.cof * quarter * GRAVITY
+    grip = cof * quarter * GRAVITY
     fx = fy = torque = 0.0
     for i in range(4):
         rx = r if i < 2 else -r
@@ -555,7 +546,7 @@ def drive_tick(e, K, cx, cy, cw):
         dy = k * (slip_y[i] + g_t * mean_y + g_w * yaw_slip * rx)
         along = dx * ca[i] + dy * sa[i]
         side = -dx * sa[i] + dy * ca[i]
-        motor = quarter * max(e.a0 - e.droop * math.copysign(1.0, along) * roll[i], 0.0)
+        motor = quarter * max(a0 - droop * math.copysign(1.0, along) * roll[i], 0.0)
         cap = min(motor, grip)
         along = clip(along, -cap, cap)
         cap = math.sqrt(max(grip * grip - along * along, 0.0))
@@ -564,11 +555,32 @@ def drive_tick(e, K, cx, cy, cw):
         fx += px
         fy += py
         torque += rx * py - ry * px
+    return fx / mass, fy / mass, torque / moi
 
-    ax, ay = fx / e.mass, fy / e.mass
+
+@njit
+def drive_tick(e, K, cx, cy, cw):
+    """One 50 Hz tick of the robot under test: delay, steering lag, tire and motor limits."""
+    e.head = (e.head + 1) % CMD_RING
+    e.cmd[e.head, 0], e.cmd[e.head, 1], e.cmd[e.head, 2] = cx, cy, cw
+    at = (e.head - e.delay) % CMD_RING
+    c, s = math.cos(e.yaw), math.sin(e.yaw)
+    plant = (e.tau, e.gain, e.a0, e.droop, e.steer_k, e.cof, e.mass, e.moi)
+    ax, ay, alpha = body_accel(
+        plant,
+        K.module_offset,
+        TICK,
+        c * e.cmd[at, 0] + s * e.cmd[at, 1],
+        -s * e.cmd[at, 0] + c * e.cmd[at, 1],
+        e.cmd[at, 2],
+        c * e.vx + s * e.vy,
+        -s * e.vx + c * e.vy,
+        e.w,
+        e.az,
+    )
     e.vx += (c * ax - s * ay) * TICK
     e.vy += (s * ax + c * ay) * TICK
-    e.w += torque / e.moi * TICK
+    e.w += alpha * TICK
     e.x += e.vx * TICK
     e.y += e.vy * TICK
     e.yaw = wrap(e.yaw + e.w * TICK)
