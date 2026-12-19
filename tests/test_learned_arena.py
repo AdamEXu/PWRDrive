@@ -538,6 +538,15 @@ def test_version_1s_world_judges_arena_controllers_as_it_always_did():
     assert got.tobytes() == want.tobytes()
 
 
+def test_the_retuned_baseline_copes_with_contact_and_delay():
+    def arrived(who, lineup):
+        seeds = np.arange(9_000_000, 9_000_120, dtype=np.uint64)
+        return summarize(run_worlds(who, lineup, seeds, split="train"))["arrived"]
+
+    assert arrived("baseline", Lineup.EMPTY) > 0.9
+    assert arrived("baseline", Lineup.DEFENDED) > arrived("baseline_v1", Lineup.DEFENDED) + 0.08
+
+
 def test_evaluation_fills_every_slot_that_needs_a_brain():
     seeds = seeds_for("validation", Lineup.MATCH, 20)
     with pytest.raises(ValueError, match="needs opponents"):

@@ -85,8 +85,35 @@ class BaselineConfig:
     impact_cost: float = 0.0
 
 
-# For the arena, where contact is priced by speed and commands arrive up to 260 ms late.
-ARENA_BASELINE = BaselineConfig(lag_s=0.13, impact_cost=3.0)
+# For the arena, where contact is priced by speed and commands arrive up to 260 ms late: found by
+# `tune_baseline --arena` on training seeds against the training behaviours.
+ARENA_BASELINE = BaselineConfig(
+    horizon_s=1.077,
+    lag_s=0.092,
+    brake=1.5,
+    pos_gain=1.457,
+    yaw_gain=1.37,
+    yaw_accel=12.137,
+    max_turn=3.307,
+    other_radius=0.718,
+    robot_margin=0.05,
+    margin_growth=0.0,
+    stale_growth=0.626,
+    structure_margin=0.135,
+    hit_cost=96.931,
+    margin_cost=1.786,
+    discount_s=2.677,
+    switch_cost=0.0,
+    yaw_cost=0.271,
+    end_cost=0.2,
+    detour_speed=1.46,
+    detour_radius=1.323,
+    track_accel=3.801,
+    track_pos_sigma=0.129,
+    track_vel_sigma=0.05,
+    wheel_trust=0.297,
+    impact_cost=4.738,
+)
 
 
 class _Params(NamedTuple):
