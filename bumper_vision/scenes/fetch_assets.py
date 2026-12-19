@@ -1,4 +1,4 @@
-"""Download the CC0 people and background assets and copy in the AdvantageScope field model.
+"""Download the CC0 people and background assets and open fonts, and copy in the AdvantageScope field model.
 
     uv run --no-project scenes/fetch_assets.py
 
@@ -44,6 +44,27 @@ HDRIS = [
 ]
 TEXTURES = ["wood_floor", "laminate_floor_02", "concrete_floor_02", "factory_wall", "whitewashed_brick"]
 
+FONTS = [
+    "alfaslabone/AlfaSlabOne-Regular",
+    "anton/Anton-Regular",
+    "archivoblack/ArchivoBlack-Regular",
+    "barlow/Barlow-Bold",
+    "barlowcondensed/BarlowCondensed-Bold",
+    "bebasneue/BebasNeue-Regular",
+    "blackopsone/BlackOpsOne-Regular",
+    "comicneue/ComicNeue-Bold",
+    "courierprime/CourierPrime-Bold",
+    "firasans/FiraSans-ExtraBold",
+    "graduate/Graduate-Regular",
+    "poppins/Poppins-Bold",
+    "poppins/Poppins-ExtraBoldItalic",
+    "russoone/RussoOne-Regular",
+    "sairastencilone/SairaStencilOne-Regular",
+    "secularone/SecularOne-Regular",
+    "squadaone/SquadaOne-Regular",
+    "titilliumweb/TitilliumWeb-Black",
+]
+
 
 def get(url: str) -> bytes:
     return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "asset-fetch/1.0"})).read()
@@ -69,6 +90,9 @@ def main() -> None:
     for t in TEXTURES:
         maps = json.loads(get(f"https://api.polyhaven.com/files/{t}"))
         save(maps["Diffuse"]["1k"]["jpg"]["url"], DATA / f"assets/polyhaven/tex/{t}_diff.jpg")
+
+    for f in FONTS:
+        save(f"https://raw.githubusercontent.com/google/fonts/main/ofl/{f}.ttf", DATA / "assets/fonts" / f"{Path(f).name}.ttf")
 
 
 if __name__ == "__main__":

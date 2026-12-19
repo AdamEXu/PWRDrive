@@ -1,13 +1,13 @@
 """Team number glyphs as flat meshes, cut finely enough to drape over a padded bumper."""
 
 import functools
-import os
+from pathlib import Path
 
 import bmesh
 import bpy
 import numpy as np
 
-FONT_DIRS = ("/System/Library/Fonts/Supplemental", os.path.expanduser("~/bumper-vision/fonts"))
+FONTS = Path(__file__).resolve().parents[1] / "data/assets/fonts"
 CUT = 0.0065
 
 # Varsity-style strokes on a 6 x 10 grid. A closed stroke repeats its first point.
@@ -72,11 +72,10 @@ def _block_text(text, spacing):
 
 
 def font_path(name):
-    for folder in FONT_DIRS:
-        path = os.path.join(folder, name + ".ttf")
-        if os.path.exists(path):
-            return path
-    return None
+    path = FONTS / f"{name}.ttf"
+    if not path.exists():
+        raise FileNotFoundError(f"{path}: run scenes/fetch_assets.py")
+    return str(path)
 
 
 @functools.cache
