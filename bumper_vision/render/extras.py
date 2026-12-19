@@ -230,7 +230,7 @@ def _finish(mb, name, palette, col):
 
 
 def _clear_palette(rng):
-    haze = float(rng.uniform(0.03, 0.22))
+    haze = float(rng.uniform(0.02, 0.12))
     return {
         "sheet": M.polycarbonate("RND_sheet", haze=haze, detail=float(rng.uniform(4, 14))),
         "edge": M.solid("RND_sheet_edge", (0.45, 0.52, 0.52), 0.3),

@@ -27,7 +27,7 @@ from robot import build_robot, remove_robot
 
 SCALE = 2
 # Share of frames with the camera robot's mechanism in view, and with clear plastic over the whole lens.
-MECHANISM, GUARD = 0.42, 0.14
+MECHANISM, GUARD = 0.42, 0.10
 REEF_TOPS = {"FIELD_reef_top_red": 250, "FIELD_reef_top_blue": 251}
 LENSES, LENS_WEIGHTS = ("gopro", "wide", "normal"), (0.6, 0.18, 0.22)
 # Share of the frame kept when the camera robot's own deck fills the bottom, as in the cropped real frames.

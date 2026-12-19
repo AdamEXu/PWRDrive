@@ -11,6 +11,8 @@ MIN_WIDTH, MIN_HEIGHT, MIN_AREA = 7.0, 3.0, 20.0
 MIN_COLOUR_SMALL, MIN_COLOUR_LARGE, LARGE_AREA, MIN_LIGHT = 20.0, 5.0, 400.0, 28.0
 # A patch smaller than PATCH_AREA must also show this share of the bumper side facing the camera.
 MIN_SHARE, PATCH_AREA = 0.08, 150.0
+# Such a patch must also fill this much of its box: far slivers on either side of a pole show nothing in between.
+MIN_FILL = 0.22
 SIDE_METRES = 0.85 * 0.13
 
 
@@ -71,7 +73,9 @@ def find(ids, robots, image, focal_px640):
         entry["colour"] = round(colour, 1)
         big = (x1 - x0) / per_px >= MIN_WIDTH and (y1 - y0) / per_px >= MIN_HEIGHT and len(xs) / per_px**2 >= MIN_AREA
         area = len(xs) / per_px**2
-        hidden = area < PATCH_AREA and area < MIN_SHARE * SIDE_METRES * (focal_px640 / robot["distance"]) ** 2
+        fill = len(xs) / ((x1 - x0) * (y1 - y0))
+        share = area / (SIDE_METRES * (focal_px640 / robot["distance"]) ** 2)
+        hidden = area < PATCH_AREA and (share < MIN_SHARE or fill < MIN_FILL)
         if area >= LARGE_AREA:
             clear = light >= MIN_LIGHT
         else:

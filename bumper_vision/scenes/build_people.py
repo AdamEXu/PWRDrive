@@ -174,13 +174,13 @@ def region(bone, height, sleeve, shorts):
     if bone.startswith("lowerleg"):
         return "skin" if shorts else "bottom"
     if bone.startswith(("upperleg", "pelvis", "root")):
-        return "top" if height > -1.15 else "bottom"
+        return "top" if height > -0.5 else "bottom"
     if bone.startswith("lowerarm"):
         return "top" if sleeve else "skin"
     if bone.startswith("upperarm"):
         return "top" if sleeve or bone.startswith("upperarm01") else "skin"
     if bone.startswith(("spine", "breast", "clavicle", "shoulder")):
-        return "top" if height > -1.15 or bone != "spine05" else "bottom"
+        return "top" if height > -0.5 or bone != "spine05" else "bottom"
     return "skin"
 
 

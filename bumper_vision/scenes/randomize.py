@@ -280,26 +280,26 @@ def scuff_map(rng, field, width=3072):
     height = round((y1 - y0) * scale)
     dark = np.zeros(width * height, np.float32)
     busy = [*field["reefs"].values(), (0.9, 0.9), (0.9, field["width"] - 0.9), (field["length"] - 0.9, 0.9), (field["length"] - 0.9, field["width"] - 0.9)]
-    for _ in range(int(rng.integers(60, 420))):
+    for _ in range(int(rng.integers(700, 4500))):
         if rng.random() < 0.6:
             cx, cy = busy[int(rng.integers(len(busy)))]
             x, y = rng.normal(cx, 1.3), rng.normal(cy, 1.3)
         else:
             x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
-        length, turn = rng.exponential(1.1) + 0.15, rng.normal(0, 1.1)
+        # Most marks are short dashes, the rest long arcs.
+        length, turn = (rng.uniform(0.08, 0.5), rng.normal(0, 1.5)) if rng.random() < 0.6 else (rng.exponential(1.3) + 0.3, rng.normal(0, 1.1))
         s = np.arange(0, length, 0.6 / scale)
         angle = rng.uniform(0, 2 * math.pi) + turn * s + rng.normal(0, 0.6) * s**2
         path = np.stack((x + np.cumsum(np.cos(angle)) * 0.6 / scale, y + np.cumsum(np.sin(angle)) * 0.6 / scale))
         across = np.stack((-np.sin(angle), np.cos(angle)))
-        strength = rng.uniform(0.02, 0.11) * np.sin(np.pi * np.clip(s / length, 0.02, 0.98)) * (0.6 + 0.4 * np.sin(s * rng.uniform(8, 60)))
-        wheel = rng.uniform(0.006, 0.022)
+        strength = rng.uniform(0.05, 0.40) * np.sin(np.pi * np.clip(s / length, 0.02, 0.98)) * (0.6 + 0.4 * np.sin(s * rng.uniform(8, 60)))
+        wheel = rng.uniform(0.004, 0.016)
         # One wheel, or the pair of one side of a drivetrain.
         for offset in ((0.0,), (0.0, rng.uniform(0.45, 0.6)))[int(rng.random() < 0.45)]:
-            for _ in range(7):
-                px = path + across * (offset + rng.uniform(-wheel, wheel, len(s)))
-                u, v = ((px[0] - x0) * scale).astype(int), ((px[1] - y0) * scale).astype(int)
-                ok = (u >= 0) & (u < width) & (v >= 0) & (v < height)
-                np.add.at(dark, v[ok] * width + u[ok], strength[ok])
+            px = path[:, None] + across[:, None] * (offset + rng.uniform(-wheel, wheel, (7, len(s))))
+            u, v = ((px[0] - x0) * scale).astype(int), ((px[1] - y0) * scale).astype(int)
+            ok = (u >= 0) & (u < width) & (v >= 0) & (v < height)
+            np.add.at(dark, (v * width + u)[ok], np.broadcast_to(strength, u.shape)[ok])
     marks = 0.5 * np.exp(-dark)
     for _ in range(int(rng.integers(0, 60))):
         # Dropped paper, zip ties and lint show up as pale specks.
@@ -314,13 +314,13 @@ def scuff_map(rng, field, width=3072):
 
 def wear_field(rng):
     """Vary what gets dirty or is bought in different shades: clear sheets, and the coloured reef tops."""
-    for name, most in (("polycarbonate", 0.14), ("reef_dome", 0.45)):
+    for name, most in (("polycarbonate", 0.10), ("reef_dome", 0.07)):
         if name in bpy.data.materials:
-            M.polycarbonate(name, haze=float(rng.uniform(0.02, most)))
+            M.polycarbonate(name, haze=float(rng.uniform(0.005, most)))
     for name, base in (("reef_top_red", M.REEF_RED), ("reef_top_blue", M.REEF_BLUE)):
         if name in bpy.data.materials:
-            lift = rng.uniform(0, 0.03)
-            M.solid(name, tuple(float(c * k + lift) for c, k in zip(base, rng.uniform(0.75, 1.5, 3))), float(rng.uniform(0.2, 0.5)))
+            level, lift = rng.uniform(0.8, 2.2), rng.uniform(0, 0.012)
+            M.solid(name, tuple(float(c * level * k + lift) for c, k in zip(base, rng.uniform(0.8, 1.25, 3))), float(rng.uniform(0.35, 0.7)))
 
 
 def people_on_field(rng, people, space):
