@@ -5,7 +5,8 @@
     uv run python -m pwrdrive.learned_driving.arena_eval baseline --lineups duel match \\
         --opponents baseline pwrdrive.learned_driving.policy:learned
 
-Controllers are those of `evaluate`: version 1's run unchanged. Opponents fill the slots that
+Controllers are those of `evaluate`: version 1's run unchanged. A path ending in .npz is a
+version 2 checkpoint. Opponents fill the slots that
 line-ups leave to brains, in either role; as a defender, a version 1 controller simply drives at
 its mark. Tune against `validation`. `held_out_v2` is for final numbers, adds the line-up with
 the held-out behaviours, and logs that it was opened.
@@ -18,6 +19,7 @@ import json
 import math
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -25,8 +27,9 @@ import numpy as np
 
 from .arena import ArenaEnv, Controller, LegacyObserver, OpponentPool
 from .arena_config import HELD_OUT_SPLITS, MAX_ROBOTS, ArenaConfig, Lineup
+from .arena_policy import ArenaPolicy
 from .baseline import ARENA_BASELINE, Baseline
-from .config import EnvConfig, Outcome, Scenario, seeds_for
+from .config import TICK, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv, EnvSpec
 from .evaluate import load_controller
 
@@ -41,6 +44,8 @@ BUILT_IN = {
 def factory(name: Factory) -> Callable[[EnvSpec], Controller]:
     if not isinstance(name, str):
         return name
+    if name.endswith(".npz"):
+        return lambda spec: ArenaPolicy(name)
     return BUILT_IN.get(name) or partial(load_controller, name)
 
 
@@ -124,6 +129,7 @@ def summarize(e: np.ndarray) -> dict[str, float]:
     }
 
 
+META = ("controller", "split", "episodes", "opponents", "skip", "delay_ms")
 COLUMNS = (
     ("arrived", "arrive%", 100),
     ("arrived_se", "+-se", 100),
@@ -163,12 +169,15 @@ def evaluate(
     config: ArenaConfig | None = None,
     opponents: Sequence[Factory] = (),
     threads: int = DEFAULT_THREADS,
+    skip: int = 0,
 ) -> dict[str, dict[str, float]]:
+    """`skip` leaves out the first seeds of every block, for choices that must not use the
+    episodes a report is made on."""
     runs = {
         k.name.lower(): run_worlds(
             controller,
             k,
-            seeds_for(split, k, episodes),
+            seeds_for(split, k, skip + episodes)[skip:],
             split=split,
             config=config,
             opponents=opponents,
@@ -181,6 +190,13 @@ def evaluate(
     return results
 
 
+def fixed_delay(ms: int) -> ArenaConfig:
+    """The arena with every command exactly this late."""
+    ticks = round(ms / 1000 / TICK)
+    rand = replace(ArenaConfig().randomization, command_delay=(ticks, ticks), command_jitter=(0, 0))
+    return ArenaConfig(randomization=rand)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("controller", help=f"{', '.join(BUILT_IN)} or module:factory")
@@ -189,6 +205,8 @@ def main() -> None:
     p.add_argument("--lineups", nargs="+", choices=[k.name.lower() for k in Lineup])
     p.add_argument("--opponents", nargs="+", default=(), help="controllers for brain slots")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
+    p.add_argument("--skip", type=int, default=0, help="seeds to pass over in every block")
+    p.add_argument("--delay-ms", type=int, help="one command delay for all, instead of the mix")
     p.add_argument("--json", type=Path, help="also write the results here")
     args = p.parse_args()
     start = time.perf_counter()
@@ -199,13 +217,15 @@ def main() -> None:
         lineups=[Lineup[k.upper()] for k in args.lineups] if args.lineups else None,
         opponents=args.opponents,
         threads=args.threads,
+        skip=args.skip,
+        config=None if args.delay_ms is None else fixed_delay(args.delay_ms),
     )
     print(f"{args.controller}  split={args.split}  opponents={list(args.opponents)}")
     print(format_table(results))
     print(f"{time.perf_counter() - start:.1f} s")
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        meta = {k: getattr(args, k) for k in ("controller", "split", "episodes", "opponents")}
+        meta = {k: getattr(args, k) for k in META}
         args.json.write_text(json.dumps({**meta, "results": results}, indent=2) + "\n")
 
 

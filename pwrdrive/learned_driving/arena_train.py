@@ -278,7 +278,9 @@ class Trainer:
 
     def start_env(self) -> None:
         a = self.args
-        reward = ArenaReward(defend_time=a.defend_time, defend_approach=a.defend_approach)
+        reward = ArenaReward(
+            defend_time=a.defend_time, defend_approach=a.defend_approach, foul=a.foul
+        )
         cfg = ArenaConfig(
             lineup_weights=tuple(a.lineups), defender_knows_goal=a.knows_goal, reward=reward
         )
@@ -641,6 +643,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "idle defender earns more than one that tries, and learners settle on idling",
     )
     p.add_argument("--defend-approach", type=float, default=0.3, help="per metre")
+    p.add_argument(
+        "--foul",
+        type=float,
+        default=-14.0,
+        help="each. The arena's -7 is about what three seconds of delay earn at this defend-time",
+    )
     p.add_argument(
         "--knows-goal",
         type=float,

@@ -11,6 +11,7 @@ from pwrdrive.learned_driving import arena_policy as ap
 from pwrdrive.learned_driving import policy as v1
 from pwrdrive.learned_driving.arena import ArenaEnv
 from pwrdrive.learned_driving.arena_config import ArenaConfig, Lineup
+from pwrdrive.learned_driving.arena_eval import evaluate, fixed_delay, run_worlds
 from pwrdrive.learned_driving.config import Scenario, seeds_for
 
 
@@ -51,6 +52,20 @@ def test_widened_network_acts_like_the_old_one():
     before = v1.forward(np, old, ego[:, : v1.EGO_SIZE], tracks[..., : v1.OTHER_SIZE])
     after = v1.forward(np, ap.widen(old, rng), ego, tracks)
     np.testing.assert_allclose(after, before, atol=1e-5)
+
+
+def test_checkpoints_run_by_path_on_chosen_seeds_and_delays(tmp_path):
+    rng = np.random.default_rng(3)
+    net = ap.init_net(rng, ap.EGO_SIZE, ap.TRACK_FEATURES, 3, 0.1)
+    path = tmp_path / "p.npz"
+    stats = {"norm/mean": np.zeros(200, np.float32), "norm/std": np.ones(200, np.float32)}
+    np.savez(path, **{f"pi/{k}": w for k, w in net.items()}, **stats)
+    config = fixed_delay(140)
+    assert config.randomization.command_delay == (7, 7)
+    kw = {"config": config, "opponents": [str(path)], "threads": 2}
+    got = evaluate(str(path), episodes=3, skip=5, lineups=[Lineup.DUEL], **kw)["duel"]
+    e = run_worlds(str(path), Lineup.DUEL, seeds_for("validation", Lineup.DUEL, 8)[5:], **kw)
+    assert got["return_mean"] == pytest.approx(e["ret"][:, 0].mean())
 
 
 def test_advantages_stop_at_the_right_places():
