@@ -171,13 +171,13 @@ def carpet():
     wear = n.add("ShaderNodeValue", name="carpet_wear")
     wear.outputs[0].default_value = 0.35
     fibre = n.ramp(n.noise(260.0, 2.0, 0.7), [(0.34, 0.15), (0.50, 0.75), (0.66, 2.3)])
-    tufts = n.ramp(n.noise(55.0, 3.0, 0.75), [(0.3, 0.55), (0.7, 1.45)])
+    tufts = n.ramp(n.noise(55.0, 3.0, 0.75), [(0.3, 0.4), (0.7, 1.7)])
     blotch = n.ramp(n.noise(1.1, 7.0, 0.65), [(0.3, 0.55), (0.7, 1.35)])
     stretched = n.add("ShaderNodeMapping", {"Vector": n.add("ShaderNodeTexCoord").outputs["Object"], "Scale": (0.5, 9.0, 1.0), "Rotation": (0, 0, 0.7)})
     streaks = n.ramp(n.noise(1.0, 5.0, 0.6, stretched), [(0.35, 0.88), (0.65, 1.06)])
     grime = n.mix(wear.outputs[0], (1, 1, 1), n.mix(1.0, blotch, streaks, "MULTIPLY"))
     level = n.math("MULTIPLY", n.math("MULTIPLY", fibre, tufts), tone.outputs[0])
-    color = n.mix(1.0, n.mix(1.0, n.add("ShaderNodeCombineColor", {"Red": level, "Green": level, "Blue": level}), grime, "MULTIPLY"), (0.96, 1.0, 1.02), "MULTIPLY")
+    color = n.mix(1.0, n.mix(1.0, n.add("ShaderNodeCombineColor", {"Red": level, "Green": level, "Blue": level}), grime, "MULTIPLY"), (0.96, 1.0, 0.97), "MULTIPLY")
     bump = n.bump(fibre, 0.5, 0.002)
     n.surface(n.principled(Base_Color=color, Roughness=0.95, Normal=bump, Sheen_Weight=0.15, Specular_IOR_Level=0.15))
     return mat

@@ -19,7 +19,7 @@ HDRI = ROOT / "data/assets/polyhaven/hdri"
 PEOPLE = ROOT / "data/field/people.blend"
 
 BUMPERLIKE = {
-    "red": [(0.42, 0.010, 0.014), (0.55, 0.02, 0.02), (0.30, 0.008, 0.02), (0.60, 0.05, 0.03)],
+    "red": [(0.42, 0.010, 0.014), (0.55, 0.02, 0.02), (0.30, 0.008, 0.02), (0.50, 0.03, 0.03)],
     "blue": [(0.008, 0.035, 0.30), (0.012, 0.09, 0.48), (0.01, 0.02, 0.14), (0.03, 0.16, 0.55)],
 }
 NEUTRAL = [(0.012, 0.012, 0.014), (0.05, 0.05, 0.055), (0.45, 0.45, 0.45), (0.75, 0.75, 0.75), (0.02, 0.025, 0.05)]
@@ -38,11 +38,11 @@ def alliance_color(rng):
     return pick(rng, BUMPERLIKE["red" if rng.random() < 0.5 else "blue"])
 
 
-def shirt_color(rng, biased=0.4):
+def shirt_color(rng, biased=0.33):
     roll = rng.random()
     if roll < biased:
         return alliance_color(rng)
-    return pick(rng, NEUTRAL if roll < biased + (1 - biased) * 0.7 else BRIGHT)
+    return pick(rng, NEUTRAL if roll < biased + (1 - biased) * 0.75 else BRIGHT)
 
 
 class Boxes:
@@ -341,7 +341,7 @@ def photo_backdrop(rng, col, field, scene):
     nodes["env_mix"].inputs["Fac"].default_value = 1.0
     nodes["env_bg"].inputs["Strength"].default_value = rng.uniform(0.6, 1.3) / max(typical, 1e-3)
     cx, cy = field["length"] / 2, field["width"] / 2
-    color, power = kelvin(rng), rng.uniform(60, 170)
+    color, power = kelvin(rng), rng.uniform(250, 600)
     for x in np.linspace(1.5, field["length"] - 1.5, 5):
         for y in (1.5, field["width"] - 1.5):
             area_light("RND_lamp", color, power, (1.0, 0.6), (x, y, 6.5), Matrix.Identity(4), col, visible=False)

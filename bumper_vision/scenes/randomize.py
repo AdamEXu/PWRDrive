@@ -285,10 +285,10 @@ def look(rng, scene):
     """Camera colour response: contrast, saturation, white balance."""
     view = scene.view_settings
     view.view_transform = arena.pick(rng, ["AgX", "Filmic", "Standard"])
-    options = {"AgX": ["AgX - Medium High Contrast", "AgX - High Contrast", "AgX - Punchy"], "Filmic": ["Medium High Contrast", "High Contrast"], "Standard": ["None"]}
+    options = {"AgX": ["AgX - Medium High Contrast", "AgX - High Contrast"], "Filmic": ["Medium High Contrast", "High Contrast"], "Standard": ["None"]}
     view.look = arena.pick(rng, options[view.view_transform])
     view.use_white_balance = True
-    view.white_balance_temperature = float(rng.normal(6300, 650))
+    view.white_balance_temperature = float(rng.normal(6300, 450))
     view.white_balance_tint = float(rng.normal(10, 5))
     return {"view": view.view_transform, "look": view.look, "temperature": view.white_balance_temperature}
 
@@ -315,7 +315,7 @@ def auto_expose(seed):
     r.resolution_percentage, c.samples, c.use_denoising, r.filepath, r.image_settings.file_format = saved
     luminance = pixels.reshape(h, w, 4)[..., :3] @ np.array([0.2126, 0.7152, 0.0722])
     level = float(np.mean(np.minimum(luminance, np.percentile(luminance, 92))))
-    stops = math.log2(0.14 / max(level, 1e-5)) + float(np.clip(rng.normal(0, 0.45), -1.0, 1.0))
+    stops = math.log2(0.155 / max(level, 1e-5)) + float(np.clip(rng.normal(0, 0.3), -0.8, 0.8))
     scene.view_settings.exposure = stops
     return stops
 
@@ -337,7 +337,7 @@ def setup(seed, lens=None, robots=None):
     scene.collection.children.link(col)
 
     carpet = bpy.data.materials["carpet"].node_tree.nodes
-    carpet["carpet_tone"].outputs[0].default_value = float(rng.uniform(0.035, 0.085))
+    carpet["carpet_tone"].outputs[0].default_value = float(rng.uniform(0.024, 0.06))
     carpet["carpet_wear"].outputs[0].default_value = float(rng.uniform(0.1, 0.8))
     for i in range(3):
         bpy.data.objects[f"FIELD_seam_{i}"].hide_render = bool(rng.random() < 0.3)

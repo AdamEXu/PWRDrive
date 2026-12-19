@@ -42,6 +42,9 @@ for seed in range(500):
   drawn. Add one, or a mask, if the camera should see its own robot.
 - `info` is plain JSON: camera pose and lens, venue, lights, crowd size, pieces, cage heights.
 
+Both `scenes/` and `robots/` can be on `sys.path` together: their module names do not clash.
+On an M1 Pro (Metal, 64 samples, denoised) expect about 9 to 14 s per 640x360 frame and 12 to 42 s at 960x540.
+
 ## Labels
 
 Give bumpers a `pass_index` of 1 or more: everything here uses 0. Clear sheets, nets and wire fence use
@@ -66,5 +69,8 @@ fisheye: radius = 2 f tan(theta / 2). The index pass has no anti-aliasing.
 
 - Added because the CAD has none: clear upper driver-station windows, station signs and stack lights.
 - The reef's hidden steel and small hardware are removed; 2.78 M CAD triangles become about 0.40 M.
+- Against 17 real on-field GoPro frames (medians, 12 renders): brightness 99 vs 102, contrast 47 vs 50. Renders have
+  more colour saturation (0.23 vs 0.16), a lighter carpet (about 98 vs 79) and less fine detail, partly because
+  the GoPro sharpens its output.
 - No motion blur, sensor noise, lens flare or compression. Add them as image augmentation after labelling.
 - The sign on the barge is blank, and people are clean and plain up close.
