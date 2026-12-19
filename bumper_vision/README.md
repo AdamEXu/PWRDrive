@@ -14,8 +14,27 @@ a Rubik Pi 3.
 
 - `blender/`: scripts run by Blender's own Python.
 - `robots/`: procedural robot generator, see below.
+- `real/`: builds the labelled dataset of real footage.
 - `data/` (ignored): datasets, renders, CAD, downloads, and the portable Blender in `data/tools/`.
 - `runs/` (ignored): checkpoints and run output.
+
+## Real dataset
+
+1920x1080 frames from robot-mounted GoPros. SFR and CVDE are train and val, split by match; Berkeley
+is test only. The scripts in `real/` run in this order:
+
+1. `extract.py` decodes keyframes (1 fps) of the clips in `clips.json` and drops near-duplicates.
+2. `select_frames.py` picks an even spread per clip into `frames.txt`.
+3. `prelabel.py` proposes boxes with LLMDet. Run it on Side B.
+4. `apply_review.py` turns the hand review in `review/*.txt` into `labels.json`.
+5. `export.py` writes `data/real/yolo/` and contact sheets, and refreshes `real/COUNTS.md`.
+
+`sheet.py` draws numbered proposals for reviewing. Rows below the camera robot's own bumper are
+cropped off, so image heights vary (`common.py`, `clips.json`).
+
+`yolo/ignore.json` lists regions (class, x1, y1, x2, y2 in pixels) holding reflections and bumpers
+too small or hidden to label. Do not count detections there as false positives. Frames whose labels
+most need a human look are in `real/berkeley_to_review.txt`.
 
 ## Blender
 

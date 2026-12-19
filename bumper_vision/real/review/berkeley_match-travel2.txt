@@ -12,7 +12,7 @@
 00209: =B 1808 676 1920 712 =B 1808 656 1888 675
 00211: =B 1841 685 1920 724 =B 1848 666 1886 684
 00214: =R 0 1001 188 1043
-00216: =R 1187 930 1355 978 ? red robot mostly hidden behind the reef
+00216: =R 1187 930 1355 978 ~R 38 900 90 936 ? red robot mostly hidden behind the reef
 00219: =B 1815 945 1920 1080
 00221: =B 555 592 615 606
 00224: ~B 100 650 200 676 ~R 922 679 998 711 ? red robot reflected in the dark plastic, left unlabelled

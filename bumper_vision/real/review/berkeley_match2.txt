@@ -1,6 +1,6 @@
 # The camera was knocked loose at about 260 s and then points at the ceiling; most of that is dropped.
 @berkeley/match2
-00004: 0 =B 0 660 130 702 ? second bumper under the table, behind clear plastic
+00004: 0 =B 0 660 130 702 =R 356 692 460 724 ? second bumper under the table, behind clear plastic; blurred red bumper at (356, 692)
 00020: 0
 00036: 0 =B 1354 584 1512 619 ~B 1902 687 1920 730
 00052:

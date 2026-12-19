@@ -16,7 +16,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("raw", type=Path)
     parser.add_argument("out", type=Path, help="JSONL, appended to; finished frames are skipped")
-    parser.add_argument("--frames", type=Path, required=True, help="text file of frames relative to raw")
+    parser.add_argument(
+        "--frames", type=Path, required=True, help="text file of frames relative to raw"
+    )
     parser.add_argument("--prompt", default="red robot bumper. blue robot bumper. robot.")
     parser.add_argument("--threshold", type=float, default=0.15)
     args = parser.parse_args()

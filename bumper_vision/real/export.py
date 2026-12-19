@@ -30,6 +30,7 @@ def main():
     labels = json.loads((DATA / "labels.json").read_text())
     ignore = json.loads((DATA / "ignore.json").read_text())
     unsure = json.loads((DATA / "unsure.json").read_text())
+    review = (HERE / "berkeley_to_review.txt").read_text().split()
     for folder in (OUT, SHEETS):
         if folder.exists():
             shutil.rmtree(folder)
@@ -56,16 +57,24 @@ def main():
             counts[key].update(b[0] for b in boxes)
             counts[key].update(["frames"] + (["empty"] if not boxes else []))
         tiles[f"{split}_{event}_{clip}"].append(draw(frame, boxes, 640, False, False))
-        if event == "berkeley" and frame in unsure:
-            tiles["unsure_berkeley"].append(draw(frame, boxes, 640, False, False))
 
     names = "".join(f"  {i}: {name}\n" for i, name in enumerate(CLASSES))
     (OUT / "data.yaml").write_text(
-        f"path: {OUT}\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n{names}"
+        f"train: images/train\nval: images/val\ntest: images/test\nnames:\n{names}"
     )
     (OUT / "ignore.json").write_text(json.dumps(ignored, indent=0))
     for name, images in tiles.items():
         write_sheets(images, 3, 4, SHEETS / name)
+    for frame in review:
+        tile = draw(frame, labels[frame], 1280, False, True)
+        for n, (_, *box) in enumerate(ignore.get(frame, [])):
+            corners = [round(v * 1280 / 1920) for v in box]
+            cv2.rectangle(tile, corners[:2], corners[2:], (0, 255, 255), 1)
+            cv2.putText(tile, f"?{n}", (corners[0], corners[1] - 4), 0, 0.5, (0, 255, 255), 1)
+        cv2.rectangle(tile, (0, 40), (1280, 64), (0, 0, 0), -1)
+        cv2.putText(tile, unsure[frame], (22, 58), 0, 0.55, (255, 255, 255), 1)
+        tiles["review"].append(tile)
+    write_sheets(tiles["review"], 1, 3, SHEETS / "review_first_berkeley")
 
     lines = ["| split | event | clip | frames | without bumpers | red | blue |", "|" + "---|" * 7]
     for (split, event, clip), c in sorted(counts.items()):
