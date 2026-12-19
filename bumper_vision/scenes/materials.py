@@ -94,7 +94,7 @@ def emissive(name, color, strength):
 
 def aluminium(name="alu", tint=(0.62, 0.63, 0.64), rough=0.36):
     mat, n = new(name)
-    r = n.ramp(n.noise(14.0, 6.0), [(0.3, rough - 0.12), (0.7, rough + 0.14)])
+    r = n.ramp(n.noise(14.0, 6.0), [(0.3, rough - 0.06), (0.7, rough + 0.08)])
     n.surface(n.principled(Base_Color=tint, Roughness=r, Metallic=0.92))
     return mat
 
@@ -128,7 +128,7 @@ def diamond_plate():
     return mat
 
 
-def polycarbonate(name="polycarbonate", tint=(0.93, 0.96, 0.97), haze=0.06):
+def polycarbonate(name="polycarbonate", tint=(0.93, 0.96, 0.97), haze=0.03):
     """Thin sheet: straight-through Transparent BSDF plus a Fresnel reflection.
 
     No refraction, so object-index and Cryptomatte passes see what is behind it.
@@ -170,11 +170,11 @@ def carpet():
     tone.outputs[0].default_value = 0.085
     wear = n.add("ShaderNodeValue", name="carpet_wear")
     wear.outputs[0].default_value = 0.35
-    fibre = n.ramp(n.noise(330.0, 2.0, 0.7), [(0.28, 0.35), (0.72, 1.7)])
-    tufts = n.ramp(n.noise(70.0, 3.0, 0.7), [(0.3, 0.75), (0.7, 1.22)])
+    fibre = n.ramp(n.noise(260.0, 2.0, 0.7), [(0.34, 0.15), (0.50, 0.75), (0.66, 2.3)])
+    tufts = n.ramp(n.noise(55.0, 3.0, 0.75), [(0.3, 0.55), (0.7, 1.45)])
     blotch = n.ramp(n.noise(1.1, 7.0, 0.65), [(0.3, 0.55), (0.7, 1.35)])
     stretched = n.add("ShaderNodeMapping", {"Vector": n.add("ShaderNodeTexCoord").outputs["Object"], "Scale": (0.5, 9.0, 1.0), "Rotation": (0, 0, 0.7)})
-    streaks = n.ramp(n.noise(1.0, 5.0, 0.6, stretched), [(0.35, 0.7), (0.65, 1.15)])
+    streaks = n.ramp(n.noise(1.0, 5.0, 0.6, stretched), [(0.35, 0.88), (0.65, 1.06)])
     grime = n.mix(wear.outputs[0], (1, 1, 1), n.mix(1.0, blotch, streaks, "MULTIPLY"))
     level = n.math("MULTIPLY", n.math("MULTIPLY", fibre, tufts), tone.outputs[0])
     color = n.mix(1.0, n.mix(1.0, n.add("ShaderNodeCombineColor", {"Red": level, "Green": level, "Blue": level}), grime, "MULTIPLY"), (0.96, 1.0, 1.02), "MULTIPLY")
@@ -183,12 +183,13 @@ def carpet():
     return mat
 
 
-def textured(name, image_path, metres, rough=0.5, tint=(1, 1, 1), axes="XY"):
+def textured(name, image_path, metres, rough=0.5, tint=(1, 1, 1), axes="XY", grey=False):
     """Image texture tiled in world metres, projected along one axis."""
     mat, n = new(name)
     sep = n.add("ShaderNodeSeparateXYZ", {"Vector": n.coords(1.0 / metres)})
     uv = n.add("ShaderNodeCombineXYZ", {"X": sep.outputs[axes[0]], "Y": sep.outputs[axes[1]]})
     img = n.add("ShaderNodeTexImage", {"Vector": uv}, image=bpy.data.images.load(str(image_path), check_existing=True))
-    color = n.mix(1.0, img.outputs["Color"], tint, "MULTIPLY")
+    base = n.add("ShaderNodeRGBToBW", {"Color": img.outputs["Color"]}) if grey else img.outputs["Color"]
+    color = n.mix(1.0, base, tint, "MULTIPLY")
     n.surface(n.principled(Base_Color=color, Roughness=rough))
     return mat

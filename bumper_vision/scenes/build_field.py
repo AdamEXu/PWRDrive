@@ -115,6 +115,17 @@ def budget(part, co, count):
     return max(200, int(count * 0.2))
 
 
+def sheet(lo, hi):
+    """Vertical rectangle through the middle of a box, along its longer horizontal axis."""
+    mid = (lo + hi) / 2
+    if hi[0] - lo[0] > hi[1] - lo[1]:
+        a, b = (lo[0], mid[1]), (hi[0], mid[1])
+    else:
+        a, b = (mid[0], lo[1]), (mid[0], hi[1])
+    co = np.array([(*a, lo[2]), (*b, lo[2]), (*b, hi[2]), (*a, hi[2])], np.float32)
+    return co, np.array([(0, 1, 2), (0, 2, 3)], np.int32)
+
+
 def classify(assembly, part, source):
     """Render material key for a CAD part."""
     if source in ("mat_2", "mat_10", "mat_6"):
@@ -123,8 +134,6 @@ def classify(assembly, part, source):
         if part.startswith("FE-00082"):
             return "white_plastic"
         return "polycarbonate"
-    if part.startswith("fence"):
-        return "fence"
     if source == "mat_21":
         return "net"
     if part.startswith("FE-00004-01"):
@@ -164,7 +173,7 @@ def build_materials():
         "black_hdpe": M.solid("black_hdpe", (0.012, 0.012, 0.013), 0.38, variation=0.4),
         "black": M.solid("black", (0.01, 0.01, 0.01), 0.5),
         "white_plastic": M.solid("white_plastic", (0.78, 0.78, 0.76), 0.4),
-        "reef_purple": M.solid("reef_purple", (0.16, 0.022, 0.15), 0.28, coat=0.3),
+        "reef_purple": M.solid("reef_purple", (0.115, 0.016, 0.105), 0.32, coat=0.2),
         "gloss_red": M.solid("gloss_red", (0.42, 0.006, 0.010), 0.22, coat=0.4),
         "gloss_blue": M.solid("gloss_blue", (0.005, 0.022, 0.26), 0.22, coat=0.4),
         "vinyl_red": M.solid("vinyl_red", (0.45, 0.012, 0.015), 0.35),
@@ -238,6 +247,9 @@ def main():
             if not len(chosen):
                 continue
             used, remap = np.unique(chosen, return_inverse=True)
+            if part.startswith("fence"):
+                static["fence"].append(sheet(co[used].min(0), co[used].max(0)))
+                continue
             c, t, _ = weld(co[used], remap.reshape(-1, 3))
             if part.startswith("CORAL ("):
                 key = "coral"
@@ -256,6 +268,12 @@ def main():
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
     bpy.ops.outliner.orphans_purge(do_recursive=True)
+
+    # The CAD leaves out the clear upper windows of the driver stations.
+    for x in (-0.005, FIELD_LENGTH + 0.005):
+        for station in (-1, 0, 1):
+            y = FIELD_WIDTH / 2 + station * 1.8288
+            static["polycarbonate"].append(sheet(np.array([x, y - 0.90, 0.93]), np.array([x, y + 0.90, 1.93])))
 
     scene = bpy.context.scene
     mats = build_materials()
