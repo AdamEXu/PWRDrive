@@ -13,23 +13,40 @@ MIN_COLOUR_SMALL, MIN_COLOUR_LARGE, LARGE_AREA, MIN_LIGHT = 20.0, 5.0, 400.0, 28
 MIN_SHARE, PATCH_AREA = 0.08, 150.0
 # Such a patch must also fill this much of its box: far slivers on either side of a pole show nothing in between.
 MIN_FILL = 0.22
+# At any size, scattered slivers make a box around mostly other things: the largest part spans little of the box, the
+# pixels fill little of it, and that part is too small to recognise alone.
+MAX_PART, SCATTER_FILL, MIN_PART = 0.30, 0.25, 100.0
 SIDE_METRES = 0.85 * 0.13
 
 
-def _visible(mask, per_px):
-    """Drop specks seen through gaps in a robot: they would stretch the box without helping a person.
-
-    Parts closer than about 4 px count as one, since wires, branches and bars cut a visible bumper into strips.
-    """
+def _parts(mask, per_px):
+    """Number the separate parts of a mask. Parts closer than about 4 px count as one, since wires, branches and
+    bars cut a visible bumper into strips."""
     size = max(3, int(round(4 * per_px)) | 1)
-    joined = cv2.dilate(mask.astype(np.uint8), np.ones((size, size), np.uint8))
-    count, parts = cv2.connectedComponents(joined, connectivity=8)
-    if count < 2:
+    return cv2.connectedComponents(cv2.dilate(mask.astype(np.uint8), np.ones((size, size), np.uint8)), connectivity=8)[1]
+
+
+def _visible(mask, per_px):
+    """Drop specks seen through gaps in a robot: they would stretch the box without helping a person."""
+    parts = _parts(mask, per_px)
+    if parts.max() < 2:
         return mask
-    areas = np.bincount(parts[mask], minlength=count) / per_px**2
+    areas = np.bincount(parts[mask], minlength=parts.max() + 1) / per_px**2
     keep = areas >= max(4.0, 0.015 * areas.sum())
     keep[0] = False
     return mask & keep[parts]
+
+
+def _scattered(mask, box, fill, per_px):
+    x0, y0, x1, y1 = box
+    if fill >= SCATTER_FILL:
+        return False
+    parts = _parts(mask, per_px)
+    areas = np.bincount(parts[mask])
+    largest = areas.argmax()
+    ys, xs = np.nonzero(mask & (parts == largest))
+    span = (np.ptp(xs) + 1) * (np.ptp(ys) + 1) / ((x1 - x0) * (y1 - y0))
+    return bool(span < MAX_PART and fill * areas[largest] / per_px**2 < MIN_PART)
 
 
 def _colourful(image, mask, cls):
@@ -75,7 +92,7 @@ def find(ids, robots, image, focal_px640):
         area = len(xs) / per_px**2
         fill = len(xs) / ((x1 - x0) * (y1 - y0))
         share = area / (SIDE_METRES * (focal_px640 / robot["distance"]) ** 2)
-        hidden = area < PATCH_AREA and (share < MIN_SHARE or fill < MIN_FILL)
+        hidden = area < PATCH_AREA and (share < MIN_SHARE or fill < MIN_FILL) or _scattered(mask, (x0, y0, x1, y1), fill, per_px)
         if area >= LARGE_AREA:
             clear = light >= MIN_LIGHT
         else:

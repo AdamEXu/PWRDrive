@@ -44,7 +44,7 @@ def apply(image, seed, lens):
     x = cv2.GaussianBlur(x, (0, 0), soft * px)
 
     # Shot noise grows with signal; cheap cameras add blotchy chroma noise.
-    level = rng.uniform(0.0003, 0.003) if action else 10 ** rng.uniform(-3.2, -1.9)
+    level = rng.uniform(0.0002, 0.0018) if action else 10 ** rng.uniform(-3.2, -1.9)
     grain = rng.uniform(0.3, 0.8)
     sigma = np.sqrt(np.maximum(x, 0) * level * 0.12 + (level * 0.5) ** 2)
     x += sigma * (0.8 * _noise(rng, (h, w, 1), 0) + 0.6 * _noise(rng, (h, w, 3), grain))
