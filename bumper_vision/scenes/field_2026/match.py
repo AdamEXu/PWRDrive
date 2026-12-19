@@ -19,6 +19,8 @@ from . import layout
 # The shared planner draws these action names; each stands for a place on this field.
 PLACES = {"reef": "hub", "barge": "trench", "station": "wall"}
 LOW_CAMERA = 0.5
+# The only robot types whose held game piece is FUEL; the others would carry CORAL or ALGAE.
+FUEL_CARRIERS = ("turret_hopper", "clear_hopper")
 
 
 class Plan(shared.Plan):
@@ -73,6 +75,11 @@ class Plan(shared.Plan):
             y = rng.choice((0.64, space.W - 0.64)) + rng.normal(0, 0.05)
             return hx + rng.choice((-1, 1)) * (reach + rng.uniform(0.15, 1.2)), y, rng.choice((0, math.pi)) + rng.normal(0, 0.1)
         return super().propose(rng, space, camera, action, reach, half_width, placed)
+
+    def spec(self, robot):
+        spec = super().spec(robot)
+        spec["game_piece"] = spec["game_piece"] and spec["superstructure"] in FUEL_CARRIERS
+        return spec
 
     def over_reef(self, camera, x, y, z):
         """The hubs are solid, so no robot is seen through one."""

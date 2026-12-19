@@ -20,6 +20,8 @@ from randomize import COLLECTION, ROBOT_RADIUS, ROOT, SENSOR_MM, auto_expose, cl
 from . import fuel, layout
 
 FIELD_BLEND = ROOT / "data/field_2026/field.blend"
+# Range of the carpet_tone node. The carpet in the 2026 training footage is lighter than in 2025.
+CARPET_TONE = (0.02, 0.11)
 
 
 class Space:
