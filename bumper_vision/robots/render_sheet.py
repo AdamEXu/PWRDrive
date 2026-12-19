@@ -32,6 +32,7 @@ def parse_args():
     parser.add_argument("--size", type=int, default=640)
     parser.add_argument("--device", default="METAL", choices=["METAL", "CPU"])
     parser.add_argument("--close", action="store_true", help="low robot-camera view of the bumper")
+    parser.add_argument("--cart", action="store_true", help="robots on carts, every third without bumpers")
     return parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 
 
@@ -86,6 +87,8 @@ def aim(camera, info, rng, close):
         distance, height, target, camera.data.lens = rng.uniform(1.1, 1.7), rng.uniform(0.2, 0.7), 0.15, 30
     else:
         distance, height, target, camera.data.lens = 3.1, rng.uniform(0.7, 1.6), 0.42, 38
+    lift = info["root"].location.z
+    height, target = height + lift * 0.5, target + lift * 0.5
     camera.location = (distance * math.cos(angle), distance * math.sin(angle), height)
     camera.rotation_euler = (Vector((0, 0, target)) - camera.location).to_track_quat("-Z", "Y").to_euler()
 
@@ -98,7 +101,7 @@ def main():
     for i in args.only or range(args.count):
         seed = args.first_seed + i
         kind = SUPERSTRUCTURES[i % len(SUPERSTRUCTURES)]
-        spec = sample_spec(seed, ("red", "blue")[i % 2], kind)
+        spec = sample_spec(seed, ("red", "blue")[i % 2], kind, args.cart, not (args.cart and i % 3 == 2))
         start = time.perf_counter()
         info = build_robot(spec, robot_id=i + 1)
         built = time.perf_counter() - start

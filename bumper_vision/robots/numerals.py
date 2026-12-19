@@ -1,5 +1,6 @@
 """Team number glyphs as flat meshes, cut finely enough to drape over a padded bumper."""
 
+import functools
 import os
 
 import bmesh
@@ -78,12 +79,22 @@ def font_path(name):
     return None
 
 
-def _font_text(text, path, spacing):
+@functools.cache
+def word_mesh(text, height):
+    """(verts, faces, width) of letters in Blender's own font, coarse because they stay flat."""
+    verts, faces = _font_text(text, None, 1.0, 2)
+    low, high = verts.min(0), verts.max(0)
+    scale = height / (high[1] - low[1])
+    return (verts - (low + high) / 2) * scale, faces, (high[0] - low[0]) * scale
+
+
+def _font_text(text, path, spacing, resolution=4):
     curve = bpy.data.curves.new("number", "FONT")
     curve.body = text
-    curve.font = bpy.data.fonts.load(path, check_existing=True)
+    if path:
+        curve.font = bpy.data.fonts.load(path, check_existing=True)
     curve.space_character = spacing
-    curve.resolution_u = 4
+    curve.resolution_u = resolution
     obj = bpy.data.objects.new("number", curve)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.update()

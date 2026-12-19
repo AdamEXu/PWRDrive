@@ -22,6 +22,20 @@ def basis(axis, up=(0, 0, 1)):
     return np.array((u, np.cross(w, u), w))
 
 
+def curve(points, steps):
+    """Catmull-Rom path through points."""
+    p = np.asarray(points, float)
+    p = np.concatenate(([2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]))
+    path = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1 : i + 3]
+        for t in np.arange(steps) / steps:
+            path.append(
+                0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3)
+            )
+    return np.array(path + [p[-2]])
+
+
 class MeshBuilder:
     def __init__(self):
         self.parts = {}
@@ -92,20 +106,11 @@ class MeshBuilder:
         verts = np.concatenate((flat - normal, flat + normal))
         faces = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
         faces += [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
-        self.raw(key, verts, faces)
+        edge, flat_uv = [[(0.0, 1.0)] * 4] * n, [tuple(p) for p in outline]
+        self.raw(key, verts, faces, [*edge, flat_uv[::-1], flat_uv])
 
     def tube(self, key, points, r, n=6, steps=5):
-        """Catmull-Rom tube through points."""
-        p = np.asarray(points, float)
-        p = np.concatenate(([2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]))
-        path = []
-        for i in range(1, len(p) - 2):
-            a, b, c, d = p[i - 1 : i + 3]
-            for t in np.arange(steps) / steps:
-                path.append(
-                    0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3)
-                )
-        path = np.array(path + [p[-2]])
+        path = curve(points, steps)
         tangents = np.gradient(path, axis=0)
         angle = np.linspace(0, 2 * np.pi, n, endpoint=False)
         verts = []

@@ -67,6 +67,36 @@ FONTS = (
 # Teams legible in our own footage; synthetic robots must not reuse them.
 REAL_TEAMS_IN_FOOTAGE = {4765, 7667, 8840, 4973, 4159, 8793, 417, 9986, 9121, 10281, 199, 682, 254}
 
+# What hangs over a bumper, with how often. Drawn by covering.py.
+COVERS = (
+    ("roller_intake", 0.20),
+    ("slapdown", 0.22),
+    ("low_arm", 0.14),
+    ("held_ball", 0.05),
+    ("held_tube", 0.06),
+    ("funnel", 0.10),
+    ("skirt", 0.10),
+    ("cables", 0.16),
+    ("brackets", 0.12),
+    ("rails", 0.10),
+)
+
+# How far each may stick out past the bumper face, in metres.
+REACH = {
+    "roller_intake": 0.22,
+    "slapdown": 0.22,
+    "low_arm": 0.22,
+    "held_ball": 0.37,
+    "held_tube": 0.08,
+    "funnel": 0.10,
+    "skirt": 0.04,
+    "cables": 0.03,
+    "brackets": 0.01,
+    "rails": 0.06,
+}
+FRONT_ONLY = ("roller_intake", "slapdown", "low_arm", "held_ball", "held_tube")
+CART_HEIGHT = {"platform": (0.30, 0.75), "frame": (0.45, 0.85), "utility": (0.60, 0.90), "dolly": (0.15, 0.24)}
+
 BUMPER_LAYOUTS = (
     ("continuous", 0.30),
     ("four_piece", 0.18),
@@ -139,11 +169,45 @@ def _number(rng):
     }
 
 
-def sample_spec(seed, alliance=None, superstructure=None):
+def _covers(rng):
+    """(name, side) pairs; sides are 0 front, 1 left, 2 back, 3 right. Deep ones only go on the front."""
+    chosen = []
+    for _ in range(rng.choices((0, 1, 2, 3), (40, 33, 19, 8))[0]):
+        name = _weighted(rng, COVERS)
+        side = 0 if name in FRONT_ONLY else rng.randrange(4)
+        if side not in [s for _, s in chosen]:
+            chosen.append((name, side))
+    return chosen
+
+
+def footprint(spec):
+    """Distances from the origin that a robot or its cart takes up: (front, back, half width)."""
+    hx, hy = spec["length"] / 2, spec["width"] / 2
+    if spec["cart"]:
+        cx, cy = spec["cart"]["half"]
+        hx, hy = hx + spec["bumper"]["depth"], hy + spec["bumper"]["depth"]
+        return max(hx, cx + 0.06), max(hx, cx + 0.06), max(hy, cy + 0.06)
+    depth = spec["bumper"]["depth"] if spec["bumpers_on"] else 0.0
+    past = [0.0] * 4
+    for name, side in spec["covers"]:
+        past[side] = REACH[name]
+    return hx + depth + past[0], hx + depth + past[2], hy + depth + max(past[1], past[3])
+
+
+def _cart(rng, length, width):
+    kind = _weighted(rng, (("platform", 0.35), ("frame", 0.25), ("utility", 0.2), ("dolly", 0.2)))
+    low, high = CART_HEIGHT[kind]
+    half = tuple(size / 2 * rng.uniform(0.85, 1.12) for size in (length, width))
+    return {"kind": kind, "height": rng.uniform(low, high), "half": half}
+
+
+def sample_spec(seed, alliance=None, superstructure=None, cart=False, bumpers_on=True):
+    """`cart` puts the robot on a cart, stowed. Without bumpers there is nothing to label."""
     rng = random.Random(seed)
     alliance = alliance or rng.choice(("red", "blue"))
     length, width = _frame_size(rng)
     superstructure = superstructure or rng.choice(SUPERSTRUCTURES)
+    covers = [] if cart or not bumpers_on else _covers(rng)
     return {
         "seed": seed,
         "alliance": alliance,
@@ -152,7 +216,11 @@ def sample_spec(seed, alliance=None, superstructure=None):
         "superstructure": superstructure,
         "bumper": _bumper(rng, alliance, width),
         "number": _number(rng),
-        "intake": rng.random() < 0.35,
         "leds": rng.random() < 0.4,
-        "game_piece": rng.random() < 0.3,
+        "game_piece": rng.random() < 0.3 and not cart,
+        "covers": covers,
+        # True when something sticks out past the front bumper.
+        "intake": any(name in FRONT_ONLY for name, _ in covers),
+        "cart": _cart(rng, length, width) if cart else None,
+        "bumpers_on": bumpers_on,
     }

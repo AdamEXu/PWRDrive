@@ -2,6 +2,8 @@
 
 import numpy as np
 
+import covering
+import details
 from chassis import DECK, motor, roller, signal_light
 from mesh import rot
 
@@ -16,14 +18,7 @@ def _crossbar(mb, x, z, half, key="holes", w=0.0254, h=0.0254):
     mb.beam(key, (x, -half, z), (x, half, z), w, h)
 
 
-def _cable_chain(mb, start, end, side):
-    start, end = np.asarray(start, float), np.asarray(end, float)
-    for f in np.linspace(0, 1, 16):
-        p = start + (end - start) * f
-        mb.box("black", p + (0, side * 0.02, 0), (0.035, 0.02, 0.8 * np.linalg.norm(end - start) / 16 + 0.004))
-
-
-def _elevator(mb, x, half, height, raised, lean=0.0, stages=2):
+def _elevator(mb, x, half, height, raised, rng, lean=0.0, stages=2):
     """Returns the carriage origin. Stages nest inward and slide up by `raised`."""
     with mb.at((x, 0, DECK), rot((0, 1, 0), lean)):
         for k in range(stages):
@@ -39,7 +34,19 @@ def _elevator(mb, x, half, height, raised, lean=0.0, stages=2):
         for side in (-1, 1):
             mb.beam("black", (0.032, side * (half - 0.05), 0.04), (0.032, side * (half - 0.05), height), 0.009, 0.003)
             motor(mb, (-0.06, side * half * 0.45, 0.05), np.array((0, side, 0)), 0.09)
-        _cable_chain(mb, (-0.03, half, 0.05), (-0.03, half, height * 0.8), 1)
+        loop = half + 0.045
+        if rng.random() < 0.6:
+            fixed, moving = height * rng.uniform(0.5, 0.95), 0.1 + raised + height * 0.15
+            low = max(0.05, min(fixed, moving) - rng.uniform(0.15, 0.4))
+            x0, reach = rng.uniform(-0.06, 0.02), rng.uniform(0.12, 0.2)
+            path = [(x0, loop, fixed), (x0, loop, low + reach / 2), (x0 + reach / 2, loop, low), (x0 + reach, loop, low + reach / 2), (x0 + reach, loop, moving)]
+            details.drag_chain(mb, path)
+        details.harness(mb, [(-0.03, half, 0.02), (-0.04, half, height * 0.4), (-0.03, half, height * 0.85)], rng, 6)
+        details.chain(mb, (-0.035, -half + 0.05, 0.06), 0.02, (-0.035, -half + 0.05, height * 0.93), 0.02, Y)
+        for side in (-1, 1):
+            for z in (0.03, height - 0.03):
+                details.gusset(mb, ("alu", "accent", "black")[rng.integers(3)], (0.028, side * half, z), (1, 0, 0), 0.045)
+                details.gusset(mb, "alu", (0, side * (half + 0.016), z), (0, side, 0), 0.045)
         top = min(height * 0.9, 0.06) + raised
         inner = half - 0.034 * stages
         for side in (-1, 1):
@@ -62,13 +69,16 @@ def _claw(mb, origin, angle, half, rng, reach=0.28):
             (reach * 0.5, 0.085),
             (-0.03, 0.05),
         ]
-        key = ("clear", "structure", "black", "print")[rng.integers(4)]
+        key = ("clear", "structure", "black", "print", "truss")[rng.integers(5)]
         for side in (-1, 1):
             mb.plate(key, plate, (0, side * half, 0), (1, 0, 0), (0, 0, 1), 0.006)
         roller(mb, (reach * 0.88, -half, 0), (reach * 0.88, half, 0), "wheel_a", 0.045, int(rng.integers(2, 5)))
         roller(mb, (reach * 0.45, -half, -0.04), (reach * 0.45, half, -0.04), "wheel_b", 0.032, int(rng.integers(2, 5)))
         _crossbar(mb, 0.0, 0.0, half, "structure")
         motor(mb, (reach * 0.4, half + 0.01, 0.03), Y, 0.08, 0.025)
+        details.chain(mb, (reach * 0.45, half - 0.012, -0.04), 0.014, (reach * 0.88, half - 0.012, 0), 0.018, Y)
+        details.bolts(mb, [(x, side * (half + 0.003), z) for side in (-1, 1) for x, z in ((0, 0.03), (0, -0.03), (reach * 0.5, 0.06))], Y)
+        details.harness(mb, [(reach * 0.4, half + 0.03, 0.05), (0, half * 0.6, 0.08), (-0.08, 0, 0.03)], rng, 5)
 
 
 def _braces(mb, hx, half, height, x, key="holes"):
@@ -80,7 +90,7 @@ def elevator_claw(mb, spec, hx, hy, rng):
     half = hy * rng.uniform(0.45, 0.68)
     height = rng.uniform(0.65, 0.95)
     x = -hx * rng.uniform(-0.1, 0.35)
-    origin, inner = _elevator(mb, x, half, height, rng.uniform(0, 0.75) * height, 0, int(rng.integers(2, 4)))
+    origin, inner = _elevator(mb, x, half, height, rng.uniform(0, 0.75) * height, rng, 0, int(rng.integers(2, 4)))
     _claw(mb, origin, rng.uniform(-1.2, 0.9), inner * 0.8, rng)
     _braces(mb, hx, half, height * 0.75, x)
     signal_light(mb, (x, half, DECK + height))
@@ -92,7 +102,7 @@ def braced_elevator(mb, spec, hx, hy, rng):
     height = rng.uniform(0.8, 1.05)
     lean = rng.uniform(0.08, 0.28)
     x = -hx * 0.35
-    origin, inner = _elevator(mb, x, half, height, rng.uniform(0, 0.5) * height, lean)
+    origin, inner = _elevator(mb, x, half, height, rng.uniform(0, 0.5) * height, rng, lean)
     top = np.array((x + np.sin(lean) * height * 0.9, 0, DECK + np.cos(lean) * height * 0.9))
     for side in (-1, 1):
         mb.beam("holes", top + Y * side * half, (hx * 0.8, side * hy * 0.8, DECK), 0.03)
@@ -103,7 +113,7 @@ def braced_elevator(mb, spec, hx, hy, rng):
     return top[2]
 
 
-def _tower(mb, x, half, height, key="holes", foot=0.16):
+def _tower(mb, x, half, height, rng, key="holes", foot=0.16):
     """A-frame uprights carrying a pivot at `height`."""
     for side in (-1, 1):
         y = side * half
@@ -111,14 +121,19 @@ def _tower(mb, x, half, height, key="holes", foot=0.16):
         mb.beam(key, (x + foot, y, DECK), (x, y, height), 0.0254, 0.05)
         plate = [(-0.06, -0.09), (0.06, -0.09), (0.045, 0.05), (-0.045, 0.05)]
         mb.plate("accent", plate, (x, y + side * 0.02, height), (1, 0, 0), (0, 0, 1), 0.006)
+        details.gusset(mb, "alu", (x - foot, y + side * 0.014, DECK + 0.05), (0, side, 0), 0.05)
+        details.gusset(mb, "alu", (x + foot, y + side * 0.014, DECK + 0.05), (0, side, 0), 0.05)
+        details.bolts(mb, [(x + dx, y + side * 0.023, height + dz) for dx in (-0.04, 0.04) for dz in (-0.07, 0.03)], (0, side, 0))
     _crossbar(mb, x, height * 0.6, half)
+    sprocket = details.gearbox(mb, (x, half - 0.06, height * 0.5), 1, rng, 2)
+    details.chain(mb, sprocket, 0.018, (x, sprocket[1], height), 0.06, Y)
     mb.cylinder("steel", (x, -half - 0.03, height), (x, half + 0.03, height), 0.013, 10)
     motor(mb, (x - 0.05, half + 0.03, height - 0.07), Y, 0.08)
 
 
 def single_arm(mb, spec, hx, hy, rng):
     x, height, half = -hx * rng.uniform(0.2, 0.55), rng.uniform(0.45, 0.75), hy * rng.uniform(0.22, 0.4)
-    _tower(mb, x, half, height)
+    _tower(mb, x, half, height, rng)
     angle, length = rng.uniform(-0.45, 1.35), rng.uniform(0.55, 0.85)
     pivot = np.array((x, 0, height))
     tip = pivot + _polar(angle, length)
@@ -127,6 +142,8 @@ def single_arm(mb, spec, hx, hy, rng):
     spread = half * 0.6
     for side in (-1, 1):
         mb.beam("holes", pivot + Y * side * spread, tip + Y * side * spread, 0.0254, 0.05)
+    middle = (pivot + tip) / 2
+    details.harness(mb, [(x, 0, DECK), (x - 0.05, 0.02, height * 0.8), pivot + (0, 0, 0.06), middle + (0, 0, 0.05), tip], rng, 7, sleeve=rng.random() < 0.4)
     mb.cylinder("accent", pivot - Y * (half * 0.8), pivot - Y * (half * 0.8 - 0.015), 0.11, 28)
     mb.beam("structure", pivot, pivot - _polar(angle, 0.2), 0.06)
     _claw(mb, tip, angle - rng.uniform(0.2, 1.3), spread, rng, 0.24)
@@ -136,7 +153,7 @@ def single_arm(mb, spec, hx, hy, rng):
 
 def double_arm(mb, spec, hx, hy, rng):
     x, height, half = -hx * 0.1, rng.uniform(0.55, 0.85), hy * rng.uniform(0.18, 0.3)
-    _tower(mb, x, half, height, "structure", 0.2)
+    _tower(mb, x, half, height, rng, "structure", 0.2)
     first = rng.uniform(0.9, 2.3)
     elbow = np.array((x, 0, height)) + _polar(first, rng.uniform(0.4, 0.6))
     tip = elbow + _polar(first - rng.uniform(1.2, 2.4), rng.uniform(0.4, 0.6))
@@ -187,7 +204,7 @@ def hooded_shooter(mb, spec, hx, hy, rng):
     for side in (-1, 1):
         panel = [(-0.2, DECK), (0.28, DECK), (0.16, z + 0.02), (0.02, z + 0.1), (-0.14, z + 0.04)]
         mb.plate(
-            ("structure", "black", "clear")[rng.integers(3)], panel, (x, side * half, 0), (1, 0, 0), (0, 0, 1), 0.006
+            ("structure", "black", "clear", "truss", "panel")[rng.integers(5)], panel, (x, side * half, 0), (1, 0, 0), (0, 0, 1), 0.006
         )
     _hood(mb, (x, 0, z), half * 0.95, radius, 1.2, 2.9, "clear" if rng.random() < 0.6 else "smoke")
     roller(mb, (x, -half, z), (x, half, z), "wheel_b", 0.051, int(rng.integers(3, 8)))
@@ -288,9 +305,10 @@ def low_box(mb, spec, hx, hy, rng):
 def telescope_arm(mb, spec, hx, hy, rng):
     x, height = -hx * 0.7, rng.uniform(0.3, 0.5)
     half = hy * 0.3
+    plates = ("structure", "truss")[rng.integers(2)]
     for side in (-1, 1):
         mb.plate(
-            "structure",
+            plates,
             [(-0.1, DECK), (0.14, DECK), (0.05, height + 0.05), (-0.05, height + 0.05)],
             (x, side * half, 0),
             (1, 0, 0),
@@ -395,9 +413,10 @@ def clear_hopper(mb, spec, hx, hy, rng):
 
 def tilting_shooter(mb, spec, hx, hy, rng):
     x, height, half = hx * rng.uniform(-0.1, 0.25), rng.uniform(0.35, 0.5), hy * rng.uniform(0.35, 0.55)
+    plates = ("structure", "truss", "black")[rng.integers(3)]
     for side in (-1, 1):
         mb.plate(
-            "structure",
+            plates,
             [(-0.16, DECK), (0.16, DECK), (0.04, height + 0.04), (-0.04, height + 0.04)],
             (x, side * (half + 0.03), 0),
             (1, 0, 0),
@@ -425,29 +444,6 @@ def tilting_shooter(mb, spec, hx, hy, rng):
     return 0.55
 
 
-def over_bumper_intake(mb, spec, hx, hy, rng):
-    """Deployed roller intake reaching over the front bumper, which it partly hides."""
-    half = hy * rng.uniform(0.55, 0.85)
-    out = hx + spec["bumper"]["depth"] + rng.uniform(0.10, 0.2)
-    top = spec["bumper"]["top"] + rng.uniform(0.04, 0.09)
-    path = [
-        (hx - 0.12, top),
-        (out - 0.05, top),
-        (out + 0.04, 0.12),
-        (out - 0.02, 0.09),
-        (out - 0.09, top - 0.05),
-        (hx - 0.12, top - 0.05),
-    ]
-    key = ("clear", "structure", "accent", "black")[rng.integers(4)]
-    for side in (-1, 1):
-        mb.plate(key, path, (0, side * half, 0), (1, 0, 0), (0, 0, 1), 0.007)
-    count = int(rng.choice((0, 6, 9, 12)))
-    roller(mb, (out - 0.005, -half, 0.12), (out - 0.005, half, 0.12), "wheel_a", 0.028 if count == 0 else 0.04, count)
-    roller(mb, (hx + 0.03, -half, top + 0.03), (hx + 0.03, half, top + 0.03), "wheel_b", 0.025, count)
-    _crossbar(mb, hx - 0.08, top, half, "structure")
-    motor(mb, (hx - 0.05, half + 0.005, top), Y, 0.08)
-
-
 def led_strips(mb, hx, hy, top, rng):
     if rng.random() < 0.5:
         y = hy * 0.5
@@ -461,8 +457,8 @@ def led_strips(mb, hx, hy, top, rng):
 def build_superstructure(mb, spec, rng):
     hx, hy = spec["length"] / 2, spec["width"] / 2
     top = globals()[spec["superstructure"]](mb, spec, hx, hy, rng)
-    if spec["intake"]:
-        over_bumper_intake(mb, spec, hx, hy, rng)
+    details.dress(mb, spec, hx, hy, top, rng)
+    covering.cover_bumper(mb, spec, rng)
     if spec["leds"]:
         led_strips(mb, hx, hy, top, rng)
     if spec["game_piece"] and "elevator" in spec["superstructure"]:

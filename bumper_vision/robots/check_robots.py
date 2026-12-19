@@ -13,7 +13,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from robot import build_robot, remove_robot
-from spec import IN, SUPERSTRUCTURES, sample_spec
+from spec import IN, SUPERSTRUCTURES, footprint, sample_spec
 
 CLOTH_SLACK = 0.012
 
@@ -30,6 +30,17 @@ def sunk_fraction(cover, decal):
 
 def check(spec, info):
     problems = []
+    for obj in info["parts"]:
+        if obj.pass_index:
+            problems.append(f"{obj.name} is tagged as bumper")
+    if spec["cart"]:
+        lowest = min(v.co.z for o in info["parts"] for v in o.data.vertices) + info["root"].location.z
+        if not -0.02 < lowest < 0.01:
+            problems.append(f"cart stands at {lowest:.3f} m")
+    if not 5_000 < info["faces"] < 90_000:
+        problems.append(f"{info['faces']} faces")
+    if not spec["bumpers_on"]:
+        return problems + ["bumpers on a bare robot"] * bool(info["bumpers"])
     cover, decals = info["bumpers"][0], info["bumpers"][1:]
     co = np.empty(len(cover.data.vertices) * 3, "f")
     cover.data.vertices.foreach_get("co", co)
@@ -47,9 +58,6 @@ def check(spec, info):
     for obj in info["bumpers"]:
         if obj.pass_index != info["robot_id"] or not obj["bumper"]:
             problems.append(f"{obj.name} is not tagged")
-    for obj in info["parts"]:
-        if obj.pass_index:
-            problems.append(f"{obj.name} is tagged as bumper")
     for decal in decals:
         sunk = sunk_fraction(cover, decal)
         if sunk > 0.02:
@@ -57,9 +65,16 @@ def check(spec, info):
     sides = {side for side, _ in info["numbers"]}
     if len(sides) < 3:
         problems.append(f"numbers on {sorted(sides)} only")
-    if not 10_000 < info["faces"] < 70_000:
-        problems.append(f"{info['faces']} faces")
     return problems
+
+
+def check_covers(spec, info):
+    """Front covers must stay inside the footprint that robots are placed by."""
+    if spec["cart"] or "elevator" in spec["superstructure"] or "arm" in spec["superstructure"]:
+        return []
+    front, *_ = footprint(spec)
+    out = max(v.co.x for o in info["parts"] for v in o.data.vertices if v.co.z < 0.3)
+    return [f"sticks out {out - front:.2f} m too far"] if out > front + 0.06 else []
 
 
 def main():
@@ -70,9 +85,9 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     failed, faces = 0, []
     for i in range(args.count):
-        spec = sample_spec(args.first_seed + i, superstructure=SUPERSTRUCTURES[i % len(SUPERSTRUCTURES)])
+        spec = sample_spec(args.first_seed + i, superstructure=SUPERSTRUCTURES[i % len(SUPERSTRUCTURES)], cart=i % 5 == 0, bumpers_on=i % 10 != 5)
         info = build_robot(spec, robot_id=1 + i % 6)
-        problems = check(spec, info)
+        problems = check(spec, info) + check_covers(spec, info)
         faces.append(info["faces"])
         if problems:
             failed += 1

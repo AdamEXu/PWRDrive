@@ -12,6 +12,7 @@ import bpy
 import numpy as np
 
 import bumpers
+import cart
 import chassis
 import materials
 import superstructures
@@ -33,6 +34,8 @@ def build_robot(spec, robot_id, location=(0, 0, 0), heading=0.0, collection=None
     mb = MeshBuilder()
     chassis.build_chassis(mb, spec, body)
     superstructures.build_superstructure(mb, spec, body)
+    if spec["cart"]:
+        cart.build_cart(mb, spec, body)
     parts = mb.finish(name, palette, own, root)
     for obj in parts:
         if obj.data.materials[0] in (palette["clear"], palette["smoke"]):
@@ -40,13 +43,16 @@ def build_robot(spec, robot_id, location=(0, 0, 0), heading=0.0, collection=None
     for key, mat in palette.items():
         if key not in mb.parts:
             bpy.data.materials.remove(mat)
-    covers, detail = bumpers.build_bumpers(spec, skin, robot_id, own, root)
+    covers, detail = [], {"pieces": 0, "numbers": []}
+    if spec["bumpers_on"]:
+        covers, detail = bumpers.build_bumpers(spec, skin, robot_id, own, root)
 
     root["robot_id"] = robot_id
     root["alliance"] = spec["alliance"]
     root["superstructure"] = spec["superstructure"]
     root["team_number"] = spec["number"]["text"]
-    root.location = location
+    lift = spec["cart"]["height"] if spec["cart"] else 0.0
+    root.location = (location[0], location[1], location[2] + lift)
     root.rotation_euler = (0, 0, heading)
     return {
         "root": root,

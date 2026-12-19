@@ -30,7 +30,7 @@ def roller(mb, p0, p1, key, wheel_radius=0.05, wheels=4, width=0.022):
         mb.cylinder("black", c - direction * width * 0.6, c + direction * width * 0.6, wheel_radius * 0.45, 12)
 
 
-def swerve_module(mb, x, y, sx, sy, steer, tall, covered):
+def swerve_module(mb, x, y, sx, sy, steer, tall, cover):
     mb.box("alu", (x, y, DECK - 0.004), (0.13, 0.13, 0.008))
     mb.box("black", (x, y, DECK + 0.012), (0.10, 0.10, 0.02))
     with mb.at((x - sx * 0.012, y - sy * 0.012, 0), rot((0, 0, 1), steer)):
@@ -39,7 +39,10 @@ def swerve_module(mb, x, y, sx, sy, steer, tall, covered):
         for side in (-1, 1):
             mb.box("black", (0, side * 0.028, 0.075), (0.05, 0.008, 0.06))
         mb.cylinder("alu", (0, 0, 0.098), (0, 0, 0.108), 0.048, 24)
-    if covered:
+    if cover == "shell":
+        _swerve_shell(mb, x, y, sx, sy)
+        return
+    if cover == "box":
         mb.box("print", (x, y, DECK + 0.05), (0.118, 0.118, 0.06))
         mb.cylinder("black", (x, y, DECK + 0.08), (x, y, DECK + 0.084), 0.045, 20)
         return
@@ -48,6 +51,19 @@ def swerve_module(mb, x, y, sx, sy, steer, tall, covered):
     mb.cylinder(
         "print", (x + sx * 0.03, y + sy * 0.035, DECK + 0.02), (x + sx * 0.03, y + sy * 0.035, DECK + 0.04), 0.02
     )
+
+
+def _swerve_shell(mb, x, y, sx, sy):
+    """Printed cover filling the corner of the frame, cut off diagonally towards the middle."""
+    outline = np.array([(0.07, 0.07), (-0.10, 0.07), (-0.11, 0.05), (0.0, -0.09), (0.05, -0.11), (0.07, -0.10)])
+    for low, high, size in ((0.0, 0.045, 1.0), (0.045, 0.06, 0.9)):
+        z = DECK + (low + high) / 2
+        mb.plate("shell", outline * size, (x, y, z), (sx, 0, 0), (0, sy, 0), high - low)
+    middle = np.array((x + sx * 0.015, y + sy * 0.015, DECK + 0.061))
+    for r, key, lift in ((0.026, "ink", 0), (0.02, "shell", 0.0006), (0.011, "ink", 0.0012)):
+        mb.cylinder(key, middle, middle + (0, 0, lift + 0.0005), r, 18)
+    for dx, dy in ((0.055, 0.055), (-0.085, 0.055), (0.055, -0.085)):
+        mb.cylinder("steel", (x + sx * dx, y + sy * dy, z), (x + sx * dx, y + sy * dy, z + 0.012), 0.004, 6)
 
 
 def build_chassis(mb, spec, rng):
@@ -62,12 +78,12 @@ def build_chassis(mb, spec, rng):
         mb.beam("holes", (x, -hy, mid), (x, hy, mid), 0.0254, tall)
 
     steer = rng.uniform(-np.pi, np.pi)
-    covered = rng.random() < 0.35
+    cover = (None, "box", "shell")[rng.choice(3, p=(0.45, 0.15, 0.4))]
     crossed = rng.random() < 0.2
     for sx in (-1, 1):
         for sy in (-1, 1):
             angle = np.arctan2(sy, sx) if crossed else steer + rng.normal(0, 0.12)
-            swerve_module(mb, sx * (hx - 0.072), sy * (hy - 0.072), sx, sy, angle, rng.random(), covered)
+            swerve_module(mb, sx * (hx - 0.072), sy * (hy - 0.072), sx, sy, angle, rng.random(), cover)
     _electronics(mb, hx, hy, rng)
 
 
@@ -90,17 +106,17 @@ def _electronics(mb, hx, hy, rng):
     rx, ry = -hx * 0.1, -side * hy * 0.45
     mb.box("pcb", (rx, ry, floor + 0.04), (0.14, 0.14, 0.03))
     mb.box("white", (rx - 0.1, ry + side * 0.05, floor + 0.09), (0.03, 0.09, 0.09))
-    for _ in range(rng.integers(3, 8)):
-        x, y = rng.uniform(-hx * 0.75, hx * 0.75), rng.uniform(-hy * 0.6, hy * 0.6)
+    for _ in range(rng.integers(8, 18)):
+        x, y = rng.uniform(-hx * 0.8, hx * 0.8), rng.uniform(-hy * 0.8, hy * 0.8)
         mb.box("black", (x, y, floor + 0.02), (0.07, 0.035, 0.03))
         mb.box("green" if rng.random() < 0.5 else "white", (x, y, floor + 0.0365), (0.02, 0.02, 0.003))
-    for _ in range(rng.integers(25, 60)):
+    for _ in range(rng.integers(45, 90)):
         a = np.array((rng.uniform(-hx, hx) * 0.85, rng.uniform(-hy, hy) * 0.85, floor + rng.uniform(0.02, 0.09)))
         b = a + (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), 0)
         b[:2] = np.clip(b[:2], (-hx * 0.88, -hy * 0.88), (hx * 0.88, hy * 0.88))
         m1 = a * 0.65 + b * 0.35 + (rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), rng.uniform(0.01, 0.08))
         m2 = a * 0.3 + b * 0.7 + (rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), rng.uniform(0.0, 0.06))
-        mb.tube(WIRES[rng.integers(len(WIRES))], [a, m1, m2, b], rng.uniform(0.0015, 0.004), 5, 4)
+        mb.tube(WIRES[rng.integers(len(WIRES))], [a, m1, m2, b], rng.uniform(0.0015, 0.004), 4, 4)
 
 
 def signal_light(mb, position):

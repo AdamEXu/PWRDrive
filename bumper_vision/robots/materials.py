@@ -76,9 +76,9 @@ class Graph:
 
 CLOTH = {
     # roughness, sheen, weave strength
-    "cordura": (0.78, 0.08, 0.30),
-    "nylon": (0.50, 0.03, 0.10),
-    "canvas": (0.92, 0.16, 0.45),
+    "cordura": (0.80, 0.05, 0.10),
+    "nylon": (0.60, 0.02, 0.04),
+    "canvas": (0.92, 0.08, 0.16),
 }
 
 
@@ -115,18 +115,18 @@ def fabric(name, shade, cloth, wear, wrinkle, offset):
     g = Graph(name)
     base = linear(shade)
     grey = sum(base) / 3
-    faded = tuple(c * 0.82 + (grey + 0.10) * 0.18 for c in base)
-    deep = tuple(c * 0.72 for c in base)
+    faded = tuple(c * 1.2 + grey * 0.12 for c in base)
+    deep = tuple(c * 0.78 for c in base)
 
     colour = g.mix(g.remap(g.noise(g.uv((3, 8, 1), offset), 1.0, 4.0), 0.3, 0.7), deep, base)
-    worn = g.math("MULTIPLY", g.remap(g.noise(g.uv((5, 14, 1), offset), 1.0, 5.0), 0.42, 0.75), 0.05 + 0.75 * wear)
+    worn = g.math("MULTIPLY", g.remap(g.noise(g.uv((5, 14, 1), offset), 1.0, 5.0), 0.42, 0.75), 0.05 + 0.6 * wear)
     colour = g.mix(worn, colour, faded)
     low = g.remap(g.attribute("height"), 0.0, 0.55, 1.0, 0.0)
     grime = g.math("MULTIPLY", low, g.remap(g.noise(g.uv((9, 22, 1), offset), 1.0, 5.0), 0.35, 0.7))
-    colour = g.mix(g.math("MULTIPLY", grime, 0.10 + 0.50 * wear), colour, (0.045, 0.042, 0.04))
-    scuff = g.math("MULTIPLY", _scuffs(g, offset, wear), 0.25 + 0.6 * wear)
+    colour = g.mix(g.math("MULTIPLY", grime, 0.05 + 0.35 * wear), colour, tuple(c * 0.35 + 0.012 for c in base))
+    scuff = g.math("MULTIPLY", _scuffs(g, offset, wear), 0.08 + 0.5 * wear)
     tone = g.remap(g.noise(g.uv((2, 4, 1), offset), 1.0, 1.0), 0.45, 0.55)
-    colour = g.mix(scuff, colour, g.mix(tone, (0.02, 0.02, 0.022), tuple(0.16 + 0.8 * c for c in base)))
+    colour = g.mix(scuff, colour, g.mix(tone, (0.02, 0.02, 0.022), tuple(0.07 + 0.8 * c for c in base)))
     crease = g.math("MULTIPLY", g.attribute("crease"), 0.75)
     colour = g.mix(crease, colour, tuple(c * 0.12 for c in base))
 
@@ -138,7 +138,8 @@ def fabric(name, shade, cloth, wear, wrinkle, offset):
         Roughness=rough,
         Sheen_Weight=sheen,
         Sheen_Roughness=0.5,
-        Specular_IOR_Level=0.2,
+        Sheen_Tint=tuple(min(1.0, c / max(base)) for c in base),
+        Specular_IOR_Level=0.08,
         Normal=normal,
     )
 
@@ -185,6 +186,25 @@ def perforated(name, rgb, roughness, metallic, pitch=0.0127, radius=0.0028):
     )
 
 
+def drilled(name, rgb, roughness, metallic, pitch=0.042, radius=0.0145):
+    """Plate with lightening holes one can see through, in staggered rows."""
+    g = Graph(name)
+    split = g.node("ShaderNodeSeparateXYZ", {0: g.uv()})
+    x, y = split.node.outputs[0], split.node.outputs[1]
+    dx, dy = g.math("PINGPONG", x, pitch / 2), g.math("PINGPONG", y, pitch / 2)
+    r = g.math("SQRT", g.math("ADD", g.math("MULTIPLY", dx, dx), g.math("MULTIPLY", dy, dy)))
+    solid = g.math("GREATER_THAN", r, radius)
+    return g.set(Base_Color=linear(rgb), Roughness=roughness, Metallic=metallic, Alpha=solid)
+
+
+def links(name):
+    """Roller chain: dark gaps between steel plates along the length."""
+    g = Graph(name)
+    split = g.node("ShaderNodeSeparateXYZ", {0: g.uv()})
+    gap = g.math("LESS_THAN", g.math("PINGPONG", split.node.outputs[0], 0.00635), 0.002)
+    return g.set(Base_Color=g.mix(gap, (0.10, 0.10, 0.105), (0.006, 0.006, 0.006)), Roughness=0.35, Metallic=0.6)
+
+
 def clear(name, tint, alpha):
     """Alpha rather than refraction, which would need many more samples."""
     g = Graph(name)
@@ -199,6 +219,11 @@ def glow(name, rgb, strength):
 ACCENTS = (
     (0.03, 0.03, 0.035),
     (0.03, 0.03, 0.035),
+    (0.05, 0.05, 0.055),
+    (0.05, 0.05, 0.055),
+    (0.62, 0.63, 0.64),
+    (0.62, 0.63, 0.64),
+    (0.85, 0.22, 0.05),
     (0.65, 0.06, 0.07),
     (0.08, 0.16, 0.55),
     (0.95, 0.75, 0.05),
@@ -207,8 +232,8 @@ ACCENTS = (
     (0.35, 0.10, 0.50),
     (0.80, 0.80, 0.80),
 )
-WHEELS = ((0.25, 0.75, 0.12), (0.90, 0.38, 0.05), (0.05, 0.05, 0.05), (0.15, 0.35, 0.75), (0.80, 0.12, 0.08))
-PRINTS = ((0.04, 0.04, 0.04), (0.85, 0.35, 0.05), (0.10, 0.60, 0.20), (0.75, 0.75, 0.72), (0.45, 0.08, 0.55))
+WHEELS = ((0.25, 0.75, 0.12), (0.05, 0.05, 0.05), (0.08, 0.08, 0.08), (0.42, 0.43, 0.44), (0.90, 0.38, 0.05), (0.05, 0.05, 0.05), (0.15, 0.35, 0.75), (0.80, 0.12, 0.08))
+PRINTS = ((0.04, 0.04, 0.04), (0.04, 0.04, 0.04), (0.05, 0.05, 0.05), (0.88, 0.22, 0.04), (0.85, 0.35, 0.05), (0.10, 0.50, 0.18), (0.75, 0.75, 0.72), (0.45, 0.45, 0.46), (0.30, 0.10, 0.42))
 LEDS = ((1.0, 0.02, 0.02), (0.02, 0.08, 1.0), (0.05, 1.0, 0.1), (1.0, 0.35, 0.02), (0.6, 0.05, 1.0), (1, 1, 1))
 
 
@@ -220,10 +245,12 @@ def robot_palette(name, rng):
 
     accent = pick(ACCENTS)
     alu = pick(((0.78, 0.79, 0.80), (0.70, 0.71, 0.72), (0.84, 0.84, 0.83)))
-    coated = rng.random() < 0.3
+    coated = rng.random() < 0.22
     structure = accent if coated else alu
     metal = 0.0 if coated else 1.0
     led = pick(LEDS)
+    board = pick(((0.03, 0.03, 0.035),) * 5 + ((0.82, 0.82, 0.80), (0.10, 0.16, 0.42), (0.55, 0.06, 0.06)))
+    cart = pick(((0.10, 0.10, 0.11), (0.10, 0.10, 0.11), (0.45, 0.46, 0.47), (0.75, 0.75, 0.73), (0.55, 0.05, 0.05), (0.05, 0.14, 0.5)))
     n = name
     return {
         "structure": simple(f"{n}_structure", structure, 0.38, metal),
@@ -244,6 +271,15 @@ def robot_palette(name, rng):
         "battery": simple(f"{n}_battery", pick(((0.06, 0.06, 0.06), (0.15, 0.15, 0.4), (0.5, 0.5, 0.5))), 0.5),
         "pcb": simple(f"{n}_pcb", pick(((0.5, 0.5, 0.52), (0.05, 0.25, 0.1), (0.06, 0.06, 0.07))), 0.5),
         "white": simple(f"{n}_white", (0.85, 0.85, 0.84), 0.5),
+        "truss": drilled(f"{n}_truss", pick((structure, alu, (0.05, 0.05, 0.055))), 0.38, metal),
+        "chain": links(f"{n}_chain"),
+        "cable": simple(f"{n}_cable", (0.035, 0.035, 0.038), 0.42),
+        "shell": simple(f"{n}_shell", pick(PRINTS), 0.5),
+        "panel": simple(f"{n}_panel", board, 0.35),
+        "ink": simple(f"{n}_ink", (0.06, 0.06, 0.06) if board[0] > 0.8 else (0.88, 0.88, 0.87), 0.5),
+        "cart": simple(f"{n}_cart", cart, 0.55),
+        "bin_a": simple(f"{n}_bin_a", (0.66, 0.05, 0.05), 0.5),
+        "bin_b": simple(f"{n}_bin_b", (0.04, 0.16, 0.55), 0.5),
         "red": simple(f"{n}_red", (0.70, 0.04, 0.04), 0.5),
         "blue": simple(f"{n}_blue", (0.05, 0.15, 0.60), 0.5),
         "yellow": simple(f"{n}_yellow", (0.92, 0.72, 0.05), 0.5),
