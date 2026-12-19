@@ -1,6 +1,6 @@
 @berkeley/match-travel
-00004: =R 1587 602 1664 652 =R 1684 611 1727 668 ? two loose-looking red bumper pieces, perhaps one robot being worked on
-00020:
+00004: =R 1587 602 1664 652 =R 1684 611 1727 668 =R 1705 512 1724 547 ? two loose-looking red bumper pieces, perhaps one robot being worked on
+00020: ~B 1500 435 1722 720 ? blue padding on a white cart, possibly bumpers; left unlabelled
 00034:
 00050:
 00107:
@@ -9,7 +9,7 @@
 00181: =R 632 633 798 719
 00194: =R 621 642 859 686 =R 1565 570 1800 615
 00198: =R 1370 684 1912 824
-00201:
+00201: ~R 1662 612 1677 659
 00206:
 00210:
 00213: =R 1762 606 1870 688 =R 1515 556 1636 588 ~B 170 570 250 602 ? blurred blue patch on a distant robot at the left is left unlabelled
@@ -29,7 +29,7 @@
 00265: =R 1275 629 1644 719 ? seen through the mechanism
 00269:
 00272:
-00276:
+00276: =R 1387 505 1433 522
 00280:
 00283:
 00287:
@@ -37,15 +37,15 @@
 00294: =B 0 589 123 612 =R 1633 560 1748 593
 00298:
 00301:
-00305:
-00309:
+00305: =B 304 586 333 603 ~R 310 570 332 582 ? blue 8033 seen through the barge truss; the red patch above it is left out
+00309: =B 353 578 375 599
 00312:
 00317:
 00320:
 00324:
 00328: =R 0 668 408 775
-00397:
+00397: ~R 925 531 962 586 ~R 994 478 1023 492
 00413:
-00447:
-00477:
+00447: =R 729 580 793 605
+00477: ~R 1070 487 1110 506
 00507:
