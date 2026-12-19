@@ -11,7 +11,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 
-import materials as M
+import field_materials as M
 
 ROOT = Path(__file__).resolve().parents[1]
 TEX = ROOT / "data/assets/polyhaven/tex"
@@ -169,7 +169,8 @@ def soft_noise(rng, h, w, cells):
 def video_frame(rng):
     """Fake audience display: score bars over a blurry arena picture."""
     h, w = 180, 320
-    px = soft_noise(rng, h, w, 14) * 0.5 + soft_noise(rng, h, w, 40) * 0.3
+    px = soft_noise(rng, h, w, 14) * 0.3 + soft_noise(rng, h, w, 40) * 0.3
+    px = px.mean(2, keepdims=True) + 0.25 * (px - px.mean(2, keepdims=True))
     px[h // 2 :] *= np.array([0.5, 0.52, 0.5])
     for _ in range(14):
         y, x = int(rng.integers(h // 2, h - 14)), int(rng.integers(0, w - 24))
@@ -332,11 +333,18 @@ def photo_backdrop(rng, col, field, scene):
     name = pick(rng, sorted(p.stem for p in HDRI.glob("*.hdr")))
     world = scene.world
     nodes = world.node_tree.nodes
-    nodes["env"].image = bpy.data.images.load(str(HDRI / f"{name}.hdr"), check_existing=True)
+    image = nodes["env"].image = bpy.data.images.load(str(HDRI / f"{name}.hdr"), check_existing=True)
+    pixels = np.empty(image.size[0] * image.size[1] * 4, np.float32)
+    image.pixels.foreach_get(pixels)
+    typical = float(np.median(pixels.reshape(-1, 4)[:, :3].mean(1)))
     nodes["env_map"].inputs["Rotation"].default_value = (0, 0, float(rng.uniform(0, 2 * math.pi)))
     nodes["env_mix"].inputs["Fac"].default_value = 1.0
-    nodes["env_bg"].inputs["Strength"].default_value = 1.0
+    nodes["env_bg"].inputs["Strength"].default_value = rng.uniform(0.6, 1.3) / max(typical, 1e-3)
     cx, cy = field["length"] / 2, field["width"] / 2
+    color, power = kelvin(rng), rng.uniform(60, 170)
+    for x in np.linspace(1.5, field["length"] - 1.5, 5):
+        for y in (1.5, field["width"] - 1.5):
+            area_light("RND_lamp", color, power, (1.0, 0.6), (x, y, 6.5), Matrix.Identity(4), col, visible=False)
     tint = pick(rng, [(0.22, 0.21, 0.20), (0.12, 0.12, 0.13), (0.30, 0.24, 0.17)])
     Boxes().add((cx, cy, -0.056), (44, 34, 0.1)).build("RND_floor", [M.solid("RND_floor", tint, 0.4)], col)
     return {"hdri": name, "x0": -8.0, "x1": field["length"] + 8, "y0": -7.0, "y1": field["width"] + 7, "height": 7.0, "dark": False}

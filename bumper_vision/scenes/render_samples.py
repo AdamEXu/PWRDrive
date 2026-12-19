@@ -16,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arena
-import materials as M
+import field_materials as M
 import randomize
 
 

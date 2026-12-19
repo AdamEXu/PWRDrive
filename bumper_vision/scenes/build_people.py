@@ -17,7 +17,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import materials as M
+import field_materials as M
 
 ROOT = Path(__file__).resolve().parents[1]
 MH = ROOT / "data/assets/makehuman"
@@ -31,8 +31,8 @@ POSES = {
     "drive": {
         "upperarm01.L": (-22, 0, -58),
         "upperarm01.R": (-22, 0, 58),
-        "lowerarm01.L": (-62, -62, 0),
-        "lowerarm01.R": (-62, 62, 0),
+        "lowerarm01.L": (-38, -50, 0),
+        "lowerarm01.R": (-38, 50, 0),
         "head": (14, 0, 0),
     },
     "wave": {**ARMS_DOWN, "upperarm01.R": (0, 0, -70), "lowerarm01.R": (-20, 0, -25), "head": (-8, 0, 0)},

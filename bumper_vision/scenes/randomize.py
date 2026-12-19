@@ -26,7 +26,7 @@ FIELD_BLEND = ROOT / "data/field/field.blend"
 COLLECTION = "RND"
 SENSOR_MM = 36.0
 REEF_RADIUS = 0.96
-ROBOT_RADIUS = 0.62
+ROBOT_RADIUS = 0.68
 CORAL_RADIUS, CORAL_LENGTH, ALGAE_RADIUS = 0.05715, 0.301625, 0.2032
 
 
@@ -55,7 +55,7 @@ def render_settings(width=960, height=540, samples=64):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_depth = "8"
     c = scene.cycles
-    c.samples, c.use_adaptive_sampling, c.adaptive_threshold = samples, True, 0.03
+    c.samples, c.use_adaptive_sampling, c.adaptive_threshold = samples, True, 0.05
     c.use_denoising = True
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 8, 2, 3
     c.transmission_bounces, c.transparent_max_bounces = 3, 24

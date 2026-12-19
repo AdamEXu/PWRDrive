@@ -42,7 +42,7 @@ HDRIS = [
     "climbing_gym",
     "machine_shop_02",
 ]
-TEXTURES = ["wood_floor", "laminate_floor_02", "concrete_floor_02", "factory_wall", "whitewashed_brick", "corrugated_iron_02"]
+TEXTURES = ["wood_floor", "laminate_floor_02", "concrete_floor_02", "factory_wall", "whitewashed_brick"]
 
 
 def get(url: str) -> bytes:

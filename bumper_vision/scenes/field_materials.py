@@ -121,7 +121,7 @@ def diamond_plate():
         n.math("MULTIPLY", lug(cu, cv), checker),
         n.math("MULTIPLY", lug(cv, cu), n.math("SUBTRACT", 1.0, checker)),
     )
-    r = n.ramp(n.noise(10.0, 5.0), [(0.3, 0.26), (0.7, 0.42)])
+    r = n.ramp(n.noise(10.0, 5.0), [(0.3, 0.31), (0.7, 0.36)])
     n.surface(
         n.principled(Base_Color=(0.6, 0.61, 0.62), Metallic=0.95, Roughness=r, Normal=n.bump(height, 0.9, 0.003))
     )
