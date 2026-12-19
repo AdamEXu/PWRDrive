@@ -134,7 +134,23 @@ def spherical_polynomial(focal):
     return 1 / focal, 0.0, -1 / (12 * focal**3), 0.0
 
 
-def make_camera(rng, col, space, field, lens):
+def free_camera_pose(rng, space, lens):
+    for _ in range(500):
+        x, y = rng.uniform(0.4, space.L - 0.4), rng.uniform(0.4, space.W - 0.4)
+        if space.free(x, y, 0.42):
+            break
+    height = float(rng.triangular(0.18, 0.45, 1.05))
+    if rng.random() < 0.8:
+        target = rng.uniform(0.15, 0.85) * space.L, rng.uniform(0.15, 0.85) * space.W
+        yaw = math.atan2(target[1] - y, target[0] - x) + rng.normal(0, 0.15)
+    else:
+        yaw = rng.uniform(-math.pi, math.pi)
+    pitch = math.radians(float(np.clip(rng.normal(2, 8), -22, 22)))
+    roll = math.radians(float(rng.normal(0, 1.8)))
+    return x, y, height, yaw, pitch, roll
+
+
+def make_camera(rng, col, space, field, lens, place=None):
     data = bpy.data.cameras.new("RND_camera")
     obj = bpy.data.objects.new("RND_camera", data)
     col.objects.link(obj)
@@ -163,18 +179,7 @@ def make_camera(rng, col, space, field, lens):
         data.angle = 2 * half
         focal = (SENSOR_MM / 2) / math.tan(half)
 
-    for _ in range(500):
-        x, y = rng.uniform(0.4, space.L - 0.4), rng.uniform(0.4, space.W - 0.4)
-        if space.free(x, y, 0.42):
-            break
-    height = float(rng.triangular(0.18, 0.45, 1.05))
-    if rng.random() < 0.8:
-        target = rng.uniform(0.15, 0.85) * space.L, rng.uniform(0.15, 0.85) * space.W
-        yaw = math.atan2(target[1] - y, target[0] - x) + rng.normal(0, 0.15)
-    else:
-        yaw = rng.uniform(-math.pi, math.pi)
-    pitch = math.radians(float(np.clip(rng.normal(2, 8), -22, 22)))
-    roll = math.radians(float(rng.normal(0, 1.8)))
+    x, y, height, yaw, pitch, roll = (place or free_camera_pose)(rng, space, lens)
     forward = Vector((math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)))
     look = forward.to_track_quat("-Z", "Y").to_matrix().to_4x4()
     obj.matrix_world = Matrix.Translation((x, y, height)) @ look @ Matrix.Rotation(roll, 4, "Z")
@@ -320,10 +325,12 @@ def auto_expose(seed):
     return stops
 
 
-def setup(seed, lens=None, robots=None):
+def setup(seed, lens=None, robots=None, plan=None):
     """Build the randomized scene for `seed` and return its description.
 
     lens: None for random, or "normal", "wide", "gopro". robots: None for 0-5, or a fixed count.
+    plan: an object with camera(rng, space, lens) -> (x, y, height, yaw, pitch, roll) and
+    robots(rng, space, camera) -> spawns, replacing the random poses.
     """
     rng = np.random.default_rng(seed)
     scene = bpy.context.scene
@@ -344,10 +351,13 @@ def setup(seed, lens=None, robots=None):
 
     space = Space(field)
     info = {"seed": seed, "cages": set_cages(rng)}
-    info["camera"] = make_camera(rng, col, space, field, lens)
+    info["camera"] = make_camera(rng, col, space, field, lens, plan and plan.camera)
     space.take(info["camera"]["x"], info["camera"]["y"], 0.35)
-    count = int(rng.integers(0, 6)) if robots is None else robots
-    info["robots"] = robot_spawns(rng, space, info["camera"], count)
+    if plan:
+        info["robots"] = plan.robots(rng, space, info["camera"])
+    else:
+        count = int(rng.integers(0, 6)) if robots is None else robots
+        info["robots"] = robot_spawns(rng, space, info["camera"], count)
     info["arena"], people = arena.build(rng, col, field, scene)
     info["crew_on_field"] = people_on_field(rng, people, space)
     info["pieces"] = game_pieces(rng, col, space, field)

@@ -1,0 +1,71 @@
+"""Turn a robot-id map into boxes under the pilot's label convention."""
+
+import cv2
+import numpy as np
+
+CLASSES = ("red_bumper", "blue_bumper")
+# In pixels of a frame 640 wide. Real labels go down to about 3 px high and 10 px wide (5th percentile 4 x 10).
+MIN_WIDTH, MIN_HEIGHT, MIN_AREA = 7.0, 3.0, 20.0
+MIN_COLOUR = 22.0
+# A patch smaller than PATCH_AREA must also show this share of the bumper side facing the camera.
+MIN_SHARE, PATCH_AREA = 0.08, 150.0
+SIDE_METRES = 0.85 * 0.13
+
+
+def _visible(mask, per_px):
+    """Drop specks seen through gaps in a robot: they would stretch the box without helping a person."""
+    count, parts, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    if count < 2:
+        return mask
+    areas = stats[1:, cv2.CC_STAT_AREA] / per_px**2
+    keep = np.flatnonzero(areas >= max(4.0, 0.015 * areas.sum())) + 1
+    return np.isin(parts, keep)
+
+
+def _colourful(image, mask, cls):
+    """How far the pixels lean to the alliance colour, 0-255. Low for silhouettes and blown-out bumpers."""
+    small = cv2.resize(mask.astype(np.float32), image.shape[1::-1], interpolation=cv2.INTER_AREA) > 0.6
+    if not small.any():
+        small = cv2.resize(mask.astype(np.float32), image.shape[1::-1], interpolation=cv2.INTER_AREA) > 0.25
+    if not small.any():
+        return 0.0
+    b, g, r = image[small].astype(float).T
+    lean = r - np.maximum(g, b) if cls == 0 else b - r
+    return float(np.percentile(lean, 60))
+
+
+def find(ids, robots, image, focal_px640):
+    """Boxes and skipped bumpers in pixels of `image`. ids may be larger than image.
+
+    focal_px640 is the focal length in pixels of a frame 640 wide.
+    """
+    height, width = image.shape[:2]
+    to_image = width / ids.shape[1]
+    per_px = ids.shape[1] / 640
+    boxes, skipped = [], []
+    for robot in robots:
+        mask = ids == robot["id"]
+        if not mask.any():
+            continue
+        cls = CLASSES.index(robot["label"])
+        mask = _visible(mask, per_px)
+        if not mask.any():
+            continue
+        ys, xs = np.nonzero(mask)
+        x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        entry = {
+            "class": cls,
+            "box": [float(v * to_image) for v in (x0, y0, x1, y1)],
+            "visible_px640": round(len(xs) / per_px**2, 1),
+            "robot": robot["id"],
+        }
+        colour = entry["colour"] = round(_colourful(image, mask, cls), 1)
+        big = (x1 - x0) / per_px >= MIN_WIDTH and (y1 - y0) / per_px >= MIN_HEIGHT and len(xs) / per_px**2 >= MIN_AREA
+        area = len(xs) / per_px**2
+        hidden = area < PATCH_AREA and area < MIN_SHARE * SIDE_METRES * (focal_px640 / robot["distance"]) ** 2
+        reason = "size" if not big else "hidden" if hidden else "colour" if colour < MIN_COLOUR else None
+        if reason:
+            skipped.append({**entry, "reason": reason})
+        else:
+            boxes.append(entry)
+    return boxes, skipped
