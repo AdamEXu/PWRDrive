@@ -1,0 +1,234 @@
+"""Export a trained YOLO11 to the uint8 TFLite layout that PhotonVision's TFLiteJNI reads on a Rubik Pi 3, without Qualcomm's cloud.
+
+    <export venv>/bin/python train/export_rubik.py runs/train3/main/r23all_yolo11s_s0/weights/best.pt runs/train3/export/s.tflite
+
+PhotonVision's own notebook sends the model to Qualcomm AI Hub. This writes the same inputs and outputs locally:
+image [1, 640, 640, 3] RGB, boxes [1, 8400, 4] as corners in pixels, scores [1, 8400], class_idx [1, 8400], all uint8, in that order.
+The venv needs tensorflow, tf-keras, onnx, onnx2tf, onnxsim, onnx-graphsurgeon, sng4onnx, ai-edge-litert, torch and ultralytics.
+"""
+
+import argparse
+import copy
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+import onnx2tf  # noqa: E402
+import tensorflow as tf  # noqa: E402
+import torch  # noqa: E402
+from tensorflow.lite.python import schema_py_generated as schema  # noqa: E402
+from tensorflow.lite.tools import flatbuffer_utils  # noqa: E402
+from ultralytics import YOLO  # noqa: E402
+from ultralytics.nn.modules import C2f  # noqa: E402
+from ultralytics.utils.tal import make_anchors  # noqa: E402
+
+SIZE = 640
+TensorType = schema.TensorType
+HERE = Path(__file__).resolve().parent
+
+
+def letterbox(image):
+    """As PhotonVision does it: linear resize and grey 128 bars."""
+    h, w = image.shape[:2]
+    scale = SIZE / max(h, w)
+    image = cv2.resize(image, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_LINEAR)
+    top, left = (SIZE - image.shape[0]) // 2, (SIZE - image.shape[1]) // 2
+    out = np.full((SIZE, SIZE, 3), 128, np.uint8)
+    out[top : top + image.shape[0], left : left + image.shape[1]] = image[..., ::-1]
+    return out, scale, left, top
+
+
+tf_split = tf.split
+
+
+def split(value, num_or_size_splits, axis=0, num=None, name="split"):
+    """onnx2tf gives the sizes as 64-bit integers, which TFLite cannot convert."""
+    sizes = num_or_size_splits
+    if not isinstance(sizes, int):
+        sizes = tf.constant(np.asarray(sizes), tf.int32)
+    return tf_split(value, sizes, axis, num, name)
+
+
+class Corners(torch.nn.Module):
+    """The network with corners clipped to the image, so that 8 bits cover 0 to 640 pixels and no more."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.body, self.head = model.model[:-1], model.model[-1]
+        self.save = model.save
+        shapes = [torch.zeros(1, 1, SIZE // int(s), SIZE // int(s)) for s in self.head.stride]
+        anchors, strides = make_anchors(shapes, self.head.stride, 0.5)
+        self.register_buffer("centres", (anchors * strides).T[None].repeat(1, 2, 1))
+        self.register_buffer("steps", strides.T[None] * torch.tensor([-1, -1, 1, 1])[None, :, None])  # left, top, right, bottom
+
+    def forward(self, x):
+        kept = []
+        for layer in self.body:
+            if layer.f != -1:
+                x = kept[layer.f] if isinstance(layer.f, int) else [x if j == -1 else kept[j] for j in layer.f]
+            x = layer(x)
+            kept.append(x if layer.i in self.save else None)
+        raw = self.head.forward_head([kept[j] for j in self.head.f], self.head.cv2, self.head.cv3)
+        boxes = (self.centres + self.head.dfl(raw["boxes"]) * self.steps).clamp(0, SIZE)
+        scores = raw["scores"].sigmoid()
+        return boxes.permute(0, 2, 1), scores.amax(1), scores.argmax(1)
+
+
+class Deployed(tf.Module):
+    def __init__(self, saved):
+        super().__init__()
+        self.loaded = tf.saved_model.load(str(saved))  # its variables die with it
+        self.net = self.loaded.signatures["serving_default"]
+        self.given = next(iter(self.net.structured_input_signature[1]))
+
+    @tf.function(input_signature=[tf.TensorSpec([1, SIZE, SIZE, 3], tf.float32, name="image")])
+    def run(self, image):
+        out = list(self.net(**{self.given: image}).values())
+        boxes = next(v for v in out if v.shape.rank == 3)
+        scores = next(v for v in out if v.shape.rank == 2 and v.dtype.is_floating)
+        classes = next(v for v in out if v.shape.rank == 2 and v.dtype.is_integer)
+        return {"boxes": boxes, "scores": scores, "class_idx": tf.cast(classes, tf.uint8)}
+
+
+def as_bytes(tensor, step):
+    tensor.type, tensor.quantization = TensorType.UINT8, schema.QuantizationParametersT()
+    tensor.quantization.scale, tensor.quantization.zeroPoint = [step], [0]
+
+
+def give_bytes(model, graph):
+    """Turn the float image, boxes and scores of a partly quantized model into bytes."""
+    made_by = {out: op for op in graph.operators for out in op.outputs}
+    quantize = next(op for op in graph.operators if graph.inputs[0] in op.inputs)
+    if model.operatorCodes[quantize.opcodeIndex].builtinCode != schema.BuiltinOperator.QUANTIZE:
+        raise ValueError("the image does not go straight into a QUANTIZE step")
+    as_bytes(graph.tensors[graph.inputs[0]], 1 / 255)
+    outputs = []
+    for index in graph.outputs:
+        tensor = graph.tensors[index]
+        if tensor.type == TensorType.FLOAT32:
+            boxes, source = len(tensor.shape) == 3, index
+            if not boxes:
+                last = made_by[index]
+                source = last.inputs[0]
+                if model.operatorCodes[last.opcodeIndex].builtinCode != schema.BuiltinOperator.DEQUANTIZE:
+                    raise ValueError("the scores do not come out of a DEQUANTIZE step")
+                graph.operators.remove(last)
+            result = copy.deepcopy(tensor)
+            result.name = b"boxes" if boxes else b"scores"
+            as_bytes(result, SIZE / 255 if boxes else 1 / 256)
+            graph.tensors.append(result)
+            step = copy.deepcopy(quantize)
+            step.inputs, step.outputs = [source], [len(graph.tensors) - 1]
+            graph.operators.append(step)
+            index = len(graph.tensors) - 1
+        outputs.append(index)
+    old = list(graph.outputs)
+    graph.outputs = outputs
+    for signature in model.signatureDefs or []:
+        for entry in signature.outputs:
+            entry.tensorIndex = outputs[old.index(entry.tensorIndex)]
+
+
+def write(path, content, whole_bytes=False):
+    """TFLiteJNI reads outputs by position: boxes, scores, classes. The converter picks its own order."""
+    model = flatbuffer_utils.read_model_from_bytearray(bytearray(content))
+    graph = model.subgraphs[0]
+    if whole_bytes and graph.tensors[graph.inputs[0]].type != TensorType.UINT8:
+        give_bytes(model, graph)
+
+    def place(index):
+        tensor = graph.tensors[index]
+        scaled = tensor.quantization is not None and tensor.quantization.scale is not None
+        return 0 if len(tensor.shape) == 3 else 2 if tensor.type == TensorType.UINT8 and not scaled else 1
+
+    graph.outputs = sorted(graph.outputs, key=place)
+    flatbuffer_utils.write_model(model, str(path))
+
+
+def corner_steps(content):
+    """Names of the steps from distances to clipped corners: everything after the last convolution that leads to the boxes."""
+    graph = flatbuffer_utils.read_model_from_bytearray(bytearray(content)).subgraphs[0]
+    made_by = {out: op for op in graph.operators for out in op.outputs}
+    names, todo = [], [i for i in graph.outputs if len(graph.tensors[i].shape) == 3]
+    while todo:
+        op = made_by.get(todo.pop())
+        if op is None or type(op.builtinOptions).__name__ == "Conv2DOptionsT":
+            continue
+        names += [graph.tensors[i].name.decode() for i in op.outputs]
+        todo += list(op.inputs)
+    return names
+
+
+def calibration_images(folder, count):
+    """Training images only: half real, half synthetic, spread evenly over each."""
+    files = sorted(folder.glob("*.jpg"))
+    for pool in ([f for f in files if not f.name.startswith("synth_")], [f for f in files if f.name.startswith("synth_")]):
+        for i in np.linspace(0, len(pool) - 1, count // 2).astype(int):
+            yield cv2.imread(str(pool[i]))
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("weights", type=Path)
+    p.add_argument("out", type=Path)
+    p.add_argument("--images", type=Path, default=HERE.parent / "data/train640_r3/images/train")
+    p.add_argument("--count", type=int, default=200)
+    p.add_argument("--float", action="store_true", help="also write <out>_float.tflite, to separate conversion from quantization")
+    p.add_argument("--whole", action="store_true", help="quantize every step, the box arithmetic too")
+    args = p.parse_args()
+
+    model = Corners(YOLO(args.weights).model.fuse().eval().float())
+    for module in model.modules():
+        if isinstance(module, C2f):
+            module.forward = module.forward_split  # onnx2tf mistakes the axis of chunk()
+    tf.split = split
+    work = Path(tempfile.mkdtemp())
+    torch.onnx.export(
+        model, torch.zeros(1, 3, SIZE, SIZE), str(work / "m.onnx"), opset_version=17, dynamo=False,
+        input_names=["image"], output_names=["boxes", "scores", "class_idx"],
+    )
+    # onnx2tf compares layers on sample images, which it downloads unless this file is in the current folder.
+    np.save(work / "calibration_image_sample_data_20x128x128x3_float32.npy", np.random.default_rng(0).random((20, 128, 128, 3), np.float32))
+    args.weights, args.out, args.images = (path.resolve() for path in (args.weights, args.out, args.images))
+    os.chdir(work)
+    onnx2tf.convert(str(work / "m.onnx"), output_folder_path=str(work / "saved"), output_signaturedefs=True, non_verbose=True)
+    module = Deployed(work / "saved")
+
+    def converter():
+        return tf.lite.TFLiteConverter.from_concrete_functions([module.run.get_concrete_function()], module)
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    plain = converter().convert()
+    if args.float:
+        write(args.out.with_name(f"{args.out.stem}_float.tflite"), plain)
+    quantized = converter()
+    quantized.optimizations = [tf.lite.Optimize.DEFAULT]
+    quantized.representative_dataset = lambda: (
+        [letterbox(image)[0][None].astype(np.float32) / 255] for image in calibration_images(args.images, args.count)
+    )
+    quantized.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8, tf.lite.OpsSet.TFLITE_BUILTINS]
+    quantized.inference_input_type = quantized.inference_output_type = tf.uint8
+    if args.whole:
+        write(args.out, quantized.convert())
+    else:
+        # In 8 bits these steps round to 3 to 5 pixels each, more than a far bumper is tall. They are a few thousand
+        # additions, so they stay in floating point on the CPU and only the result is rounded, to 2.5 pixels.
+        options = tf.lite.experimental.QuantizationDebugOptions(denylisted_nodes=corner_steps(plain))
+        debugger = tf.lite.experimental.QuantizationDebugger(
+            converter=quantized, debug_dataset=quantized.representative_dataset, debug_options=options
+        )
+        write(args.out, debugger.get_nondebug_quantized_model(), whole_bytes=True)
+    shutil.rmtree(work)
+
+    reader = tf.lite.Interpreter(str(args.out))
+    for tensor in reader.get_input_details() + reader.get_output_details():
+        print(tensor["name"], tensor["shape"], tensor["dtype"].__name__, tensor["quantization"])
+
+
+if __name__ == "__main__":
+    main()
