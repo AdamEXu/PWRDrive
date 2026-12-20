@@ -1,6 +1,7 @@
 """Resize the datasets to 640 px wide and list each arm's images.
 
     uv run --no-project --with opencv-python-headless --with numpy python train/prepare.py data/real/yolo data/synth/yolo data/synth/r2/yolo data/train640_r2
+    (add --round3 data/synth/r3/yolo for the round 3 arms)
 """
 
 import argparse
@@ -8,6 +9,7 @@ import shutil
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 SEEDS = 4
 HALF = ("GX010205", "GX010217", "GX010218", "GX020290")  # about half of the real training frames, as whole matches; later seeds use the other half
@@ -33,10 +35,12 @@ def main():
     p.add_argument("round1", type=Path)
     p.add_argument("round2", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--round3", type=Path)
     p.add_argument("--width", type=int, default=640)
     args = p.parse_args()
 
     real, round1, round2 = (resize(source, "train", args.out, args.width) for source in (args.real, args.round1, args.round2))
+    round3 = resize(args.round3, "train", args.out, args.width) if args.round3 else []
     for split in ("val", "test"):
         resize(args.real, split, args.out, args.width)
 
@@ -49,13 +53,19 @@ def main():
             "r2all": real + round2,
             "halfreal": [image for image in real if any(clip in image for clip in HALF) == (seed < 2)] + round2,
         }
+        if round3:
+            arms |= {
+                "r23all": real + round2 + round3,
+                "r3only": real + round3,
+                "r2same": real + [round2[i] for i in np.random.default_rng(seed).permutation(len(round2))[: len(round3)]],
+            }
         for arm, images in arms.items():
             name = f"{arm}_s{seed}"
             (args.out / f"{name}.txt").write_text("\n".join(images) + "\n")
             (args.out / f"{name}.yaml").write_text(
                 f"train: {name}.txt\nval: images/val\nnames:\n  0: red_bumper\n  1: blue_bumper\n"
             )
-    print(f"{len(real)} real, {len(round1)} from round 1, {len(round2)} from round 2")
+    print(f"{len(real)} real, {len(round1)} from round 1, {len(round2)} from round 2, {len(round3)} from round 3")
 
 
 if __name__ == "__main__":

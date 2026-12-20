@@ -5,14 +5,20 @@
 
 import argparse
 import os
+import shutil
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 os.environ.setdefault("YOLO_CONFIG_DIR", str(HERE / ".config"))
+os.environ.setdefault("OMP_NUM_THREADS", "2")
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
+import ultralytics.utils  # noqa: E402
+
+ultralytics.utils.NUM_THREADS = 4  # read by the modules imported next
+
 from ultralytics import YOLO  # noqa: E402
 from ultralytics.data.build import InfiniteDataLoader, seed_worker  # noqa: E402
 from ultralytics.models.yolo.detect import DetectionTrainer  # noqa: E402
@@ -60,6 +66,35 @@ def continue_sampling(trainer):
     trainer.train_loader.sampler.epoch = trainer.start_epoch
 
 
+def keep_copy(trainer):
+    """Copies of both checkpoints, so that losing the drive or the process during a write costs one epoch."""
+    copies = trainer.wdir / "copies"
+    copies.mkdir(exist_ok=True)
+    for path in (trainer.last, trainer.best):
+        part = copies / f"{path.name}.part"
+        shutil.copyfile(path, part)
+        with part.open("rb+") as f:
+            os.fsync(f.fileno())
+        part.replace(copies / path.name)
+
+
+def epoch_of(path):
+    """Last finished epoch of a checkpoint, -1 if training is complete, None if the file is missing or damaged."""
+    try:
+        return torch.load(path, map_location="cpu", weights_only=False)["epoch"]
+    except Exception:  # torch raises many types for a truncated file
+        return None
+
+
+def last_epoch(weights):
+    epochs = [epoch_of(weights / name) for name in ("last.pt", "best.pt")]
+    if None in epochs and (weights / "copies/last.pt").exists():
+        for name in ("last.pt", "best.pt"):
+            shutil.copyfile(weights / "copies" / name, weights / name)
+        return epoch_of(weights / "last.pt")
+    return epochs[0]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("arm")
@@ -77,9 +112,10 @@ def main():
     if (out / "done").exists():
         return print(f"{name} already done")
     last = out / "weights/last.pt"
-    if last.exists() and torch.load(last, map_location="cpu", weights_only=False)["epoch"] >= 0:
+    epoch = last_epoch(last.parent)
+    if epoch is not None and epoch >= 0:
         model, settings = YOLO(last), dict(resume=True)
-    elif last.exists():
+    elif epoch is not None:
         return (out / "done").write_text("")
     else:
         model = YOLO(HERE / args.weights)
@@ -90,8 +126,10 @@ def main():
         )
         settings |= {key: float(value) if "." in value else int(value) for key, value in (s.split("=") for s in args.set)}
     model.add_callback("on_train_start", continue_sampling)
+    model.add_callback("on_model_save", keep_copy)
     start = time.time()
     model.train(trainer=Trainer, device="mps", workers=2, **settings)
+    shutil.rmtree(out / "weights/copies")
     (out / "done").write_text(f"{time.time() - start:.0f}\n")
 
 

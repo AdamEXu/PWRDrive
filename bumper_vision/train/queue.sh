@@ -1,13 +1,47 @@
 #!/bin/sh
-# Train a list of runs one after another, giving way to the driving training and to low memory. Safe to rerun.
-#   sh train/queue.sh runs/train2/main "real 0 32" "r1 0 32 _tag --weights yolo11s.pt"
+# Train a list of runs one after another on a Mac in use. Safe to rerun: skips finished runs, continues interrupted ones.
+#   DRIVE=/Volumes/T9 TMPDIR=... sh train/queue.sh runs/train3 "real 0 32" "r1 0 32 _tag --weights yolo11s.pt"
 # Each run: arm, seed, epochs, then optionally a tag and more train.py arguments.
+# Training stops while the laptop is on battery, short of memory or disk, needed by another GPU job, or DRIVE is not
+# mounted, and continues from the last epoch. It is frozen in place while the laptop is hot.
 cd "$(dirname "$0")/.." || exit 1
 project=$1
 shift
 
-busy() { pgrep -f 'pwrdrive\.learned_driving\.(arena_)?train|runs/.*learned_driving.*train' >/dev/null; }
-swap_mb() { sysctl -n vm.swapusage | sed 's/.*used = \([0-9]*\).*/\1/'; }
+trouble() {
+    pgrep -f 'pwrdrive\.learned_driving\.(arena_)?train|runs/.*learned_driving.*train|MacOS/Blender (-b|--background)' >/dev/null && echo "another GPU job"
+    sysctl -n vm.swapusage | awk '{ gsub("M", "", $6); if ($6 + 0 > 4096) print "swap " $6 "M" }'
+    df -k /System/Volumes/Data | awk 'NR == 2 && $4 * 1024 < 8e9 { print "disk " $4 * 1024 / 1e9 " GB" }'
+    pmset -g batt | grep -q "AC Power" || echo "on battery"
+    [ -z "$DRIVE" ] || mount | grep -q " on $DRIVE (" || echo "$DRIVE is not mounted"
+}
+hot() { [ "$(notifyutil -g com.apple.system.thermalpressurelevel | awk '{ print $2 }')" != 0 ]; }
+say() { echo "$(date +%T) $*"; }
+stop() {
+    kill "$pid" 2>/dev/null
+    kill -CONT "$pid" 2>/dev/null
+    for _ in 1 2 3 4 5 6; do
+        kill -0 "$pid" 2>/dev/null || return
+        sleep 5
+    done
+    kill -9 "$pid" 2>/dev/null
+}
+wait_until_clear() {
+    clear=0 told=
+    while [ $clear -lt 2 ]; do
+        why=$(trouble | tr '\n' ' ')
+        hot && why="$why hot"
+        if [ -z "$why" ]; then
+            clear=$((clear + 1))
+        else
+            clear=0
+            [ "$why" = "$told" ] || say "WAIT $why"
+            told=$why
+        fi
+        [ $clear -ge 2 ] || sleep 20
+    done
+}
+trap 'stop; exit 1' TERM INT
 
 for run in "$@"; do
     # shellcheck disable=SC2086
@@ -16,25 +50,33 @@ for run in "$@"; do
     shift 3
     [ $# -gt 0 ] && shift
     out="$project/$arm${tag}_s$seed"
-    mkdir -p "$out"
     failures=0
+    wait_until_clear
     while [ ! -e "$out/done" ] && [ $failures -lt 3 ]; do
-        while busy || [ "$(swap_mb)" -gt 4000 ]; do sleep 30; done
-        echo "$(date +%T) start $out, swap $(swap_mb) MB"
+        wait_until_clear
+        [ -e "$out/done" ] && break
+        mkdir -p "$out" || { failures=$((failures + 1)); continue; }
+        say "START $out, $(sysctl -n vm.swapusage | awk '{ print $6 }') swap, $(df -h /System/Volumes/Data | awk 'NR == 2 { print $4 }') free"
         nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" >>"$out/log.txt" 2>&1 &
         pid=$!
-        paused=0
+        stopped= frozen=
         while kill -0 $pid 2>/dev/null; do
-            if busy || [ "$(swap_mb)" -gt 4000 ]; then
-                echo "$(date +%T) paused $out"
-                paused=1
-                kill $pid
-            fi
             sleep 10
+            stopped=$(trouble | tr '\n' ' ')
+            if [ -n "$stopped" ]; then
+                say "STOP $stopped"
+                stop
+                break
+            fi
+            if [ -z "$frozen" ] && hot; then
+                kill -STOP $pid && frozen=1 && say "FREEZE hot"
+            elif [ -n "$frozen" ] && ! hot; then
+                kill -CONT $pid && frozen= && say "CONTINUE"
+            fi
         done
         wait $pid
-        [ $paused = 1 ] || [ -e "$out/done" ] || failures=$((failures + 1))
+        [ -n "$stopped" ] || [ -e "$out/done" ] || { failures=$((failures + 1)); say "FAILED $out, attempt $failures"; }
     done
-    echo "$(date +%T) end $out $(cat "$out/done" 2>/dev/null || echo failed)"
+    say "END $out $(cat "$out/done" 2>/dev/null || echo failed)"
 done
-echo "queue finished"
+say "QUEUE FINISHED"
