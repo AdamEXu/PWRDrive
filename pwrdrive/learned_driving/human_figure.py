@@ -87,10 +87,11 @@ def draw(sides: list[tuple[dict, dict]], people: list[dict], path: Path) -> None
     )
     fig.supxlabel(
         "Ring: the middle robot. Thick bar: the middle half of robots. Thin bar: the middle 80%. "
-        "Steering: line is the mean of three seasons, band their range; it shows how much "
-        "farther robots turn away from one in their path than drives out of step would.\n"
-        f"Matches, real and simulated: {counts}. Both were measured by the same program. Real "
-        "matches are the ones used for building, not the ones kept aside for the final test.",
+        "Steering: how much farther a robot turns away from one in its path than it would by "
+        "chance; line: mean of three seasons,\nband: their range. "
+        f"Matches, real and simulated: {counts}. Both were measured by the same program. "
+        "The real matches are the ones used for building,\nnot the ones kept aside for the final "
+        "test.",
         x=0.01, ha="left", fontsize=10.5, color=MUTED,
     )  # fmt: skip
     fig.savefig(path, dpi=120)
