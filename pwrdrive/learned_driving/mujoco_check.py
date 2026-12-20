@@ -1,6 +1,8 @@
 """Drive the same held-out episodes in PWRDrive's MuJoCo physics and report the gap.
 
     uv run python -m pwrdrive.learned_driving.mujoco_check --episodes 100
+    uv run python -m pwrdrive.learned_driving.mujoco_check --controllers v2 policy retuned \
+        --out runs/learned_driving/v2/eval/mujoco
 
 The robot under test is the real `Sim` robot: four torque-limited modules on a battery, tire
 friction under the measured wheel loads, pitch and roll. The other robots, the sensor error,
@@ -31,6 +33,9 @@ from pwrdrive.config.models import Config, FuelConfig, RobotEntry
 from pwrdrive.core.sim import Controls, Sim
 
 from . import kernel
+from .arena import LegacyObserver
+from .arena_eval import factory
+from .arena_policy import CHECKPOINTS
 from .compare import CONTROLLERS, OUT, paired, wilson
 from .config import EnvConfig, Randomization, Scenario, seeds_for
 from .env import DriveEnv, EnvSpec
@@ -61,6 +66,10 @@ alliance = "red"
 center = [60.0, -30.0]
 half = [0.5, 0.5, 1.5]
 """
+
+
+# These were made for the arena and need its observation.
+ARENA_CONTROLLERS = {"v2": str(CHECKPOINTS / "driver.npz"), "retuned": "baseline"}
 
 
 def nominal_plant() -> EnvConfig:
@@ -132,12 +141,16 @@ def run_one(who: str, seed: int, scenario: int, robot: MujocoRobot | None, confi
     S["az"] = 0.0  # where MuJoCo's modules start
     if robot:
         robot.reset(*(float(S[k][0]) for k in ("x", "y", "yaw")))
-    make = CONTROLLERS[who]
     spec: EnvSpec = env.spec
-    controller = load_controller(make, spec) if isinstance(make, str) else make(spec)
+    if who in ARENA_CONTROLLERS:
+        controller, see = factory(ARENA_CONTROLLERS[who])(spec), LegacyObserver(env)
+    else:
+        make = CONTROLLERS[who]
+        controller = load_controller(make, spec) if isinstance(make, str) else make(spec)
+        see = lambda: obs  # noqa: E731
     trace = [(S["x"][0], S["y"][0], 0.0)]
     while S["outcome"][0] == 0:
-        ax, ay, aw = (clip(float(v), -1.0, 1.0) for v in controller.act(obs, np.ones(1, bool))[0])
+        ax, ay, aw = (clip(float(v), -1.0, 1.0) for v in controller.act(see(), np.ones(1, bool))[0])
         size = max(math.hypot(ax, ay), 1.0)
         ax, ay = ax / size, ay / size
         top = float(S["max_speed"][0])
@@ -176,9 +189,12 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--episodes", type=int, default=100, help="per scenario")
     p.add_argument("--workers", type=int, default=6)
+    names = (*CONTROLLERS, *ARENA_CONTROLLERS)
+    p.add_argument("--controllers", nargs="+", choices=names, default=tuple(CONTROLLERS))
+    p.add_argument("--out", type=Path, default=OUT)
     args = p.parse_args()
     config = nominal_plant()
-    keys = [(w, m) for w in CONTROLLERS for m in ("kinematic", "mujoco")]
+    keys = [(w, m) for w in args.controllers for m in ("kinematic", "mujoco")]
     episodes = [(int(s), int(k)) for k in Scenario for s in seeds_for("held_out", k, args.episodes)]
     tasks = [(*key, *ep) for key in keys for ep in episodes]
     with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
@@ -202,15 +218,15 @@ def main() -> None:
               + f"{stats['arrived'] * 100:8.1f}{f'[{lo * 100:.1f}, {hi * 100:.1f}]':>15s}"
               + f"{stats['hit_structure'] * 100:9.1f}{stats['hit_robot'] * 100:8.1f}"
               + f"{stats['timed_out'] * 100:10.1f}{stats['time_mean']:8.2f}")  # fmt: skip
-    for who in CONTROLLERS:
+    for who in args.controllers:
         a, b = runs[who, "mujoco"], runs[who, "kinematic"]
         gap = paired(a["outcome"] == 1, b["outcome"] == 1)
         report["gap"][who] = gap
         print(f"{who}: MuJoCo minus kinematic {gap['diff'] * 100:+.1f} points "
               f"[{gap['lo'] * 100:+.1f}, {gap['hi'] * 100:+.1f}]")  # fmt: skip
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "mujoco.json").write_text(json.dumps(report, indent=2) + "\n")
-    np.savez_compressed(OUT / "mujoco.npz", **{f"{w}_{m}": s for (w, m), s in runs.items()})
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "mujoco.json").write_text(json.dumps(report, indent=2) + "\n")
+    np.savez_compressed(args.out / "mujoco.npz", **{f"{w}_{m}": s for (w, m), s in runs.items()})
 
 
 if __name__ == "__main__":
