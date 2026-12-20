@@ -15,14 +15,14 @@ import argparse
 import json
 import math
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 
 from .arena import ArenaEnv, OpponentPool
-from .arena_config import HELD_OUT_BEHAVIOURS, MAX_ROBOTS, ArenaConfig, Lineup
+from .arena_config import HELD_OUT_BEHAVIOURS, MAX_ROBOTS, ArenaConfig, Bump, Lineup, Role
 from .arena_eval import factory, fixed_delay, run_legacy
 from .arena_policy import CHECKPOINTS
 from .baseline import Baseline
@@ -30,6 +30,7 @@ from .compare import CONDITIONS as V1_CONDITIONS
 from .compare import paired, wilson
 from .config import EnvConfig, Outcome, Scenario, seeds_for
 from .evaluate import run_episodes
+from .human_config import HumanArrays
 
 OUT = CHECKPOINTS / "eval" / "held_out"
 LEARNED_V1 = "pwrdrive.learned_driving.policy:learned"
@@ -52,6 +53,8 @@ class Condition:
     defender: str | None = None
     config: ArenaConfig | EnvConfig | None = None
     old_rules: bool = False
+    humans: Callable[[], HumanArrays] | None = None  # others than the game file has
+    traced: int = TRACED
 
 
 def conditions() -> dict[str, Condition]:
@@ -87,7 +90,9 @@ EXTRA = np.dtype(
     [("seed", "u8"), ("outcome", "i8"), ("tick", "i8"), ("behaviour", "i8", (MAX_ROBOTS,)),
      ("role", "i8", (MAX_ROBOTS,)), ("fouls", "i8", (MAX_ROBOTS,)), ("contact_s", "f8"),
      ("pinned_s", "f8"), ("structure_s", "f8"), ("hard_hits", "i8"), ("hard_taken", "i8"),
-     ("peak_hit", "f8"), ("hit_cost", "f8"), ("pin_fouls", "i8"), ("camp_fouls", "i8")]
+     ("peak_hit", "f8"), ("hit_cost", "f8"), ("pin_fouls", "i8"), ("camp_fouls", "i8"),
+     ("bumps", "i8", (len(Bump),)), ("protected", "i8"), ("rub_s", "f8"), ("idle_s", "f8"),
+     ("travel", "f8"), ("path0", "f8"), ("circling", "f8")]
 )  # fmt: skip
 CONSTANT = ("seed", "n", "half", "role", "team", "behaviour", "brain", "mark")
 MOVING = ("tick", "outcome", "x", "y", "yaw")
@@ -95,24 +100,28 @@ TRACE_PRIMARY = ("tx", "ty", "tyaw", "hard_hits", "hard_taken", "contact_s", "pi
 
 
 def run_arena(who: str, c: Condition, split: str, threads: int) -> dict[str, np.ndarray]:
-    """In a match the other drivers are always version 2's, whoever is being tested."""
+    """`who` names one of CONTROLLERS or a checkpoint. In a match the other drivers are always
+    version 2's, whoever is being tested."""
     seeds = seeds_for(split, c.kind, c.skip + c.episodes)[c.skip :]
     env = ArenaEnv(len(seeds), c.config, split=split, autoreset=False, threads=threads)
+    if c.humans:
+        env.set_humans(c.humans())
     others = []
     if c.defender:
         env.set_brains(driver=(0.0, 1.0), defender=(0.0, 0.0, 1.0))
         others = [factory(CONTROLLERS["v2"]), factory(DEFENDERS[c.defender])]
     pool = OpponentPool(env.spec, others)
-    mine = factory(CONTROLLERS[who])(env.spec)
+    mine = factory(CONTROLLERS.get(who, who))(env.spec)
     obs = env.reset(seeds=seeds, lineups=c.kind)
     s = env.state
     extra = np.zeros(len(s), EXTRA)
-    constant = {k: s[k][:TRACED].copy() for k in CONSTANT}
+    constant = {k: s[k][: c.traced].copy() for k in CONSTANT}
     trace = []
+    turned, course = np.zeros((2, len(s), MAX_ROBOTS))
 
     def keep():
-        row = {k: s[k][:TRACED].astype(np.float32) for k in MOVING}
-        row |= {k: s[k][:TRACED, 0].astype(np.float32) for k in TRACE_PRIMARY}
+        row = {k: s[k][: c.traced].astype(np.float32) for k in MOVING}
+        row |= {k: s[k][: c.traced, 0].astype(np.float32) for k in TRACE_PRIMARY}
         trace.append(row)
 
     keep()
@@ -126,14 +135,29 @@ def run_arena(who: str, c: Condition, split: str, threads: int) -> dict[str, np.
         obs, *_ = env.step(actions)
         extra["pin_fouls"] += np.maximum(s["pfouls"][:, :, 0] - pins, 0).sum(1)
         extra["camp_fouls"] += np.maximum(s["cfouls"][:, 0] - camps, 0)
+        extra["circling"] = np.maximum(extra["circling"], _circling(s, active, turned, course))
         active = s["outcome"] == 0
         keep()
     e = env.records()
+    extra["bumps"] = e["bumps"][:, 0]
     for k in EXTRA.names:
-        if k in e.dtype.names:
+        if k in e.dtype.names and k != "bumps":
             extra[k] = e[k] if e[k].ndim == 1 or extra[k].ndim == 2 else e[k][:, 0]
     moving = {f"trace/{k}": np.stack([row[k] for row in trace]) for k in trace[0]}
     return {"episodes": extra, **{f"world/{k}": v for k, v in constant.items()}, **moving}
+
+
+def _circling(s: np.ndarray, active: np.ndarray, turned: np.ndarray, course: np.ndarray):
+    """Full turns that the robot defending the primary has driven one way round, near it. Updates
+    `turned` and `course`, (worlds, robots)."""
+    now = np.arctan2(s["vy"], s["vx"])
+    near = np.hypot(s["x"] - s["x"][:, :1], s["y"] - s["y"][:, :1]) < 2.5
+    at_it = (s["role"] == Role.DEFENDER) & (s["mark"] == 0) & near
+    at_it &= (np.hypot(s["vx"], s["vy"]) > 0.4) & active[:, None]
+    turned += np.where(at_it, (now - course + np.pi) % (2 * np.pi) - np.pi, 0.0)
+    turned[s["role"] != Role.DEFENDER] = 0.0
+    course[:] = now
+    return np.abs(turned).max(1) / (2 * np.pi)
 
 
 def run_old(who: str, c: Condition, split: str, threads: int) -> dict[str, np.ndarray]:
@@ -144,7 +168,7 @@ def run_old(who: str, c: Condition, split: str, threads: int) -> dict[str, np.nd
     elif who == "baseline_v1":
         s = run_episodes(Baseline, c.kind, seeds, **common)
     else:
-        s = run_legacy(CONTROLLERS[who], c.kind, seeds, **common)
+        s = run_legacy(CONTROLLERS.get(who, who), c.kind, seeds, **common)
     return {"episodes": s[["seed", "outcome", "tick", "hit_speed", "hit_closing"]]}
 
 
