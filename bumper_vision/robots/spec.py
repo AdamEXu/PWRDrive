@@ -218,3 +218,51 @@ def sample_spec(seed, alliance=None, superstructure=None, cart=False, bumpers_on
         "cart": _cart(rng, length, width) if cart else None,
         "bumpers_on": bumpers_on,
     }
+
+
+# Fabrics beyond the ones in our own footage: linear colour ranges, then roughness, sheen, weave and specular level.
+NEW_RED = (
+    ((0.55, 0.80), (0.015, 0.04), (0.015, 0.04)),
+    ((0.14, 0.26), (0.006, 0.014), (0.010, 0.030)),
+    ((0.50, 0.72), (0.05, 0.10), (0.012, 0.03)),
+    ((0.40, 0.60), (0.06, 0.12), (0.06, 0.11)),
+    ((0.35, 0.55), (0.008, 0.02), (0.035, 0.08)),
+)
+NEW_BLUE = (
+    ((0.010, 0.03), (0.05, 0.10), (0.35, 0.60)),
+    ((0.004, 0.012), (0.008, 0.02), (0.035, 0.08)),
+    ((0.02, 0.06), (0.14, 0.24), (0.45, 0.70)),
+    ((0.03, 0.06), (0.03, 0.06), (0.25, 0.45)),
+    ((0.006, 0.02), (0.10, 0.18), (0.30, 0.45)),
+    ((0.06, 0.12), (0.10, 0.17), (0.30, 0.45)),
+)
+FINISHES = {
+    "vinyl": (0.30, 0.0, 0.015, 0.45),
+    "satin": (0.42, 0.10, 0.03, 0.25),
+    "ripstop": (0.55, 0.03, 0.22, 0.12),
+    "fleece": (0.98, 0.55, 0.20, 0.02),
+    "duck": (0.90, 0.15, 0.24, 0.04),
+}
+EDGES = (("plain", 0.60), ("black_edge", 0.18), ("white_edge_black", 0.12), ("white_edge_cloth", 0.10))
+
+
+def broaden(spec):
+    """Give a spec a fabric, wear and number style from a wider range than sample_spec() draws."""
+    rng = random.Random(f"broad {spec['seed']}")
+    bumper, number = spec["bumper"], spec["number"]
+    if rng.random() < 0.5:
+        ranges = rng.choice(NEW_RED if spec["alliance"] == "red" else NEW_BLUE)
+        colour = [rng.uniform(*limits) for limits in ranges]
+        bumper["shade"] = tuple(1.055 * c ** (1 / 2.4) - 0.055 if c > 0.0031308 else 12.92 * c for c in colour)
+    if rng.random() < 0.5:
+        bumper["cloth"] = rng.choice(list(FINISHES))
+    if rng.random() < 0.35:
+        bumper["wear"] = rng.uniform(0.6, 1.4)
+    if rng.random() < 0.35:
+        bumper["wrinkle"] = rng.uniform(0.9, 2.0)
+        bumper["lumps"] = rng.uniform(0.0010, 0.0032)
+    number["edge"] = _weighted(rng, EDGES)
+    number["edge_width"] = rng.uniform(0.003, 0.0055)
+    if rng.random() < 0.2:
+        number["white"] = rng.uniform(0.5, 0.78)
+    return spec

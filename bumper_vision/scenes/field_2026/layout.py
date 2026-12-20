@@ -63,6 +63,15 @@ def solid():
     return _both(_SOLID)
 
 
+def tall():
+    """What blocks a robot camera's view entirely: hubs, tower uprights and the blocks under the trench ends."""
+    return _both({name: rect for name, rect in _SOLID.items() if not name.startswith("bump")})
+
+
+def bumps():
+    return _both({name: rect for name, rect in _SOLID.items() if name.startswith("bump")})
+
+
 def curbs():
     return _both(_CURBS)
 

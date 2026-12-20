@@ -13,7 +13,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from robot import build_robot, remove_robot
-from spec import IN, SUPERSTRUCTURES, footprint, sample_spec
+from spec import IN, SUPERSTRUCTURES, broaden, footprint, sample_spec
 
 CLOTH_SLACK = 0.012
 
@@ -37,7 +37,8 @@ def check(spec, info):
         lowest = min(v.co.z for o in info["parts"] for v in o.data.vertices) + info["root"].location.z
         if not -0.02 < lowest < 0.01:
             problems.append(f"cart stands at {lowest:.3f} m")
-    if not 5_000 < info["faces"] < 90_000:
+    outlined = spec["number"].get("edge", "plain") != "plain"
+    if not 5_000 < info["faces"] < (120_000 if outlined else 90_000):
         problems.append(f"{info['faces']} faces")
     if not spec["bumpers_on"]:
         return problems + ["bumpers on a bare robot"] * bool(info["bumpers"])
@@ -81,11 +82,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--count", type=int, default=120)
     parser.add_argument("--first-seed", type=int, default=0)
+    parser.add_argument("--broad", action="store_true", help="also draw from the wider fabrics and number styles")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     failed, faces = 0, []
     for i in range(args.count):
         spec = sample_spec(args.first_seed + i, superstructure=SUPERSTRUCTURES[i % len(SUPERSTRUCTURES)], cart=i % 5 == 0, bumpers_on=i % 10 != 5)
+        if args.broad:
+            broaden(spec)
         info = build_robot(spec, robot_id=1 + i % 6)
         problems = check(spec, info) + check_covers(spec, info)
         faces.append(info["faces"])

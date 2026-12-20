@@ -21,6 +21,7 @@ from mathutils import Euler, Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arena
 import field_materials as M
+import lenses
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELD_BLEND = ROOT / "data/field/field.blend"
@@ -159,18 +160,25 @@ def make_camera(rng, col, space, field, lens, place=None):
     data.clip_start, data.clip_end = 0.02, 200
     data.sensor_fit, data.sensor_width = "HORIZONTAL", SENSOR_MM
     lens = lens or arena.pick(rng, ["normal", "normal", "wide", "gopro", "gopro"])
-    if lens == "normal":
+    model = lenses.sample(rng, lens) if lens in lenses.NAMES else None
+    if model:
+        hfov = lenses.horizontal_view(model)
+    elif lens == "normal":
         hfov = rng.uniform(58, 82)
     elif lens == "wide":
         hfov = rng.uniform(82, 102)
     else:
         hfov = rng.uniform(108, 140)
     half = math.radians(hfov) / 2
-    if lens == "gopro":
+    if lens == "gopro" or model:
         data.type = "PANO"
         data.panorama_type = "FISHEYE_LENS_POLYNOMIAL"
-        focal = (SENSOR_MM / 2) / (2 * math.tan(half / 2))
-        k1, k2, k3, k4 = spherical_polynomial(focal)
+        if model:
+            focal = model["focal_mm"]
+            k1, k2, k3, k4 = model["polynomial"]
+        else:
+            focal = (SENSOR_MM / 2) / (2 * math.tan(half / 2))
+            k1, k2, k3, k4 = spherical_polynomial(focal)
         data.fisheye_fov = math.radians(220)
         data.fisheye_polynomial_k0 = 0.0
         data.fisheye_polynomial_k1, data.fisheye_polynomial_k2 = -k1, -k2
@@ -189,7 +197,8 @@ def make_camera(rng, col, space, field, lens, place=None):
         "hfov_deg": float(hfov),
         "focal_mm": float(focal),
         "sensor_mm": SENSOR_MM,
-        "projection": "stereographic" if lens == "gopro" else "pinhole",
+        "projection": "radial" if model else "stereographic" if lens == "gopro" else "pinhole",
+        "distortion": model,
         "x": x,
         "y": y,
         "z": height,
@@ -376,10 +385,15 @@ def auto_expose(seed):
     return stops
 
 
+def arrange(seed, plan, info, robots):
+    """Called with everything in place, before the exposure is metered. Fields may add to the scene here."""
+    return None
+
+
 def setup(seed, lens=None, robots=None, plan=None):
     """Build the randomized scene for `seed` and return its description.
 
-    lens: None for random, or "normal", "wide", "gopro". robots: None for 0-5, or a fixed count.
+    lens: None for random, or "normal", "wide", "gopro", "b0495", "b0495_wide" (lenses.py). robots: None for 0-5, or a fixed count.
     plan: an object with camera(rng, space, lens) -> (x, y, height, yaw, pitch, roll) and
     robots(rng, space, camera) -> spawns, replacing the random poses. A plan may pass its own crew, so none is added.
     """

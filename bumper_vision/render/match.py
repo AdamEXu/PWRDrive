@@ -54,6 +54,10 @@ def gap(a, b):
 class Plan:
     """Passed to randomize.setup(plan=...). `view` and `phase` ("match" or "setup") are known after camera()."""
 
+    lenses = {"gopro": 0.6, "wide": 0.18, "normal": 0.22}
+    # Share of frames with the camera robot's mechanism in view, and with clear plastic over the whole lens.
+    mechanism, guard = 0.42, 0.10
+
     def __init__(self, seed):
         self.seed = seed
         self.people = []

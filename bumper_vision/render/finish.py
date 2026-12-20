@@ -2,7 +2,8 @@
 
     uv run --no-project --with opencv-python-headless --with numpy render/finish.py data/synth/raw data/synth/yolo
 
-Safe to rerun with new settings: nothing is rendered again.
+Safe to rerun with new settings: nothing is rendered again. visible_fraction.json has, for each image, the visible share
+of every bumper in the order of its label lines; frames.json also says what hides the rest.
 """
 
 import argparse
@@ -30,7 +31,7 @@ def main():
         shutil.rmtree(args.out)
     for kind in ("images", "labels"):
         (args.out / kind / "train").mkdir(parents=True)
-    records, ignore, dropped = [], {}, collections.Counter()
+    records, ignore, visible, dropped = [], {}, {}, collections.Counter()
     for meta in sorted(args.raw.glob("*.json")):
         info = json.loads(meta.read_text())
         raw = cv2.imread(str(meta.with_suffix(".png")))
@@ -41,8 +42,9 @@ def main():
         if np.median(image) < DARK:
             dropped["dark"] += 1
             continue
-        lens = info["camera"]
-        found, skipped = boxes.find(ids, info["robots"], image, lens["focal_mm"] / lens["sensor_mm"] * 640)
+        lens, map_path = info["camera"], meta.with_name(f"{meta.stem}_whole.png")
+        whole = cv2.imread(str(map_path), cv2.IMREAD_GRAYSCALE) if map_path.exists() else None
+        found, skipped = boxes.find(ids, info["robots"], image, lens["focal_mm"] / lens["sensor_mm"] * 640, whole)
         name = f"synth_{meta.stem}"
         h, w = image.shape[:2]
         cv2.imwrite(str(args.out / "images/train" / f"{name}.jpg"), image, [cv2.IMWRITE_JPEG_QUALITY, 95])
@@ -53,10 +55,14 @@ def main():
         (args.out / "labels/train" / f"{name}.txt").write_text("".join(lines))
         if skipped:
             ignore[f"{name}.jpg"] = [[s["class"], *(round(v) for v in s["box"])] for s in skipped]
+        if whole is not None:
+            visible[f"{name}.jpg"] = [b["visible_fraction"] for b in found]
         record = {"name": name, "seed": info["seed"], "size": [w, h], "boxes": found, "skipped": skipped, "robots": len(info["robots"]), "look": look}
-        record |= {"lens": info["camera"]["lens"], "venue": info["arena"]["venue"], "own": info["own_mechanism"]}
+        record |= {"lens": info["camera"]["lens"], "venue": info["arena"]["venue"], "own": info["own_mechanism"], "arranged": info.get("arranged"), "lamps": info.get("lamps")}
         records.append(record | {"motion": info["motion"], "seconds": info["seconds"]})
     (args.out / "ignore.json").write_text(json.dumps(ignore, indent=1))
+    if visible:
+        (args.out / "visible_fraction.json").write_text(json.dumps(visible, indent=1))
     (args.out / "frames.json").write_text(json.dumps(records, indent=1))
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(boxes.CLASSES))
     (args.out / "data.yaml").write_text(f"train: images/train\nval: images/train\nnames:\n{names}\n")

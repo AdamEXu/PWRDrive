@@ -116,6 +116,41 @@ def this_field():
         vars(shared).update(saved)
 
 
+def vary_lamps(rng, col):
+    """Lighting the shared halls lack: strong tints, alliance-coloured wash, uneven lamps and near darkness."""
+    kind = str(rng.choice(("as built", "tint", "wash", "uneven", "dim"), p=(0.45, 0.22, 0.13, 0.12, 0.08)))
+    lamps = [o for o in col.objects if o.name.startswith("RND_lamp")]
+    if kind == "tint":
+        tint = arena.pick(rng, [(1.0, 0.62, 0.30), (1.0, 0.72, 0.45), (0.62, 0.80, 1.0), (0.80, 1.0, 0.78), (1.0, 0.80, 0.95)])
+        for lamp in lamps:
+            lamp.data.color = tint
+    elif kind == "uneven":
+        axis, cut, left = int(rng.integers(2)), rng.uniform(0.25, 0.75), rng.uniform(0.02, 0.25)
+        side = rng.choice((-1, 1))
+        for lamp in lamps:
+            if side * (lamp.location[axis] - cut * (layout.LENGTH, layout.WIDTH)[axis]) > 0:
+                lamp.data.energy *= left
+    elif kind in ("wash", "dim"):
+        level = rng.uniform(0.08, 0.4) if kind == "wash" else rng.uniform(0.04, 0.12)
+        for lamp in lamps:
+            lamp.data.energy *= level
+        bpy.context.scene.world.node_tree.nodes["env_bg"].inputs["Strength"].default_value *= level
+        for side in (-1, 1) if kind == "wash" else ():
+            hue = (0.06, 0.15, 1.0) if side < 0 else (1.0, 0.05, 0.05)
+            for y in (-1.5, layout.WIDTH + 1.5):
+                place = (layout.LENGTH * (0.25 if side < 0 else 0.75), y, 4.6)
+                aim = Matrix.Rotation(math.radians(38 if y < 0 else -38), 4, "X")
+                arena.area_light("RND_wash", hue, float(rng.uniform(300, 1200)), (0.5, 0.5), place, aim, col, math.radians(110), False)
+    return kind
+
+
+def arrange(seed, plan, info, robots):
+    from . import hide
+
+    info["lamps"] = vary_lamps(np.random.default_rng([seed, 63]), bpy.data.collections[COLLECTION])
+    return hide.arrange(seed, plan, info, robots)
+
+
 def setup(seed, lens=None, robots=None, plan=None):
     """As scenes/randomize.setup(). `info` has "hub_lights" instead of "cages"."""
     scene = bpy.context.scene

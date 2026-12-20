@@ -3,6 +3,9 @@
 import cv2
 import numpy as np
 
+# As in robots/labels.py, which needs Blender.
+COVERS = {"field": 240, "fuel": 241, "person": 242, "own": 243, "clutter": 244}
+ROBOT_BODY = 200
 CLASSES = ("red_bumper", "blue_bumper")
 # In pixels of a frame 640 wide. Real labels go down to about 3 px high and 10 px wide (5th percentile 4 x 10).
 MIN_WIDTH, MIN_HEIGHT, MIN_AREA = 7.0, 3.0, 20.0
@@ -124,7 +127,17 @@ def _problem(image, mask, cls, side, per_px):
     return None
 
 
-def find(ids, robots, image, focal_px640):
+def hidden_by(ids, whole, robot):
+    """Share of a bumper still visible, of what the robot alone would show inside the frame, and what hides the rest."""
+    full = (whole >> (robot - 1) & 1).astype(bool)
+    total = full.sum()
+    in_front = np.bincount(ids[full & (ids != robot)], minlength=256) / max(total, 1)
+    shares = {name: in_front[value] for name, value in COVERS.items()}
+    shares["robot"] = in_front[:ROBOT_BODY].sum() - in_front[0] + in_front[ROBOT_BODY : min(COVERS.values())].sum()
+    return float((full & (ids == robot)).sum() / max(total, 1)), {k: round(float(v), 3) for k, v in shares.items() if v > 0.01}
+
+
+def find(ids, robots, image, focal_px640, whole=None):
     """Boxes and skipped bumpers in pixels of `image`. ids may be larger than image.
 
     focal_px640 is the focal length in pixels of a frame 640 wide.
@@ -149,6 +162,9 @@ def find(ids, robots, image, focal_px640):
             "robot": robot["id"],
             "colour": round(_colourful(image, mask, cls)[0], 1),
         }
+        if whole is not None:
+            share, causes = hidden_by(ids, whole, robot["id"])
+            entry |= {"visible_fraction": round(share, 3), "hidden_by": causes}
         side = SIDE_METRES * (focal_px640 / robot["distance"]) ** 2
         reason = _problem(image, solid, cls, side, per_px)
         if reason and reason != "size":

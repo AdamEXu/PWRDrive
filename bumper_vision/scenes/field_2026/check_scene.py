@@ -64,24 +64,31 @@ def photograph_tags(out):
 
 def check_poses(seeds):
     """No robot, camera or ball may overlap anything it should not."""
-    totals = {"robots": 0, "fuel": [], "biggest_pile": 0, "camera_z": []}
+    totals = {"robots": 0, "fuel": [], "biggest_pile": 0, "camera_z": [], "hides": {}}
     for seed in seeds:
         rng = np.random.default_rng(seed)
         field = json.loads(bpy.context.scene["field_meta"])
         space, plan = randomize.Space(field), match.Plan(seed)
-        x, y, z, yaw, *_ = plan.camera(rng, space, "gopro")
-        robots = plan.robots(rng, space, {"x": x, "y": y, "z": z, "yaw": yaw, "hfov_deg": 110.0})
+        lens, view = (("gopro", 110.0), ("b0495", 80.0), ("b0495_wide", 120.0))[seed % 3]
+        x, y, z, yaw, *_ = plan.camera(rng, space, lens)
+        camera = {"x": x, "y": y, "z": z, "yaw": yaw, "hfov_deg": view}
+        robots = plan.robots(rng, space, camera)
         points, counts = randomize.fuel.scatter(rng, space, field["staged"]["fuel"])
         solids = [*layout.solid(), *layout.depots()]
-        footprints = [p for p in plan.polys[len(solids):] if not any(p is low for low in space.low)]
-        # The camera robot, the other robots, then the people around them.
-        assert len(footprints) == 1 + len(robots) + len(plan.people), seed
-        footprints = footprints[: 1 + len(robots)]
+        footprints = [plan.polys[len(solids)]] + [match.rectangle(r["x"], r["y"], r["yaw"], *plan.size(r)) for r in robots]
+        low = [p for p in plan.polys if any(p is q for q in space.low)]
+        assert len(plan.polys) == len(solids) + len(low) + len(footprints) + len(plan.people), seed
+        if plan.hide in ("robot", "structure"):
+            blockers = [(p, match.TALL) for p in layout.tall()] + [(p, match.BUMP) for p in layout.bumps()]
+            others = [(p, match.BODY) for p in footprints[1:]]
+            shares = [match.hidden_share(camera, p, blockers + [o for o in others if o[0] is not p]) for p in footprints[1:]]
+            met = any(match.HIDDEN[0] <= s <= match.HIDDEN[1] for s in shares)
+            totals["hides"].setdefault(plan.hide, []).append(met)
         for i, a in enumerate(footprints):
             assert all(match.gap(a, b) > 0 for b in (*solids, *footprints[i + 1 :])), (seed, i)
-        for low in space.low:
-            assert z <= match.LOW_CAMERA or match.gap(footprints[0], low) > 0, seed
-            assert all(match.gap(poly, low) > 0 for poly in footprints[1:]), seed
+        for arm in space.low:
+            assert z <= match.LOW_CAMERA or match.gap(footprints[0], arm) > 0, seed
+            assert all(match.gap(poly, arm) > 0 for poly in footprints[1:]), seed
         d = np.linalg.norm(points[:, None] - points[None], axis=2) + 9 * np.eye(len(points))
         loose = points[: counts["fuel_floor"]]
         assert d[: len(loose), : len(loose)].min(initial=9) > 2 * layout.FUEL_RADIUS - 0.004, (seed, d.min())
@@ -91,6 +98,7 @@ def check_poses(seeds):
         totals["fuel"].append(counts["fuel_floor"])
         totals["biggest_pile"] = max(totals["biggest_pile"], counts["fuel_biggest_pile"])
         totals["camera_z"].append(z)
+    totals["hides"] = {k: f"{sum(v)}/{len(v)}" for k, v in totals["hides"].items()}
     totals["fuel"] = [int(v) for v in np.percentile(totals["fuel"], (0, 25, 50, 75, 100))]
     totals["camera_z"] = [round(float(v), 2) for v in np.percentile(totals["camera_z"], (0, 50, 100))]
     return totals

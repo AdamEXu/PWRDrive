@@ -18,6 +18,9 @@ from mathutils import Matrix, Quaternion, Vector
 from mesh import MeshBuilder
 
 RED, BLUE = (1.0, 0.03, 0.025), (0.015, 0.10, 1.0)
+# Exposure times as 1/s and their odds. FAST is for a global shutter camera set up to track tags.
+SHUTTERS = ((60, 100, 120, 200, 400), (0.12, 0.2, 0.28, 0.25, 0.15))
+FAST = ((100, 160, 250, 400, 800), (0.15, 0.2, 0.25, 0.25, 0.15))
 WIRES = ("black", "black", "red", "yellow", "green", "white", "accent")
 
 
@@ -218,7 +221,7 @@ def _deck(mb, rng, edge_y):
         mb.tube(str(rng.choice(WIRES)), [a, (a[0] * 0.6 + b[0] * 0.4, y + rng.uniform(0.015, 0.04), a[2]), b], rng.uniform(0.0015, 0.003), 6, 6)
 
 
-def _finish(mb, name, palette, col):
+def finish_own(mb, name, palette, col):
     objects = mb.finish(name, palette, col, None)
     for obj in objects:
         obj.parent = bpy.context.scene.camera
@@ -242,7 +245,14 @@ def clear_guard(rng, col, camera_info):
     """Scratched plastic right in front of the lens."""
     mb = MeshBuilder()
     _guard(mb, rng, math.tan(math.radians(min(camera_info["hfov_deg"], 125)) / 2))
-    _finish(mb, "RND_guard", _clear_palette(rng), col)
+    finish_own(mb, "RND_guard", _clear_palette(rng), col)
+
+
+def own_paint(rng):
+    return {
+        key: M.solid(f"RND_own_{key}", family[int(rng.integers(len(family)))], float(rng.uniform(0.2, 0.5)), coat=0.3)
+        for key, family in (("paint_red", clutter.RED), ("paint_blue", clutter.BLUE))
+    }
 
 
 def own_mechanism(rng, col, camera_info, aspect):
@@ -271,9 +281,8 @@ def own_mechanism(rng, col, camera_info, aspect):
     clear = _clear_palette(rng)
     palette |= {"sheet": clear["sheet"], "edge": clear["edge"]}
     bpy.data.materials.remove(clear["steel"])
-    for key, family in (("paint_red", clutter.RED), ("paint_blue", clutter.BLUE)):
-        palette[key] = M.solid(f"RND_own_{key}", family[int(rng.integers(len(family)))], float(rng.uniform(0.2, 0.5)), coat=0.3)
-    _finish(mb, "RND_own", palette, col)
+    palette |= own_paint(rng)
+    finish_own(mb, "RND_own", palette, col)
     return names
 
 
@@ -288,12 +297,12 @@ def _sweep(obj, matrix, shift, axis, angle):
         obj.keyframe_insert("rotation_quaternion", frame=frame)
 
 
-def set_motion(rng, scene, robots):
+def set_motion(rng, scene, robots, shutters=SHUTTERS):
     """Camera and robot motion during the exposure. Sharp poses stay exactly at frame 1."""
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
     scene.frame_set(1)
     bpy.context.view_layer.update()
-    shutter = 1 / float(rng.choice((60, 100, 120, 200, 400), p=(0.12, 0.2, 0.28, 0.25, 0.15)))
+    shutter = 1 / float(rng.choice(shutters[0], p=shutters[1]))
     spin = 0.0 if rng.random() < 0.4 else float(rng.choice((-1, 1)) * min(rng.exponential(85), 400))
     speed, heading = float(rng.uniform(0, 3.0)), float(rng.uniform(0, 2 * math.pi))
     shake = float(rng.normal(0, 8))

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import labels
 import materials
 from robot import build_robot, remove_robot
-from spec import COVERS, SUPERSTRUCTURES, sample_spec
+from spec import COVERS, SUPERSTRUCTURES, broaden, sample_spec
 
 
 def parse_args():
@@ -34,6 +34,7 @@ def parse_args():
     parser.add_argument("--close", action="store_true", help="low robot-camera view of the bumper")
     parser.add_argument("--cart", action="store_true", help="robots on carts, every third without bumpers")
     parser.add_argument("--covers", action="store_true", help="go through every way to cover the front bumper")
+    parser.add_argument("--broad", action="store_true", help="also draw from the wider fabrics and number styles")
     return parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 
 
@@ -105,6 +106,8 @@ def main():
         spec = sample_spec(seed, ("red", "blue")[i % 2], kind, args.cart, not (args.cart and i % 3 == 2))
         if args.covers:
             spec["covers"] = [(COVERS[i % len(COVERS)][0], 0)]
+        if args.broad:
+            broaden(spec)
         start = time.perf_counter()
         info = build_robot(spec, robot_id=i + 1)
         built = time.perf_counter() - start

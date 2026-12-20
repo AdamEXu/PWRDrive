@@ -301,7 +301,8 @@ def _number_slots(surface, pieces, closed):
 def _layout_numbers(surface, pieces, closed, spec, rng):
     """Yield (text, centre u, side, flat verts, faces) for each number or half number."""
     number = spec["number"]
-    height = min(number["height"], surface.b["top"] - surface.b["bottom"] - 0.008)
+    room = 0.008 if number.get("edge", "plain") == "plain" else 0.008 + 2 * number["edge_width"]
+    height = min(number["height"], surface.b["top"] - surface.b["bottom"] - room)
     cache = {}
 
     def glyphs(text, stretch):
@@ -338,6 +339,22 @@ def _layout_numbers(surface, pieces, closed, spec, rng):
             yield part, (a + b) / 2 + slack * place, k, verts, faces
 
 
+def _inks(tag, spec, offset):
+    """Materials of the digits and of the outline around them, which is None for plain ones."""
+    b, number = spec["bumper"], spec["number"]
+
+    def ink(part, tint=None):
+        return materials.numeral(f"{tag}_{part}", number["white"], number["peel"], b["wear"], b["wrinkle"], offset, tint)
+
+    style = number.get("edge", "plain")
+    if style == "plain":
+        return ink("ink"), None
+    if style == "black_edge":
+        return ink("ink"), ink("edge", (0.012, 0.012, 0.013))
+    dark = (0.012, 0.012, 0.013) if style == "white_edge_black" else tuple(c * 0.6 for c in materials.linear(b["shade"]))
+    return ink("ink", dark), ink("edge")
+
+
 def build_bumpers(spec, rng, robot_id, collection, parent):
     surface = Surface(spec, rng)
     pieces = segments(surface, spec, rng)
@@ -351,7 +368,7 @@ def build_bumpers(spec, rng, robot_id, collection, parent):
     verts, faces, uvs, slots, attrs = _cover_mesh(surface, pieces, closed)
     objects = [_make_object(f"{tag}_bumper", verts, faces, uvs, (cover, board), slots, attrs, collection, parent)]
 
-    ink = materials.numeral(f"{tag}_ink", number["white"], number["peel"], b["wear"], b["wrinkle"], offset)
+    ink, edge = _inks(tag, spec, offset)
     sides = []
     for text, centre, k, flat, flat_faces in _layout_numbers(surface, pieces, closed, spec, rng):
         c, s = np.cos(number["tilt"]), np.sin(number["tilt"])
@@ -363,6 +380,14 @@ def build_bumpers(spec, rng, robot_id, collection, parent):
         objects.append(
             _make_object(name, draped, flat_faces, loop_uv, (ink,), None, {"corner": corner}, collection, parent)
         )
+        if edge:
+            turns = np.pi / 4 + np.arange(4) * np.pi / 2
+            wider = np.concatenate([turned + 1.3 * number["edge_width"] * np.array((np.cos(a), np.sin(a))) for a in turns])
+            rim, uv = _drape(surface, wider, centre, surface.t_face + number["drop"], 0.0011)
+            rim_faces = [tuple(i + n * len(turned) for i in f) for n in range(4) for f in flat_faces]
+            rim_uv = [uv[i] for f in rim_faces for i in f]
+            attrs = {"corner": np.tile(corner, 4)}
+            objects.append(_make_object(f"{name}_edge", rim, rim_faces, rim_uv, (edge,), None, attrs, collection, parent))
         sides.append((SIDE_NAMES[k], text))
 
     for i in range(b["patches"]):

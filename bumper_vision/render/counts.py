@@ -13,6 +13,7 @@ from boxes import CLASSES, SIDE_METRES
 
 SIZES = ((0, 16, "under 16"), (16, 32, "16-32"), (32, 96, "32-96"), (96, 1e9, "over 96"))
 BARE = 0.45
+HIDDEN = ((0.05, "under 5%"), (0.20, "5-20%"), (0.40, "20-40%"), (0.60, "40-60%"), (0.75, "60-75%"), (1.01, "over 75%"))
 
 
 def box_kinds(box, record, info, robot):
@@ -25,6 +26,11 @@ def box_kinds(box, record, info, robot):
         yield "cut off by the frame edge"
     elif box["visible_px640"] / side < BARE:
         yield "mostly covered (under 45% of one side visible)"
+    if "visible_fraction" in box:
+        hidden = 1 - box["visible_fraction"]
+        yield "hidden by others: " + next(text for limit, text in HIDDEN if hidden < limit)
+        if hidden >= 0.2:
+            yield f"hidden 20% or more, mostly by: {max(box['hidden_by'], key=box['hidden_by'].get, default='?')}"
     if robot["action"] == "behind":
         yield "behind reef branches"
     if robot["action"] == "screened":
@@ -40,6 +46,11 @@ def box_kinds(box, record, info, robot):
 def frame_kinds(record, info):
     yield f"camera: {info['view']}"
     yield f"phase: {info['phase']}"
+    yield f"lens: {info['camera']['lens']}"
+    if any(0.2 <= 1 - b.get("visible_fraction", 1) <= 0.75 for b in record["boxes"]):
+        yield "a labelled bumper 20-75% hidden"
+    if (info.get("arranged") or {}).get("empty"):
+        yield "planned without bumpers"
     if not record["boxes"]:
         yield "no label"
     if max(info["reef_top_px640"].values(), default=0) >= 100:

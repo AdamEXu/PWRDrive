@@ -1,6 +1,7 @@
 """Procedural materials. UVs are in metres everywhere, so patterns keep real-world scale."""
 
 import bpy
+from spec import FINISHES
 
 
 def linear(rgb):
@@ -75,10 +76,11 @@ class Graph:
 
 
 CLOTH = {
-    # roughness, sheen, weave strength
-    "cordura": (0.80, 0.05, 0.10),
-    "nylon": (0.60, 0.02, 0.04),
-    "canvas": (0.92, 0.08, 0.16),
+    # roughness, sheen, weave strength, specular level
+    "cordura": (0.80, 0.05, 0.10, 0.04),
+    "nylon": (0.60, 0.02, 0.04, 0.04),
+    "canvas": (0.92, 0.08, 0.16, 0.04),
+    **FINISHES,
 }
 
 
@@ -111,7 +113,7 @@ def _scuffs(g, offset, wear):
 
 
 def fabric(name, shade, cloth, wear, wrinkle, offset):
-    rough, sheen, weave = CLOTH[cloth]
+    rough, sheen, weave, specular = CLOTH[cloth]
     g = Graph(name)
     base = linear(shade)
     grey = sum(base) / 3
@@ -143,14 +145,14 @@ def fabric(name, shade, cloth, wear, wrinkle, offset):
         Sheen_Weight=sheen,
         Sheen_Roughness=0.5,
         Sheen_Tint=tuple(min(1.0, c / max(base)) for c in base),
-        Specular_IOR_Level=0.04,
+        Specular_IOR_Level=specular,
         Normal=normal,
     )
 
 
-def numeral(name, white, peel, wear, wrinkle, offset):
+def numeral(name, white, peel, wear, wrinkle, offset, tint=None):
     g = Graph(name)
-    tint = (white, white * 0.99, white * 0.96)
+    tint = tint or (white, white * 0.99, white * 0.96)
     scuff = g.math("MULTIPLY", _scuffs(g, offset, wear), 0.3 + 0.5 * wear)
     colour = g.mix(scuff, tint, (0.16, 0.15, 0.15))
     grime = g.remap(g.noise(g.uv((8, 18, 1), offset), 1.0, 5.0), 0.5, 0.8)

@@ -2,7 +2,8 @@
 
     <Blender> -b --factory-startup --python-exit-code 1 -P render/render_set.py -- --seeds 1000-1499 --out data/synth/raw
 
-Writes per seed: NNNNNN.png (clean render), NNNNNN_id.png (robot ids, SCALE times larger) and NNNNNN.json.
+Writes per seed: NNNNNN.png (clean render), NNNNNN.json, and two maps SCALE times larger: NNNNNN_id.png (robot ids, and
+labels.COVERS for what is in front of them) and NNNNNN_whole.png (bit k is the bumper of robot k + 1 with nothing around it).
 Camera effects and labels come later, from finish.py.
 """
 
@@ -21,15 +22,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("render", "scenes", "robots")]
 import extras
 import labels
+import lenses
 import match
 import randomize
 from robot import build_robot, remove_robot
 
 SCALE = 2
-# Share of frames with the camera robot's mechanism in view, and with clear plastic over the whole lens.
-MECHANISM, GUARD = 0.42, 0.10
 REEF_TOPS = {"FIELD_reef_top_red": 250, "FIELD_reef_top_blue": 251}
-LENSES, LENS_WEIGHTS = ("gopro", "wide", "normal"), (0.6, 0.18, 0.22)
 # Share of the frame kept when the camera robot's own deck fills the bottom, as in the cropped real frames.
 CROP_KEEP = 0.834
 
@@ -63,10 +62,10 @@ def write_gray(path, pixels):
 
 
 def frame_shape(rng, scene, width, lens, mechanism):
-    ratio = 4 / 3 if lens == "normal" and rng.random() < 0.4 else 16 / 9
+    ratio = lenses.ASPECT if lens in lenses.NAMES else 4 / 3 if lens == "normal" and rng.random() < 0.4 else 16 / 9
     r = scene.render
     r.resolution_x, r.resolution_y = width, 2 * round(width / ratio / 2)
-    crop = mechanism and ratio > 1.5
+    crop = mechanism and ratio > 1.5 and lens not in lenses.NAMES
     r.use_border = r.use_crop_to_border = crop
     r.border_min_x, r.border_max_x = 0.0, 1.0
     r.border_min_y, r.border_max_y = (1 - CROP_KEEP) if crop else 0.0, 1.0
@@ -76,11 +75,11 @@ def frame_shape(rng, scene, width, lens, mechanism):
 def render_one(seed, args, scene):
     times = [time.perf_counter()]
     rng = np.random.default_rng([seed, 7])
-    lens = str(rng.choice(LENSES, p=LENS_WEIGHTS))
-    mechanism = bool(rng.random() < MECHANISM)
+    plan = match.Plan(seed)
+    lens = str(rng.choice(list(plan.lenses), p=list(plan.lenses.values())))
+    mechanism = bool(rng.random() < plan.mechanism)
     scene.render.use_motion_blur = False
     scene.frame_set(1)
-    plan = match.Plan(seed)
     info = randomize.setup(seed, lens=lens, plan=plan)
     ratio = frame_shape(rng, scene, args.width, lens, mechanism)
     col = bpy.data.collections[randomize.COLLECTION]
@@ -95,26 +94,35 @@ def render_one(seed, args, scene):
         for k, r in enumerate(info["robots"])
     ]
     info["own_mechanism"] = extras.own_mechanism(rng, col, info["camera"], ratio) if mechanism else []
-    info["guard"] = bool(rng.random() < GUARD)
+    info["guard"] = bool(rng.random() < plan.guard)
     if info["guard"]:
         extras.clear_guard(rng, col, info["camera"])
+    info["arranged"] = randomize.arrange(seed, plan, info, robots)
     times.append(time.perf_counter())
     info["exposure"] = randomize.auto_expose(seed)
     times.append(time.perf_counter())
 
     r = scene.render
     r.resolution_percentage = 100 * SCALE
-    index = labels.render_index(scene, str(args.out / f"{seed:06d}_tmp{os.getpid()}.exr"))
+    scratch = str(args.out / f"{seed:06d}_tmp{os.getpid()}.exr")
+    labels.tag_covers(scene)
+    index = labels.render_index(scene, scratch)
+    whole = np.zeros_like(index)
+    for robot in robots:
+        if (index == robot["robot_id"]).any():
+            alone = labels.render_alone(scene, scratch, robot)
+            whole |= (alone == robot["robot_id"]).astype(int) << (robot["robot_id"] - 1)
     r.resolution_percentage = 100
     info["reef_top_px640"] = {}
     for name, value in REEF_TOPS.items():
         seen = index == value
         info["reef_top_px640"][name.rsplit("_", 1)[1]] = int(seen.sum() / (index.shape[1] / 640) ** 2)
-        index[seen] = 0
+        index[seen] = labels.COVERS["field"]
     write_gray(args.out / f"{seed:06d}_id.png", index)
+    write_gray(args.out / f"{seed:06d}_whole.png", whole)
     times.append(time.perf_counter())
 
-    info["motion"] = extras.set_motion(rng, scene, robots)
+    info["motion"] = extras.set_motion(rng, scene, robots, extras.FAST if lens in lenses.NAMES else extras.SHUTTERS)
     r.image_settings.media_type = "IMAGE"
     r.image_settings.file_format, r.image_settings.color_mode, r.image_settings.color_depth = "PNG", "RGB", "8"
     r.filepath = str(args.out / f"{seed:06d}.png")

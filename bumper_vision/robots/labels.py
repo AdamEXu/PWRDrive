@@ -5,6 +5,36 @@ import os
 import bpy
 import numpy as np
 
+# Values in the index map for what can hide a bumper. A robot's own parts get ROBOT_BODY plus its id.
+COVERS = {"field": 240, "fuel": 241, "person": 242, "own": 243, "clutter": 244}
+ROBOT_BODY = 200
+PREFIXES = {"RND_fuel": "fuel", "RND_person": "person", "RND_own": "own", "RND_clutter": "clutter", "RND_prop": "clutter"}
+
+
+def tag_covers(scene):
+    """Give everything that is not a bumper its COVERS value."""
+    for obj in scene.objects:
+        if obj.type not in ("MESH", "FONT") or obj.pass_index:
+            continue
+        if obj.parent and "robot_id" in obj.parent:
+            obj.pass_index = ROBOT_BODY + obj.parent["robot_id"]
+        else:
+            kind = next((kind for prefix, kind in PREFIXES.items() if obj.name.startswith(prefix)), "field")
+            obj.pass_index = COVERS[kind]
+
+
+def render_alone(scene, path, robot):
+    """render_index of one robot with the rest of the scene hidden."""
+    others = [c for c in scene.collection.children if c != robot["collection"] and not c.hide_render]
+    others += [o for o in scene.collection.objects if not o.hide_render]
+    for item in others:
+        item.hide_render = True
+    try:
+        return render_index(scene, path)
+    finally:
+        for item in others:
+            item.hide_render = False
+
 
 def render_index(scene, path):
     """Render a one-sample index map (H x W ints, 0 = not bumper) with the current camera.
