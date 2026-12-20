@@ -106,6 +106,7 @@ def placed(name, *spots, left=100.0):
     w["tick"], w["ends"] = 0, round(left / 0.02)
     for slot, (x, y) in spots:
         w["x"][slot], w["y"][slot] = x, y
+    w["tx"], w["ty"] = w["x"], w["y"]
     return S, g.field.arrays, K
 
 
@@ -138,7 +139,6 @@ def _crossing(S, F, K, j):
 def test_only_one_defender_at_a_time_in_2025():
     assert _crossing(*placed("2025"), 1)
     S, F, K = placed("2025", (0, (5.0, 1.5)))
-    S[0]["tx"][0], S[0]["ty"][0] = 5.0, 1.5
     assert not _crossing(S, F, K, 1) and _crossing(S, F, K, 0)
 
 
