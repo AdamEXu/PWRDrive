@@ -95,8 +95,8 @@ EXTRA = np.dtype(
      ("travel", "f8"), ("path0", "f8"), ("circling", "f8")]
 )  # fmt: skip
 CONSTANT = ("seed", "n", "half", "role", "team", "behaviour", "brain", "mark")
-MOVING = ("tick", "outcome", "x", "y", "yaw")
-TRACE_PRIMARY = ("tx", "ty", "tyaw", "hard_hits", "hard_taken", "contact_s", "pinned_s")
+MOVING = ("tick", "outcome", "x", "y", "yaw", "role")
+TRACE_PRIMARY = ("tx", "ty", "tyaw", "hard_hits", "hard_taken", "contact_s", "pinned_s", "bumps")
 
 
 def run_arena(who: str, c: Condition, split: str, threads: int) -> dict[str, np.ndarray]:
