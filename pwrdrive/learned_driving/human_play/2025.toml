@@ -1,0 +1,47 @@
+# How 2025 REEFSCAPE is played, for the simulator's own field. No recording backs this file: the
+# places follow the game manual and the robots are like those of 2023 and 2024.
+name = "2025"
+field = "../../../assets/field/reefscape_2025.toml"
+mirrored = false
+teleop = [18.0, 153.0]
+route_radius = 0.50
+profiles = [2023, 2024]
+places = [
+  { kind = "score", box = [3.0, 3.2, 3.2, 4.8], weight = 30 },
+  { kind = "score", box = [3.5, 2.4, 5.5, 2.8], weight = 25 },
+  { kind = "score", box = [3.5, 5.25, 5.5, 5.65], weight = 25 },
+  { kind = "score", box = [5.75, 3.2, 6.0, 4.8], weight = 20 },
+  { kind = "pickup", box = [1.0, 6.4, 1.8, 7.2], weight = 42 },
+  { kind = "pickup", box = [1.0, 0.85, 1.8, 1.65], weight = 42 },
+  { kind = "pickup", box = [5.9, 5.6, 8.0, 7.4], weight = 8 },
+  { kind = "pickup", box = [5.9, 0.7, 8.0, 2.4], weight = 8 },
+  { kind = "climb", box = [7.9, 5.0, 8.3, 7.4], weight = 1 },
+  { kind = "start", box = [6.2, 0.8, 7.6, 7.2], weight = 1 },
+]
+
+[rules]  # 2025 Game Manual
+pin_seconds = 3.0  # G425
+pin_distance = 1.829  # 6 ft
+pin_wait = 3.0  # seconds apart that end the count
+# G421: how many robots may be wholly on the opponents' side of their barge zones, and where
+# blue's side begins.
+beyond_limit = 1
+beyond_x = 8.19
+
+# `who` is in the zone when contact is a foul: the "target" the zone belongs to, the "visitor"
+# from the other alliance, or "either". `left` is the seconds left in the match when it counts.
+# Shapes are convex, for the blue alliance. A robot is in a zone as soon as its bumpers are.
+# G428 protects robots on a cage in the last 20 s; the cages hang in the barge zone, which is
+# protected all match long.
+[[rules.zones]]
+rule = "G427"
+name = "reef zone"
+who = "target"
+left = [0.0, 999.0]
+shape = [[5.674, 3.342], [5.674, 4.710], [4.489, 5.394], [3.304, 4.710], [3.304, 3.342], [4.489, 2.658]]
+[[rules.zones]]
+rule = "G427"
+name = "barge zone"
+who = "target"
+left = [0.0, 999.0]
+shape = [[8.19, 4.33], [9.36, 4.33], [9.36, 8.05], [8.19, 8.05]]

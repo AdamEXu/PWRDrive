@@ -1,0 +1,57 @@
+# How 2023 CHARGED UP is played. Places are read off where development robots stopped.
+name = "2023"
+field = "../human_data/season_fields/2023.toml"
+mirrored = true
+teleop = [18.0, 153.0]
+route_radius = 0.50
+profiles = [2023]
+places = [
+  { kind = "score", box = [1.9, 0.5, 2.3, 1.6], weight = 30 },
+  { kind = "score", box = [1.9, 1.6, 2.3, 3.4], weight = 34 },
+  { kind = "score", box = [1.9, 3.4, 2.3, 4.9], weight = 36 },
+  { kind = "pickup", box = [15.0, 7.0, 15.95, 7.6], weight = 38 },
+  { kind = "pickup", box = [14.4, 5.8, 15.6, 6.3], weight = 36 },
+  { kind = "pickup", box = [13.3, 5.9, 15.0, 7.5], weight = 10 },
+  { kind = "pickup", box = [5.8, 0.8, 9.5, 6.8], weight = 16 },
+  { kind = "climb", box = [3.2, 2.0, 4.6, 3.5], weight = 1 },
+  { kind = "start", box = [2.0, 0.8, 7.5, 4.9], weight = 1 },
+]
+
+[rules]  # 2023 Game Manual
+pin_seconds = 5.0  # G202
+pin_distance = 1.829  # 6 ft
+pin_wait = 3.0  # before pinning the same robot again
+
+# `who` is in the zone when contact is a foul: the "target" the zone belongs to, the "visitor"
+# from the other alliance, or "either". `left` is the seconds left in the match when it counts.
+# Shapes are convex, for the blue alliance. A robot is in a zone as soon as its bumpers are.
+[[rules.zones]]
+rule = "G207"
+name = "community"
+who = "visitor"
+left = [0.0, 999.0]
+shape = [[0.0, 0.0], [4.91, 0.0], [4.91, 4.03], [0.0, 4.03]]
+[[rules.zones]]
+rule = "G207"
+name = "community"
+who = "visitor"
+left = [0.0, 999.0]
+shape = [[0.0, 0.0], [3.36, 0.0], [3.36, 5.49], [0.0, 5.49]]
+[[rules.zones]]
+rule = "G207"
+name = "loading zone"
+who = "visitor"
+left = [0.0, 999.0]
+shape = [[13.18, 5.49], [16.54, 5.49], [16.54, 8.01], [13.18, 8.01]]
+[[rules.zones]]
+rule = "G207"
+name = "loading zone"
+who = "visitor"
+left = [0.0, 999.0]
+shape = [[9.83, 6.77], [16.54, 6.77], [16.54, 8.01], [9.83, 8.01]]
+[[rules.zones]]
+rule = "G209"
+name = "charge station"
+who = "target"
+left = [0.0, 30.0]
+shape = [[2.95, 1.51], [4.88, 1.51], [4.88, 3.98], [2.95, 3.98]]

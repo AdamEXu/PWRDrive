@@ -1,0 +1,52 @@
+# How 2024 CRESCENDO is played. Places are read off where development robots stopped.
+name = "2024"
+field = "../human_data/season_fields/2024.toml"
+mirrored = true
+teleop = [18.0, 153.0]
+route_radius = 0.50
+profiles = [2024]
+places = [
+  { kind = "score", box = [1.4, 4.6, 1.9, 6.5], weight = 45 },
+  { kind = "score", box = [1.5, 7.2, 2.4, 7.7], weight = 22 },
+  { kind = "score", box = [1.6, 3.2, 3.2, 7.0], weight = 20 },
+  { kind = "score", box = [1.2, 6.5, 2.0, 7.6], weight = 13 },
+  { kind = "pickup", box = [14.9, 0.7, 15.9, 2.2], weight = 62 },
+  { kind = "pickup", box = [13.2, 0.7, 15.0, 1.8], weight = 18 },
+  { kind = "pickup", box = [5.0, 0.7, 11.5, 7.5], weight = 20 },
+  { kind = "climb", box = [3.6, 3.0, 5.2, 5.2], weight = 1 },
+  { kind = "start", box = [1.5, 1.5, 6.0, 7.4], weight = 1 },
+]
+
+[rules]  # 2024 Game Manual
+pin_seconds = 5.0  # G420
+pin_distance = 1.829  # 6 ft
+pin_wait = 5.0  # seconds apart that end the count
+
+# `who` is in the zone when contact is a foul: the "target" the zone belongs to, the "visitor"
+# from the other alliance, or "either". `left` is the seconds left in the match when it counts.
+# Shapes are convex, for the blue alliance. A robot is in a zone as soon as its bumpers are.
+# G424 also protects climbing robots before the last 20 s; nobody climbs early here.
+[[rules.zones]]
+rule = "G422"
+name = "podium"
+who = "target"
+left = [20.0, 999.0]
+shape = [[2.98, 3.98], [3.10, 3.98], [3.10, 4.23], [2.98, 4.23]]
+[[rules.zones]]
+rule = "G423"
+name = "amp zone"
+who = "either"
+left = [0.0, 999.0]
+shape = [[0.0, 7.76], [3.30, 7.76], [3.30, 8.21], [0.0, 8.21]]
+[[rules.zones]]
+rule = "G423"
+name = "source zone"
+who = "either"
+left = [0.0, 999.0]
+shape = [[14.74, 0.0], [16.54, 1.05], [16.54, 1.61], [13.79, 0.0]]
+[[rules.zones]]
+rule = "G424"
+name = "stage zone"  # corners read off figure 5-5, to about 0.1 m
+who = "either"
+left = [0.0, 20.0]
+shape = [[2.85, 3.85], [5.60, 2.26], [5.87, 2.41], [5.87, 5.80], [5.60, 5.95], [2.85, 4.36]]

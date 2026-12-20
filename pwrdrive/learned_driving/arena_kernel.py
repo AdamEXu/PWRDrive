@@ -17,6 +17,7 @@ from .arena_config import (
     ARENA_RAND,
     CMD_QUEUE,
     HELD_OUT_BEHAVIOURS,
+    HUMAN_MATCH,
     MAX_ROBOTS,
     TRAINING_DEFENDERS,
     Behaviour,
@@ -45,6 +46,7 @@ from .geometry import (
     structure_gap,
     wrap,
 )
+from .human_kernel import N_MEMORY, N_SEEN, N_TRAITS, human_decide, human_setup
 from .kernel import (
     OBS_SIZE,
     OMEGA_SCALE,
@@ -82,11 +84,14 @@ PRIV_OTHER = 24
 PRIV_SIZE = PRIV_SELF + PRIV_OTHER * (MAX_ROBOTS - 1)
 
 BRAIN, PARKED, WANDERER, CROSSER, BLOCKER = (int(b) for b in list(Behaviour)[:5])
-WALL, RAMMER, PUSHER, GOALKEEPER, HIT_AND_RUN, SWEEPER = (int(b) for b in list(Behaviour)[5:])
+WALL, RAMMER, PUSHER, GOALKEEPER, HIT_AND_RUN, SWEEPER, HUMAN = (
+    int(b) for b in list(Behaviour)[5:]
+)
 _FIRST_DEFENDER = int(TRAINING_DEFENDERS[0])
 _FIRST_HELD_OUT = int(HELD_OUT_BEHAVIOURS[0])
 L_PARKED, L_WANDER, L_CROSSING, L_BLOCKING, L_MIXED = 1, 2, 3, 4, 5
 L_DUEL, L_MATCH, L_UNSEEN = int(Lineup.DUEL), int(Lineup.MATCH), int(Lineup.UNSEEN)
+L_HUMAN = HUMAN_MATCH
 DRIVER, DEFENDER = 0, 1
 
 _R = {name: i for i, name in enumerate(ARENA_RAND)}
@@ -146,6 +151,11 @@ WORLD = np.dtype(
         *((name, "f8", (_N,)) for name in ("speed", "wait", "phase", "turn")),
         ("lawful", "i8", (_N,)),
         ("yields", "i8", (_N,)),
+        # human-like robots: what each is like, what it is doing, the others as it last saw them
+        ("ht", "f8", (_N, N_TRAITS)),
+        ("hm", "f8", (_N, N_MEMORY)),
+        ("hseen", "f8", (_N, _N, N_SEEN)),
+        ("ends", "i8"),  # tick at which a full match ends, 0 where there is none
         # sightings and tracks: [viewer, seen]
         *((name, "f8", (_N, _N)) for name in ("sx", "sy", "svx", "svy", "sage", "sdrop")),
         ("track", "f8", (_N, _N, 4)),
@@ -390,6 +400,8 @@ def _add(w, F, K, team, role, behaviour, brain):
             w.n += 1
             if behaviour == WANDERER:
                 _wander_goal(w, F, j)
+            elif behaviour == HUMAN:
+                human_setup(w, F, K, j, -1, -1)
             elif behaviour == BRAIN and role == DRIVER:
                 _start_task(w, F, K, j)
             return
@@ -450,6 +462,9 @@ def _line_up(w, F, K):
                 _add(w, F, K, 1, DRIVER, BRAIN, _pick(w, K.driver_cdf))
             else:
                 _add(w, F, K, 1, DRIVER, WANDERER, -1)
+    elif kind == L_HUMAN:
+        for j in range(1, MAX_ROBOTS):
+            _add(w, F, K, 0 if j < MAX_ROBOTS // 2 else 1, DRIVER, HUMAN, -1)
     elif kind >= L_BLOCKING:
         for _ in range(_int(w, 1, 2)):
             b = _int(w, GOALKEEPER, SWEEPER) if kind == L_UNSEEN else _scripted_defender(w, K)
@@ -464,6 +479,8 @@ def reset_world(w, F, K, seed, lineup):
     w.seed = np.uint64(seed)
     pick = _pick(w, K.lineup_cdf)
     w.lineup = pick if lineup < 0 else lineup
+    if lineup < 0 and K.human_share > 0.0 and _rnd(w) < K.human_share:
+        w.lineup = L_HUMAN
     w.touch[:] = LONG_AGO
     w.stouch[:] = LONG_AGO
     w.friction = _draw(w, K, R_FRICTION)
@@ -975,6 +992,8 @@ def decide(w, F, K, j):
     kind = w.behaviour[j]
     if kind == PARKED:
         return 0.0, 0.0, 0.0
+    if kind == HUMAN:
+        return human_decide(w, F, K, j, TICK * K.decision_ticks)
     turn = w.turn[j]
     if kind >= BLOCKER:
         m = w.mark[j]

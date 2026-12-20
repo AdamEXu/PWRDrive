@@ -122,7 +122,7 @@ class ArenaEnv:
         seeds = np.array(np.broadcast_to(seeds, (n,)), np.uint64)
         open_seeds(self.split, seeds)
         kinds = np.array(np.broadcast_to(-1 if lineups is None else lineups, (n,)), np.int64)
-        if kinds.max() >= len(Lineup):
+        if kinds.max() >= len(Lineup) + (self.config.human_game is not None):
             raise ValueError("unknown line-up")
         if (kinds == Lineup.UNSEEN).any() and self.split not in HELD_OUT_SPLITS:
             raise ValueError(f"held-out behaviours are not available on split {self.split!r}")

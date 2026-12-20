@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -105,14 +106,21 @@ def segment_hits(h: np.ndarray, p: np.ndarray, q: np.ndarray) -> bool:
     return t0 < t1
 
 
-def load_field(path: str | Path = DEFAULT_FIELD, *, route_radius: float = 0.70) -> FieldMap:
+def load_field(
+    path: str | Path = DEFAULT_FIELD,
+    *,
+    route_radius: float = 0.70,
+    extra: Sequence[np.ndarray] = (),
+) -> FieldMap:
+    """`extra` are the vertices, in metres, of further obstacles that the file does not have."""
     with Path(path).open("rb") as fh:
         raw = tomllib.load(fh)
     scale = _UNITS[raw["units"]]
     boundary = _ccw(np.asarray(raw["boundary"], float) * scale)
     bound = _half_planes(boundary)
     polys = [_obstacle_vertices(o, scale) for o in raw.get("obstacles", [])]
-    names = tuple(o["name"] for o in raw.get("obstacles", []))
+    polys += [_ccw(np.asarray(v, float)) for v in extra]
+    names = (*(o["name"] for o in raw.get("obstacles", [])), *("extra" for _ in extra))
 
     vmax = max((len(v) for v in polys), default=1)
     pad = lambda a, n: np.concatenate((a, np.repeat(a[-1:], n - len(a), 0)))  # noqa: E731

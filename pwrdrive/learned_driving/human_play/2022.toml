@@ -1,0 +1,50 @@
+# How 2022 RAPID REACT is played. Places are read off where development robots stopped.
+# Cargo lies anywhere on the floor, so "pickup" is large areas away from the hub.
+name = "2022"
+field = "../human_data/season_fields/2022.toml"
+mirrored = false
+teleop = [16.0, 151.0]
+route_radius = 0.50
+profiles = [2022]
+places = [
+  { kind = "score", box = [5.9, 4.1, 7.0, 5.3], weight = 30 },
+  { kind = "score", box = [6.8, 2.0, 8.2, 3.1], weight = 27 },
+  { kind = "score", box = [8.6, 5.1, 9.7, 6.1], weight = 10 },
+  { kind = "score", box = [4.9, 3.4, 6.0, 6.3], weight = 14 },
+  { kind = "score", box = [5.4, 1.7, 7.0, 3.2], weight = 10 },
+  { kind = "score", box = [6.2, 5.5, 8.4, 6.8], weight = 9 },
+  { kind = "pickup", box = [3.4, 6.2, 11.0, 7.7], weight = 30 },
+  { kind = "pickup", box = [0.7, 0.8, 4.4, 5.0], weight = 22 },
+  { kind = "pickup", box = [4.4, 0.6, 12.5, 1.7], weight = 28 },
+  { kind = "pickup", box = [0.7, 0.7, 2.4, 2.2], weight = 8 },
+  { kind = "pickup", box = [10.8, 2.2, 14.0, 6.8], weight = 12 },
+  { kind = "climb", box = [0.7, 5.9, 2.8, 7.6], weight = 1 },
+  { kind = "start", box = [5.0, 1.2, 6.4, 7.2], weight = 1 },
+]
+
+[rules]  # 2022 Game Manual
+pin_seconds = 5.0  # G202
+pin_distance = 1.829  # 6 ft
+pin_wait = 3.0  # before pinning the same robot again
+
+# `who` is in the zone when contact is a foul: the "target" the zone belongs to, the "visitor"
+# from the other alliance, or "either". `left` is the seconds left in the match when it counts.
+# Shapes are convex, for the blue alliance. A robot is in a zone as soon as its bumpers are.
+[[rules.zones]]
+rule = "G207"
+name = "launch pad"
+who = "target"
+left = [0.0, 999.0]
+shape = [[3.05, 5.25], [3.40, 5.25], [3.40, 5.55], [3.05, 5.55]]
+[[rules.zones]]
+rule = "G207"
+name = "launch pad"
+who = "target"
+left = [0.0, 999.0]
+shape = [[3.05, 7.93], [3.40, 7.93], [3.40, 8.23], [3.05, 8.23]]
+[[rules.zones]]
+rule = "G208"
+name = "hangar zone"
+who = "target"
+left = [0.0, 30.0]
+shape = [[0.0, 5.28], [3.27, 5.28], [3.27, 8.23], [0.0, 8.23]]

@@ -40,6 +40,7 @@ import numpy as np
 
 from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
 from .field import DEFAULT_FIELD
+from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
 MAX_BRAINS = 16
@@ -81,12 +82,15 @@ class Behaviour(IntEnum):
     GOALKEEPER = 8  # waits beside its mark's target and steps out to meet it
     HIT_AND_RUN = 9  # charges, backs off, charges again
     SWEEPER = 10  # runs back and forth across its mark's path
+    HUMAN = 11  # drives like a person in a match: `human_kernel`
 
 
 TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
 TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
 HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
 HELD_OUT_SPLITS = ("held_out_v2", "sandbox")
+# Not a `Lineup`: evaluations and training loop over those, and this one needs a game file.
+HUMAN_MATCH = len(Lineup)  # three against three, everyone but the primary a human-like robot
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +195,10 @@ class ArenaConfig:
     lineup_weights: tuple[float, ...] = (0.04, 0.10, 0.08, 0.08, 0.05, 0.10, 0.20, 0.20, 0.15, 0.0)
     # Sampling weights of the scripted defenders, in TRAINING_DEFENDERS order.
     defender_weights: tuple[float, ...] = (0.1, 0.35, 0.25, 0.3)
+    # Human-like robots: the game file they play by (`human_config.game`), which has to be about
+    # the field in `field_path`, and the share of worlds that are a `HUMAN_MATCH`.
+    human_game: str | Path | None = None
+    human_share: float = 0.0
 
     @property
     def decision_dt(self) -> float:
@@ -206,6 +214,7 @@ _SHARED = tuple(
     if f.name
     not in (
         "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
+        "human_game",
     )
 )  # fmt: skip
 _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")
@@ -215,7 +224,14 @@ _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_br
 # in ARENA_RAND order.
 ArenaKernelConfig = namedtuple(
     "ArenaKernelConfig",
-    (*_SHARED, "timeout_ticks", *(f"r_{f.name}" for f in fields(ArenaReward)), *_CDFS, "rand"),
+    (
+        *_SHARED,
+        "timeout_ticks",
+        *(f"r_{f.name}" for f in fields(ArenaReward)),
+        *_CDFS,
+        "rand",
+        *(f"human_{name}" for name in HumanArrays._fields),
+    ),
 )
 
 
@@ -230,7 +246,9 @@ def _cdf(weights, size: int, name: str) -> np.ndarray:
     return cdf
 
 
-def arena_kernel_config(cfg: ArenaConfig, brains: dict[str, tuple[float, ...]]):
+def arena_kernel_config(
+    cfg: ArenaConfig, brains: dict[str, tuple[float, ...]], humans: HumanArrays | None = None
+):
     if cfg.decision_ticks < 1:
         raise ValueError("decision_ticks must be at least 1")
     if len(cfg.lineup_weights) != len(Lineup):
@@ -253,4 +271,14 @@ def arena_kernel_config(cfg: ArenaConfig, brains: dict[str, tuple[float, ...]]):
     sizes = (len(Lineup), len(TRAINING_DEFENDERS), MAX_BRAINS, MAX_BRAINS, MAX_BRAINS)
     for name, w, size in zip(_CDFS, weights, sizes, strict=True):
         values[name] = _cdf(w, size, name)
+    if humans is None and cfg.human_game is not None:
+        g = game(cfg.human_game)
+        if g.field_path != Path(cfg.field_path).resolve():
+            raise ValueError(f"{cfg.human_game} is played on {g.field_path}, not {cfg.field_path}")
+        humans = human_arrays(g)
+    elif humans is None:
+        if cfg.human_share > 0:
+            raise ValueError("human_share needs a human_game")
+        humans = NO_HUMANS
+    values |= {f"human_{name}": value for name, value in humans._asdict().items()}
     return ArenaKernelConfig(**values)
