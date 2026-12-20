@@ -1,4 +1,4 @@
-"""Write every detection of some trained runs on one split. Run inside train/.venv on Side B.
+"""Write every detection of some trained runs on one split, in pixels of a frame 640 wide. Run inside train/.venv on Side B.
 
     .venv/bin/python predict.py val ../runs/train2/pred/val ../runs/train2/main/*_s?
 """
@@ -20,6 +20,7 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("runs", type=Path, nargs="+")
     p.add_argument("--checkpoint", default="best")
+    p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r2")
     args = p.parse_args()
 
@@ -30,15 +31,15 @@ def main():
         found = {}
         for start in range(0, len(images), 16):
             batch = [str(path) for path in images[start : start + 16]]
-            # rect=False pads to the full 640x640 square the robot will run.
+            # rect=False pads to the full square the robot will run.
             for path, result in zip(
                 batch,
-                model.predict(batch, imgsz=640, rect=False, conf=0.001, iou=0.7, max_det=300, device="mps", verbose=False),
+                model.predict(batch, imgsz=args.imgsz, rect=False, conf=0.001, iou=0.7, max_det=300, device="mps", verbose=False),
                 strict=True,
             ):
-                boxes = result.boxes
+                boxes, scale = result.boxes, 640 / result.orig_shape[1]
                 found[Path(path).name] = [
-                    [int(c), round(float(s), 5), *(round(float(v), 2) for v in xyxy)]
+                    [int(c), round(float(s), 5), *(round(float(v) * scale, 2) for v in xyxy)]
                     for c, s, xyxy in zip(boxes.cls.cpu(), boxes.conf.cpu(), boxes.xyxy.cpu(), strict=True)
                 ]
         (args.out / f"{run.name}.json").write_text(json.dumps(found))

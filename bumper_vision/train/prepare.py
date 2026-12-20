@@ -1,4 +1,4 @@
-"""Shrink the datasets to 640 px wide and list each arm's images.
+"""Resize the datasets to 640 px wide and list each arm's images.
 
     uv run --no-project --with opencv-python-headless --with numpy python train/prepare.py data/real/yolo data/synth/yolo data/synth/r2/yolo data/train640_r2
 """
@@ -9,19 +9,18 @@ from pathlib import Path
 
 import cv2
 
-WIDTH = 640
 SEEDS = 4
 HALF = ("GX010205", "GX010217", "GX010218", "GX020290")  # about half of the real training frames, as whole matches; later seeds use the other half
 
 
-def shrink(source, split, out):
+def resize(source, split, out, width):
     stems = []
     (out / "images" / split).mkdir(parents=True, exist_ok=True)
     (out / "labels" / split).mkdir(parents=True, exist_ok=True)
     for path in sorted((source / "images" / split).glob("*.jpg")):
         image = cv2.imread(str(path))
-        height = round(image.shape[0] * WIDTH / image.shape[1])
-        image = cv2.resize(image, (WIDTH, height), interpolation=cv2.INTER_AREA)
+        height = round(image.shape[0] * width / image.shape[1])
+        image = cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA if width < image.shape[1] else cv2.INTER_CUBIC)
         cv2.imwrite(str(out / "images" / split / path.name), image, [cv2.IMWRITE_JPEG_QUALITY, 96])
         shutil.copy(source / "labels" / split / f"{path.stem}.txt", out / "labels" / split)
         stems.append(f"./images/{split}/{path.name}")
@@ -34,11 +33,12 @@ def main():
     p.add_argument("round1", type=Path)
     p.add_argument("round2", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--width", type=int, default=640)
     args = p.parse_args()
 
-    real, round1, round2 = (shrink(source, "train", args.out) for source in (args.real, args.round1, args.round2))
+    real, round1, round2 = (resize(source, "train", args.out, args.width) for source in (args.real, args.round1, args.round2))
     for split in ("val", "test"):
-        shrink(args.real, split, args.out)
+        resize(args.real, split, args.out, args.width)
 
     for seed in range(SEEDS):
         arms = {
