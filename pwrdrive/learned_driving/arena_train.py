@@ -373,21 +373,22 @@ class Trainer:
             jobs = []
             for r, k in ROLES.items():
                 mine = np.flatnonzero((brain == 0) & (role == k))
-                if not len(mine):
+                if len(mine):
+                    learner, p = self.learners[r], padded(mine)
+                    o, h = mx.array(obs[p]), mx.array(priv[p])
+                    mu, value = act_and_value(learner.params, learner.norm, o, h)
+                    noise = mx.array(rng.standard_normal((len(p), 3), np.float32))
+                    action = mu + noise * mx.exp(learner.params["log_std"])
+                    jobs.append((r, mine, action, value))
+                    if t < T:
+                        rolls[r].add(t, mine, (o, h, action, mu))
+                if t == T:
                     continue
-                learner, p = self.learners[r], padded(mine)
-                o, h = mx.array(obs[p]), mx.array(priv[p])
-                mu, value = act_and_value(learner.params, learner.norm, o, h)
-                noise = mx.array(rng.standard_normal((len(p), 3), np.float32))
-                action = mu + noise * mx.exp(learner.params["log_std"])
-                jobs.append((r, mine, action, value))
-                if t < T:
-                    rolls[r].add(t, mine, (o, h, action, mu))
-                    for b, member in enumerate(self.pool[r], start=1):
-                        theirs = np.flatnonzero((brain == b) & (role == k))
-                        if len(theirs):
-                            q = mx.array(obs[padded(theirs)])
-                            jobs.append((None, theirs, act_frozen(member.net, member.norm, q), None))  # noqa: E501 # fmt: skip
+                for b, member in enumerate(self.pool[r], start=1):
+                    theirs = np.flatnonzero((brain == b) & (role == k))
+                    if len(theirs):
+                        q = mx.array(obs[padded(theirs)])
+                        jobs.append((None, theirs, act_frozen(member.net, member.norm, q), None))
             mx.eval([j[2:] for j in jobs if j[3] is not None], [j[2] for j in jobs])
             for r, rows, action, value in jobs:
                 actions[rows] = np.array(action)[: len(rows)]

@@ -190,6 +190,9 @@ def test_driver_trains_resumes_and_is_picked(tmp_path, monkeypatch):
         argv = f"train --run {run} {base} {tiny} --human-share {share} --minutes 0.001".split()
         trainer = ht.HumanTrainer(ht.parse_args(argv))
         trainer.run()
+        frozen = (trainer.env.role == Role.DEFENDER) & (trainer.env.brain > 0)
+        assert frozen.any() != bool(share)
+        assert (np.abs(trainer.env.state["prev"][frozen]).max(1) > 0).all()
         assert (trainer.played["lineup"] == HUMAN_MATCH).all() if share else True
         assert (trainer.env.state["lineup"] == HUMAN_MATCH).mean() == share
         k = trainer.meta["iteration"]
