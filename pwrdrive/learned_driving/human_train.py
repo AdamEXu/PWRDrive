@@ -78,7 +78,7 @@ def troubles() -> list[str]:
         found.append(f"{free:.1f} GB of disk left")
     if "AC Power" not in out("pmset", "-g", "batt"):
         found.append("on battery")
-    if out("pgrep", "-f", "MacOS/Blender (-b|--background)"):
+    if out("pgrep", "-x", "Blender"):
         found.append("Blender is running")
     return found
 
@@ -224,7 +224,7 @@ class HumanTrainer(Trainer):
         while found := troubles():
             print(f"{time.strftime('%T')} paused: {', '.join(found)}", flush=True)
             self.save()
-            time.sleep(60)
+            time.sleep(20)
 
     def run(self) -> None:
         a = self.args
