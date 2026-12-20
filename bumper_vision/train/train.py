@@ -1,6 +1,6 @@
-"""Train one arm for a fixed number of steps on MPS. Run inside train/.venv on Side B.
+"""Train one arm for a fixed number of steps on MPS. Run inside train/.venv. Continues an interrupted run.
 
-    .venv/bin/python train.py real --seed 0 --epochs 20 --project ../runs/train/main
+    .venv/bin/python train.py real --seed 0 --epochs 32 --project ../runs/train2/main
 """
 
 import argparse
@@ -11,7 +11,53 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 os.environ.setdefault("YOLO_CONFIG_DIR", str(HERE / ".config"))
 
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
 from ultralytics import YOLO  # noqa: E402
+from ultralytics.data.build import InfiniteDataLoader, seed_worker  # noqa: E402
+from ultralytics.models.yolo.detect import DetectionTrainer  # noqa: E402
+
+EPOCH = 928
+
+
+class EvenMix(torch.utils.data.Sampler):
+    """EPOCH images a time, half of them synthetic if the arm has any, going through every image before repeating one."""
+
+    def __init__(self, files, seed):
+        synthetic = np.array([Path(f).name.startswith("synth_") for f in files])
+        self.pools = [pool for pool in (np.flatnonzero(~synthetic), np.flatnonzero(synthetic)) if len(pool)]
+        self.seed = seed
+        self.epoch = 0
+
+    def __len__(self):
+        return EPOCH
+
+    def __iter__(self):
+        epoch, share = self.epoch, EPOCH // len(self.pools)
+        self.epoch += 1
+        picked = []
+        for k, pool in enumerate(self.pools):
+            turns = range(epoch * share // len(pool), ((epoch + 1) * share - 1) // len(pool) + 1)
+            order = np.concatenate([np.random.default_rng((self.seed, k, t)).permutation(pool) for t in turns])
+            start = epoch * share - turns[0] * len(pool)
+            picked.append(order[start : start + share])
+        yield from np.random.default_rng((self.seed, 9, epoch)).permutation(np.concatenate(picked)).tolist()
+
+
+class Trainer(DetectionTrainer):
+    def get_dataloader(self, dataset_path, batch_size=16, rank=0, mode="train"):
+        loader = super().get_dataloader(dataset_path, batch_size, rank, mode)
+        if mode != "train":
+            return loader
+        return InfiniteDataLoader(
+            dataset=loader.dataset, batch_size=batch_size, sampler=EvenMix(loader.dataset.im_files, self.args.seed),
+            num_workers=self.args.workers, collate_fn=loader.collate_fn, worker_init_fn=seed_worker,
+            generator=torch.Generator().manual_seed(self.args.seed),
+        )
+
+
+def continue_sampling(trainer):
+    trainer.train_loader.sampler.epoch = trainer.start_epoch
 
 
 def main():
@@ -21,7 +67,7 @@ def main():
     p.add_argument("--epochs", type=int, required=True)
     p.add_argument("--project", type=Path, required=True)
     p.add_argument("--weights", default="yolo11n.pt")
-    p.add_argument("--data", type=Path, default=HERE.parent / "data/train640")
+    p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r2")
     p.add_argument("--tag", default="")
     p.add_argument("--set", nargs="*", default=[], help="extra Ultralytics arguments, key=number")
     args = p.parse_args()
@@ -30,15 +76,22 @@ def main():
     out = args.project.resolve() / name
     if (out / "done").exists():
         return print(f"{name} already done")
-    settings = dict(
-        imgsz=640, batch=16, optimizer="AdamW", lr0=0.0017, momentum=0.9, cos_lr=True, close_mosaic=3, warmup_epochs=1,
-    )
-    settings |= {key: float(value) if "." in value else int(value) for key, value in (s.split("=") for s in args.set)}
+    last = out / "weights/last.pt"
+    if last.exists() and torch.load(last, map_location="cpu", weights_only=False)["epoch"] >= 0:
+        model, settings = YOLO(last), dict(resume=True)
+    elif last.exists():
+        return (out / "done").write_text("")
+    else:
+        model = YOLO(HERE / args.weights)
+        settings = dict(
+            data=str(args.data / f"{args.arm}_s{args.seed}.yaml"), epochs=args.epochs, seed=args.seed,
+            project=str(out.parent), name=name, exist_ok=True, imgsz=640, batch=16, optimizer="AdamW", lr0=0.0017,
+            momentum=0.9, cos_lr=True, close_mosaic=3, warmup_epochs=1, amp=False, patience=0, plots=False,
+        )
+        settings |= {key: float(value) if "." in value else int(value) for key, value in (s.split("=") for s in args.set)}
+    model.add_callback("on_train_start", continue_sampling)
     start = time.time()
-    YOLO(HERE / args.weights).train(
-        data=str(args.data / f"{args.arm}.yaml"), epochs=args.epochs, seed=args.seed, project=str(out.parent), name=name,
-        exist_ok=True, device="mps", amp=False, workers=4, patience=0, plots=False, **settings,
-    )
+    model.train(trainer=Trainer, device="mps", workers=2, **settings)
     (out / "done").write_text(f"{time.time() - start:.0f}\n")
 
 

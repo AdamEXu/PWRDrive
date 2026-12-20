@@ -1,17 +1,16 @@
-"""Shrink both datasets to 640 px wide and write equal-length training lists for each arm.
+"""Shrink the datasets to 640 px wide and list each arm's images.
 
-    uv run --no-project --with opencv-python-headless --with numpy python train/prepare.py data/real/yolo data/synth/yolo data/train640
+    uv run --no-project --with opencv-python-headless --with numpy python train/prepare.py data/real/yolo data/synth/yolo data/synth/r2/yolo data/train640_r2
 """
 
 import argparse
-import random
 import shutil
 from pathlib import Path
 
 import cv2
 
-EPOCH = 928
 WIDTH = 640
+SEEDS = 4
 
 
 def shrink(source, split, out):
@@ -28,38 +27,33 @@ def shrink(source, split, out):
     return stems
 
 
-def fill(stems, count, rng):
-    """Whole copies of the list, then a random part of one more, so every arm's epoch has the same length."""
-    out = stems * (count // len(stems))
-    return out + rng.sample(stems, count - len(out))
-
-
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("real", type=Path)
-    p.add_argument("synth", type=Path)
+    p.add_argument("round1", type=Path)
+    p.add_argument("round2", type=Path)
     p.add_argument("out", type=Path)
     args = p.parse_args()
 
-    real = shrink(args.real, "train", args.out)
-    synth = shrink(args.synth, "train", args.out)
+    real, round1, round2 = (shrink(source, "train", args.out) for source in (args.real, args.round1, args.round2))
     for split in ("val", "test"):
         shrink(args.real, split, args.out)
 
-    half = EPOCH // 2
-    arms = {
-        "real": lambda rng: fill(real, EPOCH, rng),
-        "synth": lambda rng: fill(synth, EPOCH, rng),
-        "synth124": lambda rng: fill(synth[::4][:124], EPOCH, rng),
-        "both": lambda rng: fill(real, half, rng) + fill(synth, half, rng),
-        "both75": lambda rng: fill(real, EPOCH * 3 // 4, rng) + fill(synth, EPOCH // 4, rng),
-    }
-    for arm, build in arms.items():
-        (args.out / f"{arm}.txt").write_text("\n".join(build(random.Random(0))) + "\n")
-        (args.out / f"{arm}.yaml").write_text(
-            f"train: {arm}.txt\nval: images/val\nnames:\n  0: red_bumper\n  1: blue_bumper\n"
-        )
-    print(f"{len(real)} real, {len(synth)} synthetic, {EPOCH} images per epoch in every arm")
+    for seed in range(SEEDS):
+        arms = {
+            "real": real,
+            "r1": real + round1,
+            # A different quarter for each seed, so the arm's spread includes the choice of images.
+            "r2few": real + round2[seed::SEEDS][: len(round1)],
+            "r2all": real + round2,
+        }
+        for arm, images in arms.items():
+            name = f"{arm}_s{seed}"
+            (args.out / f"{name}.txt").write_text("\n".join(images) + "\n")
+            (args.out / f"{name}.yaml").write_text(
+                f"train: {name}.txt\nval: images/val\nnames:\n  0: red_bumper\n  1: blue_bumper\n"
+            )
+    print(f"{len(real)} real, {len(round1)} from round 1, {len(round2)} from round 2")
 
 
 if __name__ == "__main__":
