@@ -65,6 +65,8 @@ class HumanConfig:
     short_stop: float = 0.6  # length of such a stop, as a share of its usual one
     pickup_stop: float = 0.8  # length of a stop at a pickup place over one at a scoring place
     again: Pair = (0.1, 0.5)  # chance of a second spot at the same place
+    shuffle: Pair = (0.1, 0.7)  # chance, every time it looks up during a stop, of creeping a bit
+    creep: float = 0.8  # m/s at most while doing so
     pass_through: float = 0.12  # share of places left without stopping
     loyalty: Pair = (0.3, 0.9)  # share of visits to its favourite spot
     near: float = 20.0  # m; how quickly a spot loses appeal with distance
@@ -102,8 +104,8 @@ class HumanConfig:
     misjudge: Pair = (0.8, 1.15)  # per trip: braking distance as judged over the real one
     patience: Pair = (1.0, 4.0)  # s before giving up on a spot that is taken
     stuck_s: Pair = (0.8, 2.0)  # s without progress before trying something else
-    pin_patience: Pair = (0.5, 0.9)  # share of the allowed time before it lets a robot go
-    obey: Pair = (0.85, 1.0)  # share of its defences in which it keeps to the game's rules
+    pin_patience: Pair = (0.25, 0.6)  # share of the allowed time before it lets a robot go
+    obey: Pair = (0.92, 1.0)  # share of its defences in which it keeps to the game's rules
     zone_margin: float = 0.4  # m that it keeps from lines it must not cross
     turns: float = 0.5  # chance per trip of turning the chassis to a new heading
     turn_speed: Pair = (1.5, 4.0)  # rad/s
@@ -117,7 +119,9 @@ class Rules(NamedTuple):
     # nx, ny, offset with the inside at n.p <= offset, for zones of the blue alliance
     zones: np.ndarray
     names: tuple[str, ...]
-    barred: tuple[np.ndarray, ...]  # zones that visitors have to stay out of all match long
+    barred: tuple[np.ndarray, ...]  # zones that visitors have to stay out of,
+    always: int  # this many of them all match long
+    late: float  # and the rest in this many last seconds
 
 
 def _rules(raw: dict, bound: np.ndarray) -> Rules:
@@ -132,13 +136,15 @@ def _rules(raw: dict, bound: np.ndarray) -> Rules:
         row[4 : 4 + 3 * len(sides)] = sides.ravel()
     pin = [raw["pin_seconds"], raw["pin_distance"], raw["pin_wait"],
            raw.get("beyond_limit", 99), raw.get("beyond_x", 0.0)]  # fmt: skip
-    barred = tuple(
-        np.array(z["shape"], float)
-        for z in raw.get("zones", ())
-        if z["who"] != "target" and z["left"][0] <= 0.0 and z["left"][1] >= ALL_MATCH
-    )
+    closed = [z for z in raw.get("zones", ()) if z["who"] != "target"]
+    always = [z for z in closed if z["left"][0] <= 0.0 and z["left"][1] >= ALL_MATCH]
+    late = [z for z in closed if z not in always]
+    if any(z["left"][0] > 0.0 for z in late) or len({z["left"][1] for z in late}) > 1:
+        raise ValueError("zones that close to visitors must all do so at one time, until the end")
+    barred = tuple(np.array(z["shape"], float) for z in (*always, *late))
     names = tuple(z["name"] for z in raw.get("zones", ()))
-    return Rules(np.array(pin, float), zones, names, barred)
+    closing = late[0]["left"][1] if late else 0.0
+    return Rules(np.array(pin, float), zones, names, barred, len(always), closing)
 
 
 def _widened(field: FieldMap, shape: np.ndarray, margin: float) -> np.ndarray:
@@ -154,47 +160,45 @@ def _widened(field: FieldMap, shape: np.ndarray, margin: float) -> np.ndarray:
     return np.array([_intersect(sides[i - 1], sides[i]) for i in range(len(sides))])
 
 
-def _ways(
-    field_path: Path, field: FieldMap, radius: float, mirrored: bool, barred, margin: float
-) -> Ways:
+def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rules: Rules,
+          margin: float) -> Ways:  # fmt: skip
     """Blue's ways go around red's zones and the other way round."""
-    barred = [_widened(field, shape, margin) for shape in barred]
+    barred = [_widened(field, shape, margin) for shape in rules.barred]
     size = np.array([field.arrays.length, field.arrays.width])
     out = []
-    for team in (0, 1, 2):
+    for team, count in ((0, rules.always), (1, rules.always), (0, 0), (0, None), (1, None)):
         shapes = []
-        for shape in barred if team < 2 else ():
+        for shape in barred[:count]:
             if team == 0:
                 shape = np.stack(
                     (size[0] - shape[:, 0], shape[:, 1] if mirrored else size[1] - shape[:, 1]), -1
                 )
             shapes.append(shape)
         # Every variant needs the same number of obstacles; a far away one blocks nothing.
-        shapes += [np.array([[-99.0, -99], [-98, -99], [-98, -98], [-99, -98]])] * (
-            len(barred) - len(shapes)
-        )
+        shapes += [shape - 99.0 for shape in barred[len(shapes) :]]
         a = load_field(field_path, route_radius=radius, extra=shapes).arrays
         out.append((a.grown_h, a.grown_n, a.nav, a.nav_d))
     most = max(len(nav) for _, _, nav, _ in out)
-    nodes, between = np.zeros((3, most, 2)), np.full((3, most, most), 1e9)
+    nodes, between = np.zeros((len(out), most, 2)), np.full((len(out), most, most), 1e9)
     for k, (_, _, nav, apart) in enumerate(out):
         # Unused rows repeat the last node, which changes no route.
         pick = np.minimum(np.arange(most), len(nav) - 1)
         nodes[k], between[k] = nav[pick], apart[np.ix_(pick, pick)]
     grown_h, grown_n = (np.stack([o[k] for o in out]) for k in (0, 1))
-    return Ways(grown_h, grown_n, nodes, between, radius)
+    return Ways(grown_h, grown_n, nodes, between, radius, rules.late)
 
 
 class Ways(NamedTuple):
-    """`FieldArrays`' routing members for a robot of either alliance that keeps out of the
-    opponents' zones, and last for one that does not. The zones are lines on the carpet: nothing
-    stops a robot from crossing them."""
+    """`FieldArrays`' routing members for a robot that keeps out of the opponents' zones: blue,
+    red, one that does not care, and blue and red again in the `late` last seconds. The zones are
+    lines on the carpet: nothing stops a robot from crossing them."""
 
     grown_h: np.ndarray
     grown_n: np.ndarray
     nav: np.ndarray
     nav_d: np.ndarray
     radius: float
+    late: float
 
 
 class Game(NamedTuple):
@@ -243,7 +247,7 @@ def game(name: str | Path) -> Game:
             field,
             raw["route_radius"],
             raw["mirrored"],
-            rules.barred,
+            rules,
             habits.zone_margin,
         ),
     )
@@ -279,6 +283,7 @@ class HumanArrays(NamedTuple):
     nav: np.ndarray
     nav_d: np.ndarray
     radius: float
+    late: float
 
 
 NO_ITINERARIES = np.zeros((0, 1, 3))
@@ -302,5 +307,5 @@ def human_arrays(
 NO_HUMANS = HumanArrays(
     flat(HumanConfig()), np.zeros((0, 7)), np.zeros((3, 1, 6)), NO_ITINERARIES, 1.0,
     np.zeros(5), np.zeros((0, 4 + 3 * ZONE_SIDES)), np.zeros((3, 0, 1, 3)),
-    np.zeros((3, 0), np.int64), np.zeros((3, 0, 2)), np.zeros((3, 0, 0)), 0.5,
+    np.zeros((3, 0), np.int64), np.zeros((3, 0, 2)), np.zeros((3, 0, 0)), 0.5, 0.0,
 )  # fmt: skip

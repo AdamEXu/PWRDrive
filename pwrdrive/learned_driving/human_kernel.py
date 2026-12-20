@@ -38,14 +38,14 @@ TRAITS = (
     "again", "loyalty", "wobble", "room_team", "room_opponent", "notice_team", "notice_opponent",
     "care", "horizon", "push_on", "defend", "gap", "angle", "reaction", "look", "patience",
     "stuck_s", "pin_patience", "obey", "turn_speed", "dies_at", "itinerary", "errand", "lane",
-    "berth", "late_brake", "local",
+    "berth", "late_brake", "local", "shuffle",
 )  # fmt: skip
 MEMORY = (
     "mode", "kind", "left", "stops", "dwell", "timer", "main_x", "main_y", "stick_x", "stick_y",
     "slow", "seen", "next_at", "look_at", "wobble", "effort", "misjudge", "yaw", "bent",
     "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score_x",
     "fav_score_y", "fav_pickup_x", "fav_pickup_y", "node", "back_x", "back_y", "final",
-    "lane", "length", "obeys", "apart", "ways", "redraw", "kept",
+    "lane", "length", "obeys", "apart", "ways", "redraw", "kept", "off",
 )  # fmt: skip
 T = {name: i for i, name in enumerate(TRAITS)}
 M = {name: i for i, name in enumerate(MEMORY)}
@@ -55,12 +55,13 @@ N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 10
  T_AGAIN, T_LOYALTY, T_WOBBLE, T_ROOM_TEAM, T_ROOM_OPPONENT, T_NOTICE_TEAM, T_NOTICE_OPPONENT,
  T_CARE, T_HORIZON, T_PUSH_ON, T_DEFEND, T_GAP, T_ANGLE, T_REACTION, T_LOOK, T_PATIENCE,
  T_STUCK_S, T_PIN_PATIENCE, T_OBEY, T_TURN_SPEED, T_DIES_AT,
- T_ITINERARY, T_ERRAND, T_LANE, T_BERTH, T_LATE_BRAKE, T_LOCAL) = range(N_TRAITS)  # fmt: skip
+ T_ITINERARY, T_ERRAND, T_LANE, T_BERTH, T_LATE_BRAKE, T_LOCAL,
+ T_SHUFFLE) = range(N_TRAITS)  # fmt: skip
 (M_MODE, M_KIND, M_LEFT, M_STOPS, M_DWELL, M_TIMER, M_MAIN_X, M_MAIN_Y, M_STICK_X, M_STICK_Y,
  M_SLOW, M_SEEN, M_NEXT_AT, M_LOOK_AT, M_WOBBLE, M_EFFORT, M_MISJUDGE, M_YAW, M_BENT,
  M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE_X,
  M_FAV_SCORE_Y, M_FAV_PICKUP_X, M_FAV_PICKUP_Y, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL,
- M_LANE, M_LENGTH, M_OBEYS, M_APART, M_WAYS, M_REDRAW, M_KEPT) = range(N_MEMORY)  # fmt: skip
+ M_LANE, M_LENGTH, M_OBEYS, M_APART, M_WAYS, M_REDRAW, M_KEPT, M_OFF) = range(N_MEMORY)  # fmt: skip
 
 DRIVE, STAND, DEFEND, RETREAT, DEAD = 0.0, 1.0, 2.0, 3.0, 4.0
 SCORE, PICKUP, CLIMB, START = 0, 1, 2, 3
@@ -69,7 +70,7 @@ TARGET, VISITOR = 0, 1  # `human_config.WHO`
 
 H_SPEED_GAIN, H_ACCEL_GAIN, H_BRAKE_GAIN = AT["speed_gain"], AT["accel_gain"], AT["brake_gain"]
 H_SIDE_GAIN = AT["side_gain"]
-H_FLAT_OUT, H_DIRECT = AT["flat_out"], AT["direct"]
+H_FLAT_OUT, H_DIRECT, H_CREEP = AT["flat_out"], AT["direct"], AT["creep"]
 H_BEND, H_SLOW = AT["bend_cost"], AT["wait_cost"]
 H_DWELL_GAIN, H_EFFORT, H_SHORT = AT["dwell_gain"], AT["effort"], AT["short_stop"]
 H_PASS, H_WOBBLE_S, H_DEAD = AT["pass_through"], AT["wobble_s"], AT["dead"]
@@ -82,7 +83,8 @@ _OFFSETS = np.radians(np.array([0.0, 15, -15, 30, -30, 50, -50, 75, -75, 105, -1
 _PACES = np.array([1.0, 0.5])
 ARRIVE, PASS_BY = 0.30, 0.7  # m
 H_AHEAD = 0.15  # m before a zone's line at which contact is already avoided
-STAND_OFF = 1.9  # m between centres when it must not touch its mark; 6 ft count as apart
+STAND_OFF = 1.9  # m between centres when it must not touch its mark
+PIN_OFF = 1.0  # m between centres on top of the gap that ends a pin, which is between bumpers
 OWN_SPOT = 2.2  # m between the favourite spots of teammates, if there is room
 MOST_POSTS = 24  # structures looked at
 MIND_S = 1.5  # s that a robot stays noticed or overlooked
@@ -154,7 +156,7 @@ _DRAWN = (
     (T_STUCK_S, AT["stuck_s"]), (T_PIN_PATIENCE, AT["pin_patience"]),
     (T_TURN_SPEED, AT["turn_speed"]), (T_ERRAND, AT["errand"]), (T_LANE, AT["lane"]),
     (T_BERTH, AT["berth"]), (T_LATE_BRAKE, AT["late_brake"]),
-    (T_OBEY, AT["obey"]),
+    (T_OBEY, AT["obey"]), (T_SHUFFLE, AT["shuffle"]),
 )  # fmt: skip
 
 
@@ -425,7 +427,8 @@ def _find_mark(w, F, K, j):
     if w.hm[j, M_OBEYS] == 1.0 and not may_cross(w, F, K, j):
         return False
     for i in range(w.n):
-        if w.team[i] != w.team[j]:
+        # Two robots that defend each other would only dance.
+        if w.team[i] != w.team[j] and w.hm[i, M_MODE] != DEFEND:
             d = math.hypot(w.x[i] - w.x[j], w.y[i] - w.y[j])
             worth = _rnd(w) / (1.0 + d * d / 9.0)
             if w.hm[j, M_OBEYS] == 1.0 and must_not_touch(w, F, K, j, i, 0.0):
@@ -559,6 +562,8 @@ def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
                 room = t[T_ROOM_TEAM] if w.team[i] == w.team[j] else t[T_ROOM_OPPONENT]
                 if never:
                     room = max(room, STAND_OFF)
+                if m[M_APART] > 0.0 and m[M_OFF] == i:
+                    room = K.human_pin_rule[1] + PIN_OFF
                 px, py = o[0] - x, o[1] - y
                 if px * px + py * py > 36.0:
                     continue
@@ -610,6 +615,8 @@ def _barred(w, F, K, j):
         for i in range(w.n):
             if w.team[i] != w.team[j] and must_not_touch(w, F, K, j, i, H_AHEAD):
                 bits |= 1 << i
+    if w.hm[j, M_APART] > 0.0:
+        bits |= 1 << int(w.hm[j, M_OFF])
     return bits
 
 
@@ -625,8 +632,12 @@ def _beside_mark(w, F, K, j, since):
         a = math.atan2(w.y[j] - oy, w.x[j] - ox)
     else:
         a = math.atan2(gy, gx) + m[M_ANGLE]
-    hold = m[M_APART] > 0.0 or (m[M_OBEYS] == 1.0 and must_not_touch(w, F, K, j, i, H_AHEAD))
+    hold = (m[M_APART] > 0.0 and m[M_OFF] == i) or (
+        m[M_OBEYS] == 1.0 and must_not_touch(w, F, K, j, i, H_AHEAD)
+    )
     gap = STAND_OFF if hold else w.ht[j, T_GAP]
+    if m[M_APART] > 0.0 and m[M_OFF] == i:
+        gap = K.human_pin_rule[1] + PIN_OFF
     x, y = ox + gap * math.cos(a), oy + gap * math.sin(a)
     if m[M_OBEYS] == 1.0:
         x, y = _keep_out(w, F, K, j, x, y, K.human_habits[H_MARGIN])
@@ -727,8 +738,6 @@ def _stick(w, F, K, j, dt, fresh, since):
         ux, uy, leg, pace = _way(w, F, K, j, dt)
     if fresh:
         barred = _barred(w, F, K, j)
-        if m[M_MODE] == DEFEND and m[M_APART] > 0.0:
-            barred |= 1 << int(m[M_MARK])
         _lean(w, F, K, j, ux, uy, leg, pace, mark, barred)
     a = m[M_BENT] + m[M_WOBBLE]
     c, s, v = math.cos(a), math.sin(a), pace * m[M_SLOW]
@@ -747,16 +756,33 @@ def _retreat(w, F, K, j, x, y, seconds, then):
         if abs(qx - ex) + abs(qy - ey) < 0.3:
             a = b
             break
-    v = min(0.6 * w.speed[j], 1.2 + 0.2 * t[T_ACCEL])
+    v = min(0.8 * w.speed[j], 1.2 + 0.35 * t[T_ACCEL])
     m[M_BACK_X], m[M_BACK_Y] = v * math.cos(a), v * math.sin(a)
     m[M_MODE], m[M_TIMER], m[M_FINAL] = RETREAT, seconds, then
+
+
+@njit
+def _let_go(w, F, K, j, i, then):
+    """End a pin in time: off for as long as it takes to count as apart, and no new one until the
+    wait is over."""
+    m, rule = w.hm[j], K.human_pin_rule
+    _retreat(w, F, K, j, w.x[i], w.y[i], rule[1] / 1.2, then)
+    m[M_OFF], m[M_APART], m[M_HELD] = i, rule[1] / 1.2 + rule[2], 0.0
 
 
 @njit
 def _watch(w, F, K, j, dt):
     """Arrivals, waiting, getting stuck, and leaving an opponent alone in time."""
     t, m = w.ht[j], w.hm[j]
-    mode = m[M_MODE]
+    mode, patience = m[M_MODE], t[T_PIN_PATIENCE] * K.human_pin_rule[0]
+    m[M_APART] -= dt
+    if m[M_OBEYS] == 1.0 and mode != RETREAT and mode != DEFEND:
+        # Jammed together without meaning to defend counts as a pin all the same.
+        for i in range(w.n):
+            touching = w.team[i] != w.team[j] and w.touch[j, i] < 0.3
+            if touching and w.pin[j, i] > patience:
+                _let_go(w, F, K, j, i, m[M_FINAL])
+                return
     if mode == STAND:
         m[M_TIMER] -= dt
         if m[M_TIMER] <= 0.0:
@@ -780,27 +806,17 @@ def _watch(w, F, K, j, dt):
         m[M_UNTIL] -= dt if near < 1.8 else 0.5 * dt
         still = math.hypot(w.vx[i], w.vy[i]) < 0.4 and w.touch[j, i] < 0.2
         m[M_HELD] = m[M_HELD] + dt if still else max(m[M_HELD] - 2.0 * dt, 0.0)
-        m[M_APART] -= dt
-        rule = K.human_pin_rule
         held = max(m[M_HELD], w.pin[j, i] if w.touch[j, i] < 0.3 else 0.0)
-        if m[M_OBEYS] == 1.0 and held > t[T_PIN_PATIENCE] * rule[0]:
-            # Off for as long as it takes to count as apart, and no new pin until the wait is over.
-            _retreat(w, F, K, j, w.x[i], w.y[i], rule[1] / 1.2, 1.0)
-            m[M_APART], m[M_HELD] = rule[2], 0.0
+        if m[M_OBEYS] == 1.0 and held > patience:
+            _let_go(w, F, K, j, i, 1.0)
         elif m[M_UNTIL] <= 0.0:
             _stop_defending(w, F, K, j)
         return
-    if m[M_OBEYS] == 1.0:
-        # Jammed together without meaning to defend counts as a pin all the same.
-        for i in range(w.n):
-            touching = w.team[i] != w.team[j] and w.touch[j, i] < 0.3
-            if touching and w.pin[j, i] > t[T_PIN_PATIENCE] * K.human_pin_rule[0]:
-                _retreat(w, F, K, j, w.x[i], w.y[i], K.human_pin_rule[1] / 1.2, m[M_FINAL])
-                return
     away = math.hypot(w.tx[j] - w.x[j], w.ty[j] - w.y[j])
     if m[M_STOPS] == 1.0:
         if away < ARRIVE and math.hypot(w.vx[j], w.vy[j]) < 0.5:
             m[M_MODE], m[M_TIMER] = STAND, m[M_DWELL]
+            m[M_BACK_X] = m[M_BACK_Y] = 0.0
             return
     elif away < PASS_BY or (
         away < 1.8
@@ -825,6 +841,7 @@ def _watch(w, F, K, j, dt):
         m[M_STUCK_T] = 0.0
         if away < 1.0 and m[M_STOPS] == 1.0:
             m[M_MODE], m[M_TIMER] = STAND, m[M_DWELL]
+            m[M_BACK_X] = m[M_BACK_Y] = 0.0
         elif _rnd(w) < 0.5 or t[T_ITINERARY] >= 0.0:
             _retreat(w, F, K, j, w.wx[j], w.wy[j], _uni(w, 0.4, 1.0), m[M_FINAL])
         else:
@@ -840,6 +857,8 @@ def ways_of(w, F, K, j):
     k = w.team[j]
     if m[M_OBEYS] == 0.0 or _trespass(w, F, K, j, w.x[j], w.y[j], margin) > 0.1:
         k = 2
+    elif w.ends > 0 and (w.ends - w.tick) * TICK < K.human_late:
+        k += 3
     G = FieldArrays(
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         K.human_radius, K.human_grown_h[k], K.human_grown_n[k], K.human_nav[k], K.human_nav_d[k],
@@ -876,7 +895,15 @@ def human_decide(w, field, K, j, dt):
         m[M_SEEN], fresh = 0.0, True
         _take_in(w, j)
     if m[M_MODE] == STAND:
-        m[M_STICK_X] = m[M_STICK_Y] = 0.0
+        if fresh:
+            m[M_BACK_X] = m[M_BACK_Y] = 0.0
+            if _rnd(w) < t[T_SHUFFLE]:
+                # Lining up: a short push to a point beside the spot it chose.
+                ex = w.tx[j] + 0.25 * _normal(w) - w.x[j]
+                ey = w.ty[j] + 0.25 * _normal(w) - w.y[j]
+                v = K.human_habits[H_CREEP] * _uni(w, 0.5, 1.0) / max(math.hypot(ex, ey), 0.2)
+                m[M_BACK_X], m[M_BACK_Y] = v * ex, v * ey
+        m[M_STICK_X], m[M_STICK_Y] = m[M_BACK_X], m[M_BACK_Y]
     else:
         since = min(max(now - m[M_NEXT_AT], 0.0), 0.5)
         vx, vy = _stick(w, F, K, j, dt, fresh, since)

@@ -327,14 +327,14 @@ SHARED = {
     "room_opponent": (0.6, 2.2), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
     "care": (0.2, 6.0), "bend_cost": (0.2, 3.0), "wait_cost": (0.1, 2.0), "horizon": (0.6, 2.6),
     "push_on": (0.0, 1.0), "defend_s": (0.3, 12.0), "defend_gap": (0.8, 1.5),
-    "defend_angle": (0.0, 2.6),
+    "defend_angle": (0.0, 2.6), "creep": (0.2, 1.5),
 }  # fmt: skip
 BY_GAME = {
     "dwell_gain": (0.3, 1.5), "errand": (0.0, 1.0), "direct": (0.0, 1.0), "detours": (0.0, 4.0),
     "detour_spread": (0.2, 3.5), "hesitate": (0.0, 1.0), "short_stop": (0.1, 1.2),
     "pickup_stop": (0.3, 1.5), "again": (0.0, 0.8), "pass_through": (0.0, 0.5),
     "loyalty": (0.0, 1.0), "near": (1.5, 60.0), "lane": (0.0, 2.5), "defenders": (0.0, 0.6),
-    "keen": (0.0, 1.0), "casual": (0.0, 0.05),
+    "keen": (0.0, 1.0), "casual": (0.0, 0.05), "shuffle": (0.0, 1.0),
 }  # fmt: skip
 CANDIDATES = 12  # candidates per round
 STEP = 0.09  # of a limit's width, at the start

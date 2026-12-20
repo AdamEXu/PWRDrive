@@ -53,19 +53,19 @@ shape = [[0.0, 5.28], [3.27, 5.28], [3.27, 8.23], [0.0, 8.23]]
 
 # Tuned by `human_fit tune`, written by `human_fit apply`.
 [habits]
-dwell_gain = 1.054
-errand = [0.15, 0.6]
-detours = [0.964, 1.133]
-detour_spread = [1.524, 2.14]
-hesitate = [0.208, 0.94]
-short_stop = 0.346
-pickup_stop = 1.007
-again = [0.081, 0.527]
-pass_through = 0.127
-loyalty = [0.6, 0.95]
-near = 24.899
-lane = [0.833, 1.034]
-defenders = [0.186, 0.234, 0.041]
-keen = [0.105, 0.265]
-casual = 0.017
-direct = 0.4
+dwell_gain = 1.062
+errand = [0.041, 0.73]
+direct = 0.417
+detours = [1.073, 2.561]
+detour_spread = [1.885, 2.086]
+hesitate = [0.237, 0.827]
+short_stop = 0.407
+pickup_stop = 1.031
+again = [0.276, 0.404]
+pass_through = 0.308
+loyalty = [0.601, 0.814]
+near = 22.183
+lane = [0.442, 1.137]
+defenders = [0.061, 0.089, 0.112]
+keen = [0.005, 0.119]
+casual = 0.01

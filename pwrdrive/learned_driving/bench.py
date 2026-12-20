@@ -36,13 +36,21 @@ def steps_per_second(num_envs: int, threads: int, seconds: float = 2.0) -> float
 
 
 def arena_steps_per_second(
-    num_worlds: int, threads: int, seconds: float = 2.0, lineup: Lineup | None = None
+    num_worlds: int,
+    threads: int,
+    seconds: float = 2.0,
+    lineup: Lineup | None = None,
+    humans: bool = False,
 ) -> tuple[float, float]:
-    """(brain steps, world steps) per second, the critic's inputs included."""
+    """(brain steps, world steps) per second, the critic's inputs included. With `humans` the
+    other five robots are human-like."""
     weights = ArenaConfig().lineup_weights
     if lineup is not None:
         weights = tuple(float(k == lineup) for k in Lineup)
-    env = ArenaEnv(num_worlds, ArenaConfig(lineup_weights=weights), threads=threads)
+    config = ArenaConfig(lineup_weights=weights)
+    if humans:
+        config = ArenaConfig(human_game="2025", human_share=1.0)
+    env = ArenaEnv(num_worlds, config, threads=threads)
     env.reset(0)
     rng = np.random.default_rng(0)
     actions = rng.uniform(-0.5, 0.5, (16, num_worlds, MAX_ROBOTS, 3)).astype(np.float32)
@@ -78,6 +86,8 @@ def main() -> None:
             if k != Lineup.UNSEEN:
                 b, w = arena_steps_per_second(2048, args.threads[-1], 1.0, k)
                 print(f"{k.name.lower():10s}{b:12,.0f}{w:12,.0f}", flush=True)
+        b, w = arena_steps_per_second(2048, args.threads[-1], 1.0, humans=True)
+        print(f"{'humans':10s}{b:12,.0f}{w:12,.0f}", flush=True)
 
 
 if __name__ == "__main__":
