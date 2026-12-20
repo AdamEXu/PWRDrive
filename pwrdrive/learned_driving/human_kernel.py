@@ -44,6 +44,7 @@ MEMORY = (
     "slow", "seen", "next_at", "look_at", "wobble", "effort", "misjudge", "yaw", "bent",
     "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score",
     "fav_pickup", "node", "back_x", "back_y", "final", "lane", "length", "obeys", "apart", "ways", "redraw",
+    "kept",
 )  # fmt: skip
 T = {name: i for i, name in enumerate(TRAITS)}
 M = {name: i for i, name in enumerate(MEMORY)}
@@ -58,7 +59,7 @@ N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 10
  M_SLOW, M_SEEN, M_NEXT_AT, M_LOOK_AT, M_WOBBLE, M_EFFORT, M_MISJUDGE, M_YAW, M_BENT,
  M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE,
  M_FAV_PICKUP, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL, M_LANE, M_LENGTH, M_OBEYS,
- M_APART, M_WAYS, M_REDRAW) = range(N_MEMORY)  # fmt: skip
+ M_APART, M_WAYS, M_REDRAW, M_KEPT) = range(N_MEMORY)  # fmt: skip
 
 DRIVE, STAND, DEFEND, RETREAT, DEAD = 0.0, 1.0, 2.0, 3.0, 4.0
 SCORE, PICKUP, CLIMB, START = 0, 1, 2, 3
@@ -310,6 +311,7 @@ def _new_leg(w, F, K, j):
 def _set_goal(w, F, j, x, y):
     w.tx[j], w.ty[j] = push_to_free(F, x, y, F.route_radius)
     route_table(F, w.tx[j], w.ty[j], w.table[j])
+    w.hm[j, M_KEPT] = 0.0
     w.hm[j, M_LANE] = w.ht[j, T_LANE] * _normal(w)
     w.hm[j, M_LENGTH] = max(math.hypot(w.tx[j] - w.x[j], w.ty[j] - w.y[j]), 1.0)
 
@@ -610,12 +612,28 @@ def _beside_mark(w, F, K, j, since):
 
 
 @njit
+def _route_on(w, F, j):
+    """The route, but staying with the corner it was heading for while another way is hardly
+    shorter. Without that it changes its mind in front of every post."""
+    x, y, ox, oy = w.x[j], w.y[j], w.wx[j], w.wy[j]
+    length, gx, gy = route(F, w.table[j], x, y, w.tx[j], w.ty[j])
+    if w.hm[j, M_KEPT] == 1.0 and abs(gx - ox) + abs(gy - oy) > 1e-6:
+        away = math.hypot(ox - x, oy - y)
+        rest, _, _ = route(F, w.table[j], ox, oy, w.tx[j], w.ty[j])
+        px, py = push_to_free(F, x, y, F.route_radius)
+        if away > 0.7 and away + rest < length + 0.8 and line_free(F, px, py, ox, oy):
+            return away + rest, ox, oy
+    w.hm[j, M_KEPT] = 1.0 if gx != w.tx[j] or gy != w.ty[j] else 0.0
+    return length, gx, gy
+
+
+@njit
 def _way(w, F, K, j, dt):
     """(unit vector, distance to the next corner or the goal, speed) that it would drive at with
     nobody around."""
     t, m = w.ht[j], w.hm[j]
     top, late = w.speed[j], TICK * w.delay[j] + 0.15
-    length, gx, gy = route(F, w.table[j], w.x[j], w.y[j], w.tx[j], w.ty[j])
+    length, gx, gy = _route_on(w, F, j)
     w.path[j], w.wx[j], w.wy[j] = length, gx, gy
     if gx != w.tx[j] or gy != w.ty[j]:
         # Near a corner it already looks at what comes after it.
