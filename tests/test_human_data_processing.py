@@ -36,6 +36,13 @@ def test_a_parked_robot_is_not_mistaken_for_a_dropout():
     assert clean.trusted(track).mean() > 0.99
 
 
+def test_two_robots_with_one_recording():
+    rng = np.random.default_rng(0)
+    feet = np.cumsum(rng.normal(0, 0.1, (6, 200, 2)), axis=1)
+    feet[4] = feet[1]
+    assert clean.copied(feet).tolist() == [False, True, False, False, True, False]
+
+
 def test_jumps_split_a_track_and_islands_vanish():
     xy = np.c_[np.arange(60) * 0.2, np.zeros(60)]
     xy[20:23] += 5.0

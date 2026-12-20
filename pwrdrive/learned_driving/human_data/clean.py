@@ -7,8 +7,9 @@ processed/<split>/matches.csv. Finished events are skipped on a rerun; --force r
 
 A recording hides lost tags in three ways besides leaving gaps: it repeats the last position
 exactly, it draws a dead straight line to where the tag came back, and it jumps. All three become
-"unknown". A robot that really stands still never repeats a position exactly for long, because the
-recorded positions of parked robots jitter by 1 to 2 cm.
+"unknown", and so do two robots that were given the same recording. A robot that really stands
+still never repeats a position exactly for long, because the recorded positions of parked robots
+jitter by 1 to 2 cm.
 """
 
 from __future__ import annotations
@@ -233,6 +234,17 @@ def trusted(feet: np.ndarray) -> np.ndarray:
     return np.isfinite(feet[:, 0]) & ~held(feet) & ~drawn(feet)
 
 
+def copied(feet: np.ndarray) -> np.ndarray:
+    """Robots whose recording is also another robot's. Whose it really is cannot be told."""
+    out = np.zeros(len(feet), bool)
+    for i in range(len(feet)):
+        for j in range(i):
+            seen = np.isfinite(feet[[i, j], :, 0]).all(0)
+            if seen.sum() >= 50 and (feet[i, seen] == feet[j, seen]).all(1).mean() > 0.5:
+                out[[i, j]] = True
+    return out
+
+
 def clean_event(event: str, split: str, raw: Path = RAW, root: Path = PROCESSED) -> list[dict]:
     warnings.filterwarnings("ignore", "(Mean of empty|All-NaN) slice")
     year = int(event[:4])
@@ -249,7 +261,8 @@ def clean_event(event: str, split: str, raw: Path = RAW, root: Path = PROCESSED)
         at = np.round(times / DT).astype(int)
         grid = np.full((6, at[-1] + 1 if len(at) else 1, 2), np.nan)
         grid[: len(feet), at] = feet
-        recordings.append((grid, np.stack([trusted(track) for track in grid])))
+        ok = np.stack([trusted(track) for track in grid]) & ~copied(grid)[:, None]
+        recordings.append((grid, ok))
 
     first = [g[r][ok[r].argmax()] for g, ok in recordings for r in (3, 4, 5) if ok[r].any()]
     points = np.concatenate([g[ok] for g, ok in recordings])

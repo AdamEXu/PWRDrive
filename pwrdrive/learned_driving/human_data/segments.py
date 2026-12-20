@@ -385,10 +385,10 @@ def defence(m: Match, cycle_rows: list[dict]) -> tuple[list[dict], list[dict]]:
         (i, j), (j2, i2) = enc["pair"], enc["pair"][::-1]
         ahead = lead(m, i, j, a, b)
         x, y = signs[i, j], signs[j2, i2]
+        # Where the two stand is left out, so that it can be measured afterwards.
         evidence = (
             1.0 * (x["intrusion"] - y["intrusion"])
             + 1.0 * (x["idle"] - y["idle"])
-            + 0.5 * (np.nan_to_num(x["goal_side"]) - np.nan_to_num(y["goal_side"]))
             + 1.5 * np.clip(ahead, -0.4, 0.4)
         )
         if evidence < 0:

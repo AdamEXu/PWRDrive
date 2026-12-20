@@ -387,9 +387,9 @@ def weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     return float(values[order][np.searchsorted(total, total[-1] / 2)])
 
 
-def transits(split: str) -> dict:
-    """Seconds between the pickup and the scoring place, with a defender against without, for the
-    same team at the same event.
+def transit_rows(split: str) -> dict[str, list[tuple[float, float, str]]]:
+    """(usual seconds, seconds taken, event) of every drive between the pickup and the scoring
+    place with a defender on it. Usual is what the same team took that way at the same event.
 
     A long drive has more time to meet a defender, so undefended drives count by their length."""
     cycles, defended = read("cycle", split), read("defend", split)
@@ -397,11 +397,11 @@ def transits(split: str) -> dict:
     for k, r, a, b in zip(*(defended[c] for c in ("key", "other", "start", "end")), strict=True):
         held[k, r].append((a, b))
     out = {}
-    columns = ("key", "robot", "team", "start", "end", "to_score_s", "at_score_s", "to_pickup_s",
+    columns = ("key", "robot", "team", "start", "to_score_s", "at_score_s", "to_pickup_s",
                "endgame")  # fmt: skip
     for season in ("2023", "2024"):
         legs = defaultdict(lambda: ([], []))
-        for k, r, team, a, _, go, stay, back, endgame in zip(
+        for k, r, team, a, go, stay, back, endgame in zip(
             *(cycles[c] for c in columns), strict=True
         ):
             if not k.startswith(season) or endgame:
@@ -409,20 +409,25 @@ def transits(split: str) -> dict:
             for way, first, length in (("go", a, go), ("back", a + (go + stay) / DT, back)):
                 hit = any(s < first + length / DT and e > first for s, e in held[k, r])
                 legs[k[: k.index("_")], team, way][hit].append(length)
-        rows = []
-        for (event, _, _), (clear, hit) in legs.items():
-            if len(clear) >= 4:
-                usual = weighted_median(np.array(clear), np.array(clear))
-                rows += [(usual, t, event) for t in hit]
+        out[season] = [
+            (weighted_median(np.array(clear), np.array(clear)), t, event)
+            for (event, _, _), (clear, hit) in legs.items()
+            if len(clear) >= 4
+            for t in hit
+        ]
+    return out
+
+
+def transits(split: str) -> dict:
+    out = {}
+    for season, rows in transit_rows(split).items():
         if len(rows) >= 10:
             usual, taken = (np.array([r[i] for r in rows]) for i in (0, 1))
+            events = np.array([r[2] for r in rows])
             out[season] = {
-                "drives_defended": len(rows),
                 "usual_median_s": round(float(np.median(usual)), 2),
                 "defended_median_s": round(float(np.median(taken)), 2),
-                "extra_s": spread(
-                    taken - usual, np.array([r[2] for r in rows]), np.random.default_rng(0)
-                ),
+                "extra_s": spread(taken - usual, events, np.random.default_rng(0)),
             }
     return out
 
