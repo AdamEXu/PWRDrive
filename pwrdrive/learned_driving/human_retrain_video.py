@@ -21,7 +21,7 @@ from .arena_video import ALLY, CAPTION, LEARNED, WORDS, ArenaPanel
 from .config import Outcome
 from .field import load_field
 from .human_compare import OUT
-from .human_train import V3
+from .human_population import V3
 from .video import (
     BAD,
     BG,

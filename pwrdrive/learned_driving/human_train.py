@@ -36,12 +36,10 @@ from .arena_policy import CHECKPOINTS as V2
 from .arena_train import SWAP_LIMIT_MB, Frozen, Learner, Trainer, read_state, swap_used_mb
 from .config import seeds_for
 from .env import DEFAULT_THREADS
-from .field import REPO_ROOT
 from .human_config import game
-from .human_population import TRAIN, VALIDATION, humans, population
+from .human_population import TRAIN, V3, VALIDATION, humans, population
 from .train import SELECTION_OFFSET
 
-V3 = REPO_ROOT / "runs" / "learned_driving" / "v3"
 GAME = "2025"
 DEFENDERS = (V2 / "defender.npz", V2 / "defender_lawful.npz")
 THERMAL = "com.apple.system.thermalpressurelevel"

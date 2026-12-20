@@ -18,6 +18,7 @@ from dataclasses import fields, replace
 
 import numpy as np
 
+from .field import REPO_ROOT
 from .human_config import (
     AT,
     LEVELS,
@@ -29,6 +30,7 @@ from .human_config import (
     profile_table,
 )
 
+V3 = REPO_ROOT / "runs" / "learned_driving" / "v3"
 TEST_PROFILES = PLAY / "profiles_test.json"
 TRAIN, VALIDATION, TEST = 0, 1, 2
 _STREAM = 20261220

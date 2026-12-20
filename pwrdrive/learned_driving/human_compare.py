@@ -53,8 +53,7 @@ from .arena_eval import NEEDLESS, fixed_delay
 from .compare import paired
 from .config import Outcome, Scenario
 from .human_config import LEVELS, game
-from .human_population import TEST, humans, population
-from .human_train import V3
+from .human_population import TEST, V3, humans, population
 
 OUT = V3 / "eval" / "held_out_v3"
 CONTROLLERS = {
