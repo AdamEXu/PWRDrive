@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from scipy.ndimage import binary_erosion, median_filter
+from scipy.ndimage import binary_dilation, binary_erosion, median_filter
 from scipy.signal import savgol_filter
 
 from . import register
@@ -91,33 +91,27 @@ def drawn(feet: np.ndarray) -> np.ndarray:
 def drop_jumps(xy: np.ndarray, ok: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(kept samples, samples right after a jump, across which nothing may be joined)."""
     ok = ok.copy()
-    at = np.flatnonzero(ok)
-    if len(at) < WINDOW:
-        return np.zeros_like(ok), np.zeros_like(ok)
-    middle = median_filter(xy[at], size=(5, 1), mode="nearest")
-    compact = (
-        at[np.minimum(np.arange(len(at)) + 2, len(at) - 1)]
-        - at[np.maximum(np.arange(len(at)) - 2, 0)]
-    )
-    spike = (np.abs(xy[at] - middle).max(1) > SPIKE) & (compact <= 4)
-    ok[at[spike]] = False
-
     while True:
         at = np.flatnonzero(ok)
         cut = np.zeros(len(ok), bool)
-        if len(at) < 2:
+        if len(at) < WINDOW:
             return np.zeros_like(ok), cut
         step, dt = np.hypot(*np.diff(xy[at], axis=0).T), np.diff(at) * DT
         jump = step > MAX_SPEED * np.minimum(dt, 1.0)
         cut[at[1:][jump]] = True
         bounds = np.r_[0, np.flatnonzero(jump) + 1, len(at)]
         sizes = np.diff(bounds)
-        touches = np.ones(len(sizes), bool) if len(sizes) > 1 else np.zeros(1, bool)
-        small = np.flatnonzero(touches & (sizes < ISLAND))
-        if not len(small):
-            return ok, cut
-        worst = small[sizes[small].argmin()]
+        if len(sizes) == 1 or sizes.min() >= ISLAND:
+            break
+        worst = sizes.argmin()
         ok[at[bounds[worst] : bounds[worst + 1]]] = False
+
+    middle = median_filter(xy[at], size=(5, 1), mode="nearest")
+    n = np.arange(len(at))
+    reach = at[np.minimum(n + 2, len(at) - 1)] - at[np.maximum(n - 2, 0)]
+    spike = (np.abs(xy[at] - middle).max(1) > SPIKE) & (reach <= 4)
+    ok[at[spike & ~binary_dilation(cut, np.ones(5))[at]]] = False
+    return ok, cut
 
 
 def smooth(xy: np.ndarray, ok: np.ndarray, cut: np.ndarray):

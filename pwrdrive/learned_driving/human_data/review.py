@@ -64,7 +64,7 @@ def panel(axes, row: dict, split: str) -> None:
     field.set_aspect("equal")
     field.set_xticks([])
     field.set_yticks([])
-    notes = {"stop": ("place", "complete"), "trip": ("free", "path_m", "route_m"),
+    notes = {"stop": ("place", "touch_and_go"), "trip": ("free", "path_m", "route_m"),
              "cycle": ("to_score_s", "at_score_s", "to_pickup_s"),
              "around_structure": ("structure", "clearance_m"),
              "around_robot": ("pass_m", "sideways_m", "other_speed"),

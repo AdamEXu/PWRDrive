@@ -6,7 +6,8 @@ Writes processed/<split>/segments/<label>.parquet. Every row names its track: ev
 robot index into `clean.load_tracks(event)`, and samples [start, end) on the match clock.
 
 Labels
-  stop              stays within half a metre for at least 0.8 s, shuffling included
+  stop              stays within half a metre for at least 0.8 s, shuffling included;
+                    `touch_and_go` if it is over at once and the robot leaves the way it came
   trip              from one stop to the next; `free` if nobody came near
   cycle             leaves the pickup place, scores, and is back (2022: away from the hub and back)
   around_structure  a trip whose straight line was blocked by a structure
@@ -48,7 +49,9 @@ ENDGAME = 300  # samples at the end, when robots climb or park
 STILL, SHUFFLE = 0.3, 0.6  # m/s: where a stop is first seen, and what its ends are trimmed to
 STAY = 0.5  # m from the middle of a stop
 MIN_STOP = 8  # samples
+TOUCH_AND_GO = 12  # samples
 MIN_TRIP = 1.5  # m
+MAX_WANDER = 2.5  # path over shortest way; beyond it a trip is not a way round something
 NEAR = 1.8  # m between centres; opponents are closer than chance up to about here
 APART = 2.3  # m that end an encounter
 TOUCH_RANGE = 1.6  # m
@@ -174,12 +177,15 @@ class Match:
             )  # fmt: skip
             if self.rules.year == 2022 and place == "field" and self.zone("score", r)[a]:
                 place = "hub"
+            way = [self.vel[r, t] for t in (max(a - 4, 0), min(b + 3, self.last))]
+            back = b - a <= TOUCH_AND_GO and angle(way[0], way[1]) > 90
             others = [q for q in range(6) if q != r]
             near = self._closest(r, a, b, others)
             out.append(
                 {
                     "robot": r, "start": a, "end": b, "duration_s": (b - a) * DT,
                     "x": where[0], "y": where[1], "place": place,
+                    "touch_and_go": bool(back),
                     "complete": bool(a > self.first and b < self.last
                                      and self.known[r, a - 1] and self.known[r, b]),
                     "nearest_teammate_m": near[: 2].min(),
@@ -244,6 +250,8 @@ def trips(m: Match) -> tuple[list[dict], list[dict]]:
             }  # fmt: skip
             row["free"] = bool(near.min() > NEAR and row["others_known"] > 0.8)
             rows.append(row)
+            if length > MAX_WANDER * max(row["route_m"], straight):
+                continue
             line = pos[0] + np.linspace(0, 1, 60)[:, None] * (pos[-1] - pos[0])
             for o, name in enumerate(m.rules.field.obstacle_names):
                 if not blocked(m.rules, line, 0.0, (name,)).any():
@@ -443,8 +451,9 @@ def bends(m: Match) -> list[dict]:
                 continue
             gap = np.nan_to_num(np.hypot(*(m.pos[j] - m.pos[i]).T), nan=99.0)
             low = (gap > 0.8) & (gap < 2.5) & (gap <= np.roll(gap, 1)) & (gap < np.roll(gap, -1))
+            done = 0
             for c in np.flatnonzero(low):
-                if c - 20 < m.first or c + 20 >= m.last or m.speed[i, c] < 0.8:
+                if c < done or c - 20 < m.first or c + 20 >= m.last or m.speed[i, c] < 0.8:
                     continue
                 if not (m.known[i, c - 20 : c + 21].all() and m.known[j, c - 20 : c + 21].all()):
                     continue
@@ -476,6 +485,7 @@ def bends(m: Match) -> list[dict]:
                 line = np.linspace(m.pos[i, c - h], m.pos[i, c + h], 15)
                 if blocked(m.rules, line, 0.45).any():
                     continue
+                done = c + 15
                 rows.append(
                     {
                         "robot": i, "other": j, "start": int(c - h), "end": int(c + h + 1),

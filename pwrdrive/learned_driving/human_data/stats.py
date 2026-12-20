@@ -18,7 +18,7 @@ Metrics (metres, seconds, degrees; main part of teleop, without the last 30 s)
   side_accel_p95, turn_rate_median, turn_rate_p90      of the path, not of the chassis
   trip_winding                            path over shortest way round the structures
   trip_peak_speed                         on trips of 4 m or more
-  stops_per_min, stop_median, stop_p90, stop_score, stop_pickup
+  stops_per_min, touch_and_go_share, stop_median, stop_p90, stop_score, stop_pickup
   cycle, to_score, at_score, to_pickup, at_pickup
   pass_team, pass_opponent                centre distance when driving past within 2 m
   structure_clearance                     centre to the surface it went around
@@ -165,7 +165,7 @@ def measure(m: Match, found: dict[str, list[dict]]) -> list[dict[str, float]]:
         get = lambda name, key, r=r: [w[key] for w in mine[name][r]]  # noqa: E731
         row = motion_metrics(m, r, window)
         minutes = row["known_s"] / 60
-        stops = [s for s in mine["stop"][r] if s["complete"]]
+        stops = [s for s in mine["stop"][r] if s["complete"] and not s["touch_and_go"]]
         length = lambda place, stops=stops: pct(  # noqa: E731
             [s["duration_s"] for s in stops if place in (None, s["place"])], 50
         )
@@ -177,6 +177,11 @@ def measure(m: Match, found: dict[str, list[dict]]) -> list[dict[str, float]]:
             "trip_winding": pct([t["path_m"] / t["route_m"] for t in long_trips], 50),
             "trip_peak_speed": pct([t["peak_speed"] for t in long_trips], 50),
             "stops_per_min": len(mine["stop"][r]) / minutes if minutes else float("nan"),
+            "touch_and_go_share": (
+                float(np.mean([s["touch_and_go"] for s in mine["stop"][r]]))
+                if mine["stop"][r]
+                else np.nan
+            ),
             "stop_median": length(None),
             "stop_p90": pct([s["duration_s"] for s in stops], 90),
             "stop_score": length("score"),
