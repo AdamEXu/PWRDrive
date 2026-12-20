@@ -1,8 +1,8 @@
-"""Intervals for the gap between arms on Berkeley, for all frames and for frames during match play.
+"""Intervals for the gap between each arm and the one before it on Berkeley, for all frames and for match play.
 
 Seeds are averaged; whole matches, then frames within them, are resampled.
 
-    uv run --no-project --with opencv-python-headless --with numpy python train/intervals.py runs/train/pred
+    uv run --no-project --with opencv-python-headless --with numpy python train/intervals.py runs/train2/pred --arms real r1 r2few r2all
 """
 
 import argparse
@@ -24,12 +24,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("pred", type=Path)
     p.add_argument("--rounds", type=int, default=400)
+    p.add_argument("--arms", nargs="+", required=True)
+    p.add_argument("--data", type=Path, default=Path("data/train640_r2"))
     args = p.parse_args()
-    truth = score.load_truth("data/train640", "data/real/yolo/ignore.json", "test")
-    val = score.load_truth("data/train640", "data/real/yolo/ignore.json", "val")
+    truth, val = (score.load_truth(args.data, "data/real/yolo/ignore.json", split) for split in ("test", "val"))
     play = {name: clip["play"] for name, clip in json.loads(Path("real/clips.json").read_text())["berkeley"].items()}
     arms, thresholds = {}, {}
-    for arm in ("real", "both", "synth"):
+    for arm in args.arms:
         paths = sorted((args.pred / "test").glob(f"{arm}_s?.json"))
         arms[arm] = [score.load_detections(path) for path in paths]
         thresholds[arm] = [score.best_threshold(score.load_detections(args.pred / "val" / path.name), val)[0] for path in paths]
@@ -54,12 +55,14 @@ def main():
         gaps = defaultdict(list)
         for _ in range(args.rounds):
             drawn = [f for i in rng.integers(len(groups), size=len(groups)) for f in rng.choice(groups[i], len(groups[i]))]
-            base = arm_ap(arms["real"], truth, drawn)
-            for arm in ("both", "synth"):
-                gaps[arm].append(arm_ap(arms[arm], truth, drawn) - base)
-        for arm, values in gaps.items():
+            ap = [arm_ap(arms[arm], truth, drawn) for arm in args.arms]
+            for k in range(1, len(ap)):
+                gaps[args.arms[k], args.arms[k - 1]].append(ap[k] - ap[k - 1])
+                if k > 1:
+                    gaps[args.arms[k], args.arms[0]].append(ap[k] - ap[0])
+        for (arm, base), values in gaps.items():
             low, high = np.nanpercentile(values, [2.5, 97.5])
-            print(f"  {arm} minus real: 95% interval {low:+.3f} to {high:+.3f}, above zero in {np.nanmean(np.array(values) > 0):.0%}")
+            print(f"  {arm} minus {base}: 95% interval {low:+.3f} to {high:+.3f}, above zero in {np.nanmean(np.array(values) > 0):.0%}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Write every detection of some trained runs on one split. Run inside train/.venv on Side B.
 
-    .venv/bin/python predict.py val ../runs/train/pred/val ../runs/train/main/*_s?
+    .venv/bin/python predict.py val ../runs/train2/pred/val ../runs/train2/main/*_s?
 """
 
 import argparse
@@ -20,7 +20,7 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("runs", type=Path, nargs="+")
     p.add_argument("--checkpoint", default="best")
-    p.add_argument("--data", type=Path, default=HERE.parent / "data/train640")
+    p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r2")
     args = p.parse_args()
 
     images = sorted((args.data / "images" / args.split).glob("*.jpg"))

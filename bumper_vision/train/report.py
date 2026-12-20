@@ -1,6 +1,6 @@
 """Compare arms on one split, with thresholds taken from validation.
 
-    uv run --no-project --with opencv-python-headless --with numpy python train/report.py runs/train/pred --split test --out runs/train/test.json
+    uv run --no-project --with opencv-python-headless --with numpy python train/report.py runs/train2/pred --split test --out runs/train2/test.json
 """
 
 import argparse
@@ -50,7 +50,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("pred", type=Path, help="folder holding val/ and test/ from predict.py")
     p.add_argument("--split", default="val")
-    p.add_argument("--data", type=Path, default=Path("data/train640"))
+    p.add_argument("--data", type=Path, default=Path("data/train640_r2"))
     p.add_argument("--ignore", type=Path, default=Path("data/real/yolo/ignore.json"))
     p.add_argument("--arms", nargs="*", help="only these, in this order")
     p.add_argument("--bootstrap", action="store_true")

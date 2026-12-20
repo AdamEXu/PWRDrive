@@ -1,6 +1,6 @@
 """One image of example hits, misses and false alarms for one arm, taken evenly from all that its seeds agree on.
 
-    uv run --no-project --with opencv-python-headless --with numpy python train/examples.py runs/train/pred both test runs/train/examples.jpg
+    uv run --no-project --with opencv-python-headless --with numpy python train/examples.py runs/train2/pred both test runs/train2/examples.jpg
 """
 
 import argparse
@@ -64,7 +64,7 @@ def main():
     p.add_argument("arm")
     p.add_argument("split")
     p.add_argument("out", type=Path)
-    p.add_argument("--data", type=Path, default=Path("data/train640"))
+    p.add_argument("--data", type=Path, default=Path("data/train640_r2"))
     p.add_argument("--real", type=Path, default=Path("data/real/yolo"))
     p.add_argument("--skip", nargs="*", default=[], help="item numbers from disagree.py judged to be label errors")
     args = p.parse_args()

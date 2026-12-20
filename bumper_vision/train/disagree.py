@@ -1,6 +1,6 @@
 """List what one arm's seeds agree is a false alarm or a miss, and draw each at full resolution for review.
 
-    uv run --no-project --with opencv-python-headless --with numpy python train/disagree.py runs/train/pred both test runs/train/disagree
+    uv run --no-project --with opencv-python-headless --with numpy python train/disagree.py runs/train2/pred both test runs/train2/disagree
 """
 
 import argparse
@@ -97,7 +97,7 @@ def main():
     p.add_argument("arm")
     p.add_argument("split")
     p.add_argument("out", type=Path)
-    p.add_argument("--data", type=Path, default=Path("data/train640"))
+    p.add_argument("--data", type=Path, default=Path("data/train640_r2"))
     p.add_argument("--real", type=Path, default=Path("data/real/yolo"))
     p.add_argument("--per-sheet", type=int, default=12)
     args = p.parse_args()
