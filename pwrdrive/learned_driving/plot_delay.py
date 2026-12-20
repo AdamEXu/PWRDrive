@@ -57,7 +57,8 @@ def main() -> None:
                 zorder=3,
             )
             if ax is axes[0]:
-                ax.annotate(f"{label}  {y[-1]:.0f}%", (ms[-1], y[-1]), xytext=(8, 0 if y[-1] > 3 else 7),
+                lift = 0 if y[-1] > 3 else 7
+                ax.annotate(f"{label}  {y[-1]:.0f}%", (ms[-1], y[-1]), xytext=(8, lift),
                             textcoords="offset points", va="center", color=INK, fontsize=10)  # noqa: E501 # fmt: skip
         ax.set_title(f"{title}, % of episodes", loc="left", fontsize=11, color=INK)
         ax.set_ylim(0, 102)
