@@ -16,6 +16,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 
 from .arena_policy import CHECKPOINTS  # noqa: E402
 from .arena_train import DRIVER_LINEUPS, RUNS  # noqa: E402
@@ -27,6 +28,7 @@ INK, MUTED = "#0b0b0b", "#52514e"
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("runs", nargs="+")
+    p.add_argument("--picked", type=Path, help="mark this driver checkpoint")
     p.add_argument("--references", type=Path, default=CHECKPOINTS / "eval")
     p.add_argument("--out", type=Path, default=CHECKPOINTS / "learning_curve.png")
     args = p.parse_args()
@@ -52,7 +54,7 @@ def main() -> None:
     panels = [fig.add_subplot(grid[2 + i // 3, i % 3]) for i in range(len(names))]
     for ax in (top, duel, *panels):
         ax.set_facecolor("#fcfcfb")
-        ax.set_ylim(0, 100)
+        ax.set_ylim(0, 103)
         ax.set_xlim(0, steps[-1] * 1.01)
         ax.spines[["top", "right"]].set_visible(False)
         ax.spines[["left", "bottom"]].set_color("#c3c2b7")
@@ -66,13 +68,19 @@ def main() -> None:
         ax.axhline(reference["v1"][key], color=V1, lw=2, ls=":", label="version 1")
 
     versus(top, "score")
-    top.set_ylim(40, 100)
+    top.set_ylim(40, 101)
     top.set_title("Driver: episodes that arrive, %, mean of the nine line-ups below", loc="left", fontsize=11, color=INK)  # noqa: E501 # fmt: skip
-    top.legend(frameon=False, loc="lower right", labelcolor=INK, ncols=3)
-    for x, run in starts[1:]:
+    if args.picked:
+        with np.load(args.picked) as f:
+            at = json.loads(str(f["meta"]))["steps"] / 1e6
+        score = 100 * rows[min(range(len(steps)), key=lambda i: abs(steps[i] - at))]["validation"]["driver"]["score"]  # noqa: E501 # fmt: skip
+        top.plot([at], [score], "o", ms=10, mfc="none", mec=INK, mew=1.5)
+        top.annotate("saved", (at, score), xytext=(0, -17), textcoords="offset points", ha="center", fontsize=9, color=INK)  # noqa: E501 # fmt: skip
+    top.legend(frameon=False, loc="center right", labelcolor=INK, ncols=3)
+    for i, (x, run) in enumerate(starts[1:]):
         for ax in (top, duel):
             ax.axvline(x, color="#c3c2b7", lw=0.8)
-        top.annotate(run, (x, 41), xytext=(3, 0), textcoords="offset points", fontsize=8, color=MUTED)  # noqa: E501 # fmt: skip
+        top.annotate(run, (x, 41), xytext=(3, 11 * (i % 2)), textcoords="offset points", fontsize=8, color=MUTED)  # noqa: E501 # fmt: skip
     for key, color, style, label in (
         ("self_arrives", V2, "-", "version 2 driver of the same age"),
         ("baseline_arrives", BASELINE, "--", "baseline"),
@@ -80,7 +88,7 @@ def main() -> None:
     ):
         duel.plot(steps, [100 * r["validation"]["defender"][key] for r in rows], color=color, ls=style, lw=2, marker="o", ms=3, label=label)  # noqa: E501 # fmt: skip
     duel.set_title("Duels against the learned defender of the same age: episodes in which the driver arrives, %", loc="left", fontsize=11, color=INK)  # noqa: E501 # fmt: skip
-    duel.legend(frameon=False, loc="upper right", labelcolor=INK, ncols=3)
+    duel.legend(frameon=False, loc="lower right", labelcolor=INK, ncols=3)
     for ax, name in zip(panels, names, strict=True):
         versus(ax, name)
         ax.set_title(name, loc="left", fontsize=10, color=INK)
