@@ -21,8 +21,9 @@ MIN_FILL = 0.22
 MAX_PART, SCATTER_FILL, MIN_PART = 0.30, 0.25, 100.0
 # A small patch broken up by wires, branches or another robot must also stand out from what is around it.
 BROKEN_FILL, MIN_CONTRAST = 0.5, 42.0
-# Up to LARGE_AREA, low colour contrast is fine for a dark bumper or a readable number, but not for a patch that also
-# has the Lab colour of its surroundings and no detail inside: motion blur or haze has erased it.
+# Up to FAINT_AREA, low colour contrast is fine for a dark bumper or a readable number, but not for a patch that also
+# has the Lab colour of its surroundings and no detail inside: motion blur, haze or a reflection has erased it.
+FAINT_AREA = 3000.0
 MIN_DIFFERENCE, MIN_DETAIL = 13.0, 13.0
 # Slivers thinner than this do not stretch a box, unless the bumper is mostly slivers.
 SLIVER, SOLID_SHARE = 1.6, 0.6
@@ -116,9 +117,11 @@ def _problem(image, mask, cls, side, per_px):
     if small and (area / side < MIN_SHARE or fill < MIN_FILL) or _scattered(mask, (x0, y0, x1, y1), fill, per_px):
         return "hidden"
     colour, light = _colourful(image, mask, cls)
-    if area >= LARGE_AREA:
-        return None if light >= MIN_LIGHT else "colour"
-    if colour < (MIN_COLOUR_SMALL if small else MIN_COLOUR_LARGE):
+    if area >= LARGE_AREA and light < MIN_LIGHT:
+        return "colour"
+    if area >= FAINT_AREA:
+        return None
+    if area < LARGE_AREA and colour < (MIN_COLOUR_SMALL if small else MIN_COLOUR_LARGE):
         return "colour"
     lead, difference, detail = _contrast(image, mask, cls)
     broken = small and fill < BROKEN_FILL

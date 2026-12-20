@@ -66,14 +66,14 @@ def _robot_sensor(rng, image, lens):
     edge = soft * float(rng.uniform(1.0, 2.2))
     x = _soft_corners(x, soft * px, edge * px, radius2)
     x = _fringes(x, float(rng.normal(0, 0.0008)))
-    level = 10 ** rng.uniform(-3.3, -1.75)
+    level = 10 ** rng.uniform(-3.3, -1.95)
     sigma = np.sqrt(np.maximum(x, 0) * level * 0.12 + (level * 0.5) ** 2)
     x += sigma * (0.7 * _noise(rng, (h, w, 1), 0) + 0.7 * _noise(rng, (h, w, 3), rng.uniform(0.4, 0.9)))
-    x += level * 0.25 * rng.standard_normal((h, 1, 1)).astype(np.float32)
+    x += level * 0.07 * rng.standard_normal((h, 1, 1)).astype(np.float32)
     gamma = float(rng.uniform(1.9, 2.4))
     x = np.clip(x, 0, 1) ** (1 / gamma)
     gray = x @ np.array([0.114, 0.587, 0.299], np.float32)
-    saturation = float(rng.uniform(0.6, 1.3))
+    saturation = float(rng.uniform(0.75, 1.3))
     x = gray[..., None] + (x - gray[..., None]) * saturation
     sharp = float(rng.uniform(0.0, 0.8))
     x += sharp * np.clip(gray - cv2.GaussianBlur(gray, (0, 0), 1.0 * px), -0.12, 0.12)[..., None]

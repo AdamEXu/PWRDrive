@@ -261,7 +261,7 @@ def arrange(seed, plan, info, robots):
         return None
     bpy.context.view_layer.update()
     floor = bpy.context.scene.render.border_min_y if bpy.context.scene.render.use_border else 0.0
-    clear = []
+    clear, already = [], None
     for robot, spawn in zip(robots, info["robots"]):
         if not robot["bumpers"]:
             continue
@@ -272,11 +272,15 @@ def arrange(seed, plan, info, robots):
         if (target.size() < MIN_SIZE).any():
             continue
         if match.HIDDEN[0] <= share <= match.HIDDEN[1]:
-            return {"wanted": plan.hide, "goal": plan.goal, "by": "poses", "robot": robot["robot_id"], "rays": share}
+            already = {"wanted": plan.hide, "goal": plan.goal, "by": "poses", "robot": robot["robot_id"], "rays": share}
         if share < PLAIN_VIEW:
             clear.append(target)
+    # The field and other robots hide bumpers by themselves often enough; leave room for the rarer means.
+    if already and (plan.hide not in MEANS or rng.random() < 0.3):
+        return already
     order = [plan.hide] if plan.hide in MEANS else []
-    order += [str(k) for k in rng.permutation(list(MEANS)) if k not in order]
+    if not already:
+        order += [str(k) for k in rng.permutation(list(MEANS)) if k not in order]
     rng.shuffle(clear)
     for means in order:
         for target in clear[:2]:
@@ -284,4 +288,4 @@ def arrange(seed, plan, info, robots):
             done = MEANS[means](rng, col, plan, target, plan.goal)
             if done:
                 return {"wanted": plan.hide, "goal": plan.goal, "by": means, "part": done, "robot": target.root["robot_id"], "rays": target.measure()}
-    return {"wanted": plan.hide, "goal": plan.goal, "by": None}
+    return already or {"wanted": plan.hide, "goal": plan.goal, "by": None}

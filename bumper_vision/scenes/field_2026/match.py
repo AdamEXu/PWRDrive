@@ -31,7 +31,7 @@ GAME_ROBOTS = (*FUEL_CARRIERS, "low_box", "hooded_shooter", "tilting_shooter", "
 # Heights of the plates on the planned robot, see docs/camera_hardware.md.
 MOUNTS = (0.2527, 0.3800, 0.4747, 0.4937)
 # Share of frames without a bumper, and of the rest, how often one is hidden on purpose and by what.
-EMPTY, HIDE = 0.08, 0.80
+EMPTY, HIDE = 0.08, 0.72
 MEANS = {"fuel": 0.28, "robot": 0.20, "structure": 0.17, "own": 0.21, "person": 0.14}
 HIDDEN = (0.20, 0.75)
 # Rough height of what stands on the floor plan, for lines of sight.
@@ -73,7 +73,7 @@ class Plan(shared.Plan):
     """Passed to randomize.setup(plan=...). `hide` is the means of hiding a bumper or None, `goal` the share to hide."""
 
     lenses = {"gopro": 0.25, "wide": 0.11, "normal": 0.14, "b0495": 0.25, "b0495_wide": 0.25}
-    mechanism, guard = 0.30, 0.07
+    mechanism, guard = 0.24, 0.07
 
     def __init__(self, seed):
         super().__init__(seed)

@@ -118,7 +118,7 @@ def this_field():
 
 def vary_lamps(rng, col):
     """Lighting the shared halls lack: strong tints, alliance-coloured wash, uneven lamps and near darkness."""
-    kind = str(rng.choice(("as built", "tint", "wash", "uneven", "dim"), p=(0.45, 0.22, 0.13, 0.12, 0.08)))
+    kind = str(rng.choice(("as built", "tint", "wash", "uneven", "dim"), p=(0.50, 0.22, 0.08, 0.12, 0.08)))
     lamps = [o for o in col.objects if o.name.startswith("RND_lamp")]
     if kind == "tint":
         tint = arena.pick(rng, [(1.0, 0.62, 0.30), (1.0, 0.72, 0.45), (0.62, 0.80, 1.0), (0.80, 1.0, 0.78), (1.0, 0.80, 0.95)])
@@ -131,7 +131,7 @@ def vary_lamps(rng, col):
             if side * (lamp.location[axis] - cut * (layout.LENGTH, layout.WIDTH)[axis]) > 0:
                 lamp.data.energy *= left
     elif kind in ("wash", "dim"):
-        level = rng.uniform(0.08, 0.4) if kind == "wash" else rng.uniform(0.04, 0.12)
+        level = rng.uniform(0.2, 0.6) if kind == "wash" else rng.uniform(0.04, 0.12)
         for lamp in lamps:
             lamp.data.energy *= level
         bpy.context.scene.world.node_tree.nodes["env_bg"].inputs["Strength"].default_value *= level
