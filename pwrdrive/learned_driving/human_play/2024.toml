@@ -3,7 +3,7 @@ name = "2024"
 field = "../human_data/season_fields/2024.toml"
 mirrored = true
 teleop = [18.0, 153.0]
-route_radius = 0.50
+route_radius = 0.70
 profiles = [2024]
 places = [
   { kind = "score", box = [1.4, 4.6, 1.9, 6.5], weight = 45 },

@@ -4,7 +4,7 @@ name = "2025"
 field = "../../../assets/field/reefscape_2025.toml"
 mirrored = false
 teleop = [18.0, 153.0]
-route_radius = 0.50
+route_radius = 0.70
 profiles = [2023, 2024]
 places = [
   { kind = "score", box = [3.0, 3.2, 3.2, 4.8], weight = 30 },

@@ -15,6 +15,7 @@ that people have from each other.
 
 from __future__ import annotations
 
+import argparse
 import json
 import tempfile
 from collections import defaultdict
@@ -72,9 +73,9 @@ def split_events() -> dict[str, list[str]]:
     for row in _real()["key"]:
         matches[row.split("_")[0]].add(row)
     check = []
-    for year, count in CHECK_EVENTS.items():
+    for year, wanted in CHECK_EVENTS.items():
         big = [e for e in load("development") if e.startswith(str(year)) and len(matches[e]) >= 25]
-        check += sorted(rng.choice(big, count, replace=False).tolist())
+        check += sorted(rng.choice(big, wanted, replace=False).tolist())
     return {"fit": [e for e in load("development") if e not in check], "check": check}
 
 
@@ -241,12 +242,69 @@ def loss(d: dict[str, float]) -> float:
     return float(np.mean([min(v, 2.0) if np.isfinite(v) else 2.0 for v in d.values()]))
 
 
+# --- the other approach: real trips, driven again -------------------------------------
+
+NODES = 70
+OFF_LINE = 0.5  # m that a replayed way may stray from the real one
+
+
+def _corners(path: np.ndarray) -> list[np.ndarray]:
+    """The points a polyline needs to stay within `OFF_LINE` of `path`, ends left out."""
+    if len(path) < 3:
+        return []
+    along = path[-1] - path[0]
+    length = max(float(np.hypot(*along)), 1e-6)
+    away = np.abs(along[0] * (path[:, 1] - path[0, 1]) - along[1] * (path[:, 0] - path[0, 0]))
+    if length < OFF_LINE:
+        away = np.hypot(*(path - path[0]).T) * length
+    k = int(away.argmax())
+    if away[k] / length <= OFF_LINE:
+        return []
+    return [*_corners(path[: k + 1]), path[k], *_corners(path[k:])]
+
+
+def _itineraries_of(event: str) -> list[np.ndarray]:
+    tracks = load_tracks(event)
+    out = []
+    for i in np.flatnonzero(tracks.usable.sum(1) >= MIN_ROBOTS):
+        m = match_of(tracks, i)
+        for r in range(6):
+            if m.known[r, m.first : m.last].mean() < 0.98:
+                continue
+            nodes = []
+            at = m.first
+            for s in m.stops[r]:
+                path = m.pos[r, at : s["start"]]
+                nodes += [(*p, 0.0) for p in _corners(path[np.isfinite(path[:, 0])])]
+                nodes.append((s["x"], s["y"], s["duration_s"]))
+                at = s["end"]
+            nodes = np.array(nodes[:NODES]).reshape(-1, 3)
+            if r < 3:
+                length, width = m.rules.size
+                nodes[:, 0] = length - nodes[:, 0]
+                if not m.rules.mirrored:
+                    nodes[:, 1] = width - nodes[:, 1]
+            if len(nodes) > 5:
+                out.append(np.pad(nodes, [(0, NODES - len(nodes)), (0, 0)], constant_values=np.nan))
+    return out
+
+
+def itineraries(year: int, part: str = "fit") -> np.ndarray:
+    """(robot-match, node, 3): where real robots went and for how long they stopped there."""
+    path = OUT / "cache" / f"{year}_{part}_itineraries.npy"
+    if not path.exists():
+        events = [e for e in split_events()[part] if e.startswith(str(year))]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(path, np.array([n for e in events for n in _itineraries_of(e)]))
+    return np.load(path)
+
+
 # --- tuning ---------------------------------------------------------------------------
 
 # Habits of people, the same in every game, and habits that depend on the game: (low, high) limits.
 SHARED = {
     "speed_gain": (0.9, 1.5), "accel_gain": (0.8, 2.2), "brake_gain": (0.8, 2.2),
-    "side_gain": (0.8, 3.0), "effort": (0.3, 1.0), "wobble": (0.0, 0.5), "wobble_s": (0.3, 3.0),
+    "side_gain": (0.8, 3.0), "effort": (0.2, 1.0), "flat_out": (2.0, 16.0), "wobble": (0.0, 0.5), "wobble_s": (0.3, 3.0),
     "late_brake": (0.3, 1.0), "berth": (0.0, 1.0), "room_team": (0.9, 2.6),
     "room_opponent": (0.6, 2.2), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
     "care": (0.2, 6.0), "bend_cost": (0.2, 3.0), "wait_cost": (0.1, 2.0), "horizon": (0.6, 2.6),
@@ -330,9 +388,26 @@ def tune(rounds: int, matches: int, jobs: int, folder: Path) -> None:
             print(k + 1, score.mean(0).round(3), score.min(0).round(3), flush=True)
 
 
+def compare(matches: int, jobs: int) -> dict:
+    """Both approaches and real `fit` events against the `check` events nobody tuned on."""
+    out: dict = {}
+    with ProcessPoolExecutor(jobs) as pool:
+        for year in SEASONS:
+            unseen = real(year, "check", jobs)
+            ways = {
+                "other real events": real(year, "fit", jobs),
+                "rules and habits": simulate(year, matches, 77, pool, jobs),
+                "real trips replayed": simulate(
+                    year, matches, 77, pool, jobs, itineraries=itineraries(year)
+                ),
+            }
+            out[str(year)] = {k: distances(v, unseen) for k, v in ways.items()}
+    return out
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("action", choices=("profiles", "tune"))
+    p.add_argument("action", choices=("profiles", "tune", "compare"))
     p.add_argument("--rounds", type=int, default=40)
     p.add_argument("--matches", type=int, default=90)
     p.add_argument("--jobs", type=int, default=3)
@@ -340,6 +415,13 @@ def main() -> None:
     args = p.parse_args()
     if args.action == "profiles":
         build_profiles()
+    elif args.action == "compare":
+        result = compare(args.matches, args.jobs)
+        (OUT / "compare.json").write_text(json.dumps(result, indent=1))
+        for year, ways in result.items():
+            print(year, *(f"{k}: {loss(d):.3f}" for k, d in ways.items()), sep="   ")
+            for k in ways["rules and habits"]:
+                print(f"  {k:48}" + "".join(f"{d.get(k, np.nan):10.2f}" for d in ways.values()))
     else:
         tune(args.rounds, args.matches, args.jobs, args.folder)
 

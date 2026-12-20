@@ -1,7 +1,8 @@
 """How a human-like robot decides. One call per decision and robot, from `arena_kernel.decide`.
 
-A driver looks up every few tenths of a second, pictures where the others will be, picks a stick
-direction, and the stick reaches it a reaction time later and no faster than the robot's usual
+A driver follows its way smoothly, because the field does not move. The others do: it looks up
+every few tenths of a second, acts on what it saw a reaction time later, and then leans to one
+side or slows down to keep its distance. The stick never asks for more than the robot's usual
 acceleration. Between places it visits a few points off the direct way and stops at some of them.
 Now and then it defends: it stays next to an opponent, roughly on the side the opponent wants to
 go, and leaves after a while.
@@ -40,13 +41,13 @@ TRAITS = (
 )  # fmt: skip
 MEMORY = (
     "mode", "kind", "left", "stops", "dwell", "timer", "main_x", "main_y", "stick_x", "stick_y",
-    "next_x", "next_y", "next_at", "look_at", "wobble", "effort", "misjudge", "yaw", "bent",
+    "slow", "seen", "next_at", "look_at", "wobble", "effort", "misjudge", "yaw", "bent",
     "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score",
     "fav_pickup", "node", "back_x", "back_y", "final", "lane", "length", "obeys", "apart", "ways", "redraw",
 )  # fmt: skip
 T = {name: i for i, name in enumerate(TRAITS)}
 M = {name: i for i, name in enumerate(MEMORY)}
-N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 5
+N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 10
 
 (T_LEVEL, T_ACCEL, T_BRAKE, T_DWELL, T_DWELL_SD, T_EFFORT, T_DETOURS, T_SPREAD, T_HESITATE,
  T_AGAIN, T_LOYALTY, T_WOBBLE, T_ROOM_TEAM, T_ROOM_OPPONENT, T_NOTICE_TEAM, T_NOTICE_OPPONENT,
@@ -54,7 +55,7 @@ N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 5
  T_STUCK_S, T_PIN_PATIENCE, T_OBEY, T_TURN_SPEED, T_DIES_AT,
  T_ITINERARY, T_ERRAND, T_LANE, T_BERTH, T_LATE_BRAKE) = range(N_TRAITS)  # fmt: skip
 (M_MODE, M_KIND, M_LEFT, M_STOPS, M_DWELL, M_TIMER, M_MAIN_X, M_MAIN_Y, M_STICK_X, M_STICK_Y,
- M_NEXT_X, M_NEXT_Y, M_NEXT_AT, M_LOOK_AT, M_WOBBLE, M_EFFORT, M_MISJUDGE, M_YAW, M_BENT,
+ M_SLOW, M_SEEN, M_NEXT_AT, M_LOOK_AT, M_WOBBLE, M_EFFORT, M_MISJUDGE, M_YAW, M_BENT,
  M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE,
  M_FAV_PICKUP, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL, M_LANE, M_LENGTH, M_OBEYS,
  M_APART, M_WAYS, M_REDRAW) = range(N_MEMORY)  # fmt: skip
@@ -66,6 +67,7 @@ TARGET, VISITOR = 0, 1  # `human_config.WHO`
 
 H_SPEED_GAIN, H_ACCEL_GAIN, H_BRAKE_GAIN = AT["speed_gain"], AT["accel_gain"], AT["brake_gain"]
 H_SIDE_GAIN = AT["side_gain"]
+H_FLAT_OUT = AT["flat_out"]
 H_BEND, H_SLOW = AT["bend_cost"], AT["wait_cost"]
 H_DWELL_GAIN, H_EFFORT, H_SHORT = AT["dwell_gain"], AT["effort"], AT["short_stop"]
 H_PASS, H_WOBBLE_S, H_DEAD = AT["pass_through"], AT["wobble_s"], AT["dead"]
@@ -79,6 +81,7 @@ _PACES = np.array([1.0, 0.5])
 ARRIVE, PASS_BY = 0.30, 0.7  # m
 H_AHEAD = 0.15  # m before a zone's line at which contact is already avoided
 STAND_OFF = 1.9  # m between centres when it must not touch its mark; 6 ft count as apart
+MOST_POSTS = 24  # structures looked at
 MIND_S = 1.5  # s that a robot stays noticed or overlooked
 
 
@@ -122,6 +125,7 @@ def human_setup(w, field, K, j, level, itinerary):
     w.plant[j, 3] = min(w.plant[j, 3], w.plant[j, 2] / (1.35 * top))
     m[M_YAW] = w.yaw[j]
     m[M_MARK] = m[M_WAYS] = -1.0
+    m[M_SLOW] = 1.0
     m[M_FAV_SCORE] = _pick_place(w, K, SCORE)
     m[M_FAV_PICKUP] = _pick_place(w, K, PICKUP)
     m[M_KIND] = SCORE if _rnd(w) < 0.5 else PICKUP
@@ -263,35 +267,35 @@ def point_in(w, F, K, j, p):
 
 
 @njit
-def _choose_spot(w, F, K, j):
-    """A spot of the kind it needs next: rather a near one, and not where a teammate is headed."""
+def _choose_spot(w, F, K, j, near):
+    """A spot of the kind it needs next, rather within `near` metres or so, and not where a
+    teammate is headed."""
     m, t = w.hm[j], w.ht[j]
     kind = int(m[M_KIND])
-    best = -1.0
-    for _ in range(6):
+    for _ in range(8):
         p = int(m[M_FAV_SCORE] if kind == SCORE else m[M_FAV_PICKUP])
         if _rnd(w) > t[T_LOYALTY]:
             p = _pick_place(w, K, kind)
         x, y = point_in(w, F, K, j, p)
         if m[M_OBEYS] == 1.0:
             x, y = _keep_out(w, F, K, j, x, y, 0.0)
-        worth = math.exp(-math.hypot(x - w.x[j], y - w.y[j]) / K.human_habits[H_NEAR]) * _rnd(w)
+        m[M_MAIN_X], m[M_MAIN_Y] = x, y
+        appeal = math.exp(-math.hypot(x - w.x[j], y - w.y[j]) / near)
         for i in range(w.n):
             if i != j and w.team[i] == w.team[j] and _rnd(w) < t[T_NOTICE_TEAM]:
-                apart = min(
-                    math.hypot(x - w.tx[i], y - w.ty[i]), math.hypot(x - w.x[i], y - w.y[i])
-                )
-                if apart < 1.2 * t[T_ROOM_TEAM]:
-                    worth *= 0.05
-        if worth > best:
-            best, m[M_MAIN_X], m[M_MAIN_Y] = worth, x, y
+                aims = math.hypot(x - w.tx[i], y - w.ty[i])
+                stands = math.hypot(x - w.x[i], y - w.y[i])
+                if min(aims, stands) < 1.2 * t[T_ROOM_TEAM]:
+                    appeal *= 0.05
+        if _rnd(w) < appeal:
+            break
 
 
 @njit
 def _new_leg(w, F, K, j):
     m = w.hm[j]
     m[M_REDRAW] = 1.0
-    _choose_spot(w, F, K, j)
+    _choose_spot(w, F, K, j, K.human_habits[H_NEAR])
     count = 0
     if _rnd(w) < w.ht[j, T_ERRAND]:
         chance, count = math.exp(-w.ht[j, T_DETOURS]), 1
@@ -371,7 +375,7 @@ def _done_here(w, F, K, j):
         _next_point(w, F, K, j)
         return
     if _rnd(w) < t[T_AGAIN]:
-        _choose_spot(w, F, K, j)
+        _choose_spot(w, F, K, j, 1.5)
         m[M_LEFT] = 0.0
         _next_point(w, F, K, j)
         return
@@ -434,24 +438,35 @@ def go_climb(w, field, K, j):
 
 @njit
 def _see(w, K, j, spent):
+    """Take a look at the others. What it saw counts once the driver has reacted."""
     h, t = K.human_habits, w.ht[j]
     for i in range(w.n):
         if i == j:
             continue
         s = w.hseen[j, i]
-        s[0] = w.x[i] + h[H_POS] * _normal(w)
-        s[1] = w.y[i] + h[H_POS] * _normal(w)
-        s[2] = w.vx[i] + h[H_VEL] * _normal(w)
-        s[3] = w.vy[i] + h[H_VEL] * _normal(w)
+        s[5] = w.x[i] + h[H_POS] * _normal(w)
+        s[6] = w.y[i] + h[H_POS] * _normal(w)
+        s[7] = w.vx[i] + h[H_VEL] * _normal(w)
+        s[8] = w.vy[i] + h[H_VEL] * _normal(w)
         if _rnd(w) < spent / MIND_S or w.tick == 0:
             notice = t[T_NOTICE_TEAM] if w.team[i] == w.team[j] else t[T_NOTICE_OPPONENT]
-            s[4] = 1.0 if _rnd(w) < notice else 0.0
+            s[9] = 1.0 if _rnd(w) < notice else 0.0
 
 
 @njit
-def _steer(w, F, K, j, ux, uy, pace, mark, barred):
-    """The stick for wanting to go (ux, uy) at `pace`: straight on, or bent or slowed to keep
-    room from the robots it has noticed. `barred` has a bit for every robot it must not touch."""
+def _take_in(w, j):
+    """Act on the last look: the others are taken to have kept going since."""
+    late = w.ht[j, T_REACTION]
+    for i in range(w.n):
+        s = w.hseen[j, i]
+        s[0], s[1] = s[5] + late * s[7], s[6] + late * s[8]
+        s[2], s[3], s[4] = s[7], s[8], s[9]
+
+
+@njit
+def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
+    """Choose how far to turn away from the way (ux, uy) and how much to slow down, to keep room
+    from the robots it has noticed. `barred` has a bit for every robot it must not touch."""
     t, m = w.ht[j], w.hm[j]
     x, y = w.x[j], w.y[j]
     near = False
@@ -461,8 +476,10 @@ def _steer(w, F, K, j, ux, uy, pace, mark, barred):
             continue
         if math.hypot(w.hseen[j, i, 0] - x, w.hseen[j, i, 1] - y) < 4.5:
             near = True
-        if not barred >> i & 1 and w.touch[j, i] < 0.3 and _rnd(w) < t[T_PUSH_ON]:
-            ignored = i
+        if w.touch[j, i] < 0.3:
+            w.hseen[j, i, 4] = 1.0
+            if w.team[i] != w.team[j] and not barred >> i & 1 and _rnd(w) < t[T_PUSH_ON]:
+                ignored = i
     lines = False
     if m[M_OBEYS] == 1.0:
         for k in range(0, 8, 2):
@@ -471,12 +488,19 @@ def _steer(w, F, K, j, ux, uy, pace, mark, barred):
             ex, ey = x + reach * math.cos(a), y + reach * math.sin(a)
             lines = lines or _trespass(w, F, K, j, ex, ey, H_AHEAD) > 0.0
     here = _trespass(w, F, K, j, x, y, H_AHEAD) if lines else 0.0
-    near = near or lines
+    # Structures it might clip on the way to the waypoint, `leg` metres off.
+    posts = 0
+    clear = 1.25 * w.half[j] + 0.12
+    for o in range(min(F.poly_n.shape[0], MOST_POSTS)):
+        px, py = closest_on_obstacle(F, o, x, y)
+        if px * px + py * py < 4.0:
+            posts |= 1 << o
+    near = near or lines or posts > 0
     if not near:
-        m[M_BENT] = 0.0
-        return pace * ux, pace * uy
+        m[M_BENT], m[M_SLOW] = 0.0, 1.0
+        return
     horizon = t[T_HORIZON]
-    best, bx, by, bent = 1e18, 0.0, 0.0, 0.0
+    best, bent, slow = 1e18, 0.0, 1.0
     for k in range(_OFFSETS.shape[0]):
         a = _OFFSETS[k]
         c, s = math.cos(a), math.sin(a)
@@ -493,6 +517,13 @@ def _steer(w, F, K, j, ux, uy, pace, mark, barred):
             reach = 0.7 + 0.5 * pace
             there = _trespass(w, F, K, j, x + reach * dx, y + reach * dy, H_AHEAD)
             turn += 10.0 * max(there - 0.5 * here, 0.0)
+        for o in range(MOST_POSTS):
+            if posts >> o & 1:
+                px, py = closest_on_obstacle(F, o, x, y)
+                along = px * dx + py * dy
+                miss = abs(px * dy - py * dx)
+                if 0.0 < along < min(leg, 0.6 + 0.6 * pace) and miss < clear:
+                    turn += 2.0 * (1.0 - miss / clear)
         for q in range(_PACES.shape[0]):
             v = pace * _PACES[q]
             cost = turn + 2.0 * K.human_habits[H_SLOW] * (1.0 - _PACES[q])
@@ -514,78 +545,93 @@ def _steer(w, F, K, j, ux, uy, pace, mark, barred):
                 if miss < room:
                     cost += t[T_CARE] * (1.0 - miss / room) * (1.25 - when / horizon)
             if cost < best:
-                best, bx, by, bent = cost, v * dx, v * dy, a
-    m[M_BENT] = bent
-    return bx, by
+                best, bent, slow = cost, a, _PACES[q]
+    m[M_BENT], m[M_SLOW] = bent, slow
 
 
 @njit
-def _want(w, F, K, j, spent):
-    """What the driver would like the stick to do now: a field velocity."""
-    h, t, m = K.human_habits, w.ht[j], w.hm[j]
-    keep = math.exp(-spent / h[H_WOBBLE_S])
-    m[M_WOBBLE] = keep * m[M_WOBBLE] + math.sqrt(1.0 - keep * keep) * t[T_WOBBLE] * _normal(w)
-    c, s = math.cos(m[M_WOBBLE]), math.sin(m[M_WOBBLE])
-    top = w.speed[j]
-    late = t[T_REACTION] + TICK * w.delay[j] + 0.5 * t[T_LOOK]
-    barred = 0
-    if m[M_OBEYS] == 1.0:
+def _off_walls(w, F, j, vx, vy, late):
+    """The stick without the part that would run the robot into a structure within `late`
+    seconds."""
+    c, s = math.cos(w.yaw[j]), math.sin(w.yaw[j])
+    x, y = w.x[j], w.y[j]
+    for o in range(F.poly_n.shape[0] + F.bound.shape[0]):
+        if o < F.poly_n.shape[0]:
+            nx, ny = closest_on_obstacle(F, o, x, y)
+            d = math.hypot(nx, ny)
+            if d > 2.5 or d < 1e-6:
+                continue
+            nx, ny = nx / d, ny / d
+        else:
+            nx, ny, off = F.bound[o - F.poly_n.shape[0]]
+            d = off - nx * x - ny * y
+        reach = w.half[j] * (abs(nx * c + ny * s) + abs(ny * c - nx * s)) + 0.04
+        if o < F.poly_n.shape[0]:
+            passing = d * abs(nx * vy - ny * vx) / max(math.hypot(vx, vy), 1e-6)
+            if passing > reach:
+                continue
+        room = d - reach
+        over = vx * nx + vy * ny - max(room, 0.0) / late
+        if over > 0.0:
+            vx -= over * nx
+            vy -= over * ny
+    return vx, vy
+
+
+@njit
+def _barred(w, F, K, j):
+    """A bit for every opponent that robot `j` must not touch and means not to."""
+    bits = 0
+    if w.hm[j, M_OBEYS] == 1.0:
         for i in range(w.n):
             if w.team[i] != w.team[j] and must_not_touch(w, F, K, j, i, H_AHEAD):
-                barred |= 1 << i
+                bits |= 1 << i
+    return bits
 
-    if m[M_MODE] == DEFEND:
-        i = int(m[M_MARK])
-        o = w.hseen[j, i]
-        gx, gy = w.wx[i] - o[0], w.wy[i] - o[1]
-        if w.hm[i, M_MODE] == STAND or math.hypot(gx, gy) < 0.5:
-            a = math.atan2(w.y[j] - o[1], w.x[j] - o[0])
-        else:
-            a = math.atan2(gy, gx) + m[M_ANGLE]
-        ahead = t[T_REACTION]
-        hold = barred >> i & 1 or m[M_APART] > 0.0
-        gap = STAND_OFF if hold else t[T_GAP]
-        sx = o[0] + ahead * o[2] + gap * math.cos(a)
-        sy = o[1] + ahead * o[3] + gap * math.sin(a)
-        if m[M_OBEYS] == 1.0:
-            sx, sy = _keep_out(w, F, K, j, sx, sy, h[H_MARGIN])
-        apart = math.hypot(w.x[j] - o[0], w.y[j] - o[1])
-        if hold or apart > 2.2:
-            sx, sy = push_to_free(F, sx, sy, F.route_radius)
-            px, py = push_to_free(F, w.x[j], w.y[j], F.route_radius)
-            if not line_free(F, px, py, sx, sy):
-                table = np.empty(NAV_MAX)
-                route_table(F, sx, sy, table)
-                _, sx, sy = route(F, table, w.x[j], w.y[j], sx, sy)
-            ex, ey = sx - w.x[j], sy - w.y[j]
-            d = max(math.hypot(ex, ey), 1e-6)
-            pace = min(top, 2.0 * d) if hold else top
-            if m[M_APART] > 0.0:
-                barred |= 1 << i
-            return _steer(w, F, K, j, ex / d, ey / d, pace, -1 if hold else i, barred)
-        vx = 0.8 * o[2] + 1.8 * (sx - w.x[j])
-        vy = 0.8 * o[3] + 1.8 * (sy - w.y[j])
-        v = max(math.hypot(vx, vy) / top, 1.0)
-        return (c * vx - s * vy) / v, (s * vx + c * vy) / v
 
-    gx, gy, length = w.tx[j], w.ty[j], 0.0
-    if m[M_MODE] == RETREAT:
-        ex, ey = m[M_BACK_X], m[M_BACK_Y]
-        return ex, ey
-    length, gx, gy = route(F, w.table[j], w.x[j], w.y[j], gx, gy)
+@njit
+def _beside_mark(w, F, K, j, since):
+    """(x, y, at arm's length) where a defender wants to be: next to its mark, more or less on
+    the side it wants to go, or at a distance while touching it is not allowed."""
+    m, i = w.hm[j], int(w.hm[j, M_MARK])
+    o = w.hseen[j, i]
+    ox, oy = o[0] + since * o[2], o[1] + since * o[3]
+    gx, gy = w.wx[i] - ox, w.wy[i] - oy
+    if w.hm[i, M_MODE] == STAND or math.hypot(gx, gy) < 0.5:
+        a = math.atan2(w.y[j] - oy, w.x[j] - ox)
+    else:
+        a = math.atan2(gy, gx) + m[M_ANGLE]
+    hold = m[M_APART] > 0.0 or (m[M_OBEYS] == 1.0 and must_not_touch(w, F, K, j, i, H_AHEAD))
+    gap = STAND_OFF if hold else w.ht[j, T_GAP]
+    x, y = ox + gap * math.cos(a), oy + gap * math.sin(a)
+    if m[M_OBEYS] == 1.0:
+        x, y = _keep_out(w, F, K, j, x, y, K.human_habits[H_MARGIN])
+    return x, y, hold
+
+
+@njit
+def _way(w, F, K, j, dt):
+    """(unit vector, distance to the next corner or the goal, speed) that it would drive at with
+    nobody around."""
+    t, m = w.ht[j], w.hm[j]
+    top, late = w.speed[j], TICK * w.delay[j] + 0.15
+    length, gx, gy = route(F, w.table[j], w.x[j], w.y[j], w.tx[j], w.ty[j])
     w.path[j], w.wx[j], w.wy[j] = length, gx, gy
     if gx != w.tx[j] or gy != w.ty[j]:
+        # Near a corner it already looks at what comes after it.
+        _, ax, ay = route(F, w.table[j], gx, gy, w.tx[j], w.ty[j])
         gx, gy = _give_berth(F, gx, gy, t[T_BERTH])
-    # It steers from where it will be once the stick takes effect, or it would circle its goal.
-    lead = min(late, 0.5 * math.hypot(gx - w.x[j], gy - w.y[j]) / max(top, 0.5))
-    ex, ey = gx - w.x[j] - lead * w.vx[j], gy - w.y[j] - lead * w.vy[j]
+        reach = 0.6 + 0.35 * math.hypot(w.vx[j], w.vy[j])
+        f = clip(1.3 - math.hypot(gx - w.x[j], gy - w.y[j]) / reach, 0.0, 1.0)
+        gx, gy = gx + f * (ax - gx), gy + f * (ay - gy)
+    ex, ey = gx - w.x[j] - late * w.vx[j], gy - w.y[j] - late * w.vy[j]
     d = max(math.hypot(ex, ey), 1e-6)
     # Aim beside the way at first and at the goal in the end, which makes a shallow bow.
     aside = m[M_LANE] * clip(length / m[M_LENGTH] - 0.35, 0.0, 0.5) * clip(d - 1.0, 0.0, 1.0)
     ex, ey = ex - aside * ey / d, ey + aside * ex / d
     d = max(math.hypot(ex, ey), 1e-6)
-    ux, uy = (c * ex - s * ey) / d, (s * ex + c * ey) / d
-    pace = top * m[M_EFFORT]
+    ux, uy = ex / d, ey / d
+    pace = top * max(m[M_EFFORT], clip(m[M_LENGTH] / K.human_habits[H_FLAT_OUT], 0.0, 1.0))
     if m[M_STOPS] == 1.0:
         left = max(length * m[M_MISJUDGE] - 0.1, 0.0)
         b = t[T_LATE_BRAKE] * t[T_BRAKE]
@@ -596,15 +642,57 @@ def _want(w, F, K, j, spent):
     if length < 2.5 and speed > 0.5:
         # Going past the goal sideways: slow down, or it ends up circling.
         pace *= clip(0.4 + 0.6 * (ux * w.vx[j] + uy * w.vy[j]) / speed, 0.15, 1.0)
-    for i in range(w.n):
-        # Someone stands where it wants to go.
-        if i != j and m[M_FINAL] == 1.0 and length < 3.0:
+    if m[M_FINAL] == 1.0 and length < 3.0:
+        for i in range(w.n):
             o = w.hseen[j, i]
-            taken = math.hypot(o[0] - w.tx[j], o[1] - w.ty[j]) < 1.0
+            taken = i != j and math.hypot(o[0] - w.tx[j], o[1] - w.ty[j]) < 1.0
             if taken and math.hypot(o[2], o[3]) < 0.6:
-                m[M_WAIT] += spent
+                m[M_WAIT] += dt
                 pace = min(pace, max(1.5 * (length - 1.5), 0.0))
-    return _steer(w, F, K, j, ux, uy, pace, -1, barred)
+                break
+    return ux, uy, d, pace
+
+
+@njit
+def _stick(w, F, K, j, dt, fresh, since):
+    """What the driver wants the robot to do now, a field velocity. With `fresh` it has just
+    reacted to a look, `since` seconds ago."""
+    t, m = w.ht[j], w.hm[j]
+    mark = -1
+    if m[M_MODE] == RETREAT:
+        return m[M_BACK_X], m[M_BACK_Y]
+    if m[M_MODE] == DEFEND:
+        top = w.speed[j]
+        sx, sy, hold = _beside_mark(w, F, K, j, since)
+        mark = int(m[M_MARK])
+        o = w.hseen[j, mark]
+        if not hold and math.hypot(w.x[j] - o[0], w.y[j] - o[1]) < 2.2:
+            vx = 0.8 * o[2] + 1.8 * (sx - w.x[j])
+            vy = 0.8 * o[3] + 1.8 * (sy - w.y[j])
+            c, s = math.cos(m[M_WOBBLE]), math.sin(m[M_WOBBLE])
+            v = max(math.hypot(vx, vy) / top, 1.0)
+            return (c * vx - s * vy) / v, (s * vx + c * vy) / v
+        sx, sy = push_to_free(F, sx, sy, F.route_radius)
+        px, py = push_to_free(F, w.x[j], w.y[j], F.route_radius)
+        if not line_free(F, px, py, sx, sy):
+            table = np.empty(NAV_MAX)
+            route_table(F, sx, sy, table)
+            _, sx, sy = route(F, table, w.x[j], w.y[j], sx, sy)
+        ex, ey = sx - w.x[j], sy - w.y[j]
+        leg = max(math.hypot(ex, ey), 1e-6)
+        ux, uy, pace = ex / leg, ey / leg, min(top, 2.0 * leg) if hold else top
+        if hold:
+            mark = -1
+    else:
+        ux, uy, leg, pace = _way(w, F, K, j, dt)
+    if fresh:
+        barred = _barred(w, F, K, j)
+        if m[M_MODE] == DEFEND and m[M_APART] > 0.0:
+            barred |= 1 << int(m[M_MARK])
+        _lean(w, F, K, j, ux, uy, leg, pace, mark, barred)
+    a = m[M_BENT] + m[M_WOBBLE]
+    c, s, v = math.cos(a), math.sin(a), pace * m[M_SLOW]
+    return v * (c * ux - s * uy), v * (s * ux + c * uy)
 
 
 @njit
@@ -686,7 +774,7 @@ def _watch(w, F, K, j, dt):
         if t[T_ITINERARY] >= 0.0:
             m[M_MODE], m[M_TIMER] = STAND, m[M_DWELL]
         else:
-            _choose_spot(w, F, K, j)
+            _choose_spot(w, F, K, j, K.human_habits[H_NEAR])
             _next_point(w, F, K, j)
         return
     if math.hypot(w.x[j] - m[M_STUCK_X], w.y[j] - m[M_STUCK_Y]) > 0.35:
@@ -736,17 +824,24 @@ def human_decide(w, field, K, j, dt):
         w.role[j], w.mark[j] = DRIVER_ROLE, -1
         return 0.0, 0.0, 0.0
     _watch(w, F, K, j, dt)
-    if now >= m[M_NEXT_AT]:
-        m[M_STICK_X], m[M_STICK_Y] = m[M_NEXT_X], m[M_NEXT_Y]
+    fresh = False
     if now >= m[M_LOOK_AT]:
-        spent = t[T_LOOK] * _uni(w, 0.6, 1.4)
-        m[M_STICK_X], m[M_STICK_Y] = m[M_NEXT_X], m[M_NEXT_Y]
-        m[M_LOOK_AT], m[M_NEXT_AT] = now + spent, now + t[T_REACTION]
-        if m[M_MODE] == STAND:
-            m[M_NEXT_X] = m[M_NEXT_Y] = 0.0
-        else:
-            _see(w, K, j, spent)
-            m[M_NEXT_X], m[M_NEXT_Y] = _want(w, F, K, j, spent)
+        spent = max(t[T_LOOK] * _uni(w, 0.6, 1.4), t[T_REACTION])
+        _see(w, K, j, spent)
+        m[M_LOOK_AT], m[M_NEXT_AT], m[M_SEEN] = now + spent, now + t[T_REACTION], 1.0
+        keep = math.exp(-spent / K.human_habits[H_WOBBLE_S])
+        more = math.sqrt(1.0 - keep * keep) * t[T_WOBBLE] * _normal(w)
+        m[M_WOBBLE] = keep * m[M_WOBBLE] + more
+    if m[M_SEEN] == 1.0 and now >= m[M_NEXT_AT]:
+        m[M_SEEN], fresh = 0.0, True
+        _take_in(w, j)
+    if m[M_MODE] == STAND:
+        m[M_STICK_X] = m[M_STICK_Y] = 0.0
+    else:
+        since = min(max(now - m[M_NEXT_AT], 0.0), 0.5)
+        vx, vy = _stick(w, F, K, j, dt, fresh, since)
+        late = 0.35 + TICK * w.delay[j]
+        m[M_STICK_X], m[M_STICK_Y] = _off_walls(w, F, j, vx, vy, late)
     ex, ey = m[M_STICK_X] - w.prev[j, 0], m[M_STICK_Y] - w.prev[j, 1]
     cx, cy = w.prev[j, 0], w.prev[j, 1]
     size = math.hypot(cx, cy)

@@ -51,7 +51,8 @@ class HumanConfig:
     dwell_gain: float = 0.9
 
     # Trips. A leg is the way from a pickup place to a scoring place or back.
-    effort: Pair = (0.6, 1.0)  # share of its top speed, drawn per trip
+    effort: Pair = (0.4, 0.8)  # least share of its top speed on a trip; each draws from here to 1
+    flat_out: float = 8.0  # m; on trips this long it uses all of its speed
     errand: Pair = (0.05, 0.5)  # chance that a leg is not direct
     detours: Pair = (0.3, 1.8)  # points visited on such a leg beyond the first, on average
     detour_spread: Pair = (0.6, 1.8)  # m that they lie off the way
@@ -78,7 +79,7 @@ class HumanConfig:
     bend_cost: float = 0.9  # what leaving the straight way costs
     wait_cost: float = 0.5  # what going at half speed costs
     horizon: Pair = (1.2, 2.0)  # s it looks ahead
-    push_on: Pair = (0.3, 0.9)  # chance of driving on against a robot that touches it
+    push_on: Pair = (0.3, 0.9)  # chance of driving on against an opponent that touches it
 
     # Defence.
     defenders: tuple[float, float, float] = (0.25, 0.15, 0.06)  # share by level
