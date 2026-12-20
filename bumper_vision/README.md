@@ -112,12 +112,16 @@ longer a fully independent test for it; image appearance was tuned against SFR t
 ### Round 3 set: the 2026 field
 
     <Blender> -b --factory-startup --python-exit-code 1 -P scenes/field_2026/render_set.py -- --width 960 --seeds 5000-6009 --out data/synth/r3/raw
-    uv run --no-project --with opencv-python-headless --with numpy render/finish.py data/synth/r3/raw data/synth/r3/yolo
+    uv run --no-project --with opencv-python-headless --with numpy render/finish.py data/synth/r3/raw data/synth/r3/yolo --unreadable render/unreadable_r3.txt
     uv run --no-project --with opencv-python-headless --with numpy render/check_set.py data/synth/r3/raw data/synth/r3/yolo
 
 `render/guarded.sh` runs the first command on a Mac in use: one Blender, low priority, frozen while the machine is hot.
 
-ROUND3_COUNTS
+The set has 1030 images (4 more were too dark): 861 red and 781 blue labels, 224 images without a label. In 584 images (57%) at
+least one labelled bumper is 20 to 75% hidden. Labels by hidden share: under 5% 493, 5-20% 175, 20-40% 278, 40-60% 338, 60-75%
+178, over 75% 180. Seeds 4000-4023 were the pilot, with more coloured light and camera robot parts than the rest, and seeds
+5000-5074 asked for more hidden bumpers (`HIDE` 0.72). Mean time per frame: 10.7 s on an M3 Max, 26.6 s on an M1 Pro (7 frames),
+57 s on a Ryzen 7 5700G (2 frames). `unreadable_r3.txt` lists 14 boxes that a hand review of the faintest ones moved to `ignore.json`.
 
 - Hidden bumpers: `scenes/field_2026/match.py` puts one robot behind another or behind a structure, and `hide.py` drops FUEL,
   a person or a part of the camera robot into the line of sight, until a drawn share (20 to 75%) is hidden.

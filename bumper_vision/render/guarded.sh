@@ -1,6 +1,8 @@
 #!/bin/bash
 # Render seeds on a Mac that people are using: one Blender, low priority, few CPU threads. It freezes while the machine is
 # hot or on battery, quits Blender when memory or disk run short, and continues by itself. Finished seeds are kept.
+# Blender's shader cache grows by about 8 MB per frame, in $(getconf DARWIN_USER_CACHE_DIR)/org.blenderfoundation.blender.
+# DISK_FLOOR_GB sets the free disk it must leave (30).
 #   render/guarded.sh <Blender> <script.py> <threads> [render_set.py options]
 cd "$(dirname "$0")/.." || exit 1
 blender=$1 script=$2 threads=$3
@@ -8,7 +10,7 @@ shift 3
 
 full() {
     sysctl -n vm.swapusage | awk '{ gsub("M", "", $6); if ($6 + 0 > 4096) print "swap " $6 "M" }'
-    df -g /System/Volumes/Data | awk 'NR == 2 && $4 < 30 { print "disk " $4 "G" }'
+    df -k /System/Volumes/Data | awk -v floor="${DISK_FLOOR_GB:-30}e9" 'NR == 2 && $4 * 1024 < floor { print "disk " $4 * 1024 / 1e9 " GB" }'
 }
 hot() {
     pmset -g batt | grep -q "AC Power" || echo "on battery"

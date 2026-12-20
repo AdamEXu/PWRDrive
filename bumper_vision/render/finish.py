@@ -26,7 +26,9 @@ def main():
     p.add_argument("raw", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--clean", action="store_true", help="labels only, no camera effects")
+    p.add_argument("--unreadable", type=Path, help="seed#robot lines: boxes a hand review sent to ignore.json")
     args = p.parse_args()
+    unreadable = set(args.unreadable.read_text().split()) if args.unreadable else set()
     if args.out.exists():
         shutil.rmtree(args.out)
     for kind in ("images", "labels"):
@@ -45,6 +47,8 @@ def main():
         lens, map_path = info["camera"], meta.with_name(f"{meta.stem}_whole.png")
         whole = cv2.imread(str(map_path), cv2.IMREAD_GRAYSCALE) if map_path.exists() else None
         found, skipped = boxes.find(ids, info["robots"], image, lens["focal_mm"] / lens["sensor_mm"] * 640, whole)
+        refused = [{**b, "reason": "review"} for b in found if f"{info['seed']}#{b['robot']}" in unreadable]
+        found, skipped = [b for b in found if b["robot"] not in {r["robot"] for r in refused}], skipped + refused
         name = f"synth_{meta.stem}"
         h, w = image.shape[:2]
         cv2.imwrite(str(args.out / "images/train" / f"{name}.jpg"), image, [cv2.IMWRITE_JPEG_QUALITY, 95])
