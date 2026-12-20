@@ -50,21 +50,24 @@ TURNS = ("fitted", "varied", "fast", "varied")
 VALIDATION_POPULATIONS = 4  # every other one fast
 SCRIPTED = tuple(Lineup)[: Lineup.DEFENDED + 1]
 # With human-like robots the rest of the worlds leans toward what they cannot teach.
-REST = (0.06, 0.10, 0.04, 0.07, 0.05, 0.11, 0.23, 0.22, 0.12, 0.0)
+REST = (0.05, 0.09, 0.03, 0.06, 0.05, 0.16, 0.22, 0.20, 0.14, 0.0)
 V2_LINEUPS = (0.05, 0.11, 0.05, 0.06, 0.04, 0.11, 0.20, 0.22, 0.16, 0.0)
+# With version 2's timeout of -2 and bumps at -3, the first try stopped bumping but began to run
+# out of time in mixed traffic.
 REWARD = ArenaReward(
+    timeout=-8.0,
     hit=0.8,
     proximity=-0.05,
     foul=-18.0,
     victim_share=0.0,
     bump_still=-3.0,
-    bump_team=-3.0,
-    bump_opponent=-1.5,
-    rub=-1.5,
-    protected=-3.0,
+    bump_team=-2.5,
+    bump_opponent=-1.0,
+    rub=-1.0,
+    protected=-2.0,
 )
 # (share of the run, KL target, least std, entropy bonus)
-PHASES = ((0.6, 0.009, 0.12, 0.002), (1.0, 0.004, 0.06, 0.0005))
+PHASES = ((0.55, 0.006, 0.10, 0.001), (1.0, 0.004, 0.06, 0.0005))
 
 
 def troubles() -> list[str]:
@@ -317,7 +320,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     t.add_argument("--batch", type=int, default=16384)
     t.add_argument("--gamma", type=float, default=0.995)
     t.add_argument("--lam", type=float, default=0.95)
-    t.add_argument("--lr", type=float, default=1e-4)
+    t.add_argument("--lr", type=float, default=5e-5)
     t.add_argument("--lr-max", type=float, default=1e-3)
     t.add_argument("--critic-warmup", type=int, default=40, help="iterations before it changes")
     t.add_argument("--pool-every", type=int, default=20)
