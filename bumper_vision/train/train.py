@@ -4,6 +4,7 @@
 """
 
 import argparse
+import fcntl
 import os
 import shutil
 import time
@@ -67,15 +68,17 @@ def continue_sampling(trainer):
 
 
 def keep_copy(trainer):
-    """Copies of both checkpoints, so that losing the drive or the process during a write costs one epoch."""
-    copies = trainer.wdir / "copies"
-    copies.mkdir(exist_ok=True)
+    """Copies of both checkpoints after each epoch, and those of the epoch before, so that a shutdown during a write is harmless."""
+    part, copies, older = (trainer.wdir / name for name in ("copies.part", "copies", "copies.older"))
+    part.mkdir(exist_ok=True)
     for path in (trainer.last, trainer.best):
-        part = copies / f"{path.name}.part"
-        shutil.copyfile(path, part)
-        with part.open("rb+") as f:
-            os.fsync(f.fileno())
-        part.replace(copies / path.name)
+        shutil.copyfile(path, part / path.name)
+        with (part / path.name).open("rb+") as f:
+            fcntl.fcntl(f, fcntl.F_FULLFSYNC)  # os.fsync leaves the data in the drive's own cache on macOS
+    shutil.rmtree(older, ignore_errors=True)
+    if copies.exists():
+        copies.rename(older)
+    part.rename(copies)
 
 
 def epoch_of(path):
@@ -87,12 +90,15 @@ def epoch_of(path):
 
 
 def last_epoch(weights):
-    epochs = [epoch_of(weights / name) for name in ("last.pt", "best.pt")]
-    if None in epochs and (weights / "copies/last.pt").exists():
-        for name in ("last.pt", "best.pt"):
-            shutil.copyfile(weights / "copies" / name, weights / name)
-        return epoch_of(weights / "last.pt")
-    return epochs[0]
+    """Epoch to continue from, after replacing damaged checkpoints by the newest good pair."""
+    names = ("last.pt", "best.pt")
+    for folder in (weights, weights / "copies", weights / "copies.older"):
+        epochs = [epoch_of(folder / name) for name in names]
+        if None not in epochs:
+            for name in names if folder != weights else ():
+                shutil.copyfile(folder / name, weights / name)
+            return epochs[0]
+    return None
 
 
 def main():
@@ -129,7 +135,8 @@ def main():
     model.add_callback("on_model_save", keep_copy)
     start = time.time()
     model.train(trainer=Trainer, device="mps", workers=2, **settings)
-    shutil.rmtree(out / "weights/copies")
+    for name in ("copies", "copies.older"):
+        shutil.rmtree(out / "weights" / name, ignore_errors=True)
     (out / "done").write_text(f"{time.time() - start:.0f}\n")
 
 

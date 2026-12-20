@@ -2,8 +2,8 @@
 # Train a list of runs one after another on a Mac in use. Safe to rerun: skips finished runs, continues interrupted ones.
 #   DRIVE=/Volumes/T9 TMPDIR=... sh train/queue.sh runs/train3 "real 0 32" "r1 0 32 _tag --weights yolo11s.pt"
 # Each run: arm, seed, epochs, then optionally a tag and more train.py arguments.
-# Training stops while the laptop is unplugged with 30% of its battery or less, short of memory or disk, needed by another GPU job, or DRIVE is not
-# mounted, and continues from the last epoch. It is frozen in place while the laptop is hot.
+# Training stops while the laptop is short of memory or disk, needed by another GPU job, or DRIVE is not mounted, and
+# continues from the last epoch. It is frozen in place while the laptop is hot. A new queue takes over a run in progress.
 cd "$(dirname "$0")/.." || exit 1
 project=$1
 shift
@@ -12,7 +12,6 @@ trouble() {
     pgrep -f 'pwrdrive\.learned_driving\.(arena_)?train|runs/.*learned_driving.*train|MacOS/Blender (-b|--background)' >/dev/null && echo "another GPU job"
     sysctl -n vm.swapusage | awk '{ gsub("M", "", $6); if ($6 + 0 > 4096) print "swap " $6 "M" }'
     df -k /System/Volumes/Data | awk 'NR == 2 && $4 * 1024 < 8e9 { print "disk " $4 * 1024 / 1e9 " GB" }'
-    pmset -g batt | awk '/AC Power/ { exit } match($0, /[0-9]+%/) { if (substr($0, RSTART, RLENGTH - 1) + 0 <= 30) print "battery " substr($0, RSTART, RLENGTH) }'
     [ -z "$DRIVE" ] || mount | grep -q " on $DRIVE (" || echo "$DRIVE is not mounted"
 }
 hot() { [ "$(notifyutil -g com.apple.system.thermalpressurelevel | awk '{ print $2 }')" != 0 ]; }
@@ -51,14 +50,17 @@ for run in "$@"; do
     [ $# -gt 0 ] && shift
     out="$project/$arm${tag}_s$seed"
     failures=0
-    wait_until_clear
     while [ ! -e "$out/done" ] && [ $failures -lt 3 ]; do
-        wait_until_clear
-        [ -e "$out/done" ] && break
+        pid=$(pgrep -f "train/train.py $arm --seed $seed .*--tag $tag( |\$)" | head -1)
+        [ -n "$pid" ] || wait_until_clear
         mkdir -p "$out" || { failures=$((failures + 1)); continue; }
-        say "START $out, $(sysctl -n vm.swapusage | awk '{ print $6 }') swap, $(df -h /System/Volumes/Data | awk 'NR == 2 { print $4 }') free"
-        nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" >>"$out/log.txt" 2>&1 &
-        pid=$!
+        if [ -n "$pid" ]; then
+            say "ADOPT $out, process $pid"
+        else
+            say "START $out, $(sysctl -n vm.swapusage | awk '{ print $6 }') swap, $(df -h /System/Volumes/Data | awk 'NR == 2 { print $4 }') free"
+            nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" >>"$out/log.txt" 2>&1 &
+            pid=$!
+        fi
         stopped= frozen=
         while kill -0 $pid 2>/dev/null; do
             sleep 10
