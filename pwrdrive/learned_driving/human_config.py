@@ -93,7 +93,8 @@ class HumanConfig:
     defenders: tuple[float, float, float] = (0.25, 0.15, 0.06)  # share by level
     keen: Pair = (0.3, 0.8)  # chance that a defender defends after a visit to a place
     casual: float = 0.01  # the same chance for everybody else
-    defend_s: Pair = (6.0, 0.6)  # median and log spread of how long it stays with a robot
+    defend_s: float = 8.0  # median of how long it stays with a robot
+    defend_spread: float = 0.7  # standard deviation of that length's logarithm
     defend_gap: Pair = (0.95, 1.25)  # m between centres that it aims for
     defend_angle: Pair = (0.0, 1.6)  # rad between its place and its target's way
 

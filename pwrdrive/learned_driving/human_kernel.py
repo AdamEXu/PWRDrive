@@ -76,6 +76,7 @@ H_BEND, H_SLOW = AT["bend_cost"], AT["wait_cost"]
 H_DWELL_GAIN, H_EFFORT, H_SHORT = AT["dwell_gain"], AT["effort"], AT["short_stop"]
 H_PASS, H_WOBBLE_S, H_DEAD = AT["pass_through"], AT["wobble_s"], AT["dead"]
 H_DEFENDERS, H_KEEN, H_CASUAL = AT["defenders"], AT["keen"], AT["casual"]
+H_DEFEND_SPREAD = AT["defend_spread"]
 H_DEFEND_S, H_POS, H_VEL = AT["defend_s"], AT["judge_pos"], AT["judge_vel"]
 H_PICKUP_STOP, H_NEAR = AT["pickup_stop"], AT["near"]
 H_MISJUDGE, H_MARGIN, H_TURNS = AT["misjudge"], AT["zone_margin"], AT["turns"]
@@ -411,7 +412,7 @@ def _done_here(w, F, K, j):
         return
     if _rnd(w) < t[T_DEFEND] and _find_mark(w, F, K, j):
         m[M_MODE] = DEFEND
-        m[M_UNTIL] = h[H_DEFEND_S] * math.exp(h[H_DEFEND_S + 1] * _normal(w))
+        m[M_UNTIL] = h[H_DEFEND_S] * math.exp(h[H_DEFEND_SPREAD] * _normal(w))
         m[M_HELD] = 0.0
         m[M_ANGLE] = t[T_ANGLE] * _uni(w, -1.0, 1.0)
         w.role[j], w.mark[j] = DEFENDER_ROLE, int(m[M_MARK])

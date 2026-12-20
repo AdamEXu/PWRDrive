@@ -327,8 +327,8 @@ SHARED = {
     "headway": (0.0, 1.0),
     "room_opponent": (0.6, 2.2), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
     "care": (0.2, 6.0), "bend_cost": (0.2, 3.0), "wait_cost": (0.1, 2.0), "horizon": (0.6, 2.6),
-    "push_on": (0.0, 1.0), "defend_s": (0.3, 12.0), "defend_gap": (0.8, 1.5),
-    "defend_angle": (0.0, 2.6), "creep": (0.2, 1.5),
+    "push_on": (0.0, 1.0), "defend_s": (4.0, 16.0), "defend_spread": (0.3, 1.0),
+    "defend_gap": (0.8, 1.5), "defend_angle": (0.0, 2.6), "creep": (0.2, 1.5),
 }  # fmt: skip
 BY_GAME = {
     "dwell_gain": (0.3, 1.5), "errand": (0.0, 1.0), "direct": (0.0, 1.0), "detours": (0.0, 4.0),
@@ -352,7 +352,7 @@ def _unpack(x: np.ndarray, space: dict) -> dict:
         size = np.size(getattr(HumanConfig(), k))
         v = lo + (hi - lo) * np.clip(x[at : at + size], 0, 1)
         at += size
-        if size == 2 and k != "defend_s":
+        if size == 2:
             v = np.sort(v)
         out[k] = round(float(v[0]), 3) if size == 1 else tuple(v.round(3).tolist())
     return out
