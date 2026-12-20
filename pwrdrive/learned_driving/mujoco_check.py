@@ -3,6 +3,8 @@
     uv run python -m pwrdrive.learned_driving.mujoco_check --episodes 100
     uv run python -m pwrdrive.learned_driving.mujoco_check --controllers v2 policy retuned \
         --out runs/learned_driving/v2/eval/mujoco
+    uv run python -m pwrdrive.learned_driving.mujoco_check --controllers v3 v2 retuned \
+        --split held_out_v3 --out runs/learned_driving/v3/eval/mujoco
 
 The robot under test is the real `Sim` robot: four torque-limited modules on a battery, tire
 friction under the measured wheel loads, pitch and roll. The other robots, the sensor error,
@@ -41,6 +43,7 @@ from .config import EnvConfig, Randomization, Scenario, seeds_for
 from .env import DriveEnv, EnvSpec
 from .evaluate import load_controller, summarize
 from .geometry import clip
+from .human_population import V3
 from .kernel import drive_tick, end_decision, plan_others, world_tick, write_obs
 
 _FIELD = """
@@ -69,7 +72,12 @@ half = [0.5, 0.5, 1.5]
 
 
 # These were made for the arena and need its observation.
-ARENA_CONTROLLERS = {"v2": str(CHECKPOINTS / "driver.npz"), "retuned": "baseline"}
+ARENA_CONTROLLERS = {
+    "v2": str(CHECKPOINTS / "driver.npz"),
+    "v3": str(V3 / "driver.npz"),
+    "control": str(V3 / "control.npz"),
+    "retuned": "baseline",
+}
 
 
 def nominal_plant() -> EnvConfig:
@@ -133,9 +141,16 @@ class MujocoRobot:
         return x, y, yaw, vel[0], vel[1], vel[5]
 
 
-def run_one(who: str, seed: int, scenario: int, robot: MujocoRobot | None, config: EnvConfig):
+def run_one(
+    who: str,
+    seed: int,
+    scenario: int,
+    robot: MujocoRobot | None,
+    config: EnvConfig,
+    split: str = "held_out",
+):
     """One episode's final STATE record and its (tick, 3) path of x, y, speed."""
-    env = DriveEnv(1, config, split="held_out", threads=1)
+    env = DriveEnv(1, config, split=split, threads=1)
     obs = env.reset(seeds=np.array([seed], np.uint64), scenarios=Scenario(scenario))
     S, F, K = env.state, env.field.arrays, env._k
     S["az"] = 0.0  # where MuJoCo's modules start
@@ -174,20 +189,21 @@ def run_one(who: str, seed: int, scenario: int, robot: MujocoRobot | None, confi
 _robot: MujocoRobot | None = None
 
 
-def _job(task, config):
+def _job(task, config, split):
     global _robot
     who, physics, seed, scenario = task
     if physics == "mujoco" and _robot is None:
         warnings.simplefilter("ignore")
         field = DriveEnv(1, config, threads=1).field.arrays
         _robot = MujocoRobot(field.length, field.width)
-    final, _ = run_one(who, seed, scenario, _robot if physics == "mujoco" else None, config)
+    final, _ = run_one(who, seed, scenario, _robot if physics == "mujoco" else None, config, split)
     return np.array([final], kernel.STATE)
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--episodes", type=int, default=100, help="per scenario")
+    p.add_argument("--split", choices=("held_out", "held_out_v3"), default="held_out")
     p.add_argument("--workers", type=int, default=6)
     names = (*CONTROLLERS, *ARENA_CONTROLLERS)
     p.add_argument("--controllers", nargs="+", choices=names, default=tuple(CONTROLLERS))
@@ -195,10 +211,10 @@ def main() -> None:
     args = p.parse_args()
     config = nominal_plant()
     keys = [(w, m) for w in args.controllers for m in ("kinematic", "mujoco")]
-    episodes = [(int(s), int(k)) for k in Scenario for s in seeds_for("held_out", k, args.episodes)]
+    episodes = [(int(s), int(k)) for k in Scenario for s in seeds_for(args.split, k, args.episodes)]
     tasks = [(*key, *ep) for key in keys for ep in episodes]
     with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
-        finals = list(pool.map(partial(_job, config=config), tasks, chunksize=8))
+        finals = list(pool.map(partial(_job, config=config, split=args.split), tasks, chunksize=8))
     n = len(episodes)
     runs = {key: np.concatenate(finals[i * n : (i + 1) * n]) for i, key in enumerate(keys)}
 
