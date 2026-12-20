@@ -11,6 +11,7 @@ z = 0, x 0 to 16.541, y 0 to 8.069. Crowd, hall, lights and camera come from the
 `build_field.py` copies the CAD from the AdvantageScope cache and needs about 2 minutes. `build_people.py` and
 `fetch_assets.py` in `scenes/` must have run too. `render/finish.py` works on the output unchanged.
 
+- `hide.py`: hides part of a bumper behind FUEL, people or the camera robot's own parts, measured by ray casting.
 - `layout.py`: floor plan and AprilTag cells. `fuel.py`: where the balls lie. `match.py`: robot and camera poses.
 - `randomize.py`: `setup()` and the rest of the shared interface. It swaps the field-specific functions of
   `scenes/randomize.py` while that runs, so changes there carry over.

@@ -25,8 +25,8 @@ BROKEN_FILL, MIN_CONTRAST = 0.5, 42.0
 # has the Lab colour of its surroundings and no detail inside: motion blur, haze or a reflection has erased it.
 FAINT_AREA = 3000.0
 MIN_DIFFERENCE, MIN_DETAIL = 13.0, 13.0
-# Slivers thinner than this do not stretch a box, unless the bumper is mostly slivers.
-SLIVER, SOLID_SHARE = 1.6, 0.6
+# Slivers thinner than this do not stretch a box, unless they make up a good part of the bumper.
+SLIVER, SOLID_SHARE = 1.6, 0.8
 SIDE_METRES = 0.85 * 0.13
 
 

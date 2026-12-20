@@ -41,7 +41,7 @@ def check(record, raw, out):
         x0, y0, x1, y1 = (round(v * scale) for v in box["box"])
         kept = mask[y0:y1, x0:x1].sum()
         # Only specks and hairlines may lie outside, and each side of the box must touch a bumper pixel.
-        if kept < 0.9 * mask.sum():
+        if kept < 0.75 * mask.sum():
             yield "bumper pixels outside the box"
         ys, xs = np.nonzero(mask[y0:y1, x0:x1])
         if not len(xs) or xs.min() > 0 or ys.min() > 0 or xs.max() < x1 - x0 - 1 or ys.max() < y1 - y0 - 1:

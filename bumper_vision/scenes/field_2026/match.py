@@ -31,7 +31,7 @@ GAME_ROBOTS = (*FUEL_CARRIERS, "low_box", "hooded_shooter", "tilting_shooter", "
 # Heights of the plates on the planned robot, see docs/camera_hardware.md.
 MOUNTS = (0.2527, 0.3800, 0.4747, 0.4937)
 # Share of frames without a bumper, and of the rest, how often one is hidden on purpose and by what.
-EMPTY, HIDE = 0.08, 0.72
+EMPTY, HIDE = 0.08, 0.55
 MEANS = {"fuel": 0.28, "robot": 0.20, "structure": 0.17, "own": 0.21, "person": 0.14}
 HIDDEN = (0.20, 0.75)
 # Rough height of what stands on the floor plan, for lines of sight.

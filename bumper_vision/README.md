@@ -95,7 +95,7 @@ a crash; `sync.sh` collects frames from several machines and stops two workers t
   without visible colour or erased by blur go to `ignore.json`. Hairline slivers do not stretch a box.
 
 Each JSON has `view`, `phase`, `loose`, `guard` and `reef_top_px640`, the visible area of the coloured reef tops.
-Sizes there are in pixels of a frame 640 wide. Frames with a deck across the bottom are cropped like the real ones;
+Sizes there are in pixels of a frame 640 wide. `NNNNNN_id.png` also has values from 200 for what is in front (`labels.COVERS`). Frames with a deck across the bottom are cropped like the real ones;
 the camera robot's bumper is never drawn.
 
 The pilot set is seeds 1000-1499 at 832 px wide and 48 samples. Seeds 1310-1499 came from a Linux CPU, where
@@ -108,6 +108,29 @@ The round 2 set is seeds 2000-3999 in `data/synth/r2/{raw,yolo}`: 1996 frames (4
 `render/counts.py` counts labels by size and hard case. Mean time per frame: 9.2 s on an M3 Max running two or three at once,
 16.3 s on an M1 Pro, 28.7 s on the Ryzen. The problems it fixes were found in round 1's Berkeley results, so Berkeley is no
 longer a fully independent test for it; image appearance was tuned against SFR training frames only.
+
+### Round 3 set: the 2026 field
+
+    <Blender> -b --factory-startup --python-exit-code 1 -P scenes/field_2026/render_set.py -- --width 960 --seeds 5000-6009 --out data/synth/r3/raw
+    uv run --no-project --with opencv-python-headless --with numpy render/finish.py data/synth/r3/raw data/synth/r3/yolo
+    uv run --no-project --with opencv-python-headless --with numpy render/check_set.py data/synth/r3/raw data/synth/r3/yolo
+
+`render/guarded.sh` runs the first command on a Mac in use: one Blender, low priority, frozen while the machine is hot.
+
+ROUND3_COUNTS
+
+- Hidden bumpers: `scenes/field_2026/match.py` puts one robot behind another or behind a structure, and `hide.py` drops FUEL,
+  a person or a part of the camera robot into the line of sight, until a drawn share (20 to 75%) is hidden.
+- `visible_fraction.json` lists the visible share of every labelled bumper in label-line order. 1 means everything the robot
+  alone would show inside the frame; its own body, its intake and the frame edge do not count as hiding. `frames.json` says
+  what hides the rest (`hidden_by`). Clear panels do not hide.
+- Cameras: half are the lenses above. The rest stand for the planned robot camera, an Arducam B0495 at 960x600, half with
+  its stock lens (77 to 86 degrees, since the true distortion is unknown) and half with a 120 degree lens (114 to 126) of
+  varying barrel distortion (`scenes/lenses.py`). Blender renders the distortion, so the id map and labels have it too;
+  `scenes/check_lenses.py` measures that they agree within 0.25 px. Mounts follow `docs/camera_hardware.md`. The sensor model in
+  `camera.py` is a guess: the camera has not been bought or measured.
+- `spec.broaden()` adds fabrics, sheens, wear and outlined numbers; `vary_lamps()` adds tinted, coloured, uneven and dim halls.
+- 8% of frames are planned without bumpers, with red and blue clutter in the set-up scenes.
 
 ## Training comparison, round 1
 
