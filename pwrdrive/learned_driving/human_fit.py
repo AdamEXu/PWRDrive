@@ -3,6 +3,7 @@
     uv run python -m pwrdrive.learned_driving.human_fit profiles     # human_play/profiles.json
     uv run python -m pwrdrive.learned_driving.human_fit tune         # hours; can be resumed
     uv run python -m pwrdrive.learned_driving.human_fit compare      # both approaches, check events
+    uv run python -m pwrdrive.learned_driving.human_fit table        # matches written by human_sim
 
 Everything here reads development events only. They are split once more by event: `fit` events
 give the profiles and were used for tuning, `check` events only for judging.
@@ -85,11 +86,15 @@ def _real() -> dict[str, np.ndarray]:
     return {c: table[c].to_numpy(zero_copy_only=False) for c in table.column_names}
 
 
+def events_of(part: str) -> list[str]:
+    """Development events: `fit`, `check`, or `all`."""
+    return load("development") if part == "all" else split_events()[part]
+
+
 def real_rows(year: int, part: str) -> dict[str, np.ndarray]:
-    """Metrics per robot-match of the `fit` or `check` events, or of `all`."""
+    """Metrics per robot-match."""
     real = _real()
-    events = load("development") if part == "all" else split_events()[part]
-    pick = (real["season"] == year) & np.isin(real["event"], events)
+    pick = (real["season"] == year) & np.isin(real["event"], events_of(part))
     return {k: v[pick] for k, v in real.items()}
 
 
@@ -187,7 +192,7 @@ def _cached(year: int, part: str, jobs: int) -> dict:
     if not path.exists():
         with ProcessPoolExecutor(jobs) as pool:
             parts = []
-            for event in split_events()[part]:
+            for event in events_of(part):
                 if event.startswith(str(year)):
                     parts += measure_tracks(event, "development", PROCESSED, {}, pool, jobs)
         result = combine(parts)
@@ -304,7 +309,8 @@ def itineraries(year: int, part: str = "fit") -> np.ndarray:
 # Habits of people, the same in every game, and habits that depend on the game: (low, high) limits.
 SHARED = {
     "speed_gain": (0.9, 1.5), "accel_gain": (0.8, 2.2), "brake_gain": (0.8, 2.2),
-    "side_gain": (0.8, 3.0), "effort": (0.2, 1.0), "flat_out": (2.0, 16.0), "wobble": (0.0, 0.5), "wobble_s": (0.3, 3.0),
+    "side_gain": (0.8, 3.0), "effort": (0.2, 1.0), "flat_out": (2.0, 16.0),
+    "wobble": (0.0, 0.5), "wobble_s": (0.3, 3.0),
     "late_brake": (0.3, 1.0), "berth": (0.0, 1.0), "room_team": (0.9, 2.6),
     "room_opponent": (0.6, 2.2), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
     "care": (0.2, 6.0), "bend_cost": (0.2, 3.0), "wait_cost": (0.1, 2.0), "horizon": (0.6, 2.6),
@@ -388,6 +394,41 @@ def tune(rounds: int, matches: int, jobs: int, folder: Path) -> None:
             print(k + 1, score.mean(0).round(3), score.min(0).round(3), flush=True)
 
 
+def load_simulated(folder: Path, year: int, pool, jobs: int) -> dict:
+    """What `human_sim --out folder` wrote, in the shape of `simulate`."""
+    levels = json.loads((folder / "tracks" / f"{year}sim.levels.json").read_text())
+    parts = measure_tracks(f"{year}sim", folder.name, folder.parent, levels, pool, jobs)
+    return combine(parts)
+
+
+def table(folder: Path, part: str, jobs: int) -> None:
+    """Real and simulated spreads side by side: 10th, 50th and 90th percentile."""
+    show = lambda rows, k: " ".join(  # noqa: E731
+        f"{v:7.2f}" for v in np.nanpercentile(rows[k].astype(float), (10, 50, 90))
+    )
+    with ProcessPoolExecutor(jobs) as pool:
+        for year in SEASONS:
+            people, robots = real(year, part, jobs), load_simulated(folder, year, pool, jobs)
+            apart = distances(robots, people)
+            print(f"{year}: mean distance {loss(apart):.3f}; real {part} events, then simulated")
+            for k in METRICS:
+                if k in apart:
+                    a, b = show(people["rows"], k), show(robots["rows"], k)
+                    print(f"  {k:22}{a}  |{b}  |{apart[k]:6.2f}")
+            for k in COUNTS:
+                a, b = people["per_match"][k], robots["per_match"][k]
+                print(f"  {k + ' per match':44}{a:8.2f}{b:8.2f}{apart[k + ' per match']:8.2f}")
+            for k in ("speed_p95", "accel_p95", "cycle"):
+                mid = [
+                    [np.nanmedian(s["rows"][k][s["rows"]["level"] == v].astype(float))
+                     for v in LEVELS] for s in (people, robots)
+                ]  # fmt: skip
+                print(f"  {k} by level", *(np.round(m, 2).tolist() for m in mid))
+            for k, v in apart.items():
+                if any(w in k for w in ("opponents", "teammates")):
+                    print(f"  {k:44}{v:24.2f}")
+
+
 def compare(matches: int, jobs: int) -> dict:
     """Both approaches and real `fit` events against the `check` events nobody tuned on."""
     out: dict = {}
@@ -407,14 +448,18 @@ def compare(matches: int, jobs: int) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("action", choices=("profiles", "tune", "compare"))
+    p.add_argument("action", choices=("profiles", "tune", "compare", "table"))
     p.add_argument("--rounds", type=int, default=40)
     p.add_argument("--matches", type=int, default=90)
     p.add_argument("--jobs", type=int, default=3)
     p.add_argument("--folder", type=Path, default=OUT / "tune")
+    p.add_argument("--simulated", type=Path, default=OUT / "matches", help="for `table`")
+    p.add_argument("--events", choices=("fit", "check", "all"), default="all", help="for `table`")
     args = p.parse_args()
     if args.action == "profiles":
         build_profiles()
+    elif args.action == "table":
+        table(args.simulated, args.events, args.jobs)
     elif args.action == "compare":
         result = compare(args.matches, args.jobs)
         (OUT / "compare.json").write_text(json.dumps(result, indent=1))
