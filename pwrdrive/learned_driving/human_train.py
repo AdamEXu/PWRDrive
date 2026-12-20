@@ -12,7 +12,7 @@ for ones that stand still and for teammates, and nothing for being run into. The
 differs from it in one thing: it meets no human-like robots.
 
 A run resumes where it stopped. It waits while the machine is short of memory or disk, runs on
-battery, or renders with Blender; that time does not count.
+battery, is hot, or renders with Blender; that time does not count.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from .train import SELECTION_OFFSET
 V3 = REPO_ROOT / "runs" / "learned_driving" / "v3"
 GAME = "2025"
 DEFENDERS = (V2 / "defender.npz", V2 / "defender_lawful.npz")
-FREE_DISK_GB = 25
+THERMAL = "com.apple.system.thermalpressurelevel"
 # Iterations take turns: the fitted robots themselves, a population, a fast one, a population.
 TURNS = ("fitted", "varied", "fast", "varied")
 VALIDATION_POPULATIONS = 4  # every other one fast
@@ -70,17 +70,19 @@ REWARD = ArenaReward(
 PHASES = ((0.55, 0.006, 0.10, 0.001), (1.0, 0.004, 0.06, 0.0005))
 
 
-def troubles() -> list[str]:
+def troubles(free_disk_gb: float) -> list[str]:
     def out(*command: str) -> str:
         return subprocess.run(command, capture_output=True, text=True).stdout
 
     found = []
     if (used := swap_used_mb()) > SWAP_LIMIT_MB:
         found.append(f"{used:.0f} MB of swap in use")
-    if (free := shutil.disk_usage(V2).free / 1e9) < FREE_DISK_GB:
+    if (free := shutil.disk_usage(V2).free / 1e9) < free_disk_gb:
         found.append(f"{free:.1f} GB of disk left")
     if "AC Power" not in out("pmset", "-g", "batt"):
         found.append("on battery")
+    if out("notifyutil", "-g", THERMAL).split()[-1:] not in ([], ["0"]):
+        found.append("hot")
     if out("pgrep", "-x", "Blender"):
         found.append("Blender is running")
     return found
@@ -224,7 +226,7 @@ class HumanTrainer(Trainer):
         return result
 
     def wait_for_machine(self) -> None:
-        while found := troubles():
+        while found := troubles(self.args.free_disk_gb):
             print(f"{time.strftime('%T')} paused: {', '.join(found)}", flush=True)
             self.save()
             time.sleep(20)
@@ -312,6 +314,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="trainer state whose critic and input scales to take")  # fmt: skip
     t.add_argument("--human-share", type=float, default=0.85, help="of the worlds")
     t.add_argument("--minutes", type=float, default=175.0, help="of training, in all")
+    t.add_argument("--free-disk-gb", type=float, default=25.0, help="wait while there is less")
     t.add_argument("--unguarded", action="store_true", help="never wait for the machine")
     t.add_argument("--seed", type=int, default=3)
     t.add_argument("--worlds", type=int, default=2560)
