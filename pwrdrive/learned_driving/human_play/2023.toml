@@ -5,16 +5,19 @@ mirrored = true
 teleop = [18.0, 153.0]
 route_radius = 0.66
 profiles = [2023]
+# `weight` is how often a place is used by robots that cross the field for game pieces, `local` by
+# those that stay around their own side.
 places = [
-  { kind = "score", box = [1.9, 0.5, 2.3, 1.6], weight = 30 },
-  { kind = "score", box = [1.9, 1.6, 2.3, 3.4], weight = 34 },
-  { kind = "score", box = [1.9, 3.4, 2.3, 4.9], weight = 36 },
-  { kind = "pickup", box = [15.0, 7.0, 15.95, 7.6], weight = 38 },
-  { kind = "pickup", box = [14.4, 5.8, 15.6, 6.3], weight = 36 },
-  { kind = "pickup", box = [13.3, 5.9, 15.0, 7.5], weight = 10 },
-  { kind = "pickup", box = [5.8, 0.8, 9.5, 6.8], weight = 16 },
-  { kind = "climb", box = [3.2, 2.0, 4.6, 3.5], weight = 1 },
-  { kind = "start", box = [2.0, 0.8, 7.5, 4.9], weight = 1 },
+  { kind = "score", box = [1.9, 0.5, 2.3, 1.6], weight = 28, local = 42 },
+  { kind = "score", box = [1.9, 1.6, 2.3, 3.4], weight = 36, local = 24 },
+  { kind = "score", box = [1.9, 3.4, 2.3, 4.9], weight = 36, local = 34 },
+  { kind = "pickup", box = [15.0, 7.0, 15.95, 7.6], weight = 44, local = 5 },
+  { kind = "pickup", box = [14.4, 5.8, 15.6, 6.3], weight = 40, local = 4 },
+  { kind = "pickup", box = [13.3, 5.9, 15.0, 7.5], weight = 10, local = 4 },
+  { kind = "pickup", box = [5.5, 0.8, 9.8, 6.2], weight = 4, local = 62 },
+  { kind = "pickup", box = [3.2, 0.6, 7.5, 1.3], weight = 2, local = 25 },
+  { kind = "climb", box = [3.2, 2.0, 4.6, 3.5], weight = 1, local = 1 },
+  { kind = "start", box = [2.0, 0.8, 7.5, 4.9], weight = 1, local = 1 },
 ]
 
 [rules]  # 2023 Game Manual
@@ -55,3 +58,22 @@ name = "charge station"
 who = "target"
 left = [0.0, 30.0]
 shape = [[2.95, 1.51], [4.88, 1.51], [4.88, 3.98], [2.95, 3.98]]
+
+# Tuned by `human_fit tune`, written by `human_fit apply`.
+[habits]
+dwell_gain = 0.73
+errand = [0.15, 0.6]
+detours = [0.333, 1.275]
+detour_spread = [1.138, 1.845]
+hesitate = [0.187, 0.909]
+short_stop = 0.703
+pickup_stop = 0.758
+again = [0.127, 0.758]
+pass_through = 0.172
+loyalty = [0.6, 0.95]
+near = 21.183
+lane = [0.356, 0.89]
+defenders = [0.216, 0.16, 0.011]
+keen = [0.274, 0.741]
+casual = 0.008
+direct = 0.4

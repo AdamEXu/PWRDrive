@@ -27,6 +27,7 @@ from .geometry import (
     push_to_free,
     route,
     route_table,
+    structure_gap,
     wrap,
 )
 from .human_config import AT
@@ -37,14 +38,14 @@ TRAITS = (
     "again", "loyalty", "wobble", "room_team", "room_opponent", "notice_team", "notice_opponent",
     "care", "horizon", "push_on", "defend", "gap", "angle", "reaction", "look", "patience",
     "stuck_s", "pin_patience", "obey", "turn_speed", "dies_at", "itinerary", "errand", "lane",
-    "berth", "late_brake",
+    "berth", "late_brake", "local",
 )  # fmt: skip
 MEMORY = (
     "mode", "kind", "left", "stops", "dwell", "timer", "main_x", "main_y", "stick_x", "stick_y",
     "slow", "seen", "next_at", "look_at", "wobble", "effort", "misjudge", "yaw", "bent",
-    "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score",
-    "fav_pickup", "node", "back_x", "back_y", "final", "lane", "length", "obeys", "apart", "ways", "redraw",
-    "kept",
+    "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score_x",
+    "fav_score_y", "fav_pickup_x", "fav_pickup_y", "node", "back_x", "back_y", "final",
+    "lane", "length", "obeys", "apart", "ways", "redraw", "kept",
 )  # fmt: skip
 T = {name: i for i, name in enumerate(TRAITS)}
 M = {name: i for i, name in enumerate(MEMORY)}
@@ -54,12 +55,12 @@ N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 10
  T_AGAIN, T_LOYALTY, T_WOBBLE, T_ROOM_TEAM, T_ROOM_OPPONENT, T_NOTICE_TEAM, T_NOTICE_OPPONENT,
  T_CARE, T_HORIZON, T_PUSH_ON, T_DEFEND, T_GAP, T_ANGLE, T_REACTION, T_LOOK, T_PATIENCE,
  T_STUCK_S, T_PIN_PATIENCE, T_OBEY, T_TURN_SPEED, T_DIES_AT,
- T_ITINERARY, T_ERRAND, T_LANE, T_BERTH, T_LATE_BRAKE) = range(N_TRAITS)  # fmt: skip
+ T_ITINERARY, T_ERRAND, T_LANE, T_BERTH, T_LATE_BRAKE, T_LOCAL) = range(N_TRAITS)  # fmt: skip
 (M_MODE, M_KIND, M_LEFT, M_STOPS, M_DWELL, M_TIMER, M_MAIN_X, M_MAIN_Y, M_STICK_X, M_STICK_Y,
  M_SLOW, M_SEEN, M_NEXT_AT, M_LOOK_AT, M_WOBBLE, M_EFFORT, M_MISJUDGE, M_YAW, M_BENT,
- M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE,
- M_FAV_PICKUP, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL, M_LANE, M_LENGTH, M_OBEYS,
- M_APART, M_WAYS, M_REDRAW, M_KEPT) = range(N_MEMORY)  # fmt: skip
+ M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE_X,
+ M_FAV_SCORE_Y, M_FAV_PICKUP_X, M_FAV_PICKUP_Y, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL,
+ M_LANE, M_LENGTH, M_OBEYS, M_APART, M_WAYS, M_REDRAW, M_KEPT) = range(N_MEMORY)  # fmt: skip
 
 DRIVE, STAND, DEFEND, RETREAT, DEAD = 0.0, 1.0, 2.0, 3.0, 4.0
 SCORE, PICKUP, CLIMB, START = 0, 1, 2, 3
@@ -68,7 +69,7 @@ TARGET, VISITOR = 0, 1  # `human_config.WHO`
 
 H_SPEED_GAIN, H_ACCEL_GAIN, H_BRAKE_GAIN = AT["speed_gain"], AT["accel_gain"], AT["brake_gain"]
 H_SIDE_GAIN = AT["side_gain"]
-H_FLAT_OUT = AT["flat_out"]
+H_FLAT_OUT, H_DIRECT = AT["flat_out"], AT["direct"]
 H_BEND, H_SLOW = AT["bend_cost"], AT["wait_cost"]
 H_DWELL_GAIN, H_EFFORT, H_SHORT = AT["dwell_gain"], AT["effort"], AT["short_stop"]
 H_PASS, H_WOBBLE_S, H_DEAD = AT["pass_through"], AT["wobble_s"], AT["dead"]
@@ -82,6 +83,7 @@ _PACES = np.array([1.0, 0.5])
 ARRIVE, PASS_BY = 0.30, 0.7  # m
 H_AHEAD = 0.15  # m before a zone's line at which contact is already avoided
 STAND_OFF = 1.9  # m between centres when it must not touch its mark; 6 ft count as apart
+OWN_SPOT = 2.2  # m between the favourite spots of teammates, if there is room
 MOST_POSTS = 24  # structures looked at
 MIND_S = 1.5  # s that a robot stays noticed or overlooked
 
@@ -122,13 +124,16 @@ def human_setup(w, field, K, j, level, itinerary):
         t[T_DEFEND] = _pair(w, h, H_KEEN)
     t[T_DIES_AT] = _uni(w, 0.0, 130.0) if _rnd(w) < h[H_DEAD] else 1e9
     t[T_ITINERARY] = itinerary
+    t[T_LOCAL] = 1.0 - row[5]
+    if t[T_LOCAL] == 0.0:
+        t[T_ERRAND] *= h[H_DIRECT]
     # The plant has to be able to reach the speed it was drawn to have.
     w.plant[j, 3] = min(w.plant[j, 3], w.plant[j, 2] / (1.35 * top))
     m[M_YAW] = w.yaw[j]
     m[M_MARK] = m[M_WAYS] = -1.0
     m[M_SLOW] = 1.0
-    m[M_FAV_SCORE] = _pick_place(w, K, SCORE)
-    m[M_FAV_PICKUP] = _pick_place(w, K, PICKUP)
+    for kind, at in ((SCORE, M_FAV_SCORE_X), (PICKUP, M_FAV_PICKUP_X)):
+        m[at], m[at + 1] = _favourite(w, field, K, j, kind, at)
     m[M_KIND] = SCORE if _rnd(w) < 0.5 else PICKUP
     m[M_STUCK_X], m[M_STUCK_Y] = w.x[j], w.y[j]
     m[M_OBEYS] = 1.0 if _rnd(w) < t[T_OBEY] else 0.0
@@ -236,17 +241,18 @@ def may_cross(w, F, K, j):
 
 
 @njit
-def _pick_place(w, K, kind):
+def _pick_place(w, K, j, kind):
     P = K.human_places
+    c = 6 if w.ht[j, T_LOCAL] == 1.0 else 5
     total = 0.0
     for p in range(P.shape[0]):
-        total += P[p, 5] if P[p, 0] == kind else 0.0
+        total += P[p, c] if P[p, 0] == kind else 0.0
     u = _rnd(w) * total
     at = -1
     for p in range(P.shape[0]):
         if P[p, 0] == kind:
             at = p
-            u -= P[p, 5]
+            u -= P[p, c]
             if u < 0.0:
                 break
     return at
@@ -268,16 +274,35 @@ def point_in(w, F, K, j, p):
 
 
 @njit
+def _favourite(w, F, K, j, kind, at):
+    """A spot of its own for the whole match. Teammates talk, so they share out the spots."""
+    most, bx, by = -1.0, 0.0, 0.0
+    for _ in range(8):
+        x, y = point_in(w, F, K, j, _pick_place(w, K, j, kind))
+        away = OWN_SPOT
+        for i in range(w.n):
+            if i != j and w.team[i] == w.team[j] and w.ht[i, T_ACCEL] > 0.0:
+                away = min(away, math.hypot(x - w.hm[i, at], y - w.hm[i, at + 1]))
+        if away > most:
+            most, bx, by = away, x, y
+        if away >= OWN_SPOT:
+            break
+    return bx, by
+
+
+@njit
 def _choose_spot(w, F, K, j, near):
     """A spot of the kind it needs next, rather within `near` metres or so, and not where a
     teammate is headed."""
     m, t = w.hm[j], w.ht[j]
     kind = int(m[M_KIND])
     for _ in range(8):
-        p = int(m[M_FAV_SCORE] if kind == SCORE else m[M_FAV_PICKUP])
-        if _rnd(w) > t[T_LOYALTY]:
-            p = _pick_place(w, K, kind)
-        x, y = point_in(w, F, K, j, p)
+        if _rnd(w) < t[T_LOYALTY]:
+            at = M_FAV_SCORE_X if kind == SCORE else M_FAV_PICKUP_X
+            x, y = m[at] + 0.3 * _normal(w), m[at + 1] + 0.3 * _normal(w)
+            x, y = push_to_free(F, x, y, F.route_radius)
+        else:
+            x, y = point_in(w, F, K, j, _pick_place(w, K, j, kind))
         if m[M_OBEYS] == 1.0:
             x, y = _keep_out(w, F, K, j, x, y, 0.0)
         m[M_MAIN_X], m[M_MAIN_Y] = x, y
@@ -423,7 +448,7 @@ def _stop_defending(w, F, K, j):
 def go_climb(w, field, K, j):
     """The end of a full match: park at a climbing place and stay there."""
     F = ways_of(w, field, K, j)
-    p = _pick_place(w, K, CLIMB)
+    p = _pick_place(w, K, j, CLIMB)
     m = w.hm[j]
     if p < 0 or m[M_MODE] == DEAD:
         return
@@ -509,10 +534,7 @@ def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
         dx, dy = c * ux - s * uy, s * ux + c * uy
         if k > 0:
             reach = min(0.6 + 0.3 * pace, 1.5)
-            qx, qy = push_to_free(F, x, y, F.route_radius)
-            ex, ey = qx + reach * dx, qy + reach * dy
-            rx, ry = push_to_free(F, ex, ey, F.route_radius)
-            if abs(rx - ex) + abs(ry - ey) > 0.05 or not line_free(F, qx, qy, ex, ey):
+            if structure_gap(F, x + reach * dx, y + reach * dy, w.yaw[j], w.half[j]) < 0.0:
                 continue
         turn = K.human_habits[H_BEND] * (1.0 - c) + 0.25 * abs(a - m[M_BENT]) / math.pi
         if lines:
@@ -675,7 +697,7 @@ def _way(w, F, K, j, dt):
 def _stick(w, F, K, j, dt, fresh, since):
     """What the driver wants the robot to do now, a field velocity. With `fresh` it has just
     reacted to a look, `since` seconds ago."""
-    t, m = w.ht[j], w.hm[j]
+    m = w.hm[j]
     mark = -1
     if m[M_MODE] == RETREAT:
         return m[M_BACK_X], m[M_BACK_Y]

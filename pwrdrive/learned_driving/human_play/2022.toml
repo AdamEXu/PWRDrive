@@ -6,20 +6,22 @@ mirrored = false
 teleop = [16.0, 151.0]
 route_radius = 0.70
 profiles = [2022]
+# `weight` is how often a place is used by robots that cross the field for game pieces, `local` by
+# those that stay around their own side.
 places = [
-  { kind = "score", box = [5.9, 4.1, 7.0, 5.3], weight = 30 },
-  { kind = "score", box = [6.8, 2.0, 8.2, 3.1], weight = 27 },
-  { kind = "score", box = [8.6, 5.1, 9.7, 6.1], weight = 10 },
-  { kind = "score", box = [4.9, 3.4, 6.0, 6.3], weight = 14 },
-  { kind = "score", box = [5.4, 1.7, 7.0, 3.2], weight = 10 },
-  { kind = "score", box = [6.2, 5.5, 8.4, 6.8], weight = 9 },
-  { kind = "pickup", box = [3.4, 6.2, 11.0, 7.7], weight = 30 },
-  { kind = "pickup", box = [0.7, 0.8, 4.4, 5.0], weight = 22 },
-  { kind = "pickup", box = [4.4, 0.6, 12.5, 1.7], weight = 28 },
-  { kind = "pickup", box = [0.7, 0.7, 2.4, 2.2], weight = 8 },
-  { kind = "pickup", box = [10.8, 2.2, 14.0, 6.8], weight = 12 },
-  { kind = "climb", box = [0.7, 5.9, 2.8, 7.6], weight = 1 },
-  { kind = "start", box = [5.0, 1.2, 6.4, 7.2], weight = 1 },
+  { kind = "score", box = [5.9, 4.1, 7.0, 5.3], weight = 34, local = 24 },
+  { kind = "score", box = [6.8, 2.0, 8.2, 3.1], weight = 28, local = 24 },
+  { kind = "score", box = [8.6, 5.1, 9.7, 6.1], weight = 9, local = 6 },
+  { kind = "score", box = [4.9, 3.4, 6.0, 6.3], weight = 13, local = 22 },
+  { kind = "score", box = [5.4, 1.7, 7.0, 3.2], weight = 8, local = 12 },
+  { kind = "score", box = [6.2, 5.5, 8.4, 6.8], weight = 8, local = 12 },
+  { kind = "pickup", box = [3.4, 6.2, 11.0, 7.7], weight = 31, local = 30 },
+  { kind = "pickup", box = [0.7, 0.8, 4.4, 5.0], weight = 22, local = 26 },
+  { kind = "pickup", box = [4.4, 0.6, 12.5, 1.7], weight = 30, local = 30 },
+  { kind = "pickup", box = [0.7, 0.7, 2.4, 2.2], weight = 7, local = 10 },
+  { kind = "pickup", box = [10.8, 2.2, 14.0, 6.8], weight = 10, local = 4 },
+  { kind = "climb", box = [0.7, 5.9, 2.8, 7.6], weight = 1, local = 1 },
+  { kind = "start", box = [5.0, 1.2, 6.4, 7.2], weight = 1, local = 1 },
 ]
 
 [rules]  # 2022 Game Manual
@@ -48,3 +50,22 @@ name = "hangar zone"
 who = "target"
 left = [0.0, 30.0]
 shape = [[0.0, 5.28], [3.27, 5.28], [3.27, 8.23], [0.0, 8.23]]
+
+# Tuned by `human_fit tune`, written by `human_fit apply`.
+[habits]
+dwell_gain = 1.054
+errand = [0.15, 0.6]
+detours = [0.964, 1.133]
+detour_spread = [1.524, 2.14]
+hesitate = [0.208, 0.94]
+short_stop = 0.346
+pickup_stop = 1.007
+again = [0.081, 0.527]
+pass_through = 0.127
+loyalty = [0.6, 0.95]
+near = 24.899
+lane = [0.833, 1.034]
+defenders = [0.186, 0.234, 0.041]
+keen = [0.105, 0.265]
+casual = 0.017
+direct = 0.4

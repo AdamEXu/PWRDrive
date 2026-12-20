@@ -201,7 +201,7 @@ def test_everybody_scores_collects_and_keeps_moving(matches, name):
     assert (moved < 10).mean() < 0.1
     for kind in (0, 1):
         there = np.zeros(pose.shape[:3], bool)
-        for _, x0, y0, x1, y1, _ in g.places[g.places[:, 0] == kind]:
+        for _, x0, y0, x1, y1, *_ in g.places[g.places[:, 0] == kind]:
             inside = (pose > (x0 - 0.5, y0 - 0.5)) & (pose < (x1 + 0.5, y1 + 0.5))
             there |= inside.all(-1)
         assert there.any(-1).mean() > 0.9

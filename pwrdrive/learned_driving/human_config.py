@@ -7,18 +7,21 @@ seasons, so a new game needs one new file. Places are boxes for the blue allianc
 mirrored or turned to match. Rules are facts from the manual and are never tuned.
 
 `PROFILES` holds measured robot-matches of the fitting events: top speed, acceleration, braking,
-stop length and its spread. A simulated robot draws one row of its skill level, which keeps the
+stop length and its spread, and whether the robot fetched game pieces from across the field. A
+simulated robot draws one row of its skill level, which keeps the
 real spread and the real link between, say, speed and acceleration.
 
-Fields marked GUESS have no measurement behind them and are ranges drawn per robot. The others
-were tuned until simulated matches measured like real ones (`human_fit`).
+Fields of `HumanConfig` marked GUESS have no measurement behind them and are ranges drawn per
+robot. The others were tuned until simulated matches measured like real ones (`human_fit tune`):
+how people drive is in human_play/people.toml, the same for every game, and what depends on the
+game is under [habits] in its file.
 """
 
 from __future__ import annotations
 
 import json
 import tomllib
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, fields
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
@@ -30,13 +33,14 @@ from .field import FieldMap, _ccw, _half_planes, _intersect, load_field
 
 PLAY = Path(__file__).with_name("human_play")
 PROFILES = PLAY / "profiles.json"
+PEOPLE = PLAY / "people.toml"
 LEVELS = ("low", "middle", "high")
 KINDS = ("score", "pickup", "climb", "start")
 WHO = ("target", "visitor", "either")  # must be in a zone for contact to be a foul
 ZONE_SIDES = 8
 ALL_MATCH = 900.0  # s
 WALL_GAP = 0.1  # m; a zone's side this close to the field's edge lies on it
-PROFILE_COLUMNS = ("speed_p95", "accel_p95", "brake_p95", "stop_median", "stop_p90")
+PROFILE_COLUMNS = ("speed_p95", "accel_p95", "brake_p95", "stop_median", "stop_p90", "crosses")
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +58,7 @@ class HumanConfig:
     effort: Pair = (0.4, 0.8)  # least share of its top speed on a trip; each draws from here to 1
     flat_out: float = 8.0  # m; on trips this long it uses all of its speed
     errand: Pair = (0.05, 0.5)  # chance that a leg is not direct
+    direct: float = 0.4  # the same chance for robots that cross the field, as a share of it
     detours: Pair = (0.3, 1.8)  # points visited on such a leg beyond the first, on average
     detour_spread: Pair = (0.6, 1.8)  # m that they lie off the way
     hesitate: Pair = (0.3, 0.8)  # share of those points at which it stops
@@ -198,7 +203,7 @@ class Game(NamedTuple):
     field: FieldMap
     mirrored: bool
     teleop: tuple[float, float]
-    places: np.ndarray  # (P, 6): kind, x0, y0, x1, y1, weight
+    places: np.ndarray  # (P, 7): kind, x0, y0, x1, y1, weight, weight for locals
     seasons: tuple[int, ...]  # whose profiles its robots draw from
     habits: HumanConfig
     rules: Rules
@@ -214,13 +219,13 @@ def game(name: str | Path) -> Game:
     raw = tomllib.loads(path.read_text())
     field_path = (path.parent / raw["field"]).resolve()
     places = np.array(
-        [(KINDS.index(p["kind"]), *p["box"], p["weight"]) for p in raw["places"]], float
+        [(KINDS.index(p["kind"]), *p["box"], p["weight"], p["local"]) for p in raw["places"]], float
     )
     for kind in ("score", "pickup", "start"):
         if not (places[:, 0] == KINDS.index(kind)).any():
             raise ValueError(f"{path} names no {kind} place")
-    habits = {k: tuple(v) if isinstance(v, list) else v for k, v in raw.get("habits", {}).items()}
-    habits = replace(HumanConfig(), **habits)
+    tuned = tomllib.loads(PEOPLE.read_text()) | raw.get("habits", {})
+    habits = HumanConfig(**{k: tuple(v) if isinstance(v, list) else v for k, v in tuned.items()})
     field = load_field(field_path, route_radius=raw["route_radius"])
     rules = _rules(raw["rules"], field.arrays.bound)
     return Game(
@@ -295,7 +300,7 @@ def human_arrays(
 
 
 NO_HUMANS = HumanArrays(
-    flat(HumanConfig()), np.zeros((0, 6)), np.zeros((3, 1, 5)), NO_ITINERARIES, 1.0,
+    flat(HumanConfig()), np.zeros((0, 7)), np.zeros((3, 1, 6)), NO_ITINERARIES, 1.0,
     np.zeros(5), np.zeros((0, 4 + 3 * ZONE_SIDES)), np.zeros((3, 0, 1, 3)),
     np.zeros((3, 0), np.int64), np.zeros((3, 0, 2)), np.zeros((3, 0, 0)), 0.5,
 )  # fmt: skip

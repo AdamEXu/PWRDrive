@@ -2,6 +2,7 @@
 
     uv run python -m pwrdrive.learned_driving.human_fit profiles     # human_play/profiles.json
     uv run python -m pwrdrive.learned_driving.human_fit tune         # hours; can be resumed
+    uv run python -m pwrdrive.learned_driving.human_fit apply        # tuned habits -> human_play/
     uv run python -m pwrdrive.learned_driving.human_fit compare      # both approaches, check events
     uv run python -m pwrdrive.learned_driving.human_fit table        # matches written by human_sim
 
@@ -27,7 +28,15 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-from .human_config import LEVELS, PROFILE_COLUMNS, PROFILES, HumanConfig, game
+from .human_config import (
+    LEVELS,
+    PEOPLE,
+    PLAY,
+    PROFILE_COLUMNS,
+    PROFILES,
+    HumanConfig,
+    game,
+)
 from .human_data.clean import MIN_ROBOTS, PROCESSED, load_tracks
 from .human_data.segments import (
     ENDGAME,
@@ -55,6 +64,8 @@ COUNTS = (
     "follow",
     "defend",
     "contest",
+    "close approach",
+    "close approach in a protected place",
 )
 METRICS = (
     "moving_share", "speed_median", "speed_p95", "accel_p95", "brake_p95", "side_accel_p95",
@@ -103,6 +114,7 @@ def build_profiles() -> None:
     out: dict = {"fit_events": split_events()["fit"], "columns": PROFILE_COLUMNS}
     for year in SEASONS:
         rows = real_rows(year, "fit")
+        rows["crosses"] = np.isfinite(rows["cycle"].astype(float))
         table = np.stack([rows[c].astype(float) for c in PROFILE_COLUMNS], -1)
         # A robot that hardly drove says nothing about how it drives.
         ok = np.isfinite(table).all(1) & (table[:, 0] > 0.8)
@@ -318,14 +330,14 @@ SHARED = {
     "defend_angle": (0.0, 2.6),
 }  # fmt: skip
 BY_GAME = {
-    "dwell_gain": (0.3, 1.5), "errand": (0.0, 1.0), "detours": (0.0, 4.0),
+    "dwell_gain": (0.3, 1.5), "errand": (0.0, 1.0), "direct": (0.0, 1.0), "detours": (0.0, 4.0),
     "detour_spread": (0.2, 3.5), "hesitate": (0.0, 1.0), "short_stop": (0.1, 1.2),
     "pickup_stop": (0.3, 1.5), "again": (0.0, 0.8), "pass_through": (0.0, 0.5),
     "loyalty": (0.0, 1.0), "near": (1.5, 60.0), "lane": (0.0, 2.5), "defenders": (0.0, 0.6),
     "keen": (0.0, 1.0), "casual": (0.0, 0.05),
 }  # fmt: skip
 CANDIDATES = 12  # candidates per round
-STEP = 0.12  # of a limit's width, at the start
+STEP = 0.09  # of a limit's width, at the start
 
 
 def _pack(cfg: HumanConfig, space: dict) -> np.ndarray:
@@ -353,8 +365,9 @@ def tune(rounds: int, matches: int, jobs: int, folder: Path) -> None:
     if path.exists():
         state = json.loads(path.read_text())
     else:
-        start = [_pack(HumanConfig(), SHARED)]
-        start += [_pack(game(str(y)).habits, BY_GAME) for y in SEASONS]
+        habits = {y: game(str(y)).habits for y in SEASONS}
+        start = [_pack(habits[SEASONS[0]], SHARED)]
+        start += [_pack(habits[y], BY_GAME) for y in SEASONS]
         state = {"round": 0, "mean": [m.tolist() for m in start],
                  "step": [[STEP] * len(m) for m in start], "history": []}  # fmt: skip
     weights = np.log(CANDIDATES / 2 + 0.5) - np.log(np.arange(1, CANDIDATES // 2 + 1))
@@ -446,9 +459,35 @@ def compare(matches: int, jobs: int) -> dict:
     return out
 
 
+TUNED = "\n# Tuned by `human_fit tune`, written by `human_fit apply`.\n[habits]\n"
+UNSEEN = {"2025": ("2023", "2024")}  # games without recordings take the mean of these
+
+
+def _toml(habits: dict) -> str:
+    show = lambda v: f"[{', '.join(map(str, v))}]" if isinstance(v, list) else str(v)  # noqa: E731
+    return "".join(f"{k} = {show(v)}\n" for k, v in habits.items())
+
+
+def apply(folder: Path) -> None:
+    """Write the tuned habits into human_play/."""
+    habits = json.loads((folder / "state.json").read_text())["habits"]
+    PEOPLE.write_text(
+        "# How people drive, the same in every game. Tuned by `human_fit tune`, written by\n"
+        "# `human_fit apply`; `HumanConfig` explains the names.\n" + _toml(habits["shared"])
+    )
+    for name, sources in UNSEEN.items():
+        habits[name] = {
+            k: np.mean([habits[s][k] for s in sources], axis=0).round(3).tolist()
+            for k in habits[sources[0]]
+        }
+    for name in (*map(str, SEASONS), *UNSEEN):
+        path = PLAY / f"{name}.toml"
+        path.write_text(path.read_text().split(TUNED)[0] + TUNED + _toml(habits[name]))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("action", choices=("profiles", "tune", "compare", "table"))
+    p.add_argument("action", choices=("profiles", "tune", "apply", "compare", "table"))
     p.add_argument("--rounds", type=int, default=40)
     p.add_argument("--matches", type=int, default=90)
     p.add_argument("--jobs", type=int, default=3)
@@ -458,6 +497,8 @@ def main() -> None:
     args = p.parse_args()
     if args.action == "profiles":
         build_profiles()
+    elif args.action == "apply":
+        apply(args.folder)
     elif args.action == "table":
         table(args.simulated, args.events, args.jobs)
     elif args.action == "compare":

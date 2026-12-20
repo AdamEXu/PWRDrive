@@ -69,7 +69,7 @@ def _start(w, F, K, levels, itineraries):
         w.behaviour[j], w.team[j] = HUMAN, 1 if j < 3 else 0
         for attempt in range(500):
             if attempt < 300:
-                x, y = point_in(w, F, K, j, _pick_place(w, K, START))
+                x, y = point_in(w, F, K, j, _pick_place(w, K, j, START))
             else:
                 x, y = _uni(w, 0.0, F.length), _uni(w, 0.0, F.width)
             free = structure_gap(F, x, y, w.yaw[j], w.half[j]) > 0.03

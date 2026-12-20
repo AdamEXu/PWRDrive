@@ -1,0 +1,24 @@
+# How people drive, the same in every game. Tuned by `human_fit tune`, written by
+# `human_fit apply`; `HumanConfig` explains the names.
+speed_gain = 1.087
+accel_gain = 1.2
+brake_gain = 1.383
+side_gain = 1.058
+effort = [0.325, 0.831]
+flat_out = 5.352
+wobble = [0.048, 0.279]
+wobble_s = 1.609
+late_brake = [0.605, 0.898]
+berth = [0.214, 0.486]
+room_team = [1.487, 1.642]
+room_opponent = [0.936, 1.457]
+notice_team = [0.8, 1.0]
+notice_opponent = [0.6, 1.0]
+care = [2.5, 4.5]
+bend_cost = 0.281
+wait_cost = 0.409
+horizon = [1.187, 2.008]
+push_on = [0.099, 0.725]
+defend_s = [7.618, 1.017]
+defend_gap = [0.928, 1.267]
+defend_angle = [0.62, 1.671]

@@ -5,16 +5,19 @@ mirrored = true
 teleop = [18.0, 153.0]
 route_radius = 0.70
 profiles = [2024]
+# `weight` is how often a place is used by robots that cross the field for game pieces, `local` by
+# those that stay around their own side.
 places = [
-  { kind = "score", box = [1.4, 4.6, 1.9, 6.5], weight = 45 },
-  { kind = "score", box = [1.5, 7.2, 2.4, 7.7], weight = 22 },
-  { kind = "score", box = [1.6, 3.2, 3.2, 7.0], weight = 20 },
-  { kind = "score", box = [1.2, 6.5, 2.0, 7.6], weight = 13 },
-  { kind = "pickup", box = [14.9, 0.7, 15.9, 2.2], weight = 62 },
-  { kind = "pickup", box = [13.2, 0.7, 15.0, 1.8], weight = 18 },
-  { kind = "pickup", box = [5.0, 0.7, 11.5, 7.5], weight = 20 },
-  { kind = "climb", box = [3.6, 3.0, 5.2, 5.2], weight = 1 },
-  { kind = "start", box = [1.5, 1.5, 6.0, 7.4], weight = 1 },
+  { kind = "score", box = [1.4, 4.6, 1.9, 6.5], weight = 48, local = 44 },
+  { kind = "score", box = [1.5, 7.2, 2.4, 7.7], weight = 24, local = 20 },
+  { kind = "score", box = [1.6, 3.2, 3.2, 7.0], weight = 16, local = 28 },
+  { kind = "score", box = [1.2, 6.5, 2.0, 7.6], weight = 12, local = 8 },
+  { kind = "pickup", box = [14.9, 0.7, 15.9, 2.2], weight = 74, local = 16 },
+  { kind = "pickup", box = [13.2, 0.7, 15.0, 1.8], weight = 18, local = 8 },
+  { kind = "pickup", box = [5.0, 0.7, 11.5, 7.5], weight = 5, local = 28 },
+  { kind = "pickup", box = [2.8, 0.7, 7.5, 2.6], weight = 3, local = 48 },
+  { kind = "climb", box = [3.6, 3.0, 5.2, 5.2], weight = 1, local = 1 },
+  { kind = "start", box = [1.5, 1.5, 6.0, 7.4], weight = 1, local = 1 },
 ]
 
 [rules]  # 2024 Game Manual
@@ -50,3 +53,22 @@ name = "stage zone"  # corners read off figure 5-5, to about 0.1 m
 who = "either"
 left = [0.0, 20.0]
 shape = [[2.85, 3.85], [5.60, 2.26], [5.87, 2.41], [5.87, 5.80], [5.60, 5.95], [2.85, 4.36]]
+
+# Tuned by `human_fit tune`, written by `human_fit apply`.
+[habits]
+dwell_gain = 0.841
+errand = [0.15, 0.6]
+detours = [0.623, 1.727]
+detour_spread = [0.662, 2.354]
+hesitate = [0.273, 0.677]
+short_stop = 0.841
+pickup_stop = 0.49
+again = [0.251, 0.628]
+pass_through = 0.255
+loyalty = [0.6, 0.95]
+near = 24.238
+lane = [0.053, 1.555]
+defenders = [0.11, 0.189, 0.019]
+keen = [0.083, 0.414]
+casual = 0.019
+direct = 0.4
