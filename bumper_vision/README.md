@@ -109,7 +109,7 @@ The round 2 set is seeds 2000-3999 in `data/synth/r2/{raw,yolo}`: 1996 frames (4
 16.3 s on an M1 Pro, 28.7 s on the Ryzen. The problems it fixes were found in round 1's Berkeley results, so Berkeley is no
 longer a fully independent test for it; image appearance was tuned against SFR training frames only.
 
-## Training comparison
+## Training comparison, round 1
 
 YOLO11n at 640x640 from COCO weights, 16 epochs of 928 images (928 steps) for every arm, so arms differ only in what
 the images are. `prepare.py` writes the arms, `train.py` and `predict.py` run on Side B in `train/.venv`
@@ -130,3 +130,35 @@ Berkeley, 3 seeds, mean and standard deviation:
 |---|---|---|---|---|
 | mAP50 | 0.544 ± 0.023 | 0.599 ± 0.024 | 0.518 ± 0.033 | 0.426 ± 0.029 |
 | mAP50-95 | 0.284 ± 0.014 | 0.321 ± 0.008 | 0.253 ± 0.007 | 0.197 ± 0.012 |
+
+## Training comparison, round 2
+
+64 epochs of 928 images (3,712 steps) for every arm; real-only validation mAP50 does not improve at 128. Arms with
+synthetic images draw half of each epoch from them, going through every image before repeating. Seeds 0 and 2 ran on
+an M3 Max, seed 1 on an M1 Pro, so all arms of a seed share a machine.
+
+    uv run --no-project --with opencv-python-headless --with numpy python train/prepare.py data/real/yolo data/synth/yolo data/synth/r2/yolo data/train640_r2
+    sh train/queue.sh runs/train2/main "real 0 64 _e64" "r1 0 64 _e64" "r2few 0 64 _e64" "r2all 0 64 _e64"
+    train/.venv/bin/python train/predict.py val runs/train2/pred/val runs/train2/main/*_s?     (then test)
+    uv run --no-project --with opencv-python-headless --with numpy python train/report.py runs/train2/pred --split test
+
+`queue.sh` skips finished runs and continues interrupted ones. `misses.py` and `false_alarms.py` sort errors by cause and
+place, the latter from the hand review in `berkeley_alarms.txt`.
+
+Berkeley (332 frames, 361 boxes), mean and standard deviation over 3 seeds, thresholds from validation:
+
+| | mAP50 | mAP50-95 | precision | recall | reef-top alarms per run |
+|---|---|---|---|---|---|
+| real only (429) | 0.540 ± 0.015 | 0.282 ± 0.011 | 0.74 | 0.49 | 7.7 |
+| real + 497 round 1 | 0.637 ± 0.015 | 0.341 ± 0.006 | 0.80 | 0.55 | 8.3 |
+| real + 497 round 2 | 0.677 ± 0.012 | 0.374 ± 0.006 | 0.82 | 0.58 | 1.7 |
+| real + 1,996 round 2 | 0.707 ± 0.013 | 0.401 ± 0.014 | 0.87 | 0.58 | 0.7 |
+| same, YOLO11s | 0.733 ± 0.014 | 0.432 ± 0.012 | 0.82 | 0.65 | 2.0 |
+| same, YOLO11n at 960 px (1 seed) | 0.772 | 0.456 | 0.86 | 0.65 | not reviewed |
+| half the real + 1,996 round 2 (2 seeds) | 0.675 ± 0.010 | 0.382 ± 0.003 | 0.79 | 0.60 | not reviewed |
+
+Resampling matches and frames, 95% intervals for the mAP50 gap: round 2 over round 1 at equal count +0.014 to +0.076;
+1,996 over 497 round 2 images -0.003 to +0.054.
+
+Berkeley has now been scored in both rounds, and round 1's errors on it chose what round 2 fixed, so it is no longer an
+independent test. Its labels have not had a human review: about 12 of 159 reviewed alarms look like unlabelled bumpers.

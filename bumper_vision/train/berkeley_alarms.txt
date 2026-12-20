@@ -1,0 +1,160 @@
+# <frame> <colour> <x> <y> <place>, read by false_alarms.py
+berkeley_match-travel2_00004.jpg red 543 212 person
+berkeley_match-travel2_00185.jpg blue 275 166 sign or screen
+berkeley_match-travel2_00185.jpg blue 292 165 sign or screen
+berkeley_match-travel2_00209.jpg blue 557 207 reef top
+berkeley_match-travel2_00209.jpg blue 561 206 reef top
+berkeley_match-travel2_00209.jpg blue 591 240 hanging cage
+berkeley_match-travel2_00211.jpg blue 563 210 reef top
+berkeley_match-travel2_00214.jpg red 305 332 reef top
+berkeley_match-travel2_00219.jpg blue 39 314 camera robot
+berkeley_match-travel2_00221.jpg blue 341 185 person
+berkeley_match-travel2_00224.jpg red 301 232 possible unlabelled bumper
+berkeley_match-travel2_00226.jpg red 463 213 cart or bin
+berkeley_match-travel2_00234.jpg blue 148 218 person
+berkeley_match-travel2_00234.jpg blue 569 268 hanging cage
+berkeley_match-travel2_00236.jpg blue 405 178 reef top
+berkeley_match-travel2_00243.jpg red 162 298 reef top
+berkeley_match-travel2_00254.jpg red 275 196 other
+berkeley_match-travel2_00270.jpg blue 348 195 sign or screen
+berkeley_match-travel2_00283.jpg blue 376 244 hanging cage
+berkeley_match-travel2_00288.jpg blue 117 134 other
+berkeley_match-travel2_00293.jpg blue 184 223 person
+berkeley_match-travel2_00293.jpg blue 540 184 sign or screen
+berkeley_match-travel2_00293.jpg blue 582 222 reef top
+berkeley_match-travel2_00304.jpg blue 33 330 possible unlabelled bumper
+berkeley_match-travel2_00304.jpg blue 477 218 reef top
+berkeley_match-travel2_00304.jpg blue 498 234 other robot's parts
+berkeley_match-travel2_00304.jpg blue 509 251 hanging cage
+berkeley_match-travel2_00304.jpg blue 511 245 hanging cage
+berkeley_match-travel2_00306.jpg blue 498 223 reef top
+berkeley_match-travel2_00306.jpg blue 533 262 hanging cage
+berkeley_match-travel2_00314.jpg blue 329 165 sign or screen
+berkeley_match-travel2_00314.jpg blue 70 190 person
+berkeley_match-travel2_00314.jpg red 328 318 reef top
+berkeley_match-travel2_00316.jpg blue 536 187 person
+berkeley_match-travel2_00316.jpg red 329 328 reef top
+berkeley_match-travel2_00318.jpg blue 20 207 other
+berkeley_match-travel2_00326.jpg red 486 200 cart or bin
+berkeley_match-travel2_00330.jpg red 32 306 camera robot
+berkeley_match-travel2_00332.jpg red 58 308 camera robot
+berkeley_match-travel2_00334.jpg red 59 306 camera robot
+berkeley_match-travel2_00469.jpg blue 480 194 person
+berkeley_match-travel2_00607.jpg blue 320 182 other
+berkeley_match-travel2_00607.jpg blue 66 241 camera robot
+berkeley_match-travel2_00652.jpg blue 426 217 cart or bin
+berkeley_match-travel2_00652.jpg blue 458 209 person
+berkeley_match-travel2_00652.jpg blue 618 261 person
+berkeley_match-travel2_00652.jpg blue 75 289 camera robot
+berkeley_match-travel_00020.jpg red 237 278 camera robot
+berkeley_match-travel_00034.jpg red 554 178 other robot's parts
+berkeley_match-travel_00050.jpg blue 84 183 person
+berkeley_match-travel_00198.jpg blue 467 161 person
+berkeley_match-travel_00201.jpg blue 472 205 camera robot
+berkeley_match-travel_00206.jpg red 444 151 person
+berkeley_match-travel_00258.jpg blue 231 185 camera robot
+berkeley_match-travel_00258.jpg blue 523 159 camera robot
+berkeley_match-travel_00261.jpg blue 17 164 person
+berkeley_match-travel_00265.jpg red 56 276 camera robot
+berkeley_match-travel_00269.jpg red 353 195 camera robot
+berkeley_match-travel_00269.jpg red 384 187 camera robot
+berkeley_match-travel_00287.jpg red 357 197 camera robot
+berkeley_match-travel_00309.jpg red 584 282 camera robot
+berkeley_match-travel_00507.jpg red 489 281 camera robot
+berkeley_match2_00246.jpg blue 323 309 possible unlabelled bumper
+berkeley_match2_00254.jpg red 443 90 camera robot
+berkeley_match2_00258.jpg blue 126 338 camera robot
+berkeley_match_00125.jpg red 635 246 other
+berkeley_match_00221.jpg red 221 166 sign or screen
+berkeley_match_00225.jpg blue 594 213 person
+berkeley_match_00227.jpg blue 615 215 reef top
+berkeley_match_00227.jpg red 288 339 reef top
+berkeley_match_00227.jpg red 433 221 hanging cage
+berkeley_match_00230.jpg red 542 244 reef top
+berkeley_match_00236.jpg red 318 321 reef top
+berkeley_match_00236.jpg red 570 331 other robot's parts
+berkeley_match_00242.jpg blue 55 252 camera robot
+berkeley_match_00266.jpg blue 562 210 reef top
+berkeley_match_00283.jpg blue 515 200 reef top
+berkeley_match_00283.jpg blue 547 209 hanging cage
+berkeley_match_00285.jpg blue 303 224 camera robot
+berkeley_match_00285.jpg blue 581 205 reef top
+berkeley_match_00291.jpg red 391 241 reef top
+berkeley_match_00299.jpg red 600 314 camera robot
+berkeley_match_00304.jpg blue 25 325 camera robot
+berkeley_match_00306.jpg blue 26 327 camera robot
+berkeley_match_00306.jpg blue 592 235 other
+berkeley_match_00335.jpg red 307 305 other
+berkeley_match_00337.jpg blue 434 199 other
+berkeley_match_00337.jpg red 395 178 reef top
+berkeley_match_00337.jpg red 514 150 other robot's parts
+berkeley_match_00339.jpg red 334 294 reef top
+berkeley_match_00341.jpg red 306 303 reef top
+berkeley_match_00349.jpg blue 234 140 person
+berkeley_match_00349.jpg red 143 261 reef top
+berkeley_match_00349.jpg red 298 301 reef top
+berkeley_match_00375.jpg blue 527 169 other robot's parts
+berkeley_match_00375.jpg red 245 272 reef top
+berkeley_match_00408.jpg blue 468 213 person
+berkeley_match_00408.jpg red 257 154 cart or bin
+berkeley_match_00408.jpg red 313 209 reef top
+berkeley_match_00518.jpg red 480 191 person
+berkeley_queue-match-travel_00109.jpg blue 34 195 possible unlabelled bumper
+berkeley_queue-match-travel_00161.jpg blue 36 196 possible unlabelled bumper
+berkeley_queue-match-travel_00201.jpg blue 29 196 possible unlabelled bumper
+berkeley_queue-match-travel_00341.jpg red 380 185 camera robot
+berkeley_queue-match-travel_00355.jpg blue 633 277 possible unlabelled bumper
+berkeley_queue-match-travel_00394.jpg blue 451 157 other robot's parts
+berkeley_queue-match-travel_00398.jpg blue 538 148 person
+berkeley_queue-match-travel_00409.jpg blue 360 203 camera robot
+berkeley_queue-match-travel_00416.jpg red 581 252 camera robot
+berkeley_queue-match-travel_00434.jpg blue 270 185 possible unlabelled bumper
+berkeley_queue-match-travel_00434.jpg red 269 187 possible unlabelled bumper
+berkeley_queue-match-travel_00649.jpg blue 522 167 cart or bin
+berkeley_queue-match-travel_00679.jpg blue 26 181 person
+berkeley_queue-match_00000.jpg red 274 228 possible unlabelled bumper
+berkeley_queue-match_00018.jpg blue 504 238 person
+berkeley_queue-match_00018.jpg red 604 207 hanging cage
+berkeley_queue-match_00034.jpg red 277 284 cart or bin
+berkeley_queue-match_00054.jpg blue 387 202 hanging cage
+berkeley_queue-match_00054.jpg red 351 202 possible unlabelled bumper
+berkeley_queue-match_00090.jpg blue 215 342 hanging cage
+berkeley_queue-match_00090.jpg blue 509 348 possible unlabelled bumper
+berkeley_queue-match_00090.jpg blue 570 346 other robot's parts
+berkeley_queue-match_00448.jpg red 307 177 sign or screen
+berkeley_queue-match_00464.jpg blue 183 220 person
+berkeley_queue-match_00464.jpg blue 551 197 sign or screen
+berkeley_queue-match_00464.jpg red 589 234 reef top
+berkeley_queue-match_00473.jpg blue 220 219 person
+berkeley_queue-match_00473.jpg blue 246 334 camera robot
+berkeley_queue-match_00473.jpg red 620 236 reef top
+berkeley_queue-match_00485.jpg blue 307 336 reef top
+berkeley_queue-match_00487.jpg red 141 167 sign or screen
+berkeley_queue-match_00494.jpg blue 87 308 camera robot
+berkeley_queue-match_00496.jpg blue 116 338 camera robot
+berkeley_queue-match_00500.jpg blue 88 210 person
+berkeley_queue-match_00512.jpg red 523 230 other
+berkeley_queue-match_00515.jpg red 565 231 other
+berkeley_queue-match_00527.jpg blue 166 328 reef top
+berkeley_queue-match_00538.jpg blue 160 215 person
+berkeley_queue-match_00538.jpg red 545 212 reef top
+berkeley_queue-match_00540.jpg red 553 215 reef top
+berkeley_queue-match_00542.jpg blue 164 216 person
+berkeley_queue-match_00542.jpg red 529 214 reef top
+berkeley_queue-match_00544.jpg blue 114 233 person
+berkeley_queue-match_00547.jpg red 538 209 reef top
+berkeley_queue-match_00549.jpg blue 171 328 reef top
+berkeley_queue-match_00549.jpg red 21 337 other
+berkeley_queue-match_00549.jpg red 579 211 reef top
+berkeley_queue-match_00559.jpg red 443 225 hanging cage
+berkeley_queue-match_00572.jpg blue 115 313 reef top
+berkeley_queue-match_00574.jpg blue 178 333 reef top
+berkeley_queue-match_00574.jpg blue 466 204 person
+berkeley_queue-match_00578.jpg red 37 139 sign or screen
+berkeley_queue-match_00582.jpg blue 66 301 camera robot
+berkeley_queue-match_00582.jpg red 37 142 sign or screen
+berkeley_queue-match_00582.jpg red 445 157 hanging cage
+berkeley_queue-match_00646.jpg blue 171 200 cart or bin
+berkeley_queue-match_00646.jpg blue 70 300 camera robot
+berkeley_queue-match_00682.jpg red 264 226 person
+berkeley_queue-match_00705.jpg blue 145 251 cart or bin
