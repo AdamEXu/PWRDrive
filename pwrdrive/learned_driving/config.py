@@ -47,15 +47,16 @@ class Outcome(IntEnum):
 
 # Seeds are partitioned so a training environment cannot draw an evaluation episode.
 # Tune on "validation"; "held_out" is for the number that gets reported. Version 1 was reported
-# on "held_out", so later versions report on "held_out_v2"; both environments log every use of
-# that one in LEDGER. "sandbox" is for tests of behaviours that training must not meet; never
-# train, tune or report on it.
+# on "held_out", version 2 on "held_out_v2" and version 3 on "held_out_v3"; both environments log
+# every use of the last two in LEDGER. "sandbox" is for tests of behaviours that training must not
+# meet; never train, tune or report on it.
 SEED_RANGES: dict[str, tuple[int, int]] = {
     "train": (0, 2**31),
     "validation": (2**31, 2**31 + 2**24),
     "held_out": (2**32, 2**32 + 2**24),
     "held_out_v2": (2**33, 2**33 + 2**24),
     "sandbox": (2**34, 2**34 + 2**24),
+    "held_out_v3": (2**35, 2**35 + 2**24),
 }
 _SCENARIO_STRIDE = 2**20
 LEDGER = REPO_ROOT / "runs" / "learned_driving" / "held_out_v2_uses.jsonl"
@@ -77,9 +78,10 @@ def open_seeds(split: str, seeds: np.ndarray) -> None:
     s = np.asarray(seeds, np.uint64)
     if s.size and (int(s.min()) < lo or int(s.max()) >= hi):
         raise ValueError(f"seeds outside the {split!r} range [{lo}, {hi})")
-    if split == "held_out_v2":
+    if split in ("held_out_v2", "held_out_v3"):
         LEDGER.parent.mkdir(parents=True, exist_ok=True)
-        entry = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "seeds": int(s.size), "argv": sys.argv}
+        at = time.strftime("%Y-%m-%dT%H:%M:%S")
+        entry = {"at": at, "split": split, "seeds": int(s.size), "argv": sys.argv}
         with LEDGER.open("a") as fh:
             fh.write(json.dumps(entry) + "\n")
 

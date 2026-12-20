@@ -21,6 +21,7 @@ from .arena_config import (
     MAX_ROBOTS,
     TRAINING_DEFENDERS,
     Behaviour,
+    Bump,
     Lineup,
 )
 from .baseline import BaselineConfig, _add_octagon
@@ -46,7 +47,22 @@ from .geometry import (
     structure_gap,
     wrap,
 )
-from .human_kernel import N_MEMORY, N_SEEN, N_TRAITS, human_decide, human_setup
+from .human_kernel import (
+    DEFEND,
+    H_DEFEND_S,
+    H_DEFEND_SPREAD,
+    M_ANGLE,
+    M_MARK,
+    M_MODE,
+    M_UNTIL,
+    N_MEMORY,
+    N_SEEN,
+    N_TRAITS,
+    T_ANGLE,
+    human_decide,
+    human_setup,
+    must_not_touch,
+)
 from .kernel import (
     OBS_SIZE,
     OMEGA_SCALE,
@@ -93,6 +109,9 @@ L_PARKED, L_WANDER, L_CROSSING, L_BLOCKING, L_MIXED = 1, 2, 3, 4, 5
 L_DUEL, L_MATCH, L_UNSEEN = int(Lineup.DUEL), int(Lineup.MATCH), int(Lineup.UNSEEN)
 L_HUMAN = HUMAN_MATCH
 DRIVER, DEFENDER = 0, 1
+STILL_ROBOT, TEAMMATE, OPPONENT, OWN_DEFENDER = (int(b) for b in Bump)
+NEW_TOUCH_S = 0.5  # apart for this long, and the next touch is a new one
+GUESS_S = 1.0  # how far along its present course others take a driver to be headed
 
 _R = {name: i for i, name in enumerate(ARENA_RAND)}
 _PLANT = np.array(
@@ -164,6 +183,9 @@ WORLD = np.dtype(
         ("still", "f8", (_N, _N)),
         # contact
         ("touch", "f8", (_N, _N)),  # seconds since
+        ("blame", "f8", (_N, _N)),  # share of the approach speed at the start of this touch
+        ("kind", "i8", (_N, _N)),  # `Bump` of it
+        ("calm", "f8", (_N,)),  # seconds it has been standing still
         ("stouch", "f8", (_N,)),
         ("hitmax", "f8", (_N, _N)),
         ("shitmax", "f8", (_N,)),
@@ -176,13 +198,16 @@ WORLD = np.dtype(
         *((name, "f8", (_N,)) for name in ("camp", "cclear")),
         ("cfouls", "i8", (_N,)),
         # costs gathered during one decision
-        *((name, "f8", (_N,)) for name in ("c_hit", "c_shit", "c_scrape")),
+        *((name, "f8", (_N,)) for name in ("c_hit", "c_shit", "c_scrape", "c_bump")),
         ("c_foul", "i8", (_N,)),
         # episode record
         *((name, "f8", (_N,)) for name in ("ret", "travel", "peak_hit", "hit_cost")),
         *((name, "f8", (_N,)) for name in ("contact_s", "pinned_s", "structure_s")),
         *((name, "i8", (_N,)) for name in ("hard_hits", "hard_taken", "fouls", "arrivals")),
         *((name, "i8", (_N,)) for name in ("crashes", "timeouts")),
+        ("bumps", "i8", (_N, len(Bump))),
+        ("protected", "i8", (_N,)),  # bumps where the game's zones forbid them
+        *((name, "f8", (_N,)) for name in ("rub_s", "idle_s")),
     ],
     align=True,
 )
@@ -193,7 +218,7 @@ EPISODE = np.dtype(
             "seed", "lineup", "outcome", "tick", "n", "team", "role", "behaviour", "brain",
             "max_speed", "path0", "ret", "travel", "peak_hit", "hit_cost", "contact_s",
             "pinned_s", "structure_s", "hard_hits", "hard_taken", "fouls", "arrivals",
-            "crashes", "timeouts",
+            "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s",
         )
     ],
     align=True,
@@ -401,7 +426,7 @@ def _add(w, F, K, team, role, behaviour, brain):
             if behaviour == WANDERER:
                 _wander_goal(w, F, j)
             elif behaviour == HUMAN:
-                human_setup(w, F, K, j, -1, -1)
+                human_setup(w, F, K, j, K.human_level, -1)
             elif behaviour == BRAIN and role == DRIVER:
                 _start_task(w, F, K, j)
             return
@@ -464,13 +489,31 @@ def _line_up(w, F, K):
                 _add(w, F, K, 1, DRIVER, WANDERER, -1)
     elif kind == L_HUMAN:
         for j in range(1, MAX_ROBOTS):
-            _add(w, F, K, 0 if j < MAX_ROBOTS // 2 else 1, DRIVER, HUMAN, -1)
+            parked = K.human_parked > 0.0 and _rnd(w) < K.human_parked
+            _add(w, F, K, 0 if j < MAX_ROBOTS // 2 else 1, DRIVER, PARKED if parked else HUMAN, -1)
+        if K.human_defended > 0.0 and _rnd(w) < K.human_defended:
+            _send_defender(w, K)
     elif kind >= L_BLOCKING:
         for _ in range(_int(w, 1, 2)):
             b = _int(w, GOALKEEPER, SWEEPER) if kind == L_UNSEEN else _scripted_defender(w, K)
             _add(w, F, K, 1, DEFENDER, b, -1)
         for _ in range(_int(w, 0, 2)):
             _add(w, F, K, _int(w, 0, 1), DRIVER, _int(w, PARKED, CROSSER), -1)
+
+
+@njit
+def _send_defender(w, K):
+    """Have one human-like opponent defend the primary from the start."""
+    first = _int(w, 0, w.n - 1)
+    for k in range(w.n):
+        j = (first + k) % w.n
+        if w.behaviour[j] == HUMAN and w.team[j] != w.team[0]:
+            m, h = w.hm[j], K.human_habits
+            m[M_MODE], m[M_MARK] = DEFEND, 0.0
+            m[M_UNTIL] = h[H_DEFEND_S] * math.exp(h[H_DEFEND_SPREAD] * _gauss(w))
+            m[M_ANGLE] = w.ht[j, T_ANGLE] * _uni(w, -1.0, 1.0)
+            w.role[j], w.mark[j] = DEFENDER, 0
+            return
 
 
 @njit
@@ -987,13 +1030,30 @@ def _defend(w, F, K, j):
 
 
 @njit
+def _decide_unaware(w, F, K, j):
+    """`human_decide`, which looks up where others are headed. The goal of a robot with a brain is
+    its own secret, so it gets what can be seen from outside: the course the robot is on."""
+    goal = np.empty((w.n, 4))
+    for i in range(w.n):
+        if w.behaviour[i] == BRAIN:
+            goal[i, 0], goal[i, 1], goal[i, 2], goal[i, 3] = w.tx[i], w.ty[i], w.wx[i], w.wy[i]
+            w.tx[i] = w.wx[i] = clip(w.x[i] + GUESS_S * w.vx[i], 0.0, F.length)
+            w.ty[i] = w.wy[i] = clip(w.y[i] + GUESS_S * w.vy[i], 0.0, F.width)
+    out = human_decide(w, F, K, j, TICK * K.decision_ticks)
+    for i in range(w.n):
+        if w.behaviour[i] == BRAIN:
+            w.tx[i], w.ty[i], w.wx[i], w.wy[i] = goal[i, 0], goal[i, 1], goal[i, 2], goal[i, 3]
+    return out
+
+
+@njit
 def decide(w, F, K, j):
     """A scripted robot's field-relative command, m/s and rad/s."""
     kind = w.behaviour[j]
     if kind == PARKED:
         return 0.0, 0.0, 0.0
     if kind == HUMAN:
-        return human_decide(w, F, K, j, TICK * K.decision_ticks)
+        return _decide_unaware(w, F, K, j)
     turn = w.turn[j]
     if kind >= BLOCKER:
         m = w.mark[j]
@@ -1086,7 +1146,35 @@ def _price(K, v):
 
 
 @njit
-def _judge_contacts(w, K, cs, count):
+def _open_touch(w, F, K, c):
+    """Who started the touch that begins with contact `c`, and at whose expense."""
+    a, b = c.a, c.b
+    push_a, push_b = c.push_a, c.push_b
+    if push_a + push_b < 0.05:
+        push_a, push_b = math.hypot(w.vx[a], w.vy[a]), math.hypot(w.vx[b], w.vy[b])
+    share = push_a / max(push_a + push_b, 1e-9)
+    for i, j, own in ((a, b, share), (b, a, 1.0 - share)):
+        w.blame[i, j] = own if own >= 0.5 else 0.0
+        if w.role[j] == DEFENDER and w.mark[j] == i:
+            kind, price = OWN_DEFENDER, K.r_bump_defender
+        elif w.calm[j] >= 0.3:
+            kind, price = STILL_ROBOT, K.r_bump_still
+        elif w.team[i] == w.team[j]:
+            kind, price = TEAMMATE, K.r_bump_team
+        else:
+            kind, price = OPPONENT, K.r_bump_opponent
+        w.kind[i, j] = kind
+        if own < 0.5:
+            continue
+        w.bumps[i, kind] += 1
+        if w.team[i] != w.team[j] and must_not_touch(w, F, K, i, j, 0.0):
+            w.protected[i] += 1
+            price += K.r_protected
+        w.c_bump[i] += price * own
+
+
+@njit
+def _judge_contacts(w, F, K, cs, count):
     """Turn this tick's contacts into touch times, impact costs and crashes."""
     for i in range(w.n):
         w.stouch[i] += TICK
@@ -1102,6 +1190,8 @@ def _judge_contacts(w, K, cs, count):
                 continue
             v = c.closing if c.jn > 0.0 else 0.0
             if not structures:
+                if w.touch[a, b] > NEW_TOUCH_S:
+                    _open_touch(w, F, K, c)
                 w.touch[a, b] = w.touch[b, a] = 0.0
                 if v <= w.hitmax[a, b]:
                     continue
@@ -1130,10 +1220,16 @@ def _judge_contacts(w, K, cs, count):
             w.structure_s[i] += TICK
             if not _shoved(w, K, i):
                 w.c_scrape[i] += 1.0 / K.decision_ticks
+        touched = rubbed = False
         for j in range(w.n):
             if j != i and w.touch[i, j] == 0.0:
-                w.contact_s[i] += TICK
-                break
+                touched = True
+                rubbed = rubbed or (w.blame[i, j] > 0.0 and w.kind[i, j] != OWN_DEFENDER)
+        if touched:
+            w.contact_s[i] += TICK
+        if rubbed:
+            w.rub_s[i] += TICK
+            w.c_bump[i] += K.r_rub * TICK
 
 
 @njit
@@ -1265,6 +1361,7 @@ def _judge_camping(w, K, dt):
 def physics_tick(w, F, K, cs, V, H, work):
     n = w.n
     for i in range(n):
+        w.calm[i] = w.calm[i] + TICK if math.hypot(w.vx[i], w.vy[i]) < STILL_SPEED else 0.0
         _drive(w, K, i, work)
         square(w.x[i], w.y[i], w.yaw[i], w.half[i], V[i], H[i])
     count = find_contacts(F, n, w.x, w.y, w.half, V, H, cs)
@@ -1278,7 +1375,7 @@ def physics_tick(w, F, K, cs, V, H, work):
     if count:
         separate(F, cs, count, w.x, w.y, w.yaw, w.half, w.mass, V, H)
     w.tick += 1
-    _judge_contacts(w, K, cs, count)
+    _judge_contacts(w, F, K, cs, count)
     _judge_pins(w, K, cs, count)
 
 
@@ -1340,7 +1437,7 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
     truncated[:] = False
     before = np.zeros(MAX_ROBOTS)
     for i in range(w.n):
-        w.c_hit[i] = w.c_shit[i] = w.c_scrape[i] = 0.0
+        w.c_hit[i] = w.c_shit[i] = w.c_scrape[i] = w.c_bump[i] = 0.0
         w.c_foul[i] = w.verdict[i] = 0
         if w.behaviour[i] != BRAIN:
             cx, cy, cw = decide(w, F, K, i)
@@ -1382,8 +1479,10 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
         w.hit_cost[i] += hits
         if w.behaviour[i] != BRAIN:
             continue
-        r = K.r_foul * w.c_foul[i] - hits + K.r_scrape * w.c_scrape[i]
+        r = K.r_foul * w.c_foul[i] - hits + K.r_scrape * w.c_scrape[i] + w.c_bump[i]
         if w.role[i] == DRIVER:
+            if w.calm[i] > 0.0 and w.path[i] > 0.5 and not _shoved(w, K, i):
+                w.idle_s[i] += TICK * K.decision_ticks
             r += before[i] - _potential(w, K, i) + K.r_time
             r += K.r_proximity * clip(1.0 - _nearest_gap(w, i) / K.r_proximity_range, 0.0, 1.0)
             v = w.verdict[i]
@@ -1474,6 +1573,7 @@ def _record(w, e):
     e.pinned_s[:], e.structure_s[:] = w.pinned_s, w.structure_s
     e.hard_hits[:], e.hard_taken[:], e.fouls[:] = w.hard_hits, w.hard_taken, w.fouls
     e.arrivals[:], e.crashes[:], e.timeouts[:] = w.arrivals, w.crashes, w.timeouts
+    e.bumps[:], e.protected[:], e.rub_s[:], e.idle_s[:] = w.bumps, w.protected, w.rub_s, w.idle_s
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")

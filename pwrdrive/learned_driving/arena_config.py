@@ -88,9 +88,18 @@ class Behaviour(IntEnum):
 TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
 TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
 HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
-HELD_OUT_SPLITS = ("held_out_v2", "sandbox")
+HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "sandbox")
 # Not a `Lineup`: evaluations and training loop over those, and this one needs a game file.
 HUMAN_MATCH = len(Lineup)  # three against three, everyone but the primary a human-like robot
+
+
+class Bump(IntEnum):
+    """Whom a robot ran into, when it was the one that brought most of the approach speed."""
+
+    STILL = 0  # it had been standing there
+    TEAMMATE = 1
+    OPPONENT = 2  # with business of its own
+    DEFENDER = 3  # it was defending the robot that ran into it
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +148,14 @@ class ArenaReward:
     victim_share: float = 0.25
     scrape: float = -0.05  # while touching a structure without having been pushed there
     foul: float = -7.0  # each, for pinning or for camping on a target
+    # Running into a robot, once per touch and times the share of the approach speed that was its
+    # own; nothing for the one that was run into. See `Bump`.
+    bump_still: float = 0.0
+    bump_team: float = 0.0
+    bump_opponent: float = 0.0
+    bump_defender: float = 0.0
+    rub: float = 0.0  # per second of staying in touch after such a bump, but not with a defender
+    protected: float = 0.0  # on top, where the game's zones forbid touching that opponent
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
@@ -199,6 +216,9 @@ class ArenaConfig:
     # the field in `field_path`, and the share of worlds that are a `HUMAN_MATCH`.
     human_game: str | Path | None = None
     human_share: float = 0.0
+    human_level: int = -1  # skill of the robots in a `HUMAN_MATCH`: 0-2, or -1 to draw each
+    human_parked: float = 0.0  # share of them that stand parked, as if broken down
+    human_defended: float = 0.0  # share of those worlds that begin with one defending the primary
 
     @property
     def decision_dt(self) -> float:

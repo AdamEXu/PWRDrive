@@ -264,9 +264,9 @@ def flat(cfg: HumanConfig) -> np.ndarray:
     return np.concatenate([np.atleast_1d(getattr(cfg, name)) for name in _WIDTH]).astype(float)
 
 
-def profile_table(seasons: tuple[int, ...]) -> np.ndarray:
+def profile_table(seasons: tuple[int, ...], path: Path = PROFILES) -> np.ndarray:
     """(level, row, column) with the same number of rows for every level."""
-    stored = json.loads(PROFILES.read_text())
+    stored = json.loads(path.read_text())
     by_level = [np.concatenate([stored[str(y)][k] for y in seasons]) for k in LEVELS]
     count = max(len(rows) for rows in by_level)
     return np.stack([rows[np.arange(count) * len(rows) // count] for rows in by_level])

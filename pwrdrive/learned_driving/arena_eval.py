@@ -26,15 +26,17 @@ from pathlib import Path
 import numpy as np
 
 from .arena import ArenaEnv, Controller, LegacyObserver, OpponentPool
-from .arena_config import HELD_OUT_SPLITS, MAX_ROBOTS, ArenaConfig, Lineup
+from .arena_config import HELD_OUT_SPLITS, MAX_ROBOTS, ArenaConfig, Bump, Lineup
 from .arena_policy import ArenaPolicy
 from .baseline import ARENA_BASELINE, Baseline
 from .config import TICK, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv, EnvSpec
 from .evaluate import load_controller
+from .human_config import HumanArrays
 
 Factory = str | Callable[[EnvSpec], Controller]
 NEEDS_OPPONENTS = (Lineup.DUEL, Lineup.MATCH)
+NEEDLESS = [int(Bump.STILL), int(Bump.TEAMMATE), int(Bump.OPPONENT)]
 BUILT_IN = {
     "baseline": partial(Baseline, config=ARENA_BASELINE),
     "baseline_v1": Baseline,
@@ -57,15 +59,25 @@ def run_worlds(
     split: str = "validation",
     config: ArenaConfig | None = None,
     opponents: Sequence[Factory] = (),
+    defenders: Sequence[Factory] = (),
+    humans: HumanArrays | None = None,
     threads: int = DEFAULT_THREADS,
 ) -> np.ndarray:
-    """EPISODE records of one world per seed, in seed order. Slot 0 is the controller."""
-    if lineup in NEEDS_OPPONENTS and not opponents:
-        raise ValueError(f"{lineup.name} needs opponents")
+    """EPISODE records of one world per seed, in seed order. Slot 0 is the controller. `opponents`
+    take both roles, or with `defenders` only that of drivers."""
+    if lineup in NEEDS_OPPONENTS and not (opponents or defenders):
+        raise ValueError(f"{Lineup(lineup).name} needs opponents")
     env = ArenaEnv(len(seeds), config, split=split, autoreset=False, threads=threads)
-    if opponents:
-        each = (0.0, *(1.0 for _ in opponents))
-        env.set_brains(driver=each, defender=each)
+    if humans is not None:
+        env.set_humans(humans)
+    opponents, defenders = list(opponents), list(defenders)
+    if opponents or defenders:
+        driving, defending = [1.0] * len(opponents), [1.0] * len(defenders)
+        env.set_brains(
+            driver=(0.0, *(driving or defending)),
+            defender=(0.0, *([0.0] * len(opponents) if defenders else driving), *defending),
+        )
+    opponents += defenders
     pool = OpponentPool(env.spec, [factory(f) for f in opponents])
     mine = factory(controller)(env.spec)
     obs = env.reset(seeds=seeds, lineups=lineup)
@@ -104,12 +116,14 @@ def run_legacy(
 
 def summarize(e: np.ndarray) -> dict[str, float]:
     """Statistics of the primary robot. Rates are fractions of all episodes; hard hits are
-    impacts of 2 m/s or more and count for the robot that brought most of the speed."""
+    impacts of 2 m/s or more and count for the robot that brought most of the speed. A needless
+    contact is one it brought about itself with a robot that was not defending it."""
     out, n = e["outcome"], len(e)
     arrived = out == Outcome.ARRIVED
     rate = float(arrived.mean())
     t = e["tick"][arrived] * 0.02
     theirs = e["team"] != e["team"][:, :1]
+    bumped = e["bumps"][:, 0] > 0
     return {
         "episodes": n,
         "arrived": rate,
@@ -126,6 +140,11 @@ def summarize(e: np.ndarray) -> dict[str, float]:
         "fouls_against": float((e["fouls"] * theirs).sum(1).mean()),
         "time_mean": float(t.mean()) if len(t) else math.nan,
         "return_mean": float(e["ret"][:, 0].mean()),
+        "needless": float(bumped[:, NEEDLESS].any(1).mean()),
+        **{f"bumped_{k.name.lower()}": float(bumped[:, k].mean()) for k in Bump},
+        "protected": float((e["protected"][:, 0] > 0).mean()),
+        "rub_s": float(e["rub_s"][:, 0].mean()),
+        "idle_s": float(e["idle_s"][:, 0].mean()),
     }
 
 

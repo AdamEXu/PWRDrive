@@ -109,20 +109,25 @@ def real_rows(year: int, part: str) -> dict[str, np.ndarray]:
     return {k: v[pick] for k, v in real.items()}
 
 
+def profile_rows(year: int, part: str, rng: np.random.Generator) -> dict[str, list]:
+    """Up to ROWS measured robot-matches per skill level."""
+    rows = real_rows(year, part)
+    rows["crosses"] = np.isfinite(rows["cycle"].astype(float))
+    table = np.stack([rows[c].astype(float) for c in PROFILE_COLUMNS], -1)
+    # A robot that hardly drove says nothing about how it drives.
+    ok = np.isfinite(table).all(1) & (table[:, 0] > 0.8)
+    out = {}
+    for level in LEVELS:
+        mine = table[ok & (rows["level"] == level)]
+        out[level] = mine[rng.permutation(len(mine))[:ROWS]].round(3).tolist()
+    return out
+
+
 def build_profiles() -> None:
     rng = np.random.default_rng(SPLIT_SEED)
     out: dict = {"fit_events": split_events()["fit"], "columns": PROFILE_COLUMNS}
     for year in SEASONS:
-        rows = real_rows(year, "fit")
-        rows["crosses"] = np.isfinite(rows["cycle"].astype(float))
-        table = np.stack([rows[c].astype(float) for c in PROFILE_COLUMNS], -1)
-        # A robot that hardly drove says nothing about how it drives.
-        ok = np.isfinite(table).all(1) & (table[:, 0] > 0.8)
-        out[str(year)] = {}
-        for level in LEVELS:
-            mine = table[ok & (rows["level"] == level)]
-            mine = mine[rng.permutation(len(mine))[:ROWS]]
-            out[str(year)][level] = mine.round(3).tolist()
+        out[str(year)] = profile_rows(year, "fit", rng)
     PROFILES.write_text(json.dumps(out) + "\n")
 
 

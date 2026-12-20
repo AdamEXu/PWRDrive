@@ -39,6 +39,7 @@ from .arena_config import (
 from .config import SEED_RANGES, open_seeds
 from .env import DEFAULT_THREADS, DriveEnv, EnvSpec, thread_limit
 from .field import load_field
+from .human_config import HumanArrays
 
 
 class ArenaEnv:
@@ -69,6 +70,7 @@ class ArenaEnv:
             self.field, self.config.decision_dt, self.config.max_omega, ak.ARENA_OBS_SIZE
         )
         self._brains = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
+        self._humans: HumanArrays | None = None
         self._k = arena_kernel_config(self.config, self._brains)
         self.state = np.zeros(n, ak.WORLD)
         self._ended = np.zeros(n, ak.EPISODE)
@@ -101,7 +103,13 @@ class ArenaEnv:
         for name, w in (("primary", primary), ("driver", driver), ("defender", defender)):
             if w is not None:
                 self._brains[name] = tuple(float(v) for v in w)
-        self._k = arena_kernel_config(self.config, self._brains)
+        self._k = arena_kernel_config(self.config, self._brains, self._humans)
+
+    def set_humans(self, humans: HumanArrays) -> None:
+        """Other human-like robots than the game file describes, such as `human_population`'s. What
+        is drawn per robot applies from its next world on, the rest at once."""
+        self._humans = humans
+        self._k = arena_kernel_config(self.config, self._brains, humans)
 
     def reset(
         self,
