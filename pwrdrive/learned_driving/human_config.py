@@ -75,6 +75,8 @@ class HumanConfig:
     notice_team: Pair = (0.6, 1.0)  # share of the time it has a robot in mind
     notice_opponent: Pair = (0.4, 0.9)
     care: Pair = (1.0, 3.0)  # what keeping that room is worth against a straight way
+    bend_cost: float = 0.9  # what leaving the straight way costs
+    wait_cost: float = 0.5  # what going at half speed costs
     horizon: Pair = (1.2, 2.0)  # s it looks ahead
     push_on: Pair = (0.3, 0.9)  # chance of driving on against a robot that touches it
 

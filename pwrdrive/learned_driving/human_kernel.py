@@ -66,6 +66,7 @@ TARGET, VISITOR = 0, 1  # `human_config.WHO`
 
 H_SPEED_GAIN, H_ACCEL_GAIN, H_BRAKE_GAIN = AT["speed_gain"], AT["accel_gain"], AT["brake_gain"]
 H_SIDE_GAIN = AT["side_gain"]
+H_BEND, H_SLOW = AT["bend_cost"], AT["wait_cost"]
 H_DWELL_GAIN, H_EFFORT, H_SHORT = AT["dwell_gain"], AT["effort"], AT["short_stop"]
 H_PASS, H_WOBBLE_S, H_DEAD = AT["pass_through"], AT["wobble_s"], AT["dead"]
 H_DEFENDERS, H_KEEN, H_CASUAL = AT["defenders"], AT["keen"], AT["casual"]
@@ -487,14 +488,14 @@ def _steer(w, F, K, j, ux, uy, pace, mark, barred):
             rx, ry = push_to_free(F, ex, ey, F.route_radius)
             if abs(rx - ex) + abs(ry - ey) > 0.05 or not line_free(F, qx, qy, ex, ey):
                 continue
-        turn = 0.9 * (1.0 - c) + 0.25 * abs(a - m[M_BENT]) / math.pi
+        turn = K.human_habits[H_BEND] * (1.0 - c) + 0.25 * abs(a - m[M_BENT]) / math.pi
         if lines:
             reach = 0.7 + 0.5 * pace
             there = _trespass(w, F, K, j, x + reach * dx, y + reach * dy, H_AHEAD)
-            turn += 6.0 * max(there - 0.5 * here, 0.0)
+            turn += 10.0 * max(there - 0.5 * here, 0.0)
         for q in range(_PACES.shape[0]):
             v = pace * _PACES[q]
-            cost = turn + 0.5 * (1.0 - _PACES[q])
+            cost = turn + 2.0 * K.human_habits[H_SLOW] * (1.0 - _PACES[q])
             for i in range(w.n):
                 o = w.hseen[j, i]
                 never = barred >> i & 1

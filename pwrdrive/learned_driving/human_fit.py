@@ -1,7 +1,8 @@
 """Hold simulated matches against real ones, and the measured robots the simulation draws from.
 
     uv run python -m pwrdrive.learned_driving.human_fit profiles     # human_play/profiles.json
-    uv run python -m pwrdrive.learned_driving.human_fit compare      # both approaches, unseen events
+    uv run python -m pwrdrive.learned_driving.human_fit tune         # hours; can be resumed
+    uv run python -m pwrdrive.learned_driving.human_fit compare      # both approaches, check events
 
 Everything here reads development events only. They are split once more by event: `fit` events
 give the profiles and were used for tuning, `check` events only for judging.
@@ -24,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-from .human_config import LEVELS, PROFILE_COLUMNS, PROFILES, HumanConfig
+from .human_config import LEVELS, PROFILE_COLUMNS, PROFILES, HumanConfig, game
 from .human_data.clean import MIN_ROBOTS, PROCESSED, load_tracks
 from .human_data.segments import (
     ENDGAME,
@@ -35,14 +36,14 @@ from .human_data.segments import (
 )
 from .human_data.split import load
 from .human_data.stats import TOUCHING, approaches, closeness, measure
-from .human_sim import play, write
+from .human_rules import close, count, forbidden
+from .human_sim import OUT, play, write
 
 SEASONS = (2022, 2023, 2024)
 CHECK_EVENTS = {2022: 3, 2023: 2, 2024: 2}
 SPLIT_SEED = 611
 ROWS = 250  # profiles per season and level
 QUANTILES = np.arange(5, 96, 5)
-# Robots that were not part of the fit; how often each label occurs, per match of six robots.
 COUNTS = (
     "stop",
     "trip",
@@ -124,6 +125,10 @@ def chunk(args):
             if shift:
                 continue
             found = label(m)
+            near_by = close(m)
+            counts["close approach"] += count(near_by)[0]
+            barred, _ = forbidden(m, game(event[:4]))
+            counts["close approach in a protected place"] += count(near_by & barred)[0]
             for name, some in found.items():
                 counts[name] += sum(r["end"] <= window.stop for r in some)
             for r, row in enumerate(measure(m, found)):
@@ -177,7 +182,7 @@ def simulate(
 
 @cache
 def _cached(year: int, part: str, jobs: int) -> dict:
-    path = PROCESSED.parent.parent / "human_sim" / "cache" / f"{year}_{part}.npy"
+    path = OUT / "cache" / f"{year}_{part}.npy"
     if not path.exists():
         with ProcessPoolExecutor(jobs) as pool:
             parts = []
@@ -234,3 +239,110 @@ def distances(a: dict, b: dict) -> dict[str, float]:
 
 def loss(d: dict[str, float]) -> float:
     return float(np.mean([min(v, 2.0) if np.isfinite(v) else 2.0 for v in d.values()]))
+
+
+# --- tuning ---------------------------------------------------------------------------
+
+# Habits of people, the same in every game, and habits that depend on the game: (low, high) limits.
+SHARED = {
+    "speed_gain": (0.9, 1.5), "accel_gain": (0.8, 2.2), "brake_gain": (0.8, 2.2),
+    "side_gain": (0.8, 3.0), "effort": (0.3, 1.0), "wobble": (0.0, 0.5), "wobble_s": (0.3, 3.0),
+    "late_brake": (0.3, 1.0), "berth": (0.0, 1.0), "room_team": (0.9, 2.6),
+    "room_opponent": (0.6, 2.2), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
+    "care": (0.2, 6.0), "bend_cost": (0.2, 3.0), "wait_cost": (0.1, 2.0), "horizon": (0.6, 2.6),
+    "push_on": (0.0, 1.0), "defend_s": (0.3, 12.0), "defend_gap": (0.8, 1.5),
+    "defend_angle": (0.0, 2.6),
+}  # fmt: skip
+BY_GAME = {
+    "dwell_gain": (0.3, 1.5), "errand": (0.0, 1.0), "detours": (0.0, 4.0),
+    "detour_spread": (0.2, 3.5), "hesitate": (0.0, 1.0), "short_stop": (0.1, 1.2),
+    "pickup_stop": (0.3, 1.5), "again": (0.0, 0.8), "pass_through": (0.0, 0.5),
+    "loyalty": (0.0, 1.0), "near": (1.5, 60.0), "lane": (0.0, 2.5), "defenders": (0.0, 0.6),
+    "keen": (0.0, 1.0), "casual": (0.0, 0.05),
+}  # fmt: skip
+CANDIDATES = 12  # candidates per round
+STEP = 0.12  # of a limit's width, at the start
+
+
+def _pack(cfg: HumanConfig, space: dict) -> np.ndarray:
+    parts = [(np.atleast_1d(getattr(cfg, k)) - lo) / (hi - lo) for k, (lo, hi) in space.items()]
+    return np.concatenate(parts).astype(float)
+
+
+def _unpack(x: np.ndarray, space: dict) -> dict:
+    out, at = {}, 0
+    for k, (lo, hi) in space.items():
+        size = np.size(getattr(HumanConfig(), k))
+        v = lo + (hi - lo) * np.clip(x[at : at + size], 0, 1)
+        at += size
+        if size == 2 and k != "defend_s":
+            v = np.sort(v)
+        out[k] = round(float(v[0]), 3) if size == 1 else tuple(v.round(3).tolist())
+    return out
+
+
+def tune(rounds: int, matches: int, jobs: int, folder: Path) -> None:
+    """A separable evolution strategy. Shared habits are ranked by their mean loss over the
+    three games, a game's own habits by the loss in that game."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "state.json"
+    if path.exists():
+        state = json.loads(path.read_text())
+    else:
+        start = [_pack(HumanConfig(), SHARED)]
+        start += [_pack(game(str(y)).habits, BY_GAME) for y in SEASONS]
+        state = {"round": 0, "mean": [m.tolist() for m in start],
+                 "step": [[STEP] * len(m) for m in start], "history": []}  # fmt: skip
+    weights = np.log(CANDIDATES / 2 + 0.5) - np.log(np.arange(1, CANDIDATES // 2 + 1))
+    weights /= weights.sum()
+    targets = {y: real(y, "fit", jobs) for y in SEASONS}
+    with ProcessPoolExecutor(jobs) as pool:
+        for k in range(state["round"], rounds):
+            rng = np.random.default_rng([SPLIT_SEED, k])
+            mean, step = ([np.array(v) for v in state[n]] for n in ("mean", "step"))
+            # Mirrored pairs; every candidate of a round plays the same seeds.
+            half = [rng.normal(size=(CANDIDATES // 2, len(m))) for m in mean]
+            z = [np.concatenate((h, -h)) for h in half]
+            x = [np.clip(m + s * e, 0, 1) for m, s, e in zip(mean, step, z, strict=True)]
+            score = np.zeros((CANDIDATES, len(SEASONS)))
+            for c in range(CANDIDATES):
+                for q, year in enumerate(SEASONS):
+                    habits = HumanConfig(
+                        **_unpack(x[0][c], SHARED), **_unpack(x[q + 1][c], BY_GAME)
+                    )
+                    played = simulate(year, matches, 1000 + k, pool, jobs, habits=habits)
+                    score[c, q] = loss(distances(played, targets[year]))
+            for b in range(len(mean)):
+                ranks = np.argsort(score.mean(1) if b == 0 else score[:, b - 1])[: CANDIDATES // 2]
+                moved = (x[b][ranks] - mean[b]) / step[b]
+                mean[b] = mean[b] + step[b] * (weights @ moved)
+                rate = 0.15
+                wide = weights @ moved**2 + 1e-9
+                step[b] = np.clip(step[b] * np.exp(0.5 * rate * (wide - 1)), 0.01, 0.2)
+            state["round"] = k + 1
+            state["mean"], state["step"] = ([v.tolist() for v in vs] for vs in (mean, step))
+            state["history"].append(score.mean(0).tolist())
+            state["habits"] = {"shared": _unpack(mean[0], SHARED)} | {
+                str(y): _unpack(mean[q + 1], BY_GAME) for q, y in enumerate(SEASONS)
+            }
+            path.with_suffix(".part").write_text(json.dumps(state, indent=1))
+            path.with_suffix(".part").replace(path)
+            print(k + 1, score.mean(0).round(3), score.min(0).round(3), flush=True)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("action", choices=("profiles", "tune"))
+    p.add_argument("--rounds", type=int, default=40)
+    p.add_argument("--matches", type=int, default=90)
+    p.add_argument("--jobs", type=int, default=3)
+    p.add_argument("--folder", type=Path, default=OUT / "tune")
+    args = p.parse_args()
+    if args.action == "profiles":
+        build_profiles()
+    else:
+        tune(args.rounds, args.matches, args.jobs, args.folder)
+
+
+if __name__ == "__main__":
+    main()
