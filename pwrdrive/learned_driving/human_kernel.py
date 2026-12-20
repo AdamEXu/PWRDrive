@@ -71,6 +71,7 @@ TARGET, VISITOR = 0, 1  # `human_config.WHO`
 H_SPEED_GAIN, H_ACCEL_GAIN, H_BRAKE_GAIN = AT["speed_gain"], AT["accel_gain"], AT["brake_gain"]
 H_SIDE_GAIN = AT["side_gain"]
 H_FLAT_OUT, H_DIRECT, H_CREEP = AT["flat_out"], AT["direct"], AT["creep"]
+H_HEADWAY = AT["headway"]
 H_BEND, H_SLOW = AT["bend_cost"], AT["wait_cost"]
 H_DWELL_GAIN, H_EFFORT, H_SHORT = AT["dwell_gain"], AT["effort"], AT["short_stop"]
 H_PASS, H_WOBBLE_S, H_DEAD = AT["pass_through"], AT["wobble_s"], AT["dead"]
@@ -567,6 +568,8 @@ def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
                 px, py = o[0] - x, o[1] - y
                 if px * px + py * py > 36.0:
                     continue
+                ahead = (px * dx + py * dy) / max(math.hypot(px, py), 1e-6)
+                room += K.human_habits[H_HEADWAY] * v * max(ahead, 0.0)
                 rvx, rvy = o[2] - v * dx, o[3] - v * dy
                 when = -(px * rvx + py * rvy) / max(rvx * rvx + rvy * rvy, 1e-6)
                 when = clip(when, 0.3, horizon)

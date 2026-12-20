@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from dataclasses import replace
 
 import numpy as np
@@ -22,6 +23,9 @@ from pwrdrive.learned_driving.geometry import robot_gap, structure_gap
 from pwrdrive.learned_driving.human_config import (
     AT,
     KINDS,
+    PEOPLE,
+    PLAY,
+    PROFILE_COLUMNS,
     PROFILES,
     WHO,
     HumanConfig,
@@ -33,6 +37,7 @@ from pwrdrive.learned_driving.human_data.clean import load_tracks
 from pwrdrive.learned_driving.human_data.segments import label, match_of
 from pwrdrive.learned_driving.human_data.split import load
 from pwrdrive.learned_driving.human_data.stats import measure
+from pwrdrive.learned_driving.human_fit import BY_GAME, SHARED
 from pwrdrive.learned_driving.human_rules import close, count, forbidden
 from pwrdrive.learned_driving.human_sim import BRAINS, HUMAN, play, write
 
@@ -67,9 +72,19 @@ def test_settings_survive_flattening():
 
 
 def test_profiles_come_from_development_events_only():
-    used = set(json.loads(PROFILES.read_text())["fit_events"])
+    stored = json.loads(PROFILES.read_text())
+    used = set(stored["fit_events"])
     assert used <= set(load("development"))
     assert not used & set(load("held_out"))
+    assert tuple(stored["columns"]) == PROFILE_COLUMNS
+
+
+def test_tuned_habits_are_complete():
+    people = tomllib.loads(PEOPLE.read_text())
+    assert set(people) == set(SHARED)
+    for name in GAMES:
+        own = tomllib.loads((PLAY / f"{name}.toml").read_text())["habits"]
+        assert set(own) == set(BY_GAME)
 
 
 # --- rules ----------------------------------------------------------------------------
@@ -160,6 +175,22 @@ def test_obeying_robots_stay_away_from_protected_places_more():
             total += count(close(m) & forbidden(m, g)[0])[1]
         seen.append(total)
     assert seen[1] < 0.6 * seen[0]
+
+
+def test_a_robot_that_obeys_plans_around_the_opponents_zones():
+    g = game("2024")
+    blue, red, careless, late_blue, _ = (g.ways.grown_h[k] for k in range(5))
+
+    def inside(planes, x, y):
+        sides = zip(planes, g.ways.grown_n[0], strict=True)
+        return any((h[:n, :2] @ (x, y) < h[:n, 2]).all() for h, n in sides)
+
+    length = g.field.arrays.length
+    amp, stage = (2.2, 7.5), (4.6, 4.1)
+    assert inside(red, *amp) and not inside(blue, *amp) and not inside(careless, *amp)
+    assert inside(blue, length - amp[0], amp[1])
+    assert not inside(blue, length - stage[0], stage[1])
+    assert inside(late_blue, length - stage[0], stage[1])
 
 
 # --- full matches ---------------------------------------------------------------------

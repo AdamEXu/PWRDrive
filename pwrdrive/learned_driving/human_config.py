@@ -80,6 +80,7 @@ class HumanConfig:
     # Other robots.
     room_team: Pair = (1.2, 1.9)  # m between centres that it wants to keep
     room_opponent: Pair = (0.9, 1.6)
+    headway: float = 0.3  # s; that room grows by so much when it closes in on them
     notice_team: Pair = (0.6, 1.0)  # share of the time it has a robot in mind
     notice_opponent: Pair = (0.4, 0.9)
     care: Pair = (1.0, 3.0)  # what keeping that room is worth against a straight way
@@ -106,7 +107,7 @@ class HumanConfig:
     stuck_s: Pair = (0.8, 2.0)  # s without progress before trying something else
     pin_patience: Pair = (0.25, 0.6)  # share of the allowed time before it lets a robot go
     obey: Pair = (0.92, 1.0)  # share of its defences in which it keeps to the game's rules
-    zone_margin: float = 0.4  # m that it keeps from lines it must not cross
+    zone_margin: float = 0.5  # m that it keeps from lines it must not cross
     turns: float = 0.5  # chance per trip of turning the chassis to a new heading
     turn_speed: Pair = (1.5, 4.0)  # rad/s
 

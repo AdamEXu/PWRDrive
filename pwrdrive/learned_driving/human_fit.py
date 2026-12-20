@@ -324,7 +324,7 @@ SHARED = {
     "side_gain": (0.8, 3.0), "effort": (0.2, 1.0), "flat_out": (2.0, 16.0),
     "wobble": (0.0, 0.5), "wobble_s": (0.3, 3.0),
     "late_brake": (0.3, 1.0), "berth": (0.0, 1.0), "room_team": (0.9, 2.6),
-    "room_opponent": (0.6, 2.2), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
+    "room_opponent": (0.6, 2.2), "headway": (0.0, 1.0), "notice_team": (0.3, 1.0), "notice_opponent": (0.1, 1.0),
     "care": (0.2, 6.0), "bend_cost": (0.2, 3.0), "wait_cost": (0.1, 2.0), "horizon": (0.6, 2.6),
     "push_on": (0.0, 1.0), "defend_s": (0.3, 12.0), "defend_gap": (0.8, 1.5),
     "defend_angle": (0.0, 2.6), "creep": (0.2, 1.5),
@@ -337,7 +337,7 @@ BY_GAME = {
     "keen": (0.0, 1.0), "casual": (0.0, 0.05), "shuffle": (0.0, 1.0),
 }  # fmt: skip
 CANDIDATES = 12  # candidates per round
-STEP = 0.09  # of a limit's width, at the start
+STEP = 0.05  # of a limit's width, at the start
 
 
 def _pack(cfg: HumanConfig, space: dict) -> np.ndarray:

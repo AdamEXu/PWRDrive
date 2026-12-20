@@ -120,7 +120,10 @@ class Side:
             (x, y), f = self.px([here])[0], font(14)
             wide = d.textlength(text, font=f) / 2 + 7 * SS
             low = (self.ox * SS + wide, (self.ox + self.scale * a.length) * SS - wide)
-            x, y = min(max(x, low[0]), low[1]), y - (34 if here[1] < a.width - 1.2 else -34) * SS
+            # On the side away from the other robot, so that it hides neither.
+            over = here[1] >= self.at(w["other"], t)[1]
+            over = over and here[1] < a.width - 1.2 or here[1] < 1.2
+            x, y = min(max(x, low[0]), low[1]), y - (34 if over else -34) * SS
             d.rounded_rectangle((x - wide, y - 11 * SS, x + wide, y + 11 * SS), 5 * SS, fill=colour)
             d.text((x, y), text, font=f, fill="#ffffff", anchor="mm")
 
