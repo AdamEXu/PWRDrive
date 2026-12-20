@@ -70,6 +70,11 @@ def conditions() -> dict[str, Condition]:
         f"old_ramming_{s.name.lower()}": Condition(s, skip=1000, config=config, old_rules=True)
         for s in kinds
     }
+    # Inside version 1's 20-80 ms, so what is left is the difference in dealing with robots.
+    for name in ("defended", "unseen", "ramming", "duel_strong", "duel_lawful"):
+        base = out[name].config or ArenaConfig()
+        config = replace(base, randomization=fixed_delay(60).randomization)
+        out[f"short_{name}"] = replace(out[name], episodes=1000, config=config)
     for ms in DELAYS_MS:
         out |= {
             f"delay{ms:03d}_{k.name.lower()}": Condition(k, DELAY_EPISODES, config=fixed_delay(ms))
@@ -263,7 +268,7 @@ def delay_curve(out: Path) -> dict:
 
 def report(out: Path) -> dict:
     result: dict = {"rows": {}, "delay": delay_curve(out)}
-    print(f"{'':20s}{'rules':6s}{'who':12s}{'n':>5s}  {'arrive% [95%]':20s}{'v2 minus it':20s}"
+    print(f"{'':22s}{'rules':6s}{'who':12s}{'n':>5s}  {'arrive% [95%]':20s}{'v2 minus it':20s}"
           f"{'secs':>6s}{'out%':>6s}{'crash%':>7s}{'drove%':>7s}{'taken%':>7s}{'light%':>7s}"
           f"{'wall%':>7s}{'pin%':>6s}{'pinfl':>6s}{'campfl':>7s}")  # fmt: skip
     for name, (rules, runs) in rows(out).items():
@@ -277,7 +282,7 @@ def report(out: Path) -> dict:
             gap = (
                 f"{100 * g['diff']:+.1f} [{100 * g['lo']:+.1f}, {100 * g['hi']:+.1f}]" if g else ""
             )
-            line = f"{name:20s}{rules:6s}{who:12s}{d['episodes']:5d}  {ci:20s}{gap:20s}"
+            line = f"{name:22s}{rules:6s}{who:12s}{d['episodes']:5d}  {ci:20s}{gap:20s}"
             line += f"{d['seconds_to_arrive']['mean']:6.2f}{100 * d['timed_out']['rate']:6.1f}"
             line += f"{100 * d['structure_crash']['rate']:7.1f}"
             if rules == "new":
