@@ -503,7 +503,7 @@ def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
     near = False
     ignored = -1
     for i in range(w.n):
-        if i == j or i == mark:
+        if i in (j, mark):
             continue
         if math.hypot(w.hseen[j, i, 0] - x, w.hseen[j, i, 1] - y) < 4.5:
             near = True
@@ -558,7 +558,7 @@ def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
             for i in range(w.n):
                 o = w.hseen[j, i]
                 never = barred >> i & 1
-                if i == j or i == mark or i == ignored or (o[4] == 0.0 and not never):
+                if i in (j, mark, ignored) or (o[4] == 0.0 and not never):
                     continue
                 room = t[T_ROOM_TEAM] if w.team[i] == w.team[j] else t[T_ROOM_OPPONENT]
                 if never:
