@@ -11,6 +11,7 @@ import cv2
 
 WIDTH = 640
 SEEDS = 4
+HALF = ("GX010205", "GX010217", "GX010218", "GX020290")  # about half of the real training frames, as whole matches; later seeds use the other half
 
 
 def shrink(source, split, out):
@@ -46,6 +47,7 @@ def main():
             # A different quarter for each seed, so the arm's spread includes the choice of images.
             "r2few": real + round2[seed::SEEDS][: len(round1)],
             "r2all": real + round2,
+            "halfreal": [image for image in real if any(clip in image for clip in HALF) == (seed < 2)] + round2,
         }
         for arm, images in arms.items():
             name = f"{arm}_s{seed}"
