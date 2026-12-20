@@ -81,7 +81,8 @@ as `check_cycles.py`.
     uv run --no-project --with opencv-python-headless --with numpy render/sheet.py data/synth/yolo runs/render/sheet.jpg
 
 `render_set.py` skips finished seeds, so it can be stopped and resumed, and split across machines by seed
-range (`--device cpu` without a GPU). The other two run anywhere and never re-render.
+range (`--device cpu` without a GPU). The other two run anywhere and never re-render. `worker.sh` restarts a range after
+a crash; `sync.sh` collects frames from several machines and stops two workers that share a range where they meet.
 
 - `match.py`: where the camera is (`VIEWS`: low, high, beside a reef looking down, queueing outside the rail), whether it is
   a match or the set-up around one, and what each robot does (`ACTIONS`, including behind the reef branches, behind another
@@ -90,7 +91,8 @@ range (`--device cpu` without a GPU). The other two run anywhere and never re-re
 - `clutter.py`: bins, totes, crates, carts, tool chests, mats and clothing, mostly red and blue, never labelled.
 - `camera.py`: lens softness, noise, exposure, white balance, sharpening and JPEG for GoPros and robot cameras.
 - `boxes.py`: label rule. Boxes come from a robot-id map at twice the image size, so they cover visible bumper
-  pixels only and ignore motion blur. Clear sheets, nets and fences are left out of that map. Bumpers too small, too hidden or without visible colour go to `ignore.json`.
+  pixels only and ignore motion blur. Clear sheets, nets and fences are left out of that map. Bumpers too small, too hidden,
+  without visible colour or erased by blur go to `ignore.json`. Hairline slivers do not stretch a box.
 
 Each JSON has `view`, `phase`, `loose`, `guard` and `reef_top_px640`, the visible area of the coloured reef tops.
 Sizes there are in pixels of a frame 640 wide. Frames with a deck across the bottom are cropped like the real ones;
@@ -99,6 +101,13 @@ the camera robot's bumper is never drawn.
 The pilot set is seeds 1000-1499 at 832 px wide and 48 samples. Seeds 1310-1499 came from a Linux CPU, where
 every bumper number uses the built-in block font. It predates the `VIEWS`, clutter and carts above. Mean time per frame: 14.2 s on an M1 Pro (Metal), 24.6 s on a
 Ryzen 7 5700G. `data.yaml` points val at the same images; use real frames for validation.
+
+The round 2 set is seeds 2000-3999 in `data/synth/r2/{raw,yolo}`: 1996 frames (4 too dark), 1521 red and 1310 blue labels,
+514 frames without a label. Every machine used the same code, scenes and fonts (`scenes/fetch_assets.py`). Seeds 2000-2191,
+2650-2673, 3194-3439 and 3750-3830 were planned just before f4eb3c2, so fewer of their robots stand behind a reef.
+`render/counts.py` counts labels by size and hard case. Mean time per frame: 9.2 s on an M3 Max running two or three at once,
+16.3 s on an M1 Pro, 28.7 s on the Ryzen. The problems it fixes were found in round 1's Berkeley results, so Berkeley is no
+longer a fully independent test for it; image appearance was tuned against SFR training frames only.
 
 ## Training comparison
 

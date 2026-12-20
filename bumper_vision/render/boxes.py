@@ -21,6 +21,8 @@ BROKEN_FILL, MIN_CONTRAST = 0.5, 42.0
 # Up to LARGE_AREA, low colour contrast is fine for a dark bumper or a readable number, but not for a patch that also
 # has the Lab colour of its surroundings and no detail inside: motion blur or haze has erased it.
 MIN_DIFFERENCE, MIN_DETAIL = 13.0, 13.0
+# Slivers thinner than this do not stretch a box, unless the bumper is mostly slivers.
+SLIVER, SOLID_SHARE = 1.6, 0.6
 SIDE_METRES = 0.85 * 0.13
 
 
@@ -40,6 +42,17 @@ def _visible(mask, per_px):
     keep = areas >= max(4.0, 0.015 * areas.sum())
     keep[0] = False
     return mask & keep[parts]
+
+
+def _solid(mask, per_px):
+    """Drop hairlines, such as a bumper seen through the crack between two crates."""
+    size = max(2, round(SLIVER * per_px))
+    border = 3 * size
+    padded = np.pad(mask.astype(np.uint8), border, mode="edge")
+    solid = cv2.morphologyEx(padded, cv2.MORPH_OPEN, np.ones((size, size), np.uint8))[border:-border, border:-border]
+    if solid.sum() < SOLID_SHARE * mask.sum():
+        return mask
+    return mask & (cv2.dilate(solid, np.ones((2 * size + 1, 2 * size + 1), np.uint8)) > 0)
 
 
 def _scattered(mask, box, fill, per_px):
@@ -84,6 +97,33 @@ def _contrast(image, mask, cls):
     return float(lead), float(difference), float(np.linalg.norm(lab[inside].std(0)))
 
 
+def _extent(mask):
+    ys, xs = np.nonzero(mask)
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+
+
+def _problem(image, mask, cls, side, per_px):
+    """Why a person could not label this bumper, or None. side is the area of a whole bumper side there, at 640 wide."""
+    x0, y0, x1, y1 = _extent(mask)
+    area = mask.sum() / per_px**2
+    if (x1 - x0) / per_px < MIN_WIDTH or (y1 - y0) / per_px < MIN_HEIGHT or area < MIN_AREA:
+        return "size"
+    fill = mask.sum() / ((x1 - x0) * (y1 - y0))
+    small = area < PATCH_AREA
+    if small and (area / side < MIN_SHARE or fill < MIN_FILL) or _scattered(mask, (x0, y0, x1, y1), fill, per_px):
+        return "hidden"
+    colour, light = _colourful(image, mask, cls)
+    if area >= LARGE_AREA:
+        return None if light >= MIN_LIGHT else "colour"
+    if colour < (MIN_COLOUR_SMALL if small else MIN_COLOUR_LARGE):
+        return "colour"
+    lead, difference, detail = _contrast(image, mask, cls)
+    broken = small and fill < BROKEN_FILL
+    if lead < MIN_CONTRAST and (broken or difference < MIN_DIFFERENCE and detail < MIN_DETAIL):
+        return "faint"
+    return None
+
+
 def find(ids, robots, image, focal_px640):
     """Boxes and skipped bumpers in pixels of `image`. ids may be larger than image.
 
@@ -101,31 +141,18 @@ def find(ids, robots, image, focal_px640):
         mask = _visible(mask, per_px)
         if not mask.any():
             continue
-        ys, xs = np.nonzero(mask)
-        x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        solid = _solid(mask, per_px)
         entry = {
             "class": cls,
-            "box": [float(v * to_image) for v in (x0, y0, x1, y1)],
-            "visible_px640": round(len(xs) / per_px**2, 1),
+            "box": [float(v * to_image) for v in _extent(solid)],
+            "visible_px640": round(mask.sum() / per_px**2, 1),
             "robot": robot["id"],
+            "colour": round(_colourful(image, mask, cls)[0], 1),
         }
-        colour, light = _colourful(image, mask, cls)
-        entry["colour"] = round(colour, 1)
-        big = (x1 - x0) / per_px >= MIN_WIDTH and (y1 - y0) / per_px >= MIN_HEIGHT and len(xs) / per_px**2 >= MIN_AREA
-        area = len(xs) / per_px**2
-        fill = len(xs) / ((x1 - x0) * (y1 - y0))
-        share = area / (SIDE_METRES * (focal_px640 / robot["distance"]) ** 2)
-        hidden = area < PATCH_AREA and (share < MIN_SHARE or fill < MIN_FILL) or _scattered(mask, (x0, y0, x1, y1), fill, per_px)
-        if area >= LARGE_AREA:
-            clear = light >= MIN_LIGHT
-        else:
-            clear = colour >= (MIN_COLOUR_SMALL if area < PATCH_AREA else MIN_COLOUR_LARGE)
-        reason = "size" if not big else "hidden" if hidden else "colour" if not clear else None
-        if not reason and area < LARGE_AREA:
-            lead, difference, detail = _contrast(image, mask, cls)
-            broken = area < PATCH_AREA and fill < BROKEN_FILL
-            if lead < MIN_CONTRAST and (broken or difference < MIN_DIFFERENCE and detail < MIN_DETAIL):
-                reason = "faint"
+        side = SIDE_METRES * (focal_px640 / robot["distance"]) ** 2
+        reason = _problem(image, solid, cls, side, per_px)
+        if reason and reason != "size":
+            reason = _problem(image, mask, cls, side, per_px)
         if reason:
             skipped.append({**entry, "reason": reason})
         else:
