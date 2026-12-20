@@ -18,6 +18,9 @@ MIN_FILL = 0.22
 MAX_PART, SCATTER_FILL, MIN_PART = 0.30, 0.25, 100.0
 # A small patch broken up by wires, branches or another robot must also stand out from what is around it.
 BROKEN_FILL, MIN_CONTRAST = 0.5, 42.0
+# Up to LARGE_AREA, low colour contrast is fine for a dark bumper or a readable number, but not for a patch that also
+# has the Lab colour of its surroundings and no detail inside: motion blur or haze has erased it.
+MIN_DIFFERENCE, MIN_DETAIL = 13.0, 13.0
 SIDE_METRES = 0.85 * 0.13
 
 
@@ -64,17 +67,21 @@ def _colourful(image, mask, cls):
 
 
 def _contrast(image, mask, cls):
-    """How much more alliance colour the strongest bumper pixels have than the surroundings, within about 4 px of 640."""
+    """How the bumper stands out from what is within about 4 px of 640: lead in alliance colour of its strongest pixels,
+    Lab distance between the medians, and Lab spread inside the bumper."""
     cover = cv2.resize(mask.astype(np.float32), image.shape[1::-1], interpolation=cv2.INTER_AREA)
     ys, xs = np.nonzero(cover > 0.02)
     pad = max(3, round(4 * image.shape[1] / 640))
     window = np.s_[max(0, ys.min() - pad) : ys.max() + 1 + pad, max(0, xs.min() - pad) : xs.max() + 1 + pad]
     b, g, r = np.moveaxis(image[window].astype(float), 2, 0)
     lean = r - np.maximum(g, b) if cls == 0 else b - r
+    lab = cv2.cvtColor(image[window].astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
     cover = cover[window]
     inside = cover > min(0.5, cover.max() * 0.9)
     around = cv2.dilate((cover > 0.02).astype(np.uint8), np.ones((3, 3), np.uint8)) == 0
-    return float(np.percentile(lean[inside], 85) - np.median(lean[around]))
+    lead = np.percentile(lean[inside], 85) - np.median(lean[around])
+    difference = np.linalg.norm(np.median(lab[inside], 0) - np.median(lab[around], 0))
+    return float(lead), float(difference), float(np.linalg.norm(lab[inside].std(0)))
 
 
 def find(ids, robots, image, focal_px640):
@@ -114,8 +121,11 @@ def find(ids, robots, image, focal_px640):
         else:
             clear = colour >= (MIN_COLOUR_SMALL if area < PATCH_AREA else MIN_COLOUR_LARGE)
         reason = "size" if not big else "hidden" if hidden else "colour" if not clear else None
-        if not reason and area < PATCH_AREA and fill < BROKEN_FILL and _contrast(image, mask, cls) < MIN_CONTRAST:
-            reason = "faint"
+        if not reason and area < LARGE_AREA:
+            lead, difference, detail = _contrast(image, mask, cls)
+            broken = area < PATCH_AREA and fill < BROKEN_FILL
+            if lead < MIN_CONTRAST and (broken or difference < MIN_DIFFERENCE and detail < MIN_DETAIL):
+                reason = "faint"
         if reason:
             skipped.append({**entry, "reason": reason})
         else:
