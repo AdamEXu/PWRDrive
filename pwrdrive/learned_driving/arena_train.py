@@ -336,8 +336,9 @@ class Trainer:
         for r, learner in self.learners.items():
             path = self.dir / "snapshots" / f"{r}_{self.meta['iteration']:05d}.npz"
             learner.export(path, iteration=self.meta["iteration"], steps=self.meta["steps"])
-            if path.name not in self.meta["pool"][r]:
-                self.meta["pool"][r].append(path.name)
+            pool = self.meta["pool"][r]
+            if path.name not in pool and not (pool and r == self.args.freeze):
+                pool.append(path.name)
             out[r] = path
         return out
 
@@ -631,7 +632,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--worlds", type=int, default=2560)
     p.add_argument("--horizon", type=int, default=32)
     p.add_argument("--epochs", type=int, default=3)
-    p.add_argument("--driver-batch", type=int, default=16384)
+    p.add_argument(
+        "--driver-batch",
+        type=int,
+        default=16384,
+        help="an M3 Max logged two GPU lockups within 12 minutes at 32768 and none in two hours "
+        "at 16384",
+    )
     p.add_argument("--defender-batch", type=int, default=8192)
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--lam", type=float, default=0.95)
