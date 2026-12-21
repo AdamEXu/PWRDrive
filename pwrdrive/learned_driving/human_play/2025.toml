@@ -48,6 +48,17 @@ who = "target"
 left = [0.0, 999.0]
 shape = [[8.19, 4.33], [9.36, 4.33], [9.36, 8.05], [8.19, 8.05]]
 
+# 2025 Game Manual, Table 6-2: CORAL in teleop L1 2, L2 3, L3 4, L4 5; ALGAE left out. Per visit by
+# level: a GUESS at the levels they reach.
+[scoring]
+settle = [0.5, 1.5]  # GUESS: s to line up again after a shove
+slow = 0.8  # m/s; faster than this, or touched by an opponent, it cannot score
+off = 0.6  # m from its spot at which the stop pauses; at twice this it drives back
+press_room = 1.6  # m between centres at which an opponent hinders it
+switch = [0.2, 0.6]  # chance of choosing another place once hindered for longer than its patience
+points = [2.8, 3.8, 4.6]
+fouls = [2, 6]  # MINOR, MAJOR FOUL
+
 # Tuned by `human_fit tune`, written by `human_fit apply`.
 [habits]
 dwell_gain = 0.75

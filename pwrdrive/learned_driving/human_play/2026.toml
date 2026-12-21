@@ -20,10 +20,58 @@ places = [
   { kind = "start", box = [3.2, 0.8, 3.8, 7.2], weight = 1, local = 1 },
 ]
 
-[rules]  # 2026 Game Manual: pins as in 2025 (G418); no protected zones are modelled
-pin_seconds = 3.0
-pin_distance = 1.829
-pin_wait = 3.0
+[rules]  # 2026 Game Manual
+pin_seconds = 3.0  # G418
+pin_distance = 1.829  # 72 in
+pin_wait = 3.0  # seconds apart that end the count
+
+# G420: no contact with an opponent touching its own tower in the last 30 s. The zone is the
+# tower's base grown by 0.1 m, which bumpers that touch the tower reach into.
+[[rules.zones]]
+rule = "G420"
+name = "tower"
+who = "target"
+left = [0.0, 30.0]
+shape = [[0.0, 3.03], [1.25, 3.03], [1.25, 4.46], [0.0, 4.46]]
+
+# G419: two robots of one alliance may not close both trenches, or both bumps, at once.
+[[passages]]
+name = "low trench"
+pair = "trench"
+box = [4.03, 0.0, 5.22, 1.28]
+[[passages]]
+name = "high trench"
+pair = "trench"
+box = [4.03, 6.81, 5.22, 8.07]
+[[passages]]
+name = "low bump"
+pair = "bump"
+box = [4.03, 1.58, 5.22, 3.44]
+[[passages]]
+name = "high bump"
+pair = "bump"
+box = [4.03, 4.63, 5.22, 6.49]
+
+# 2026 Game Manual 6.4-6.5, Tables 6-2 to 6-4: each FUEL in an active HUB 1. A robot fills up at a
+# pickup and shoots while standing in its scoring place, until empty. Both hubs are active for the
+# first 10 s of teleop and the last 30; between, they take turns in four 25 s SHIFTS, the
+# alliance that starts inactive drawn per match since autonomous is not simulated. Capacity, rate
+# and accuracy by level are GUESSES, set so that a middle alliance lands near the ENERGIZED
+# threshold of 100 FUEL (Table 6-5).
+[scoring]
+settle = [0.5, 1.5]  # GUESS: s to line up again after a shove
+slow = 0.8  # m/s; faster than this, or touched by an opponent, it cannot score
+off = 0.6  # m from its spot at which the stop pauses; at twice this it drives back
+press_room = 1.6  # m between centres at which an opponent hinders it
+switch = [0.2, 0.6]  # chance of choosing another place once hindered for longer than its patience
+shoot = true
+points = [0.6, 0.75, 0.9]  # share of FUEL that goes in
+capacity = [6, 12, 24]
+fire = [3.0, 5.0, 8.0]  # FUEL per second
+hub_end = 30.0
+hub_s = 25.0
+hub_shifts = 4
+fouls = [5, 15]  # MINOR, MAJOR FOUL
 
 # No 2026 data: 2025's tuned values.
 [habits]
