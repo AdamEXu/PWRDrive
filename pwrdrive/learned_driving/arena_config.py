@@ -88,7 +88,7 @@ class Behaviour(IntEnum):
 TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
 TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
 HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
-HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "sandbox")
+HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "held_out_v4", "sandbox")
 # Not a `Lineup`: evaluations and training loop over those, and this one needs a game file.
 HUMAN_MATCH = len(Lineup)  # three against three, everyone but the primary a human-like robot
 
@@ -155,7 +155,12 @@ class ArenaReward:
     bump_opponent: float = 0.0
     bump_defender: float = 0.0
     rub: float = 0.0  # per second of staying in touch after such a bump, but not with a defender
+    rub_opponent: float = 1.0  # 0: staying in touch with an opponent is free too
     protected: float = 0.0  # on top, where the game's zones forbid touching that opponent
+    # Turning away from the last command while it could still be followed to a stop, per decision:
+    # switch * (change of the commanded velocity, as a share of top speed, beyond switch_dead)^2.
+    switch: float = 0.0
+    switch_dead: float = 0.15
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
@@ -226,6 +231,7 @@ class ArenaConfig:
     bump_max_mps: float = _RP.bump_max_mps
     passages: bool = True
     field_zones: bool = True
+    moving_start: float = 0.0  # share of worlds whose primary is handed over while under way
 
     @property
     def decision_dt(self) -> float:

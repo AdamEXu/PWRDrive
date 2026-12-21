@@ -175,6 +175,57 @@ def ray_distance(F, x, y, ux, uy, reach):
 
 
 @njit
+def body_cast(F, x, y, yaw, half, ux, uy, reach):
+    """How far a square can slide along the unit vector (ux, uy) before its outline meets a
+    wall or structure, capped at `reach`; 0 if it already does. Unlike a ray from the centre,
+    this sees anything in the band the whole bumper sweeps, however thin."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    best = reach
+    for k in range(F.bound.shape[0]):
+        nx, ny = F.bound[k, 0], F.bound[k, 1]
+        du = nx * ux + ny * uy
+        if du > 1e-12:
+            room = (
+                F.bound[k, 2]
+                - nx * x
+                - ny * y
+                - half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+            )
+            best = min(best, max(room / du, 0.0))
+    for o in range(F.poly_n.shape[0]):
+        n = F.poly_n[o]
+        t_in, t_out = -1e18, 1e18
+        for k in range(n + 4):
+            if k < n:
+                nx, ny = F.poly_h[o, k, 0], F.poly_h[o, k, 1]
+                off = F.poly_h[o, k, 2] + half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+            else:
+                q = k - n
+                nx, ny = (c, s) if q % 2 == 0 else (-s, c)
+                if q >= 2:
+                    nx, ny = -nx, -ny
+                off = -1e18
+                for v in range(n):
+                    off = max(off, nx * F.poly_v[o, v, 0] + ny * F.poly_v[o, v, 1])
+                off += half
+            a = nx * x + ny * y - off
+            du = nx * ux + ny * uy
+            if abs(du) < 1e-12:
+                if a > 0.0:
+                    t_in, t_out = 1.0, 0.0
+                    break
+                continue
+            t = -a / du
+            if du < 0.0:
+                t_in = max(t_in, t)
+            else:
+                t_out = min(t_out, t)
+        if t_in <= t_out and t_out >= 0.0:
+            best = min(best, max(t_in, 0.0))
+    return best
+
+
+@njit
 def push_to_free(F, x, y, radius):
     """Nearest-face projection of a point out of every obstacle grown by the route radius
     and into the boundary shrunk by `radius`. A point on a lane stays; one between a passage's
@@ -204,8 +255,35 @@ def push_to_free(F, x, y, radius):
                 y -= F.bound[k, 1] * over
                 moved = True
         if not moved:
-            break
+            return x, y
+    if _free(F, x, y, radius):
+        return x, y
+    # In a pocket narrower than twice the radius, such as a 2026 trench opening, the projections
+    # undo each other; take the nearest free point instead.
+    for ring in range(1, 61):
+        r = 0.05 * ring
+        for k in range(24):
+            a = 2.0 * math.pi * k / 24
+            cx, cy = x + r * math.cos(a), y + r * math.sin(a)
+            if _free(F, cx, cy, radius):
+                return cx, cy
     return x, y
+
+
+@njit
+def _free(F, x, y, radius):
+    for k in range(F.bound.shape[0]):
+        if F.bound[k, 0] * x + F.bound[k, 1] * y - F.bound[k, 2] + radius > 1e-6:
+            return False
+    for o in range(F.grown_n.shape[0]):
+        inside = True
+        for k in range(F.grown_n[o]):
+            if F.grown_h[o, k, 0] * x + F.grown_h[o, k, 1] * y - F.grown_h[o, k, 2] >= 0.0:
+                inside = False
+                break
+        if inside:
+            return False
+    return True
 
 
 @njit

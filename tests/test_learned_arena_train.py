@@ -33,7 +33,7 @@ def test_ego_starts_with_what_version_one_remembered():
     ego, tracks = ap.features(np, obs[:, 0])
     np.testing.assert_allclose(ego[:, : v1.EGO_SIZE], recalled, atol=1e-6)
     assert ego.shape[1] == ap.EGO_SIZE and tracks.shape[2] == ap.TRACK_FEATURES
-    used = np.r_[ap.EGO_COLUMNS, v1.OBS_OTHERS : v1.OBS_SIZE, ap.OBS_TRACKS : ap.ARENA_OBS_SIZE]
+    used = np.r_[ap.EGO_COLUMNS, v1.OBS_OTHERS : v1.OBS_SIZE, ap.OBS_TRACKS : ap.OBS_CAST]
     np.testing.assert_array_equal(np.sort(used), np.arange(ap.ARENA_OBS_SIZE))
 
 

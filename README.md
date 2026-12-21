@@ -283,6 +283,22 @@ on targets in and beyond trenches, with the reward in route seconds (`r_progress
 top speed to keep its scale), square to a passage before it enters, and ideally with the lanes in
 its observation, so that the filter stops having to drive it there.
 
+**Version 4** (`runs/learned_driving/v4/driver.npz`, `--driver` it) is version 3 trained on for
+200 minutes, mostly on 2026 (`pwrdrive.learned_driving.train_2026`). Version 3 cut toward its
+target and clipped the leg ends, which its rays from the robot's centre miss; version 4 also sees
+how far its whole bumper can slide in each direction. On fresh seeds (`eval_2026`, noise-free,
+among human-like robots, 95% intervals):
+
+| field | v4 structure crash | v3 | v4 arrived | v3 | planner structure crash |
+|---|---|---|---|---|---|
+| 2026 | 1.3% [0.9, 1.9] | 54.8% [52.6, 57.0] | 97.6% | 44.6% | 5.5% |
+| 2025 | 0.4% [0.2, 0.9] | 0.8% [0.5, 1.3] | 99.3% | 99.1% | 3.9% |
+| dash sim 2026, taken over from our driver | 1.5% [0.7, 3.2] | 42.2% [37.5, 47.1] | 98.5% | 57.0% | - |
+
+It touches alliance partners hard (over 1 m/s) more often than version 3, and it fails the plan's
+pass rule by 0.4 points on one condition (2025 with scripted defenders: crashes counting fouls and
+hard partner contact, 9.8% against 6.4%). The dashboard simulator still defaults to version 3.
+
 The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
 repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
 then `pick`), and point `--driver` at it if it lives elsewhere.

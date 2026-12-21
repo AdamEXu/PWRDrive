@@ -18,15 +18,18 @@ import numpy as np
 
 from . import policy as v1
 from .arena_config import MAX_ROBOTS
-from .arena_kernel import ARENA_OBS_SIZE, OBS_HINT, OBS_PAST, OBS_TRACKS, TRACK_SIZE
+from .arena_kernel import ARENA_OBS_SIZE, OBS_CAST, OBS_HINT, OBS_PAST, OBS_TRACKS, TRACK_SIZE
 from .env import EnvSpec
 from .field import REPO_ROOT
 from .kernel import OBS_OTHERS, TARGET_SCALE, VEL_SCALE
 
 CHECKPOINTS = REPO_ROOT / "runs" / "learned_driving" / "v2"
 
-# Version 1's inputs come first, in its order, so that its weights can be carried over.
-EGO_COLUMNS = np.r_[0:OBS_OTHERS, OBS_PAST:OBS_TRACKS, OBS_HINT:OBS_PAST]
+# Version 1's inputs come first, in its order, so that its weights can be carried over. Versions
+# 2 and 3 stop there; version 4 adds the bumper casts. A checkpoint's input scales say which it is.
+V3_COLUMNS = np.r_[0:OBS_OTHERS, OBS_PAST:OBS_TRACKS, OBS_HINT:OBS_PAST]
+EGO_COLUMNS = np.r_[V3_COLUMNS, OBS_CAST:ARENA_OBS_SIZE]
+V3_EGO_SIZE = len(V3_COLUMNS)
 TRACK_SHARED = [0, 1, 2, 3, 4, 7]
 TRACK_NEW = [c for c in range(TRACK_SIZE) if c not in TRACK_SHARED]
 EGO_SIZE = len(EGO_COLUMNS)
@@ -58,10 +61,10 @@ def encounter(xp, x, y, vx, vy):
     )
 
 
-def features(xp, obs):
+def features(xp, obs, ego_size: int = EGO_SIZE):
     """Arena observations (N, ARENA_OBS_SIZE) as network inputs: ego, and one row per track."""
-    ego = obs[:, xp.array(EGO_COLUMNS)]
-    t = obs[:, OBS_TRACKS:ARENA_OBS_SIZE].reshape(-1, MAX_ROBOTS - 1, TRACK_SIZE)
+    ego = obs[:, xp.array(EGO_COLUMNS[:ego_size])]
+    t = obs[:, OBS_TRACKS:OBS_CAST].reshape(-1, MAX_ROBOTS - 1, TRACK_SIZE)
     x, y, vx, vy = t[..., 1], t[..., 2], t[..., 3], t[..., 4]
     s, v = TARGET_SCALE, VEL_SCALE
     close = encounter(xp, x * s, y * s, vx * v, vy * v) * t[..., :1]
@@ -69,7 +72,7 @@ def features(xp, obs):
 
 
 def mean_action(xp, net, mean, std, obs):
-    ego, tracks = features(xp, obs)
+    ego, tracks = features(xp, obs, mean.shape[0])
     return v1.forward(xp, net, v1.normalize(xp, ego, mean, std), tracks)
 
 
@@ -103,6 +106,15 @@ def widen(old: dict, rng: np.random.Generator) -> dict:
     return net
 
 
+def add_casts(net: dict, at: int, count: int) -> dict:
+    """A network with `count` more ego inputs from row `at` of its first layer, which it ignores
+    until training finds a use for them."""
+    out = dict(net)
+    w = np.asarray(net["t0w"])
+    out["t0w"] = np.insert(w, [at] * count, 0.0, axis=0).astype(np.float32)
+    return out
+
+
 def init_net(rng: np.random.Generator, ego: int, entity: int, out: int, gain: float) -> dict:
     return v1.init_net(rng, ego, entity, out, gain, widths=WIDTHS, entity_width=ENTITY_WIDTH)
 
@@ -112,6 +124,8 @@ class ArenaPolicy:
         with np.load(checkpoint) as f:
             self.net = {k[3:]: f[k] for k in f.files if k.startswith("pi/")}
             self.mean, self.std = f["norm/mean"][:EGO_SIZE], f["norm/std"][:EGO_SIZE]
+        if self.mean.shape[0] not in (V3_EGO_SIZE, EGO_SIZE):
+            raise ValueError(f"{checkpoint} has {self.mean.shape[0]} inputs")
 
     def act(self, obs: np.ndarray, active: np.ndarray) -> np.ndarray:
         out = np.zeros((len(obs), 3), np.float32)
