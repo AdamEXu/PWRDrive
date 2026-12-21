@@ -19,7 +19,13 @@ from pwrdrive.dash_sim.world import DEFAULT_DRIVER
 pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
 
 CYCLE = "PARKED:4,FSD:6,HUMAN:6"
-READ_S = 15.0
+SEED = "8"  # no other robot comes within 3 m of ours while it is parked
+STARTUP_S = 90.0
+RUN_S = 60.0
+CMD_GAP_S = 0.1
+GOTO_AFTER_ENGAGE_S = 4.6
+FSD_CMD_GAP_S = 0.3
+HUMAN_READ_S = 5.0
 
 
 def free_port() -> int:
@@ -34,7 +40,7 @@ def session(tmp_path_factory):
     wpilog = tmp_path_factory.mktemp("nt") / "run.wpilog"
     sim = subprocess.Popen(
         [sys.executable, "-m", "pwrdrive.dash_sim", "--port", str(port), "--cycle", CYCLE,
-         "--teleop-clock", "140", "--seed", "1", "--seconds", "120", "--record", str(wpilog)],
+         "--teleop-clock", "140", "--seed", SEED, "--seconds", "120", "--record", str(wpilog)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
     inst = ntcore.NetworkTableInstance.create()
@@ -62,42 +68,67 @@ def session(tmp_path_factory):
         cmd = inst.getStringArrayTopic(c.CMD).publish(ntcore.PubSubOptions(sendAll=True))
         inst.setServer("127.0.0.1", port)
         inst.startClient4("dash-sim-test")
-        deadline = time.monotonic() + 90
+        deadline = time.monotonic() + STARTUP_S
         while not hello.get():
             if time.monotonic() > deadline or sim.poll() is not None:
                 pytest.fail("no /dash/hello from the simulator")
             time.sleep(0.05)
-        connected = time.monotonic()
-        boot = hello.get()[4]
+        boot = str(hello.get()[4])
         got = {n: [] for n in raw} | {"ack": [], "ack_t": [], "selected": [], "lag": []}
         got |= {"dashboard " + n: [] for n in dashboard}
-        plan = [(1.0, [str(boot), "11", "auto.select", "Middle"]),
-                (2.0, [str(boot), "11", "auto.select", "Left"]),
-                (2.5, [str(boot + 1), "12", "auto.select", "Left"]),
-                (2.7, [str(boot), "13", "auto.select", "Nowhere"]),
-                (2.9, [str(boot), "x", "auto.select", "Left"]),
-                (3.0, [str(boot), "0", "auto.select", "Left"]),
-                (3.1, [str(boot), "14", "drive.turbo"]),
-                (3.2, ["boot", "15", "auto.select", "Left"]),
-                (3.3, [str(boot), "15", "auto.select", "Left"]),
-                (8.5, [str(boot), "16", "fsd.goto", "800", "400"]),
-                (9.0, [str(boot), "17", "fsd.stance", "30"]),
-                (9.5, [str(boot), "18", "fsd.clear"])]  # fmt: skip
-        while time.monotonic() - connected < READ_S:
-            t = time.monotonic() - connected
-            while plan and plan[0][0] <= t:
-                cmd.set(plan.pop(0)[1])
+        parked_plan = [[boot, "11", "auto.select", "Middle"],
+                       [boot, "11", "auto.select", "Left"],
+                       [str(int(boot) + 1), "12", "auto.select", "Left"],
+                       [boot, "13", "auto.select", "Nowhere"],
+                       [boot, "x", "auto.select", "Left"],
+                       [boot, "0", "auto.select", "Left"],
+                       [boot, "14", "drive.turbo"],
+                       ["boot", "15", "auto.select", "Left"],
+                       [boot, "15", "auto.select", "Left"]]  # fmt: skip
+        fsd_plan = [(16, [boot, "16", "fsd.goto", "800", "400"]),
+                    (17, [boot, "17", "fsd.stance", "30"]),
+                    (18, [boot, "18", "fsd.clear"])]  # fmt: skip
+        drive = engaged_at = handback_at = awaited = None
+        engaged_loops = human_loops = 0
+        sent_at = -math.inf
+        fsd_next = round(GOTO_AFTER_ENGAGE_S / c.LOOP_S)
+        deadline = time.monotonic() + RUN_S
+        while human_loops < round(HUMAN_READ_S / c.LOOP_S):
+            if time.monotonic() > deadline or sim.poll() is not None:
+                pytest.fail(f"no {HUMAN_READ_S} s of HUMAN after FSD within {RUN_S} s of hello")
             now = ntcore._now()
             for n, sub in raw.items():
                 for v in sub.readQueue():
                     got[n].append((v.serverTime, v.value))
                     got["lag"].append(now - v.time)
+                    if n == c.STATE:
+                        drive = c.unpack_state(v.value)[0]
+                        if drive == c.Drive.FSD and engaged_at is None:
+                            engaged_at = v.serverTime
+                        if drive == c.Drive.HUMAN and engaged_at and handback_at is None:
+                            handback_at = v.serverTime
+                    elif n == c.MOTION:
+                        engaged_loops += engaged_at is not None and v.serverTime >= engaged_at
+                        human_loops += handback_at is not None and v.serverTime >= handback_at
             for n, sub in dashboard.items():
                 got["dashboard " + n] += [(v.serverTime, v.value) for v in sub.readQueue()]
             for v in ack.readQueue():
                 got["ack"].append(list(v.value))
                 got["ack_t"].append(v.serverTime)
+                if v.value[0] == awaited:
+                    awaited, fsd_next = None, engaged_loops + round(FSD_CMD_GAP_S / c.LOOP_S)
             got["selected"] += [v.value for v in selected.readQueue()]
+            if parked_plan and drive is not None and drive != c.Drive.PARKED:
+                pytest.fail(f"PARKED ended with {len(parked_plan)} auto.select commands unsent")
+            if parked_plan and got["selected"] and time.monotonic() - sent_at >= CMD_GAP_S:
+                cmd.set(parked_plan.pop(0))
+                sent_at = time.monotonic()
+            if fsd_plan and handback_at is not None:
+                pytest.fail(f"FSD ended with {len(fsd_plan)} fsd.* commands unsent")
+            if fsd_plan and engaged_at is not None and engaged_loops >= fsd_next:
+                awaited, value = fsd_plan.pop(0)
+                cmd.set(value)
+                fsd_next = math.inf
             time.sleep(0.01)
         types = {n: inst.getTopic(n).getTypeString() for n in c.TOPICS}
         out = {
@@ -143,16 +174,19 @@ def test_measured_rates(session):
     motion = [t for t, _ in g[c.MOTION]]
     enabled = [t for t in motion if t >= fsd_at]
     parked = [t for t in motion if t < fsd_at]
+    still = [math.hypot(m[3], m[4]) <= c.MOVING_SPEED and abs(m[5]) <= c.MOVING_SPEED
+             for m in (c.unpack_motion(v) for t, v in g[c.MOTION] if t < fsd_at)]  # fmt: skip
+    assert all(still), "another robot moved ours while it was parked"
     assert rate(enabled) == pytest.approx(50, rel=0.03)
-    if len(parked) > 2:
-        assert rate(parked) == pytest.approx(5, rel=0.1)
+    assert len(parked) > 5
+    assert rate(parked) == pytest.approx(5, rel=0.1)
     paths = [t for t, v in g[c.PATH] if v]
     assert rate(paths) == pytest.approx(10, rel=0.05)
     clocks = [(t, c.unpack_clock(v)) for t, v in g[c.CLOCK]]
     ticking = [t for t, v in clocks if v[0] == c.Period.TELEOP]
     assert rate(ticking) == pytest.approx(1, rel=0.05)
-    print(f"motion {rate(enabled):.2f} Hz enabled, {rate(parked) if len(parked) > 2 else 0:.2f} "
-          f"Hz parked; path {rate(paths):.2f} Hz; clock {rate(ticking):.3f} Hz")  # fmt: skip
+    print(f"motion {rate(enabled):.2f} Hz enabled, {rate(parked):.2f} Hz parked;"
+          f" path {rate(paths):.2f} Hz; clock {rate(ticking):.3f} Hz")  # fmt: skip
     gaps = np.diff(enabled) / 1e3
     assert gaps.max() < 25
 
