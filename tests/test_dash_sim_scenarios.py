@@ -115,7 +115,7 @@ class Run:
 
 @pytest.fixture(scope="module")
 def tap_goto():
-    return Run("tap-goto", 34.0, seed=6)
+    return Run("tap-goto", 34.0, seed=10)
 
 
 def test_tap_goto(tap_goto):
@@ -206,7 +206,7 @@ def test_takeovers():
 
 
 def test_refusals():
-    r = Run("refusals", 21.0, seed=7)
+    r = Run("refusals", 21.0, seed=0)
     n = 2_000_000_000
     acks = [a for _, a in r.acks()]
     assert acks == [
@@ -237,7 +237,7 @@ def no_route_due(statuses: list[tuple[float, int]]) -> float:
 
 
 def test_no_route():
-    r = Run("no-route", 16.0, seed=6)
+    r = Run("no-route", 16.0, seed=1)
     fsd = r.fsd()
     ends = [t for t, e in r.ends() if e == Ended.NO_ROUTE]
     assert len(ends) == 2
@@ -255,7 +255,7 @@ def test_no_route():
 
 
 def test_settle_timeout():
-    r = Run("settle-timeout", 26.0, seed=6)
+    r = Run("settle-timeout", 26.0, seed=2)
     assert r.ended() == [Ended.NO_ROUTE, Ended.REACHED]
     first = r.robot.history
     assert [e for _, e in first[:2]] == ["engaged", "NO_ROUTE"]

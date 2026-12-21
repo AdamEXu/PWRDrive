@@ -37,12 +37,12 @@ def log_path(tmp_path_factory):
     """12 s of a simulated robot on a local NT instance, recorded."""
     path = tmp_path_factory.mktemp("record") / "run.wpilog"
     inst = ntcore.NetworkTableInstance.create()
-    run = record.info(BOOT, 11, {"cycle": CYCLE}, ["--record", str(path)])
+    run = record.info(BOOT, 0, {"cycle": CYCLE}, ["--record", str(path)])
     recorder = record.Recorder(inst, path, run)
     cmd = inst.getStringArrayTopic(c.CMD).publish()
     clock = FakeClock()
     options = Options(cycle=parse_cycle(CYCLE), teleop_clock_s=140.0)
-    world = SimWorld("2026", seed=11)
+    world = SimWorld("2026", seed=0)
     robot = SimRobot(world, options, inst, now=clock, boot=BOOT, **recorder.hooks())
     recorder.boot(robot.boot, clock())
     sent = {50: [str(robot.boot), "5", "auto.select", "Left"],
@@ -176,7 +176,7 @@ def test_what_the_safety_filter_does_is_logged_on_change(log):
 
 def test_run_info_and_boot_id_in_the_log(log_path, log):
     run = record.header(log_path)
-    assert run["boot_id"] == BOOT and run["seed"] == 11
+    assert run["boot_id"] == BOOT and run["seed"] == 0
     assert run["spec"] == f"dash/{c.CORE_MAJOR}.{c.CORE_MINOR}"
     assert (run["season"], run["game_rev"]) == (c.SEASON, c.GAME_REV)
     assert run["options"] == {"cycle": CYCLE} and run["argv"][0] == "--record"
@@ -215,10 +215,10 @@ def test_a_still_parked_robot_logs_every_repeat(tmp_path):
     """Replay tells a still robot from a stale one only if every repeat is in the log."""
     path = tmp_path / "parked.wpilog"
     inst = ntcore.NetworkTableInstance.create()
-    recorder = record.Recorder(inst, path, record.info(BOOT, 3, {}, []))
+    recorder = record.Recorder(inst, path, record.info(BOOT, 1, {}, []))
     cmd = inst.getStringArrayTopic(c.CMD).publish(ntcore.PubSubOptions(keepDuplicates=True))
     clock = FakeClock()
-    robot = SimRobot(SimWorld("2026", seed=3), Options(cycle=[(Mode.PARKED, 60.0)]), inst,
+    robot = SimRobot(SimWorld("2026", seed=1), Options(cycle=[(Mode.PARKED, 60.0)]), inst,
                      now=clock, boot=BOOT)  # fmt: skip
     pub = robot.pub
     pub.motion, pub.path, pub.ack = Counting(pub.motion), Counting(pub.path), Counting(pub.ack)

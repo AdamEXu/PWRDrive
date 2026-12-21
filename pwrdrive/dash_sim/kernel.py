@@ -181,6 +181,23 @@ def ghost(S, F, K, tx, ty, tyaw, obs):
 
 
 @njit
+def place(S, K, x, y, yaw):
+    """Robot 0 stands still at (x, y, yaw), and every other robot's last look at it and its
+    track of it start there, so that none acts on where it was."""
+    w = S[0]
+    w.x[0], w.y[0], w.yaw[0] = x, y, yaw
+    w.vx[0] = w.vy[0] = w.w[0] = 0.0
+    dt = TICK * K.decision_ticks
+    for j in range(1, w.n):
+        s = w.hseen[j, 0]
+        s[0], s[1], s[5], s[6] = x, y, x, y
+        s[2] = s[3] = s[7] = s[8] = 0.0
+        w.sx[j, 0], w.sy[j, 0], w.svx[j, 0], w.svy[j, 0] = x, y, 0.0, 0.0
+        w.sage[j, 0] = w.sdrop[j, 0] = 0.0
+        ak.update_track(w, j, 0, dt, True)
+
+
+@njit
 def quiet(S):
     """Robot 0 sees the others without noise or dropouts, and its commands arrive on time."""
     w = S[0]

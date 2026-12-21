@@ -43,6 +43,7 @@ _OUT_TOML = _REPO / "assets" / "field" / "rebuilt_2026.toml"
 # Height below which a group's XY footprint is read as its structural (contact) footprint,
 # so upper trim/backboard/rails on the HUB etc. do not inflate the collision box.
 BASE_Z = 0.5
+BUMP_CREST_DZ = 0.005  # m below the bump's top that still counts as its crest
 
 
 def _load_manifest() -> dict:
@@ -102,21 +103,32 @@ def build_toml(man: dict) -> str:
         _, mx = _bbox(man, key)
         hub[side] = {"cx": cx, "cy": cy, "sx": sx, "sy": sy, "h": float(mx[2])}
 
-    # BUMP: full bbox (short structure, no trim); ramp construction retained downstream.
+    # BUMP: x footprint and height from the bbox; the y span is the drivable crest only. The
+    # group's end pieces reach under the HUB and the TRENCH legs (bbox 2.23 m vs 1.86 m crest),
+    # and the crest itself runs ~3 mm into the HUB base, so it is clipped at the HUB face.
     bump = {}
-    for name, key in (
-        ("bump_blue_low", "GE-26100_Bump_1"),
-        ("bump_blue_high", "GE-26100_Bump_2"),
-        ("bump_red_low", "GE-26100_Bump_3"),
-        ("bump_red_high", "GE-26100_Bump_4"),
+    for name, key, side in (
+        ("bump_blue_low", "GE-26100_Bump_1", "blue"),
+        ("bump_blue_high", "GE-26100_Bump_2", "blue"),
+        ("bump_red_low", "GE-26100_Bump_3", "red"),
+        ("bump_red_high", "GE-26100_Bump_4", "red"),
     ):
         mn, mx = _bbox(man, key)
+        v = _group_verts(man, key)
+        crest = v[v[:, 2] > mx[2] - BUMP_CREST_DZ]
+        y_lo, y_hi = float(crest[:, 1].min()), float(crest[:, 1].max())
+        h = hub[side]
+        hub_lo, hub_hi = h["cy"] - h["sy"] / 2, h["cy"] + h["sy"] / 2
+        if y_hi <= h["cy"]:
+            y_hi = min(y_hi, hub_lo)
+        else:
+            y_lo = max(y_lo, hub_hi)
         bump[name] = {
             "cx": float((mn[0] + mx[0]) / 2),
-            "cy": float((mn[1] + mx[1]) / 2),
+            "cy": (y_lo + y_hi) / 2,
             "height": float(mx[2] - mn[2]),
             "depth_x": float(mx[0] - mn[0]),
-            "width_y": float(mx[1] - mn[1]),
+            "width_y": y_hi - y_lo,
         }
 
     # TRENCH: split the single per-side group into its two arms by the y-gap, per arm
@@ -318,15 +330,15 @@ def build_toml(man: dict) -> str:
         A("")
 
     A("# --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----")
-    A("# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder")
-    A("# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.")
+    A("# depth_x/height from CAD bbox, width_y/center y from the CAD crest clipped at the HUB")
+    A("# face; ramp angle is the physics overlay. The builder fits two 15deg ramps + a crest.")
     for nm in ("bump_blue_low", "bump_blue_high", "bump_red_low", "bump_red_high"):
         b = bump[nm]
         A("[[bumps]]")
         A(f'name = "{nm}"')
         A('kind = "ramp_bump"')
         A(f"center = [{_f(b['cx'])}, {_f(b['cy'])}]")
-        A(f"width_y = {_f(b['width_y'])}              # CAD y-span (incl. beveled toe)")
+        A(f"width_y = {_f(b['width_y'])}              # CAD crest y-span (drivable skin)")
         A(f"depth_x = {_f(b['depth_x'])}              # CAD x-footprint")
         A(f"height = {b['height']:.5f}              # CAD crest height")
         A("ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)")

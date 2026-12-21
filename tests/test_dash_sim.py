@@ -13,7 +13,7 @@ from pwrdrive.dash_sim.commands import CommandHandler
 from pwrdrive.dash_sim.contract import Ack, Drive
 from pwrdrive.dash_sim.paths import disagreement
 from pwrdrive.dash_sim.server import GAVE_UP, Options, SimRobot, mode_at, parse_cycle
-from pwrdrive.dash_sim.world import DEFAULT_DRIVER, Mode, SimWorld
+from pwrdrive.dash_sim.world import DEFAULT_DRIVER, STARTING_LINE_X, Mode, SimWorld
 from pwrdrive.learned_driving.config import TICK
 from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention
 
@@ -212,7 +212,7 @@ def run():
     ack = inst.getIntegerArrayTopic(c.ACK).subscribe([], opts)
     cmd = inst.getStringArrayTopic(c.CMD).publish()
     clock = FakeClock()
-    world = SimWorld("2026", seed=11)
+    world = SimWorld("2026", seed=0)
     options = Options(cycle=parse_cycle("PARKED:2,FSD:6,HUMAN:4"), teleop_clock_s=140.0)
     robot = SimRobot(world, options, inst, now=clock)
     hello = inst.getIntegerArrayTopic(c.HELLO).subscribe([]).get()
@@ -313,6 +313,34 @@ def test_the_practice_clock_holds_while_disabled():
     assert set(clocks[200:300]) == {(c.Period.TELEOP, False, 138)}
     assert clocks[300] == (c.Period.TELEOP, True, 137)
     assert clocks[-1] == (c.Period.TELEOP, True, 136)
+
+
+@needs_driver
+def test_our_robot_starts_on_its_starting_line_by_seed():
+    starts = {}
+    for seed in range(8):
+        world = SimWorld("2026", seed=seed)
+        x, y, yaw, vx, vy, omega = world.pose()
+        assert x + world.w["half"][0] == pytest.approx(STARTING_LINE_X)
+        assert (yaw, vx, vy, omega) == (0.0, 0.0, 0.0, 0.0)
+        assert SimWorld("2026", seed=seed).pose()[:2] == (x, y)
+        starts[seed] = (x, y)
+        for _ in range(round(2 / TICK)):
+            world.step()
+        world.set_mode(Mode.AUTO)
+        assert world.pose()[:2] in [p[:2] for p in world.start_poses()]
+    assert len(set(starts.values())) >= 3
+
+
+@needs_driver
+def test_a_red_robot_starts_on_the_mirror_of_the_blue_poses():
+    world = SimWorld("2026", seed=3)
+    blue = world.start_poses()
+    world.w["team"][0] = 1
+    red = world.start_poses()
+    L, W = world.F.length, world.F.width
+    for (bx, by, byaw), (rx, ry, ryaw) in zip(blue, red, strict=True):
+        assert (rx, ry, ryaw) == pytest.approx((L - bx, W - by, byaw + math.pi))
 
 
 @needs_driver

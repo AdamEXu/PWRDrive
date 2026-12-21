@@ -59,6 +59,15 @@ CIRCLE_RADPS = 3.0
 ADJUST_M = 0.5  # a target is moved at most this far to fit the robot
 STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
+# 2026 Game Manual G303 D-E: BUMPERS overlap the ROBOT STARTING LINE without touching a BUMP.
+# The line is 2-in tape centred on the ALLIANCE ZONE edge (rebuilt_2026.toml, blue x 4.0033)
+# whose far edge is flush with the HUB and TRENCH faces. Only the BUMP lanes are used: in front
+# of the HUB our robot would sit inside the safety filter's structure margin, and the TRENCH
+# openings are narrower than the planner's route radius, so a robot there has no route out.
+# Blue poses, front bumper on the tape's centre; red is the point mirror through the centre.
+STARTING_LINE_X = 4.0033
+STARTING_YS = (2.31, 2.51, 2.71, 5.36, 5.56, 5.76)
+STARTING_GAMES = ("2026",)
 # `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
 # sensing as in this simulator.
 # `python -m pwrdrive.learned_driving.shield_eval --episodes 2000`, sensing as in training.
@@ -182,6 +191,8 @@ class SimWorld:
         self.obs = obs[0, :1].copy()
         self.scratch = kernel.scratch()
         self.own = np.array([seed ^ 0x5DEECE66D], np.uint64)
+        self.start_order = np.random.default_rng(seed).permutation(len(STARTING_YS))
+        self.to_start()
         self.action = np.zeros(3, np.float32)
         self.mode = Mode.FSD
         self.target: tuple[float, float, float] | None = None
@@ -206,7 +217,37 @@ class SimWorld:
     def now(self) -> float:
         return int(self.w["tick"]) * TICK
 
+    def start_poses(self) -> list[tuple[float, float, float]]:
+        """Our robot's starting line poses in the seed's order, for our alliance."""
+        x = STARTING_LINE_X - float(self.w["half"][0])
+        poses = [(x, STARTING_YS[k], 0.0) for k in self.start_order]
+        if int(self.w["team"][0]) == 0:
+            return poses
+        L, W = self.F.length, self.F.width
+        return [(L - px, W - py, math.pi) for px, py, _ in poses]
+
+    def to_start(self) -> None:
+        """Our robot stands still on the first of its starting line poses that no other robot
+        is near, or on the first if every one is taken. Only for games in STARTING_GAMES."""
+        if self.game.name not in STARTING_GAMES:
+            return
+        w = self.w
+        poses = self.start_poses()
+
+        def clear(x: float, y: float) -> bool:
+            return all(
+                math.hypot(w["x"][j] - x, w["y"][j] - y)
+                > math.sqrt(2.0) * (w["half"][0] + w["half"][j]) + 0.05
+                for j in range(1, int(w["n"]))
+            )
+
+        x, y, yaw = next((p for p in poses if clear(p[0], p[1])), poses[0])
+        kernel.place(self.state, self.K, x, y, yaw)
+        kernel.observe(self.state, self.F, self.K, self.obs[0])
+
     def set_mode(self, mode: Mode) -> None:
+        if mode == Mode.AUTO and self.mode != Mode.AUTO:
+            self.to_start()
         self.intervention = Intervention.NONE
         self.safety_gave_up = False
         if self.shield is not None:

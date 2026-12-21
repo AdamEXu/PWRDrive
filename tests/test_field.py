@@ -104,6 +104,27 @@ def test_walls_contain_robot_driven_outward_10s():
     assert zs.max() < 0.45, f"robot climbed the wall (z={zs.max():.3f})"
 
 
+def test_bumps_meet_but_do_not_overlap_the_hub_or_trench_arms():
+    raw = _field().raw
+    L, W = raw["field"]["length"], raw["field"]["width"]
+    hubs = {h["alliance"]: h for h in raw["hubs"]}
+    for b in raw["bumps"]:
+        side, row = b["name"].split("_")[1:]
+        lo, hi = b["center"][1] - b["width_y"] / 2, b["center"][1] + b["width_y"] / 2
+        hub = hubs[side]
+        trench = next(t for t in raw["trenches"] if t["name"] == f"trench_{side}_{row}")
+        if row == "low":
+            assert trench["arm_hi"] <= lo + 1e-4 and hi <= hub["center"][1] - hub["half"][1] + 1e-4
+        else:
+            assert hub["center"][1] + hub["half"][1] <= lo + 1e-4 and hi <= trench["arm_lo"] + 1e-4
+        assert 1.80 < b["width_y"] < 1.90
+        other = "red" if side == "blue" else "blue"
+        mirror_row = "high" if row == "low" else "low"
+        m = next(e for e in raw["bumps"] if e["name"] == f"bump_{other}_{mirror_row}")
+        assert m["width_y"] == b["width_y"]
+        assert np.allclose(m["center"], [L - b["center"][0], W - b["center"][1]], atol=2e-4)
+
+
 def test_bump_crossing_at_2ms():
     # Commanded across the blue-low BUMP (CAD position) at 2 m/s.
     bx, by = _elem_center("bumps", "blue_low")

@@ -34,7 +34,7 @@ def session(tmp_path_factory):
     wpilog = tmp_path_factory.mktemp("nt") / "run.wpilog"
     sim = subprocess.Popen(
         [sys.executable, "-m", "pwrdrive.dash_sim", "--port", str(port), "--cycle", CYCLE,
-         "--teleop-clock", "140", "--seed", "4", "--seconds", "120", "--record", str(wpilog)],
+         "--teleop-clock", "140", "--seed", "1", "--seconds", "120", "--record", str(wpilog)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
     inst = ntcore.NetworkTableInstance.create()
