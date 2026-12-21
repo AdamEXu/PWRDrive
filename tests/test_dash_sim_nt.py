@@ -62,7 +62,10 @@ def session():
                 (2.5, [str(boot + 1), "12", "auto.select", "Left"]),
                 (2.7, [str(boot), "13", "auto.select", "Nowhere"]),
                 (2.9, [str(boot), "x", "auto.select", "Left"]),
-                (3.0, [str(boot), "14", "drive.turbo"])]  # fmt: skip
+                (3.0, [str(boot), "0", "auto.select", "Left"]),
+                (3.1, [str(boot), "14", "drive.turbo"]),
+                (3.2, ["boot", "15", "auto.select", "Left"]),
+                (3.3, [str(boot), "15", "auto.select", "Left"])]  # fmt: skip
         while time.monotonic() - connected < READ_S:
             t = time.monotonic() - connected
             while plan and plan[0][0] <= t:
@@ -156,5 +159,7 @@ def test_path_spacing_and_meaning(session):
 
 
 def test_acks(session):
-    assert session["got"]["ack"] == [[11, 0], [11, 1], [12, 4], [13, 2], [-1, 2], [14, 3]]
-    assert session["got"]["selected"][0] == "" and session["got"]["selected"][-1] == "Middle"
+    assert session["got"]["ack"] == [
+        [11, 0], [11, 1], [12, 4], [13, 2], [-1, 5], [-1, 5], [14, 3], [15, 5], [15, 0]
+    ]  # fmt: skip
+    assert session["got"]["selected"][0] == "" and session["got"]["selected"][-1] == "Left"

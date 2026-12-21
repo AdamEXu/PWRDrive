@@ -70,6 +70,7 @@ class Ack(IntEnum):
     BAD_ARGUMENTS = 2
     UNKNOWN_COMMAND = 3
     WRONG_BOOT_ID = 4
+    MALFORMED = 5  # never applied, its nonce not used up; nonce -1 if unreadable
 
 
 NO_CLOCK = 65535

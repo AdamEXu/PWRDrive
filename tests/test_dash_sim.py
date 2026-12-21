@@ -84,11 +84,47 @@ def test_wrong_boot_unknown_command_and_bad_arguments():
     assert h.send(Drive.PARKED, "12345", "11", "intake.speed", "1") == [11, 3]
     assert h.send(Drive.PARKED, "12345", "12", "auto.select", "Middle") == [12, 2]
     assert h.send(Drive.PARKED, "12345", "13", "auto.select") == [13, 2]
-    assert h.send(Drive.PARKED, "12345", "x", "auto.select", "Left") == [-1, 2]
-    assert h.send(Drive.PARKED, "12345", " 14", "auto.select", "Left") == [-1, 2]
-    assert h.send(Drive.PARKED, "12345", "1_5", "auto.select", "Left") == [-1, 2]
-    assert h.send(Drive.PARKED, "12345") == [-1, 2]
     assert h.selected is None
+
+
+@pytest.mark.parametrize(
+    "cmd, ack",
+    [
+        ((), [-1, 5]),
+        (("12345",), [-1, 5]),
+        (("12345", "50"), [50, 5]),
+        (("boot", "50", "auto.select", "Left"), [50, 5]),
+        (("", "50", "auto.select", "Left"), [50, 5]),
+        (("12345", "x", "auto.select", "Left"), [-1, 5]),
+        (("12345", "", "auto.select", "Left"), [-1, 5]),
+        (("12345", " 50", "auto.select", "Left"), [-1, 5]),
+        (("12345", "5_0", "auto.select", "Left"), [-1, 5]),
+        (("12345", "0", "auto.select", "Left"), [-1, 5]),
+        (("12345", "-7", "auto.select", "Left"), [-1, 5]),
+        (("12345", str(2**31), "auto.select", "Left"), [-1, 5]),
+    ],
+)
+def test_a_malformed_command_is_answered_and_uses_nothing_up(cmd, ack):
+    h = Commands()
+    assert h.send(Drive.PARKED, *cmd) == ack
+    assert ack[1] == Ack.MALFORMED
+    assert h.selected is None
+    assert h.handler.seen == set()
+
+
+def test_a_malformed_nonce_can_then_be_sent_well_formed():
+    h = Commands()
+    assert h.send(Drive.PARKED, "12345", "60") == [60, Ack.MALFORMED]
+    assert h.send(Drive.PARKED, "boot", "60", "auto.select", "Left") == [60, Ack.MALFORMED]
+    assert h.selected is None
+    assert h.send(Drive.PARKED, "12345", "60", "auto.select", "Left") == [60, Ack.APPLIED]
+    assert h.selected == "Left"
+
+
+def test_nonce_range_edges():
+    h = Commands()
+    for nonce in ("1", str(2**31 - 1), "+9"):
+        assert h.send(Drive.PARKED, "12345", nonce, "auto.select", "Left") == [int(nonce), 0]
 
 
 def test_a_nonce_is_used_up_whatever_the_answer():
@@ -109,7 +145,7 @@ def test_a_wrong_boot_does_not_use_up_the_nonce():
 
 def test_nonces_need_not_increase():
     h = Commands()
-    for nonce in ("900", "5", "-7", "123456789012"):
+    for nonce in ("900", "5", "77", "1234567890"):
         assert h.send(Drive.PARKED, "12345", nonce, "auto.select", "Right") == [int(nonce), 0]
 
 
@@ -176,6 +212,8 @@ def run():
         (1.5, [str(robot.boot), "5", "auto.select", "Right"]),
         (1.6, [str(robot.boot + 1), "6", "auto.select", "Right"]),
         (3.0, [str(robot.boot), "7", "auto.select", "Right"]),
+        (3.2, [str(robot.boot), "0", "auto.select", "Right"]),
+        (3.4, [str(robot.boot), "x", "auto.select", "Right"]),
     ]
     for _ in range(600):
         for at, value in sent:
@@ -245,5 +283,5 @@ def test_path_rate_spacing_and_timestamps(run):
 
 @needs_driver
 def test_acks(run):
-    assert [v for _, v in run["got"][c.ACK]] == [[5, 0], [5, 1], [6, 4], [7, 1]]
+    assert [v for _, v in run["got"][c.ACK]] == [[5, 0], [5, 1], [6, 4], [7, 1], [-1, 5], [-1, 5]]
     assert [v for _, v in run["got"][c.AUTO_SELECTED]] == ["", "Left"]
