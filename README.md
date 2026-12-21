@@ -349,7 +349,7 @@ accidental ones included; 95% intervals:
 | 2026 | strategist 0, no discount | 11.1 | 11.9 [9.3, 14.4] | 0.23 | 31 (30) | 3.7 |
 | 2025 | offense | -1.5 | | 0.21 | | |
 | 2025 | shadow all match | -19.5 | -18.1 [-19.5, -16.7] | 0.28 | 135 | |
-| 2025 | strategist -100 | -19.5 | -18.0 [-19.4, -16.7] | 0.38 | 113, a post 5 s | 2.0 |
+| 2025 | strategist -100 | -19.2 | -17.7 [-19.1, -16.4] | 0.39 | 113, a post 5 s | 2.0 |
 | 2025 | strategist -50 to +100 | -1.5 | 0.0, the same matches | 0.21 | 0 | 0 |
 
 In 2026 it defends only while our hub is off: in the shifts at 10-35 s and 60-85 s of teleop it
