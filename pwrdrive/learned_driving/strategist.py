@@ -114,9 +114,9 @@ NAMES = FIELDS + GAME
 assert NAMES[C_REFILL] == "refill_s" and NAMES[C_WIDTH] == "width"
 
 ME = ("t", "left", "auto", "first_off", "team", "x", "y", "load", "points", "eta", "errand",
-      "margin", "offense", "beyond", "home_x", "home_y", "their_points")  # fmt: skip
+      "margin", "offense", "beyond", "home_x", "home_y")  # fmt: skip
 (I_T, I_LEFT, I_AUTO, I_FIRST_OFF, I_TEAM, I_X, I_Y, I_LOAD, I_POINTS, I_ETA, I_ERRAND, I_MARGIN,
- I_OFFENSE, I_BEYOND, I_HOME_X, I_HOME_Y, I_THEIRS) = range(len(ME))  # fmt: skip
+ I_OFFENSE, I_BEYOND, I_HOME_X, I_HOME_Y) = range(len(ME))  # fmt: skip
 OPP = ("robot", "x", "y", "points", "out", "protected", "deny_x", "deny_y", "closes")
 P_ROBOT, P_X, P_Y, P_POINTS, P_OUT, P_PROTECTED, P_DENY_X, P_DENY_Y, P_CLOSES = range(len(OPP))
 N_OPP = 3
@@ -187,6 +187,8 @@ def hub_on(C, team, first_off, left):
 @njit
 def active_s(C, team, first_off, left, a, b):
     """Seconds from `a` to `b` from now in which `team`'s hub is active and the match is on."""
+    if C[C_SHIFTS] == 0.0 or first_off < 0.0:
+        return max(min(b, left) - min(a, left), 0.0)
     total, t = 0.0, a
     while t < b - 1e-9:
         dt = min(0.25, b - t)
@@ -204,6 +206,8 @@ def _rate(points, seconds, prior, prior_s):
 
 @njit
 def _until_on(C, team, first_off, left):
+    if C[C_SHIFTS] == 0.0 or first_off < 0.0:
+        return 0.0
     t = 0.0
     while t < left and not hub_on(C, team, first_off, left - t):
         t += 0.25
@@ -284,7 +288,6 @@ def _post(C, me, opp, best):
 
 @njit
 def _still_theirs(C, me, opp, st):
-    """What the opponents can still score, at their rates so far."""
     total = 0.0
     for k in range(N_OPP):
         rate = _rate(opp[k, P_POINTS], st[S_THEIR_S + k], C[C_THEIR_RATE], C[C_PRIOR])
@@ -294,9 +297,7 @@ def _still_theirs(C, me, opp, st):
 
 @njit
 def _worth(out, w, k):
-    """Defending `k` against offense, with the slider's bias; -1 is offense itself."""
-    if k < 0:
-        return 0.0
+    """Defending `k` against offense, with the slider's bias."""
     return (1.0 - w) * out[O_GAIN + k] - (1.0 + w) * out[O_COST + k]
 
 
@@ -452,7 +453,7 @@ def inputs_of(w, F, K, j, seen, passages, me, opp, offense, errand, left, first_
         p[P_DENY_X], p[P_DENY_Y] = deny_point(w, F, K, i, seen)
         p[P_CLOSES] = 1.0 if _closes_both(w, F, K, j, passages, p[P_DENY_X], p[P_DENY_Y]) else 0.0
         k += 1
-    me[I_MARGIN], me[I_THEIRS] = ours - theirs, theirs
+    me[I_MARGIN] = ours - theirs
 
 
 def explain(out: np.ndarray, opp: np.ndarray, names: dict[int, str] | None = None) -> str:

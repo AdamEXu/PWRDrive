@@ -21,6 +21,7 @@ from .contract import Drive, Ended, Safety
 from .fsd import CENTRED, DEADBAND, FsdController, Inputs, Stick, Target
 from .paths import rms_disagreement
 from .perception import Tracker
+from .strategy import Strategy
 from .world import Mode, Robot, SimWorld
 
 GAVE_UP = "SAFETY_GAVE_UP"
@@ -206,6 +207,7 @@ class SimRobot:
         boot: int | None = None,
         on_intervention: Callable[[int, str], None] | None = None,
         on_raw_path: Callable[[int, np.ndarray], None] | None = None,
+        on_strategy: Callable[[int, str], None] | None = None,
         scenario=None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
@@ -213,12 +215,17 @@ class SimRobot:
         change of what the safety filter does in FSD: an `Intervention` name, or GAVE_UP when
         it hands the robot back to our human. `on_raw_path(nt_time_us, points)` gets the
         learned driver's plan without the filter with every /dash/path and its timestamp, empty
-        with an empty path. `scenario` (`scenarios.Scenario`) acts at set times."""
+        with an empty path. `on_strategy(nt_time_us, json)` gets the strategist's decision
+        (`strategy.Strategy`) at every evaluation while enabled. `scenario`
+        (`scenarios.Scenario`) acts at set times."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         self.world, self.o, self.inst = world, options, inst
         self.on_others, self.now = on_others, now
         self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
+        self.on_strategy = on_strategy
+        self.strategy = Strategy(world, options.seed)
+        self.stance: tuple[str, int | None] | None = None
         self.intervention = "NONE"
         self.boot = boot_id() if boot is None else boot
         self.caps = c.CAPS_ALL if options.fsd_caps else c.CAP_ROBOTS | c.CAP_PATH_META
@@ -306,6 +313,7 @@ class SimRobot:
         if self.drive in (Drive.HUMAN, Drive.FSD):
             self.clock_loops = 0 if self.clock_loops is None else self.clock_loops + 1
         self.tracker.step(t, w.pose()[:2], w.others())
+        self._strategy(now, t)
         self.loops += 1
         if "boot-id-change" in self.o.faults and self.loops % round(30 / c.LOOP_S) == 0:
             self.boot = boot_id()
@@ -481,6 +489,31 @@ class SimRobot:
         self.safety = Safety.NONE
         if self.on_raw_path is not None:
             self.on_raw_path(stamp, raw)
+
+    def _strategy(self, now: int, t: float) -> None:
+        drive = self.fsd.drive
+        if drive not in (Drive.HUMAN, Drive.FSD, Drive.AUTO):
+            return
+        names = {robot: f"track {track}" for robot, track in self.listed.items()}
+        errand = self.fsd.engaged and self.fsd.target is not None
+        decision = self.strategy.step(
+            self.fsd.offense, errand, drive == Drive.AUTO, self._left(), names
+        )
+        if decision is None:
+            return
+        stance = decision["mode"], decision["mark"]
+        if stance != self.stance:
+            self.stance = stance
+            log.info("t=%.2f s: strategist: %s", t, decision["reason"])
+        if self.on_strategy is not None:
+            self.on_strategy(now, Strategy.wire(decision))
+
+    def _left(self) -> float | None:
+        """Seconds left on the practice clock, or None without one."""
+        if self.o.teleop_clock_s <= 0 or self.clock_loops is None:
+            return None
+        length = round(self.o.teleop_clock_s / c.LOOP_S)
+        return (length - self.clock_loops % length) * c.LOOP_S
 
     def _safety(self, now: int, ended: Ended | None) -> None:
         w = self.world

@@ -10,6 +10,7 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.server import GAVE_UP, Mode, Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
+from pwrdrive.learned_driving import strategist as sg
 from pwrdrive.learned_driving.shield import Intervention
 
 pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
@@ -172,6 +173,18 @@ def test_what_the_safety_filter_does_is_logged_on_change(log):
     fsd = START + 2_000_000
     assert all(fsd <= t < fsd + 6_000_000 or n == "NONE" for (t, _), n in zip(entry.records, names,
                                                                              strict=True))
+
+
+def test_the_strategists_decision_is_logged_twice_a_second_while_enabled(log):
+    entry = log[record.STRATEGY]
+    assert entry.type == "string"
+    times = [t - START for t, _ in entry.records]
+    decisions = [json.loads(v) for _, v in entry.records]
+    assert times[0] >= 2_000_000 and 18 <= len(decisions) <= 22
+    for d in decisions:
+        assert d["mode"] in sg.MODES and d["reason"] and d["offense"] == 0
+        assert len(d["gain"]) == len(d["opponents"]) == sg.N_OPP
+    assert not [name for name in log if name.startswith("NT:") and "strategy" in name]
 
 
 def test_run_info_and_boot_id_in_the_log(log_path, log):

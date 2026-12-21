@@ -113,7 +113,6 @@ def _to_mode(w, F, K, was, mode, robot):
 
 @njit
 def _over_cap(w, F, K):
-    """More of our alliance wholly on the opponents' side of the 2025 line than the cap allows."""
     if K.human_pin_rule[3] >= 99.0:
         return False
     count, foe = 0, 1 - w.team[0]
