@@ -79,9 +79,11 @@ ARENA_CONTROLLERS = {
     "v2": str(CHECKPOINTS / "driver.npz"),
     "v3": str(V3 / "driver.npz"),
     "v4": str(V3.parent / "v4" / "driver.npz"),
+    "v5": str(V3.parent / "v5" / "driver.npz"),
     "control": str(V3 / "control.npz"),
     "retuned": "baseline",
     "v3+shield": shielded("v3+shield"),
+    "v5+shield": shielded("v5+shield"),
 }
 
 
@@ -209,7 +211,8 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--episodes", type=int, default=100, help="per scenario")
     p.add_argument(
-        "--split", choices=("held_out", "held_out_v3", "held_out_v4"), default="held_out"
+        "--split", choices=("held_out", "held_out_v3", "held_out_v4", "held_out_v5"),
+        default="held_out",
     )
     p.add_argument("--workers", type=int, default=6)
     names = (*CONTROLLERS, *ARENA_CONTROLLERS)

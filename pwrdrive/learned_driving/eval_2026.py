@@ -163,17 +163,18 @@ def rms_disagreement(old: np.ndarray, new: np.ndarray, shift_s: float, step_s: f
 
 
 def engage(task: tuple) -> dict:
-    """One dash-sim trip: our human-like driver, then FSD from wherever it was until a verdict."""
+    """One dash-sim trip: our human-like driver, then FSD from wherever it was until a verdict;
+    `task` may end with whether the safety filter is on (the default)."""
     import numba
 
     from pwrdrive.dash_sim.world import Mode, SimWorld, Verdict
 
     numba.set_num_threads(1)
 
-    game_name, driver, seed, plans = task
+    game_name, driver, seed, plans, *shield = task
     rng = np.random.default_rng(seed)
     takeover = round(rng.uniform(*HUMAN_S) / TICK) * TICK
-    world = SimWorld(game_name, driver, seed=seed)
+    world = SimWorld(game_name, driver, seed=seed, shield=bool(shield[0]) if shield else True)
     step_s = world.every * TICK
     out = {"seed": seed, "verdict": 0, "after_s": math.nan, "disagree": [], "fouled": False}
     fouls_before = 0
