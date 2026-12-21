@@ -110,10 +110,12 @@ def test_turning_away_from_an_open_command_costs_and_keeping_it_does_not():
 
 
 def test_a_point_in_a_trench_opening_is_pushed_somewhere_routable():
-    F = load_field(FIELD_2026).arrays
+    F = load_field(FIELD_2026, half=None).arrays
     x, y = push_to_free(F, 4.6, 0.6, F.route_radius)
     assert _free(F, x, y, F.route_radius)
     assert math.hypot(x - 4.6, y - 0.6) < 2.0
+    lanes = load_field(FIELD_2026).arrays
+    assert push_to_free(lanes, 4.6, 0.6, lanes.route_radius) == pytest.approx((4.6, 0.6))
 
 
 def test_jittered_fields_move_structures_a_little_and_play_like_2026(tmp_path):

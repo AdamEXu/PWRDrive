@@ -110,7 +110,8 @@ def test_targets_in_a_trench_are_reachable(ours):
     assert cost(ours, (2.0, 2.0), LOW_TRENCH) < 1e8
     assert cost(ours, (8.0, 2.0), LOW_TRENCH) < 1e8
     before = load_field(PLAN, half=None, zones=False).arrays
-    assert cost(before, (8.0, 4.0), (4.6, 7.44)) >= 1e8
+    x, y = push_to_free(before, 4.6, 7.44, before.route_radius)
+    assert not (4.0287 <= x <= 5.2225 and y > 6.8056)
 
 
 def test_fields_without_passages_or_bumps_are_unchanged():
