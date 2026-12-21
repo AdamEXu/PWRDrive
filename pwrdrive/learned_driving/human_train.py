@@ -273,11 +273,13 @@ class HumanTrainer(Trainer):
             print(f"   {name:13s}{cells}", flush=True)
 
 
-def pick(args: argparse.Namespace) -> None:
-    """Validate the best few checkpoints again on many more, other validation seeds."""
+def pick(args: argparse.Namespace, keep=None) -> None:
+    """Validate the best few checkpoints again on many more, other validation seeds; `keep`
+    says which of the logged validations to choose among."""
     folder = args.out / args.run
     with (folder / "log.jsonl").open() as fh:
         runs = [r["validation"] for r in map(json.loads, fh) if "validation" in r]
+    runs = [r for r in runs if keep is None or keep(r)]
     best = {r["file"]: r["score"] for r in runs}
     table = {}
     for name in sorted(best, key=best.get, reverse=True)[: args.candidates]:

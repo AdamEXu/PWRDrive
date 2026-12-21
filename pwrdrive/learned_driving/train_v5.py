@@ -275,10 +275,11 @@ class TrainerV5(Trainer2026):
 
 
 def pick(args: argparse.Namespace) -> None:
+    """`human_train.pick` among the checkpoints validated behind the filter too."""
     import pwrdrive.learned_driving.human_train as ht
 
     ht.validation_scores, ht.score = validation_scores, score
-    pick_v3(args)
+    pick_v3(args, keep=lambda r: "2026_layer" in r["stats"])
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
