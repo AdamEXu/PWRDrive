@@ -40,13 +40,14 @@ from pwrdrive.learned_driving.human_config import KINDS, game
 from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention, Shield, fresh
 
 from . import kernel
+from .contract import ENGAGE_CONTACT_S
 
 DEFAULT_DRIVER = REPO_ROOT / "runs" / "learned_driving" / "v3" / "driver.npz"
 GAMES = ("2026", "2025")
 BRAINS = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
 SCORE, PICKUP = KINDS.index("score"), KINDS.index("pickup")
 DWELL_S = 1.0
-ENGAGE_S = 1.5
+ENGAGE_S = ENGAGE_CONTACT_S
 MIN_TRAVEL = 2.0
 ACTIVE = np.ones(1, bool)
 DOCK_M = 0.5  # m from a trip's target where docking takes over from the learned driver
@@ -122,7 +123,7 @@ class Prediction:
     points: np.ndarray
     contact: Contact | None
     first_kind: Intervention
-    worst_kind: Intervention
+    worst_soon: Intervention  # the worst within ENGAGE_S, which the engage check looks at
 
 
 @dataclass(frozen=True, slots=True)
@@ -293,8 +294,8 @@ class SimWorld:
         p = self.last
         if p.contact is not None and p.contact.t <= ENGAGE_S:
             return f"contact kind {p.contact.kind} in {p.contact.t:.2f} s"
-        if p.worst_kind >= Intervention.FALLBACK_PLANNER:
-            return f"safety {p.worst_kind.name}"
+        if p.worst_soon >= Intervention.FALLBACK_PLANNER:
+            return f"safety {p.worst_soon.name} in {ENGAGE_S:.1f} s"
         return ""
 
     def warm_up(self) -> None:
@@ -398,7 +399,8 @@ class SimWorld:
                 if states is not None:
                     kind = Intervention(int(states[0]["kind"]))
                     first = kind if decisions == 0 else first
-                    worst = max(worst, kind)
+                    if k * TICK <= ENGAGE_S:
+                        worst = max(worst, kind)
                 decisions += 1
             k = kernel.run_until_decision(
                 S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch, hit

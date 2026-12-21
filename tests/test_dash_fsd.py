@@ -631,12 +631,23 @@ def test_the_first_end_in_priority_order_wins():
     b.gave_up = True
     b.loop(stick=Stick(0.0, 0.9))
     assert b.values[-1][1].ended == Ended.DRIVER_TAKEOVER
-    b = Bench()
-    b.goto_engaged()
-    b.planner.route = False
-    b.run(2.0)
+
+
+def test_a_clear_in_the_loop_the_no_route_timer_expires_reports_cleared():
+    def expiring() -> Bench:
+        b = Bench()
+        b.goto_engaged()
+        b.planner.route = False
+        b.run(2.0)
+        return b
+
+    b = expiring()
+    b.loop()
+    at, value = b.values[-1]
+    assert value.ended == Ended.NO_ROUTE
+    b = expiring()
     b.loop(cmds=[("fsd.clear",)])
-    assert b.values[-1][1].ended == Ended.NO_ROUTE
+    assert b.values[-1] == (at, FsdValue(ended=Ended.CLEARED))
 
 
 def test_ended_resets_only_on_engage():

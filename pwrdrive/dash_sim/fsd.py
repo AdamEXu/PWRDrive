@@ -295,7 +295,7 @@ class FsdController:
             self.trip, self.target, self.status = Trip.NONE, None, Status.DRIVING
             self.no_route_since = self.driving_since = self.settle_since = None
         elif self.engaged and self.trip == Trip.GOTO_THEN_STOP:
-            self._end(self._expiring(inp) or Ended.CLEARED, out)
+            self._end(Ended.CLEARED, out)
         elif self.shown is not None:
             self.shown = None
 
@@ -349,21 +349,6 @@ class FsdController:
             still = math.hypot(vx, vy) <= c.STOP_SPEED_MPS and abs(omega) <= c.STOP_OMEGA_RADPS
             ok = ok and still
         return ok, d
-
-    def _expiring(self, inp: Inputs) -> Ended | None:
-        """The end that trip progress would report this loop ahead of CLEARED, if any."""
-        if self.trip != Trip.NONE and self.loop != self.applied_loop:
-            status, since, _ = self._route(inp)
-            if status == Status.UNREACHABLE and inp.t - since >= c.NO_ROUTE_S - EPS:
-                return Ended.NO_ROUTE
-            if self.trip == Trip.GOTO_THEN_STOP:
-                arrived, d = self._arrival(inp)
-                settle = self.settle_since
-                if settle is None and d <= c.ARRIVE_POS_M + EPS:
-                    settle = inp.t
-                if settle is not None and not arrived and inp.t - settle >= c.GOTO_SETTLE_S - EPS:
-                    return Ended.NO_ROUTE
-        return None if inp.model_ok else Ended.GAVE_UP
 
     def _progress(self, inp: Inputs, out: Step) -> None:
         if self.trip != Trip.NONE and self.loop != self.applied_loop:

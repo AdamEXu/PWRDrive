@@ -147,9 +147,9 @@ ENDED_PRIORITY = (
     Ended.DRIVER_TAKEOVER,
     Ended.INPUT_LOST,
     Ended.SAFETY_GAVE_UP,
+    Ended.CLEARED,
     Ended.NO_ROUTE,
     Ended.GAVE_UP,
-    Ended.CLEARED,
     Ended.REACHED,
 )
 
