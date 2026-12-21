@@ -8,11 +8,13 @@ holds the dashboard's connects and disconnects.
 
 ntcore logs every value a keepDuplicates publisher sets, repeats included, which replay needs to
 tell a still robot from a stale one. The log header is the run's `info()` as JSON, and
-`dash_sim/boot_id` holds each boot_id the robot announces, from the NT time it took effect.
+`dash/boot_id` holds each boot_id the robot announces, from the NT time it took effect
+(section 14.5 rule 4).
 
-Two entries are for us, never on NT: `debug:/pwrdrive/path_raw`, the learned driver's plan
-without the safety filter, in `/dash/path`'s format and at its timestamps, and
-`debug:/pwrdrive/intervention`, what the filter does in FSD from each change on.
+Two entries are for us, never on NT: `debug/path_raw`, the learned driver's plan without the
+safety filter, `struct:DashPathPoint[]` written with every `/dash/path` value at its timestamp
+and empty with an empty one (section 14.5 rule 5), and `debug/intervention`, what the filter
+does in FSD from each change on.
 """
 
 from __future__ import annotations
@@ -32,9 +34,9 @@ from . import contract as c
 PREFIXES = ("/dash/", "/.schema/")
 LOG_PREFIX = "NT:"
 CONNECTIONS = "NTConnection"
-BOOT_ID = "dash_sim/boot_id"
-RAW_PATH = "debug:/pwrdrive/path_raw"
-INTERVENTION = "debug:/pwrdrive/intervention"
+BOOT_ID = "dash/boot_id"
+RAW_PATH = "debug/path_raw"
+INTERVENTION = "debug/intervention"
 
 
 def info(boot_id: int, seed: int, options: Mapping[str, Any], argv: Sequence[str]) -> dict:

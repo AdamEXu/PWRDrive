@@ -23,6 +23,7 @@ from pwrdrive.learned_driving.shield import closing_speed
 
 BRAIN, PARKED, HUMAN = int(Behaviour.BRAIN), int(Behaviour.PARKED), int(Behaviour.HUMAN)
 DRIVER = 0
+OBEY_ALL = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
 
 
 @njit
@@ -48,10 +49,16 @@ def _remember_human(w, K):
 
 @njit
 def begin(S, F, K, action, own):
+    begin_masked(S, F, K, action, own, OBEY_ALL)
+
+
+@njit
+def begin_masked(S, F, K, action, own, mask):
     """Commands for the decision that starts now; `action` is robot 0's when the driver has it.
     A human-like driver of robot 0 draws from its own stream `own` (1,), so that the others draw
     the same numbers whoever drives robot 0, and a rollout in which the learned driver has it
-    meets the same future as the next one."""
+    meets the same future as the next one. A human driver's x, y and turn commands are scaled
+    by `mask[:3]` and `mask[3:]` (m/s, rad/s) added: what our robot obeys of the sticks."""
     w = S[0]
     shared = w.rng
     for i in range(w.n):
@@ -74,6 +81,8 @@ def begin(S, F, K, action, own):
             if i == 0:
                 own[0], w.rng = w.rng, shared
                 w.prev[0, 2] = cw
+                cx, cy = cx * mask[0] + mask[3], cy * mask[1] + mask[4]
+                cw = cw * mask[2] + mask[5]
         ak._send(w, K, i, cx, cy, cw)
 
 

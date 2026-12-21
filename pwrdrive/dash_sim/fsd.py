@@ -1,0 +1,394 @@
+"""FSD engagement, trips, stance and end reasons (dash/1.1 sections 5.1, 9.5 and 11.4), as a pure
+calculator: driver input, commands and what the planner says go in once per loop, and out come
+who drives, the `/dash/fsd` value, the acks and what the drivetrain should do.
+
+The order within a loop is section 9.5 robot rule 5's: the takeover rule, then queued commands,
+then trip progress. When two ends fall in one loop the reason reported is the first in
+`contract.ENDED_PRIORITY`.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from . import contract as c
+from .commands import Command
+from .contract import Ack, Drive, Ended, FsdValue, Status, Trip
+
+HOLD_LOOPS = round(c.TAKEOVER_HOLD_S / c.LOOP_S)
+DEADBAND = 0.08  # our driving deadband, raw deflection
+EPS = 1e-9
+
+
+@dataclass(frozen=True, slots=True)
+class Stick:
+    """Raw deflections after calibration, -1 to 1, and whether a driving button is held."""
+
+    x: float = 0.0
+    y: float = 0.0
+    r: float = 0.0
+    button: bool = False
+
+    @property
+    def deflection(self) -> float:
+        return max(math.hypot(self.x, self.y), abs(self.r))
+
+    @property
+    def active(self) -> bool:
+        """The takeover input of section 11.4 rule 3: the driver is driving."""
+        return self.deflection > c.TAKEOVER_DEFLECT or self.button
+
+
+CENTRED = Stick()
+
+
+class TakeoverRule:
+    """Section 5.1: a hold above TAKEOVER_DEFLECT, a deflection reaching TAKEOVER_FAST_DEFLECT,
+    or a press of a driving button."""
+
+    def __init__(self):
+        self.above = 0
+        self.held = False
+
+    def reset(self) -> None:
+        self.above = 0
+
+    def step(self, s: Stick) -> bool:
+        pressed = s.button and not self.held
+        self.held = s.button
+        self.above = self.above + 1 if s.deflection > c.TAKEOVER_DEFLECT else 0
+        return pressed or s.deflection >= c.TAKEOVER_FAST_DEFLECT or self.above >= HOLD_LOOPS
+
+
+class Latch:
+    """The no-drift latch of section 5.1: after a hand-back the driver did not start, each axis
+    is held at zero until it returns inside the deadband or the takeover rule passes."""
+
+    def __init__(self):
+        self.held = [False, False, False]
+
+    def set(self) -> None:
+        self.held = [True, True, True]
+
+    def clear(self) -> None:
+        self.held = [False, False, False]
+
+    def step(self, s: Stick, deliberate: bool) -> tuple[bool, bool, bool]:
+        """Which axes (x, y, r) the drivetrain obeys this loop."""
+        if deliberate:
+            self.clear()
+        for k, v in enumerate((s.x, s.y, s.r)):
+            if abs(v) <= DEADBAND:
+                self.held[k] = False
+        return tuple(not h for h in self.held)
+
+
+@dataclass(frozen=True, slots=True)
+class Target:
+    x: float  # m, after any adjustment
+    y: float
+    yaw: float | None  # rad; None: the robot picks
+
+    def wire(self) -> tuple[int, int, int]:
+        return c.cm(self.x), c.cm(self.y), c.heading_mrad(self.yaw)
+
+
+class Planner(Protocol):
+    def adjust(self, x: float, y: float) -> tuple[float, float]:
+        """Where a target is moved to fit the robot; unchanged if it cannot be."""
+
+    def route_ok(self, target: Target) -> bool:
+        """Whether there is a route to the target right now."""
+
+    def engage_check(self, target: Target | None, trip: Trip) -> str:
+        """The section 11.4 engage check on the first plan; "" passes, else why it fails."""
+
+
+@dataclass(frozen=True, slots=True)
+class Inputs:
+    t: float  # s
+    base: Drive  # the drive state if FSD is not engaged: HUMAN in enabled teleop
+    stick: Stick = CENTRED
+    pose: tuple[float, float, float, float, float, float] = (0.0,) * 6  # x y yaw vx vy omega
+    inputs_ok: bool = True  # localized, perception and planner running
+    safety_gave_up: bool = False
+    model_ok: bool = True
+    engage_pressed: bool = False  # the driver's own engage control, this loop
+    planner_cycle: bool = True  # the planner makes a plan this loop
+
+
+@dataclass(frozen=True, slots=True)
+class Shown:
+    trip: Trip
+    target: Target
+    until: float
+
+
+@dataclass
+class Pending:
+    nonce: int
+    target: Target
+    read_at: float
+    read_loop: int
+
+
+@dataclass
+class Step:
+    """What one loop decided."""
+
+    acks: list[list[int]] = field(default_factory=list)
+    ended: Ended | None = None
+    engaged: bool = False  # engaged this loop
+    takeover: bool = False
+
+
+class FsdController:
+    def __init__(self, planner: Planner, check_latency_s: float = 0.0):
+        self.planner = planner
+        self.check_latency_s = check_latency_s
+        self.rule = TakeoverRule()
+        self.latch = Latch()
+        self.mask = (True, True, True)
+        self.engaged = False
+        self.trip = Trip.NONE
+        self.target: Target | None = None
+        self.status = Status.NONE
+        self.ended = Ended.NONE
+        self.offense = 0
+        self.shown: Shown | None = None
+        self.pending: Pending | None = None
+        self.no_route_since: float | None = None
+        self.driving_since: float | None = None
+        self.settle_since: float | None = None
+        self.applied_loop = -1
+        self.loop = -1
+        self.t = 0.0
+        self.drive: Drive = Drive.PARKED
+        self.why = ""
+
+    @property
+    def hold(self) -> bool:
+        return self.engaged and self.status == Status.UNREACHABLE
+
+    def value(self) -> FsdValue:
+        if self.shown is not None:
+            x, y, h = self.shown.target.wire()
+            return FsdValue(Status.ARRIVED, self.shown.trip, self.offense, x, y, h, self.ended)
+        if self.engaged and self.target is not None:
+            x, y, h = self.target.wire()
+            return FsdValue(self.status, self.trip, self.offense, x, y, h, self.ended)
+        status = Status.DRIVING if self.engaged else Status.NONE
+        return FsdValue(status, Trip.NONE, self.offense, ended=self.ended)
+
+    def step(self, inp: Inputs, commands: Sequence[Command] = ()) -> Step:
+        self.loop += 1
+        self.t = inp.t
+        out = Step()
+        before = self.drive
+        fired = self.rule.step(inp.stick)
+        if self.engaged and inp.base != Drive.HUMAN:
+            self._end(Ended.DISABLED, out)
+        if self.engaged and fired:
+            self._end(Ended.DRIVER_TAKEOVER, out)
+            out.takeover = True
+        if self.engaged and not inp.inputs_ok:
+            self._end(Ended.INPUT_LOST, out)
+        if self.engaged and inp.safety_gave_up:
+            self._end(Ended.SAFETY_GAVE_UP, out)
+        if self.pending is not None and (self._drive(inp) != Drive.HUMAN or inp.stick.active):
+            self._answer_pending(Ack.NOT_ALLOWED, out)
+        for cmd in commands:
+            result = self._apply(cmd, inp, out)
+            if result is not None:
+                out.acks.append([cmd.nonce, int(result)])
+        if inp.engage_pressed:
+            self._engage_control(inp, out)
+        if self.pending is not None:
+            self._check_pending(inp, out)
+        if self.engaged:
+            self._progress(inp, out)
+        if self.shown is not None and inp.t >= self.shown.until - EPS:
+            self.shown = None
+        self.drive = self._drive(inp)
+        if self.drive != before:
+            if self.drive == Drive.PARKED:
+                self.offense = 0
+            if self.shown is not None and self.shown.trip == Trip.GOTO_THEN_STOP:
+                self.shown = None
+        if self.engaged:
+            self.mask = (True, True, True)
+        else:
+            self.mask = self.latch.step(inp.stick, fired and not out.takeover)
+        return out
+
+    def _drive(self, inp: Inputs) -> Drive:
+        return Drive.FSD if self.engaged else inp.base
+
+    def _engage(self, trip: Trip, target: Target | None, out: Step) -> None:
+        self.engaged, self.trip, self.target = True, trip, target
+        self.status, self.ended, self.shown = Status.DRIVING, Ended.NONE, None
+        self.no_route_since = self.driving_since = self.settle_since = None
+        self.applied_loop = self.loop
+        self.rule.reset()
+        self.latch.clear()
+        out.engaged = True
+
+    def _end(self, reason: Ended, out: Step) -> None:
+        reached = self.target if reason == Ended.REACHED else None
+        self.engaged, self.ended = False, reason
+        self.trip, self.target, self.status = Trip.NONE, None, Status.NONE
+        self.no_route_since = self.driving_since = self.settle_since = None
+        self.shown = None
+        if reached is not None:
+            self.shown = Shown(Trip.GOTO_THEN_STOP, reached, self.t + c.ARRIVED_S)
+        if reason not in (Ended.DRIVER_TAKEOVER, Ended.DISABLED):
+            self.latch.set()
+        self.rule.reset()
+        out.ended = reason
+
+    def _answer_pending(self, result: int, out: Step) -> None:
+        out.acks.append([self.pending.nonce, int(result)])
+        self.pending = None
+
+    def _apply(self, cmd: Command, inp: Inputs, out: Step) -> int | None:
+        """The result, or None while an engage check decides it."""
+        drive = self._drive(inp)
+        if cmd.name == c.FSD_STANCE:
+            if drive in (Drive.TEST, Drive.FAULT, Drive.ESTOP):
+                return Ack.NOT_ALLOWED
+            self.offense = cmd.args[0]
+            return Ack.APPLIED
+        if cmd.name == c.FSD_CLEAR:
+            if self.pending is not None:
+                self._answer_pending(Ack.NOT_ALLOWED, out)
+            self._clear(inp, out)
+            return Ack.APPLIED
+        if cmd.name != c.FSD_GOTO:
+            raise ValueError(f"{cmd.name} is not an FSD command")
+        if drive not in (Drive.FSD, Drive.HUMAN):
+            return Ack.NOT_ALLOWED
+        x, y = self.planner.adjust(cmd.args[0] / 100.0, cmd.args[1] / 100.0)
+        target = Target(x, y, cmd.args[2] / 1000.0 if len(cmd.args) == 3 else None)
+        if drive == Drive.HUMAN:
+            if not inp.inputs_ok or inp.stick.active:
+                return Ack.NOT_ALLOWED
+            if self.pending is not None:
+                self._answer_pending(Ack.NOT_ALLOWED, out)
+            self.pending = Pending(cmd.nonce, target, inp.t, self.loop)
+            return None
+        self.trip = Trip.GOTO_THEN_STOP if self.trip == Trip.GOTO_THEN_STOP else Trip.ERRAND
+        self.target, self.shown = target, None
+        self.status = Status.DRIVING if self.planner.route_ok(target) else Status.UNREACHABLE
+        self.no_route_since = inp.t if self.status == Status.UNREACHABLE else None
+        self.driving_since = self.settle_since = None
+        self.applied_loop = self.loop
+        return Ack.APPLIED
+
+    def _clear(self, inp: Inputs, out: Step) -> None:
+        if self.engaged and self.trip == Trip.ERRAND:
+            self.trip, self.target, self.status = Trip.NONE, None, Status.DRIVING
+            self.no_route_since = self.driving_since = self.settle_since = None
+        elif self.engaged and self.trip == Trip.GOTO_THEN_STOP:
+            self._end(self._expiring(inp) or Ended.CLEARED, out)
+        elif self.shown is not None:
+            self.shown = None
+
+    def _engage_control(self, inp: Inputs, out: Step) -> None:
+        if self.engaged:
+            if self.trip == Trip.GOTO_THEN_STOP:
+                self.trip = Trip.ERRAND
+            return
+        if self._drive(inp) != Drive.HUMAN or not inp.inputs_ok:
+            return
+        self.why = self.planner.engage_check(None, Trip.NONE)
+        if not self.why:
+            if self.pending is not None:
+                self._answer_pending(Ack.NOT_ALLOWED, out)
+            self._engage(Trip.NONE, None, out)
+
+    def _check_pending(self, inp: Inputs, out: Step) -> None:
+        p = self.pending
+        ready = inp.planner_cycle and self.loop > p.read_loop
+        if ready and inp.t - p.read_at >= self.check_latency_s - EPS:
+            self.why = self.planner.engage_check(p.target, Trip.GOTO_THEN_STOP)
+            if self.why:
+                self._answer_pending(Ack.ENGAGE_REFUSED, out)
+            else:
+                self._answer_pending(Ack.APPLIED, out)
+                self._engage(Trip.GOTO_THEN_STOP, p.target, out)
+        elif inp.t - p.read_at >= c.ENGAGE_CHECK_S - EPS:
+            self.why = "no plan within ENGAGE_CHECK_S"
+            self._answer_pending(Ack.ENGAGE_REFUSED, out)
+
+    def _route(self, inp: Inputs) -> tuple[Status, float | None, float | None]:
+        """This loop's status and NO_ROUTE timer, without changing anything."""
+        status = Status.DRIVING if self.planner.route_ok(self.target) else Status.UNREACHABLE
+        since, driving = self.no_route_since, self.driving_since
+        if status == Status.UNREACHABLE:
+            since = inp.t if since is None else since
+            driving = None
+        elif since is not None:
+            driving = inp.t if driving is None else driving
+            if inp.t - driving >= c.NO_ROUTE_RESET_S - EPS:
+                since = driving = None
+        return status, since, driving
+
+    def _arrival(self, inp: Inputs) -> tuple[bool, float]:
+        x, y, yaw, vx, vy, omega = inp.pose
+        d = math.hypot(x - self.target.x, y - self.target.y)
+        ok = d <= c.ARRIVE_POS_M + EPS
+        if self.target.yaw is not None:
+            ok = ok and abs(math.remainder(yaw - self.target.yaw, math.tau)) <= c.ARRIVE_HEADING_RAD
+        if self.trip == Trip.GOTO_THEN_STOP:
+            still = math.hypot(vx, vy) <= c.STOP_SPEED_MPS and abs(omega) <= c.STOP_OMEGA_RADPS
+            ok = ok and still
+        return ok, d
+
+    def _expiring(self, inp: Inputs) -> Ended | None:
+        """The end that trip progress would report this loop ahead of CLEARED, if any."""
+        if self.trip != Trip.NONE and self.loop != self.applied_loop:
+            status, since, _ = self._route(inp)
+            if status == Status.UNREACHABLE and inp.t - since >= c.NO_ROUTE_S - EPS:
+                return Ended.NO_ROUTE
+            if self.trip == Trip.GOTO_THEN_STOP:
+                arrived, d = self._arrival(inp)
+                settle = self.settle_since
+                if settle is None and d <= c.ARRIVE_POS_M + EPS:
+                    settle = inp.t
+                if settle is not None and not arrived and inp.t - settle >= c.GOTO_SETTLE_S - EPS:
+                    return Ended.NO_ROUTE
+        return None if inp.model_ok else Ended.GAVE_UP
+
+    def _progress(self, inp: Inputs, out: Step) -> None:
+        if self.trip != Trip.NONE and self.loop != self.applied_loop:
+            self.status, self.no_route_since, self.driving_since = self._route(inp)
+            if self.status == Status.UNREACHABLE and (
+                inp.t - self.no_route_since >= c.NO_ROUTE_S - EPS
+            ):
+                self._end(Ended.NO_ROUTE, out)
+                return
+            arrived, d = self._arrival(inp)
+            if self.trip == Trip.GOTO_THEN_STOP:
+                if self.settle_since is None and d <= c.ARRIVE_POS_M + EPS:
+                    self.settle_since = inp.t
+                late = self.settle_since is not None and (
+                    inp.t - self.settle_since >= c.GOTO_SETTLE_S - EPS
+                )
+                if late and not arrived:
+                    self._end(Ended.NO_ROUTE, out)
+                    return
+            if not inp.model_ok:
+                self._end(Ended.GAVE_UP, out)
+                return
+            if arrived and self.trip == Trip.GOTO_THEN_STOP:
+                self._end(Ended.REACHED, out)
+            elif arrived:
+                self.shown = Shown(Trip.ERRAND, self.target, inp.t + c.ARRIVED_S)
+                self.trip, self.target, self.status = Trip.NONE, None, Status.DRIVING
+                self.no_route_since = self.driving_since = None
+            return
+        if not inp.model_ok:
+            self._end(Ended.GAVE_UP, out)

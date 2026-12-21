@@ -26,14 +26,25 @@ from .world import DEFAULT_DRIVER, GAMES, Mode, SimWorld
 PATH_TICKS = round(c.PATH_LOOPS * c.LOOP_S / TICK)
 
 
-def disagreement(older: np.ndarray, newer: np.ndarray, shift_s: float, step_s: float) -> float:
-    """Mean distance between two plans at the times both cover; `newer` began `shift_s` later."""
+def _gaps(older: np.ndarray, newer: np.ndarray, shift_s: float, step_s: float) -> np.ndarray:
     times = shift_s + step_s * np.arange(len(newer))
-    keep = times <= step_s * (len(older) - 1)
+    keep = times <= step_s * (len(older) - 1) + 1e-9
     grid = step_s * np.arange(len(older))
     x = np.interp(times[keep], grid, older[:, 0])
     y = np.interp(times[keep], grid, older[:, 1])
-    return float(np.hypot(newer[keep, 0] - x, newer[keep, 1] - y).mean())
+    return np.hypot(newer[keep, 0] - x, newer[keep, 1] - y)
+
+
+def disagreement(older: np.ndarray, newer: np.ndarray, shift_s: float, step_s: float) -> float:
+    """Mean distance between two plans at the times both cover; `newer` began `shift_s` later."""
+    return float(_gaps(older, newer, shift_s, step_s).mean())
+
+
+def rms_disagreement(older: np.ndarray, newer: np.ndarray, shift_s: float, step_s: float) -> float:
+    """`/dash/path/meta`'s disagree: the RMS distance between two plans at the same instants,
+    so that the robot's own motion between them does not count."""
+    gaps = _gaps(older, newer, shift_s, step_s)
+    return float(np.sqrt(np.mean(gaps**2))) if len(gaps) else 0.0
 
 
 def run(game: str, driver: str, seed: int, seconds: float, shield: bool) -> dict:

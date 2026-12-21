@@ -6,7 +6,12 @@ driver at the wheel, the other robots included, and returns where our robot woul
 With `shield` the learned driver's every command passes the safety filter
 (`learned_driving.shield`), in FSD and in every prediction, so the plan shown is the one followed.
 `intervention` says what the filter did at the last decision and `safety_gave_up` whether it
-found nothing safe for long enough to hand the robot back.
+found nothing safe for long enough to hand the robot back. In AUTO the learned driver plays the
+auto routine, without the filter.
+
+FSD either plays on its own, to pickup and scoring spots in turn, or drives a trip to a target
+(`trip_to`); near a trip's target a docking controller brings the robot to rest on it, and
+`hold` stops it where it is. Every one of these goes through the filter too.
 """
 
 from __future__ import annotations
@@ -32,7 +37,6 @@ from pwrdrive.learned_driving.config import TICK
 from pwrdrive.learned_driving.field import REPO_ROOT, load_field
 from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
-from pwrdrive.learned_driving.human_kernel import M_MAIN_X, M_MAIN_Y, M_YAW
 from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention, Shield, fresh
 
 from . import kernel
@@ -45,6 +49,14 @@ DWELL_S = 1.0
 ENGAGE_S = 1.5
 MIN_TRAVEL = 2.0
 ACTIVE = np.ones(1, bool)
+DOCK_M = 0.5  # m from a trip's target where docking takes over from the learned driver
+DOCK_GAIN = 2.0  # 1/s
+DOCK_MPS = 1.0
+DOCK_TURN = 2.5  # 1/s
+DOCK_REST_M = 0.02
+ADJUST_M = 0.5  # a target is moved at most this far to fit the robot
+STANDING_MPS = 0.3
+LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
 # sensing as in this simulator.
 # `python -m pwrdrive.learned_driving.shield_eval --episodes 2000`, sensing as in training.
@@ -60,6 +72,10 @@ class Mode(StrEnum):
     PARKED = "PARKED"
     HUMAN = "HUMAN"
     FSD = "FSD"
+    AUTO = "AUTO"
+
+
+DRIVEN = (Mode.FSD, Mode.AUTO)  # the learned driver has robot 0
 
 
 class Verdict:
@@ -75,6 +91,37 @@ class Event:
     x: float
     y: float
     speed: float
+
+
+@dataclass(frozen=True, slots=True)
+class Contact:
+    """The first contact a plan predicts: `kind` 1 structure, 2 likely foul, 3 hard partner hit,
+    as `contract.Contact`; `robot` the world index of the robot hit, 0 for a structure."""
+
+    kind: int
+    t: float
+    x: float
+    y: float
+    robot: int
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """How the learned driver drives: to `target` (x, y, yaw), docking on it if `dock`,
+    standing still if `hold`, through the filter if `shield`."""
+
+    target: tuple[float, float, float]
+    dock: bool = False
+    hold: bool = False
+    shield: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Prediction:
+    points: np.ndarray
+    contact: Contact | None
+    first_kind: Intervention
+    worst_kind: Intervention
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +184,12 @@ class SimWorld:
         self.mode = Mode.FSD
         self.target: tuple[float, float, float] | None = None
         self.pending: tuple[float, float, float] | None = None
+        self.trip: tuple[float, float, float] | None = None
+        self.hold = False
+        self.mask = kernel.OBEY_ALL.copy()
+        self.circle_m = 0.0
+        self.play: tuple[float, float, float] | None = None
+        self.last: Prediction | None = None
         self.next_kind = PICKUP
         self.dwell_until = -1.0
         self.events: list[Event] = []
@@ -156,9 +209,10 @@ class SimWorld:
         self.safety_gave_up = False
         if self.shield is not None:
             self.shield.reset(1)
-        if mode == Mode.FSD:
+        self.trip, self.hold = None, False
+        if mode in DRIVEN:
             kernel.to_driver(self.state, self.K)
-            self._drive_to(self.pending or self._next_target())
+            self._drive_to(self.pending or self._next_play())
             self.pending = None
         elif mode == Mode.HUMAN:
             kernel.to_human(self.state, self.F, self.K, self.human_level, self.own)
@@ -177,39 +231,115 @@ class SimWorld:
         else:
             self.pending = (x, y, wrap(float(yaw)))
 
+    def trip_to(self, x: float, y: float, yaw: float | None) -> None:
+        """In FSD, drive to (x, y), docking at rest there; heading `yaw`, or the present one."""
+        if yaw is None:
+            yaw = float(self.w["yaw"][0])
+        self.trip = (float(x), float(y), wrap(float(yaw)))
+        self._drive_to(self.trip)
+
+    def own_play(self) -> None:
+        """In FSD, leave any trip and go back to pickup and scoring spots in turn."""
+        if self.trip is not None:
+            self.trip = None
+            self._drive_to(self._next_play())
+
+    def plan(self) -> Plan:
+        return Plan(self.target, self.trip is not None, self.hold, self.mode == Mode.FSD)
+
+    def adjust(self, x: float, y: float) -> tuple[float, float]:
+        """The nearest point where our robot fits, if it is within ADJUST_M; else (x, y)."""
+        px, py = push_to_free(self.F, x, y, self.F.route_radius)
+        return (px, py) if math.hypot(px - x, py - y) <= ADJUST_M else (x, y)
+
+    def route_ok(self, x: float, y: float) -> bool:
+        """Whether our robot can get to (x, y) now: it fits there and no robot stands on it."""
+        px, py = push_to_free(self.F, x, y, self.F.route_radius)
+        if math.hypot(px - x, py - y) > 0.01:
+            return False
+        w = self.w
+        for j in range(1, int(w["n"])):
+            near = math.hypot(w["x"][j] - x, w["y"][j] - y) < w["half"][0] + w["half"][j]
+            if near and math.hypot(w["vx"][j], w["vy"][j]) < STANDING_MPS:
+                return False
+        return True
+
+    def park(self, j: int, x: float, y: float) -> None:
+        """Robot `j` stops dead at (x, y), for a scenario; `unpark` lets it go again."""
+        w = self.w
+        self._parked = getattr(self, "_parked", {})
+        self._parked.setdefault(j, int(w["behaviour"][j]))
+        w["behaviour"][j] = kernel.PARKED
+        w["x"][j], w["y"][j] = x, y
+        w["vx"][j] = w["vy"][j] = w["w"][j] = 0.0
+
+    def unpark(self, j: int) -> None:
+        parked = getattr(self, "_parked", {})
+        if j in parked:
+            self.w["behaviour"][j] = parked.pop(j)
+
+    def engage_check(self, target: tuple[float, float, float | None] | None, dock: bool) -> str:
+        """Section 11.4's engage check on FSD's first plan from here, to `target` or on its own
+        play: "" if it passes, else why not."""
+        if target is not None:
+            if not self.route_ok(target[0], target[1]):
+                return "no route"
+            yaw = float(self.w["yaw"][0]) if target[2] is None else target[2]
+            target = (target[0], target[1], wrap(yaw))
+        else:
+            target = self._next_play()
+        self.predict(plan=Plan(target, dock, False, True))
+        p = self.last
+        if p.contact is not None and p.contact.t <= ENGAGE_S:
+            return f"contact kind {p.contact.kind} in {p.contact.t:.2f} s"
+        if p.worst_kind >= Intervention.FALLBACK_PLANNER:
+            return f"safety {p.worst_kind.name}"
+        return ""
+
     def warm_up(self) -> None:
         """Compile every numba function that any mode needs, on a copy of the world, so that no
         mode's first loop waits for the compiler. This world is left as it was."""
         twin = copy.copy(self)
         twin.state, twin.obs, twin.action = self.state.copy(), self.obs.copy(), self.action.copy()
         twin.own, twin.scratch = self.own.copy(), kernel.scratch()
+        twin.mask = self.mask.copy()
         twin.rng = np.random.default_rng(0)
         twin.events, twin.counts = [], Counter()
         twin.interventions, twin.steps_in = Counter(), []
         if self.shield is not None:
             twin.shield = copy.copy(self.shield)
-        for mode in (Mode.PARKED, Mode.HUMAN, Mode.FSD):
+        for mode in (Mode.PARKED, Mode.HUMAN, Mode.AUTO, Mode.FSD):
             twin.set_mode(mode)
             for _ in range(2 * self.dt_ticks):
                 twin.step()
             twin.predict()
             twin.predict(filtered=False)
+        twin.engage_check((self.F.length / 2, self.F.width / 2, None), True)
+        x, y, *_ = twin.pose()
+        twin.trip_to(x + 0.05, y, None)
+        for _ in range(2 * self.dt_ticks):
+            twin.step()
+        twin.predict()
+        twin.hold = True
+        twin.step()
         twin.set_target(self.F.length / 2, self.F.width / 2, 0.0)
 
     def step(self) -> Event | None:
         S, F, K = self.state, self.F, self.K
         if int(self.w["tick"]) % self.dt_ticks == 0:
-            if self.mode == Mode.FSD:
-                states = None if self.shield is None else self.shield.states
-                self.action = self._act(self.obs, states)
-                self._note_intervention()
-            kernel.begin(S, F, K, self.action, self.own)
+            if self.mode in DRIVEN:
+                plan = self.plan()
+                states = None if self.shield is None or not plan.shield else self.shield.states
+                self.action = self._act(S, self.obs, states, plan)
+                if self.mode == Mode.FSD:
+                    self._note_intervention()
+            kernel.begin_masked(S, F, K, self.action, self.own, self.mask)
         verdict = int(kernel.tick(S, F, K, *self.scratch))
         event = self._judge(verdict) if verdict else None
         if int(self.w["tick"]) % self.dt_ticks == 0:
             kernel.finish(S, F, K, self.obs[0])
-        if self.mode == Mode.FSD and 0.0 <= self.dwell_until <= self.now:
-            self._drive_to(self._next_target())
+        if self.mode in DRIVEN and 0.0 <= self.dwell_until <= self.now:
+            self._drive_to(self._next_play())
         return event
 
     def pose(self) -> tuple[float, float, float, float, float, float]:
@@ -228,20 +358,25 @@ class SimWorld:
             for j in range(1, int(w["n"]))
         ]
 
-    def predict(self, filtered: bool = True) -> np.ndarray | None:
+    def predict(self, filtered: bool = True, plan: Plan | None = None) -> np.ndarray | None:
         """(points, 2) of where the learned driver would take our robot from now on, a point
-        every step; None when no planner runs (PARKED). `filtered=False` leaves the safety
-        filter out. `predicted_contact` then says whether the plan touches a structure."""
-        if self.mode == Mode.PARKED:
-            return None
-        states = None
-        if filtered and self.shield is not None:
-            states = self.shield.states.copy() if self.mode == Mode.FSD else fresh(1)
+        every step; None when no planner runs (PARKED). In FSD and AUTO it is the plan being
+        followed; in HUMAN, or with `plan`, the first plan of FSD engaging now under `plan`
+        (by default its own play). `filtered=False` leaves the safety filter out. `last` then
+        holds the plan's first contact and what the filter did; `predicted_contact` says
+        whether it touches a structure."""
+        if plan is None:
+            if self.mode == Mode.PARKED:
+                return None
+            plan = self.plan() if self.mode in DRIVEN else Plan(self._next_play())
         S, F, K = self.state.copy(), self.F, self.K
         obs = np.zeros((1, ak.ARENA_OBS_SIZE), np.float32)
-        if self.mode == Mode.HUMAN:
-            m = S[0]["hm"][0]
-            kernel.ghost(S, F, K, float(m[M_MAIN_X]), float(m[M_MAIN_Y]), float(m[M_YAW]), obs[0])
+        engaging = self.mode not in DRIVEN or plan.target != self.target
+        states = None
+        if filtered and self.shield is not None and plan.shield:
+            states = fresh(1) if engaging else self.shield.states.copy()
+        if engaging:
+            kernel.ghost(S, F, K, *plan.target, obs[0])
         else:
             kernel.observe(S, F, K, obs[0])
         own = self.own.copy()
@@ -249,23 +384,58 @@ class SimWorld:
         xy[0] = S[0]["x"][0], S[0]["y"][0]
         w = S[0]
         touched, fouls = float(w["structure_s"][0]), int(w["protected"][0] + w["fouls"][0])
+        resting = float(w["stouch"][0]) == 0.0
         self.contact_in_s = self.foul_in_s = math.inf
+        contact = None
+        first = worst = Intervention.NONE
+        decisions = 0
         hit = np.zeros(1)
         k = 0
         while k < self.horizon:
             if int(S[0]["tick"]) % self.dt_ticks == 0:
-                kernel.begin(S, F, K, self._act(obs, states), own)
+                kernel.begin(S, F, K, self._act(S, obs, states, plan), own)
+                if states is not None:
+                    kind = Intervention(int(states[0]["kind"]))
+                    first = kind if decisions == 0 else first
+                    worst = max(worst, kind)
+                decisions += 1
             k = kernel.run_until_decision(
                 S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch, hit
             )
-            if math.isinf(self.contact_in_s) and float(w["structure_s"][0]) > touched:
+            kinds = []
+            # Resting against a structure is not a contact to come: only a touch after leaving it.
+            if resting and float(w["stouch"][0]) > LEFT_S:
+                resting = False
+            if resting:
+                touched = float(w["structure_s"][0])
+            elif float(w["structure_s"][0]) > touched:
+                kinds.append((1, 0))
+            if int(w["protected"][0] + w["fouls"][0]) > fouls:
+                kinds.append((2, self._nearest(w, opponents=True)))
+            if hit[0] > PARTNER_HARD_MPS:
+                kinds.append((3, self._nearest(w, opponents=False)))
+            if math.isinf(self.contact_in_s) and kinds and kinds[0][0] == 1:
                 self.contact_in_s = k * TICK
-            foul = int(w["protected"][0] + w["fouls"][0]) > fouls or hit[0] > PARTNER_HARD_MPS
-            if math.isinf(self.foul_in_s) and foul:
+            if math.isinf(self.foul_in_s) and any(kind > 1 for kind, _ in kinds):
                 self.foul_in_s = k * TICK
+            if contact is None and kinds:
+                kind, robot = kinds[0]
+                contact = Contact(kind, k * TICK, float(w["x"][0]), float(w["y"][0]), robot)
         self.predicted_contact = not math.isinf(self.contact_in_s)
         self.predicted_foul = not math.isinf(self.foul_in_s)
+        self.last = Prediction(xy, contact, first, worst)
         return xy
+
+    @staticmethod
+    def _nearest(w, opponents: bool) -> int:
+        best, at = math.inf, 0
+        for j in range(1, int(w["n"])):
+            if (int(w["team"][j]) != int(w["team"][0])) != opponents:
+                continue
+            d = math.hypot(w["x"][j] - w["x"][0], w["y"][j] - w["y"][0])
+            if d < best:
+                best, at = d, j
+        return at
 
     def engage_refused(self, within_s: float = ENGAGE_S) -> bool:
         """Whether FSD should refuse to start now: its first plan, filtered as FSD would be,
@@ -277,12 +447,38 @@ class SimWorld:
             self.predict()
         return min(self.contact_in_s, self.foul_in_s) <= within_s
 
-    def _act(self, obs: np.ndarray, states: np.ndarray | None) -> np.ndarray:
-        raw = self.policy.act(obs, ACTIVE)
+    def _act(self, S, obs: np.ndarray, states: np.ndarray | None, plan: Plan) -> np.ndarray:
+        if plan.hold:
+            raw = np.zeros((1, 3), np.float32)
+        else:
+            raw = self._dock(S[0], plan) if plan.dock else None
+            raw = self.policy.act(obs, ACTIVE) if raw is None else raw
         if states is None:
             return raw[0]
         safe, _ = self.shield.filter(obs, raw, states=states)
         return safe[0]
+
+    def _dock(self, w, plan: Plan) -> np.ndarray | None:
+        """A proportional approach that comes to rest on the target, once within DOCK_M."""
+        tx, ty, tyaw = plan.target
+        dx, dy = tx - float(w["x"][0]), ty - float(w["y"][0])
+        d = math.hypot(dx, dy)
+        if d > DOCK_M:
+            return None
+        top = float(w["max_speed"][0])
+        out = np.zeros((1, 3), np.float32)
+        turn = DOCK_TURN * wrap(tyaw - float(w["yaw"][0])) / self.K.max_omega
+        out[0, 2] = max(-1.0, min(1.0, turn))
+        if self.circle_m > 0.0 and d > 1e-6:
+            # A fault for scenarios: orbit the target instead of settling on it.
+            radial = DOCK_GAIN * (d - self.circle_m)
+            vx, vy = radial * dx / d - 0.4 * dy / d, radial * dy / d + 0.4 * dx / d
+            out[0, 0], out[0, 1] = vx / top, vy / top
+            return out
+        speed = 0.0 if d < DOCK_REST_M else min(DOCK_MPS, DOCK_GAIN * d)
+        if d > 0:
+            out[0, 0], out[0, 1] = speed * dx / d / top, speed * dy / d / top
+        return out
 
     def _note_intervention(self) -> None:
         if self.shield is None:
@@ -299,7 +495,8 @@ class SimWorld:
     def _judge(self, verdict: int) -> Event | None:
         self.state["verdict"][0, 0] = 0
         dwelling = self.dwell_until >= 0.0
-        if verdict != Verdict.CRASHED and (self.mode != Mode.FSD or dwelling):
+        own_play = self.mode in DRIVEN and self.trip is None
+        if verdict != Verdict.CRASHED and (not own_play or dwelling):
             return None
         x, y, _, vx, vy, _ = self.pose()
         event = Event(Verdict.NAMES[verdict], self.mode, self.now, x, y, math.hypot(vx, vy))
@@ -308,13 +505,23 @@ class SimWorld:
         if verdict == Verdict.ARRIVED:
             self.dwell_until = self.now + DWELL_S
         elif verdict == Verdict.TIMED_OUT:
-            self._drive_to(self._next_target())
+            self._drive_to(self._next_play())
         return event
 
     def _drive_to(self, target: tuple[float, float, float]) -> None:
+        if target == self.play:
+            self.play = None
         self.target = target
         self.dwell_until = -1.0
         kernel.set_task(self.state, self.F, self.K, *map(float, target))
+
+    def _next_play(self) -> tuple[float, float, float]:
+        """Where FSD's own play goes next: picked once, so that the ghost shown while a human
+        drives is the plan FSD would start on."""
+        x, y, *_ = self.pose()
+        if self.play is None or math.hypot(self.play[0] - x, self.play[1] - y) < MIN_TRAVEL / 2:
+            self.play = self._next_target()
+        return self.play
 
     def _next_target(self) -> tuple[float, float, float]:
         """A spot in one of our alliance's places, pickup and score by turns, as a robot cycling

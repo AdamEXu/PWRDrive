@@ -3,6 +3,7 @@
 uv run python -m pwrdrive.dash_sim                     # 127.0.0.1:5810, 2026 field
 uv run python -m pwrdrive.dash_sim --game 2025 --cycle PARKED:10,HUMAN:20,FSD:40
 uv run python -m pwrdrive.dash_sim --record runs/dash_sim/run.wpilog
+uv run python -m pwrdrive.dash_sim --scenario tap-goto     # see --help for the list
 """
 
 import os
@@ -22,8 +23,10 @@ import ntcore  # noqa: E402
 
 from . import contract as c  # noqa: E402
 from .record import Recorder, info  # noqa: E402
+from .scenarios import SCENARIOS, scenario  # noqa: E402
 from .server import (  # noqa: E402
     FAULTS,
+    PUSHES,
     Clock,
     Options,
     SimRobot,
@@ -42,10 +45,29 @@ def main() -> None:
     p.add_argument("--port", type=int, default=c.PORT)
     p.add_argument("--game", choices=GAMES, default="2026", help="field and human-like robots")
     p.add_argument("--driver", default=str(DEFAULT_DRIVER), help="learned driver checkpoint")
-    p.add_argument("--cycle", default="HUMAN:20,FSD:40", help="modes and seconds, repeated")
+    p.add_argument(
+        "--cycle",
+        default="HUMAN:15,REST:15,FSD:30",
+        help="stretches and seconds, repeated: PARKED, AUTO, HUMAN (driving), REST (enabled, "
+        "hands off: dashboard taps engage), FSD (engaged by the driver's control)",
+    )
+    p.add_argument(
+        "--scenario",
+        choices=sorted(SCENARIOS),
+        help="scripted taps, takeovers, refusals and timeouts; sets the cycle",
+    )
+    p.add_argument("--perfect-perception", action="store_true", help="/dash/robots is the truth")
+    p.add_argument(
+        "--takeover",
+        choices=sorted(PUSHES),
+        default="fast",
+        help="how our driver takes FSD back when an FSD stretch ends",
+    )
     p.add_argument("--seed", type=int, help="world seed; default: new every run")
     p.add_argument("--level", type=int, default=2, choices=(0, 1, 2), help="our human's skill")
-    p.add_argument("--no-fsd-caps", action="store_true", help="caps 0: no FSD, no grey ghost")
+    p.add_argument(
+        "--no-fsd-caps", action="store_true", help="caps 10: no FSD, no fsd.*, no grey ghost"
+    )
     p.add_argument(
         "--teleop-clock",
         type=float,
@@ -60,7 +82,7 @@ def main() -> None:
     p.add_argument("--no-shield", action="store_true", help="learned driver without safety filter")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    os.nice(10)
+    os.nice(15)
 
     if not os.path.exists(args.driver):
         raise SystemExit(f"{args.driver} is missing; see the README section 'Dashboard simulator'")
@@ -72,10 +94,16 @@ def main() -> None:
     started = time.monotonic()
     world.warm_up()
     log.info("warmed up in %.1f s", time.monotonic() - started)
+    script = scenario(args.scenario) if args.scenario else None
+    if script is not None:
+        log.info("scenario %s: %s", script.name, script.about)
     options = Options(
         host=args.host,
         port=args.port,
-        cycle=parse_cycle(args.cycle),
+        cycle=parse_cycle(script.cycle if script else args.cycle),
+        perfect_perception=args.perfect_perception,
+        takeover=args.takeover,
+        seed=seed,
         fsd_caps=not args.no_fsd_caps,
         autos=tuple(a for a in args.autos.split(",") if a),
         faults=frozenset(args.fault),
@@ -90,7 +118,7 @@ def main() -> None:
         log.info("recording to %s", args.record)
     clock = Clock()
     hooks = {} if recorder is None else recorder.hooks()
-    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot, **hooks)
+    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot, scenario=script, **hooks)
     if recorder is not None:
         recorder.boot(boot, clock.stamp())
     log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,

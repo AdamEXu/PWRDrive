@@ -9,13 +9,18 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 import ntcore
 import numpy as np
 
 from . import contract as c
-from .commands import CommandHandler
+from .commands import Command, CommandHandler, Field
+from .contract import Drive, Ended, Safety
+from .fsd import CENTRED, DEADBAND, FsdController, Inputs, Stick, Target
+from .paths import rms_disagreement
+from .perception import Tracker
 from .world import Mode, Robot, SimWorld
 
 GAVE_UP = "SAFETY_GAVE_UP"
@@ -34,23 +39,53 @@ FAULTS = (
     "drive-0",  # drive = 0 for 3 s of every 20 s
     "drive-99",  # drive = 99 for 3 s of every 20 s
 )
-DRIVE_OF = {Mode.PARKED: c.Drive.PARKED, Mode.HUMAN: c.Drive.HUMAN, Mode.FSD: c.Drive.FSD}
 DEFAULT_AUTOS = ("Left", "Middle", "Right")
 SUMMARY_S = 30.0
+ENGAGE_RETRY_S = 0.5
+REACT_S = 1.5  # after a hand-back it did not start, our driver waits this long before driving
+PUSHES = {
+    "fast": Stick(0.0, 0.6, 0.0),  # past TAKEOVER_FAST_DEFLECT: takeover in that loop
+    "hold": Stick(0.0, 0.3, 0.0),  # past TAKEOVER_DEFLECT: takeover after TAKEOVER_HOLD_S
+    "button": Stick(button=True),
+}
+REST = Stick(0.03, -0.02, 0.01)
 
 
-def parse_cycle(text: str) -> list[tuple[Mode, float]]:
+class Intent(StrEnum):
+    """What our driver wants in a stretch of the cycle. PARKED: disabled. AUTO: the autonomous
+    period. HUMAN: driving. REST: enabled, hands off the sticks. FSD: engaged with the
+    driver's own control, retried while the engage check refuses."""
+
+    PARKED = "PARKED"
+    HUMAN = "HUMAN"
+    REST = "REST"
+    FSD = "FSD"
+    AUTO = "AUTO"
+
+
+BASE = {
+    Intent.PARKED: Drive.PARKED,
+    Intent.AUTO: Drive.AUTO,
+    Intent.HUMAN: Drive.HUMAN,
+    Intent.REST: Drive.HUMAN,
+    Intent.FSD: Drive.HUMAN,
+}
+WORLD_MODE = {Drive.PARKED: Mode.PARKED, Drive.AUTO: Mode.AUTO, Drive.HUMAN: Mode.HUMAN,
+              Drive.FSD: Mode.FSD}  # fmt: skip
+
+
+def parse_cycle(text: str) -> list[tuple[Intent, float]]:
     """ "HUMAN:20,FSD:40" -> [(HUMAN, 20.0), (FSD, 40.0)], repeated for ever."""
     out = []
     for part in text.split(","):
         name, _, seconds = part.partition(":")
-        out.append((Mode(name.strip().upper()), float(seconds)))
+        out.append((Intent(name.strip().upper()), float(seconds)))
     if not out or any(s <= 0 for _, s in out):
         raise ValueError(f"bad cycle {text!r}")
     return out
 
 
-def mode_at(cycle: Sequence[tuple[Mode, float]], t: float) -> Mode:
+def mode_at(cycle: Sequence[tuple[Intent, float]], t: float) -> Intent:
     t %= sum(s for _, s in cycle)
     for mode, seconds in cycle:
         if t < seconds:
@@ -67,8 +102,8 @@ def boot_id() -> int:
 class Options:
     host: str = "127.0.0.1"
     port: int = c.PORT
-    cycle: list[tuple[Mode, float]] = field(
-        default_factory=lambda: [(Mode.HUMAN, 20.0), (Mode.FSD, 40.0)]
+    cycle: list[tuple[Intent, float]] = field(
+        default_factory=lambda: [(Intent.HUMAN, 20.0), (Intent.FSD, 40.0)]
     )
     fsd_caps: bool = True
     alliance: c.Alliance = c.Alliance.BLUE
@@ -76,6 +111,10 @@ class Options:
     faults: frozenset[str] = frozenset()
     teleop_clock_s: float = 0.0  # a practice countdown of this length while enabled; 0 = none
     measured: str = ""
+    perfect_perception: bool = False
+    takeover: str = "fast"  # how our driver takes FSD back when a stretch of FSD ends: PUSHES
+    rest: Stick = REST
+    seed: int = 0
 
 
 class DashPublisher:
@@ -94,6 +133,7 @@ class DashPublisher:
         self.hello = inst.getIntegerArrayTopic(c.HELLO).publish()
         self.state, self.clock = raw(c.STATE), raw(c.CLOCK)
         self.motion, self.path = raw(c.MOTION), raw(c.PATH)
+        self.meta, self.robots, self.fsd = raw(c.PATH_META), raw(c.ROBOTS), raw(c.FSD)
         self.auto_options = inst.getStringArrayTopic(c.AUTO_OPTIONS).publish()
         self.auto_selected = inst.getStringTopic(c.AUTO_SELECTED).publish()
         self.ack = inst.getIntegerArrayTopic(c.ACK).publish(
@@ -111,13 +151,49 @@ class DashPublisher:
         self.hello.set(value)
 
     def close(self) -> None:
-        for p in (self.hello, self.state, self.clock, self.motion, self.path, self.auto_options,
-                  self.auto_selected, self.ack, self.cmd):  # fmt: skip
+        for p in (self.hello, self.state, self.clock, self.motion, self.path, self.meta,
+                  self.robots, self.fsd, self.auto_options, self.auto_selected, self.ack,
+                  self.cmd):  # fmt: skip
             p.close()
 
 
+class Planner:
+    """What the FSD controller asks of the world."""
+
+    def __init__(self, world: SimWorld):
+        self.world = world
+
+    def adjust(self, x: float, y: float) -> tuple[float, float]:
+        return self.world.adjust(x, y)
+
+    def route_ok(self, target: Target) -> bool:
+        return self.world.route_ok(target.x, target.y)
+
+    def engage_check(self, target: Target | None, trip) -> str:
+        goal = None if target is None else (target.x, target.y, target.yaw)
+        return self.world.engage_check(goal, dock=target is not None)
+
+
+class Sticks:
+    """Our driver's controller: the human-like driver's commands while driving, the sticks at
+    rest while hands are off, a push to take FSD back, or a scenario's script."""
+
+    def __init__(self, rest: Stick, push: Stick):
+        self.rest, self.push = rest, push
+        self.pushing = False
+        self.hands_off_until = -math.inf
+        self.script: list[tuple[float, float, Stick]] = []
+
+    def scripted(self, t: float) -> Stick | None:
+        for t0, t1, s in self.script:
+            if t0 <= t < t1:
+                return s
+        return None
+
+
 class SimRobot:
-    """One `loop()` per 20 ms: step the world, publish, answer commands."""
+    """One `loop()` per 20 ms: read the sticks and commands, decide who drives, step the world,
+    publish."""
 
     def __init__(
         self,
@@ -129,34 +205,49 @@ class SimRobot:
         boot: int | None = None,
         on_intervention: Callable[[int, str], None] | None = None,
         on_raw_path: Callable[[int, np.ndarray], None] | None = None,
+        scenario=None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
-        truly are: the hook for a detected-robots topic. `now` is the NT clock in µs.
-        `on_intervention(nt_time_us, name)` hears every change of what the safety filter does
-        in FSD: an `Intervention` name, or GAVE_UP when it hands the robot back to our human.
-        `on_raw_path(nt_time_us, points)` gets the learned driver's plan without the filter,
-        with every /dash/path and its timestamp."""
-        if not options.fsd_caps and any(m == Mode.FSD for m, _ in options.cycle):
+        truly are. `now` is the NT clock in µs. `on_intervention(nt_time_us, name)` hears every
+        change of what the safety filter does in FSD: an `Intervention` name, or GAVE_UP when
+        it hands the robot back to our human. `on_raw_path(nt_time_us, points)` gets the
+        learned driver's plan without the filter with every /dash/path and its timestamp, empty
+        with an empty path. `scenario` (`scenarios.Scenario`) acts at set times."""
+        if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         self.world, self.o, self.inst = world, options, inst
         self.on_others, self.now = on_others, now
         self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
         self.intervention = "NONE"
-        self.released = False
         self.boot = boot_id() if boot is None else boot
-        self.caps = c.CAP_FSD if options.fsd_caps else 0
-        self.commands = CommandHandler(self.boot)
+        self.caps = c.CAPS_ALL if options.fsd_caps else c.CAP_ROBOTS | c.CAP_PATH_META
+        F = world.F
+        self.field = Field(round(F.length * 100), round(F.width * 100))
+        self.commands = CommandHandler(self.boot, bool(self.caps & c.CAP_FSD_CMD), self.field)
         self.pub = DashPublisher(inst, options.autos)
         self.major = 2 if "wrong-major" in options.faults else c.CORE_MAJOR
         self.pub.say_hello(self.boot, self.caps, self.major)
+        self.fsd = FsdController(Planner(world))
+        self.pub.fsd.set(c.pack_fsd(c.START_FSD), now())
+        self.tracker = Tracker(F, seed=options.seed, perfect=options.perfect_perception)
+        self.listed: dict[int, int] = {}
+        self.sticks = Sticks(options.rest, PUSHES[options.takeover])
+        self.scenario = scenario
         self.selected = ""
         self.loops = 0
         self.drive: c.Drive | None = None
+        self.intent: Intent | None = None
+        self.released = False
+        self.engage_at = math.inf
+        self.engage_now = False
         self.last_path: int | None = None
+        self.last_points: np.ndarray | None = None
+        self.safety = Safety.NONE
         self.clock_loops: int | None = None
         self.next_summary = SUMMARY_S
         self.paths = 0
         self.contacts = 0
+        self.history: list[tuple[float, str]] = []
         log.info("boot_id %d, caps %d, game %s", self.boot, self.caps, world.game.name)
 
     @property
@@ -166,39 +257,159 @@ class SimRobot:
     def _faulty(self, name: str, every: float, length: float) -> bool:
         return name in self.o.faults and self.t % every < length
 
+    def engage(self) -> None:
+        """Our driver presses the engage control in the next loop."""
+        self.engage_now = True
+
     def loop(self) -> None:
-        now = self.now()
-        mode = mode_at(self.o.cycle, self.t)
-        self.released = self.released and mode == Mode.FSD
-        if self.released:
-            mode = Mode.HUMAN
-        if mode != self.world.mode:
-            log.info("t=%.2f s: %s -> %s", self.t, self.world.mode, mode)
-            self.world.set_mode(mode)
-        event = self.world.step()
+        now, t = self.now(), self.t
+        if self.scenario is not None:
+            self.scenario.act(self, t)
+        intent = mode_at(self.o.cycle, t)
+        if intent != self.intent:
+            self._new_stretch(intent, t)
+        stick = self._stick(t, intent)
+        pressed = self.engage_now or (
+            intent == Intent.FSD
+            and not self.released
+            and not self.fsd.engaged
+            and t >= self.engage_at - 1e-9
+        )
+        if pressed and not self.engage_now:
+            self.engage_at = t + ENGAGE_RETRY_S
+        self.engage_now = False
+        acks, fsd_cmds = self._read_commands()
+        w = self.world
+        planner_up = not self._faulty("planner-stops", 15.0, 3.0)
+        inp = Inputs(
+            t=t,
+            base=BASE[intent],
+            stick=stick,
+            pose=w.pose(),
+            inputs_ok=planner_up,
+            safety_gave_up=w.mode == Mode.FSD and w.safety_gave_up,
+            engage_pressed=pressed,
+            planner_cycle=planner_up and (self.loops % c.PATH_LOOPS == 0),
+        )
+        before = self.fsd.drive
+        step = self.fsd.step(inp, fsd_cmds)
+        acks += step.acks
+        self._after(step, t, intent)
+        self._apply_to_world(intent)
+        event = w.step()
         if event is not None:
             self._report(event)
-        self._safety(now)
-        self.drive = DRIVE_OF[self.world.mode]
-        if self.drive in (c.Drive.HUMAN, c.Drive.FSD):
+        self._safety(now, step.ended)
+        self.drive = self.fsd.drive
+        changed = self.drive != before
+        if self.drive in (Drive.HUMAN, Drive.FSD):
             self.clock_loops = 0 if self.clock_loops is None else self.clock_loops + 1
+        self.tracker.step(t, w.pose()[:2], w.others())
         self.loops += 1
         if "boot-id-change" in self.o.faults and self.loops % round(30 / c.LOOP_S) == 0:
             self.boot = boot_id()
-            self.commands = CommandHandler(self.boot)
+            self.commands = CommandHandler(self.boot, self.commands.fsd_cmd, self.field)
             self.pub.say_hello(self.boot, self.caps, self.major)
             log.info("fault: new boot_id %d", self.boot)
-        self._commands()
+        for ack in acks:
+            self.pub.ack.set(ack, now)
         if self._faulty("heartbeat-stop", 30.0, 5.0):
             return
-        self._publish(now)
+        self._publish(now, t, changed)
         if self.on_others is not None:
-            self.on_others(now, self.world.others())
+            self.on_others(now, w.others())
         if self.t >= self.next_summary:
             self.next_summary += SUMMARY_S
             self._summary()
 
-    def _publish(self, now: int) -> None:
+    def _new_stretch(self, intent: Intent, t: float) -> None:
+        if self.intent is not None:
+            log.info("t=%.2f s: %s -> %s", t, self.intent, intent)
+        if self.fsd.engaged and intent in (Intent.HUMAN, Intent.REST):
+            self.sticks.pushing = True
+        self.intent, self.released = intent, False
+        self.engage_at = t if intent == Intent.FSD else math.inf
+
+    def _stick(self, t: float, intent: Intent) -> Stick:
+        s = self.sticks
+        scripted = s.scripted(t)
+        if scripted is not None:
+            return scripted
+        if s.pushing:
+            return s.push
+        hands_on = intent == Intent.HUMAN and not self.fsd.engaged and t >= s.hands_off_until
+        if hands_on and self.world.mode == Mode.HUMAN:
+            w, K = self.world.w, self.world.K
+            top = float(w["max_speed"][0])
+            return Stick(float(w["prev"][0, 0]) / top, float(w["prev"][0, 1]) / top,
+                         float(w["prev"][0, 2]) / K.max_omega)  # fmt: skip
+        return s.rest if intent != Intent.PARKED else CENTRED
+
+    def _read_commands(self) -> tuple[list[list[int]], list[Command]]:
+        acks, fsd_cmds = [], []
+        for v in self.pub.cmd.readQueue():
+            cmd = list(v.value)
+            checked = self.commands.check(cmd, self.o.autos)
+            if isinstance(checked, Command) and checked.name == c.AUTO_SELECT:
+                drive = self.fsd.drive if self.drive is not None else None
+                if drive == Drive.PARKED:
+                    self.selected = checked.args[0]
+                    checked = [checked.nonce, c.Ack.APPLIED]
+                else:
+                    checked = [checked.nonce, c.Ack.NOT_ALLOWED]
+            if isinstance(checked, Command):
+                fsd_cmds.append(checked)
+                log.info("cmd %s", cmd)
+            else:
+                acks.append([int(x) for x in checked])
+                log.info("cmd %s -> ack %s", cmd, checked)
+        return acks, fsd_cmds
+
+    def _after(self, step, t: float, intent: Intent) -> None:
+        for nonce, result in step.acks:
+            log.info("t=%.2f s: ack [%d, %d]%s", t, nonce, result,
+                     f" ({self.fsd.why})" if result == c.Ack.ENGAGE_REFUSED else "")  # fmt: skip
+        if step.engaged:
+            log.info("t=%.2f s: FSD engaged, %s", t, self.fsd.value())
+            self.history.append((t, "engaged"))
+        if step.ended is not None:
+            log.info("t=%.2f s: FSD ended %s", t, step.ended.name)
+            self.history.append((t, step.ended.name))
+            self.released = True
+            if step.ended not in (Ended.DRIVER_TAKEOVER, Ended.DISABLED):
+                self.sticks.hands_off_until = t + REACT_S
+        if step.takeover or not self.fsd.engaged:
+            self.sticks.pushing = False
+
+    def _apply_to_world(self, intent: Intent) -> None:
+        w, f = self.world, self.fsd
+        mode = WORLD_MODE.get(f.drive, Mode.PARKED)
+        if mode != w.mode:
+            w.set_mode(mode)
+        if mode == Mode.FSD:
+            if f.target is None:
+                w.own_play()
+            else:
+                goal = (f.target.x, f.target.y)
+                if w.trip is None or w.trip[:2] != goal:
+                    w.trip_to(*goal, f.target.yaw)
+            w.hold = f.hold
+        mask = np.zeros(6)
+        if mode == Mode.HUMAN:
+            hands_on = (intent == Intent.HUMAN and self.t >= self.sticks.hands_off_until
+                        and self.sticks.scripted(self.t) is None)  # fmt: skip
+            if hands_on:
+                mask[:3] = f.mask
+            else:
+                stick = self.sticks.scripted(self.t) or self.sticks.rest
+                top = float(w.w["max_speed"][0])
+                scale = (top, top, w.K.max_omega)
+                for k, v in enumerate((stick.x, stick.y, stick.r)):
+                    if f.mask[k] and abs(v) > DEADBAND:
+                        mask[3 + k] = v * scale[k]
+        w.mask = mask
+
+    def _publish(self, now: int, t: float, changed: bool) -> None:
         p, w = self.pub, self.world
         drive = int(self.drive)
         if self._faulty("drive-0", 20.0, 3.0):
@@ -206,8 +417,9 @@ class SimRobot:
         elif self._faulty("drive-99", 20.0, 3.0):
             drive = 99
         p.state.set(c.pack_state(drive, int(self.o.alliance)), now)
+        p.fsd.set(c.pack_fsd(self.fsd.value()), now)
         p.clock.set(self._clock(), now)
-        enabled = self.drive in (c.Drive.HUMAN, c.Drive.FSD)
+        enabled = self.drive in (c.Drive.HUMAN, c.Drive.FSD, c.Drive.AUTO)
         x, y, yaw, vx, vy, omega = w.pose()
         moving = math.hypot(vx, vy) > c.MOVING_SPEED or abs(omega) > c.MOVING_SPEED
         if enabled or moving or self.loops % c.IDLE_MOTION_LOOPS == 0:
@@ -216,37 +428,65 @@ class SimRobot:
                 value = value[:-1]
             p.motion.set(value, now * 1000 if "timestamps-x1000" in self.o.faults else now)
         p.auto_selected.set(self.selected)
-        self._path(now)
+        if round(t / c.LOOP_S) % c.ROBOTS_LOOPS == 0:
+            robots, self.listed = self.tracker.estimate(t)
+            p.robots.set(c.pack_robots(robots), now)
+        self._path(now, changed)
 
-    def _path(self, now: int) -> None:
+    def _path(self, now: int, changed: bool) -> None:
         if "no-path" in self.o.faults:
             return
-        planner = self.world.mode == Mode.FSD or (self.world.mode == Mode.HUMAN and self.caps)
+        w = self.world
+        if w.mode == Mode.FSD:
+            self.safety = max(self.safety, Safety(int(w.intervention)))
+        planner = self.drive in (Drive.FSD, Drive.AUTO) or (
+            self.drive == Drive.HUMAN and self.caps & c.CAP_FSD
+        )
         planner = planner and not self._faulty("planner-stops", 15.0, 3.0)
+        stamp = now - 1_000_000 if "stale-path" in self.o.faults else now
         if not planner:
             if self.last_path is not None:
-                self.pub.path.set(b"", now)
-            self.last_path = None
+                self._send_path(stamp, b"", c.PathMeta(safety=self.safety), np.zeros((0, 2)))
+            self.last_path, self.last_points = None, None
             return
-        if self.last_path is not None and self.loops - self.last_path < c.PATH_LOOPS:
+        due = self.last_path is None or self.loops - self.last_path >= c.PATH_LOOPS
+        if not (due or changed):
             return
+        shift = None if self.last_path is None else (self.loops - self.last_path) * c.LOOP_S
         self.last_path = self.loops
-        points = self.world.predict()
-        stamp = now - 1_000_000 if "stale-path" in self.o.faults else now
-        self.pub.path.set(c.pack_path(points), stamp)
+        points = w.predict()
+        pred = w.last
         self.paths += 1
-        self.contacts += self.world.predicted_contact
-        if self.on_raw_path is not None:
-            self.on_raw_path(stamp, self.world.predict(filtered=False))
+        self.contacts += w.predicted_contact
+        if self.drive == Drive.HUMAN:
+            self.safety = max(self.safety, Safety(int(pred.first_kind)))
+        elif self.drive == Drive.AUTO:
+            self.safety = Safety.NONE
+        disagree = None
+        if self.last_points is not None and len(self.last_points):
+            disagree = rms_disagreement(self.last_points, points, shift, w.every * 0.02)
+        self.last_points = points
+        k = pred.contact
+        meta = c.PathMeta(safety=self.safety, disagree=disagree)
+        if k is not None:
+            track = self.listed.get(k.robot, c.NO_TRACK) if k.robot else c.NO_TRACK
+            meta = c.PathMeta(k.x, k.y, k.kind, self.safety, track, k.t, disagree)
+        raw = points if w.mode == Mode.AUTO else w.predict(filtered=False)
+        self._send_path(stamp, c.pack_path(points), meta, raw)
 
-    def _safety(self, now: int) -> None:
+    def _send_path(self, stamp: int, path: bytes, meta: c.PathMeta, raw: np.ndarray) -> None:
+        self.pub.path.set(path, stamp)
+        self.pub.meta.set(c.pack_meta(meta), stamp)
+        self.safety = Safety.NONE
+        if self.on_raw_path is not None:
+            self.on_raw_path(stamp, raw)
+
+    def _safety(self, now: int, ended: Ended | None) -> None:
         w = self.world
         name = w.intervention.name if w.mode == Mode.FSD else "NONE"
-        if w.mode == Mode.FSD and w.safety_gave_up:
+        if ended == Ended.SAFETY_GAVE_UP:
             name = GAVE_UP
             log.warning("t=%.2f s: the safety filter found nothing safe; FSD released", self.t)
-            self.released = True
-            w.set_mode(Mode.HUMAN)
         if name != self.intervention:
             self.intervention = name
             if self.on_intervention is not None:
@@ -260,16 +500,6 @@ class SimRobot:
         seconds = -(-left * round(c.LOOP_S * 1000) // 1000)
         running = self.drive in (c.Drive.HUMAN, c.Drive.FSD)
         return c.pack_clock(c.Period.TELEOP, running, min(seconds, c.NO_CLOCK - 1))
-
-    def _commands(self) -> None:
-        for v in self.pub.cmd.readQueue():
-            cmd = list(v.value)
-            ack = self.commands.handle(cmd, self.drive, self.o.autos, self._select)
-            self.pub.ack.set(ack)
-            log.info("cmd %s -> ack %s", cmd, ack)
-
-    def _select(self, name: str) -> None:
-        self.selected = name
 
     def _report(self, e) -> None:
         if e.kind == "crashed":
