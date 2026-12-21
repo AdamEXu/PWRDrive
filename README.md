@@ -131,6 +131,43 @@ a 6th robot uses the keyboard.
 
 ---
 
+## Dashboard simulator
+
+A fake robot for the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`): an NT4
+server that publishes the `/dash/*` contract (dash/1.0) as our robot would, on the 2026 field among
+five human-like robots. It switches between HUMAN, where a human-like driver has our robot and
+`/dash/path` is the learned driver's grey ghost, and FSD, where the learned driver (version 3)
+drives to pickup and scoring spots in turn. `/dash/path` is the learned driver rolled 3 s forward
+in the simulator, other robots included.
+
+```sh
+uv run python -m pwrdrive.dash_sim        # 127.0.0.1:5810; then: comp-gpui --nt-host=127.0.0.1
+```
+
+`--cycle PARKED:10,HUMAN:20,FSD:40` sets the modes (auto.select is accepted only while PARKED),
+`--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown,
+`--no-fsd-caps` and `--fault <name>` (see `--help`) test the dashboard's failure handling. The
+contract lives in `pwrdrive/dash_sim/contract.py`; `SimWorld.set_target(x, y, yaw)` sends the
+learned driver anywhere, and `SimRobot(on_others=...)` gets the other robots every loop for a
+detected-robots topic.
+
+**The learned driver crashes on the 2026 field.** It was trained on the 2025 field only. Among
+human-like robots (`python -m pwrdrive.dash_sim.measure --episodes 2000`) it ends a trip in a
+crash this often, with this simulator's noise-free sensing (with training's sensor noise:
+55.2% and 0.8%); the hand-written planner is beside it:
+
+| field | version 3 crashed | arrived | planner crashed |
+|---|---|---|---|
+| 2026 (`assets/field/rebuilt_2026_plan.toml`) | 54.5% | 44.7% | 5.6% |
+| 2025 | 0.9% | 98.6% | 3.8% |
+
+Most 2026 crashes are into the thin trench legs. The simulator logs every crash and does not hide
+them; use `--game 2025` to watch it drive well.
+
+The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
+repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
+then `pick`), and point `--driver` at it if it lives elsewhere.
+
 ## Controls
 
 ### Keyboard (dev / fallback / 6th driver)
