@@ -126,6 +126,8 @@ class ShieldConfig:
     stuck_s: float = 1.0  # corrected this long without 0.3 m of progress: the planner drives
     fallback_s: float = 2.0
     give_up_s: float = 3.0
+    explain: bool = True  # find what the driver's command would have run into, for `CAUSES`;
+    # it costs up to three more rollouts each time the filter steps in
     stop_cost: float = 0.5  # extra cost of stopping, so a safe way to move or turn wins
     turn_gain: float = 3.0  # 1/s toward the heading a candidate turns to; 0 leaves turning out
     escalate: bool = True  # past the triggers below the planner drives until clear
@@ -695,7 +697,8 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.blocked = 0.0
         st.unsafe = 0
     else:
-        st.cause = _cause(F, P, b, want, others, n_oth, args, st)
+        if P.explain:
+            st.cause = _cause(F, P, b, want, others, n_oth, args, st)
         cands = np.zeros((N_CANDIDATES, 3))
         kinds = np.zeros(N_CANDIDATES, np.int64)
         m = 0

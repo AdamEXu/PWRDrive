@@ -162,7 +162,7 @@ the stance is stored and echoed and changes nothing yet. When an FSD stretch end
 takes over (`--takeover fast|hold|button`), and after a hand-back the robot started, a stick
 resting past the deadband is held at zero until it centres. `--scenario NAME` scripts taps,
 takeovers, refusals and timeouts (`tap-goto`, `errand`, `takeovers`, `refusals`, `no-route`,
-`settle-timeout`, `safety-gave-up`, `auto`); the commands go out on the robot's own `/dash/cmd`.
+`covered`, `settle-timeout`, `safety-gave-up`, `auto`); the commands go out on the robot's own `/dash/cmd`.
 `--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown that runs while
 enabled and holds while disabled, `--no-fsd-caps` and `--fault <name>` (see `--help`) test the
 dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST). The contract lives in
@@ -231,6 +231,57 @@ and `dash/boot_id`; none is on NT.
 consecutive plans disagree: in 16 min of FSD on 2026, 8.8% of the plans shown still touch a
 structure somewhere in their 3 s (38.5% without the filter), with 1 crash against 102 without
 it; consecutive plans disagree by 0.036 m on average (0.046 m without).
+
+### Trenches, bumps and routes in time
+
+Our drive base cannot cross a 2026 bump reliably (it may stick, high-centre or tip), so
+`RobotParams.bump_crossable` is false and bumps are structures to our robot: in its routing, the
+learned driver's route hint and progress reward, the planner, the safety filter and target
+placement. In the simulator it high-centres on one for 3 s (`arena_kernel.BUMP_STUCK_*`, an
+assumption). Every other robot crosses bumps at `field.OTHER_BUMP_MPS`, 1.5 m/s, also an
+assumption until measured; `RobotParams.bump_max_mps` is ours if the mechanism changes. The
+plan field (`assets/field/rebuilt_2026_plan.toml`) lists the bumps as `[[terrain]]` and the trench
+openings as `[[passages]]`. Routing keeps its 0.70 m circle in the open, and through a passage
+our footprint (0.914 m square, 3 cm a side, `field.LANE_CLEARANCE`) fits square-on, it drives a
+lane. Route costs are seconds at top speed, written as metres at that speed, so a crossable
+bump costs its slow crossing plus the braking and speeding up around it; on fields without
+passages or bumps (2022-2025) routes are as before. In a passage the filter keeps 5 cm to the
+faces instead of its growing margin, turns the robot square, and the planner keeps to the lane's
+middle. A target another robot stands on is waited for beside it; a go-to-then-stop ends
+NO_ROUTE only if it is still covered `GOTO_SETTLE_S` on.
+
+`python -m pwrdrive.learned_driving.route_eval` measures 2000 fresh trips among human-like robots
+(seeds from 400000 of "validation", training's sensing noise and delays, 95% intervals). "Before"
+is the old routing and filter (`+legacy`); "as built" also leaves bumps out of the physics,
+though the other robots still price them in their routes. On 2025, which has neither passages
+nor bumps, outcomes with the old filter are identical to before the change on 300 fixed seeds:
+
+| bumps | routing, filter | driver | arrived | timed out | crashed | median s | ratio median / p90 |
+|---|---|---|---|---|---|---|---|
+| none | as built | version 3 | 88.1% [86.6, 89.4] | 10.8% | 1.1% | 6.16 | 2.26 / 4.16 |
+| none | as built | planner | 82.5% [80.8, 84.1] | 16.9% | 0.6% | 5.40 | 2.05 / 4.66 |
+| closed | before | version 3 | 42.8% [40.6, 45.0] | 56.2% | 1.0% | 4.16 | 2.22 / 4.45 |
+| closed | before | planner | 34.5% [32.5, 36.7] | 64.8% | 0.6% | 4.34 | 2.51 / 5.91 |
+| closed | lanes, filter | version 3 | 89.5% [88.1, 90.8] | 8.5% | 2.0% | 7.29 | 2.38 / 3.89 |
+| closed | lanes, old filter | version 3 | 82.1% [80.4, 83.7] | 15.6% | 2.3% | 7.15 | 2.46 / 3.95 |
+| closed | lanes, filter | planner | 81.0% [79.2, 82.7] | 18.1% | 0.9% | 7.61 | 2.70 / 4.82 |
+| 1.5 m/s | lanes, filter | version 3 | 88.2% [86.8, 89.6] | 10.4% | 1.3% | 6.46 | 2.30 / 4.03 |
+| 1.5 m/s | lanes, filter | planner | 84.1% [82.4, 85.6] | 15.1% | 0.8% | 6.58 | 2.43 / 4.97 |
+
+The ratio is trip time over the best possible: our robot alone, on its own route, at its top
+speed and acceleration, slowing for corners and bumps. With bumps closed, version 3 behind the
+filter goes through a trench on 68% of trips and fails to cross on 3% (64% before); its bumpers
+touch a trench leg or wall, unpushed, on 16% of trench trips (the planner 5%), and other robots
+push it onto a bump on 3.5%. Its arrived trips spend on average 2.2 s with the filter's planner
+driving and 2.3 s being slowed or turned, against 2.9 s of best possible time; against a best
+time that also gets past the other robots' recorded paths the median ratio is 2.27.
+
+Retraining the learned driver for this: its progress reward is per metre of route cost, which is
+now seconds of route time saved times the top speed, and its route hint runs through the trench
+lanes and around closed bumps; it has never seen either. It should be trained with bumps closed,
+on targets in and beyond trenches, with the reward in route seconds (`r_progress` divided by the
+top speed to keep its scale), square to a passage before it enters, and ideally with the lanes in
+its observation, so that the filter stops having to drive it there.
 
 The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
 repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,

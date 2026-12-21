@@ -12,8 +12,8 @@ from pwrdrive.learned_driving.arena_config import (
 )
 from pwrdrive.learned_driving.arena_kernel import OBS_PAST, OBS_TRACKS
 from pwrdrive.learned_driving.config import Outcome, seeds_for
-from pwrdrive.learned_driving.human_config import game
 from pwrdrive.learned_driving.geometry import in_lane_box
+from pwrdrive.learned_driving.human_config import game
 from pwrdrive.learned_driving.kernel import (
     OBS_GAP,
     OBS_LIMITS,
@@ -102,7 +102,8 @@ def near_a_passage(field, o) -> bool:
     """Where the filter turns our robot square to a passage it is about to drive through."""
     x, y = o[OBS_POS] * field.length, o[OBS_POS + 1] * field.width
     ahead = ShieldConfig().lane_look_s * o[OBS_VEL] * VEL_SCALE
-    return any(in_lane_box(field, k, px, y) for k in range(len(field.lane)) for px in (x, x + ahead))
+    lanes = range(len(field.lane))
+    return any(in_lane_box(field, k, px, y) for k in lanes for px in (x, x + ahead))
 
 
 def robot_ahead(obs: np.ndarray, metres: float, still_s=0.0, foe=False, pin=0.0) -> np.ndarray:

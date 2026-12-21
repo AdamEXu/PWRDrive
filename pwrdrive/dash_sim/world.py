@@ -37,7 +37,13 @@ from pwrdrive.learned_driving.config import TICK
 from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, REPO_ROOT, load_field
 from pwrdrive.learned_driving.geometry import keepout_gap, push_to_free, route, route_table, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
-from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention, Shield, fresh
+from pwrdrive.learned_driving.shield import (
+    PARTNER_HARD_MPS,
+    Intervention,
+    Shield,
+    ShieldConfig,
+    fresh,
+)
 
 from . import kernel
 from .contract import ENGAGE_CONTACT_S
@@ -73,12 +79,13 @@ STARTING_LINE_X = 4.0033
 FRONT_X = STARTING_LINE_X - 0.0254
 STARTING_YS = (2.31, 2.51, 2.71, 5.36, 5.56, 5.76)
 STARTING_GAMES = ("2026",)
-# `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
-# sensing as in this simulator.
+# 2026: `python -m pwrdrive.learned_driving.route_eval --episodes 2000`, bumps closed to our
+# robot, sensing as in training. 2025: `python -m pwrdrive.dash_sim.measure --episodes 2000`,
+# version 3 then the planner ("baseline"), sensing as in this simulator, and
 # `python -m pwrdrive.learned_driving.shield_eval --episodes 2000`, sensing as in training.
 MEASURED = {
-    "2026": "version 3 crashed on 54.5% of 2000 trips among human-like robots (planner 5.6%); "
-    "behind the safety filter 1.2%, arriving on 86.0%",
+    "2026": "version 3 crashed on 52.8% of 2000 trips among human-like robots with bumps closed "
+    "to it; behind the safety filter 2.0%, arriving on 89.5%",
     "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%); "
     "behind the safety filter 0.0%, arriving on 99.1%",
 }
@@ -175,8 +182,9 @@ class SimWorld:
         self.points = self.horizon // self.every + 1
         self.policy = ArenaPolicy(driver)
         self.shield = (
-            Shield(self.F, period=self.config.decision_dt, max_omega=self.config.max_omega,
-                   rules=self.game.rules, mirrored=self.game.mirrored)  # fmt: skip
+            Shield(self.F, ShieldConfig(explain=False), period=self.config.decision_dt,
+                   max_omega=self.config.max_omega, rules=self.game.rules,
+                   mirrored=self.game.mirrored)  # fmt: skip
             if shield
             else None
         )

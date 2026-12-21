@@ -218,7 +218,7 @@ def test_a_still_parked_robot_logs_every_repeat(tmp_path):
     recorder = record.Recorder(inst, path, record.info(BOOT, 1, {}, []))
     cmd = inst.getStringArrayTopic(c.CMD).publish(ntcore.PubSubOptions(keepDuplicates=True))
     clock = FakeClock()
-    robot = SimRobot(SimWorld("2026", seed=1), Options(cycle=[(Mode.PARKED, 60.0)]), inst,
+    robot = SimRobot(SimWorld("2026", seed=2), Options(cycle=[(Mode.PARKED, 60.0)]), inst,
                      now=clock, boot=BOOT)  # fmt: skip
     pub = robot.pub
     pub.motion, pub.path, pub.ack = Counting(pub.motion), Counting(pub.path), Counting(pub.ack)

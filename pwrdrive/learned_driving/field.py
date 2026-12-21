@@ -120,20 +120,6 @@ def _obstacle_vertices(o: dict, scale: float) -> np.ndarray:
     return _ccw(v * scale)
 
 
-def segment_hits(h: np.ndarray, p: np.ndarray, q: np.ndarray) -> bool:
-    t0, t1 = 0.0, 1.0
-    for nx, ny, off in h:
-        a = nx * p[0] + ny * p[1] - off
-        b = nx * q[0] + ny * q[1] - off
-        if a >= 0.0 and b >= 0.0:
-            return False
-        if a > 0.0:
-            t0 = max(t0, a / (a - b))
-        elif b > 0.0:
-            t1 = min(t1, a / (a - b))
-    return t0 < t1
-
-
 def _square_gap(h: np.ndarray, p: np.ndarray, half: float) -> float:
     """Separating-axis gap between a field-aligned square and a convex polygon."""
     gap = float(np.max(h[:, :2] @ p - h[:, 2] - half * np.abs(h[:, :2]).sum(1)))
