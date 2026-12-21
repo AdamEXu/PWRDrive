@@ -40,7 +40,7 @@ from . import defense_spells as sp
 from .arena_config import MAX_ROBOTS
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
-from .defense import SEEN, STATE, _steer, passage_table, reset, settings
+from .defense import SEEN, STATE, _steer, passage_table, reset, settings, shadow_follow
 from .defense_eval import _kernel_config
 from .env import thread_limit
 from .human_config import game
@@ -61,23 +61,27 @@ VALID_SEED = 4242
 SWAP_LIMIT_MB = 4096
 DISK_FLOOR_GB = 8.0
 
-E_PHASE, E_MARK, E_UNTIL, E_NEXT, E_RATIO, E_TOTAL, E_MATCH, E_BANK, E_QUIT = range(9)
-E_SIZE = 9
+(E_PHASE, E_MARK, E_UNTIL, E_NEXT, E_RATIO, E_TOTAL, E_MATCH, E_BANK, E_QUIT, E_SPELL_END,
+ E_TWIN, E_TWIN_ON, E_TWIN_BANK) = range(13)  # fmt: skip
+E_SIZE = 13
 OFF, SPELL, TAIL = 0.0, 1.0, 2.0
-# Per sample: the mark's points in the spell and after it, then the costs as `defense_spells`.
-X_SPELL, X_TAIL = 0, 1
-X_ACC = 2
+# Per sample: the mark's points in the spell and after it, and in the twin world where the
+# shadow defends; then the costs as `defense_spells`.
+X_SPELL, X_TAIL, X_TWIN = 0, 1, 2
+X_ACC = 3
 N_STAT = X_ACC + sp.N_ACC
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std, noise, teacher,
-             samples, minor, major, obs, priv, act, mean, rew, done, stat, last_obs, last_priv,
-             open_):  # fmt: skip
+def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, theta, std, noise,
+             teacher, samples, minor, major, obs, priv, act, mean, rew, done, stat, last_obs,
+             last_priv, open_):  # fmt: skip
     T = obs.shape[1]
     dk = K.decision_ticks
+    S2, ST2, SEENS2, SK2, LEAVE2, PF2 = TWINS
     for q in nb.prange(S.shape[0]):
         w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
+        w2, st2, seen2, sk2, leave2, pf2 = S2[q], ST2[q], SEENS2[q], SK2[q], LEAVE2[q], PF2[q]
         cs = np.empty(MAX_CONTACTS, CONTACT)
         V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
         work = np.empty((5, 4))
@@ -92,6 +96,7 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
                 if cur >= 0:
                     done[q, cur] = 1
                 cur = -1
+                e[E_TWIN] = 0.0
                 e[E_MATCH] += 1.0
                 match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
                 seed = _mix(np.uint64(base) ^ _mix(match))
@@ -113,6 +118,7 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
                 if cur >= 0:
                     done[q, cur] = 1
                 cur = -1
+                e[E_TWIN] = 0.0
                 e[E_PHASE], e[E_MARK] = OFF, -1.0
                 e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
             soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
@@ -129,8 +135,15 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
                     sp.begin_spell(w, m, e[E_RATIO])
                     e[E_PHASE], e[E_MARK] = SPELL, m
                     spell = _uni(w, sp.SPELL_S[0], sp.SPELL_S[1])
-                    e[E_UNTIL] = tick + int(round(spell / TICK / dk)) * dk
-                    e[E_BANK] = w.hm[m, M_BANKED]
+                    e[E_UNTIL] = e[E_SPELL_END] = tick + int(round(spell / TICK / dk)) * dk
+                    e[E_BANK] = e[E_TWIN_BANK] = w.hm[m, M_BANKED]
+                    if not teacher:
+                        key = np.uint64(q) << np.uint64(40) ^ np.uint64(e[E_MATCH]) << np.uint64(20)
+                        w.rng = _mix(np.uint64(base) ^ _mix(key ^ np.uint64(tick)))
+                        S2[q] = S[q]
+                        st2[:], seen2[:], sk2[:] = st, seen, sk
+                        leave2[:], pf2[:] = leave, pf
+                        e[E_TWIN] = e[E_TWIN_ON] = 1.0
             m = int(e[E_MARK])
             if e[E_PHASE] == SPELL and steps == T:
                 ds.observe(w, F, K, 0, m, P, st, seen, sk, last_obs[q])
@@ -174,6 +187,27 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
                 stat[q, cur, X_SPELL if e[E_PHASE] == SPELL else X_TAIL] += gained
                 for c in range(sp.N_ACC):
                     stat[q, cur, X_ACC + c] += acc[c]
+            if e[E_TWIN] == 1.0 and cur >= 0:
+                if e[E_TWIN_ON] == 1.0:
+                    ended = w2.tick >= e[E_SPELL_END] or not sp.legal(w2, F, K, P, m)
+                    if ended:
+                        sp.end_spell(w2, F, K, e[E_RATIO])
+                        e[E_TWIN_ON] = 0.0
+                for j in range(MAX_ROBOTS):
+                    if j == 0 and e[E_TWIN_ON] == 1.0:
+                        cx, cy, cw = shadow_follow(w2, F, K, 0, P, st2, seen2, passages, m)
+                    else:
+                        cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
+                    ak._send(w2, K, j, cx, cy, cw)
+                acc[:] = 0.0
+                for _ in range(dk):
+                    sp.before_tick(w2, touched, before)
+                    ak.physics_tick(w2, F, K, cs, V, H, work)
+                    sp.account(w2, F, K, m, touched, before, pf2, acc)
+                gained = w2.hm[m, M_BANKED] - e[E_TWIN_BANK]
+                e[E_TWIN_BANK] = w2.hm[m, M_BANKED]
+                rew[q, cur] += gained + sp.penalty_of(acc, minor, major)
+                stat[q, cur, X_TWIN] += gained
 
 
 class Worlds:
@@ -191,6 +225,10 @@ class Worlds:
         self.ST, self.SEENS = np.zeros((n, STATE)), np.zeros((n, MAX_ROBOTS, SEEN))
         self.SK, self.E = np.zeros((n, ds.K_SIZE)), np.zeros((n, E_SIZE))
         self.LEAVE, self.PF = np.zeros((n, MAX_ROBOTS)), np.zeros((n, MAX_ROBOTS))
+        self.twins = (
+            np.zeros(n, ak.WORLD), np.zeros((n, STATE)), np.zeros((n, MAX_ROBOTS, SEEN)),
+            np.zeros((n, ds.K_SIZE)), np.zeros((n, MAX_ROBOTS)), np.zeros((n, MAX_ROBOTS)),
+        )  # fmt: skip
         self.obs = np.zeros((n, T, ds.OBS_SIZE))
         self.priv = np.zeros((n, T, ds.PRIV_SIZE))
         self.act, self.mean = np.zeros((n, T, ds.N_ACT)), np.zeros((n, T, ds.N_ACT))
@@ -205,7 +243,7 @@ class Worlds:
         self.stat[:] = 0.0
         with thread_limit(self.threads):
             _rollout(self.S, self.ST, self.SEENS, self.SK, self.E, self.LEAVE, self.PF,
-                     np.uint64(self.seed), self.F, self.K, self.P, self.passages,
+                     self.twins, np.uint64(self.seed), self.F, self.K, self.P, self.passages,
                      np.ascontiguousarray(theta, float), np.asarray(std, float), noise,
                      bool(teacher), self.samples, self.minor, self.major, self.obs, self.priv,
                      self.act, self.mean, self.rew, self.done, self.stat, self.last_obs,
@@ -390,6 +428,9 @@ def _summary(w: Worlds) -> dict:
         "reward per s": float(w.rew.sum() / spell_s),
         "mark points per s": float(s[:, X_SPELL].sum() / spell_s),
         "tail points per s": float(s[:, X_TAIL].sum() / spell_s),
+        "over the shadow per s": float(
+            (s[:, X_TWIN].sum() - s[:, X_SPELL].sum() - s[:, X_TAIL].sum()) / spell_s
+        ),
         "fouls per s": float(fouls.sum() / spell_s),
         "crashes per 100 s": float(100.0 * acc[:, sp.A_CRASH].sum() / spell_s),
         "shoved per 100 s": float(100.0 * acc[:, sp.A_SHOVED].sum() / spell_s),

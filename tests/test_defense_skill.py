@@ -188,9 +188,16 @@ def test_training_worlds_give_samples_rewards_and_episodes():
     assert np.isfinite(w.obs).all() and np.isfinite(w.rew).all()
     assert (w.open == 1).all() and w.done.sum() > 0
     np.testing.assert_allclose(w.act, w.mean + noise * model.std(), atol=1e-9)
+    assert w.stat[..., dt.X_TWIN].sum() > 0
+    assert math.isfinite(dt._summary(w)["reward per s"])
+
+
+def test_the_reward_is_the_marks_points_and_the_costs():
+    w = dt.Worlds(8, 200, threads=2, seed=5)
+    w.run(np.zeros(1), np.zeros(ds.N_ACT), np.zeros((8, 200, ds.N_ACT)), teacher=True)
+    assert w.stat[..., dt.X_TWIN].sum() == 0.0
     acc = w.stat[..., dt.X_ACC :].reshape(-1, sp.N_ACC)
     minor, major = (float(v) for v in de.game("2026").scoring.fouls)
     cost = sum(sp.penalty_of(a, minor, major) for a in acc)
     points = w.stat[..., dt.X_SPELL].sum() + w.stat[..., dt.X_TAIL].sum()
     assert w.rew.sum() == pytest.approx(-points - cost)
-    assert math.isfinite(dt._summary(w)["reward per s"])
