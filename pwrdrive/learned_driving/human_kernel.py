@@ -488,6 +488,20 @@ def _stop_defending(w, F, K, j):
 
 
 @njit
+def resume_driving(w, field, K, j):
+    """Back to its own play after something else drove it: on to score if it holds game pieces,
+    else to fetch some. The caller gives it back its behaviour."""
+    m = w.hm[j]
+    w.role[j], w.mark[j], m[M_MARK] = DRIVER_ROLE, -1, -1.0
+    m[M_KIND] = SCORE if m[M_LOAD] > 0.0 else PICKUP
+    m[M_PRESSED] = m[M_PAUSED] = 0.0
+    w.prev[j, 0], w.prev[j, 1] = w.vx[j], w.vy[j]
+    F = ways_of(w, field, K, j)
+    _new_leg(w, F, K, j)
+    _next_point(w, F, K, j)
+
+
+@njit
 def go_climb(w, field, K, j):
     """The end of a full match: park at a climbing place and stay there."""
     F = ways_of(w, field, K, j)

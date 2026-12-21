@@ -25,13 +25,24 @@ import numba as nb
 import numpy as np
 
 from . import arena_kernel as ak
+from . import strategist as sg
 from .arena_config import MAX_ROBOTS, ArenaConfig, arena_kernel_config
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
-from .defense import SEEN, STATE, passage_table, reset, settings, shadow_decide
+from .defense import (
+    SEEN,
+    STATE,
+    hold_post,
+    passage_table,
+    reset,
+    settings,
+    shadow_decide,
+    shadow_follow,
+)
 from .env import thread_limit
 from .field import REPO_ROOT
-from .human_config import game, human_arrays
+from .geometry import njit
+from .human_config import SCORING_AT, game, human_arrays
 from .human_kernel import (
     DEFEND,
     M_BANKED,
@@ -41,24 +52,106 @@ from .human_kernel import (
     T_DIES_AT,
     T_FULL_TIME,
     go_climb,
+    hub_active,
     must_not_touch,
+    own_view,
+    resume_driving,
     start_defending,
 )
 from .human_sim import BRAINS, DT, SETTLE_TICKS, _start, human_decide
 from .kernel import _mix
 
 OUT = REPO_ROOT / "runs" / "learned_driving" / "defense"
-NONE, HUMAN_DEFENDER, SHADOW = 0, 1, 2
-ARMS = {"none": NONE, "human": HUMAN_DEFENDER, "shadow": SHADOW, "gentle": SHADOW}
-# Per match: points and scores by robot, then the defender's fouls and contact.
+NONE, HUMAN_DEFENDER, SHADOW, STRATEGIST = 0, 1, 2, 3
+ARMS = {"none": NONE, "human": HUMAN_DEFENDER, "shadow": SHADOW, "gentle": SHADOW,
+        "strategist": STRATEGIST, "strategist gentle": STRATEGIST}  # fmt: skip
+BIN_S, N_BINS = 5.0, 30
+N_REASONS = len(sg.REASONS)
+# Per match: points and scores by robot, then the defender's fouls and contact, then what the
+# strategist did: switches, defending with our hub on and off, holding a post, seconds with more
+# of our alliance across the 2025 line than the cap allows, whether our hub was the first off,
+# defending and switches by 5 s of the match, and evaluations by reason.
 O_POINTS, O_SCORES = 0, MAX_ROBOTS
-O_MINOR, O_MAJOR, O_ZONE, O_CONTACT, O_BACK, O_DEFENDING = range(2 * MAX_ROBOTS, 2 * MAX_ROBOTS + 6)
-O_SIZE = O_DEFENDING + 1
+(
+    O_MINOR,
+    O_MAJOR,
+    O_ZONE,
+    O_CONTACT,
+    O_BACK,
+    O_DEFENDING,
+    O_SWITCHES,
+    O_REMARKS,
+    O_DEF_ON,
+    O_DEF_OFF,
+    O_POST,
+    O_OVER_CAP,
+    O_OURS_FIRST_OFF,
+) = range(2 * MAX_ROBOTS, 2 * MAX_ROBOTS + 13)
+O_BINS = O_OURS_FIRST_OFF + 1
+O_SWITCH_BINS = O_BINS + N_BINS
+O_REASONS = O_SWITCH_BINS + N_BINS
+O_SIZE = O_REASONS + N_REASONS
 NEW_TOUCH_S = 0.5
 
 
+@njit
+def _to_mode(w, F, K, was, mode, robot):
+    """Our robot changes hands between its own play and the defense skill or a post."""
+    if mode == sg.DEFENSE or mode == sg.POST:
+        w.behaviour[0] = ak.BRAIN
+        w.role[0] = ak.DEFENDER if mode == sg.DEFENSE else ak.DRIVER
+        w.mark[0] = robot
+        w.hm[0, M_MODE] = DEFEND
+        return
+    if was == sg.DEFENSE or was == sg.POST:
+        w.behaviour[0] = ak.HUMAN
+        resume_driving(w, F, K, 0)
+    if mode == sg.ERRAND:
+        go_climb(w, F, K, 0)
+
+
+@njit
+def _over_cap(w, F, K):
+    """More of our alliance wholly on the opponents' side of the 2025 line than the cap allows."""
+    if K.human_pin_rule[3] >= 99.0:
+        return False
+    count, foe = 0, 1 - w.team[0]
+    for i in range(w.n):
+        if w.team[i] == w.team[0]:
+            u, _ = own_view(F, K, foe, w.x[i], w.y[i])
+            count += u < K.human_pin_rule[4] - w.half[i]
+    return count > K.human_pin_rule[3]
+
+
+@njit
+def _our_move(w, F, K, P, passages, C, offense, mem, o):
+    """Our robot's command under the strategist; `held` is its mode, mark and errand."""
+    st, seen, sst, sout, me, opp, held = mem
+    first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
+    left = (w.ends - w.tick) * TICK
+    sg.inputs_of(w, F, K, 0, seen, passages, me, opp, offense, held[2], left, first_off)
+    if sg.step(C, me, opp, sst, sout):
+        o[O_REASONS + int(sout[sg.O_REASON])] += 1.0
+    mode, robot = int(held[0]), int(held[1])
+    now = int(sout[sg.O_MODE])
+    mark = int(opp[int(sout[sg.O_MARK]), sg.P_ROBOT]) if now == sg.DEFENSE else -1
+    if now != mode or mark != robot:
+        if now != mode:
+            o[O_SWITCHES] += 1.0
+            o[O_SWITCH_BINS + min(int(w.tick * TICK / BIN_S), N_BINS - 1)] += 1.0
+        else:
+            o[O_REMARKS] += 1.0
+        _to_mode(w, F, K, mode, now, mark)
+        held[0], held[1] = now, mark
+    if now == sg.DEFENSE:
+        return shadow_follow(w, F, K, 0, P, st, seen, passages, mark)
+    if now == sg.POST:
+        return hold_post(w, F, K, 0, P, st, seen, sout[sg.O_POST_X], sout[sg.O_POST_Y])
+    return human_decide(w, F, K, 0)
+
+
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, out):
+def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offense, out):
     for q in nb.prange(S.shape[0]):
         w = S[q]
         S[q] = ak._BLANK[0]
@@ -76,6 +169,13 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, out):
             w.hm[0, M_MODE] = DEFEND
         st, seen = np.empty(STATE), np.empty((MAX_ROBOTS, SEEN))
         reset(st, seen)
+        sst, sout = np.zeros(sg.STATE), np.zeros(sg.OUT_SIZE)
+        sst[sg.S_MODE], sst[sg.S_MARK], sst[sg.S_T], sst[sg.S_RIVAL] = sg.OFFENSE, -1.0, -1.0, -2.0
+        sst[sg.S_SLIDER] = np.nan
+        me, opp = np.zeros(len(sg.ME)), np.zeros((sg.N_OPP, len(sg.OPP)))
+        first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
+        held = np.array([sg.OFFENSE, -1.0, 0.0])
+        mem = (st, seen, sst, sout, me, opp, held)
         cs = np.empty(MAX_CONTACTS, CONTACT)
         V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
         work = np.empty((5, 4))
@@ -84,10 +184,11 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, out):
         quits = np.empty(MAX_ROBOTS)
         for j in range(MAX_ROBOTS):
             quits[j] = total - leave[q, j]
-        if arm != NONE:
+        if arm != NONE and arm != STRATEGIST:
             quits[0] = 1e18
         o = out[q]
         o[:] = 0.0
+        o[O_OURS_FIRST_OFF] = 1.0 if first_off == w.team[0] else 0.0
         pins, touched = np.zeros(MAX_ROBOTS), np.zeros(MAX_ROBOTS)
         for tick in range(total + 1):
             if tick % K.decision_ticks == 0:
@@ -96,6 +197,12 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, out):
                     if tick >= SETTLE_TICKS:
                         if j == 0 and arm == HUMAN_DEFENDER and tick == SETTLE_TICKS:
                             start_defending(w, F, K, 0)
+                        if j == 0 and arm == STRATEGIST:
+                            if tick > quits[0]:
+                                quits[0], held[2] = 1e18, 1.0
+                            cx, cy, cw = _our_move(w, F, K, P, passages, C, offense, mem, o)
+                            ak._send(w, K, j, cx, cy, cw)
+                            continue
                         if tick > quits[j]:
                             quits[j] = 1e18
                             go_climb(w, F, K, j)
@@ -108,10 +215,21 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, out):
             for i in range(w.n):
                 touched[i] = w.touch[0, i]
             ak.physics_tick(w, F, K, cs, V, H, work)
-            if arm == NONE:
+            if tick < SETTLE_TICKS:
                 continue
-            defending = arm == SHADOW or w.hm[0, M_MODE] == DEFEND
-            o[O_DEFENDING] += TICK if defending else 0.0
+            mode = int(held[0])
+            if arm == STRATEGIST:
+                defending = mode == sg.DEFENSE
+            else:
+                defending = arm == SHADOW or (arm != NONE and w.hm[0, M_MODE] == DEFEND)
+            if defending:
+                o[O_DEFENDING] += TICK
+                o[O_DEF_ON if hub_active(w, K, w.team[0]) else O_DEF_OFF] += TICK
+                o[O_BINS + min(int(tick * TICK / BIN_S), N_BINS - 1)] += TICK
+            if arm == STRATEGIST and mode == sg.POST:
+                o[O_POST] += TICK
+            if _over_cap(w, F, K):
+                o[O_OVER_CAP] += TICK
             for i in range(w.n):
                 if w.team[i] == w.team[0]:
                     continue
@@ -129,12 +247,16 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, out):
             o[O_SCORES + j] = w.hm[j, M_SCORES]
 
 
-def play_arm(
-    name: str, arm: str, matches: int, seed: int, threads: int = 4, **shadow
-) -> np.ndarray:
-    """(match, O_SIZE) for one arm. The same seed gives the same robots in every arm."""
-    g = game(name)
-    K = arena_kernel_config(
+SCALED = {"capacity": "capacity", "fire": "fire", "accuracy": "points"}
+
+
+def _kernel_config(g, scale: dict[str, float] | None):
+    humans = human_arrays(g, scored=True)
+    values = humans.scoring.copy()
+    for name, factor in (scale or {}).items():
+        at = SCORING_AT[SCALED[name]]
+        values[at : at + 3] *= factor
+    return arena_kernel_config(
         ArenaConfig(
             field_path=g.field_path,
             pin_limit_s=float(g.rules.pin[0]),
@@ -142,19 +264,38 @@ def play_arm(
             pin_clear_s=float(g.rules.pin[2]),
         ),
         BRAINS,
-        human_arrays(g, scored=True),
+        humans._replace(scoring=values),
     )
+
+
+def play_arm(
+    name: str,
+    arm: str,
+    matches: int,
+    seed: int,
+    threads: int = 4,
+    offense: float = 0.0,
+    scale: dict[str, float] | None = None,
+    strategy: dict | None = None,
+    **shadow,
+) -> np.ndarray:
+    """(match, O_SIZE) for one arm. The same seed gives the same robots in every arm. `scale`
+    multiplies the game's capacity, fire rate or accuracy ("accuracy" is the points per FUEL or
+    per visit) for every robot; the strategist keeps its own guesses, changed by `strategy`."""
+    g = game(name)
+    K = _kernel_config(g, scale)
     rng = np.random.default_rng([seed, 7])
     seeds = rng.integers(0, 2**63, matches, np.uint64)
     levels = rng.integers(0, 3, (matches, MAX_ROBOTS))
     leave = rng.uniform(8.0, 24.0, (matches, MAX_ROBOTS)) / TICK
-    P = settings(push=0.0 if arm == "gentle" else 1.0, **shadow)
+    P = settings(push=0.0 if arm.endswith("gentle") else 1.0, **shadow)
+    C = sg.params(name, sg.config(name, **(strategy or {})))
     samples = round((g.teleop[1] - g.teleop[0]) / DT) + SETTLE_TICKS // 5
     out = np.zeros((matches, O_SIZE))
     S = np.zeros(matches, ak.WORLD)
     with thread_limit(threads):
         _matches(S, g.field.arrays, K, seeds, levels, leave, ARMS[arm], P, passage_table(g),
-                 samples, out)  # fmt: skip
+                 samples, C, float(offense), out)  # fmt: skip
     return out
 
 

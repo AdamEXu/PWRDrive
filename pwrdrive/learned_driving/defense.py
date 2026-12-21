@@ -3,10 +3,11 @@
 It marks the opponent that has scored fastest so far, stands goal-side of it on the line to the
 place where it was last seen scoring, and follows it there. At the place it pushes the mark off
 its spot, unless the game protects the mark there. It keeps the game's rules as a person who
-knows them would: it lets go of a pin well before the count runs out and stays away until the
-count is over, never touches an opponent in a protected zone, keeps to the one-defender cap and,
-in 2026, does not close the second of a pair of passages. After 4-12 s on one mark it takes
-another, and leaves that one alone for a few seconds.
+knows them would: it lets go of a pin a second into the count and stays away until the count is
+over, keeps well clear of opponents near a zone that protects them and, in 2026, does not close
+the second of a pair of passages. After 4-12 s on one mark it takes another, and leaves that one
+alone for a few seconds. Played by the strategist (`strategist`), it follows the mark it is
+given instead, and the strategist keeps the 2025 one-defender cap.
 
 Autonomous is not simulated, so it never crosses the centre line in autonomous.
 """
@@ -37,18 +38,22 @@ from .human_kernel import (
 # Settings, a flat array for the kernels.
 SHADOW = (
     "push", "ratio", "spell_lo", "spell_hi", "gap", "release", "closing", "cooldown", "apart",
+    "hands_off",
 )  # fmt: skip
-P_PUSH, P_RATIO, P_SPELL, _, P_GAP, P_RELEASE, P_CLOSING, P_COOLDOWN, P_APART = range(len(SHADOW))
+(P_PUSH, P_RATIO, P_SPELL, _, P_GAP, P_RELEASE, P_CLOSING, P_COOLDOWN, P_APART,
+ P_HANDS_OFF) = range(len(SHADOW))  # fmt: skip
 DEFAULTS = dict(
     push=1.0,  # drive into a mark that stands on its spot; 0 only ever stands in the way
     ratio=1.0,  # its pushing force over that of a robot of its kind: traction and motor alike
     spell_lo=4.0,  # s on one mark, drawn per spell
     spell_hi=12.0,
     gap=1.1,  # m between centres, goal-side of the mark
-    release=2.0,  # s of a pin count at which it lets go; the rule allows 3
+    release=1.0,  # s of a pin count at which it lets go; the rule allows 3, and the count runs
+    # on until the robots are 72 in apart
     closing=1.5,  # m/s toward the mark at most
     cooldown=3.0,  # s before it marks a robot it has just left again
     apart=2.0,  # m between bumpers while a pin count runs out
+    hands_off=1.0,  # m from a protected zone at which an opponent is left alone
 )
 # Its memory, per world: mark, end of the spell, end of a release, whom from and where to; then
 # by robot when it may be marked again, its own pin count and how long they have been apart.
@@ -58,7 +63,6 @@ S_COUNT = S_COOL + ak.MAX_ROBOTS
 S_APART = S_COUNT + ak.MAX_ROBOTS
 STATE = S_APART + ak.MAX_ROBOTS
 SEEN = 3  # by robot: its points when last seen scoring, and where
-HANDS_OFF = 1.0  # m from a protected zone at which an opponent is left alone
 STOP_ACCEL = 2.5  # m/s^2 it plans to brake with
 
 
@@ -228,11 +232,69 @@ def shadow_decide(w, F, K, j, P, st, seen, passages):
         st[S_UNTIL] = now + ak._uni(w, P[P_SPELL], P[P_SPELL + 1]) / TICK
     if m < 0:
         return 0.0, 0.0, 0.0
+    return _steer(w, F, K, j, P, st, seen, passages, m)
+
+
+@njit
+def shadow_follow(w, F, K, j, P, st, seen, passages, m):
+    """The shadow on mark `m`, chosen by someone else: no spells of its own."""
+    _watch_scores(w, F, K, j, seen)
+    _count_pins(w, F, K, j, P, st, seen)
+    st[S_MARK] = m
+    return _steer(w, F, K, j, P, st, seen, passages, m)
+
+
+@njit
+def hold_post(w, F, K, j, P, st, seen, x, y):
+    """Stand at (x, y) and touch nobody."""
+    _watch_scores(w, F, K, j, seen)
+    _count_pins(w, F, K, j, P, st, seen)
+    px, py = _keep_out(w, F, K, j, x, y, 0.3)
+    px, py = _clear_of_zones(w, F, K, j, px, py, 2.0 * w.half[j] + P[P_HANDS_OFF])
+    vx, vy = ak._go(w, F, j, clip(px, 0.0, F.length), clip(py, 0.0, F.width), 3.0)
+    for i in range(w.n):
+        if w.team[i] == w.team[j]:
+            continue
+        rx, ry, _ = ak._unit(w.x[i] - w.x[j], w.y[i] - w.y[j])
+        bumper = robot_gap(w.x[j], w.y[j], w.yaw[j], w.half[j], w.x[i], w.y[i], w.yaw[i], w.half[i])
+        if bumper < 2.0:
+            vx, vy = _no_faster_toward(vx, vy, rx, ry, _stopping(w, i, rx, ry, bumper))
+    vx, vy = _limit(w, j, vx, vy)
+    return vx, vy, 0.0
+
+
+@njit
+def _stopping(w, i, rx, ry, bumper):
+    """The most speed toward robot `i` that can still stop short of it."""
+    most = math.sqrt(2.0 * STOP_ACCEL * max(bumper - 0.3, 0.0)) - 0.5
+    return most + min(w.vx[i] * rx + w.vy[i] * ry, 0.0)
+
+
+@njit
+def _no_faster_toward(vx, vy, rx, ry, most):
+    toward = vx * rx + vy * ry
+    if toward > most:
+        vx -= (toward - most) * rx
+        vy -= (toward - most) * ry
+    return vx, vy
+
+
+@njit
+def _limit(w, j, vx, vy):
+    size = math.hypot(vx, vy)
+    if size > w.speed[j]:
+        vx, vy = vx * w.speed[j] / size, vy * w.speed[j] / size
+    return vx, vy
+
+
+@njit
+def _steer(w, F, K, j, P, st, seen, passages, m):
+    now = w.tick
     dx, dy = deny_point(w, F, K, m, seen)
     lead = 0.3
     mx, my = w.x[m] + lead * w.vx[m], w.y[m] + lead * w.vy[m]
     ux, uy, far = ak._unit(dx - mx, dy - my)
-    touching_allowed = not must_not_touch(w, F, K, j, m, HANDS_OFF)
+    touching_allowed = not must_not_touch(w, F, K, j, m, P[P_HANDS_OFF])
     gap = P[P_GAP] if touching_allowed else STAND_OFF
     if far > gap + 0.6:
         px, py = mx + gap * ux, my + gap * uy
@@ -247,7 +309,7 @@ def shadow_decide(w, F, K, j, P, st, seen, passages):
     if releasing:
         px, py = st[S_EX], st[S_EY]
     px, py = _keep_out(w, F, K, j, px, py, 0.3)
-    px, py = _clear_of_zones(w, F, K, j, px, py, 2.0 * w.half[j] + HANDS_OFF)
+    px, py = _clear_of_zones(w, F, K, j, px, py, 2.0 * w.half[j] + P[P_HANDS_OFF])
     if _closes_both(w, F, K, j, passages, px, py):
         px, py = 0.5 * (px + w.x[m]), 0.5 * (py + w.y[m])
     vx, vy = ak._go(w, F, j, clip(px, 0.0, F.length), clip(py, 0.0, F.width), 3.0)
@@ -256,25 +318,19 @@ def shadow_decide(w, F, K, j, P, st, seen, passages):
             continue
         rx, ry, d = ak._unit(w.x[i] - w.x[j], w.y[i] - w.y[j])
         bumper = robot_gap(w.x[j], w.y[j], w.yaw[j], w.half[j], w.x[i], w.y[i], w.yaw[i], w.half[i])
-        hands_off = must_not_touch(w, F, K, j, i, HANDS_OFF)
-        toward = vx * rx + vy * ry
+        hands_off = must_not_touch(w, F, K, j, i, P[P_HANDS_OFF])
         if releasing and i == int(st[S_FROM]):
             most = -1.0 if bumper < K.pin_distance + 0.2 else 0.0
         elif hands_off and bumper < 2.0:
-            most = math.sqrt(2.0 * STOP_ACCEL * max(bumper - 0.3, 0.0)) - 0.5
-            most += min(w.vx[i] * rx + w.vy[i] * ry, 0.0)
+            most = _stopping(w, i, rx, ry, bumper)
         elif (i != m or P[P_PUSH] == 0.0) and bumper < 0.1:
             most = 0.0
         elif i == m and d < 1.8:
             most = w.vx[i] * rx + w.vy[i] * ry + P[P_CLOSING]
         else:
             continue
-        if toward > most:
-            vx -= (toward - most) * rx
-            vy -= (toward - most) * ry
-    size = math.hypot(vx, vy)
-    if size > w.speed[j]:
-        vx, vy = vx * w.speed[j] / size, vy * w.speed[j] / size
+        vx, vy = _no_faster_toward(vx, vy, rx, ry, most)
+    vx, vy = _limit(w, j, vx, vy)
     face = math.atan2(w.y[m] - w.y[j], w.x[m] - w.x[j]) - w.yaw[j]
     quarter = 0.5 * math.pi
     return vx, vy, 3.0 * ((face + 0.5 * quarter) % quarter - 0.5 * quarter)
