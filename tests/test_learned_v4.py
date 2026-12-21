@@ -153,7 +153,7 @@ def test_a_foul_counts_as_a_crash_and_contact_does_not():
     e["contact_s"][2, 0] = 2.0
     e["bumps"][2, 0, 2] = 1
     e["partner_peak"][2, 0] = 0.4
-    e["partner_peak"][3, 0] = 1.5
+    e["partner_peak"][3, 0] = e["partner_own"][3, 0] = 1.5
     s = stats(e)
     assert s["crashed"] == 0.75 and s["structure"] == 0.25 and s["needless"] == 0.25
-    assert s["partner_light"] == 0.25 and s["partner_hard"] == 0.25
+    assert s["partner_light"] == 0.25 and s["partner_hard"] == s["partner_hard_own"] == 0.25

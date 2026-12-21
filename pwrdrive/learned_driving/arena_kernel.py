@@ -218,6 +218,7 @@ WORLD = np.dtype(
         ("bumps", "i8", (_N, len(Bump))),
         ("protected", "i8", (_N,)),  # bumps where the game's zones forbid them
         ("partner_peak", "f8", (_N,)),  # fastest closing speed of a touch with a teammate
+        ("partner_own", "f8", (_N,)),  # the same, of touches it brought most of the speed to
         *((name, "f8", (_N,)) for name in ("rub_s", "idle_s")),
     ],
     align=True,
@@ -230,6 +231,7 @@ EPISODE = np.dtype(
             "max_speed", "path0", "ret", "travel", "peak_hit", "hit_cost", "contact_s",
             "pinned_s", "structure_s", "hard_hits", "hard_taken", "fouls", "arrivals",
             "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s", "partner_peak",
+            "partner_own",
         )
     ],
     align=True,
@@ -1257,8 +1259,11 @@ def _judge_contacts(w, F, K, cs, count):
                     _open_touch(w, F, K, c)
                 w.touch[a, b] = w.touch[b, a] = 0.0
                 if w.team[a] == w.team[b]:
-                    for i in (a, b):
+                    mine = c.push_a / max(c.push_a + c.push_b, 1e-9)
+                    for i, own in ((a, mine), (b, 1.0 - mine)):
                         w.partner_peak[i] = max(w.partner_peak[i], v, PARTNER_TOUCHED)
+                        if own >= 0.5:
+                            w.partner_own[i] = max(w.partner_own[i], v, PARTNER_TOUCHED)
                 if v <= w.hitmax[a, b]:
                     continue
                 cost = _price(K, v) - _price(K, w.hitmax[a, b])
@@ -1677,7 +1682,7 @@ def _record(w, e):
     e.hard_hits[:], e.hard_taken[:], e.fouls[:] = w.hard_hits, w.hard_taken, w.fouls
     e.arrivals[:], e.crashes[:], e.timeouts[:] = w.arrivals, w.crashes, w.timeouts
     e.bumps[:], e.protected[:], e.rub_s[:], e.idle_s[:] = w.bumps, w.protected, w.rub_s, w.idle_s
-    e.partner_peak[:] = w.partner_peak
+    e.partner_peak[:], e.partner_own[:] = w.partner_peak, w.partner_own
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")

@@ -16,7 +16,8 @@ The plan, fixed before version 4 was trained:
   drew a likely foul under the season's rules (a pin held too long, camping on a target,
   touching a robot in its protected zone), or touched an alliance partner at a closing speed
   above `PARTNER_HARD_MPS`. Other contact with opponents, defenders and partners is normal in
-  FRC and is no crash; light (at most that speed) and hard partner contact are reported apart.
+  FRC and is no crash; light (at most that speed) and hard partner contact are reported apart,
+  and hard contact that our robot brought most of the speed to on its own.
   `structure` is the structure-or-wall part alone, which is what version 3 was measured by
   before.
 - Per condition: crash, structure, arrival and timeout rates with 95% Wilson intervals, mean time
@@ -102,8 +103,9 @@ def stats(e: np.ndarray) -> dict:
     s["crashed"] = float(((e["outcome"] == Outcome.HIT_STRUCTURE) | foul | hard).mean())
     s["partner_light"] = float(((partner > 0) & ~hard).mean())
     s["partner_hard"] = float(hard.mean())
+    s["partner_hard_own"] = float((e["partner_own"][:, 0] > PARTNER_HARD_MPS).mean())
     keys = ("arrived", "crashed", "structure", "timed_out", "needless", "partner_light",
-            "partner_hard")  # fmt: skip
+            "partner_hard", "partner_hard_own")  # fmt: skip
     out = {"episodes": n, **{k: s[k] for k in keys}}
     for k in keys:
         out[f"{k}_ci"] = wilson(s[k], n)
@@ -180,7 +182,7 @@ def engage(task: tuple) -> dict:
         if world.mode == Mode.HUMAN and world.now >= takeover - 1e-9:
             world.set_mode(Mode.FSD)
             fouls_before = int(world.w["fouls"][0] + world.w["protected"][0])
-            world.state["partner_peak"][0, 0] = 0.0
+            world.state["partner_peak"][0, 0] = world.state["partner_own"][0, 0] = 0.0
         if plans and world.mode == Mode.FSD and int(world.w["tick"]) % PATH_TICKS == 0:
             xy = world.predict()
             if last is not None:
@@ -193,6 +195,7 @@ def engage(task: tuple) -> dict:
             out["after_s"] = world.now - takeover
             out["fouled"] = int(world.w["fouls"][0] + world.w["protected"][0]) > fouls_before
             out["partner"] = float(world.w["partner_peak"][0])
+            out["partner_own"] = float(world.w["partner_own"][0])
             return out
 
 
@@ -211,11 +214,12 @@ def run_dash(drivers: dict[str, str], trips: int, plan_trips: int, workers: int)
             fouled = np.array([t["fouled"] for t in trips_out])
             partner = np.array([t["partner"] for t in trips_out])
             hard = partner > PARTNER_HARD_MPS
+            own = np.array([t["partner_own"] for t in trips_out]) > PARTNER_HARD_MPS
             n = len(v)
             row = {"episodes": n}
             flags = {"arrived": v == 1, "crashed": (v == 2) | fouled | hard, "structure": v == 2,
                      "timed_out": v == 5, "partner_light": (partner > 0) & ~hard,
-                     "partner_hard": hard}  # fmt: skip
+                     "partner_hard": hard, "partner_hard_own": own}  # fmt: skip
             for name, hit in flags.items():
                 p = float(hit.mean())
                 row[name], row[f"{name}_ci"] = p, wilson(p, n)
@@ -265,7 +269,8 @@ def table(results: dict) -> str:
         return f"{100 * s[k]:.1f} [{100 * lo:.1f}, {100 * hi:.1f}]"
 
     rows = ["| condition | driver | n | crashed % | structure % | arrived % | timed out % | time s "
-            "| needless % | partner light / hard % | plan disagreement m (median / p90) |",
+            "| needless % | partner light / hard / hard by us % "
+            "| plan disagreement m (median / p90) |",
             "|" + "---|" * 11]  # fmt: skip
     for cond, by in results.items():
         for who, s in by.items():
@@ -278,7 +283,8 @@ def table(results: dict) -> str:
             rows.append(f"| {cond} | {who} | {s['episodes']} | {cell(s, 'crashed')} | "
                         f"{cell(s, 'structure')} | {cell(s, 'arrived')} | "
                         f"{cell(s, 'timed_out')} | {time_s} | {needless} | "
-                        f"{100 * s['partner_light']:.1f} / {100 * s['partner_hard']:.1f} "
+                        f"{100 * s['partner_light']:.1f} / {100 * s['partner_hard']:.1f} / "
+                        f"{100 * s['partner_hard_own']:.1f} "
                         f"| {plans} |")  # fmt: skip
     return "\n".join(rows)
 
