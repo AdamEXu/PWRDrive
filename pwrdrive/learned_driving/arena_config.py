@@ -88,7 +88,9 @@ class Behaviour(IntEnum):
 TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
 TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
 HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
-HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "held_out_v4", "held_out_v5", "sandbox")
+HELD_OUT_SPLITS = (
+    "held_out_v2", "held_out_v3", "held_out_v4", "held_out_v5", "held_out_v6", "sandbox",
+)  # fmt: skip
 # Not a `Lineup`: evaluations and training loop over those, and this one needs a game file.
 HUMAN_MATCH = len(Lineup)  # three against three, everyone but the primary a human-like robot
 
@@ -140,6 +142,7 @@ class ArenaReward:
     proximity: float = -0.02  # at zero gap to another robot, fading linearly to 0
     proximity_range: float = 0.25  # m
     arrive: float = 10.0  # once
+    arrive_left: float = 0.0  # once, on top, times the share of the time limit left
     timeout: float = -2.0  # once
     crash: float = -15.0  # once
     hit: float = 0.5  # per (m/s)^2
@@ -175,6 +178,10 @@ class ArenaReward:
     # 5 degrees on or heading into a passage.
     margin: float = 0.0
     square: float = 0.0
+    # Falling back along the route from the best it has made, per m beyond reverse_dead, once
+    # until it is back at its best; not while it is being pushed.
+    reverse: float = 0.0
+    reverse_dead: float = 0.5  # m
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
@@ -248,6 +255,12 @@ class ArenaConfig:
     passages: bool = True
     field_zones: bool = True
     moving_start: float = 0.0  # share of worlds whose primary is handed over while under way
+    near_start: float = 0.0  # share of worlds whose primary is handed over under way 0.5-2 m
+    # from its target
+    lane_loiter: float = 0.0  # share of worlds whose primary's route runs through a passage in
+    # which, or at whose mouth, another robot then stands for a while or for good
+    lane_price: bool = False  # progress along the route with a held passage priced in
+    # (`arena_kernel.write_route`) instead of the open one
 
     @property
     def decision_dt(self) -> float:

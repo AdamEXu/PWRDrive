@@ -1066,7 +1066,7 @@ def ways_of(w, F, K, j):
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         K.human_radius, K.human_grown_h[k], K.human_grown_n[k], K.human_nav[k], K.human_nav_d[k],
         F.zone_v, F.zone_h, F.zone_n, np.zeros((0, 9)), F.other_mps, F.other_mps, F.route_mps,
-        F.route_accel,
+        F.route_accel, F.nav_shut,
     )  # fmt: skip
     if m[M_WAYS] != k:
         m[M_WAYS] = k

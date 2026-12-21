@@ -416,7 +416,7 @@ def _route_around(F, gx, gy, ox, oy, slow, radius):
     G = FieldArrays(
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         F.route_radius, grown_h, grown_n, nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
-        F.bump_mps, F.other_mps, F.route_mps, F.route_accel,
+        F.bump_mps, F.other_mps, F.route_mps, F.route_accel, F.nav_shut,
     )  # fmt: skip
 
     # Dijkstra from the goal, testing visibility only where it could shorten a path.
