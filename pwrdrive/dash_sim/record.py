@@ -9,6 +9,10 @@ holds the dashboard's connects and disconnects.
 ntcore logs every value a keepDuplicates publisher sets, repeats included, which replay needs to
 tell a still robot from a stale one. The log header is the run's `info()` as JSON, and
 `dash_sim/boot_id` holds each boot_id the robot announces, from the NT time it took effect.
+
+Two entries are for us, never on NT: `debug:/pwrdrive/path_raw`, the learned driver's plan
+without the safety filter, in `/dash/path`'s format and at its timestamps, and
+`debug:/pwrdrive/intervention`, what the filter does in FSD from each change on.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ from typing import Any
 
 import ntcore
 import wpiutil
-from wpiutil.log import DataLogReader, IntegerLogEntry
+from wpiutil.log import DataLogReader, IntegerLogEntry, RawLogEntry, StringLogEntry
 
 from . import contract as c
 
@@ -29,6 +33,8 @@ PREFIXES = ("/dash/", "/.schema/")
 LOG_PREFIX = "NT:"
 CONNECTIONS = "NTConnection"
 BOOT_ID = "dash_sim/boot_id"
+RAW_PATH = "debug:/pwrdrive/path_raw"
+INTERVENTION = "debug:/pwrdrive/intervention"
 
 
 def info(boot_id: int, seed: int, options: Mapping[str, Any], argv: Sequence[str]) -> dict:
@@ -57,12 +63,24 @@ class Recorder:
         self.connections = inst.startConnectionDataLog(self.log, CONNECTIONS)
         self.boot_entry = IntegerLogEntry(self.log, BOOT_ID, header)
         self.boot_id: int | None = None
+        self.raw_entry = RawLogEntry(self.log, RAW_PATH, "", c.TOPICS[c.PATH].type_string)
+        self.intervention_entry = StringLogEntry(self.log, INTERVENTION)
 
     def boot(self, boot_id: int, nt_time_us: int) -> None:
         """Call with the robot's boot_id every loop; only a new one is logged."""
         if boot_id != self.boot_id:
             self.boot_id = boot_id
             self.boot_entry.append(boot_id, nt_time_us)
+
+    def hooks(self) -> dict:
+        """`SimRobot` keywords that feed the debug entries."""
+        return {"on_intervention": self.intervention, "on_raw_path": self.raw_path}
+
+    def raw_path(self, nt_time_us: int, points) -> None:
+        self.raw_entry.append(c.pack_path(points), nt_time_us)
+
+    def intervention(self, nt_time_us: int, name: str) -> None:
+        self.intervention_entry.append(name, nt_time_us)
 
     def flush(self) -> None:
         self.log.flush()
@@ -71,7 +89,8 @@ class Recorder:
         for handle in self.entries:
             self.inst.stopEntryDataLog(handle)
         self.inst.stopConnectionDataLog(self.connections)
-        self.boot_entry.finish()
+        for entry in (self.boot_entry, self.raw_entry, self.intervention_entry):
+            entry.finish()
         self.log.flush()
         self.log.stop()
 

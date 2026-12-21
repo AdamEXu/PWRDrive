@@ -28,7 +28,7 @@ from .config import TICK, Outcome, seeds_for
 from .env import EnvSpec
 from .human_config import game
 from .human_population import V3
-from .shield import Intervention, Shield, ShieldConfig
+from .shield import CAUSES, Intervention, Shield, ShieldConfig
 
 TUNING_SEED = 200_000
 FIRST_SEED = 300_000
@@ -46,6 +46,7 @@ class Shielded:
         self.shield = Shield(spec.field.arrays, config, period=spec.decision_dt,
                              max_omega=spec.max_omega, **kw)  # fmt: skip
         self.counts = np.zeros((0, len(Intervention)), np.int64)
+        self.causes = np.zeros((0, len(CAUSES)), np.int64)
         self.unsafe = np.zeros(0, np.int64)
         self.gave_up = np.zeros(0, bool)
         self.change = np.zeros(0)
@@ -56,6 +57,7 @@ class Shielded:
         n = len(obs)
         if len(self.counts) != n:
             self.counts = np.zeros((n, len(Intervention)), np.int64)
+            self.causes = np.zeros((n, len(CAUSES)), np.int64)
             self.unsafe, self.gave_up = np.zeros(n, np.int64), np.zeros(n, bool)
             self.change, self.last = np.zeros(n), np.full((n, 2), np.nan)
         raw = self.inner.act(obs, active)
@@ -63,6 +65,8 @@ class Shielded:
         out, kinds = self.shield.filter(obs, raw, active, plan)
         rows = np.flatnonzero(active)
         np.add.at(self.counts, (rows, kinds[rows]), 1)
+        stepped = rows[kinds[rows] != Intervention.NONE]
+        np.add.at(self.causes, (stepped, self.shield.states["cause"][stepped]), 1)
         self.unsafe[rows] += self.shield.states["unsafe"][rows]
         self.gave_up[rows] |= self.shield.states["gave_up"][rows] > 0
         track_change(self, obs, out, rows)
@@ -95,19 +99,24 @@ def track_change(c, obs: np.ndarray, out: np.ndarray, rows: np.ndarray) -> None:
     c.last[rows] = v
 
 
-def make(name: str, config: ShieldConfig | None = None):
-    """'v3', 'planner', or either with '+shield' or '+barrier'; '+shield+planner' falls back on
-    the whole planner instead of its route-following layer."""
+def make(name: str, config: ShieldConfig | None = None, game_name: str | None = None):
+    """'v3', 'planner', or either with '+shield' or '+barrier'. '+shield+planner' falls back on
+    the whole planner instead of its route-following layer; '+shield+parked' also keeps off
+    robots that stand still. `game_name` gives the filter the game's protected zones."""
     base, *guards = name.split("+")
     inner = factory(DRIVERS.get(base, base))
     if not guards:
         return lambda spec: Plain(inner(spec))
-    if guards[0] not in ("shield", "barrier") or guards[1:] not in ([], ["planner"]):
+    if guards[0] not in ("shield", "barrier") or guards[1:] not in ([], ["planner"], ["parked"]):
         raise ValueError(f"unknown guard in {name!r}")
-    planner = factory(DRIVERS["planner"]) if guards[1:] else None
+    planner = factory(DRIVERS["planner"]) if guards[1:] == ["planner"] else None
+    if guards[1:] == ["parked"]:
+        config = replace(config or ShieldConfig(), avoid_parked=True)
+    g = None if game_name is None else game(game_name)
+    rules = {} if g is None else {"rules": g.rules, "mirrored": g.mirrored}
     return lambda spec: Shielded(spec, inner(spec), config,
                                  planner=planner(spec) if planner else None,
-                                 barrier=guards[0] == "barrier")  # fmt: skip
+                                 barrier=guards[0] == "barrier", **rules)  # fmt: skip
 
 
 def arena(game_name: str, delay_ms: int | None) -> ArenaConfig:
@@ -122,7 +131,7 @@ def arena(game_name: str, delay_ms: int | None) -> ArenaConfig:
 
 def run(name, game_name, seeds, delay_ms=None, threads=4, config=None):
     holder = {}
-    build = make(name, config)
+    build = make(name, config, game_name)
 
     def keep(spec):
         holder["c"] = build(spec)
@@ -160,6 +169,9 @@ def report(e: np.ndarray, c) -> dict:
         r["trips_intervened"] = float((stepped > 0).mean())
         r["kinds"] = {k.name: float(c.counts[:, k].sum() / max(total, 1)) for k in Intervention}
         r["unsafe"] = float(c.unsafe.sum() / max(total, 1))
+        r["causes"] = {k: float(c.causes[:, i].sum() / max(total, 1)) for i, k in
+                       enumerate(CAUSES) if i}  # fmt: skip
+        r["robot_caused"] = r["causes"]["parked robot"] + r["causes"]["likely foul"]
         r["gave_up"] = float(c.gave_up.mean())
     return r
 
@@ -236,6 +248,9 @@ def main() -> None:
                     f"{k} {100 * v:.1f}%" for k, v in r["kinds"].items() if k != "NONE"
                 ) + f"; still unsafe {100 * r['unsafe']:.2f}% of decisions, "
                     f"gave up on {100 * r['gave_up']:.1f}% of trips")  # fmt: skip
+                print(f"  {name} stepped in because of: " + ", ".join(
+                    f"{k} {100 * v:.2f}%" for k, v in r["causes"].items()
+                ) + " of decisions")  # fmt: skip
         everything[label] = results
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

@@ -8,8 +8,9 @@ import pytest
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
-from pwrdrive.dash_sim.server import Mode, Options, SimRobot, parse_cycle
+from pwrdrive.dash_sim.server import GAVE_UP, Mode, Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
+from pwrdrive.learned_driving.shield import Intervention
 
 pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
 
@@ -41,7 +42,8 @@ def log_path(tmp_path_factory):
     cmd = inst.getStringArrayTopic(c.CMD).publish()
     clock = FakeClock()
     options = Options(cycle=parse_cycle(CYCLE), teleop_clock_s=140.0)
-    robot = SimRobot(SimWorld("2026", seed=11), options, inst, now=clock, boot=BOOT)
+    world = SimWorld("2026", seed=11)
+    robot = SimRobot(world, options, inst, now=clock, boot=BOOT, **recorder.hooks())
     recorder.boot(robot.boot, clock())
     sent = {50: [str(robot.boot), "5", "auto.select", "Left"],
             150: [str(robot.boot), "6", "auto.select", "Right"]}  # fmt: skip
@@ -141,6 +143,29 @@ def test_hello_commands_and_acks(log):
     assert acks == [(5, 0), (6, 1)]
     selected = [v for _, v in values(log, c.AUTO_SELECTED)]
     assert selected == [b"", b"Left"]
+
+
+def test_the_raw_plan_is_logged_beside_each_path_and_never_on_nt(log):
+    raw = log[record.RAW_PATH]
+    assert raw.type == c.TOPICS[c.PATH].type_string
+    paths = {t: c.unpack_path(v) for t, v in values(log, c.PATH) if v}
+    assert [t for t, _ in raw.records] == list(paths)
+    for t, v in raw.records:
+        points = c.unpack_path(v)
+        assert len(points) == c.PATH_POINTS
+        assert points[0] == paths[t][0]
+    assert not [name for name in log if name.startswith("NT:") and "pwrdrive" in name]
+
+
+def test_what_the_safety_filter_does_is_logged_on_change(log):
+    entry = log[record.INTERVENTION]
+    assert entry.type == "string"
+    names = [v.decode() for _, v in entry.records]
+    assert names and all(a != b for a, b in zip(names, names[1:], strict=False))
+    assert set(names) <= {k.name for k in Intervention} | {GAVE_UP}
+    fsd = START + 2_000_000
+    assert all(fsd <= t < fsd + 6_000_000 or n == "NONE" for (t, _), n in zip(entry.records, names,
+                                                                             strict=True))
 
 
 def test_run_info_and_boot_id_in_the_log(log_path, log):

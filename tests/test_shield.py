@@ -1,0 +1,134 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from pwrdrive.learned_driving.arena import ArenaEnv
+from pwrdrive.learned_driving.arena_config import (
+    MAX_ROBOTS,
+    ArenaConfig,
+    ArenaRandomization,
+    Lineup,
+)
+from pwrdrive.learned_driving.arena_kernel import OBS_PAST, OBS_TRACKS
+from pwrdrive.learned_driving.config import Outcome, seeds_for
+from pwrdrive.learned_driving.human_config import game
+from pwrdrive.learned_driving.kernel import OBS_GAP, OBS_LIMITS, OBS_PREV, OBS_VEL, VEL_SCALE
+from pwrdrive.learned_driving.shield import Intervention, Shield, ShieldConfig, _protected
+
+N = 48
+
+
+@pytest.fixture(scope="module")
+def env():
+    """Commands up to 200 ms late, the delay the filter assumes at most."""
+    rand = replace(ArenaRandomization(), command_jitter=(0, 0))
+    config = ArenaConfig(field_path=game("2026").field_path, randomization=rand)
+    return ArenaEnv(N, config, split="validation", autoreset=False, threads=2)
+
+
+def start(env):
+    return env.reset(seeds=seeds_for("validation", Lineup.EMPTY, N), lineups=Lineup.EMPTY)
+
+
+def ram(env, heading: float, shield: Shield | None) -> np.ndarray:
+    """Full speed one way until something stops it; the outcomes."""
+    obs = start(env)
+    actions = np.zeros((N, MAX_ROBOTS, 3), np.float32)
+    want = np.tile(np.float32([np.cos(heading), np.sin(heading), 0.0]), (N, 1))
+    for _ in range(60):
+        active = env.state["outcome"] == 0
+        actions[:, 0] = want if shield is None else shield.filter(obs[:, 0], want, active)[0]
+        obs, *_ = env.step(actions)
+    return env.state["outcome"].copy()
+
+
+@pytest.mark.parametrize("heading", [0.0, np.pi / 2, -2.5])
+def test_a_driver_that_rams_structures_crashes_only_without_the_filter(env, heading):
+    bare = ram(env, heading, None)
+    shielded = ram(env, heading, Shield(env.field.arrays))
+    assert (bare == Outcome.HIT_STRUCTURE).mean() > 0.5
+    assert (shielded == Outcome.HIT_STRUCTURE).sum() == 0
+
+
+def open_space(env) -> np.ndarray:
+    obs = start(env)[:, 0].copy()
+    free = obs[obs[:, OBS_GAP] >= 1.0]
+    assert len(free) > 3
+    return free
+
+
+def moving(obs: np.ndarray, speed: float) -> np.ndarray:
+    """At `speed` m/s along +x, as the commands still on their way say."""
+    o = obs.copy()
+    vmax = o[:, OBS_LIMITS] * VEL_SCALE
+    o[:, OBS_VEL], o[:, OBS_VEL + 1] = speed / VEL_SCALE, 0.0
+    o[:, OBS_PREV] = speed / vmax
+    for k in range(3):
+        o[:, OBS_PAST + 6 * k], o[:, OBS_PAST + 6 * k + 3] = speed / VEL_SCALE, speed / vmax
+    return o
+
+
+def test_free_driving_is_left_alone(env):
+    obs = moving(open_space(env), 1.0)
+    want = obs[:, OBS_PREV : OBS_PREV + 3].copy()
+    out, kinds = Shield(env.field.arrays).filter(obs, want)
+    assert (kinds == Intervention.NONE).all()
+    np.testing.assert_allclose(out, want, atol=1e-6)
+
+
+def robot_ahead(obs: np.ndarray, metres: float, still_s=0.0, foe=False, pin=0.0) -> np.ndarray:
+    o = obs.copy()
+    q = OBS_TRACKS
+    o[:, q : q + 19] = 0.0
+    o[:, q], o[:, q + 1] = 1.0, metres / 5.0
+    o[:, q + 9], o[:, q + 12], o[:, q + 18] = 0.5 * still_s, float(foe), pin
+    return o
+
+
+def test_robots_are_no_reason_to_step_in_unless_asked_or_a_foul_is_likely(env):
+    obs = moving(open_space(env), 3.0)
+    want = obs[:, OBS_PREV : OBS_PREV + 3].copy()
+    field = env.field.arrays
+
+    def kinds(o, **kw):
+        return Shield(field, ShieldConfig(**kw)).filter(o, want)[1]
+
+    alone = kinds(robot_ahead(obs, 30.0))
+    free = alone == Intervention.NONE
+    assert free.sum() >= 3
+    np.testing.assert_array_equal(kinds(robot_ahead(obs, 1.8, still_s=2.0)), alone)
+    np.testing.assert_array_equal(kinds(robot_ahead(obs, 1.8, foe=True)), alone)
+    assert (kinds(robot_ahead(obs, 1.8, still_s=2.0), avoid_parked=True)[free] != 0).all()
+    assert (kinds(robot_ahead(obs, 1.8, foe=True, pin=0.8))[free] != 0).all()
+
+
+def test_protected_zones_follow_the_game_file():
+    g = game("2025")
+    shield = Shield(g.field.arrays, rules=g.rules, mirrored=g.mirrored)
+    P, length = shield.params, g.field.arrays.length
+    reef_red = (length - 4.489, 4.026)
+    assert _protected(P, reef_red[0] - 1.0, reef_red[1], 0.46, *reef_red, 0.46)
+    assert not _protected(P, 4.489 - 1.0, 4.026, 0.46, 4.489, 4.026, 0.46)
+    assert not _protected(P, 6.0, 1.0, 0.46, 7.0, 1.0, 0.46)
+
+
+def test_a_rollout_uses_its_own_state(env):
+    obs = moving(open_space(env), 3.0)
+    want = obs[:, OBS_PREV : OBS_PREV + 3].copy()
+    shield = Shield(env.field.arrays)
+    shield.filter(obs, want)
+    own = shield.states.copy()
+    other = own.copy()
+    first = shield.filter(robot_ahead(obs, 1.8, foe=True, pin=0.8), want, states=other)
+    assert shield.states.tobytes() == own.tobytes()
+    assert other.tobytes() != own.tobytes()
+    again = shield.filter(robot_ahead(obs, 1.8, foe=True, pin=0.8), want, states=own.copy())
+    np.testing.assert_array_equal(first[0], again[0])
+
+
+def test_the_barrier_alternative_slows_toward_a_wall(env):
+    shield = Shield(env.field.arrays, barrier=True)
+    bare = ram(env, 0.0, None)
+    limited = ram(env, 0.0, shield)
+    assert (limited == Outcome.HIT_STRUCTURE).mean() < (bare == Outcome.HIT_STRUCTURE).mean()

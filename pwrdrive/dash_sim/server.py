@@ -12,10 +12,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ntcore
+import numpy as np
 
 from . import contract as c
 from .commands import CommandHandler
 from .world import Mode, Robot, SimWorld
+
+GAVE_UP = "SAFETY_GAVE_UP"
 
 log = logging.getLogger("dash_sim")
 
@@ -124,13 +127,22 @@ class SimRobot:
         on_others: Callable[[int, list[Robot]], None] | None = None,
         now: Callable[[], int] = ntcore._now,
         boot: int | None = None,
+        on_intervention: Callable[[int, str], None] | None = None,
+        on_raw_path: Callable[[int, np.ndarray], None] | None = None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
-        truly are: the hook for a detected-robots topic. `now` is the NT clock in µs."""
+        truly are: the hook for a detected-robots topic. `now` is the NT clock in µs.
+        `on_intervention(nt_time_us, name)` hears every change of what the safety filter does
+        in FSD: an `Intervention` name, or GAVE_UP when it hands the robot back to our human.
+        `on_raw_path(nt_time_us, points)` gets the learned driver's plan without the filter,
+        with every /dash/path and its timestamp."""
         if not options.fsd_caps and any(m == Mode.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         self.world, self.o, self.inst = world, options, inst
         self.on_others, self.now = on_others, now
+        self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
+        self.intervention = "NONE"
+        self.released = False
         self.boot = boot_id() if boot is None else boot
         self.caps = c.CAP_FSD if options.fsd_caps else 0
         self.commands = CommandHandler(self.boot)
@@ -144,6 +156,7 @@ class SimRobot:
         self.clock_loops: int | None = None
         self.next_summary = SUMMARY_S
         self.paths = 0
+        self.contacts = 0
         log.info("boot_id %d, caps %d, game %s", self.boot, self.caps, world.game.name)
 
     @property
@@ -156,12 +169,16 @@ class SimRobot:
     def loop(self) -> None:
         now = self.now()
         mode = mode_at(self.o.cycle, self.t)
+        self.released = self.released and mode == Mode.FSD
+        if self.released:
+            mode = Mode.HUMAN
         if mode != self.world.mode:
             log.info("t=%.2f s: %s -> %s", self.t, self.world.mode, mode)
             self.world.set_mode(mode)
         event = self.world.step()
         if event is not None:
             self._report(event)
+        self._safety(now)
         self.drive = DRIVE_OF[self.world.mode]
         if self.drive in (c.Drive.HUMAN, c.Drive.FSD):
             self.clock_loops = 0 if self.clock_loops is None else self.clock_loops + 1
@@ -218,6 +235,22 @@ class SimRobot:
         stamp = now - 1_000_000 if "stale-path" in self.o.faults else now
         self.pub.path.set(c.pack_path(points), stamp)
         self.paths += 1
+        self.contacts += self.world.predicted_contact
+        if self.on_raw_path is not None:
+            self.on_raw_path(stamp, self.world.predict(filtered=False))
+
+    def _safety(self, now: int) -> None:
+        w = self.world
+        name = w.intervention.name if w.mode == Mode.FSD else "NONE"
+        if w.mode == Mode.FSD and w.safety_gave_up:
+            name = GAVE_UP
+            log.warning("t=%.2f s: the safety filter found nothing safe; FSD released", self.t)
+            self.released = True
+            w.set_mode(Mode.HUMAN)
+        if name != self.intervention:
+            self.intervention = name
+            if self.on_intervention is not None:
+                self.on_intervention(now, name)
 
     def _clock(self) -> bytes:
         if self.o.teleop_clock_s <= 0 or self.clock_loops is None:
@@ -249,10 +282,12 @@ class SimRobot:
 
     def _summary(self) -> None:
         n = self.world.counts
+        steps_in = sum(v for k, v in self.world.interventions.items() if k.name != "NONE")
         log.info(
-            "learned driver so far: %d arrived, %d crashed, %d timed out; %s",
-            n[Mode.FSD, "arrived"], n[Mode.FSD, "crashed"], n[Mode.FSD, "timed_out"],
-            self.o.measured,
+            "learned driver so far: %d arrived, %d crashed, %d timed out; safety filter stepped "
+            "in at %d of %d decisions; %d of %d paths predict contact; %s",
+            n[Mode.FSD, "arrived"], n[Mode.FSD, "crashed"], n[Mode.FSD, "timed_out"], steps_in,
+            sum(self.world.interventions.values()), self.contacts, self.paths, self.o.measured,
         )  # fmt: skip
 
     def close(self) -> None:

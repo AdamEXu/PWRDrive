@@ -68,19 +68,24 @@ NONE, SLOWED, STEERED, FALLBACK, STOPPED = (int(k) for k in Intervention)
 
 @dataclass(frozen=True, slots=True)
 class ShieldConfig:
-    latency_s: float = 0.2
+    latency_s: float = 0.2  # command delay assumed; every check is made for this and for
+    latency_min_s: float = 0.04  # this one, since commands that arrive early hurt too
+    wheels_s: float = 0.5  # this long after the filter starts, wheel angles are only guessed
     horizon_s: float = 2.0
     step_s: float = 0.04
     margin: float = 0.06  # m of bumper gap kept to structures and parked robots
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
-    slow_speed: float = 0.0  # m/s; below it only contact itself fails, not the margin
     headway_s: float = 0.05  # m more per m/s of speed, for the plant's unknowns
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
-    robot_radius: float = 0.62  # m, a parked robot as a disc
+    avoid_parked: bool = False  # robots standing still as obstacles too; contact with them is
+    # legal, so this is off unless asked for
+    robot_radius: float = 0.62  # m, another robot as a disc
     still_s: float = 0.5  # standing this long, a robot counts as parked
     still_speed: float = 0.3  # m/s
+    foul_gap: float = 0.15  # m: closer than this to an opponent in a protected zone is a foul
+    pin_warn: float = 0.5  # share of the pin limit counted against us: no closer to that robot
     progress: float = 0.3  # cost per unit of normalized velocity along the route
     steady: float = 0.15  # cost per unit of normalized change from the last command
     stuck_s: float = 1.0  # corrected this long without 0.3 m of progress: the planner drives
@@ -90,11 +95,17 @@ class ShieldConfig:
 
 ShieldParams = namedtuple(
     "ShieldParams",
-    (*(f.name for f in fields(ShieldConfig)), "period", "max_omega", "module_offset", "plant"),
-)
+    (*(f.name for f in fields(ShieldConfig)), "period", "max_omega", "module_offset", "plant",
+     "zones", "mirrored", "foe", "field_length", "field_width"),
+)  # fmt: skip
+TARGET, VISITOR = 0, 1  # `human_config.WHO`
+PARKED_ROBOT, FOE, PINNED = 0, 1, 2
+CAUSES = ("none", "structure", "parked robot", "likely foul", "stuck")
+NO_CAUSE, STRUCTURE, PARKED_CAUSE, FOUL, STUCK = range(len(CAUSES))
 
 
-def _params(c: ShieldConfig, period: float, max_omega: float):
+def _params(c: ShieldConfig, period, max_omega, rules, mirrored: bool, team: int, field):
+    zones = np.zeros((0, 4 + 3 * 8)) if rules is None else np.asarray(rules.zones, float)
     return ShieldParams(
         **{f.name: getattr(c, f.name) for f in fields(ShieldConfig)},
         period=float(period),
@@ -104,6 +115,11 @@ def _params(c: ShieldConfig, period: float, max_omega: float):
             [_RP.drive_tau, _RP.drive_gain, _RP.accel_a0, _RP.accel_droop, _RP.steer_k, c.cof,
              _RP.mass, _RP.moi]
         ),  # fmt: skip
+        zones=zones,
+        mirrored=bool(mirrored),
+        foe=1 - int(team),
+        field_length=float(field.length),
+        field_width=float(field.width),
     )
 
 
@@ -118,9 +134,11 @@ STATE = np.dtype(
         ("gave_up", "i8"),
         ("kind", "i8"),  # `Intervention` of the last decision
         ("unsafe", "i8"),  # 1 if even the command taken did not pass
+        ("cause", "i8"),  # what the command wanted would have run into: CAUSES
         ("gap", "f8"),  # m from our bumpers to the nearest structure or parked robot
         ("az", "f8", (4,)),  # wheel azimuths, steered through the commands sent
         ("wheels", "i8"),  # 1 once `az` holds an estimate
+        ("known", "f8"),  # seconds since then
     ],
     align=True,
 )
@@ -170,19 +188,83 @@ def _sent(P, o, b, hist):
 
 
 @njit
-def _parked(P, o, robots):
-    """Robots that stand still, as (x, y) relative to us and a radius grown by their sigma."""
+def _others(P, o, others):
+    """The robots that matter, as (kind, x, y relative to us, vx, vy, radius grown by their
+    sigma): parked ones if asked for, opponents where the game has protected zones, and those
+    we are close to being called for pinning."""
     n = 0
     for r in range(MAX_ROBOTS - 1):
         q = OBS_TRACKS + r * TRACK_SIZE
-        if o[q] < 0.5 or 2.0 * o[q + 9] < P.still_s:
+        if o[q] < 0.5:
             continue
-        if math.hypot(o[q + 5], o[q + 6]) * VEL_SCALE > P.still_speed:
+        vx, vy = o[q + 5] * VEL_SCALE, o[q + 6] * VEL_SCALE
+        foe = o[q + 12] > 0.5
+        if foe and o[q + 18] >= P.pin_warn:
+            kind = PINNED
+        elif foe and P.zones.shape[0] > 0:
+            kind = FOE
+        elif P.avoid_parked and 2.0 * o[q + 9] >= P.still_s and math.hypot(vx, vy) <= P.still_speed:
+            kind, vx, vy = PARKED_ROBOT, 0.0, 0.0
+        else:
             continue
-        robots[n, 0], robots[n, 1] = o[q + 1] * TARGET_SCALE, o[q + 2] * TARGET_SCALE
-        robots[n, 2] = P.robot_radius + o[q + 8]
+        others[n, 0] = kind
+        others[n, 1], others[n, 2] = o[q + 1] * TARGET_SCALE, o[q + 2] * TARGET_SCALE
+        others[n, 3], others[n, 4] = vx, vy
+        others[n, 5] = P.robot_radius + o[q + 8]
         n += 1
     return n
+
+
+@njit
+def _inside(P, owner, x, y, z, half):
+    """Whether a robot of half size `half` at (x, y) touches zone `z` of alliance `owner`."""
+    Z = P.zones
+    u, v = x, y
+    if owner == 1:
+        u = P.field_length - x
+        v = y if P.mirrored else P.field_width - y
+    least = 1e18
+    for k in range(int(Z[z, 3])):
+        least = min(least, Z[z, 6 + 3 * k] - Z[z, 4 + 3 * k] * u - Z[z, 5 + 3 * k] * v)
+    return least > -half
+
+
+@njit
+def _protected(P, x, y, half, fx, fy, foe_half):
+    """Whether contact between us at (x, y) and an opponent at (fx, fy) would be our foul."""
+    for z in range(P.zones.shape[0]):
+        who = int(P.zones[z, 0])
+        if who != VISITOR and _inside(P, P.foe, fx, fy, z, foe_half):
+            return True
+        if who != TARGET and _inside(P, P.foe, x, y, z, half):
+            return True
+    return False
+
+
+@njit
+def _foul_room(P, others, n_oth, x, y, yaw, half, vx, vy, t, ox, oy, gaps0):
+    """Least room in m before a likely foul of ours: driving into an opponent in a protected
+    zone, or closer to one we are about to be called for pinning. Their driving into us is
+    theirs, as the referee and the arena blame whoever brought most of the approach speed."""
+    room = 1e9
+    for j in range(n_oth):
+        kind = int(others[j, 0])
+        if kind == PARKED_ROBOT:
+            continue
+        fx, fy = ox + others[j, 1] + others[j, 3] * t, oy + others[j, 2] + others[j, 4] * t
+        rx, ry = fx - x, fy - y
+        if abs(rx) > 3.0 or abs(ry) > 3.0:
+            continue
+        d = max(math.hypot(rx, ry), 1e-6)
+        ours = (vx * rx + vy * ry) / d
+        if ours < max(-(others[j, 3] * rx + others[j, 4] * ry) / d, 0.1):
+            continue
+        gap = _square_to_disc(rx, ry, yaw, half, others[j, 5])
+        if kind == PINNED:
+            room = min(room, gap - (gaps0[j] - 0.01))
+        elif _protected(P, x, y, half, fx, fy, others[j, 5]):
+            room = min(room, gap - P.foul_gap)
+    return room
 
 
 @njit
@@ -204,14 +286,17 @@ def _near(F, P, b, near):
 
 
 @njit
-def _gap(F, x, y, yaw, half, near, n_near, robots, n_rob, ox, oy):
+def _gap(F, x, y, yaw, half, near, n_near, others, n_oth, ox, oy):
+    """Gap to the nearest structure, or parked robot among `others`."""
     g = boundary_gap(F, x, y, yaw, half)
     for k in range(n_near):
         g = min(g, obstacle_gap(F, near[k], x, y, yaw, half))
-    for j in range(n_rob):
-        rx, ry = ox + robots[j, 0] - x, oy + robots[j, 1] - y
+    for j in range(n_oth):
+        if others[j, 0] != PARKED_ROBOT:
+            continue
+        rx, ry = ox + others[j, 1] - x, oy + others[j, 2] - y
         if abs(rx) < 3.0 and abs(ry) < 3.0:
-            g = min(g, _square_to_disc(rx, ry, yaw, half, robots[j, 2]))
+            g = min(g, _square_to_disc(rx, ry, yaw, half, others[j, 5]))
     return g
 
 
@@ -260,24 +345,44 @@ def _steer_wheels(P, b, hist, st, work):
 
 
 @njit
-def _slack(F, P, b, cmd, hist, az0, near, n_near, robots, n_rob, gap0, work, early):
-    """Least room left, in m beyond the margin, to a structure or a parked robot along the plan:
-    the commands on their way, `cmd` for a decision, then braking. Only from when `cmd` arrives,
-    since nothing can change what happens before. Negative means it fails; `early` returns at
-    the first failure."""
+def _slack(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, early,
+           st):  # fmt: skip
+    """`_slack_at` for the shortest and the longest delay assumed, and while the wheel angles
+    are a guess, with them turned either way."""
+    worst = 1e9
+    turns = 3 if st.known < P.wheels_s else 1
+    az = np.empty(4)
+    for latency in (P.latency_min_s, P.latency_s):
+        for k in range(turns):
+            for i in range(4):
+                az[i] = az0[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
+            worst = min(worst, _slack_at(F, P, b, cmd, hist, az, near, n_near, others, n_oth,
+                                         gaps0, gap0, work, early, latency))  # fmt: skip
+            if early and worst < 0.0:
+                return worst
+    return worst
+
+
+@njit
+def _slack_at(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, early,
+              latency):  # fmt: skip
+    """Least room left, in m beyond the margin, to a structure, a parked robot or a likely foul
+    along the plan: the commands on their way, `cmd` for a decision, then braking. Only from
+    when `cmd` arrives, since nothing can change what happens before. Negative means it fails;
+    `early` returns at the first failure."""
     plant = (P.plant[0], P.plant[1], b.a0, P.plant[3], P.plant[4], P.plant[5], P.plant[6],
              P.plant[7])  # fmt: skip
     az = az0.copy()
     x, y, yaw, vx, vy, w = b.x, b.y, b.yaw, b.vx, b.vy, b.w
     dt = P.step_s
     steps = int(round(P.horizon_s / dt))
-    hold_until = P.latency_s + P.hold_s
+    hold_until = latency + P.hold_s
     floor = gap0 - 0.03
     worst = 1e9
     for k in range(steps):
         t = k * dt
-        if t < P.latency_s - 1e-9:
-            j = min(int(math.ceil((P.latency_s - t) / P.period - 1e-9)) - 1, HISTORY - 1)
+        if t < latency - 1e-9:
+            j = min(int(math.ceil((latency - t) / P.period - 1e-9)) - 1, HISTORY - 1)
             ex, ey, ew = hist[j, 0], hist[j, 1], hist[j, 2]
         elif t < hold_until - 1e-9:
             ex, ey, ew = cmd[0], cmd[1], cmd[2]
@@ -297,14 +402,14 @@ def _slack(F, P, b, cmd, hist, az0, near, n_near, robots, n_rob, gap0, work, ear
         x += vx * dt
         y += vy * dt
         yaw += w * dt
-        speed = math.hypot(vx, vy)
-        need = P.margin + P.margin_growth * (t + dt) + P.headway_s * speed
-        if speed < P.slow_speed:
-            need = 0.0
-        need = min(need, floor)
-        if t + dt < P.latency_s - 1e-9:
+        if t + dt < latency - 1e-9:
             continue
-        room = _gap(F, x, y, yaw, b.half, near, n_near, robots, n_rob, b.x, b.y) - need
+        need = P.margin + P.margin_growth * (t + dt) + P.headway_s * math.hypot(vx, vy)
+        need = min(need, floor)
+        room = _gap(F, x, y, yaw, b.half, near, n_near, others, n_oth, b.x, b.y) - need
+        if n_oth:
+            room = min(room, _foul_room(P, others, n_oth, x, y, yaw, b.half, vx, vy, t + dt,
+                                        b.x, b.y, gaps0))  # fmt: skip
         worst = min(worst, room)
         if early and worst < 0.0:
             break
@@ -329,6 +434,25 @@ def _normalize(P, b, a, out):
 
 
 @njit
+def _cause(F, P, b, want, others, n_oth, args, st):
+    """What the driver's command would have run into: structures first, then parked robots."""
+    hist, az, near, n_near, _, _, gaps0, gap0, work = args
+    if _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work, True,
+              st) < 0.0:  # fmt: skip
+        return STRUCTURE
+    parked = others.copy()
+    k = 0
+    for j in range(n_oth):
+        if others[j, 0] == PARKED_ROBOT:
+            parked[k] = others[j]
+            k += 1
+    if k and _slack(F, P, b, want, hist, az, near, n_near, parked, k, gaps0, gap0, work,
+                    True, st) < 0.0:  # fmt: skip
+        return PARKED_CAUSE
+    return FOUL
+
+
+@njit
 def shield_one(F, P, R, o, a, st, out, planner):
     """Filter one normalized command `a` (3,) into `out`; returns the `Intervention`. `R` is
     the planner's parameters."""
@@ -340,18 +464,22 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.gave_up = st.wheels = 0
     hist = np.empty((HISTORY, 3))
     _sent(P, o, b, hist)
-    robots = np.empty((MAX_ROBOTS, 3))
-    n_rob = _parked(P, o, robots)
+    others = np.empty((MAX_ROBOTS, 6))
+    n_oth = _others(P, o, others)
+    gaps0 = np.empty(MAX_ROBOTS)
+    for j in range(n_oth):
+        gaps0[j] = _square_to_disc(others[j, 1], others[j, 2], b.yaw, b.half, others[j, 5])
     near = np.empty(MAX_NEAR, np.int64)
     n_near = _near(F, P, b, near)
     work = np.empty((5, 4))
     if st.wheels:
         _steer_wheels(P, b, hist, st, work)
+        st.known += P.period
     else:
         _wheels(P, b, hist, st.az)
-        st.wheels = 1
+        st.wheels, st.known = 1, 0.0
     az = st.az.copy()
-    gap0 = _gap(F, b.x, b.y, b.yaw, b.half, near, n_near, robots, n_rob, b.x, b.y)
+    gap0 = _gap(F, b.x, b.y, b.yaw, b.half, near, n_near, others, n_oth, b.x, b.y)
 
     path = o[OBS_HINT + 3] * 10.0
     if path < st.best_path - 0.3 or path > st.best_path + 1.0:
@@ -371,11 +499,15 @@ def shield_one(F, P, R, o, a, st, out, planner):
 
     kind = FALLBACK if fallback else NONE
     st.gap = gap0
-    if _slack(F, P, b, want, hist, az, near, n_near, robots, n_rob, gap0, work, True) >= 0.0:
+    st.cause = STUCK if fallback else NO_CAUSE
+    args = (hist, az, near, n_near, others, n_oth, gaps0, gap0, work)
+    after = (st,)
+    if _slack(F, P, b, want, *args, True, *after) >= 0.0:
         chosen = want
         st.blocked = 0.0
         st.unsafe = 0
     else:
+        st.cause = _cause(F, P, b, want, others, n_oth, args, st)
         cands = np.zeros((N_CANDIDATES, 3))
         kinds = np.zeros(N_CANDIDATES, np.int64)
         m = 0
@@ -418,16 +550,14 @@ def shield_one(F, P, R, o, a, st, out, planner):
         order = np.argsort(cost)
         pick = -1
         for i in order:
-            if _slack(F, P, b, cands[i], hist, az, near, n_near, robots, n_rob, gap0, work,
-                      True) >= 0.0:  # fmt: skip
+            if _slack(F, P, b, cands[i], *args, True, *after) >= 0.0:
                 pick = i
                 break
         safe = pick >= 0
         if not safe:
             best, pick = -1e18, m - 1
             for i in range(m - 1, -1, -1):
-                room = _slack(F, P, b, cands[i], hist, az, near, n_near, robots, n_rob, gap0,
-                              work, False)  # fmt: skip
+                room = _slack(F, P, b, cands[i], *args, False, *after)
                 if room > best + 0.01:
                     best, pick = room, i
         chosen = cands[pick]
@@ -464,8 +594,8 @@ def barrier_one(F, P, o, a, st, out):
     """The alternative to `shield_one`: a barrier-function speed limit toward every nearby
     structure and parked robot, with no rollout."""
     b = _body(F, o)
-    robots = np.empty((MAX_ROBOTS, 3))
-    n_rob = _parked(P, o, robots)
+    others = np.empty((MAX_ROBOTS, 6))
+    n_oth = _others(P, o, others)
     near = np.empty(MAX_NEAR, np.int64)
     n_near = _near(F, P, b, near)
     want = np.empty(3)
@@ -485,11 +615,13 @@ def barrier_one(F, P, o, a, st, out):
             nx, ny = dx / d, dy / d
             room = obstacle_gap(F, near[q], b.x, b.y, b.yaw, b.half) - P.margin
             ux, uy = _limit(ux, uy, nx, ny, room, b.vx * nx + b.vy * ny, brake, P.latency_s)
-        for j in range(n_rob):
-            rx, ry = robots[j, 0], robots[j, 1]
+        for j in range(n_oth):
+            if others[j, 0] != PARKED_ROBOT:
+                continue
+            rx, ry = others[j, 1], others[j, 2]
             d = max(math.hypot(rx, ry), 1e-6)
             nx, ny = rx / d, ry / d
-            room = _square_to_disc(rx, ry, b.yaw, b.half, robots[j, 2]) - P.margin
+            room = _square_to_disc(rx, ry, b.yaw, b.half, others[j, 5]) - P.margin
             ux, uy = _limit(ux, uy, nx, ny, room, b.vx * nx + b.vy * ny, brake, P.latency_s)
     before, after = math.hypot(want[0], want[1]), math.hypot(ux, uy)
     kind = NONE
@@ -520,6 +652,26 @@ def _shield_batch(F, P, R, obs, actions, active, states, out, kinds, barrier, pl
             kinds[i] = 0
 
 
+@njit
+def _shield_rows(F, P, R, obs, actions, active, states, out, kinds, barrier, planner):
+    for i in range(obs.shape[0]):
+        if active[i] and barrier:
+            kinds[i] = barrier_one(F, P, obs[i].astype(np.float64),
+                                   actions[i].astype(np.float64), states[i], out[i])  # fmt: skip
+        elif active[i]:
+            kinds[i] = shield_one(F, P, R, obs[i].astype(np.float64), actions[i].astype(np.float64),
+                                  states[i], out[i], planner[i].astype(np.float64))  # fmt: skip
+        else:
+            out[i] = 0.0
+            kinds[i] = 0
+
+
+def fresh(n: int) -> np.ndarray:
+    states = np.zeros(n, STATE)
+    states["best_path"] = 1e9
+    return states
+
+
 class Shield:
     """One filter state per row of the batch; a row restarts by itself with its observation's
     task clock, as the planner's tracks do."""
@@ -532,17 +684,21 @@ class Shield:
         period: float = 0.08,
         max_omega: float = EnvConfig().max_omega,
         barrier: bool = False,
+        rules=None,
+        mirrored: bool = False,
+        team: int = 0,
     ):
+        """`rules` is the game's `human_config.Rules`, for its protected zones; `mirrored` and
+        `team` as in `human_config`: the field's symmetry and our alliance, 0 blue."""
         self.field = field
         self.barrier = barrier
         self.config = config or ShieldConfig()
-        self.params = _params(self.config, period, max_omega)
+        self.params = _params(self.config, period, max_omega, rules, mirrored, team, field)
         self.planner = planner_params(ARENA_BASELINE)
         self.states = np.zeros(0, STATE)
 
     def reset(self, n: int) -> None:
-        self.states = np.zeros(n, STATE)
-        self.states["best_path"] = 1e9
+        self.states = fresh(n)
 
     def filter(
         self,
@@ -550,22 +706,27 @@ class Shield:
         actions: np.ndarray,
         active: np.ndarray | None = None,
         planner: np.ndarray | None = None,
+        states: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """`planner` (N, 3), the planner's commands, takes the place of its route-following
-        command where it is finite."""
+        command where it is finite. `states` (N,) STATE, if given, is used and updated instead
+        of the filter's own, as for a rollout."""
         n = len(obs)
-        if len(self.states) != n:
-            self.reset(n)
+        if states is None:
+            if len(self.states) != n:
+                self.reset(n)
+            states = self.states
         out = np.zeros((n, 3), np.float32)
         kinds = np.zeros(n, np.int64)
-        _shield_batch(
+        run = _shield_rows if n < 4 else _shield_batch
+        run(
             self.field,
             self.params,
             self.planner,
             np.ascontiguousarray(obs, np.float32),
             np.ascontiguousarray(actions, np.float32),
             np.ones(n, bool) if active is None else np.asarray(active, bool),
-            self.states,
+            states,
             out,
             kinds,
             self.barrier,

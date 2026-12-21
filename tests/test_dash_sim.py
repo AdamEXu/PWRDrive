@@ -11,9 +11,11 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import field_2026, kernel
 from pwrdrive.dash_sim.commands import CommandHandler
 from pwrdrive.dash_sim.contract import Ack, Drive
-from pwrdrive.dash_sim.server import Options, SimRobot, mode_at, parse_cycle
+from pwrdrive.dash_sim.paths import disagreement
+from pwrdrive.dash_sim.server import GAVE_UP, Options, SimRobot, mode_at, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, Mode, SimWorld
 from pwrdrive.learned_driving.config import TICK
+from pwrdrive.learned_driving.shield import Intervention
 
 BOOT = 12345
 OPTIONS = ["Left", "Right"]
@@ -394,3 +396,50 @@ def test_nothing_compiles_after_warm_up():
     done = subprocess.run([sys.executable, "-c", NO_COMPILING_AFTER_WARM_UP], capture_output=True,
                           text=True, timeout=600)  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+@needs_driver
+def test_the_raw_plan_is_the_plan_without_the_filter():
+    bare, shielded = SimWorld("2026", seed=6, shield=False), SimWorld("2026", seed=6)
+    for world in (bare, shielded):
+        world.set_mode(Mode.FSD)
+    assert np.array_equal(bare.predict(), shielded.predict(filtered=False))
+
+
+@needs_driver
+def test_fsd_follows_the_filtered_plan_and_notes_each_intervention():
+    world = SimWorld("2026", seed=8)
+    world.set_mode(Mode.FSD)
+    for _ in range(50 * 20):
+        world.step()
+    assert sum(world.interventions.values()) == 50 * 20 // world.dt_ticks
+    assert world.steps_in and all(e.kind in Intervention.__members__ for e in world.steps_in)
+    assert world.counts[Mode.FSD, "crashed"] == 0
+
+
+@needs_driver
+def test_a_safety_filter_that_gives_up_hands_fsd_back_until_fsd_comes_round_again():
+    heard = []
+    world = SimWorld("2026", seed=5)
+    options = Options(cycle=parse_cycle("FSD:2,HUMAN:1"))
+    robot = SimRobot(world, options, ntcore.NetworkTableInstance.create(), now=FakeClock(),
+                     on_intervention=lambda t, name: heard.append(name))  # fmt: skip
+    for _ in range(10):
+        robot.loop()
+    world.shield.states["gave_up"] = 1
+    for _ in range(4):
+        robot.loop()
+    assert world.mode == Mode.HUMAN and GAVE_UP in heard
+    while robot.t < 2.0:
+        robot.loop()
+        assert world.mode == Mode.HUMAN
+    while robot.t < 3.1:
+        robot.loop()
+    assert world.mode == Mode.FSD
+    robot.close()
+
+
+def test_plans_that_agree_do_not_disagree():
+    line = np.stack([np.arange(16) * 0.2, np.zeros(16)], 1)
+    assert disagreement(line, line + [0.1, 0.0], 0.1, 0.2) == pytest.approx(0.0)
+    assert disagreement(line, line + [0.1, 0.3], 0.1, 0.2) == pytest.approx(0.3)

@@ -2,6 +2,11 @@
 
 One `step()` is one 50 Hz tick. `predict()` rolls a copy of the world forward with the learned
 driver at the wheel, the other robots included, and returns where our robot would be.
+
+With `shield` the learned driver's every command passes the safety filter
+(`learned_driving.shield`), in FSD and in every prediction, so the plan shown is the one followed.
+`intervention` says what the filter did at the last decision and `safety_gave_up` whether it
+found nothing safe for long enough to hand the robot back.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from pwrdrive.learned_driving.field import REPO_ROOT, load_field
 from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
 from pwrdrive.learned_driving.human_kernel import M_MAIN_X, M_MAIN_Y, M_YAW
+from pwrdrive.learned_driving.shield import Intervention, Shield, fresh
 
 from . import kernel
 
@@ -36,6 +42,7 @@ GAMES = ("2026", "2025")
 BRAINS = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
 SCORE, PICKUP = KINDS.index("score"), KINDS.index("pickup")
 DWELL_S = 1.0
+ENGAGE_S = 1.5
 MIN_TRAVEL = 2.0
 ACTIVE = np.ones(1, bool)
 # `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
@@ -88,6 +95,7 @@ class SimWorld:
         human_level: int = 2,
         horizon_s: float = 3.0,
         step_s: float = 0.2,
+        shield: bool = True,
     ):
         if game_name not in GAMES:
             raise ValueError(f"game must be one of {GAMES}")
@@ -100,6 +108,18 @@ class SimWorld:
         self.every = round(step_s / TICK)
         self.points = self.horizon // self.every + 1
         self.policy = ArenaPolicy(driver)
+        self.shield = (
+            Shield(self.F, period=self.config.decision_dt, max_omega=self.config.max_omega,
+                   rules=self.game.rules, mirrored=self.game.mirrored)  # fmt: skip
+            if shield
+            else None
+        )
+        self.intervention = Intervention.NONE
+        self.safety_gave_up = False
+        self.interventions: Counter[Intervention] = Counter()
+        self.steps_in: list[Event] = []
+        self.predicted_contact = self.predicted_foul = False
+        self.contact_in_s = self.foul_in_s = math.inf
         self.human_level = human_level
         self.rng = np.random.default_rng(seed)
         self.state = np.zeros(1, ak.WORLD)
@@ -129,6 +149,10 @@ class SimWorld:
         return int(self.w["tick"]) * TICK
 
     def set_mode(self, mode: Mode) -> None:
+        self.intervention = Intervention.NONE
+        self.safety_gave_up = False
+        if self.shield is not None:
+            self.shield.reset(1)
         if mode == Mode.FSD:
             kernel.to_driver(self.state, self.K)
             self._drive_to(self.pending or self._next_target())
@@ -158,18 +182,24 @@ class SimWorld:
         twin.own, twin.scratch = self.own.copy(), kernel.scratch()
         twin.rng = np.random.default_rng(0)
         twin.events, twin.counts = [], Counter()
+        twin.interventions, twin.steps_in = Counter(), []
+        if self.shield is not None:
+            twin.shield = copy.copy(self.shield)
         for mode in (Mode.PARKED, Mode.HUMAN, Mode.FSD):
             twin.set_mode(mode)
             for _ in range(2 * self.dt_ticks):
                 twin.step()
             twin.predict()
+            twin.predict(filtered=False)
         twin.set_target(self.F.length / 2, self.F.width / 2, 0.0)
 
     def step(self) -> Event | None:
         S, F, K = self.state, self.F, self.K
         if int(self.w["tick"]) % self.dt_ticks == 0:
             if self.mode == Mode.FSD:
-                self.action = self.policy.act(self.obs, ACTIVE)[0]
+                states = None if self.shield is None else self.shield.states
+                self.action = self._act(self.obs, states)
+                self._note_intervention()
             kernel.begin(S, F, K, self.action, self.own)
         verdict = int(kernel.tick(S, F, K, *self.scratch))
         event = self._judge(verdict) if verdict else None
@@ -195,11 +225,15 @@ class SimWorld:
             for j in range(1, int(w["n"]))
         ]
 
-    def predict(self) -> np.ndarray | None:
+    def predict(self, filtered: bool = True) -> np.ndarray | None:
         """(points, 2) of where the learned driver would take our robot from now on, a point
-        every step; None when no planner runs (PARKED)."""
+        every step; None when no planner runs (PARKED). `filtered=False` leaves the safety
+        filter out. `predicted_contact` then says whether the plan touches a structure."""
         if self.mode == Mode.PARKED:
             return None
+        states = None
+        if filtered and self.shield is not None:
+            states = self.shield.states.copy() if self.mode == Mode.FSD else fresh(1)
         S, F, K = self.state.copy(), self.F, self.K
         obs = np.zeros((1, ak.ARENA_OBS_SIZE), np.float32)
         if self.mode == Mode.HUMAN:
@@ -210,14 +244,52 @@ class SimWorld:
         own = self.own.copy()
         xy = np.zeros((self.points, 2))
         xy[0] = S[0]["x"][0], S[0]["y"][0]
+        w = S[0]
+        touched, fouls = float(w["structure_s"][0]), int(w["protected"][0] + w["fouls"][0])
+        self.contact_in_s = self.foul_in_s = math.inf
         k = 0
         while k < self.horizon:
             if int(S[0]["tick"]) % self.dt_ticks == 0:
-                kernel.begin(S, F, K, self.policy.act(obs, ACTIVE)[0], own)
+                kernel.begin(S, F, K, self._act(obs, states), own)
             k = kernel.run_until_decision(
                 S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch
             )
+            if math.isinf(self.contact_in_s) and float(w["structure_s"][0]) > touched:
+                self.contact_in_s = k * TICK
+            if math.isinf(self.foul_in_s) and int(w["protected"][0] + w["fouls"][0]) > fouls:
+                self.foul_in_s = k * TICK
+        self.predicted_contact = not math.isinf(self.contact_in_s)
+        self.predicted_foul = not math.isinf(self.foul_in_s)
         return xy
+
+    def engage_refused(self, within_s: float = ENGAGE_S) -> bool:
+        """Whether FSD should refuse to start now: its first plan, filtered as FSD would be,
+        hits a structure or commits a likely foul within `within_s`. Contact with robots that
+        breaks no rule is no reason."""
+        if self.mode == Mode.PARKED:
+            return True
+        if self.mode == Mode.HUMAN:
+            self.predict()
+        return min(self.contact_in_s, self.foul_in_s) <= within_s
+
+    def _act(self, obs: np.ndarray, states: np.ndarray | None) -> np.ndarray:
+        raw = self.policy.act(obs, ACTIVE)
+        if states is None:
+            return raw[0]
+        safe, _ = self.shield.filter(obs, raw, states=states)
+        return safe[0]
+
+    def _note_intervention(self) -> None:
+        if self.shield is None:
+            return
+        st = self.shield.states[0]
+        kind = Intervention(int(st["kind"]))
+        self.interventions[kind] += 1
+        if kind != Intervention.NONE and kind != self.intervention:
+            x, y, _, vx, vy, _ = self.pose()
+            self.steps_in.append(Event(kind.name, self.mode, self.now, x, y, math.hypot(vx, vy)))
+        self.intervention = kind
+        self.safety_gave_up = bool(st["gave_up"])
 
     def _judge(self, verdict: int) -> Event | None:
         self.state["verdict"][0, 0] = 0

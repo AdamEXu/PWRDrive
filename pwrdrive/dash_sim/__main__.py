@@ -57,6 +57,7 @@ def main() -> None:
     p.add_argument("--fault", action="append", choices=FAULTS, default=[])
     p.add_argument("--seconds", type=float, default=0.0, help="stop after this long; 0 = never")
     p.add_argument("--record", metavar="PATH.wpilog", help="log every /dash topic to a wpilog")
+    p.add_argument("--no-shield", action="store_true", help="learned driver without safety filter")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     os.nice(10)
@@ -66,7 +67,8 @@ def main() -> None:
     seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "little")
     measured = MEASURED[args.game]
     log.warning("learned driver on the %s field: %s", args.game, measured)
-    world = SimWorld(args.game, args.driver, seed=seed, human_level=args.level)
+    world = SimWorld(args.game, args.driver, seed=seed, human_level=args.level,
+                     shield=not args.no_shield)  # fmt: skip
     started = time.monotonic()
     world.warm_up()
     log.info("warmed up in %.1f s", time.monotonic() - started)
@@ -87,7 +89,8 @@ def main() -> None:
         recorder = Recorder(inst, args.record, info(boot, seed, vars(args), sys.argv[1:]))
         log.info("recording to %s", args.record)
     clock = Clock()
-    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot)
+    hooks = {} if recorder is None else recorder.hooks()
+    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot, **hooks)
     if recorder is not None:
         recorder.boot(boot, clock.stamp())
     log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,
