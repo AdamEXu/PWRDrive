@@ -31,13 +31,19 @@ from pathlib import Path
 
 import mlx.core as mx
 import numpy as np
-from mlx.utils import tree_map
 
 from . import arena_policy as ap
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds, summarize
 from .arena_kernel import N_CASTS
-from .arena_train import SWAP_LIMIT_MB, Frozen, Learner, critic_features, read_state
+from .arena_train import (
+    SWAP_LIMIT_MB,
+    Frozen,
+    Learner,
+    critic_features,
+    read_state,
+    widen_to_casts,
+)
 from .config import seeds_for
 from .env import DEFAULT_THREADS
 from .field import REPO_ROOT
@@ -134,27 +140,6 @@ def score(stats: dict[str, dict[str, float]]) -> float:
     return float(np.mean([np.mean(g) for g in groups]))
 
 
-def widen_v3(state: Path, driver: Path, lr: float, std: float) -> Learner:
-    """Version 3 as a learner whose policy and critic take the new inputs, ignoring them."""
-    tree, _ = read_state(state)
-    old = tree["driver"]
-    at = ap.V3_EGO_SIZE
-    with np.load(driver) as f:
-        pi = {k[3:]: f[k] for k in f.files if k.startswith("pi/")}
-    vf = {k: np.array(v) for k, v in old["vf"].items()}
-    mean, dev = (np.array(old["norm"][k]) for k in ("mean", "std"))
-    params = {
-        "pi": ap.add_casts(pi, at, NEW_INPUTS),
-        "vf": ap.add_casts(vf, at, NEW_INPUTS),
-        "log_std": np.full(3, np.log(std), np.float32),
-    }
-    norm = (np.insert(mean, [at] * NEW_INPUTS, 0.5), np.insert(dev, [at] * NEW_INPUTS, 0.25))
-    learner = Learner(tree_map(mx.array, params), tuple(map(mx.array, norm)), lr)
-    learner.m = tree_map(mx.zeros_like, learner.params)
-    learner.v = tree_map(mx.zeros_like, learner.params)
-    return learner
-
-
 def calibrate_casts(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None:
     ego = np.array(critic_features(mx.array(obs), mx.array(priv))[0])
     mean, std = np.array(learner.norm[0]), np.array(learner.norm[1])
@@ -178,7 +163,9 @@ class Trainer2026(HumanTrainer):
                 "iteration": 0, "steps": 0, "seconds": 0.0, "pool": {"driver": []},
                 "best": {"driver": None},
             }  # fmt: skip
-            self.learners = {"driver": widen_v3(args.init, args.driver, args.lr, args.start_std)}
+            self.learners = {
+                "driver": widen_to_casts(args.init, args.driver, args.lr, args.start_std)
+            }
         else:
             tree, self.meta = read_state(last)
             self.learners = {
