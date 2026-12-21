@@ -30,6 +30,7 @@ from .arena_config import MAX_ROBOTS, ArenaConfig, ArenaReward, Lineup, Role
 from .arena_eval import BUILT_IN, run_worlds, summarize
 from .arena_kernel import (
     ARENA_OBS_SIZE,
+    OBS_CAST,
     OBS_ROLE,
     OBS_TRACKS,
     PRIV_OTHER,
@@ -56,7 +57,7 @@ DRIVER_LINEUPS = [k for k in Lineup if k != Lineup.UNSEEN]
 
 def critic_features(obs, priv):
     ego, _ = ap.features(mx, obs)
-    tracks = obs[:, OBS_TRACKS:].reshape(-1, MAX_ROBOTS - 1, TRACK_SIZE)
+    tracks = obs[:, OBS_TRACKS:OBS_CAST].reshape(-1, MAX_ROBOTS - 1, TRACK_SIZE)
     # The true state carries the robots but not the referee's counts, which the tracks do.
     ego = mx.concatenate([ego, priv[:, :PRIV_SELF], tracks[:, :, -FOUL_COUNTS:].max(1)], 1)
     o = priv[:, PRIV_SELF:].reshape(-1, MAX_ROBOTS - 1, PRIV_OTHER)
