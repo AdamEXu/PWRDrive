@@ -15,13 +15,22 @@ import argparse  # noqa: E402
 import logging  # noqa: E402
 import shutil  # noqa: E402
 import signal  # noqa: E402
+import sys  # noqa: E402
 import time  # noqa: E402
 
 import ntcore  # noqa: E402
 
 from . import contract as c  # noqa: E402
-from .record import Recorder  # noqa: E402
-from .server import FAULTS, Clock, Options, SimRobot, parse_cycle, start_server  # noqa: E402
+from .record import Recorder, info  # noqa: E402
+from .server import (  # noqa: E402
+    FAULTS,
+    Clock,
+    Options,
+    SimRobot,
+    boot_id,
+    parse_cycle,
+    start_server,
+)
 from .world import DEFAULT_DRIVER, GAMES, MEASURED, SimWorld  # noqa: E402
 
 log = logging.getLogger("dash_sim")
@@ -72,13 +81,15 @@ def main() -> None:
         measured=measured,
     )
     inst, folder = start_server(args.host, args.port)
+    boot = boot_id()
     recorder = None
     if args.record:
-        header = f"pwrdrive.dash_sim game={args.game} seed={seed} cycle={args.cycle}"
-        recorder = Recorder(inst, args.record, header)
+        recorder = Recorder(inst, args.record, info(boot, seed, vars(args), sys.argv[1:]))
         log.info("recording to %s", args.record)
     clock = Clock()
-    robot = SimRobot(world, options, inst, now=clock.stamp)
+    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot)
+    if recorder is not None:
+        recorder.boot(boot, clock.stamp())
     log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,
              sorted(options.faults) or "none")  # fmt: skip
     stop = False
@@ -94,8 +105,10 @@ def main() -> None:
         while not stop and not (args.seconds and time.monotonic() - started >= args.seconds):
             clock.wait()
             robot.loop()
-            if recorder is not None and robot.loops % round(1 / c.LOOP_S) == 0:
-                recorder.flush()
+            if recorder is not None:
+                recorder.boot(robot.boot, clock.stamp())
+                if robot.loops % round(1 / c.LOOP_S) == 0:
+                    recorder.flush()
     finally:
         log.info("stopping after %.1f s, %d late loops", robot.t, clock.overruns)
         robot.close()

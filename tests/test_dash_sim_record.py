@@ -1,3 +1,4 @@
+import json
 import re
 import struct
 
@@ -7,7 +8,7 @@ import pytest
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
-from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
+from pwrdrive.dash_sim.server import Mode, Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
 
 pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
@@ -26,27 +27,39 @@ class FakeClock:
         return self.us
 
 
+CYCLE = "PARKED:2,FSD:6,HUMAN:4"
+BOOT = 123_456
+
+
 @pytest.fixture(scope="module")
-def log(tmp_path_factory):
-    """12 s of a simulated robot on a local NT instance, recorded and read back."""
+def log_path(tmp_path_factory):
+    """12 s of a simulated robot on a local NT instance, recorded."""
     path = tmp_path_factory.mktemp("record") / "run.wpilog"
     inst = ntcore.NetworkTableInstance.create()
-    recorder = record.Recorder(inst, path)
+    run = record.info(BOOT, 11, {"cycle": CYCLE}, ["--record", str(path)])
+    recorder = record.Recorder(inst, path, run)
     cmd = inst.getStringArrayTopic(c.CMD).publish()
     clock = FakeClock()
-    options = Options(cycle=parse_cycle("PARKED:2,FSD:6,HUMAN:4"), teleop_clock_s=140.0)
-    robot = SimRobot(SimWorld("2026", seed=11), options, inst, now=clock)
+    options = Options(cycle=parse_cycle(CYCLE), teleop_clock_s=140.0)
+    robot = SimRobot(SimWorld("2026", seed=11), options, inst, now=clock, boot=BOOT)
+    recorder.boot(robot.boot, clock())
     sent = {50: [str(robot.boot), "5", "auto.select", "Left"],
             150: [str(robot.boot), "6", "auto.select", "Right"]}  # fmt: skip
     for _ in range(600):
         if robot.loops in sent:
             cmd.set(sent[robot.loops])
         robot.loop()
+        recorder.boot(robot.boot, clock())
         clock.us += 20_000
     robot.close()
     recorder.close()
     ntcore.NetworkTableInstance.destroy(inst)
-    return record.read(path)
+    return path
+
+
+@pytest.fixture(scope="module")
+def log(log_path):
+    return record.read(log_path)
 
 
 def values(log, name):
@@ -128,3 +141,92 @@ def test_hello_commands_and_acks(log):
     assert acks == [(5, 0), (6, 1)]
     selected = [v for _, v in values(log, c.AUTO_SELECTED)]
     assert selected == [b"", b"Left"]
+
+
+def test_run_info_and_boot_id_in_the_log(log_path, log):
+    run = record.header(log_path)
+    assert run["boot_id"] == BOOT and run["seed"] == 11
+    assert run["spec"] == f"dash/{c.CORE_MAJOR}.{c.CORE_MINOR}"
+    assert (run["season"], run["game_rev"]) == (c.SEASON, c.GAME_REV)
+    assert run["options"] == {"cycle": CYCLE} and run["argv"][0] == "--record"
+    boots = log[record.BOOT_ID]
+    assert boots.type == "int64" and json.loads(boots.metadata) == run
+    assert boots.records == [(START, struct.pack("<q", BOOT))]
+
+
+def test_only_a_new_boot_id_is_logged(tmp_path):
+    path = tmp_path / "boots.wpilog"
+    inst = ntcore.NetworkTableInstance.create()
+    recorder = record.Recorder(inst, path, record.info(5, 0, {}, []))
+    for boot, t in ((5, 10), (5, 20), (7, 30), (7, 40), (5, 50)):
+        recorder.boot(boot, t)
+    recorder.close()
+    ntcore.NetworkTableInstance.destroy(inst)
+    boots = record.read(path)[record.BOOT_ID].records
+    assert boots == [(t, struct.pack("<q", b)) for b, t in ((5, 10), (7, 30), (5, 50))]
+
+
+class Counting:
+    def __init__(self, publisher):
+        self.publisher, self.sent = publisher, []
+
+    def set(self, value, time=0):
+        self.sent.append(
+            bytes(value) if isinstance(value, bytes) else struct.pack(f"<{len(value)}q", *value)
+        )
+        self.publisher.set(value, time)
+
+    def close(self):
+        self.publisher.close()
+
+
+def test_a_still_parked_robot_logs_every_repeat(tmp_path):
+    """Replay tells a still robot from a stale one only if every repeat is in the log."""
+    path = tmp_path / "parked.wpilog"
+    inst = ntcore.NetworkTableInstance.create()
+    recorder = record.Recorder(inst, path, record.info(BOOT, 3, {}, []))
+    cmd = inst.getStringArrayTopic(c.CMD).publish(ntcore.PubSubOptions(keepDuplicates=True))
+    clock = FakeClock()
+    robot = SimRobot(SimWorld("2026", seed=3), Options(cycle=[(Mode.PARKED, 60.0)]), inst,
+                     now=clock, boot=BOOT)  # fmt: skip
+    pub = robot.pub
+    pub.motion, pub.path, pub.ack = Counting(pub.motion), Counting(pub.path), Counting(pub.ack)
+    path_value = c.pack_path(robot.world.predict())
+    for _ in range(250):
+        if robot.loops % c.PATH_LOOPS == 0:
+            pub.path.set(path_value, clock())
+        if robot.loops % 25 == 0:
+            cmd.set(["not a boot id"])
+        robot.loop()
+        clock.us += 20_000
+    motion, paths, acks = pub.motion.sent, pub.path.sent, pub.ack.sent
+    robot.close()
+    recorder.close()
+    ntcore.NetworkTableInstance.destroy(inst)
+    log = record.read(path)
+    assert (len(motion), len(paths), len(acks)) == (25, 50, 10)
+    assert len(set(motion)) == len(set(paths)) == len(set(acks)) == 1
+    assert acks[0] == struct.pack("<2q", c.NO_NONCE, c.Ack.MALFORMED)
+    for name, sent in ((c.MOTION, motion), (c.PATH, paths), (c.ACK, acks)):
+        assert [v for _, v in values(log, name)] == sent, name
+    motion_times = [t - START for t, _ in values(log, c.MOTION)]
+    assert motion_times == list(range(180_000, 5_000_000, 200_000))
+
+
+@pytest.mark.parametrize("name", [n for n, t in c.TOPICS.items() if t.keep_duplicates])
+def test_every_keep_duplicates_topic_logs_repeats(tmp_path, name):
+    path = tmp_path / "repeats.wpilog"
+    inst = ntcore.NetworkTableInstance.create()
+    recorder = record.Recorder(inst, path, record.info(BOOT, 0, {}, []))
+    topic = c.TOPICS[name]
+    pub = inst.getRawTopic(name).publish(
+        topic.type_string, ntcore.PubSubOptions(keepDuplicates=True)
+    )
+    for i in range(20):
+        pub.set(b"\x01" * 16, START + i * 200_000)
+    pub.close()
+    recorder.close()
+    ntcore.NetworkTableInstance.destroy(inst)
+    assert [t - START for t, _ in values(record.read(path), name)] == [
+        i * 200_000 for i in range(20)
+    ]

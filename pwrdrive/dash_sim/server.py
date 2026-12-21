@@ -97,7 +97,8 @@ class DashPublisher:
             ntcore.PubSubOptions(keepDuplicates=True)
         )
         self.cmd = inst.getStringArrayTopic(c.CMD).subscribe(
-            [], ntcore.PubSubOptions(sendAll=True, pollStorage=c.CMD_QUEUE_DEPTH)
+            [],
+            ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
         )
         self.auto_options.set(list(autos))
 
@@ -122,6 +123,7 @@ class SimRobot:
         inst: ntcore.NetworkTableInstance,
         on_others: Callable[[int, list[Robot]], None] | None = None,
         now: Callable[[], int] = ntcore._now,
+        boot: int | None = None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
         truly are: the hook for a detected-robots topic. `now` is the NT clock in µs."""
@@ -129,7 +131,7 @@ class SimRobot:
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         self.world, self.o, self.inst = world, options, inst
         self.on_others, self.now = on_others, now
-        self.boot = boot_id()
+        self.boot = boot_id() if boot is None else boot
         self.caps = c.CAP_FSD if options.fsd_caps else 0
         self.commands = CommandHandler(self.boot)
         self.pub = DashPublisher(inst, options.autos)
