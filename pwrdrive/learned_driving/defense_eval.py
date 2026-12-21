@@ -34,6 +34,7 @@ from .defense import (
     SEEN,
     STATE,
     hold_post,
+    let_go_first,
     passage_table,
     reset,
     settings,
@@ -133,8 +134,9 @@ def _over_cap(w, F, K):
 
 @njit
 def _our_move(w, F, K, P, passages, C, offense, mem, o, theta, sk):
-    """Our robot's command under the strategist; `held` is its mode, mark and errand. With a
-    learned skill in `theta` it defends with that instead of the shadow."""
+    """Our robot's command under the strategist; `held` is its mode, mark, errand and whether it
+    is still getting clear of a pin count before it leaves defense. With a learned skill in
+    `theta` it defends with that instead of the shadow."""
     st, seen, sst, sout, me, opp, held = mem
     first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
     left = (w.ends - w.tick) * TICK
@@ -151,8 +153,24 @@ def _our_move(w, F, K, P, passages, C, offense, mem, o, theta, sk):
             o[O_SWITCH_BINS + min(int(w.tick * TICK / BIN_S), N_BINS - 1)] += 1.0
         elif mode == now == sg.DEFENSE:
             o[O_REMARKS] += 1.0
-        _to_mode(w, F, K, mode, now, mark)
+        playing_on = now == sg.OFFENSE or now == sg.ERRAND
+        if mode == sg.DEFENSE and playing_on and C[sg.C_RELEASE] > 0.0:
+            held[3] = 1.0
+        elif held[3] == 1.0 and now == sg.DEFENSE:
+            held[3] = 0.0
+            w.mark[0] = mark
+        elif held[3] == 1.0 and not playing_on:
+            held[3] = 0.0
+            _to_mode(w, F, K, sg.DEFENSE, now, mark)
+        elif held[3] == 0.0:
+            _to_mode(w, F, K, mode, now, mark)
         held[0], held[1] = now, mark
+    if held[3] == 1.0:
+        cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
+        if busy:
+            return cx, cy, cw
+        held[3] = 0.0
+        _to_mode(w, F, K, sg.DEFENSE, now, mark)
     if now == sg.DEFENSE:
         if theta.shape[0] > 0:
             return ds.skill_follow(w, F, K, 0, P, st, seen, passages, mark, theta, sk)
@@ -197,7 +215,7 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
         sst[sg.S_SLIDER] = np.nan
         me, opp = np.zeros(len(sg.ME)), np.zeros((sg.N_OPP, len(sg.OPP)))
         first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
-        held = np.array([sg.OFFENSE, -1.0, 0.0])
+        held = np.array([sg.OFFENSE, -1.0, 0.0, 0.0])
         mem = (st, seen, sst, sout, me, opp, held)
         sk = np.empty(ds.K_SIZE)
         ds.reset_memory(sk)

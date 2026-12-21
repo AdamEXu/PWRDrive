@@ -198,6 +198,24 @@ def letting_go(w, K, st, i):
 
 
 @njit
+def let_go_first(w, F, K, j, P, st, seen, passages):
+    """Before a defender hands back to its own play: while a referee counts a pin of ours or it
+    is letting go of one, the command that gets it clear, and True; else nothing and False. A
+    count left running would go on into its own play and end in a foul."""
+    _watch_scores(w, F, K, j, seen)
+    for i in range(w.n):
+        if w.team[i] != w.team[j] and w.pin[j, i] > 0.0 and not letting_go(w, K, st, i):
+            st[S_LETGO + i] = w.tick + RELEASE_MOST_S / TICK
+            st[S_COUNT + i] = 0.0
+    _count_pins(w, F, K, j, P, st, seen)
+    r = int(st[S_FROM])
+    if r < 0:
+        return 0.0, 0.0, 0.0, False
+    vx, vy, turn = steer_to(w, F, K, j, P, st, passages, r, st[S_EX], st[S_EY], 0.0)
+    return vx, vy, turn, True
+
+
+@njit
 def _escape(w, F, K, j, r, P, st, seen):
     """Where to wait out a pin count, chosen anew at every decision: clear of structures and
     walls, reached without passing `r`, away from any other robot it lets go of, out of `r`'s

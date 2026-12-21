@@ -30,6 +30,7 @@ from .defense import (
     _pick_mark,
     _watch_scores,
     deny_point,
+    let_go_first,
     passage_table,
     reset,
     settings,
@@ -216,7 +217,7 @@ def account(w, F, K, m, touched, before, pf, acc):
 # we touch it; per unit of impact price on structures; per second that a referee counts a pin
 # against us, since a foul is too rare to learn from alone; and per metre we push the mark back
 # from where it is going, since pushing rests on guessed physics.
-FOUL_WEIGHT, CRASH, JAMMED, SHOVED, IMPACT, PIN, BACK = 1.5, 0.5, 0.25, 1.0, 0.1, 0.25, 0.3
+FOUL_WEIGHT, CRASH, JAMMED, SHOVED, IMPACT, PIN, BACK = 3.0, 0.5, 0.25, 1.0, 0.1, 0.5, 0.3
 
 
 @njit
@@ -327,6 +328,7 @@ def one_spell(S, q, F, K, P, passages, seed, t0, pick, start_m, spell_s, ratio, 
     until = w.tick + int(round(spell_s / TICK / dk)) * dk
     end = until + int(TAIL_S / TICK)
     defending = arm != NONE
+    releasing = False
     if defending:
         begin_spell(w, m, ratio)
     for i in range(w.n):
@@ -340,11 +342,15 @@ def one_spell(S, q, F, K, P, passages, seed, t0, pick, start_m, spell_s, ratio, 
         if w.tick == until:
             o[V_MARK_SPELL] = w.hm[m, M_BANKED] - mark0
         if defending and (w.tick >= until or not legal(w, F, K, P, m)):
-            end_spell(w, F, K, ratio)
-            defending = False
+            defending, releasing = False, True
         if w.tick % dk == 0:
             for j in range(MAX_ROBOTS):
-                if j == 0 and defending:
+                if j == 0 and releasing:
+                    cx, cy, cw, releasing = let_go_first(w, F, K, 0, P, st, seen, passages)
+                    if not releasing:
+                        end_spell(w, F, K, ratio)
+                        cx, cy, cw = our_play(w, F, K, j, leave, seen, sk)
+                elif j == 0 and defending:
                     if arm == SHADOW:
                         cx, cy, cw = shadow_follow(w, F, K, 0, P, st, seen, passages, m)
                     else:

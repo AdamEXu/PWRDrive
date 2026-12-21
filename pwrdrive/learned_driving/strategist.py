@@ -83,6 +83,7 @@ class StrategyConfig:
     fouls_per_s: float = 0.005
     foul_points: float = 5.0
     refill_s: float = 8.0  # GUESS: s to fetch a load, offense that can be done while our hub is off
+    release_first: float = 1.0  # 1: leaving defense, get clear of any pin count before playing on
 
 
 SEASONS = {
@@ -109,9 +110,9 @@ GAME = ("hub_end", "hub_s", "hub_shifts", "cap", "beyond_x", "length", "width")
 NAMES = FIELDS + GAME
 (C_HORIZON, C_EVERY, C_WIN, C_WINS, C_FLOOR, C_SPELL_MIN, C_SPELL_MAX, C_COOLDOWN, C_LEG,
  C_JUMP, C_DISCOUNT, C_PRIOR, C_TRAVEL, C_LEAD, C_POST, C_OUR_RATE, C_THEIR_RATE, C_DENIED,
- C_FOULS, C_FOUL_POINTS, C_REFILL, C_HUB_END, C_HUB_S, C_SHIFTS, C_CAP, C_BEYOND, C_LENGTH,
- C_WIDTH) = range(len(NAMES))  # fmt: skip
-assert NAMES[C_REFILL] == "refill_s" and NAMES[C_WIDTH] == "width"
+ C_FOULS, C_FOUL_POINTS, C_REFILL, C_RELEASE, C_HUB_END, C_HUB_S, C_SHIFTS, C_CAP, C_BEYOND,
+ C_LENGTH, C_WIDTH) = range(len(NAMES))  # fmt: skip
+assert NAMES[C_RELEASE] == "release_first" and NAMES[C_WIDTH] == "width"
 
 ME = ("t", "left", "auto", "first_off", "team", "x", "y", "load", "points", "eta", "errand",
       "margin", "offense", "beyond", "home_x", "home_y")  # fmt: skip

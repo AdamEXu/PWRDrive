@@ -40,7 +40,16 @@ from . import defense_spells as sp
 from .arena_config import MAX_ROBOTS
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
-from .defense import SEEN, STATE, _steer, passage_table, reset, settings, shadow_follow
+from .defense import (
+    SEEN,
+    STATE,
+    _steer,
+    let_go_first,
+    passage_table,
+    reset,
+    settings,
+    shadow_follow,
+)
 from .defense_eval import _kernel_config
 from .env import thread_limit
 from .human_config import game
@@ -56,14 +65,14 @@ HIDDEN = 128
 CRITIC_HIDDEN = 256
 STD_FLOOR = 0.1
 BATCH = 8192
-LR = 5e-4
+LR = 3e-4
 VALID_SEED = 4242
 SWAP_LIMIT_MB = 4096
 DISK_FLOOR_GB = 8.0
 
 (E_PHASE, E_MARK, E_UNTIL, E_NEXT, E_RATIO, E_TOTAL, E_MATCH, E_BANK, E_QUIT, E_SPELL_END,
- E_TWIN, E_TWIN_ON, E_TWIN_BANK) = range(13)  # fmt: skip
-E_SIZE = 13
+ E_TWIN, E_TWIN_ON, E_TWIN_BANK, E_RELEASING, E_TWIN_RELEASING) = range(15)  # fmt: skip
+E_SIZE = 15
 OFF, SPELL, TAIL = 0.0, 1.0, 2.0
 # Per sample: the mark's points in the spell and after it, and in the twin world where the
 # shadow defends; then the costs as `defense_spells`.
@@ -96,7 +105,7 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, the
                 if cur >= 0:
                     done[q, cur] = 1
                 cur = -1
-                e[E_TWIN] = 0.0
+                e[E_TWIN] = e[E_RELEASING] = 0.0
                 e[E_MATCH] += 1.0
                 match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
                 seed = _mix(np.uint64(base) ^ _mix(match))
@@ -112,13 +121,15 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, the
             tick = w.tick
             m = int(e[E_MARK])
             if e[E_PHASE] == SPELL and (tick >= e[E_UNTIL] or not sp.legal(w, F, K, P, m)):
-                sp.end_spell(w, F, K, e[E_RATIO])
-                e[E_PHASE], e[E_UNTIL] = TAIL, tick + sp.TAIL_S / TICK
+                e[E_PHASE], e[E_UNTIL], e[E_RELEASING] = TAIL, tick + sp.TAIL_S / TICK, 1.0
             elif e[E_PHASE] == TAIL and tick >= e[E_UNTIL]:
                 if cur >= 0:
                     done[q, cur] = 1
                 cur = -1
                 e[E_TWIN] = 0.0
+                if e[E_RELEASING] == 1.0:
+                    sp.end_spell(w, F, K, e[E_RATIO])
+                    e[E_RELEASING] = 0.0
                 e[E_PHASE], e[E_MARK] = OFF, -1.0
                 e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
             soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
@@ -144,6 +155,7 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, the
                         st2[:], seen2[:], sk2[:] = st, seen, sk
                         leave2[:], pf2[:] = leave, pf
                         e[E_TWIN] = e[E_TWIN_ON] = 1.0
+                        e[E_TWIN_RELEASING] = 0.0
             m = int(e[E_MARK])
             if e[E_PHASE] == SPELL and steps == T:
                 ds.observe(w, F, K, 0, m, P, st, seen, sk, last_obs[q])
@@ -172,6 +184,12 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, the
                             cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, a, sk)
                         cur = steps
                         steps += 1
+                    elif j == 0 and e[E_RELEASING] == 1.0:
+                        cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
+                        if not busy:
+                            sp.end_spell(w, F, K, e[E_RATIO])
+                            e[E_RELEASING] = 0.0
+                            cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
                     else:
                         cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
                 ak._send(w, K, j, cx, cy, cw)
@@ -191,11 +209,16 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, the
                 if e[E_TWIN_ON] == 1.0:
                     ended = w2.tick >= e[E_SPELL_END] or not sp.legal(w2, F, K, P, m)
                     if ended:
-                        sp.end_spell(w2, F, K, e[E_RATIO])
-                        e[E_TWIN_ON] = 0.0
+                        e[E_TWIN_ON], e[E_TWIN_RELEASING] = 0.0, 1.0
                 for j in range(MAX_ROBOTS):
                     if j == 0 and e[E_TWIN_ON] == 1.0:
                         cx, cy, cw = shadow_follow(w2, F, K, 0, P, st2, seen2, passages, m)
+                    elif j == 0 and e[E_TWIN_RELEASING] == 1.0:
+                        cx, cy, cw, busy = let_go_first(w2, F, K, 0, P, st2, seen2, passages)
+                        if not busy:
+                            sp.end_spell(w2, F, K, e[E_RATIO])
+                            e[E_TWIN_RELEASING] = 0.0
+                            cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
                     else:
                         cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
                     ak._send(w2, K, j, cx, cy, cw)
@@ -616,8 +639,8 @@ def main() -> None:
     p.add_argument("--steps", type=int, default=64)
     p.add_argument("--threads", type=int, default=6)
     p.add_argument("--epochs", type=int, default=4)
-    p.add_argument("--gamma", type=float, default=0.995)
-    p.add_argument("--lam", type=float, default=0.95)
+    p.add_argument("--gamma", type=float, default=0.99)
+    p.add_argument("--lam", type=float, default=0.9)
     p.add_argument("--entropy", type=float, default=0.0)
     p.add_argument("--clone-rounds", type=int, default=4)
     p.add_argument("--clone-epochs", type=int, default=30)
