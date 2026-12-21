@@ -115,6 +115,7 @@ class Options:
     takeover: str = "fast"  # how our driver takes FSD back when a stretch of FSD ends: PUSHES
     rest: Stick = REST
     seed: int = 0
+    check_driver_engage: bool = False  # the engage check before the driver's own control too
 
 
 class DashPublisher:
@@ -227,7 +228,7 @@ class SimRobot:
         self.pub = DashPublisher(inst, options.autos)
         self.major = 2 if "wrong-major" in options.faults else c.CORE_MAJOR
         self.pub.say_hello(self.boot, self.caps, self.major)
-        self.fsd = FsdController(Planner(world))
+        self.fsd = FsdController(Planner(world), check_driver=options.check_driver_engage)
         self.pub.fsd.set(c.pack_fsd(c.START_FSD), now())
         self.tracker = Tracker(F, seed=options.seed, perfect=options.perfect_perception)
         self.listed: dict[int, int] = {}

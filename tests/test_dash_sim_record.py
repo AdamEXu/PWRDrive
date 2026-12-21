@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz 
 START = 1_000_000_000
 LOG_TYPES = {"int[]": "int64[]"}
 SCHEMA_FORMATS = {"float": "f", "double": "d", "bool": "?", "uint8": "B", "uint16": "H",
-                  "int32": "i", "int64": "q"}  # fmt: skip
+                  "int32": "i", "int64": "q", "int8": "b", "int16": "h"}  # fmt: skip
 
 
 class FakeClock:
@@ -69,10 +69,16 @@ def values(log, name):
 
 
 def schema_format(schema: str) -> str:
-    fmt = "<"
+    """Bit-fields of one type share its storage unit until it is full (WPILib struct spec)."""
+    fmt, bits = "<", 0
     for field in schema.split(";"):
-        kind = re.sub(r"^enum\s*\{[^}]*\}\s*", "", field.strip()).split()[0]
+        kind, name = re.sub(r"^enum\s*\{[^}]*\}\s*", "", field).split()[:2]
+        width = int(name.split(":")[1]) if ":" in name else 0
+        if width and bits > 0 and bits + width <= 8 * struct.calcsize(SCHEMA_FORMATS[kind]):
+            bits += width
+            continue
         fmt += SCHEMA_FORMATS[kind]
+        bits = width
     return fmt
 
 
@@ -136,7 +142,7 @@ def test_values_match_the_golden_bytes_and_layout(log):
 def test_hello_commands_and_acks(log):
     ((_, hello),) = values(log, c.HELLO)
     boot = struct.unpack("<6q", hello)[4]
-    assert struct.unpack("<6q", hello) == tuple(c.hello(boot, c.CAP_FSD))
+    assert struct.unpack("<6q", hello) == tuple(c.hello(boot, c.CAPS_ALL))
     cmds = [v for _, v in values(log, c.CMD)]
     assert len(cmds) == 2 and b"auto.select" in cmds[0] and b"Left" in cmds[0]
     acks = [struct.unpack("<2q", v) for _, v in values(log, c.ACK)]

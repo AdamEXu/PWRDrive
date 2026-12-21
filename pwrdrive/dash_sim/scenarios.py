@@ -193,8 +193,8 @@ def _takeovers() -> Scenario:
         At(18.0, engage()),
         At(21.0, stick(Stick(button=True), 0.1), "takeover by a driving button"),
         At(24.0, engage()),
-        At(27.0, give_up(), "SAFETY_GAVE_UP"),
-        At(28.0, stick(Stick(0.12, 0.0), 3.0), "a resting stick after a hand-back: latched"),
+        At(26.5, stick(Stick(0.12, 0.0), 5.0), "a stick resting at 12% through the hand-back"),
+        At(27.0, give_up(), "SAFETY_GAVE_UP; the no-drift latch holds the robot still"),
     ], "engage by the driver's control and every way of taking over")  # fmt: skip
 
 
@@ -205,7 +205,7 @@ def _refusals() -> Scenario:
         At(1.4, send(c.FSD_STANCE, 101), "stance out of range: 2"),
         At(1.6, send(c.FSD_STANCE, 40), "a stance set before the match: 0, and kept"),
         At(4.0, send(c.FSD_GOTO, "12.40", "3.05"), "not integers: 2"),
-        At(4.5, stick(Stick(0.4, 0.0), 1.0)),
+        At(4.98, stick(Stick(0.4, 0.0), 0.06)),
         At(5.0, tap(3.0), "stick at 40%: 1"),
         At(7.0, send(c.FSD_GOTO, 462, 403), "into a hub, no route: 6"),
         At(9.0, latency(0.4)),
@@ -227,12 +227,12 @@ def _refusals() -> Scenario:
 
 def _no_route() -> Scenario:
     return Scenario("no-route", "REST:600", [
-        At(2.0, tap(4.0)),
+        At(2.0, tap(3.0)),
         At(3.0, park_on_target(), "a robot parks on the target: UNREACHABLE, hold"),
         At(4.0, park_aside(), "a route for 0.3 s"),
         At(4.3, park_on_target(), "the timer kept running: NO_ROUTE 2 s after 3.0"),
         At(6.0, unpark()),
-        At(9.0, tap(4.0)),
+        At(9.0, tap(2.5)),
         At(10.0, park_on_target()),
         At(11.0, park_aside(), "a route for 0.8 s resets the timer"),
         At(11.8, park_on_target(), "NO_ROUTE 2 s after 11.8"),
@@ -242,7 +242,7 @@ def _no_route() -> Scenario:
 
 def _settle() -> Scenario:
     return Scenario("settle-timeout", "REST:600", [
-        At(1.0, circle(0.09), "the robot circles its target instead of stopping"),
+        At(1.0, circle(0.08), "the robot circles its target instead of stopping"),
         At(2.0, tap(3.0), "NO_ROUTE GOTO_SETTLE_S after first coming within ARRIVE_POS_M"),
         At(15.0, circle(0.0)),
         At(16.0, tap(3.0), "settles: REACHED"),

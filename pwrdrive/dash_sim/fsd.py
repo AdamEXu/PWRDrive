@@ -146,9 +146,11 @@ class Step:
 
 
 class FsdController:
-    def __init__(self, planner: Planner, check_latency_s: float = 0.0):
+    def __init__(self, planner: Planner, check_latency_s: float = 0.0, check_driver: bool = True):
+        """`check_driver`: run the engage check before the driver's own engage control too."""
         self.planner = planner
         self.check_latency_s = check_latency_s
+        self.check_driver = check_driver
         self.rule = TakeoverRule()
         self.latch = Latch()
         self.mask = (True, True, True)
@@ -216,7 +218,8 @@ class FsdController:
         if self.drive != before:
             if self.drive == Drive.PARKED:
                 self.offense = 0
-            if self.shown is not None and self.shown.trip == Trip.GOTO_THEN_STOP:
+            goto = self.shown is not None and self.shown.trip == Trip.GOTO_THEN_STOP
+            if goto and self.drive != Drive.HUMAN:
                 self.shown = None
         if self.engaged:
             self.mask = (True, True, True)
@@ -303,7 +306,7 @@ class FsdController:
             return
         if self._drive(inp) != Drive.HUMAN or not inp.inputs_ok:
             return
-        self.why = self.planner.engage_check(None, Trip.NONE)
+        self.why = self.planner.engage_check(None, Trip.NONE) if self.check_driver else ""
         if not self.why:
             if self.pending is not None:
                 self._answer_pending(Ack.NOT_ALLOWED, out)

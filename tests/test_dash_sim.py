@@ -33,7 +33,7 @@ def test_golden_bytes():
     assert c.pack_motion(1.0, 2.0, 0.5, 0, 0, 0, True) == motion
     assert c.unpack_motion(motion) == (1.0, 2.0, 0.5, 0.0, 0.0, 0.0, True)
     assert c.pack_path([(1.0, 2.0)]) == hexbytes("0000803F 00000040")
-    assert c.hello(123456789, c.CAP_FSD) == [1, 0, 2027, 0, 123456789, 1]
+    assert c.hello(123456789, c.CAP_FSD) == [1, 1, 2027, 0, 123456789, 1]
 
 
 def test_struct_types_and_sizes():
@@ -43,10 +43,13 @@ def test_struct_types_and_sizes():
         "struct:DashClock": 4,
         "struct:DashMotion": 25,
         "struct:DashPathPoint": 8,
+        "struct:DashPathMeta": 9,
+        "struct:DashRobot": 12,
+        "struct:DashFsd": 9,
     }
     assert c.TOPICS[c.PATH].type_string == "struct:DashPathPoint[]"
     keep = {name for name, t in c.TOPICS.items() if t.keep_duplicates}
-    assert keep == {c.MOTION, c.PATH, c.ACK}
+    assert keep == {c.MOTION, c.PATH, c.PATH_META, c.ROBOTS, c.ACK}
 
 
 def test_non_finite_motion_is_never_sent():
@@ -107,6 +110,8 @@ def test_wrong_boot_unknown_command_and_bad_arguments():
         (("12345", "0", "auto.select", "Left"), [-1, 5]),
         (("12345", "-7", "auto.select", "Left"), [-1, 5]),
         (("12345", str(2**31), "auto.select", "Left"), [-1, 5]),
+        (("12345", "+9", "auto.select", "Left"), [-1, 5]),
+        (("+12345", "9", "auto.select", "Left"), [9, 5]),
     ],
 )
 def test_a_malformed_command_is_answered_and_uses_nothing_up(cmd, ack):
@@ -128,7 +133,7 @@ def test_a_malformed_nonce_can_then_be_sent_well_formed():
 
 def test_nonce_range_edges():
     h = Commands()
-    for nonce in ("1", str(2**31 - 1), "+9"):
+    for nonce in ("1", str(2**31 - 1)):
         assert h.send(Drive.PARKED, "12345", nonce, "auto.select", "Left") == [int(nonce), 0]
 
 
@@ -236,7 +241,7 @@ def run():
 
 @needs_driver
 def test_hello(run):
-    assert run["hello"] == [1, 0, 2027, 0, run["boot"], 1]
+    assert run["hello"] == [1, 1, 2027, 0, run["boot"], 15]
     assert 0 <= run["boot"] < 2**31
 
 

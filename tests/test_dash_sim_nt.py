@@ -101,7 +101,7 @@ def session(tmp_path_factory):
 
 def test_hello_and_types(session):
     h = session["hello"]
-    assert h[:4] == [1, 0, 2027, 0] and h[5] == 1 and 0 <= h[4] < 2**31
+    assert h[:4] == [1, 1, 2027, 0] and h[5] == 15 and 0 <= h[4] < 2**31
     for name, topic in c.TOPICS.items():
         assert session["types"][name] == topic.type_string, name
     assert session["schemas"] == {s.name: s.schema for s in c.STRUCTS}

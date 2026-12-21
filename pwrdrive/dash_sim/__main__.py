@@ -58,6 +58,12 @@ def main() -> None:
     )
     p.add_argument("--perfect-perception", action="store_true", help="/dash/robots is the truth")
     p.add_argument(
+        "--check-driver-engage",
+        action="store_true",
+        help="run the engage check before the driver's own engage control too (version 3 on "
+        "2026 fails it on most first plans, so FSD stretches then often do not start)",
+    )
+    p.add_argument(
         "--takeover",
         choices=sorted(PUSHES),
         default="fast",
@@ -104,6 +110,7 @@ def main() -> None:
         perfect_perception=args.perfect_perception,
         takeover=args.takeover,
         seed=seed,
+        check_driver_engage=args.check_driver_engage,
         fsd_caps=not args.no_fsd_caps,
         autos=tuple(a for a in args.autos.split(",") if a),
         faults=frozenset(args.fault),

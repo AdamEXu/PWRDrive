@@ -54,8 +54,9 @@ DOCK_GAIN = 2.0  # 1/s
 DOCK_MPS = 1.0
 DOCK_TURN = 2.5  # 1/s
 DOCK_REST_M = 0.02
+CIRCLE_RADPS = 3.0
 ADJUST_M = 0.5  # a target is moved at most this far to fit the robot
-STANDING_MPS = 0.3
+STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
 # sensing as in this simulator.
@@ -469,13 +470,14 @@ class SimWorld:
         out = np.zeros((1, 3), np.float32)
         turn = DOCK_TURN * wrap(tyaw - float(w["yaw"][0])) / self.K.max_omega
         out[0, 2] = max(-1.0, min(1.0, turn))
-        if self.circle_m > 0.0 and d > 1e-6:
-            # A fault for scenarios: orbit the target instead of settling on it.
-            radial = DOCK_GAIN * (d - self.circle_m)
-            vx, vy = radial * dx / d - 0.4 * dy / d, radial * dy / d + 0.4 * dx / d
-            out[0, 0], out[0, 1] = vx / top, vy / top
-            return out
-        speed = 0.0 if d < DOCK_REST_M else min(DOCK_MPS, DOCK_GAIN * d)
+        rest = DOCK_REST_M
+        if self.circle_m > 0.0:
+            # A fault for scenarios: chase a point circling the target, so never settle.
+            a = CIRCLE_RADPS * int(w["tick"]) * TICK
+            dx += self.circle_m * math.cos(a)
+            dy += self.circle_m * math.sin(a)
+            d, rest = math.hypot(dx, dy), 0.0
+        speed = 0.0 if d < rest else min(DOCK_MPS, DOCK_GAIN * d)
         if d > 0:
             out[0, 0], out[0, 1] = speed * dx / d / top, speed * dy / d / top
         return out
