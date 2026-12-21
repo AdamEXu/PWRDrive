@@ -1,5 +1,6 @@
 """Training worlds on several fields at once, and 2026 fields whose structures are moved and resized
-a little, so that a driver learns to see thin structures rather than where they stand.
+a little, so that a driver learns to see thin structures rather than where they stand. Bumps and
+trench openings move with the structures they lie against.
 
 `FieldMix` looks like one `ArenaEnv` to the trainer: its worlds are those of its parts in order.
 """
@@ -15,6 +16,7 @@ import numpy as np
 
 from .arena import ArenaEnv
 from .arena_config import ArenaConfig
+from .field import load_field
 from .human_config import PLAY, HumanArrays, game
 
 SHIFT = 0.10  # m, either way, per structure and axis
@@ -22,6 +24,7 @@ GROW = (0.85, 1.15)  # factor on a structure's half sizes
 THIN = 0.4  # m; a side this short is a trench leg's, and varies more
 THIN_GROW = (0.7, 1.4)
 WALL = 0.01  # m; a structure this close to the wall stays against it
+FACE = 0.05  # m; a bump's or passage's side this close to a structure's face follows it
 
 
 def jittered_obstacles(raw: dict, rng: np.random.Generator) -> list[dict]:
@@ -41,6 +44,44 @@ def jittered_obstacles(raw: dict, rng: np.random.Generator) -> list[dict]:
     return out
 
 
+def _box(v) -> np.ndarray:
+    v = np.asarray(v, float)
+    return np.r_[v.min(0), v.max(0)]
+
+
+def _anchors(box: np.ndarray, obstacles: dict[str, np.ndarray], size: np.ndarray) -> list:
+    """For each side of `box` (x0, y0, x1, y1): None if it lies on the wall, else the nearest
+    parallel face of a structure beside it, as (name, side, offset)."""
+    out = []
+    for side in range(4):
+        axis, value = side % 2, box[side]
+        if value <= WALL or value >= size[axis] - WALL:
+            out.append(None)
+            continue
+        other = 1 - axis
+        best = None
+        for name, b in obstacles.items():
+            apart = max(b[other] - box[other + 2], box[other] - b[other + 2], 0.0)
+            for face in (axis, axis + 2):
+                delta = value - b[face]
+                if abs(delta) <= FACE and (best is None or (abs(delta), apart) < best[0]):
+                    best = ((abs(delta), apart), (name, face, delta))
+        out.append(None if best is None else best[1])
+    return out
+
+
+def _follow(box: np.ndarray, anchors: list, moved: dict[str, np.ndarray]) -> np.ndarray | None:
+    out = box.copy()
+    for side, anchor in enumerate(anchors):
+        if anchor is None:
+            continue
+        name, face, delta = anchor
+        if name not in moved:
+            return None
+        out[side] = moved[name][face] + delta
+    return out if np.all(out[2:] - out[:2] >= 0.05) else None
+
+
 def jittered_game(source: str, rng: np.random.Generator, folder: Path, tag: str) -> str:
     """Writes a field like `source`'s with every structure moved and resized, and a game file
     that plays on it; returns that file's path, for `human_config.game`."""
@@ -53,11 +94,30 @@ def jittered_game(source: str, rng: np.random.Generator, folder: Path, tag: str)
         'units = "m"',
         f"boundary = {raw['boundary']}",
     ]
-    for o in jittered_obstacles(raw, rng):
-        x0, y0, x1, y1 = o["box"]
-        v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-        points = ", ".join(f"[{x:.4f}, {y:.4f}]" for x, y in v)
-        lines += ["", "[[obstacles]]", f'name = "{o["name"]}"', f"vertices = [{points}]"]
+
+    def points(b):
+        x0, y0, x1, y1 = b
+        return ", ".join(f"[{x:.4f}, {y:.4f}]" for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
+
+    jittered = jittered_obstacles(raw, rng)
+    for o in jittered:
+        lines += ["", "[[obstacles]]", f'name = "{o["name"]}"', f"vertices = [{points(o['box'])}]"]
+    size = np.asarray(raw["boundary"][2], float)
+    before = {o["name"]: _box(o["vertices"]) for o in raw["obstacles"]}
+    moved = {o["name"]: np.asarray(o["box"], float) for o in jittered}
+    for z in raw.get("terrain", []):
+        box = _box(z["vertices"])
+        b = _follow(box, _anchors(box, before, size), moved)
+        if b is not None:
+            lines += ["", "[[terrain]]", f'name = "{z["name"]}"', f'kind = "{z["kind"]}"',
+                      f"vertices = [{points(b)}]"]  # fmt: skip
+    for q in raw.get("passages", []):
+        box = np.asarray(q["rect"], float)
+        b = _follow(box, _anchors(box, before, size), moved)
+        if b is not None:
+            rect = ", ".join(f"{c:.4f}" for c in b)
+            lines += ["", "[[passages]]", f'name = "{q["name"]}"', f'axis = "{q["axis"]}"',
+                      f"rect = [{rect}]"]  # fmt: skip
     folder.mkdir(parents=True, exist_ok=True)
     field = folder / f"field_{tag}.toml"
     field.write_text("\n".join(lines) + "\n")
@@ -67,6 +127,7 @@ def jittered_game(source: str, rng: np.random.Generator, folder: Path, tag: str)
     out.write_text("\n".join(text) + "\n")
     try:
         game(str(out))
+        load_field(field)
     except ValueError:
         return jittered_game(source, rng, folder, tag)
     return str(out)

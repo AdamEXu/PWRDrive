@@ -18,7 +18,15 @@ import numpy as np
 
 from . import policy as v1
 from .arena_config import MAX_ROBOTS
-from .arena_kernel import ARENA_OBS_SIZE, OBS_CAST, OBS_HINT, OBS_PAST, OBS_TRACKS, TRACK_SIZE
+from .arena_kernel import (
+    ARENA_OBS_SIZE,
+    OBS_CAST,
+    OBS_HINT,
+    OBS_KEEPOUT,
+    OBS_PAST,
+    OBS_TRACKS,
+    TRACK_SIZE,
+)
 from .env import EnvSpec
 from .field import REPO_ROOT
 from .kernel import OBS_OTHERS, TARGET_SCALE, VEL_SCALE
@@ -26,10 +34,12 @@ from .kernel import OBS_OTHERS, TARGET_SCALE, VEL_SCALE
 CHECKPOINTS = REPO_ROOT / "runs" / "learned_driving" / "v2"
 
 # Version 1's inputs come first, in its order, so that its weights can be carried over. Versions
-# 2 and 3 stop there; version 4 adds the bumper casts. A checkpoint's input scales say which it is.
+# 2 and 3 stop there; version 4 adds the bumper casts, version 5 the casts that see closed bumps
+# and the nearest passage lane. A checkpoint's input scales say which it is.
 V3_COLUMNS = np.r_[0:OBS_OTHERS, OBS_PAST:OBS_TRACKS, OBS_HINT:OBS_PAST]
 EGO_COLUMNS = np.r_[V3_COLUMNS, OBS_CAST:ARENA_OBS_SIZE]
 V3_EGO_SIZE = len(V3_COLUMNS)
+V4_EGO_SIZE = V3_EGO_SIZE + OBS_KEEPOUT - OBS_CAST
 TRACK_SHARED = [0, 1, 2, 3, 4, 7]
 TRACK_NEW = [c for c in range(TRACK_SIZE) if c not in TRACK_SHARED]
 EGO_SIZE = len(EGO_COLUMNS)
@@ -124,7 +134,7 @@ class ArenaPolicy:
         with np.load(checkpoint) as f:
             self.net = {k[3:]: f[k] for k in f.files if k.startswith("pi/")}
             self.mean, self.std = f["norm/mean"][:EGO_SIZE], f["norm/std"][:EGO_SIZE]
-        if self.mean.shape[0] not in (V3_EGO_SIZE, EGO_SIZE):
+        if self.mean.shape[0] not in (V3_EGO_SIZE, V4_EGO_SIZE, EGO_SIZE):
             raise ValueError(f"{checkpoint} has {self.mean.shape[0]} inputs")
 
     def act(self, obs: np.ndarray, active: np.ndarray) -> np.ndarray:

@@ -150,6 +150,8 @@ def calibrate_casts(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None
 
 
 class Trainer2026(HumanTrainer):
+    parts = PARTS
+
     def __init__(self, args: argparse.Namespace):
         self.args = args
         self.dir = args.out / args.run
@@ -187,7 +189,7 @@ class Trainer2026(HumanTrainer):
         )  # fmt: skip
 
     def game_file(self, k: int) -> str:
-        name = PARTS[k][0]
+        name = self.parts[k][0]
         if not name.endswith("~"):
             return name
         rng = np.random.default_rng((self.args.seed, k, self.meta["iteration"]))
@@ -195,10 +197,10 @@ class Trainer2026(HumanTrainer):
 
     def start_env(self) -> None:
         a = self.args
-        shares = np.array([s for _, s in PARTS])
+        shares = np.array([s for _, s in self.parts])
         sizes = np.floor(shares / shares.sum() * a.worlds).astype(int)
         sizes[0] += a.worlds - sizes.sum()
-        self.games = [self.game_file(k) for k in range(len(PARTS))]
+        self.games = [self.game_file(k) for k in range(len(self.parts))]
         parts = [
             part(g, int(n), self.config(), a.threads, None)
             for g, n in zip(self.games, sizes, strict=True)
@@ -209,7 +211,7 @@ class Trainer2026(HumanTrainer):
         self.env.reset(a.seed * 1_000_003 + self.meta["iteration"] + 500_009)
 
     def rejitter(self) -> None:
-        jittered = [k for k, (name, _) in enumerate(PARTS) if name.endswith("~")]
+        jittered = [k for k, (name, _) in enumerate(self.parts) if name.endswith("~")]
         if not jittered:
             return
         k = jittered[(self.meta["iteration"] // self.args.rejitter) % len(jittered)]

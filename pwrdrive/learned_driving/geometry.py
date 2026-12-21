@@ -192,13 +192,28 @@ def body_cast(F, x, y, yaw, half, ux, uy, reach):
                 - half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
             )
             best = min(best, max(room / du, 0.0))
-    for o in range(F.poly_n.shape[0]):
-        n = F.poly_n[o]
+    return _cast_polygons(F.poly_v, F.poly_h, F.poly_n, x, y, c, s, half, ux, uy, best)
+
+
+@njit
+def keepout_cast(F, x, y, yaw, half, ux, uy, reach):
+    """`body_cast` with the bumps our robot may not cross counted as structures."""
+    best = body_cast(F, x, y, yaw, half, ux, uy, reach)
+    if F.bump_mps > 0.0:
+        return best
+    c, s = math.cos(yaw), math.sin(yaw)
+    return _cast_polygons(F.zone_v, F.zone_h, F.zone_n, x, y, c, s, half, ux, uy, best)
+
+
+@njit
+def _cast_polygons(pv, ph, pn, x, y, c, s, half, ux, uy, best):
+    for o in range(pn.shape[0]):
+        n = pn[o]
         t_in, t_out = -1e18, 1e18
         for k in range(n + 4):
             if k < n:
-                nx, ny = F.poly_h[o, k, 0], F.poly_h[o, k, 1]
-                off = F.poly_h[o, k, 2] + half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+                nx, ny = ph[o, k, 0], ph[o, k, 1]
+                off = ph[o, k, 2] + half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
             else:
                 q = k - n
                 nx, ny = (c, s) if q % 2 == 0 else (-s, c)
@@ -206,7 +221,7 @@ def body_cast(F, x, y, yaw, half, ux, uy, reach):
                     nx, ny = -nx, -ny
                 off = -1e18
                 for v in range(n):
-                    off = max(off, nx * F.poly_v[o, v, 0] + ny * F.poly_v[o, v, 1])
+                    off = max(off, nx * pv[o, v, 0] + ny * pv[o, v, 1])
                 off += half
             a = nx * x + ny * y - off
             du = nx * ux + ny * uy
@@ -223,6 +238,21 @@ def body_cast(F, x, y, yaw, half, ux, uy, reach):
         if t_in <= t_out and t_out >= 0.0:
             best = min(best, max(t_in, 0.0))
     return best
+
+
+@njit
+def nearest_lane(F, x, y):
+    """(lane, distance) of the lane whose band, run-outs included, is nearest to (x, y); lane
+    -1 on a field without lanes."""
+    best, at = 1e18, -1
+    for k in range(F.lane.shape[0]):
+        b = F.lane[k]
+        dx = max(b[0] - x, 0.0, x - b[2])
+        dy = max(b[1] - y, 0.0, y - b[3])
+        d = math.hypot(dx, dy)
+        if d < best:
+            best, at = d, k
+    return at, best
 
 
 @njit

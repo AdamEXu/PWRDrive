@@ -88,7 +88,7 @@ class Behaviour(IntEnum):
 TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
 TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
 HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
-HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "held_out_v4", "sandbox")
+HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "held_out_v4", "held_out_v5", "sandbox")
 # Not a `Lineup`: evaluations and training loop over those, and this one needs a game file.
 HUMAN_MATCH = len(Lineup)  # three against three, everyone but the primary a human-like robot
 
@@ -161,6 +161,15 @@ class ArenaReward:
     # switch * (change of the commanded velocity, as a share of top speed, beyond switch_dead)^2.
     switch: float = 0.0
     switch_dead: float = 0.15
+    # Route seconds at the robot's own top speed: per second of route removed, on top of
+    # `progress` per metre. Neither pays while the target has no route.
+    progress_s: float = 0.0
+    touch: float = 0.0  # each time it touches a structure without having been pushed there
+    # Running into a teammate, judged along the line between the centres when the robot brought
+    # at least half of the closing speed: team_hit per (m/s)^2 above free_speed, as `hit` is,
+    # and partner_hard once a touch closes faster than `ArenaConfig.partner_hard_mps`.
+    team_hit: float = 0.0
+    partner_hard: float = 0.0
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
@@ -193,6 +202,7 @@ class ArenaConfig:
     target_clearance: float = 0.15
     min_travel: float = 2.0
     near_structure_targets: float = 0.5
+    trench_targets: float = 0.0  # share of the primary's targets on a passage's lane
     other_half_size: Pair = EnvConfig().other_half_size
     other_speed: Pair = EnvConfig().other_speed  # m/s, traffic
     blocker_speed: Pair = EnvConfig().blocker_speed  # share of its mark's top speed
@@ -204,6 +214,7 @@ class ArenaConfig:
     crash_speed: float = 1.0  # m/s into the surface
     shove_window_s: float = 0.5
     hard_hit_speed: float = 2.0  # m/s; only for the statistics
+    partner_hard_mps: float = 1.0  # m/s of closing speed along the centres' line
     pin_limit_s: float = 3.0
     pin_distance: float = 6 * 0.3048  # m
     pin_clear_s: float = 3.0
