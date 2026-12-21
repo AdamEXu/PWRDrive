@@ -56,6 +56,7 @@ HIDDEN = 128
 CRITIC_HIDDEN = 256
 STD_FLOOR = 0.1
 BATCH = 8192
+LR = 5e-4
 VALID_SEED = 4242
 SWAP_LIMIT_MB = 4096
 DISK_FLOOR_GB = 8.0
@@ -81,7 +82,8 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
         V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
         work = np.empty((5, 4))
         touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
-        o, pv, a, mu = np.empty(ds.OBS_SIZE), np.empty(ds.PRIV_SIZE), np.empty(3), np.empty(3)
+        o, pv = np.empty(ds.OBS_SIZE), np.empty(ds.PRIV_SIZE)
+        a, mu = np.empty(ds.N_ACT), np.empty(ds.N_ACT)
         acc = np.empty(sp.N_ACC)
         steps, cur = 0, -1
         open_[q] = 0
@@ -99,7 +101,8 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
                 ds.reset_memory(sk)
                 pf[:] = 0.0
                 e[E_PHASE], e[E_MARK] = OFF, -1.0
-                e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, 8.0) / TICK
+                first = 100.0 if e[E_MATCH] == 1.0 else 8.0
+                e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, first) / TICK
                 continue
             tick = w.tick
             m = int(e[E_MARK])
@@ -149,7 +152,7 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, base, F, K, P, passages, theta, std
                             cx, cy, cw = _steer(w, F, K, 0, P, st, seen, passages, m)
                         else:
                             ds.mlp(theta, o, mu)
-                            for c in range(3):
+                            for c in range(ds.N_ACT):
                                 a[c] = mu[c] + std[c] * noise[q, steps, c]
                             mean[q, steps] = mu
                             act[q, steps] = a
@@ -190,7 +193,7 @@ class Worlds:
         self.LEAVE, self.PF = np.zeros((n, MAX_ROBOTS)), np.zeros((n, MAX_ROBOTS))
         self.obs = np.zeros((n, T, ds.OBS_SIZE))
         self.priv = np.zeros((n, T, ds.PRIV_SIZE))
-        self.act, self.mean = np.zeros((n, T, 3)), np.zeros((n, T, 3))
+        self.act, self.mean = np.zeros((n, T, ds.N_ACT)), np.zeros((n, T, ds.N_ACT))
         self.rew, self.done = np.zeros((n, T)), np.zeros((n, T), np.uint8)
         self.stat = np.zeros((n, T, N_STAT))
         self.last_obs, self.last_priv = np.zeros((n, ds.OBS_SIZE)), np.zeros((n, ds.PRIV_SIZE))
@@ -247,7 +250,7 @@ class Model:
     def __init__(self, params: dict, norm: dict):
         self.params = tree_map(mx.array, params)
         self.norm = {k: mx.array(v) for k, v in norm.items()}
-        self.opt = optim.Adam(learning_rate=3e-4)
+        self.opt = optim.Adam(learning_rate=LR)
 
     def theta(self) -> np.ndarray:
         net = {k: np.array(v, float) for k, v in self.params["pi"].items()}
@@ -399,15 +402,15 @@ def clone(run: str, worlds: int, steps: int, threads: int, rounds: int, epochs: 
     log = _dirs(run)[0] / "log.jsonl"
     w = Worlds(worlds, steps, threads, seed=1)
     obs, priv, act, ret = [], [], [], []
-    noise = np.zeros((worlds, steps, 3))
+    noise = np.zeros((worlds, steps, ds.N_ACT))
     dummy = np.zeros(1)
     for k in range(rounds):
         t = time.time()
-        w.run(dummy, np.zeros(3), noise, teacher=True)
+        w.run(dummy, np.zeros(ds.N_ACT), noise, teacher=True)
         _, r = advantages(w.rew, w.done, np.zeros_like(w.rew), np.zeros(worlds), w.open, 0.995, 1.0)
         obs.append(w.obs.reshape(-1, ds.OBS_SIZE).copy())
         priv.append(w.priv.reshape(-1, ds.PRIV_SIZE).copy())
-        act.append(w.act.reshape(-1, 3).copy())
+        act.append(w.act.reshape(-1, ds.N_ACT).copy())
         ret.append(r.reshape(-1))
         _say(log, stage="clone data", round=k, seconds=round(time.time() - t, 1), **_summary(w))
     obs, priv, act, ret = (np.concatenate(x) for x in (obs, priv, act, ret))
@@ -419,9 +422,9 @@ def clone(run: str, worlds: int, steps: int, threads: int, rounds: int, epochs: 
     norm = {k: v.astype(np.float32) for k, v in norm.items()}
     rng = np.random.default_rng(0)
     params = {
-        "pi": init_mlp(rng, ds.OBS_SIZE, HIDDEN, 3, 0.1),
+        "pi": init_mlp(rng, ds.OBS_SIZE, HIDDEN, ds.N_ACT, 0.1),
         "vf": init_mlp(rng, ds.OBS_SIZE + ds.PRIV_SIZE, CRITIC_HIDDEN, 1, 1.0),
-        "log_std": np.full(3, math.log(0.3), np.float32),
+        "log_std": np.full(ds.N_ACT, math.log(0.3), np.float32),
     }
     model = Model(params, norm)
     model.opt = optim.Adam(learning_rate=1e-3)
@@ -443,22 +446,27 @@ def clone(run: str, worlds: int, steps: int, threads: int, rounds: int, epochs: 
             total, vtotal = total + float(loss), vtotal + float(vloss)
         batches = max(n // BATCH, 1)
         _say(log, stage="clone fit", epoch=epoch, loss=total / batches, value_loss=vtotal / batches)
-    model.opt = optim.Adam(learning_rate=3e-4)
+    model.opt = optim.Adam(learning_rate=LR)
     return model
 
 
 def validate(theta: np.ndarray, n: int, threads: int, cache: dict) -> dict:
     """The skill against no defense and the shadow on validation cases, in points per second of
-    spell: denied, less the points its costs are worth."""
+    spell: denied, less the points its costs are worth; and what pushing gives of its denial."""
     c = cache.setdefault("cases", sp.cases(n, VALID_SEED))
     for arm in ("none", "shadow"):
         if arm not in cache:
             cache[arm] = sp.play(arm, c, threads=threads)
-    skill = sp.play("skill", c, theta, threads=threads)
-    r = sp.compare({"none": cache["none"], "shadow": cache["shadow"], "skill": skill})
+    arms = {
+        "none": cache["none"],
+        "shadow": cache["shadow"],
+        "skill": sp.play("skill", c, theta, threads=threads),
+        "skill gentle": sp.play("skill", c, theta, gentle=True, threads=threads),
+    }
+    r = sp.compare(arms)
     out = {}
     for arm in ("shadow", "skill"):
-        o = cache[arm] if arm == "shadow" else skill
+        o = arms[arm]
         valid = (cache["none"][:, sp.V_VALID] == 1) & (o[:, sp.V_VALID] == 1)
         spell = o[valid, sp.V_SPELL_S].sum()
         cost = sp.penalty_rows(o[valid, sp.V_ACC :]).sum() / spell
@@ -466,9 +474,11 @@ def validate(theta: np.ndarray, n: int, threads: int, cache: dict) -> dict:
             "denied per s": r[arm]["denied per spell s"].mean,
             "share": r[arm]["denial share"].mean,
             "fouls per s": r[arm]["fouls per spell s"].mean,
+            "pin count share": r[arm]["pin count share"].mean,
             "crashes per 100": r[arm]["crashes per 100 spells"].mean,
             "score": r[arm]["denied per spell s"].mean - cost,
         }
+    out["skill"]["push share"] = r["skill"]["push share"].mean
     return out
 
 
@@ -482,6 +492,8 @@ def train(run: str, minutes: float, worlds: int, steps: int, threads: int, args)
     if found is not None:
         model, meta = Model.load(found)
         _say(log, stage="resume", path=str(found), iteration=meta["iteration"])
+        if args.reset_best:
+            meta["best"] = -1e9
     else:
         found = _latest(run, "clone.npz")
         if found is not None:
@@ -508,13 +520,13 @@ def train(run: str, minutes: float, worlds: int, steps: int, threads: int, args)
             why = _trouble()
         t = time.time()
         it = meta["iteration"] + 1
-        noise = rng.standard_normal((worlds, steps, 3))
+        noise = rng.standard_normal((worlds, steps, ds.N_ACT))
         theta, std = model.theta(), model.std()
         w.run(theta, std, noise, teacher=False)
         t_roll = time.time() - t
         obs = w.obs.reshape(-1, ds.OBS_SIZE)
         priv = w.priv.reshape(-1, ds.PRIV_SIZE)
-        act, mean = w.act.reshape(-1, 3), w.mean.reshape(-1, 3)
+        act, mean = w.act.reshape(-1, ds.N_ACT), w.mean.reshape(-1, ds.N_ACT)
         values = model.values(obs, priv).reshape(worlds, steps)
         last = model.values(w.last_obs, w.last_priv)
         adv, ret = advantages(w.rew, w.done, values, last, w.open, args.gamma, args.lam)
@@ -543,7 +555,7 @@ def train(run: str, minutes: float, worlds: int, steps: int, threads: int, args)
              **_summary(w))  # fmt: skip
         if it % args.valid_every == 0:
             v = validate(model.theta(), args.valid, threads, cache)
-            better = v["skill"]["score"] > meta["best"]
+            better = bool(v["skill"]["score"] > meta["best"])
             if better:
                 meta["best"] = v["skill"]["score"]
             _say(log, stage="validate", iteration=it, best=better, **v)
@@ -570,6 +582,7 @@ def main() -> None:
     p.add_argument("--clone-epochs", type=int, default=30)
     p.add_argument("--valid", type=int, default=1500)
     p.add_argument("--valid-every", type=int, default=10)
+    p.add_argument("--reset-best", action="store_true", help="after a change of the reward")
     args = p.parse_args()
     train(args.run, args.minutes, args.worlds, args.steps, args.threads, args)
 

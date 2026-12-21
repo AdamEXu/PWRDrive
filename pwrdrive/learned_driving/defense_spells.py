@@ -29,6 +29,7 @@ from .defense import (
     STATE,
     _pick_mark,
     _watch_scores,
+    deny_point,
     passage_table,
     reset,
     settings,
@@ -63,8 +64,9 @@ RESEED = np.uint64(0x5DEECE66D2F1A3B7)
 
 # Counted per physics tick: our fouls, crashes into structures (ours, and opponents' while we
 # touch them), impact price on structures, contact with the mark and how far it went backward.
-A_MINOR, A_MAJOR, A_ZONE, A_CRASH, A_SHOVED, A_STRUCT, A_CONTACT, A_BACK, A_JAMMED = range(9)
-N_ACC = 9
+(A_MINOR, A_MAJOR, A_ZONE, A_CRASH, A_SHOVED, A_STRUCT, A_CONTACT, A_BACK, A_JAMMED,
+ A_PIN) = range(10)  # fmt: skip
+N_ACC = 10
 ARMS = {"none": 0, "shadow": 1, "skill": 2}
 NONE, SHADOW, SKILL = 0, 1, 2
 # Per case of the test.
@@ -185,9 +187,11 @@ def before_tick(w, touched, before):
 @njit
 def account(w, F, K, m, touched, before, pf, acc):
     """What the tick just played cost us, into `acc`."""
+    pinning = False
     for i in range(w.n):
         if w.team[i] == w.team[0]:
             continue
+        pinning = pinning or w.pin[0, i] > 0.0
         if w.pfouls[0, i] > pf[i]:
             acc[A_MINOR if w.pfouls[0, i] == 1 else A_MAJOR] += 1.0
         pf[i] = w.pfouls[0, i]
@@ -203,12 +207,16 @@ def account(w, F, K, m, touched, before, pf, acc):
     if w.shitmax[0] >= K.crash_speed > before[0]:
         acc[A_JAMMED if ak._shoved(w, K, 0) else A_CRASH] += 1.0
     acc[A_STRUCT] += w.c_shit[0] - before[MAX_ROBOTS]
+    if pinning:
+        acc[A_PIN] += TICK
 
 
 # Points per foul, as a share of its value in the manual, and per crash into a structure: ours
 # driving in at the arena's crash speed, ours while another robot shoves us, an opponent's while
-# we touch it; and per unit of impact price on structures.
-FOUL_WEIGHT, CRASH, JAMMED, SHOVED, IMPACT = 1.5, 0.5, 0.25, 1.0, 0.1
+# we touch it; per unit of impact price on structures; per second that a referee counts a pin
+# against us, since a foul is too rare to learn from alone; and per metre we push the mark back
+# from where it is going, since pushing rests on guessed physics.
+FOUL_WEIGHT, CRASH, JAMMED, SHOVED, IMPACT, PIN, BACK = 1.5, 0.5, 0.25, 1.0, 0.1, 0.25, 0.3
 
 
 @njit
@@ -220,6 +228,8 @@ def penalty_of(acc, minor, major):
         + JAMMED * acc[A_JAMMED]
         + SHOVED * acc[A_SHOVED]
         + IMPACT * acc[A_STRUCT]
+        + PIN * acc[A_PIN]
+        + BACK * acc[A_BACK]
     )
 
 
@@ -239,86 +249,132 @@ def _sums(w, team):
     return theirs, ours
 
 
+# Per recorded frame: the tick, whether our robot defends, the mark, the mark's points, our
+# fouls so far, where the mark was last seen scoring; then by robot x, y and yaw.
+R_TICK, R_DEFENDING, R_MARK, R_POINTS, R_FOULS, R_DENY_X, R_DENY_Y = range(7)
+R_POSE = 7
+R_SIZE = R_POSE + 3 * MAX_ROBOTS
+FRAME_TICKS = 2
+
+
+@njit
+def _record(w, F, K, seen, rec, k, defending, m, acc):
+    if k >= rec.shape[0]:
+        return k
+    r = rec[k]
+    r[R_TICK], r[R_DEFENDING], r[R_MARK] = w.tick, 1.0 if defending else 0.0, m
+    r[R_POINTS] = w.hm[m, M_BANKED] if m >= 0 else 0.0
+    if m >= 0:
+        r[R_DENY_X], r[R_DENY_Y] = deny_point(w, F, K, m, seen)
+    r[R_FOULS] = acc[A_MINOR] + acc[A_MAJOR] + acc[A_ZONE]
+    for j in range(MAX_ROBOTS):
+        r[R_POSE + 3 * j], r[R_POSE + 3 * j + 1], r[R_POSE + 3 * j + 2] = w.x[j], w.y[j], w.yaw[j]
+    return k + 1
+
+
+@njit
+def one_spell(S, q, F, K, P, passages, seed, t0, pick, start_m, spell_s, ratio, arm, theta,
+              samples, o, rec, lead_s):  # fmt: skip
+    """Case `q` in world `q` for one arm, into `o`; with `rec` rows, a frame every
+    FRAME_TICKS from `lead_s` before the spell to the end of its tail."""
+    dk = K.decision_ticks
+    w = S[q]
+    o[:] = 0.0
+    leave = np.empty(MAX_ROBOTS)
+    total = new_match(S, q, F, K, seed, samples, leave)
+    st, seen = np.empty(STATE), np.empty((MAX_ROBOTS, SEEN))
+    reset(st, seen)
+    sk = np.empty(ds.K_SIZE)
+    ds.reset_memory(sk)
+    cs = np.empty(MAX_CONTACTS, CONTACT)
+    V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
+    work = np.empty((5, 4))
+    touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
+    pf = np.zeros(MAX_ROBOTS)
+    start = SETTLE_TICKS + int(t0 / TICK)
+    latest = start + int(30.0 / TICK)
+    acc = o[V_ACC:]
+    lead = np.zeros((int(lead_s / TICK / FRAME_TICKS) + 1, R_SIZE))
+    k = 0
+    m = -1
+    while w.tick < total:
+        if w.tick % dk == 0 and w.tick >= start and ds._hub_at(w, K, 1 - w.team[0], w.tick):
+            m = choose_mark(w, F, K, P, st, seen, pick)
+            if m >= 0 or w.tick >= latest:
+                break
+        if w.tick % dk == 0:
+            for j in range(MAX_ROBOTS):
+                cx = cy = cw = 0.0
+                if w.tick >= SETTLE_TICKS:
+                    cx, cy, cw = our_play(w, F, K, j, leave, seen, sk)
+                ak._send(w, K, j, cx, cy, cw)
+        ak.physics_tick(w, F, K, cs, V, H, work)
+        if rec.shape[0] > 0 and w.tick % FRAME_TICKS == 0:
+            _record(w, F, K, seen, lead, k % lead.shape[0], False, -1, acc)
+            k += 1
+    if m < 0:
+        return
+    kept = min(k, lead.shape[0], rec.shape[0])
+    for r in range(kept):
+        rec[r] = lead[(k - kept + r) % lead.shape[0]]
+        rec[r, R_MARK] = m
+        rec[r, R_DENY_X], rec[r, R_DENY_Y] = deny_point(w, F, K, m, seen)
+    if start_m > 0.0:
+        o[V_START_M] = start_m if place_near(w, F, m, start_m) else 0.0
+    if o[V_START_M] == 0.0:
+        o[V_START_M] = np.hypot(w.x[0] - w.x[m], w.y[0] - w.y[m])
+    w.rng = _mix(np.uint64(seed) ^ RESEED)
+    until = w.tick + int(round(spell_s / TICK / dk)) * dk
+    end = until + int(TAIL_S / TICK)
+    defending = arm != NONE
+    if defending:
+        begin_spell(w, m, ratio)
+    for i in range(w.n):
+        pf[i] = w.pfouls[0, i]
+    mark0 = w.hm[m, M_BANKED]
+    for r in range(kept):
+        rec[r, R_POINTS] = mark0
+    theirs0, ours0 = _sums(w, w.team[0])
+    o[V_VALID], o[V_SPELL_S] = 1.0, (until - w.tick) * TICK
+    while w.tick < end and w.tick < total:
+        if w.tick == until:
+            o[V_MARK_SPELL] = w.hm[m, M_BANKED] - mark0
+        if defending and (w.tick >= until or not legal(w, F, K, P, m)):
+            end_spell(w, F, K, ratio)
+            defending = False
+        if w.tick % dk == 0:
+            for j in range(MAX_ROBOTS):
+                if j == 0 and defending:
+                    if arm == SHADOW:
+                        cx, cy, cw = shadow_follow(w, F, K, 0, P, st, seen, passages, m)
+                    else:
+                        cx, cy, cw = ds.skill_follow(
+                            w, F, K, 0, P, st, seen, passages, m, theta, sk
+                        )
+                else:
+                    cx, cy, cw = our_play(w, F, K, j, leave, seen, sk)
+                ak._send(w, K, j, cx, cy, cw)
+            if defending:
+                o[V_DEFENDED_S] += TICK * dk
+        if rec.shape[0] > 0 and w.tick % FRAME_TICKS == 0:
+            kept = _record(w, F, K, seen, rec, kept, defending, m, acc)
+        before_tick(w, touched, before)
+        ak.physics_tick(w, F, K, cs, V, H, work)
+        account(w, F, K, m, touched, before, pf, acc)
+    if w.tick < until:
+        o[V_MARK_SPELL] = w.hm[m, M_BANKED] - mark0
+    o[V_MARK_TAIL] = w.hm[m, M_BANKED] - mark0 - o[V_MARK_SPELL]
+    theirs, ours = _sums(w, w.team[0])
+    o[V_THEIRS], o[V_OURS] = theirs - theirs0, ours - ours0
+
+
 @nb.njit(parallel=True, cache=True, error_model="numpy")
 def _spells(S, F, K, P, passages, seeds, t0, pick, start_m, spell_s, ratio, arm, theta, samples,
             out):  # fmt: skip
-    dk = K.decision_ticks
+    none = np.zeros((0, R_SIZE))
     for q in nb.prange(S.shape[0]):
-        w = S[q]
-        o = out[q]
-        o[:] = 0.0
-        leave = np.empty(MAX_ROBOTS)
-        total = new_match(S, q, F, K, seeds[q], samples, leave)
-        st, seen = np.empty(STATE), np.empty((MAX_ROBOTS, SEEN))
-        reset(st, seen)
-        sk = np.empty(ds.K_SIZE)
-        ds.reset_memory(sk)
-        cs = np.empty(MAX_CONTACTS, CONTACT)
-        V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
-        work = np.empty((5, 4))
-        touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
-        pf = np.zeros(MAX_ROBOTS)
-        start = SETTLE_TICKS + int(t0[q] / TICK)
-        latest = start + int(30.0 / TICK)
-        m = -1
-        while w.tick < total:
-            if w.tick % dk == 0 and w.tick >= start and ds._hub_at(w, K, 1 - w.team[0], w.tick):
-                m = choose_mark(w, F, K, P, st, seen, pick[q])
-                if m >= 0 or w.tick >= latest:
-                    break
-            if w.tick % dk == 0:
-                for j in range(MAX_ROBOTS):
-                    cx = cy = cw = 0.0
-                    if w.tick >= SETTLE_TICKS:
-                        cx, cy, cw = our_play(w, F, K, j, leave, seen, sk)
-                    ak._send(w, K, j, cx, cy, cw)
-            ak.physics_tick(w, F, K, cs, V, H, work)
-        if m < 0:
-            continue
-        if start_m[q] > 0.0:
-            o[V_START_M] = start_m[q] if place_near(w, F, m, start_m[q]) else 0.0
-        if o[V_START_M] == 0.0:
-            o[V_START_M] = np.hypot(w.x[0] - w.x[m], w.y[0] - w.y[m])
-        w.rng = _mix(np.uint64(seeds[q]) ^ RESEED)
-        until = w.tick + int(round(spell_s[q] / TICK / dk)) * dk
-        end = until + int(TAIL_S / TICK)
-        defending = arm != NONE
-        if defending:
-            begin_spell(w, m, ratio[q])
-        for i in range(w.n):
-            pf[i] = w.pfouls[0, i]
-        mark0 = w.hm[m, M_BANKED]
-        theirs0, ours0 = _sums(w, w.team[0])
-        o[V_VALID], o[V_SPELL_S] = 1.0, (until - w.tick) * TICK
-        acc = o[V_ACC:]
-        while w.tick < end and w.tick < total:
-            if w.tick == until:
-                o[V_MARK_SPELL] = w.hm[m, M_BANKED] - mark0
-            if defending and (w.tick >= until or not legal(w, F, K, P, m)):
-                end_spell(w, F, K, ratio[q])
-                defending = False
-            if w.tick % dk == 0:
-                for j in range(MAX_ROBOTS):
-                    if j == 0 and defending:
-                        if arm == SHADOW:
-                            cx, cy, cw = shadow_follow(w, F, K, 0, P, st, seen, passages, m)
-                        else:
-                            cx, cy, cw = ds.skill_follow(
-                                w, F, K, 0, P, st, seen, passages, m, theta, sk
-                            )
-                    else:
-                        cx, cy, cw = our_play(w, F, K, j, leave, seen, sk)
-                    ak._send(w, K, j, cx, cy, cw)
-                if defending:
-                    o[V_DEFENDED_S] += TICK * dk
-            before_tick(w, touched, before)
-            ak.physics_tick(w, F, K, cs, V, H, work)
-            account(w, F, K, m, touched, before, pf, acc)
-        if w.tick < until:
-            o[V_MARK_SPELL] = w.hm[m, M_BANKED] - mark0
-        o[V_MARK_TAIL] = w.hm[m, M_BANKED] - mark0 - o[V_MARK_SPELL]
-        theirs, ours = _sums(w, w.team[0])
-        o[V_THEIRS], o[V_OURS] = theirs - theirs0, ours - ours0
+        one_spell(S, q, F, K, P, passages, seeds[q], t0[q], pick[q], start_m[q], spell_s[q],
+                  ratio[q], arm, theta, samples, out[q], none, 0.0)  # fmt: skip
 
 
 def cases(n: int, seed: int, teleport: float = 0.4) -> dict[str, np.ndarray]:
@@ -397,6 +453,7 @@ def compare(arms: dict[str, np.ndarray], rng_seed: int = 5) -> dict:
             "opponents pushed into structures per 100": interval(100.0 * acc[:, A_SHOVED]),
             "structure impact price per spell": interval(acc[:, A_STRUCT]),
             "contact share": ratio_interval(acc[:, A_CONTACT], spell, rng),
+            "pin count share": ratio_interval(acc[:, A_PIN], spell, rng),
             "pushed back m per spell": interval(acc[:, A_BACK]),
             "our points lost": interval(base[:, V_OURS] - o[:, V_OURS]),
             "defended s": interval(o[:, V_DEFENDED_S]),

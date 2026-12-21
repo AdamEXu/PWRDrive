@@ -1,12 +1,14 @@
 """A learned defense skill: against one mark, where to stand and how hard to close on it.
 
 A small network reads what our robot can see of the mark, the place it scores, the rules' counts
-and the robots and structures around, and answers with a point within 3 m of the mark, in the
-mark's frame (along the way from the mark to the place it scores, and across it), and a closing
-speed of 0 to 1.5 m/s. The shadow's shield (`defense.steer_to`) drives there: it lets go of
-pins in time, keeps out of protected zones and hands off the robots in them, does not close the
-second passage of a 2026 pair, and routes around structures. The rules are masked, in training
-too; what the network learns is position and timing.
+and the robots and structures around, and answers with a point and a closing speed of 0 to
+1.5 m/s. The point is within 3 m of an anchor, in the mark's frame (along the way from the mark
+to the place it scores, and across it); the anchor lies on that way, anywhere from the mark to
+the place itself, so it can wait where the mark is going. The shadow's shield
+(`defense.steer_to`) drives there: it lets go of pins in time, keeps out of protected zones and
+hands off the robots in them, does not close the second passage of a 2026 pair, and routes
+around structures. The rules are masked, in training too; what the network learns is position
+and timing.
 
 `defense_train` trains it; `skill_follow` plays it wherever the shadow played.
 """
@@ -68,7 +70,7 @@ from .human_kernel import (
 
 REACH = 3.0  # m from the mark, the farthest point it may choose
 CLOSING = 1.5  # m/s toward the mark over the mark's own speed, the most it may choose
-N_ACT = 3
+N_ACT = 4
 PROBES = 8
 PROBE_M = 0.8
 OTHERS = 4
@@ -295,11 +297,13 @@ def prepare(w, F, K, j, P, st, seen, sk, m, o):
 @njit
 def command(w, F, K, j, P, st, seen, passages, m, a, sk):
     """The field-relative command for action `a` against mark `m`."""
-    a0, a1, a2 = clip(a[0], -1.0, 1.0), clip(a[1], -1.0, 1.0), clip(a[2], -1.0, 1.0)
-    sk[K_PREV], sk[K_PREV + 1], sk[K_PREV + 2] = a0, a1, a2
-    ux, uy, vx, vy, _, _, _ = frame(w, F, K, j, m, seen)
-    px = w.x[m] + REACH * (a0 * ux + a1 * vx)
-    py = w.y[m] + REACH * (a0 * uy + a1 * vy)
+    for c in range(N_ACT):
+        sk[K_PREV + c] = clip(a[c], -1.0, 1.0)
+    a0, a1, a2, a3 = sk[K_PREV], sk[K_PREV + 1], sk[K_PREV + 2], sk[K_PREV + 3]
+    ux, uy, vx, vy, dx, dy, _ = frame(w, F, K, j, m, seen)
+    along = 0.5 * (a3 + 1.0)
+    px = w.x[m] + along * (dx - w.x[m]) + REACH * (a0 * ux + a1 * vx)
+    py = w.y[m] + along * (dy - w.y[m]) + REACH * (a0 * uy + a1 * vy)
     return steer_to(w, F, K, j, P, st, passages, m, px, py, 0.5 * (a2 + 1.0) * CLOSING)
 
 
@@ -312,6 +316,7 @@ def shadow_action(w, F, K, j, P, seen, m, a):
     a[0] = clip((rx * ux + ry * uy) / REACH, -1.0, 1.0)
     a[1] = clip((rx * vx + ry * vy) / REACH, -1.0, 1.0)
     a[2] = clip(2.0 * P[P_CLOSING] / CLOSING - 1.0, -1.0, 1.0)
+    a[3] = -1.0
 
 
 @njit

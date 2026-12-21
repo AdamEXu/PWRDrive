@@ -24,9 +24,9 @@ from tests.test_defense import world
 def random_model(seed=0, closing=0.0):
     rng = np.random.default_rng(seed)
     params = {
-        "pi": dt.init_mlp(rng, ds.OBS_SIZE, 16, 3, 1.0),
+        "pi": dt.init_mlp(rng, ds.OBS_SIZE, 16, ds.N_ACT, 1.0),
         "vf": dt.init_mlp(rng, ds.OBS_SIZE + ds.PRIV_SIZE, 8, 1, 1.0),
-        "log_std": np.zeros(3, np.float32),
+        "log_std": np.zeros(ds.N_ACT, np.float32),
     }
     params["pi"]["b3"][2] = closing
     n, c = ds.OBS_SIZE, ds.OBS_SIZE + ds.PRIV_SIZE
@@ -41,7 +41,7 @@ def random_model(seed=0, closing=0.0):
 
 @njit
 def _mlp(theta, o):
-    out = np.empty(3)
+    out = np.empty(ds.N_ACT)
     ds.mlp(theta, o, out)
     return out
 
@@ -113,7 +113,7 @@ def test_whatever_it_asks_it_closes_on_its_mark_no_faster_than_the_rules_allow()
     w["speed"][0] = w["max_speed"][0] = 4.5
     P = defense.settings()
     for closing in (-1.0, 0.0, 1.0):
-        toward = _toward(S, F, K, P, 3, np.array([0.0, 0.0, closing]))
+        toward = _toward(S, F, K, P, 3, np.array([0.0, 0.0, closing, -1.0]))
         assert toward <= 0.5 * (closing + 1.0) * ds.CLOSING + 1e-9
 
 
@@ -130,7 +130,7 @@ def test_it_keeps_its_hands_off_a_mark_in_a_zone_that_protects_it():
     w["x"][3], w["y"][3] = x, y
     w["x"][0], w["y"][0] = x + 1.2, y
     w["speed"][0] = w["max_speed"][0] = 4.5
-    toward = _toward(S, F, K, defense.settings(), 3, np.array([-1.0, 0.0, 1.0]))
+    toward = _toward(S, F, K, defense.settings(), 3, np.array([-1.0, 0.0, 1.0, 1.0]))
     assert toward <= 0.0
 
 
@@ -183,7 +183,7 @@ def test_paired_spells_differ_only_in_what_our_robot_does(skill):
 def test_training_worlds_give_samples_rewards_and_episodes():
     w = dt.Worlds(8, 200, threads=2, seed=3)
     model = random_model(4)
-    noise = np.random.default_rng(0).standard_normal((8, 200, 3))
+    noise = np.random.default_rng(0).standard_normal((8, 200, ds.N_ACT))
     w.run(model.theta(), model.std(), noise, teacher=False)
     assert np.isfinite(w.obs).all() and np.isfinite(w.rew).all()
     assert (w.open == 1).all() and w.done.sum() > 0
