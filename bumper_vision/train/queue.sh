@@ -2,8 +2,8 @@
 # Train a list of runs one after another on a Mac in use. Safe to rerun: skips finished runs, continues interrupted ones.
 #   DRIVE=/Volumes/T9 TMPDIR=... sh train/queue.sh runs/train3 "real 0 32" "r1 0 32 _tag --weights yolo11s.pt"
 # Each run: arm, seed, epochs, then optionally a tag and more train.py arguments.
-# Training stops while the laptop is short of memory or disk, needed by another GPU job, or DRIVE is not mounted, and
-# continues from the last epoch. It is frozen in place at heavy thermal pressure or worse, not at moderate. After more
+# Training stops while the laptop is short of memory or disk, needed by another GPU job, or DRIVE fails a timed write,
+# and continues from the last epoch, taking the copy in results/checkpoints on the laptop if DRIVE lost its own. It is frozen in place at heavy thermal pressure or worse, not at moderate. After more
 # than 3 such freezes in an hour, the run restarts lighter: one data worker, then a growing rest after each batch.
 # A new queue takes over a run in progress.
 cd "$(dirname "$0")/.." || exit 1
@@ -14,7 +14,33 @@ trouble() {
     pgrep -f 'pwrdrive\.learned_driving\.(arena_)?train|runs/.*learned_driving.*train|MacOS/Blender (-b|--background)' >/dev/null && echo "another GPU job"
     sysctl -n vm.swapusage | awk '{ gsub("M", "", $6); if ($6 + 0 > 4096) print "swap " $6 "M" }'
     df -k /System/Volumes/Data | awk 'NR == 2 && $4 * 1024 < 8e9 { print "disk " $4 * 1024 / 1e9 " GB" }'
-    [ -z "$DRIVE" ] || mount | grep -q " on $DRIVE (" || echo "$DRIVE is not mounted"
+}
+# A drive that stops answering can stay in the mount table, and a write to it can hang instead of failing.
+drive_sick() {
+    [ -n "$DRIVE" ] || return 0
+    mount | grep -q " on $DRIVE (" || { echo "$DRIVE is not mounted"; return; }
+    train/.venv/bin/python -c '
+import fcntl, os, sys
+data = os.urandom(256)
+with open(sys.argv[1], "wb") as f:
+    f.write(data)
+    f.flush()
+    fcntl.fcntl(f, fcntl.F_FULLFSYNC)
+with open(sys.argv[1], "rb") as f:
+    sys.exit(f.read() != data)
+' "$DRIVE/.queue_health" >/dev/null 2>&1 &
+    probe=$!
+    n=0
+    while kill -0 $probe 2>/dev/null && [ $n -lt 16 ]; do
+        sleep 0.5
+        n=$((n + 1))
+    done
+    if kill -0 $probe 2>/dev/null; then
+        kill -9 $probe 2>/dev/null
+        echo "$DRIVE does not answer"
+    else
+        wait $probe || echo "$DRIVE failed a write"
+    fi
 }
 # 0 nominal, 1 moderate, 2 heavy, 3 trapping, 4 sleeping
 hot() { [ "$(notifyutil -g com.apple.system.thermalpressurelevel | awk '{ print $2 }')" -ge 2 ]; }
@@ -42,7 +68,7 @@ stop() {
 wait_until_clear() {
     clear=0 told=
     while [ $clear -lt 2 ]; do
-        why=$(trouble | tr '\n' ' ')
+        why=$(trouble | tr '\n' ' ')$(drive_sick)
         hot && why="$why hot"
         if [ -z "$why" ]; then
             clear=$((clear + 1))
@@ -73,14 +99,17 @@ for run in "$@"; do
         else
             say "START $out, $(sysctl -n vm.swapusage | awk '{ print $6 }') swap, $(df -h /System/Volumes/Data | awk 'NR == 2 { print $4 }') free"
             # shellcheck disable=SC2046
-            nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" $(lighter_args) >>"$out/log.txt" 2>&1 &
+            nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" \
+                --mirror "$PWD/results/checkpoints/$arm${tag}_s$seed" $(lighter_args) >>"$out/log.txt" 2>&1 &
             pid=$!
             [ $light -gt 0 ] && say "LIGHTER $(lighter_args)"
         fi
-        stopped= frozen=
+        stopped= frozen= ticks=0
         while kill -0 $pid 2>/dev/null; do
             sleep 10
+            ticks=$((ticks + 1))
             stopped=$(trouble | tr '\n' ' ')
+            [ $((ticks % 3)) -eq 0 ] && stopped="$stopped$(drive_sick)"
             if [ -n "$stopped" ]; then
                 say "STOP $stopped"
                 stop

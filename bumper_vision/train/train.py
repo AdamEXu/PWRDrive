@@ -67,11 +67,11 @@ def continue_sampling(trainer):
     trainer.train_loader.sampler.epoch = trainer.start_epoch
 
 
-def keep_copy(trainer):
-    """Copies of both checkpoints after each epoch, and those of the epoch before, so that a shutdown during a write is harmless."""
-    part, copies, older = (trainer.wdir / name for name in ("copies.part", "copies", "copies.older"))
-    part.mkdir(exist_ok=True)
-    for path in (trainer.last, trainer.best):
+def flushed_copies(paths, folder):
+    """Copies in folder/copies, the previous ones in folder/copies.older: safe against shutdowns."""
+    part, copies, older = (folder / name for name in ("copies.part", "copies", "copies.older"))
+    part.mkdir(parents=True, exist_ok=True)
+    for path in paths:
         shutil.copyfile(path, part / path.name)
         with (part / path.name).open("rb+") as f:
             fcntl.fcntl(f, fcntl.F_FULLFSYNC)  # os.fsync leaves the data in the drive's own cache on macOS
@@ -79,6 +79,17 @@ def keep_copy(trainer):
     if copies.exists():
         copies.rename(older)
     part.rename(copies)
+
+
+def keep_copies(mirror):
+    """After each epoch, both checkpoints are copied beside themselves and to mirror, if given."""
+
+    def save(trainer):
+        if mirror:
+            flushed_copies((trainer.last, trainer.best), mirror)
+        flushed_copies((trainer.last, trainer.best), trainer.wdir)
+
+    return save
 
 
 def epoch_of(path):
@@ -89,16 +100,26 @@ def epoch_of(path):
         return None
 
 
-def last_epoch(weights):
-    """Epoch to continue from, after replacing damaged checkpoints by the newest good pair."""
+def last_epoch(weights, mirror=None):
+    """Epoch to continue from, after putting the newest good pair of checkpoints in weights."""
     names = ("last.pt", "best.pt")
-    for folder in (weights, weights / "copies", weights / "copies.older"):
+    folders = [weights, weights / "copies", weights / "copies.older"]
+    if mirror:
+        folders += [mirror / "copies", mirror / "copies.older"]
+    found = []
+    for folder in folders:
         epochs = [epoch_of(folder / name) for name in names]
         if None not in epochs:
-            for name in names if folder != weights else ():
-                shutil.copyfile(folder / name, weights / name)
-            return epochs[0]
-    return None
+            newest = float("inf") if epochs[0] < 0 else epochs[0]
+            found.append((newest, -len(found), folder, epochs[0]))
+    if not found:
+        return None
+    *_, folder, epoch = max(found)
+    if folder != weights:
+        weights.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            shutil.copyfile(folder / name, weights / name)
+    return epoch
 
 
 def main():
@@ -113,6 +134,7 @@ def main():
     p.add_argument("--set", nargs="*", default=[], help="extra Ultralytics arguments, key=number")
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--rest", type=float, default=0, help="seconds of sleep after each batch")
+    p.add_argument("--mirror", type=Path, help="another disk's folder for checkpoint copies")
     args = p.parse_args()
 
     name = f"{args.arm}{args.tag}_s{args.seed}"
@@ -120,7 +142,7 @@ def main():
     if (out / "done").exists():
         return print(f"{name} already done")
     last = out / "weights/last.pt"
-    epoch = last_epoch(last.parent)
+    epoch = last_epoch(last.parent, args.mirror)
     if epoch is not None and epoch >= 0:
         model, settings = YOLO(last), dict(resume=True)
     elif epoch is not None:
@@ -134,13 +156,15 @@ def main():
         )
         settings |= {key: float(value) if "." in value else int(value) for key, value in (s.split("=") for s in args.set)}
     model.add_callback("on_train_start", continue_sampling)
-    model.add_callback("on_model_save", keep_copy)
+    model.add_callback("on_model_save", keep_copies(args.mirror))
     if args.rest:
         model.add_callback("on_train_batch_end", lambda trainer: time.sleep(args.rest))
     start = time.time()
     model.train(trainer=Trainer, device="mps", workers=args.workers, **settings)
     for name in ("copies", "copies.older"):
         shutil.rmtree(out / "weights" / name, ignore_errors=True)
+    if args.mirror:
+        shutil.rmtree(args.mirror, ignore_errors=True)
     (out / "done").write_text(f"{time.time() - start:.0f}\n")
 
 
