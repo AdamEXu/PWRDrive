@@ -33,7 +33,8 @@ from .shield import CAUSES, LEGACY, Intervention, Shield, ShieldConfig
 
 TUNING_SEED = 200_000
 FIRST_SEED = 300_000
-DRIVERS = {"v3": str(V3 / "driver.npz"), "planner": "baseline"}
+DRIVERS = {"v3": str(V3 / "driver.npz"), "v4": str(V3.parent / "v4" / "driver.npz"),
+           "planner": "baseline"}  # fmt: skip
 
 
 class Shielded:
