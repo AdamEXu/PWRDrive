@@ -56,8 +56,8 @@ box = [4.03, 4.63, 5.22, 6.49]
 # pickup and shoots while standing in its scoring place, until empty. Both hubs are active for the
 # first 10 s of teleop and the last 30; between, they take turns in four 25 s SHIFTS, the
 # alliance that starts inactive drawn per match since autonomous is not simulated. Capacity, rate
-# and accuracy by level are GUESSES, set so that a middle alliance lands near the ENERGIZED
-# threshold of 100 FUEL (Table 6-5).
+# and accuracy by level are GUESSES, set so that an alliance's median of about 160 FUEL lies
+# between the ENERGIZED and SUPERCHARGED thresholds of 100 and 360 (Table 6-5).
 [scoring]
 settle = [0.5, 1.5]  # GUESS: s to line up again after a shove
 slow = 0.8  # m/s; faster than this, or touched by an opponent, it cannot score

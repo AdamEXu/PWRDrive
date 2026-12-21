@@ -218,17 +218,23 @@ def summary(name: str, arms: dict[str, np.ndarray]) -> dict:
 
 
 def baseline(name: str, matches: int, seed: int, ratios: tuple[float, ...], threads: int) -> dict:
+    """The four arms, then the shadow letting go of pins at 1 s instead of 2, then other push
+    force ratios."""
     arms = {
         arm: play_arm(name, arm, matches, seed, threads)
         for arm in ("none", "human", "shadow", "gentle")
     }
     result = {"main": summary(name, arms), "ratio": {}}
-    for r in ratios:
-        some = {"none": arms["none"]} | {
-            arm: play_arm(name, arm, matches, seed, threads, ratio=r)
+
+    def pair(**given):
+        return {"none": arms["none"]} | {
+            arm: play_arm(name, arm, matches, seed, threads, **given)
             for arm in ("shadow", "gentle")
         }
-        result["ratio"][r] = summary(name, some)
+
+    result["release 1 s"] = summary(name, pair(release=1.0))
+    for r in ratios:
+        result["ratio"][r] = summary(name, pair(ratio=r))
     return result
 
 
@@ -241,10 +247,11 @@ def show(name: str, result: dict) -> None:
         print(f"  {arm}")
         for k, v in rows.items():
             print(f"    {k:16}{v}")
-    for r, some in result["ratio"].items():
-        print(f"  push ratio {r}: shadow denies {some['shadow']['denied']}, gentle "
-              f"{some['gentle']['denied']}, push share {some['push share']}, fouls "
-              f"{some['shadow']['fouls']}")  # fmt: skip
+    for label, some in (("release 1 s", result["release 1 s"]), *result["ratio"].items()):
+        shadow = some["shadow"]
+        print(f"  {label}: shadow denies {shadow['denied']}, gentle {some['gentle']['denied']}, "
+              f"push share {some['push share']}, fouls {shadow['fouls']}, "
+              f"foul points {shadow['foul points']}")  # fmt: skip
 
 
 def _plain(x):
@@ -294,7 +301,7 @@ def main() -> None:
     p.add_argument("--game", action="append", help="2025, 2026, ...; repeatable")
     p.add_argument("--matches", type=int, default=600)
     p.add_argument("--seed", type=int, default=20261221)
-    p.add_argument("--ratios", type=float, nargs="*", default=(0.6, 1.6))
+    p.add_argument("--ratios", type=float, nargs="*", default=(0.6, 0.8, 1.3, 1.6))
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--out", type=Path, default=None, help="write the numbers here as JSON")
     p.add_argument("--jobs", type=int, default=3, help="processes measuring tracks, for realism")

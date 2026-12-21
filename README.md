@@ -236,6 +236,61 @@ The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is lo
 repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
 then `pick`), and point `--driver` at it if it lives elsewhere.
 
+## Defense: points denied
+
+Each game file under `pwrdrive/learned_driving/human_play/` has a `[scoring]` table from its
+manual: points per visit to a score place by skill level (2022-2025), or FUEL shot while a robot
+stands loaded at its hub (2026, the hubs taking turns in the four 25 s shifts). A score counts
+only if the robot stays on its spot, slow and untouched, for the whole stop: a shove pauses the
+stop and costs 0.5-1.5 s to line up again, a big one sends it back to the spot, and a robot
+hindered for longer than its patience may try another place. Scoring is off unless asked for
+(`human_sim --scored`, `play(scored=True)`); without it every fixed-seed match plays exactly as
+before, which `tests/test_defense.py` holds the judged 2022-2024 matches to.
+
+```sh
+uv run python -m pwrdrive.learned_driving.defense_eval baseline --game 2026 --game 2025
+uv run python -m pwrdrive.learned_driving.defense_eval realism   # 2022-2024 against the data
+```
+
+`baseline` plays full 3v3 matches in pairs on the same seeds and robots: red's slot 0 scores
+(`none`), defends all match as the recorded defenders do (`human`), or is the hand-written
+`shadow` (`pwrdrive/learned_driving/defense.py`): it marks the opponent with the most points per
+second so far, stands 1.1 m goal-side of it on the way to where it last scored, pushes it off its
+spot at 1.5 m/s at most, lets go of a pin at 2.0 s and stays 2 m off until the count is over,
+never touches an opponent in a protected zone, keeps the 2025 one-defender cap and 2026's G419,
+and changes mark every 4-12 s. `gentle` is the shadow that never pushes. 600 pairs per arm,
+seed 20261221, 95% intervals; denial is the opponents' points without a defender minus with
+one, cost is what our alliance scores less, fouls are the defender's, and the margin is denial
+minus cost minus foul points:
+
+| game | arm | their points | denied | cost to us | fouls | foul points | margin |
+|---|---|---|---|---|---|---|---|
+| 2026 | none | 157.3 | | | | | |
+| 2026 | human | 121.5 | 35.7 [32.8, 38.7] | 40.9 | 3.16 | 28.3 | -33.4 [-38.4, -28.3] |
+| 2026 | shadow | 108.4 | 48.8 [45.7, 52.0] | 43.9 | 2.08 | 13.2 | -8.2 [-13.4, -3.0] |
+| 2026 | gentle | 116.3 | 41.0 [38.1, 43.9] | 44.6 | 1.20 | 8.0 | -11.6 [-16.7, -6.5] |
+| 2025 | none | 80.7 | | | | | |
+| 2025 | human | 67.7 | 13.0 [12.0, 14.1] | 20.2 | 4.50 | 23.4 | -30.6 [-32.8, -28.4] |
+| 2025 | shadow | 72.7 | 7.9 [6.9, 9.0] | 22.3 | 1.77 | 7.2 | -21.6 [-23.4, -19.7] |
+| 2025 | gentle | 73.1 | 7.6 [6.5, 8.7] | 22.0 | 1.54 | 7.3 | -21.8 [-23.6, -19.9] |
+
+Pushing gives 16% [11, 21] of the shadow's denial in 2026 and 5% [-8, 16] in 2025, under the
+design's 30% limit. With our pushing force 0.6 to 1.6 times a drawn robot's, the shadow denies
+44.9 to 50.5 points in 2026 and 7.5 to 8.6 in 2025, with push shares of 11-18% and 5-16%. A pin
+count keeps running while the robots are within 72 in, so letting go at 2.0 s leaves a second to
+get that far: the shadow draws 2.06 pin fouls a match in 2026 and 0.86 in 2025; letting go at 1.0 s
+it draws 0.95 fouls in either and denies 41.6 and 7.2. The 2025 zone fouls looked at were
+opponents driving into it at the edge of their reef zone. The 2026 and 2025 scoring tables are
+guesses from the manuals, with no recordings behind them.
+
+`realism` holds 2022-2024 with scoring against the development `check` events nobody tuned on
+(300 matches, seed 77). Median cycles move from 22.0, 30.2 and 26.1 s to 22.1, 30.5 and 26.4 s
+(real 21.6, 28.2 and 18.0; 2024's slow crossings were there before), and the mean distance over
+every measure from 0.320, 0.383 and 0.691 to 0.319, 0.389 and 0.703. Defended robots lose a
+median 1.4, 0.7 and 1.8 s per encounter (real 0.9, 1.5 and 1.7). How often a hindered robot
+tries another place could not be fitted: chances from 0 to 0.9 all land within the noise, so
+the game files keep the guess of 0.2-0.6.
+
 ## Controls
 
 ### Keyboard (dev / fallback / 6th driver)
