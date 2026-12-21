@@ -65,7 +65,7 @@ class ArenaEnv:
             raise ValueError(f"{split!r} must not contain {[b.name for b in HELD_OUT_BEHAVIOURS]}")
         self.num_worlds = n = int(num_worlds)
         self.threads = int(threads)
-        self.field = load_field(self.config.field_path)
+        self.field = load_field(self.config.field_path, **self.config.field_options)
         self.spec = EnvSpec(
             self.field, self.config.decision_dt, self.config.max_omega, ak.ARENA_OBS_SIZE
         )

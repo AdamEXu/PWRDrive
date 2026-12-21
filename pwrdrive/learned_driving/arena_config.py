@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
-from .field import DEFAULT_FIELD
+from .field import _RP, DEFAULT_FIELD, OUR_HALF
 from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
@@ -219,10 +219,25 @@ class ArenaConfig:
     human_level: int = -1  # skill of the robots in a `HUMAN_MATCH`: 0-2, or -1 to draw each
     human_parked: float = 0.0  # share of them that stand parked, as if broken down
     human_defended: float = 0.0  # share of those worlds that begin with one defending the primary
+    # The primary's routing on the field (`field.load_field`): whether it can cross bumps and at
+    # what speed, as `RobotParams` says of our robot; whether it uses the lanes through passages
+    # its footprint fits; whether the field's zones exist at all.
+    bump_crossable: bool = _RP.bump_crossable
+    bump_max_mps: float = _RP.bump_max_mps
+    passages: bool = True
+    field_zones: bool = True
 
     @property
     def decision_dt(self) -> float:
         return TICK * self.decision_ticks
+
+    @property
+    def field_options(self) -> dict:
+        return {
+            "half": OUR_HALF if self.passages else None,
+            "bump_mps": self.bump_max_mps if self.bump_crossable else 0.0,
+            "zones": self.field_zones,
+        }
 
 
 ARENA_RAND = tuple(f.name for f in fields(ArenaRandomization))
@@ -234,7 +249,7 @@ _SHARED = tuple(
     if f.name
     not in (
         "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
-        "human_game",
+        "human_game", "bump_crossable", "bump_max_mps", "passages", "field_zones",
     )
 )  # fmt: skip
 _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")

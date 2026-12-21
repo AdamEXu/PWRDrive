@@ -29,7 +29,7 @@ from typing import NamedTuple
 import numpy as np
 
 from .config import Pair
-from .field import FieldMap, _ccw, _half_planes, _intersect, load_field
+from .field import OTHER_BUMP_MPS, FieldMap, _ccw, _half_planes, _intersect, load_field
 
 PLAY = Path(__file__).with_name("human_play")
 PROFILES = PLAY / "profiles.json"
@@ -162,6 +162,10 @@ def _widened(field: FieldMap, shape: np.ndarray, margin: float) -> np.ndarray:
     return np.array([_intersect(sides[i - 1], sides[i]) for i in range(len(sides))])
 
 
+# Human-like robots cross bumps and keep out of trenches, whatever their size.
+HUMAN_ROUTING = {"half": None, "bump_mps": OTHER_BUMP_MPS}
+
+
 def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rules: Rules,
           margin: float) -> Ways:  # fmt: skip
     """Blue's ways go around red's zones and the other way round."""
@@ -178,7 +182,7 @@ def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rule
             shapes.append(shape)
         # Every variant needs the same number of obstacles; a far away one blocks nothing.
         shapes += [shape - 99.0 for shape in barred[len(shapes) :]]
-        a = load_field(field_path, route_radius=radius, extra=shapes).arrays
+        a = load_field(field_path, route_radius=radius, extra=shapes, **HUMAN_ROUTING).arrays
         out.append((a.grown_h, a.grown_n, a.nav, a.nav_d))
     most = max(len(nav) for _, _, nav, _ in out)
     nodes, between = np.zeros((len(out), most, 2)), np.full((len(out), most, most), 1e9)
@@ -232,7 +236,7 @@ def game(name: str | Path) -> Game:
             raise ValueError(f"{path} names no {kind} place")
     tuned = tomllib.loads(PEOPLE.read_text()) | raw.get("habits", {})
     habits = HumanConfig(**{k: tuple(v) if isinstance(v, list) else v for k, v in tuned.items()})
-    field = load_field(field_path, route_radius=raw["route_radius"])
+    field = load_field(field_path, route_radius=raw["route_radius"], **HUMAN_ROUTING)
     rules = _rules(raw["rules"], field.arrays.bound)
     return Game(
         raw["name"],

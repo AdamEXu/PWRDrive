@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 
 import ntcore
 
+from pwrdrive.learned_driving.geometry import push_to_free
+
 from . import contract as c
 from .fsd import Stick
 
@@ -55,7 +57,7 @@ class Scenario:
 
 
 def _spot(robot, distance: float, avoid=()) -> tuple[float, float]:
-    """A free point on the field about `distance` from our robot, clear of the other robots."""
+    """A point in the open about `distance` from our robot, clear of the other robots."""
     w = robot.world
     x0, y0, *_ = w.pose()
     others = [(r.x, r.y) for r in w.others()] + list(avoid)
@@ -63,7 +65,10 @@ def _spot(robot, distance: float, avoid=()) -> tuple[float, float]:
     for i in range(1, 33):
         for j in range(1, 16):
             x, y = i * w.F.length / 33, j * w.F.width / 16
-            if not w.route_ok(x, y) or any(math.hypot(x - a, y - b) < 1.5 for a, b in others):
+            open_ = push_to_free(w.F, x, y, w.F.route_radius) == (x, y)
+            if not open_ or not w.route_ok(x, y) or any(
+                math.hypot(x - a, y - b) < 1.5 for a, b in others
+            ):
                 continue
             miss = abs(math.hypot(x - x0, y - y0) - distance)
             if miss < best:

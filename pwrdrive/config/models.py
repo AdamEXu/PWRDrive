@@ -158,6 +158,12 @@ class RobotParams(BaseModel):
     bumper_z_lo: float = 0.0635  # BUMPER ZONE low, 2.5 in
     bumper_z_hi: float = 0.14605  # BUMPER ZONE high, 5.75 in
     robot_height: float = 0.5  # m, superstructure box top (< 0.565 trench clearance)
+    # Whether this drive base can cross a 2026 BUMP. It cannot reliably (it may get stuck,
+    # high-centre or tip), so routing, the learned driver's routes, the safety filter and the
+    # simulator keep it off them. Switch it on if the mechanism changes.
+    bump_crossable: bool = False
+    # ASSUMPTION, not measured: the speed it would hold over a bump if it could cross one.
+    bump_max_mps: float = 1.5
 
     # Command envelope. Velocity caps are the robot-code command clamps (SwerveConstants,
     # robot_code.md §1); the four acceleration terms are MEASURED off the real robot —

@@ -38,6 +38,11 @@ from .contact import (
 from .field import NAV_MAX, FieldArrays
 from .geometry import (
     clip,
+    in_lane_box,
+    in_passage,
+    in_zone,
+    keepout_gap,
+    leg_cost,
     line_free,
     njit,
     push_to_free,
@@ -46,6 +51,7 @@ from .geometry import (
     route_table,
     structure_gap,
     wrap,
+    zone_gap,
 )
 from .human_kernel import (
     DEFEND,
@@ -131,6 +137,11 @@ TRACK_Q = _BC.track_accel**2
 TRACK_RP, TRACK_RV = _BC.track_pos_sigma**2, _BC.track_vel_sigma**2
 DETOUR_RADIUS, OTHER_RADIUS = _BC.detour_radius, _BC.other_radius
 STILL_SPEED = 0.3  # m/s
+VIA_PASSAGE, VIA_BUMP = 1, 2  # `via` bits: robot 0 went through a passage, onto a bump
+# ASSUMPTIONS, not measured: how far a robot that cannot cross bumps gets onto one before it
+# high-centres, and how long it then stays stuck before its driver rocks it free.
+BUMP_STUCK_DEPTH = 0.10  # m of footprint over the bump
+BUMP_STUCK_S = 3.0
 HIT_FADE = math.exp(-TICK / 0.25)
 LONG_AGO = 99.0
 
@@ -208,6 +219,9 @@ WORLD = np.dtype(
         ("bumps", "i8", (_N, len(Bump))),
         ("protected", "i8", (_N,)),  # bumps where the game's zones forbid them
         *((name, "f8", (_N,)) for name in ("rub_s", "idle_s")),
+        # bumps and passages
+        *((name, "f8", (_N,)) for name in ("x0", "y0", "stuck_s", "stuck_for")),
+        *((name, "i8", (_N,)) for name in ("via", "stuck", "lane_hits", "lane_shoved")),
     ],
     align=True,
 )
@@ -218,7 +232,8 @@ EPISODE = np.dtype(
             "seed", "lineup", "outcome", "tick", "n", "team", "role", "behaviour", "brain",
             "max_speed", "path0", "ret", "travel", "peak_hit", "hit_cost", "contact_s",
             "pinned_s", "structure_s", "hard_hits", "hard_taken", "fouls", "arrivals",
-            "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s",
+            "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s", "x0", "y0", "tx",
+            "ty", "plant", "via", "stuck", "stuck_s", "lane_hits", "lane_shoved",
         )
     ],
     align=True,
@@ -261,7 +276,7 @@ def _sample_target(w, F, K, i):
             yaw = _uni(w, -math.pi, math.pi)
         if (
             math.hypot(x - w.x[i], y - w.y[i]) < K.min_travel
-            or structure_gap(F, x, y, yaw, h) < K.target_clearance - 1e-9
+            or keepout_gap(F, x, y, yaw, h) < K.target_clearance - 1e-9
         ):
             continue
         ok = True
@@ -284,6 +299,7 @@ def _start_task(w, F, K, i):
     route_table(F, w.tx[i], w.ty[i], w.table[i])
     w.path[i], w.wx[i], w.wy[i] = route(F, w.table[i], w.x[i], w.y[i], w.tx[i], w.ty[i])
     w.path0[i] = w.path[i]
+    w.x0[i], w.y0[i] = w.x[i], w.y[i]
     w.t0[i] = w.tick
     w.camp[i] = w.cclear[i] = 0.0
     w.cfouls[i] = 0
@@ -535,7 +551,7 @@ def reset_world(w, F, K, seed, lineup):
     w.brain[0] = _pick(w, K.primary_cdf)
     while True:
         w.x[0], w.y[0] = _uni(w, 0.0, F.length), _uni(w, 0.0, F.width)
-        if structure_gap(F, w.x[0], w.y[0], w.yaw[0], w.half[0]) >= 0.15 and _start_task(
+        if keepout_gap(F, w.x[0], w.y[0], w.yaw[0], w.half[0]) >= 0.15 and _start_task(
             w, F, K, 0
         ):
             break
@@ -629,7 +645,7 @@ def find_route(F, x, y, gx, gy):
     px, py = push_to_free(F, x, y, F.route_radius)
     qx, qy = push_to_free(F, gx, gy, F.route_radius)
     if line_free(F, px, py, qx, qy):
-        return math.hypot(gx - x, gy - y), gx, gy
+        return leg_cost(F, x, y, gx, gy), gx, gy
     table = np.empty(NAV_MAX)
     route_table(F, gx, gy, table)
     return route(F, table, x, y, gx, gy)
@@ -666,7 +682,8 @@ def route_between(F, x, y, gx, gy, ox, oy, radii):
             at += 1
     G = FieldArrays(
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
-        F.route_radius, grown_h, grown_n, F.nav, F.nav_d,
+        F.route_radius, grown_h, grown_n, F.nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
+        F.bump_mps, F.other_mps, F.route_mps, F.route_accel,
     )  # fmt: skip
     outer = 1.0 / math.cos(math.pi / 8)
     for i in range(size - 1):
@@ -701,9 +718,9 @@ def route_between(F, x, y, gx, gy, ox, oy, radii):
             if closed[q]:
                 continue
             if here < 0:
-                d = math.hypot(nodes[q, 0] - x, nodes[q, 1] - y)
+                d = leg_cost(F, x, y, nodes[q, 0], nodes[q, 1])
             else:
-                d = g + math.hypot(nodes[q, 0] - fx, nodes[q, 1] - fy)
+                d = g + leg_cost(F, fx, fy, nodes[q, 0], nodes[q, 1])
             if d >= cost[q] or d >= cost[goal]:
                 continue
             clear = True
@@ -1209,6 +1226,14 @@ def _judge_contacts(w, F, K, cs, count):
                         else:
                             w.hard_taken[i] += 1
                 continue
+            if b == 0 and w.stouch[b] > NEW_TOUCH_S:
+                for q in range(F.lane.shape[0]):
+                    if in_lane_box(F, q, w.x[b], w.y[b]):
+                        if _shoved(w, K, b):
+                            w.lane_shoved[b] += 1
+                        else:
+                            w.lane_hits[b] += 1
+                        break
             w.stouch[b] = 0.0
             if v > w.shitmax[b]:
                 w.c_shit[b] += _price(K, v) - _price(K, w.shitmax[b])
@@ -1358,11 +1383,58 @@ def _judge_camping(w, K, dt):
 
 
 @njit
+def _bump_depth(F, x, y, yaw, half):
+    depth = -1e9
+    for z in range(F.zone_n.shape[0]):
+        depth = max(depth, -zone_gap(F, z, x, y, yaw, half))
+    return depth
+
+
+@njit
+def _on_bumps(w, F, i):
+    """Robots that can cross a bump slow to their speed over it. Robot 0, if it cannot, high-
+    centres on one: held for BUMP_STUCK_S, then free to back off it but not to go on."""
+    x, y = w.x[i], w.y[i]
+    cap = F.bump_mps if i == 0 else F.other_mps
+    if cap > 0.0:
+        for z in range(F.zone_n.shape[0]):
+            if in_zone(F, z, x, y):
+                if i == 0:
+                    w.via[i] |= VIA_BUMP
+                speed = math.hypot(w.vx[i], w.vy[i])
+                if speed > cap:
+                    w.vx[i] *= cap / speed
+                    w.vy[i] *= cap / speed
+                return
+        return
+    if w.stuck_for[i] > 0.0:
+        w.stuck_for[i] -= TICK
+        w.stuck_s[i] += TICK
+        if w.stuck_for[i] <= 0.0:
+            w.stuck_for[i] = -1.0
+        w.vx[i] = w.vy[i] = w.w[i] = 0.0
+        return
+    depth = _bump_depth(F, x, y, w.yaw[i], w.half[i])
+    if depth < 0.5 * BUMP_STUCK_DEPTH:
+        w.stuck_for[i] = 0.0
+    elif depth > BUMP_STUCK_DEPTH:
+        if w.stuck_for[i] == 0.0:
+            w.stuck_for[i] = BUMP_STUCK_S
+            w.stuck[i] += 1
+            w.via[i] |= VIA_BUMP
+            w.vx[i] = w.vy[i] = w.w[i] = 0.0
+        elif _bump_depth(F, x + w.vx[i] * TICK, y + w.vy[i] * TICK, w.yaw[i], w.half[i]) > depth:
+            w.vx[i] = w.vy[i] = 0.0
+
+
+@njit
 def physics_tick(w, F, K, cs, V, H, work):
     n = w.n
     for i in range(n):
         w.calm[i] = w.calm[i] + TICK if math.hypot(w.vx[i], w.vy[i]) < STILL_SPEED else 0.0
         _drive(w, K, i, work)
+        if F.zone_n.shape[0]:
+            _on_bumps(w, F, i)
         square(w.x[i], w.y[i], w.yaw[i], w.half[i], V[i], H[i])
     count = find_contacts(F, n, w.x, w.y, w.half, V, H, cs)
     if count:
@@ -1374,6 +1446,9 @@ def physics_tick(w, F, K, cs, V, H, work):
         w.travel[i] += math.hypot(w.vx[i], w.vy[i]) * TICK
     if count:
         separate(F, cs, count, w.x, w.y, w.yaw, w.half, w.mass, V, H)
+    for k in range(F.lane.shape[0]):
+        if in_passage(F, k, w.x[0], w.y[0]):
+            w.via[0] |= VIA_PASSAGE
     w.tick += 1
     _judge_contacts(w, F, K, cs, count)
     _judge_pins(w, K, cs, count)
@@ -1574,6 +1649,9 @@ def _record(w, e):
     e.hard_hits[:], e.hard_taken[:], e.fouls[:] = w.hard_hits, w.hard_taken, w.fouls
     e.arrivals[:], e.crashes[:], e.timeouts[:] = w.arrivals, w.crashes, w.timeouts
     e.bumps[:], e.protected[:], e.rub_s[:], e.idle_s[:] = w.bumps, w.protected, w.rub_s, w.idle_s
+    e.x0[:], e.y0[:], e.tx[:], e.ty[:], e.plant[:] = w.x0, w.y0, w.tx, w.ty, w.plant
+    e.via[:], e.stuck[:], e.stuck_s[:], e.lane_hits[:] = w.via, w.stuck, w.stuck_s, w.lane_hits
+    e.lane_shoved[:] = w.lane_shoved
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")

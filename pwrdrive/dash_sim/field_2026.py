@@ -3,8 +3,9 @@
     uv run python -m pwrdrive.dash_sim.field_2026          # rewrite the plan file
     uv run python -m pwrdrive.dash_sim.field_2026 --check  # fail if it is out of date
 
-Hubs, towers and the trench legs are walls. Bumps are driven over and trench openings driven
-under, so neither blocks. The outposts stand outside the field.
+Hubs, towers and the trench legs are walls. Bumps are zones, which a robot that can cross them
+drives over, slowly. Trench openings are passages, driven under along their length. The outposts
+stand outside the field.
 """
 
 from __future__ import annotations
@@ -51,12 +52,32 @@ def boxes(raw: dict) -> list[tuple[str, float, float, float, float]]:
     return out
 
 
+def bumps(raw: dict) -> list[tuple[str, float, float, float, float]]:
+    out = []
+    for b in raw.get("bumps", []):
+        cx, cy = b["center"]
+        hx, hy = float(b["depth_x"]) / 2.0, float(b["width_y"]) / 2.0
+        out.append((b["name"], cx - hx, cy - hy, cx + hx, cy + hy))
+    return out
+
+
+def passages(raw: dict) -> list[tuple[str, float, float, float, float]]:
+    """Each trench's opening, between its leg and the guardrail, driven along x."""
+    width = raw["field"]["width"]
+    out = []
+    for t in raw.get("trenches", []):
+        cx, cy = t["center"]
+        hx, hy = float(t["depth_x"]) / 2.0, float(t["clear_span"]) / 2.0
+        out.append((t["name"], cx - hx, max(cy - hy, 0.0), cx + hx, min(cy + hy, width)))
+    return out
+
+
 def render(raw: dict) -> str:
     length, width = raw["field"]["length"], raw["field"]["width"]
     lines = [
         "# 2026 REBUILT, plan view, for pwrdrive/learned_driving. GENERATED from",
         "# rebuilt_2026.toml by `uv run python -m pwrdrive.dash_sim.field_2026`; do not edit.",
-        "# Frame: WPILib blue origin, metres. Bumps and trench openings are drivable.",
+        "# Frame: WPILib blue origin, metres. Bumps are zones, trench openings passages.",
         'name = "rebuilt_2026"',
         'units = "m"',
         f"boundary = [[0.0, 0.0], [{length}, 0.0], [{length}, {width}], [0.0, {width}]]",
@@ -65,6 +86,13 @@ def render(raw: dict) -> str:
         v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
         points = ", ".join(f"[{x:.4f}, {y:.4f}]" for x, y in v)
         lines += ["", "[[obstacles]]", f'name = "{name}"', f"vertices = [{points}]"]
+    for name, x0, y0, x1, y1 in bumps(raw):
+        v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        points = ", ".join(f"[{x:.4f}, {y:.4f}]" for x, y in v)
+        lines += ["", "[[terrain]]", f'name = "{name}"', 'kind = "bump"', f"vertices = [{points}]"]
+    for name, x0, y0, x1, y1 in passages(raw):
+        lines += ["", "[[passages]]", f'name = "{name}"', 'axis = "x"',
+                  f"rect = [{x0:.4f}, {y0:.4f}, {x1:.4f}, {y1:.4f}]"]  # fmt: skip
     return "\n".join(lines) + "\n"
 
 

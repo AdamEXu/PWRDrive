@@ -34,8 +34,8 @@ from pwrdrive.learned_driving.arena_config import (
 )
 from pwrdrive.learned_driving.arena_policy import ArenaPolicy
 from pwrdrive.learned_driving.config import TICK
-from pwrdrive.learned_driving.field import REPO_ROOT, load_field
-from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
+from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, REPO_ROOT, load_field
+from pwrdrive.learned_driving.geometry import keepout_gap, push_to_free, route, route_table, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
 from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention, Shield, fresh
 
@@ -57,6 +57,8 @@ DOCK_TURN = 2.5  # 1/s
 DOCK_REST_M = 0.02
 CIRCLE_RADPS = 3.0
 ADJUST_M = 0.5  # a target is moved at most this far to fit the robot
+FIT_M = LANE_CLEARANCE  # m of bumper gap our robot needs where it stands
+NO_ROUTE = 1e8  # route cost at and above which there is none
 STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # 2026 Game Manual G303 D-E: BUMPERS overlap the ROBOT STARTING LINE without touching a BUMP.
@@ -162,7 +164,7 @@ class SimWorld:
             raise ValueError(f"game must be one of {GAMES}")
         self.game = game(game_name)
         self.config = ArenaConfig(field_path=self.game.field_path, human_game=game_name)
-        self.F = load_field(self.game.field_path).arrays
+        self.F = load_field(self.game.field_path, **self.config.field_options).arrays
         self.K = arena_kernel_config(self.config, BRAINS)
         self.dt_ticks = self.config.decision_ticks
         self.horizon = round(horizon_s / TICK)
@@ -290,17 +292,39 @@ class SimWorld:
     def plan(self) -> Plan:
         return Plan(self.target, self.trip is not None, self.hold, self.mode == Mode.FSD)
 
+    def fits(self, x: float, y: float) -> bool:
+        """Whether our robot fits at (x, y), square to the field: FIT_M of bumper gap to every
+        structure, the field's edge and every bump it cannot cross."""
+        return keepout_gap(self.F, x, y, 0.0, float(self.w["half"][0])) >= FIT_M - 1e-9
+
     def adjust(self, x: float, y: float) -> tuple[float, float]:
-        """The nearest point where our robot fits, if it is within ADJUST_M; else (x, y)."""
-        px, py = push_to_free(self.F, x, y, self.F.route_radius)
-        return (px, py) if math.hypot(px - x, py - y) <= ADJUST_M else (x, y)
+        """The nearest point where our robot `fits`, if one is within ADJUST_M; else (x, y). A
+        target on a bump our robot cannot cross moves off it this way or not at all."""
+        if self.fits(x, y):
+            return x, y
+        for r in np.arange(0.01, ADJUST_M + 1e-9, 0.01):
+            best = None
+            for a in np.linspace(0.0, 2.0 * math.pi, 72, endpoint=False):
+                px, py = x + r * math.cos(a), y + r * math.sin(a)
+                if self.fits(px, py):
+                    gap = keepout_gap(self.F, px, py, 0.0, float(self.w["half"][0]))
+                    if best is None or gap > best[0]:
+                        best = (gap, px, py)
+            if best is not None:
+                return best[1], best[2]
+        return x, y
 
     def route_ok(self, x: float, y: float) -> bool:
-        """Whether our robot can get to (x, y) now: it fits there and no robot stands on it."""
-        px, py = push_to_free(self.F, x, y, self.F.route_radius)
-        if math.hypot(px - x, py - y) > 0.01:
+        """Whether our robot can get to (x, y) now: it `fits` there, a route leads there and no
+        robot stands on it."""
+        if not self.fits(x, y):
             return False
+        table = np.empty(NAV_MAX)
+        route_table(self.F, x, y, table)
         w = self.w
+        cost, *_ = route(self.F, table, float(w["x"][0]), float(w["y"][0]), x, y)
+        if cost >= NO_ROUTE:
+            return False
         for j in range(1, int(w["n"])):
             near = math.hypot(w["x"][j] - x, w["y"][j] - y) < w["half"][0] + w["half"][j]
             if near and math.hypot(w["vx"][j], w["vy"][j]) < STANDING_MPS:
@@ -587,7 +611,7 @@ class SimWorld:
             else:
                 yaw = math.atan2(y - y0, x - x0)
             far = math.hypot(x - x0, y - y0) >= MIN_TRAVEL
-            if far and structure_gap(F, x, y, yaw, half) >= self.config.target_clearance:
+            if far and keepout_gap(F, x, y, yaw, half) >= self.config.target_clearance:
                 return x, y, yaw
         raise RuntimeError(f"no free {KINDS[kind]} spot found")
 

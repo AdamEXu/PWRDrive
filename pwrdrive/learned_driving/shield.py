@@ -37,10 +37,20 @@ from pwrdrive.config.models import RobotParams
 
 from .arena_config import MAX_ROBOTS
 from .arena_kernel import OBS_HINT, OBS_PAST, OBS_TRACKS, TRACK_SIZE
-from .baseline import ARENA_BASELINE, _go_to, _square_to_disc
+from .baseline import ARENA_BASELINE, _follow, _square_to_disc
 from .baseline import _params as planner_params
 from .config import TICK, EnvConfig
-from .geometry import boundary_gap, clip, closest_on_obstacle, njit, obstacle_gap, wrap
+from .geometry import (
+    boundary_gap,
+    clip,
+    closed_zone_gap,
+    closest_on_obstacle,
+    in_lane,
+    in_lane_box,
+    njit,
+    obstacle_gap,
+    wrap,
+)
 from .kernel import (
     ACCEL_SCALE,
     OBS_LIMITS,
@@ -83,6 +93,14 @@ class ShieldConfig:
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
     headway_s: float = 0.05  # m more per m/s of speed, for the plant's unknowns
+    lane_margin: float = 0.05  # m kept to the faces of a passage our robot drives square-on
+    # through, in place of the margin above, which grows past what the passage leaves
+    lane_creep: float = 0.01  # m closer to a passage's face than now that a command may bring
+    # it, where elsewhere 0.03 is allowed: a lane leaves too little room to creep in on
+    lane_square: float = math.radians(5.0)  # off square by more, it keeps the usual margin
+    lane_turn: float = 6.0  # 1/s: in or near a passage, our robot is turned square to it
+    lane_turn_max: float = 2.5  # rad/s, at most: a corner swung into a face is a hit too
+    lane_look_s: float = 1.5  # this far ahead at its present velocity counts as near
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
     avoid_parked: bool = False  # robots standing still as obstacles too; contact with them is
@@ -317,8 +335,9 @@ def _near(F, P, b, near):
 
 @njit
 def _gap(F, x, y, yaw, half, near, n_near, others, n_oth, ox, oy):
-    """Gap to the nearest structure, or parked robot among `others`."""
-    g = boundary_gap(F, x, y, yaw, half)
+    """Gap to the nearest structure, bump our robot may not cross, or parked robot among
+    `others`."""
+    g = min(boundary_gap(F, x, y, yaw, half), closed_zone_gap(F, x, y, yaw, half))
     for k in range(n_near):
         g = min(g, obstacle_gap(F, near[k], x, y, yaw, half))
     for j in range(n_oth):
@@ -435,7 +454,10 @@ def _slack_at(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0,
         if t + dt < latency - 1e-9:
             continue
         need = P.margin + P.margin_growth * (t + dt) + P.headway_s * math.hypot(vx, vy)
-        need = min(need, floor)
+        if _on_lanes(F, x, y) and abs(_off_square(yaw)) <= P.lane_square:
+            need = min(need, P.lane_margin, gap0 - P.lane_creep)
+        else:
+            need = min(need, floor)
         room = _gap(F, x, y, yaw, b.half, near, n_near, others, n_oth, b.x, b.y) - need
         if n_oth:
             room = min(room, _foul_room(P, others, n_oth, x, y, yaw, b.half, vx, vy, t + dt,
@@ -447,12 +469,46 @@ def _slack_at(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0,
 
 
 @njit
+def _in_lanes(F, x, y):
+    for k in range(F.lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if in_lane_box(F, k, x, y):
+            return True
+    return False
+
+
+@njit
+def _off_square(yaw):
+    return (yaw + 0.25 * math.pi) % (0.5 * math.pi) - 0.25 * math.pi
+
+
+@njit
+def _on_lanes(F, x, y):
+    for k in range(F.lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if in_lane(F, k, x, y):
+            return True
+    return False
+
+
+@njit
+def _square_up(F, P, b, want):
+    """In or near a passage, turn square to it, which is how the lane assumes it is driven;
+    True if it does."""
+    ahead = P.lane_look_s
+    if not (_in_lanes(F, b.x, b.y) or _in_lanes(F, b.x + b.vx * ahead, b.y + b.vy * ahead)):
+        return False
+    top = min(P.lane_turn_max, P.max_omega)
+    want[2] = clip(-P.lane_turn * _off_square(b.yaw), -top, top)
+    return True
+
+
+@njit
 def _route_command(F, R, b, o):
-    """The planner's global layer: along the shortest route, slowing to stop at the target."""
+    """The planner's global layer: along the route, slowing to stop at the target, keeping to
+    the middle of a lane."""
     ux, uy = o[OBS_HINT], o[OBS_HINT + 1]
     leg = o[OBS_HINT + 2] * TARGET_SCALE
     tail = max(o[OBS_HINT + 3] * 10.0 - leg, 0.0)
-    return _go_to(R, b.x, b.y, b.vx, b.vy, b.x + ux * leg, b.y + uy * leg, tail, b.vmax)
+    return _follow(F, R, b.x, b.y, b.vx, b.vy, b.x + ux * leg, b.y + uy * leg, tail, b.vmax)
 
 
 @njit
@@ -525,6 +581,7 @@ def shield_one(F, P, R, o, a, st, out, planner):
         rx, ry = _route_command(F, R, b, o)
     want = np.empty(3)
     _normalize(P, b, a, want)
+    square = F.lane.shape[0] > 0 and _square_up(F, P, b, want)
     fallback = st.fallback > 0.0
     if fallback:
         st.fallback -= P.period
@@ -558,6 +615,7 @@ def shield_one(F, P, R, o, a, st, out, planner):
             for f in SPEEDS:
                 cands[m, 0] = speed * f * math.cos(base + turn)
                 cands[m, 1] = speed * f * math.sin(base + turn)
+                cands[m, 2] = want[2] if square else 0.0
                 kinds[m] = STEERED
                 m += 1
         cands[m, 0], cands[m, 1] = rx, ry
