@@ -110,7 +110,7 @@ def test_turning_away_from_an_open_command_costs_and_keeping_it_does_not():
 
 
 def test_a_point_in_a_trench_opening_is_pushed_somewhere_routable():
-    F = load_field(FIELD_2026, half=None).arrays
+    F = load_field(FIELD_2026, half=None, zones=False).arrays
     x, y = push_to_free(F, 4.6, 0.6, F.route_radius)
     assert _free(F, x, y, F.route_radius)
     assert math.hypot(x - 4.6, y - 0.6) < 2.0

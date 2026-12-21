@@ -286,10 +286,11 @@ def push_to_free(F, x, y, radius):
                 moved = True
         if not moved:
             return x, y
-    if _free(F, x, y, radius):
+    if F.lane.shape[0] or F.zone_n.shape[0] or _free(F, x, y, radius):
         return x, y
-    # In a pocket narrower than twice the radius, such as a 2026 trench opening, the projections
-    # undo each other; take the nearest free point instead.
+    # In a pocket narrower than twice the radius, such as a 2026 trench opening on a field read
+    # without its lanes and bumps (version 4's), the projections undo each other; take the
+    # nearest free point instead. Fields with either route as the trench lanes were made to.
     for ring in range(1, 61):
         r = 0.05 * ring
         for k in range(24):
