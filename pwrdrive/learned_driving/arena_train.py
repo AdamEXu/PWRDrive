@@ -53,6 +53,7 @@ CRITIC_OTHER = PRIV_OTHER + 9
 POOL = 3  # frozen checkpoints in play at a time
 BUCKET = 512
 SWAP_LIMIT_MB = 4096
+REWARD_LIMIT = 100.0  # well above any real step; guards the critic against a broken route
 CASTS = N_CASTS + 2
 DRIVER_LINEUPS = [k for k in Lineup if k != Lineup.UNSEEN]
 
@@ -425,7 +426,7 @@ class Trainer:
             started = time.perf_counter()
             _, rew, term, trunc, info = env.step(actions.reshape(a.worlds, MAX_ROBOTS, 3))
             sim_s += time.perf_counter() - started
-            reward[t] = rew.reshape(-1) * REWARD_SCALE
+            reward[t] = np.clip(rew.reshape(-1), -REWARD_LIMIT, REWARD_LIMIT) * REWARD_SCALE
             terminated[t], truncated[t] = term.reshape(-1), trunc.reshape(-1)
             episodes.append(info["episodes"].copy())
             cut = np.flatnonzero(truncated[t] & (brain == 0))

@@ -18,7 +18,14 @@ done
 export TMPDIR=/Volumes/T9/pwrdrive-work/tmp
 P=pwrdrive.learned_driving.train_2026
 say "training for $minutes minutes"
-nice -n 15 caffeinate -i uv run python -m $P train --run main --minutes "$minutes" --threads 6 || exit 1
+# A failed or stopped trainer is started again from its last checkpoint, still holding the lock.
+tries=0
+until nice -n 15 caffeinate -i uv run python -m $P train --run main --minutes "$minutes" --threads 6; do
+    tries=$((tries + 1))
+    [ $tries -ge 5 ] && exit 1
+    say "trainer stopped; resuming from its checkpoint in 20 s"
+    sleep 20
+done
 if [ ! -e runs/learned_driving/v4/driver.npz ]; then
     say "picking"
     nice -n 15 caffeinate -i uv run python -m $P pick --run main --to runs/learned_driving/v4/driver.npz --threads 6 || exit 1

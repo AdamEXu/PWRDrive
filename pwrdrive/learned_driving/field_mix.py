@@ -21,6 +21,7 @@ SHIFT = 0.10  # m, either way, per structure and axis
 GROW = (0.85, 1.15)  # factor on a structure's half sizes
 THIN = 0.4  # m; a side this short is a trench leg's, and varies more
 THIN_GROW = (0.7, 1.4)
+WALL = 0.01  # m; a structure this close to the wall stays against it
 
 
 def jittered_obstacles(raw: dict, rng: np.random.Generator) -> list[dict]:
@@ -32,8 +33,9 @@ def jittered_obstacles(raw: dict, rng: np.random.Generator) -> list[dict]:
         centre, half = (lo + hi) / 2 + rng.uniform(-SHIFT, SHIFT, 2), (hi - lo) / 2
         for k in range(2):
             half[k] *= rng.uniform(*(THIN_GROW if 2 * half[k] < THIN else GROW))
-        a = np.maximum(centre - half, 0.0)
-        b = np.minimum(centre + half, (length, width))
+        size = np.array((length, width))
+        a = np.where(lo <= WALL, 0.0, np.maximum(centre - half, 0.0))
+        b = np.where(hi >= size - WALL, size, np.minimum(centre + half, size))
         if np.all(b - a >= 0.05):
             out.append({"name": o["name"], "box": (*a, *b)})
     return out
@@ -63,6 +65,10 @@ def jittered_game(source: str, rng: np.random.Generator, folder: Path, tag: str)
     text = [f'field = "{field.resolve()}"' if s.startswith("field = ") else s for s in text]
     out = folder / f"game_{tag}.toml"
     out.write_text("\n".join(text) + "\n")
+    try:
+        game(str(out))
+    except ValueError:
+        return jittered_game(source, rng, folder, tag)
     return str(out)
 
 

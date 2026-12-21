@@ -266,7 +266,7 @@ def route(F, table, x, y, gx, gy):
         away = math.hypot(F.nav[i, 0] - x, F.nav[i, 1] - y)
         if away + table[i] < best and line_free(F, px, py, F.nav[i, 0], F.nav[i, 1]):
             best, at = away + table[i], i
-    if at < 0:
+    if at < 0 or best >= 1e8:
         return math.hypot(x - gx, y - gy), gx, gy
     if math.hypot(F.nav[at, 0] - x, F.nav[at, 1] - y) < 0.05:
         # Standing on the node: aim at its successor, or the waypoint direction is noise.

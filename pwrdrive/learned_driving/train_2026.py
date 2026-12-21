@@ -218,8 +218,10 @@ class Trainer2026(HumanTrainer):
         env.set_brains(driver=(0.5, 0.25, 0.25), defender=(0.0, 0.5, 0.5))
         env.set_humans(self.humans_for(self.games[k]))
         self.env.replace_part(k, env, self.args.seed * 7_919 + self.meta["iteration"])
-        for old in sorted((self.dir / "fields").glob(f"*_{k}_*.toml"))[:-2]:
-            old.unlink()
+        for kind in ("field", "game"):
+            made = (self.dir / "fields").glob(f"{kind}_{k}_*.toml")
+            for old in sorted(made, key=lambda f: int(f.stem.rsplit("_", 1)[1]))[:-2]:
+                old.unlink()
 
     def humans_for(self, game_file: str):
         k = self.meta["iteration"]

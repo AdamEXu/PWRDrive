@@ -118,6 +118,7 @@ L_HUMAN = HUMAN_MATCH
 DRIVER, DEFENDER = 0, 1
 STILL_ROBOT, TEAMMATE, OPPONENT, OWN_DEFENDER = (int(b) for b in Bump)
 PLAN_MARGIN = 0.3  # m
+PATH_CAP = 30.0  # m; a robot with no route reports 1e9
 PARTNER_TOUCHED = 1e-3  # m/s; marks a touch without speed
 NEW_TOUCH_S = 0.5  # apart for this long, and the next touch is a new one
 GUESS_S = 1.0  # how far along its present course others take a driver to be headed
@@ -965,7 +966,7 @@ def write_privileged(w, F, K, i, o):
         o[q + 5] = (w.tx[task] - w.x[i]) / TARGET_SCALE
         o[q + 6] = (w.ty[task] - w.y[i]) / TARGET_SCALE
         o[q + 7], o[q + 8] = (w.wx[j] - w.x[j]) / TARGET_SCALE, (w.wy[j] - w.y[j]) / TARGET_SCALE
-        o[q + 9] = w.path[task] / 10.0
+        o[q + 9] = min(w.path[task], PATH_CAP) / 10.0
         o[q + 10] = 1.0 if w.team[j] != w.team[i] else 0.0
         o[q + 11] = 1.0 if w.role[j] == DEFENDER else 0.0
         o[q + 12] = 1.0 if w.mark[j] == i else 0.0
