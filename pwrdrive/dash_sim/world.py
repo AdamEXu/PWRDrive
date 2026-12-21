@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import math
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -41,7 +41,7 @@ from pwrdrive.learned_driving.shield import (
     PARTNER_HARD_MPS,
     Intervention,
     Shield,
-    ShieldConfig,
+    config_for,
     fresh,
 )
 
@@ -182,7 +182,8 @@ class SimWorld:
         self.points = self.horizon // self.every + 1
         self.policy = ArenaPolicy(driver)
         self.shield = (
-            Shield(self.F, ShieldConfig(explain=False), period=self.config.decision_dt,
+            Shield(self.F, replace(config_for(driver), explain=False),
+                   period=self.config.decision_dt,
                    max_omega=self.config.max_omega, rules=self.game.rules,
                    mirrored=self.game.mirrored)  # fmt: skip
             if shield
