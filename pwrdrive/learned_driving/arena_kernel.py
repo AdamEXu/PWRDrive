@@ -118,6 +118,7 @@ L_HUMAN = HUMAN_MATCH
 DRIVER, DEFENDER = 0, 1
 STILL_ROBOT, TEAMMATE, OPPONENT, OWN_DEFENDER = (int(b) for b in Bump)
 PLAN_MARGIN = 0.3  # m
+PARTNER_TOUCHED = 1e-3  # m/s; marks a touch without speed
 NEW_TOUCH_S = 0.5  # apart for this long, and the next touch is a new one
 GUESS_S = 1.0  # how far along its present course others take a driver to be headed
 
@@ -215,6 +216,7 @@ WORLD = np.dtype(
         *((name, "i8", (_N,)) for name in ("crashes", "timeouts")),
         ("bumps", "i8", (_N, len(Bump))),
         ("protected", "i8", (_N,)),  # bumps where the game's zones forbid them
+        ("partner_peak", "f8", (_N,)),  # fastest closing speed of a touch with a teammate
         *((name, "f8", (_N,)) for name in ("rub_s", "idle_s")),
     ],
     align=True,
@@ -226,7 +228,7 @@ EPISODE = np.dtype(
             "seed", "lineup", "outcome", "tick", "n", "team", "role", "behaviour", "brain",
             "max_speed", "path0", "ret", "travel", "peak_hit", "hit_cost", "contact_s",
             "pinned_s", "structure_s", "hard_hits", "hard_taken", "fouls", "arrivals",
-            "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s",
+            "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s", "partner_peak",
         )
     ],
     align=True,
@@ -1253,6 +1255,9 @@ def _judge_contacts(w, F, K, cs, count):
                 if w.touch[a, b] > NEW_TOUCH_S:
                     _open_touch(w, F, K, c)
                 w.touch[a, b] = w.touch[b, a] = 0.0
+                if w.team[a] == w.team[b]:
+                    for i in (a, b):
+                        w.partner_peak[i] = max(w.partner_peak[i], v, PARTNER_TOUCHED)
                 if v <= w.hitmax[a, b]:
                     continue
                 cost = _price(K, v) - _price(K, w.hitmax[a, b])
@@ -1671,6 +1676,7 @@ def _record(w, e):
     e.hard_hits[:], e.hard_taken[:], e.fouls[:] = w.hard_hits, w.hard_taken, w.fouls
     e.arrivals[:], e.crashes[:], e.timeouts[:] = w.arrivals, w.crashes, w.timeouts
     e.bumps[:], e.protected[:], e.rub_s[:], e.idle_s[:] = w.bumps, w.protected, w.rub_s, w.idle_s
+    e.partner_peak[:] = w.partner_peak
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")

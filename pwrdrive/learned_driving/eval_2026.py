@@ -12,11 +12,13 @@ The plan, fixed before version 4 was trained:
   and 2022 fields with the simulator's noise-free sensing, 2026 and 2025 with training's sensor
   noise, 2026 and 2025 handed over under way (`ArenaConfig.moving_start`), version 2's scripted
   line-ups on 2025, and fixed command delays from 0 to 260 ms on 2026 and 2025.
-- Crash, the primary measure: the robot hit a structure or the wall (the episode's verdict), or
+- Crash, the primary measure: the robot hit a structure or the wall (the episode's verdict),
   drew a likely foul under the season's rules (a pin held too long, camping on a target,
-  touching a robot in its protected zone). Contact with opponents and defenders is normal in FRC
-  and is no crash. `structure` is the structure-or-wall part alone, which is what version 3 was
-  measured by before.
+  touching a robot in its protected zone), or touched an alliance partner at a closing speed
+  above `PARTNER_HARD_MPS`. Other contact with opponents, defenders and partners is normal in
+  FRC and is no crash; light (at most that speed) and hard partner contact are reported apart.
+  `structure` is the structure-or-wall part alone, which is what version 3 was measured by
+  before.
 - Per condition: crash, structure, arrival and timeout rates with 95% Wilson intervals, mean time
   to the target with a 95% interval, and needless contact (running into a parked robot or a
   teammate, or an opponent that was not defending; reported, never counted as a crash).
@@ -41,6 +43,7 @@ import math
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -71,6 +74,7 @@ DASH_GAMES = ("2026", "2025")
 HUMAN_S = (8.0, 40.0)
 PATH_TICKS = 5
 TOLERANCE = 0.03
+PARTNER_HARD_MPS = 1.0
 
 
 def quiet(rand: ArenaRandomization) -> ArenaRandomization:
@@ -93,8 +97,13 @@ def stats(e: np.ndarray) -> dict:
     n = len(e)
     s["structure"] = s["crashed"]
     foul = (e["fouls"][:, 0] > 0) | (e["protected"][:, 0] > 0)
-    s["crashed"] = float(((e["outcome"] == Outcome.HIT_STRUCTURE) | foul).mean())
-    keys = ("arrived", "crashed", "structure", "timed_out", "needless")
+    partner = e["partner_peak"][:, 0]
+    hard = partner > PARTNER_HARD_MPS
+    s["crashed"] = float(((e["outcome"] == Outcome.HIT_STRUCTURE) | foul | hard).mean())
+    s["partner_light"] = float(((partner > 0) & ~hard).mean())
+    s["partner_hard"] = float(hard.mean())
+    keys = ("arrived", "crashed", "structure", "timed_out", "needless", "partner_light",
+            "partner_hard")  # fmt: skip
     out = {"episodes": n, **{k: s[k] for k in keys}}
     for k in keys:
         out[f"{k}_ci"] = wilson(s[k], n)
@@ -171,6 +180,7 @@ def engage(task: tuple) -> dict:
         if world.mode == Mode.HUMAN and world.now >= takeover - 1e-9:
             world.set_mode(Mode.FSD)
             fouls_before = int(world.w["fouls"][0] + world.w["protected"][0])
+            world.state["partner_peak"][0, 0] = 0.0
         if plans and world.mode == Mode.FSD and int(world.w["tick"]) % PATH_TICKS == 0:
             xy = world.predict()
             if last is not None:
@@ -182,6 +192,7 @@ def engage(task: tuple) -> dict:
             out["verdict"] = int(names.get(event.kind, Verdict.TIMED_OUT))
             out["after_s"] = world.now - takeover
             out["fouled"] = int(world.w["fouls"][0] + world.w["protected"][0]) > fouls_before
+            out["partner"] = float(world.w["partner_peak"][0])
             return out
 
 
@@ -198,10 +209,13 @@ def run_dash(drivers: dict[str, str], trips: int, plan_trips: int, workers: int)
                 trips_out = list(pool.map(engage, tasks, chunksize=4))
             v = np.array([t["verdict"] for t in trips_out])
             fouled = np.array([t["fouled"] for t in trips_out])
+            partner = np.array([t["partner"] for t in trips_out])
+            hard = partner > PARTNER_HARD_MPS
             n = len(v)
             row = {"episodes": n}
-            flags = {"arrived": v == 1, "crashed": (v == 2) | fouled, "structure": v == 2,
-                     "timed_out": v == 5}  # fmt: skip
+            flags = {"arrived": v == 1, "crashed": (v == 2) | fouled | hard, "structure": v == 2,
+                     "timed_out": v == 5, "partner_light": (partner > 0) & ~hard,
+                     "partner_hard": hard}  # fmt: skip
             for name, hit in flags.items():
                 p = float(hit.mean())
                 row[name], row[f"{name}_ci"] = p, wilson(p, n)
@@ -251,7 +265,8 @@ def table(results: dict) -> str:
         return f"{100 * s[k]:.1f} [{100 * lo:.1f}, {100 * hi:.1f}]"
 
     rows = ["| condition | driver | n | crashed % | structure % | arrived % | timed out % | time s "
-            "| needless % | plan disagreement m (median / p90) |", "|" + "---|" * 10]  # fmt: skip
+            "| needless % | partner light / hard % | plan disagreement m (median / p90) |",
+            "|" + "---|" * 11]  # fmt: skip
     for cond, by in results.items():
         for who, s in by.items():
             if "crashed_ci" not in s:
@@ -262,7 +277,8 @@ def table(results: dict) -> str:
                      if "disagree_median" in s else "-")  # fmt: skip
             rows.append(f"| {cond} | {who} | {s['episodes']} | {cell(s, 'crashed')} | "
                         f"{cell(s, 'structure')} | {cell(s, 'arrived')} | "
-                        f"{cell(s, 'timed_out')} | {time_s} | {needless} "
+                        f"{cell(s, 'timed_out')} | {time_s} | {needless} | "
+                        f"{100 * s['partner_light']:.1f} / {100 * s['partner_hard']:.1f} "
                         f"| {plans} |")  # fmt: skip
     return "\n".join(rows)
 
@@ -282,11 +298,14 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.json"
     results = json.loads(path.read_text()) if path.exists() else {}
+    runs = []
     if not args.skip_arena:
-        results |= run_arena(drivers, args.episodes, args.threads)
-        path.write_text(json.dumps(results, indent=1) + "\n")
+        runs.append(partial(run_arena, drivers, args.episodes, args.threads))
     if not args.skip_dash:
-        results |= run_dash(drivers, args.trips, args.plan_trips, args.threads)
+        runs.append(partial(run_dash, drivers, args.trips, args.plan_trips, args.threads))
+    for run in runs:
+        for cond, by in run().items():
+            results.setdefault(cond, {}).update(by)
         path.write_text(json.dumps(results, indent=1) + "\n")
     judged = "v4" in results.get("2026_human", {}) and "v3" in results.get("2026_human", {})
     report = verdict(results) if judged else {"pass": None, "failures": []}
