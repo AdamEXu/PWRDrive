@@ -134,23 +134,47 @@ a 6th robot uses the keyboard.
 ## Dashboard simulator
 
 A fake robot for the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`): an NT4
-server that publishes the `/dash/*` contract (dash/1.0) as our robot would, on the 2026 field among
-five human-like robots. It switches between HUMAN, where a human-like driver has our robot and
-`/dash/path` is the learned driver's grey ghost, and FSD, where the learned driver (version 3)
-drives to pickup and scoring spots in turn. `/dash/path` is the learned driver rolled 3 s forward
-in the simulator, other robots included.
+server that publishes the `/dash/*` contract (dash/1.1, `caps` 15: FSD, ROBOTS, FSD_CMD and
+PATH_META) as our robot would, on the 2026 field among five human-like robots. A human-like driver
+has our robot in HUMAN, with `/dash/path` the learned driver's grey ghost; in FSD the learned
+driver (version 3) drives to pickup and scoring spots in turn, or to a target tapped on the
+dashboard. `/dash/path` is the learned driver rolled 3 s forward in the simulator, other robots
+included, and `/dash/path/meta` goes with every path value at the same timestamp: the first
+predicted contact (a structure, a likely foul on a robot, or a partner closing faster than
+1.0 m/s), the strongest step-in of the safety filter since the last meta, and how far the plan
+moved. `/dash/robots` is what our cameras make of the other robots at 10 Hz: noise growing with
+distance, robots hidden behind hubs and towers or for a while, tracks dropped after 1.5 s unseen
+that come back under a new id, a few false tracks, heading only from close up
+(`--perfect-perception` sends the truth).
 
 ```sh
 uv run python -m pwrdrive.dash_sim        # 127.0.0.1:5810; then: comp-gpui --nt-host=127.0.0.1
 ```
 
-`--cycle PARKED:10,HUMAN:20,FSD:40` sets the modes (auto.select is accepted only while PARKED),
+`--cycle HUMAN:15,REST:15,FSD:30` (the default) sets the stretches: PARKED (disabled; auto.select
+is accepted only then), AUTO (the learned driver plays an auto, without the filter), HUMAN (our
+driver drives, so a tap is refused with 1 while a stick is past 15%), REST (enabled, hands off: a
+tap engages FSD) and FSD (engaged by the driver's own control). `fsd.goto` from HUMAN is a
+go-to-then-stop trip behind the engage check (ack 6 when the first plan contacts something within
+1.5 s or the filter has to replace or stop it), docking at rest on the target and handing back
+with REACHED; while FSD drives it is an errand. `fsd.clear` and `fsd.stance` follow section 11.4;
+the stance is stored and echoed and changes nothing yet. When an FSD stretch ends our driver
+takes over (`--takeover fast|hold|button`), and after a hand-back the robot started, a stick
+resting past the deadband is held at zero until it centres. `--scenario NAME` scripts taps,
+takeovers, refusals and timeouts (`tap-goto`, `errand`, `takeovers`, `refusals`, `no-route`,
+`settle-timeout`, `safety-gave-up`, `auto`); the commands go out on the robot's own `/dash/cmd`.
 `--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown that runs while
 enabled and holds while disabled, `--no-fsd-caps` and `--fault <name>` (see `--help`) test the
-dashboard's failure handling. The
-contract lives in `pwrdrive/dash_sim/contract.py`; `SimWorld.set_target(x, y, yaw)` sends the
-learned driver anywhere, and `SimRobot(on_others=...)` gets the other robots every loop for a
-detected-robots topic.
+dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST). The contract lives in
+`pwrdrive/dash_sim/contract.py`, FSD's rules in `fsd.py` (a pure calculator), the tracker in
+`perception.py`.
+
+**Version 3 fails the engage check on most first plans on 2026.** From where the human-like
+driver leaves the robot, a go-to-then-stop tap about 3 m away was refused on 18 of 36 tries, 16
+of them because the filter had to stop or replace the plan to keep it off a structure; FSD's own
+play from a random start was refused 14 times in 19. So the driver's own engage control skips the
+check (a "should" in the spec) unless `--check-driver-engage` is given, or FSD stretches would
+mostly not start.
 
 `--record PATH.wpilog` logs the run for replay, through ntcore's own entry data log: every `/dash`
 topic and every `/.schema/struct:*` schema, each value at its NT timestamp (integer µs, the same
@@ -199,9 +223,10 @@ to our human until FSD comes round again. With training's sensor noise and comma
 | 2025 | version 3 + filter | 0.0% [0.0, 0.2] | 99.1% [98.5, 99.4] | 0.9% | 4.89 s |
 
 Times are over the trips that arrived; on trips both arrived on, the filter costs version 3
-0.68 s on 2026 and 0.30 s on 2025. `--record` adds `debug:/pwrdrive/path_raw`, the plan without
-the filter, beside each `/dash/path`, and `debug:/pwrdrive/intervention`, each change of what the
-filter does (NONE, SLOWED, STEERED, FALLBACK_PLANNER, STOPPED, SAFETY_GAVE_UP); neither is on NT.
+0.68 s on 2026 and 0.30 s on 2025. `--record` adds `debug/path_raw`, the plan without the filter,
+with every `/dash/path` at its timestamp (empty with an empty path), `debug/intervention`, each
+change of what the filter does (NONE, SLOWED, STEERED, FALLBACK_PLANNER, STOPPED, SAFETY_GAVE_UP),
+and `dash/boot_id`; none is on NT.
 `python -m pwrdrive.dash_sim.paths` counts plans that still predict contact and how far
 consecutive plans disagree: in 16 min of FSD on 2026, 8.8% of the plans shown still touch a
 structure somewhere in their 3 s (38.5% without the filter), with 1 crash against 102 without
