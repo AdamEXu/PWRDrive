@@ -497,6 +497,8 @@ def go_climb(w, field, K, j):
         return
     w.role[j], w.mark[j], m[M_MARK] = DRIVER_ROLE, -1, -1.0
     w.ht[j, T_ITINERARY] = -1.0
+    if K.human_scoring[S_ON] == 1.0:
+        m[M_KIND] = CLIMB
     m[M_MAIN_X], m[M_MAIN_Y] = point_in(w, F, K, j, p)
     m[M_LEFT] = 0.0
     _next_point(w, F, K, j)
@@ -988,7 +990,7 @@ def _watch(w, F, K, j, dt):
         return
     away = math.hypot(w.tx[j] - w.x[j], w.ty[j] - w.y[j])
     scoring = K.human_scoring[S_ON] == 1.0 and m[M_FINAL] == 1.0 and t[T_ITINERARY] < 0.0
-    if scoring and _pressed(w, F, K, j, dt, _in_the_way(w, K, j)):
+    if scoring and m[M_KIND] != CLIMB and _pressed(w, F, K, j, dt, _in_the_way(w, K, j)):
         return
     if m[M_STOPS] == 1.0:
         if away < ARRIVE and math.hypot(w.vx[j], w.vy[j]) < 0.5:
