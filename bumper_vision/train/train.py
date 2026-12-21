@@ -111,6 +111,8 @@ def main():
     p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r2")
     p.add_argument("--tag", default="")
     p.add_argument("--set", nargs="*", default=[], help="extra Ultralytics arguments, key=number")
+    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--rest", type=float, default=0, help="seconds of sleep after each batch")
     args = p.parse_args()
 
     name = f"{args.arm}{args.tag}_s{args.seed}"
@@ -133,8 +135,10 @@ def main():
         settings |= {key: float(value) if "." in value else int(value) for key, value in (s.split("=") for s in args.set)}
     model.add_callback("on_train_start", continue_sampling)
     model.add_callback("on_model_save", keep_copy)
+    if args.rest:
+        model.add_callback("on_train_batch_end", lambda trainer: time.sleep(args.rest))
     start = time.time()
-    model.train(trainer=Trainer, device="mps", workers=2, **settings)
+    model.train(trainer=Trainer, device="mps", workers=args.workers, **settings)
     for name in ("copies", "copies.older"):
         shutil.rmtree(out / "weights" / name, ignore_errors=True)
     (out / "done").write_text(f"{time.time() - start:.0f}\n")

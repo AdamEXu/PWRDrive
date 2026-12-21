@@ -3,7 +3,9 @@
 #   DRIVE=/Volumes/T9 TMPDIR=... sh train/queue.sh runs/train3 "real 0 32" "r1 0 32 _tag --weights yolo11s.pt"
 # Each run: arm, seed, epochs, then optionally a tag and more train.py arguments.
 # Training stops while the laptop is short of memory or disk, needed by another GPU job, or DRIVE is not mounted, and
-# continues from the last epoch. It is frozen in place while the laptop is hot. A new queue takes over a run in progress.
+# continues from the last epoch. It is frozen in place at heavy thermal pressure or worse, not at moderate. After more
+# than 3 such freezes in an hour, the run restarts lighter: one data worker, then a growing rest after each batch.
+# A new queue takes over a run in progress.
 cd "$(dirname "$0")/.." || exit 1
 project=$1
 shift
@@ -14,7 +16,19 @@ trouble() {
     df -k /System/Volumes/Data | awk 'NR == 2 && $4 * 1024 < 8e9 { print "disk " $4 * 1024 / 1e9 " GB" }'
     [ -z "$DRIVE" ] || mount | grep -q " on $DRIVE (" || echo "$DRIVE is not mounted"
 }
-hot() { [ "$(notifyutil -g com.apple.system.thermalpressurelevel | awk '{ print $2 }')" != 0 ]; }
+# 0 nominal, 1 moderate, 2 heavy, 3 trapping, 4 sleeping
+hot() { [ "$(notifyutil -g com.apple.system.thermalpressurelevel | awk '{ print $2 }')" -ge 2 ]; }
+light=0
+lighter_args() {
+    [ $light -ge 1 ] && printf -- "--workers 1"
+    [ $light -ge 2 ] && printf -- " --rest %s" "$(echo "($light - 1) * 0.3" | bc)"
+}
+freezes=
+too_hot() {
+    now=$(date +%s)
+    freezes=$(for t in $freezes $now; do [ $((now - t)) -lt 3600 ] && echo "$t"; done | tr '\n' ' ')
+    [ "$(echo "$freezes" | wc -w)" -gt 3 ]
+}
 say() { echo "$(date +%T) $*"; }
 stop() {
     kill "$pid" 2>/dev/null
@@ -58,8 +72,10 @@ for run in "$@"; do
             say "ADOPT $out, process $pid"
         else
             say "START $out, $(sysctl -n vm.swapusage | awk '{ print $6 }') swap, $(df -h /System/Volumes/Data | awk 'NR == 2 { print $4 }') free"
-            nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" >>"$out/log.txt" 2>&1 &
+            # shellcheck disable=SC2046
+            nice -n 15 train/.venv/bin/python train/train.py "$arm" --seed "$seed" --epochs "$epochs" --project "$project" --tag "$tag" "$@" $(lighter_args) >>"$out/log.txt" 2>&1 &
             pid=$!
+            [ $light -gt 0 ] && say "LIGHTER $(lighter_args)"
         fi
         stopped= frozen=
         while kill -0 $pid 2>/dev/null; do
@@ -71,13 +87,20 @@ for run in "$@"; do
                 break
             fi
             if [ -z "$frozen" ] && hot; then
+                if too_hot && [ $light -lt 4 ]; then
+                    light=$((light + 1)) freezes= stopped=lighter
+                    say "RESTART lighter, more than 3 heavy freezes in an hour"
+                    stop
+                    break
+                fi
                 kill -STOP $pid && frozen=1 && say "FREEZE hot"
             elif [ -n "$frozen" ] && ! hot; then
                 kill -CONT $pid && frozen= && say "CONTINUE"
             fi
         done
-        wait $pid
-        [ -n "$stopped" ] || [ -e "$out/done" ] || { failures=$((failures + 1)); say "FAILED $out, attempt $failures"; }
+        wait $pid 2>/dev/null
+        code=$?
+        [ -n "$stopped" ] || [ -e "$out/done" ] || { failures=$((failures + 1)); say "FAILED $out, exit $code, attempt $failures"; }
     done
     say "END $out $(cat "$out/done" 2>/dev/null || echo failed)"
 done
