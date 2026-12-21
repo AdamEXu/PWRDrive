@@ -1050,9 +1050,10 @@ def ways_of(w, F, K, j):
     """The field as robot `j` plans its ways on it: around the opponents' zones, unless it does
     not care or is in one, when the shortest way out may lead through it."""
     m, margin = w.hm[j], K.human_habits[H_MARGIN]
-    if j == 0:
-        # Our own robot, which a human drives only in the dashboard simulator: its driver knows
-        # it cannot cross bumps and fits the trenches, and plans its ways as our routing does.
+    if j == 0 and F.bump_mps != F.other_mps:
+        # Our own robot on a field routed for it, which only the dashboard simulator gives a
+        # human-like driver: its driver knows it cannot cross bumps and fits the trenches, and
+        # plans its ways as our routing does. The match simulators route it like the others.
         if m[M_WAYS] != OUR_WAYS:
             m[M_WAYS] = OUR_WAYS
             route_table(F, w.tx[j], w.ty[j], w.table[j])
