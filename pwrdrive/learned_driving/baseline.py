@@ -580,6 +580,11 @@ class Baseline:
             )
         return out
 
+    def forget(self, rows: np.ndarray) -> None:
+        """Drop the tracks of these rows, for rows the planner has not seen for a while."""
+        if len(self._tracks):
+            self._tracks["n"][rows] = 0
+
 
 class PathFollower:
     """The global layer alone: follows the shortest path and ignores other robots.

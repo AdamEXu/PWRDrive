@@ -10,13 +10,19 @@ opponent inside a protected zone of the game file, or closer to one we are being
 pinning. Braking is always available against what stands still, so a robot that only ever
 takes such commands does not drive into a structure. Otherwise it takes the cheapest command
 that passes, from: the same command slower, turned aside, the hand-written planner's
-route-following command, and a stop. Cheapest means closest to what the driver wanted, with a
-bonus for progress along the route.
+route-following command, turning toward the target heading or square to the nearest edge
+(while moving, in place, or backing off that edge), and a stop. Cheapest means closest to what
+the driver wanted, with a bonus for progress along the route and a charge for stopping. Without
+the turns a robot at 45 degrees stops for good at a trench opening it fits through square, and
+one at its target with the wrong heading never turns.
 
 Other contact with robots is normal in FRC and no reason to step in; keeping off robots that
-stand still is an option (`avoid_parked`). When the robot makes no progress while being
-corrected, the planner's route-following command drives for a while, still filtered. When
-nothing passes for `give_up_s`, the filter says it gave up.
+stand still is an option (`avoid_parked`). When the driver is overridden at most decisions of
+the last second, or corrected without progress, or gets no nearer than ever for
+`escalate_still_s`, the planner drives, still filtered: its route-following command with a turn
+toward the target heading, or the whole planner where one is given. It hands back once its
+command has passed for `clear_s` away from structures, and never within `finish_path` of the
+target. When nothing passes for `give_up_s`, the filter says it gave up.
 
     shield = Shield(field.arrays, rules=game.rules, mirrored=game.mirrored)
     safe, kinds = shield.filter(obs, actions)      # (N, ARENA_OBS_SIZE), (N, 3)
@@ -46,6 +52,7 @@ from .kernel import (
     OBS_LIMITS,
     OBS_POS,
     OBS_PREV,
+    OBS_TARGET_YAW,
     OBS_TIME,
     OBS_VEL,
     OBS_YAW,
@@ -79,10 +86,10 @@ class ShieldConfig:
     wheels_s: float = 0.5  # this long after the filter starts, wheel angles are only guessed
     horizon_s: float = 2.0
     step_s: float = 0.04
-    margin: float = 0.06  # m of bumper gap kept to structures and parked robots
+    margin: float = 0.045  # m of bumper gap kept to structures and parked robots
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
-    headway_s: float = 0.05  # m more per m/s of speed, for the plant's unknowns
+    headway_s: float = 0.03  # m more per m/s of speed, for the plant's unknowns
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
     avoid_parked: bool = False  # robots standing still as obstacles too; contact with them is
@@ -98,7 +105,19 @@ class ShieldConfig:
     stuck_s: float = 1.0  # corrected this long without 0.3 m of progress: the planner drives
     fallback_s: float = 2.0
     give_up_s: float = 3.0
+    stop_cost: float = 0.5  # extra cost of stopping, so a safe way to move or turn wins
+    turn_gain: float = 3.0  # 1/s toward the heading a candidate turns to; 0 leaves turning out
+    escalate: bool = True  # past the triggers below the planner drives until clear
+    escalate_overrides: int = 9  # of the last 12 decisions
+    escalate_still_s: float = 2.0  # this long without getting 0.3 m nearer than ever before
+    clear_s: float = 1.0  # escalated, this long with the planner's command passing hands back
+    clear_gap: float = 0.3  # m from structures needed to hand back
+    finish_path: float = 1.5  # m of route left within which the planner finishes the trip
 
+
+# The filter before it could turn the robot or hand it over for long: `stuck_s` of correction
+# without progress gave the planner's route-following command `fallback_s`.
+LEGACY = ShieldConfig(margin=0.06, headway_s=0.05, stop_cost=0.0, turn_gain=0.0, escalate=False)
 
 ShieldParams = namedtuple(
     "ShieldParams",
@@ -146,6 +165,11 @@ STATE = np.dtype(
         ("az", "f8", (4,)),  # wheel azimuths, steered through the commands sent
         ("wheels", "i8"),  # 1 once `az` holds an estimate
         ("known", "f8"),  # seconds since then
+        ("recent", "i8"),  # bit k set if the decision k ago was overridden
+        ("least_path", "f8"),  # shortest route length of the trip so far
+        ("since_least", "f8"),  # seconds since it last shrank by 0.3 m
+        ("escalated", "f8"),  # seconds the planner has been driving, 0 when it is not
+        ("clear", "f8"),  # escalated, seconds in a row its command passed
     ],
     align=True,
 )
@@ -153,7 +177,10 @@ SLOW = np.array([1.0, 0.75, 0.5, 0.3, 0.15])
 TURNS = np.radians(np.array([20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0,
                              150.0, -150.0, 180.0]))  # fmt: skip
 SPEEDS = np.array([1.0, 0.6, 0.3])
-N_CANDIDATES = 2 * len(SLOW) + len(TURNS) * len(SPEEDS) + 3
+KEEP = np.array([1.0, 0.5, 0.0])  # share of the translation kept while turning
+RETREAT = 0.15  # share of top speed at which a turning candidate backs off the nearest edge
+N_CANDIDATES = 2 * len(SLOW) + len(TURNS) * len(SPEEDS) + 3 + 2 * (len(KEEP) + 1)
+WINDOW = 12
 MAX_NEAR = 64
 CREEP = 1e-3  # m/s: braking by commanding this along the motion keeps the wheels where they are
 
@@ -486,6 +513,31 @@ def _cause(F, P, b, want, others, n_oth, args, st):
 
 
 @njit
+def _square_yaw(F, b):
+    """The heading nearest ours that squares our bumpers to the nearest edge of the field, and
+    that edge's index."""
+    best, ang, at = 1e18, 0.0, 0
+    for k in range(F.edges.shape[0]):
+        x0, y0 = F.edges[k, 0], F.edges[k, 1]
+        dx, dy = F.edges[k, 2] - x0, F.edges[k, 3] - y0
+        t = clip(((b.x - x0) * dx + (b.y - y0) * dy) / max(dx * dx + dy * dy, 1e-12), 0.0, 1.0)
+        d = math.hypot(x0 + t * dx - b.x, y0 + t * dy - b.y)
+        if d < best:
+            best, ang, at = d, math.atan2(dy, dx), k
+    q = 0.5 * math.pi
+    return ang + round((b.yaw - ang) / q) * q, at
+
+
+@njit
+def _bits(v):
+    n = 0
+    while v:
+        n += v & 1
+        v >>= 1
+    return n
+
+
+@njit
 def shield_one(F, P, R, o, a, st, out, planner):
     """Filter one normalized command `a` (3,) into `out`; returns the `Intervention`. `R` is
     the planner's parameters."""
@@ -494,7 +546,9 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.last[:] = 0.0
         st.best_path = 1e9
         st.since_best = st.corrected = st.fallback = st.blocked = 0.0
-        st.gave_up = st.wheels = 0
+        st.gave_up = st.wheels = st.recent = 0
+        st.least_path = 1e9
+        st.since_least = st.escalated = st.clear = 0.0
     hist = np.empty((HISTORY, 3))
     _sent(P, o, b, hist)
     others = np.empty((MAX_ROBOTS, 6))
@@ -519,16 +573,30 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.best_path, st.since_best, st.corrected = path, 0.0, 0.0
     else:
         st.since_best += P.period
-    if np.isfinite(planner[0]):
+    if path < st.least_path - 0.3:
+        st.least_path, st.since_least = path, 0.0
+    else:
+        st.since_least += P.period
+    full = np.isfinite(planner[0])
+    if full:
         rx, ry = planner[0] * b.vmax, planner[1] * b.vmax
     else:
         rx, ry = _route_command(F, R, b, o)
+    to_target = math.atan2(o[OBS_TARGET_YAW + 1], o[OBS_TARGET_YAW])
     want = np.empty(3)
     _normalize(P, b, a, want)
-    fallback = st.fallback > 0.0
-    if fallback:
+    escalated = st.escalated > 0.0
+    fallback = st.fallback > 0.0 or escalated
+    if escalated:
+        st.escalated += P.period
+    elif fallback:
         st.fallback -= P.period
+    if fallback:
         want[0], want[1] = rx, ry
+        if escalated and full:
+            want[2] = clip(planner[2], -1.0, 1.0) * P.max_omega
+        elif escalated:
+            want[2] = clip(P.turn_gain * to_target, -P.max_omega, P.max_omega)
 
     kind = FALLBACK if fallback else NONE
     st.gap = gap0
@@ -566,6 +634,19 @@ def shield_one(F, P, R, o, a, st, out, planner):
         cands[m, 0], cands[m, 1], cands[m, 2] = 0.5 * rx, 0.5 * ry, 0.0
         kinds[m] = FALLBACK
         m += 1
+        if P.turn_gain > 0.0:
+            square, edge = _square_yaw(F, b)
+            for err in (wrap(square - b.yaw), to_target):
+                turn = clip(P.turn_gain * err, -P.max_omega, P.max_omega)
+                for f in KEEP:
+                    cands[m, 0], cands[m, 1], cands[m, 2] = want[0] * f, want[1] * f, turn
+                    kinds[m] = STEERED
+                    m += 1
+                cands[m, 0] = RETREAT * b.vmax * F.edge_n[edge, 0]
+                cands[m, 1] = RETREAT * b.vmax * F.edge_n[edge, 1]
+                cands[m, 2] = turn
+                kinds[m] = STEERED
+                m += 1
         speed = math.hypot(b.vx, b.vy)
         if speed > 1e-3:
             cands[m, 0], cands[m, 1] = CREEP * b.vx / speed, CREEP * b.vy / speed
@@ -580,6 +661,8 @@ def shield_one(F, P, R, o, a, st, out, planner):
             along = cands[i, 0] * ux + cands[i, 1] * uy
             spin = 0.3 * abs(cands[i, 2] - want[2]) / P.max_omega
             cost[i] = (dev + P.steady * steady - P.progress * along) / b.vmax + spin
+            if kinds[i] == STOPPED:
+                cost[i] += P.stop_cost
         order = np.argsort(cost)
         pick = -1
         for i in order:
@@ -600,7 +683,19 @@ def shield_one(F, P, R, o, a, st, out, planner):
         if st.blocked >= P.give_up_s:
             st.gave_up = 1
         st.corrected += P.period
-    if not fallback and st.since_best >= P.stuck_s and st.corrected >= 0.5 * st.since_best:
+    st.recent = ((st.recent << 1) | (kind != NONE and not fallback)) & ((1 << WINDOW) - 1)
+    stuck = st.since_best >= P.stuck_s and st.corrected >= 0.5 * st.since_best
+    if escalated:
+        st.clear = st.clear + P.period if kind == FALLBACK else 0.0
+        if (st.escalated >= P.fallback_s and st.clear >= P.clear_s and gap0 >= P.clear_gap
+                and path >= P.finish_path):  # fmt: skip
+            st.escalated = st.clear = st.since_least = st.since_best = st.corrected = 0.0
+            st.recent = 0
+    elif P.escalate and not fallback and (stuck or st.since_least >= P.escalate_still_s
+                                          or _bits(st.recent) >= P.escalate_overrides):
+        st.escalated, st.clear = 1e-9, 0.0
+        st.since_best = st.corrected = 0.0
+    elif not fallback and stuck:
         st.fallback = P.fallback_s
         st.since_best, st.corrected = 0.0, 0.0
     out[0], out[1] = chosen[0] / b.vmax, chosen[1] / b.vmax
@@ -701,7 +796,7 @@ def _shield_rows(F, P, R, obs, actions, active, states, out, kinds, barrier, pla
 
 def fresh(n: int) -> np.ndarray:
     states = np.zeros(n, STATE)
-    states["best_path"] = 1e9
+    states["best_path"] = states["least_path"] = 1e9
     return states
 
 
