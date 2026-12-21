@@ -293,3 +293,7 @@ each has a documented rationale and, where relevant, is flagged for Adam.
 - **Out of scope for v1** (architected as additive, not built): RL/BC training, networking,
   other teams' robot library, perception/detection outputs, climber mechanics, SITL,
   alliance-station POV windows, multi-monitor output.
+
+## License
+
+MIT, see LICENSE.

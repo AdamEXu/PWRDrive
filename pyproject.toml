@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "FRC team 4765 robot simulator for the 2026 REBUILT game (v1 local sandbox)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "dracopy>=2.0.0",
     "fast-simplification>=0.1.13",
