@@ -1,0 +1,248 @@
+"""Our robot among five human-like robots, driven by a human-like driver or the learned driver.
+
+One `step()` is one 50 Hz tick. `predict()` rolls a copy of the world forward with the learned
+driver at the wheel, the other robots included, and returns where our robot would be.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+import numpy as np
+
+from pwrdrive.learned_driving import arena_kernel as ak
+from pwrdrive.learned_driving.arena_config import (
+    HUMAN_MATCH,
+    MAX_ROBOTS,
+    ArenaConfig,
+    arena_kernel_config,
+)
+from pwrdrive.learned_driving.arena_policy import ArenaPolicy
+from pwrdrive.learned_driving.config import TICK
+from pwrdrive.learned_driving.field import REPO_ROOT, load_field
+from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
+from pwrdrive.learned_driving.human_config import KINDS, game
+from pwrdrive.learned_driving.human_kernel import M_YAW
+
+from . import kernel
+
+DEFAULT_DRIVER = REPO_ROOT / "runs" / "learned_driving" / "v3" / "driver.npz"
+GAMES = ("2026", "2025")
+BRAINS = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
+SCORE, PICKUP = KINDS.index("score"), KINDS.index("pickup")
+DWELL_S = 1.0
+MIN_TRAVEL = 2.0
+ACTIVE = np.ones(1, bool)
+# `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline").
+MEASURED = {
+    "2026": "of 2000 trips among human-like robots version 3 crashed on 55.2% (planner 6.6%)",
+    "2025": "of 2000 trips among human-like robots version 3 crashed on 0.8% (planner 5.3%)",
+}
+
+
+class Mode(StrEnum):
+    PARKED = "PARKED"
+    HUMAN = "HUMAN"
+    FSD = "FSD"
+
+
+class Verdict:
+    ARRIVED, CRASHED, TIMED_OUT = 1, 2, 5
+    NAMES = {1: "arrived", 2: "crashed", 5: "timed_out"}
+
+
+@dataclass(frozen=True, slots=True)
+class Event:
+    kind: str
+    mode: Mode
+    t: float
+    x: float
+    y: float
+    speed: float
+
+
+@dataclass(frozen=True, slots=True)
+class Robot:
+    x: float
+    y: float
+    yaw: float
+    vx: float
+    vy: float
+    omega: float
+    half: float
+    blue: bool
+
+
+class SimWorld:
+    def __init__(
+        self,
+        game_name: str = "2026",
+        driver: str | Path = DEFAULT_DRIVER,
+        seed: int = 0,
+        human_level: int = 2,
+        horizon_s: float = 3.0,
+        step_s: float = 0.2,
+    ):
+        if game_name not in GAMES:
+            raise ValueError(f"game must be one of {GAMES}")
+        self.game = game(game_name)
+        self.config = ArenaConfig(field_path=self.game.field_path, human_game=game_name)
+        self.F = load_field(self.game.field_path).arrays
+        self.K = arena_kernel_config(self.config, BRAINS)
+        self.dt_ticks = self.config.decision_ticks
+        self.horizon = round(horizon_s / TICK)
+        self.every = round(step_s / TICK)
+        self.points = self.horizon // self.every + 1
+        self.policy = ArenaPolicy(driver)
+        self.human_level = human_level
+        self.rng = np.random.default_rng(seed)
+        self.state = np.zeros(1, ak.WORLD)
+        obs = np.zeros((1, MAX_ROBOTS, ak.ARENA_OBS_SIZE), np.float32)
+        seeds, lineups = np.array([seed], np.uint64), np.array([HUMAN_MATCH], np.int64)
+        ak.reset_batch(self.state, self.F, self.K, seeds, lineups, obs)
+        self.obs = obs[0, :1].copy()
+        self.scratch = kernel.scratch()
+        self.action = np.zeros(3, np.float32)
+        self.mode = Mode.FSD
+        self.target: tuple[float, float, float] | None = None
+        self.pending: tuple[float, float, float] | None = None
+        self.next_kind = PICKUP
+        self.dwell_until = -1.0
+        self.events: list[Event] = []
+        self.counts: Counter[tuple[Mode, str]] = Counter()
+        self.set_mode(Mode.HUMAN)
+
+    @property
+    def w(self) -> np.void:
+        return self.state[0]
+
+    @property
+    def now(self) -> float:
+        return int(self.w["tick"]) * TICK
+
+    def set_mode(self, mode: Mode) -> None:
+        if mode == Mode.FSD:
+            kernel.to_driver(self.state, self.K)
+            self._drive_to(self.pending or self._next_target())
+            self.pending = None
+        elif mode == Mode.HUMAN:
+            kernel.to_human(self.state, self.F, self.K, self.human_level)
+        else:
+            kernel.to_parked(self.state)
+        self.mode = mode
+        self.action[:] = 0.0
+        self.dwell_until = -1.0
+
+    def set_target(self, x: float, y: float, yaw: float) -> None:
+        """Where the learned driver goes next; at once in FSD, else when FSD begins."""
+        if not (0.0 <= x <= self.F.length and 0.0 <= y <= self.F.width):
+            raise ValueError(f"({x}, {y}) is off the field")
+        if self.mode == Mode.FSD:
+            self._drive_to((x, y, wrap(yaw)))
+        else:
+            self.pending = (x, y, wrap(yaw))
+
+    def step(self) -> Event | None:
+        S, F, K = self.state, self.F, self.K
+        if int(self.w["tick"]) % self.dt_ticks == 0:
+            if self.mode == Mode.FSD:
+                self.action = self.policy.act(self.obs, ACTIVE)[0]
+            kernel.begin(S, F, K, self.action)
+        verdict = int(kernel.tick(S, F, K, *self.scratch))
+        event = self._judge(verdict) if verdict else None
+        if int(self.w["tick"]) % self.dt_ticks == 0:
+            kernel.finish(S, F, K, self.obs[0])
+        if self.mode == Mode.FSD and 0.0 <= self.dwell_until <= self.now:
+            self._drive_to(self._next_target())
+        return event
+
+    def pose(self) -> tuple[float, float, float, float, float, float]:
+        w = self.w
+        return (float(w["x"][0]), float(w["y"][0]), float(w["yaw"][0]), float(w["vx"][0]),
+                float(w["vy"][0]), float(w["w"][0]))  # fmt: skip
+
+    def others(self) -> list[Robot]:
+        """The other robots as they truly are; for a detected-robots topic later."""
+        w = self.w
+        return [
+            Robot(
+                *(float(w[k][j]) for k in ("x", "y", "yaw", "vx", "vy", "w", "half")),
+                blue=int(w["team"][j]) == 0,
+            )  # fmt: skip
+            for j in range(1, int(w["n"]))
+        ]
+
+    def predict(self) -> np.ndarray | None:
+        """(points, 2) of where the learned driver would take our robot from now on, a point
+        every step; None when no planner runs (PARKED)."""
+        if self.mode == Mode.PARKED:
+            return None
+        S, F, K = self.state.copy(), self.F, self.K
+        obs = np.zeros((1, ak.ARENA_OBS_SIZE), np.float32)
+        if self.mode == Mode.HUMAN:
+            kernel.ghost(S, F, K, float(S[0]["hm"][0, M_YAW]), obs[0])
+        else:
+            kernel.quiet(S)
+            kernel.observe(S, F, K, obs[0])
+        xy = np.zeros((self.points, 2))
+        xy[0] = S[0]["x"][0], S[0]["y"][0]
+        k = 0
+        while k < self.horizon:
+            if int(S[0]["tick"]) % self.dt_ticks == 0:
+                kernel.begin(S, F, K, self.policy.act(obs, ACTIVE)[0])
+            k = kernel.run_until_decision(
+                S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch
+            )
+        return xy
+
+    def _judge(self, verdict: int) -> Event | None:
+        self.state["verdict"][0, 0] = 0
+        dwelling = self.dwell_until >= 0.0
+        if verdict != Verdict.CRASHED and (self.mode != Mode.FSD or dwelling):
+            return None
+        x, y, _, vx, vy, _ = self.pose()
+        event = Event(Verdict.NAMES[verdict], self.mode, self.now, x, y, math.hypot(vx, vy))
+        self.events.append(event)
+        self.counts[self.mode, event.kind] += 1
+        if verdict == Verdict.ARRIVED:
+            self.dwell_until = self.now + DWELL_S
+        elif verdict == Verdict.TIMED_OUT:
+            self._drive_to(self._next_target())
+        return event
+
+    def _drive_to(self, target: tuple[float, float, float]) -> None:
+        self.target = target
+        self.dwell_until = -1.0
+        kernel.set_task(self.state, self.F, self.K, *target)
+
+    def _next_target(self) -> tuple[float, float, float]:
+        """A spot in one of our alliance's places, pickup and score by turns, as a robot cycling
+        game pieces would go."""
+        F, P = self.F, self.game.places
+        kind, self.next_kind = self.next_kind, SCORE if self.next_kind == PICKUP else PICKUP
+        places = P[P[:, 0] == kind]
+        weights = places[:, 5] / places[:, 5].sum()
+        x0, y0, *_ = self.pose()
+        half = float(self.w["half"][0])
+        for _ in range(500):
+            p = places[self.rng.choice(len(places), p=weights)]
+            x, y = push_to_free(F, self.rng.uniform(p[1], p[3]), self.rng.uniform(p[2], p[4]),
+                                F.route_radius)  # fmt: skip
+            if kind == SCORE:
+                cx, cy = self._nearest_structure(x, y)
+                yaw = math.atan2(cy - y, cx - x)
+            else:
+                yaw = math.atan2(y - y0, x - x0)
+            far = math.hypot(x - x0, y - y0) >= MIN_TRAVEL
+            if far and structure_gap(F, x, y, yaw, half) >= self.config.target_clearance:
+                return x, y, yaw
+        raise RuntimeError(f"no free {KINDS[kind]} spot found")
+
+    def _nearest_structure(self, x: float, y: float) -> tuple[float, float]:
+        F = self.F
+        centres = [F.poly_v[o, : F.poly_n[o]].mean(0) for o in range(len(F.poly_n))]
+        return min(centres, key=lambda c: math.hypot(c[0] - x, c[1] - y))

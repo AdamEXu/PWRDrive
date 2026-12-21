@@ -1,0 +1,187 @@
+"""`arena_kernel.step_world` split into ticks, for one world whose robot 0 may change hands.
+
+Robot 0 is driven by the learned driver (behaviour BRAIN), by a human-like driver (HUMAN) or by
+nobody (PARKED). Whoever drives it, its own tracks of the others and its recent motion are kept
+up to date, so that the learned driver can take over, or be asked what it would do, at any time.
+Every function takes the (1,) WORLD array, not a record, so that writes reach the caller.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from pwrdrive.learned_driving import arena_kernel as ak
+from pwrdrive.learned_driving.arena_config import MAX_ROBOTS, Behaviour
+from pwrdrive.learned_driving.config import TICK
+from pwrdrive.learned_driving.contact import CONTACT, MAX_CONTACTS
+from pwrdrive.learned_driving.geometry import clip, njit, route, route_table
+from pwrdrive.learned_driving.human_kernel import T_DEFEND, T_DIES_AT, human_setup
+from pwrdrive.learned_driving.kernel import OMEGA_SCALE, VEL_SCALE
+
+BRAIN, PARKED, HUMAN = int(Behaviour.BRAIN), int(Behaviour.PARKED), int(Behaviour.HUMAN)
+DRIVER = 0
+
+
+@njit
+def scratch():
+    return (
+        np.empty(MAX_CONTACTS, CONTACT),
+        np.empty((MAX_ROBOTS, 4, 2)),
+        np.empty((MAX_ROBOTS, 4, 3)),
+        np.empty((5, 4)),
+    )
+
+
+@njit
+def _remember_human(w, K):
+    for k in range(ak.HISTORY - 1, 0, -1):
+        w.past[0, k] = w.past[0, k - 1]
+    w.past[0, 0, 0], w.past[0, 0, 1] = w.vx[0] / VEL_SCALE, w.vy[0] / VEL_SCALE
+    w.past[0, 0, 2] = w.w[0] / OMEGA_SCALE
+    w.past[0, 0, 3] = clip(w.prev[0, 0] / w.max_speed[0], -1.0, 1.0)
+    w.past[0, 0, 4] = clip(w.prev[0, 1] / w.max_speed[0], -1.0, 1.0)
+    w.past[0, 0, 5] = clip(w.prev[0, 2] / K.max_omega, -1.0, 1.0)
+
+
+@njit
+def begin(S, F, K, action):
+    """Commands for the decision that starts now; `action` is robot 0's when the driver has it."""
+    w = S[0]
+    for i in range(w.n):
+        w.c_hit[i] = w.c_shit[i] = w.c_scrape[i] = w.c_bump[i] = 0.0
+        w.c_foul[i] = w.verdict[i] = 0
+        if i == 0 and w.behaviour[0] == BRAIN:
+            ak.remember(w, 0)
+            ax, ay = clip(action[0], -1.0, 1.0), clip(action[1], -1.0, 1.0)
+            aw = clip(action[2], -1.0, 1.0)
+            size = max(math.hypot(ax, ay), 1.0)
+            ax, ay = ax / size, ay / size
+            w.prev[0, 0], w.prev[0, 1], w.prev[0, 2] = ax, ay, aw
+            cx, cy, cw = ax * w.max_speed[0], ay * w.max_speed[0], aw * K.max_omega
+        else:
+            if i == 0:
+                _remember_human(w, K)
+            cx, cy, cw = ak.decide(w, F, K, i)
+            cw = clip(cw, -K.max_omega, K.max_omega)
+            if i == 0:
+                w.prev[0, 2] = cw
+        ak._send(w, K, i, cx, cy, cw)
+
+
+@njit
+def tick(S, F, K, cs, V, H, work):
+    """One physics tick; robot 0's verdict, 0 while nothing happened."""
+    w = S[0]
+    ak.physics_tick(w, F, K, cs, V, H, work)
+    if w.behaviour[0] == BRAIN and w.role[0] == DRIVER:
+        ak._judge_task(w, K, 0)
+    return w.verdict[0]
+
+
+@njit
+def finish(S, F, K, obs):
+    """End of a decision: robot 0's route, sightings and observation."""
+    w = S[0]
+    ak._judge_camping(w, K, TICK * K.decision_ticks)
+    if w.behaviour[0] == BRAIN:
+        w.path[0], w.wx[0], w.wy[0] = route(F, w.table[0], w.x[0], w.y[0], w.tx[0], w.ty[0])
+    ak.sense(w, K, 0, False)
+    ak.write_agent(w, F, K, 0, obs)
+
+
+@njit
+def observe(S, F, K, obs):
+    w = S[0]
+    if w.behaviour[0] == BRAIN:
+        w.path[0], w.wx[0], w.wy[0] = route(F, w.table[0], w.x[0], w.y[0], w.tx[0], w.ty[0])
+    ak.write_agent(w, F, K, 0, obs)
+
+
+@njit
+def set_task(S, F, K, x, y, yaw):
+    w = S[0]
+    w.tx[0], w.ty[0], w.tyaw[0] = x, y, yaw
+    route_table(F, x, y, w.table[0])
+    w.path[0], w.wx[0], w.wy[0] = route(F, w.table[0], w.x[0], w.y[0], x, y)
+    w.path0[0] = w.path[0]
+    w.t0[0] = w.tick
+    w.camp[0] = w.cclear[0] = 0.0
+    w.cfouls[0] = 0
+    w.verdict[0] = 0
+
+
+@njit
+def to_driver(S, K):
+    """Robot 0 to the learned driver; the human's last stick (m/s) becomes its last action."""
+    w = S[0]
+    if w.behaviour[0] == HUMAN:
+        w.prev[0, 0] = clip(w.prev[0, 0] / w.max_speed[0], -1.0, 1.0)
+        w.prev[0, 1] = clip(w.prev[0, 1] / w.max_speed[0], -1.0, 1.0)
+        w.prev[0, 2] = clip(w.prev[0, 2] / K.max_omega, -1.0, 1.0)
+    elif w.behaviour[0] == PARKED:
+        w.prev[0, :] = 0.0
+    w.behaviour[0], w.role[0], w.brain[0], w.mark[0] = BRAIN, DRIVER, 0, -1
+
+
+@njit
+def to_human(S, F, K, level):
+    """Robot 0 to a human-like driver of skill `level` who never defends nor breaks down. It
+    keeps our robot's plant and top speed."""
+    w = S[0]
+    if w.behaviour[0] == BRAIN:
+        w.prev[0, 0] *= w.max_speed[0]
+        w.prev[0, 1] *= w.max_speed[0]
+        w.prev[0, 2] *= K.max_omega
+    elif w.behaviour[0] == PARKED:
+        w.prev[0, :] = 0.0
+    top, speed, plant = w.max_speed[0], w.speed[0], w.plant[0].copy()
+    human_setup(w, F, K, 0, level, -1)
+    w.max_speed[0], w.speed[0] = top, speed
+    w.plant[0, :] = plant
+    w.ht[0, T_DEFEND] = 0.0
+    w.ht[0, T_DIES_AT] = 1e18
+    w.behaviour[0], w.role[0], w.brain[0], w.mark[0] = HUMAN, DRIVER, -1, -1
+
+
+@njit
+def to_parked(S):
+    w = S[0]
+    w.behaviour[0], w.role[0], w.brain[0], w.mark[0] = PARKED, DRIVER, -1, -1
+
+
+@njit
+def ghost(S, F, K, tyaw, obs):
+    """Turn a copy of the world into one where the learned driver has robot 0, bound for where
+    its present driver is going, with a fresh clock. Robot 0 sees without noise."""
+    w = S[0]
+    tx, ty = w.tx[0], w.ty[0]
+    to_driver(S, K)
+    w.tx[0], w.ty[0], w.tyaw[0], w.t0[0] = tx, ty, tyaw, w.tick
+    route_table(F, tx, ty, w.table[0])
+    quiet(S)
+    observe(S, F, K, obs)
+
+
+@njit
+def quiet(S):
+    w = S[0]
+    w.pos_sigma[0] = w.vel_sigma[0] = w.drop_p[0] = 0.0
+    w.jitter[0] = 0
+
+
+@njit
+def run_until_decision(S, F, K, obs, xy, k, horizon, every, cs, V, H, work):
+    """Ticks until the next decision is due or `horizon` ticks have passed since the rollout
+    began; robot 0's position goes to xy[k // every] every `every` ticks. Returns k."""
+    w = S[0]
+    while k < horizon:
+        tick(S, F, K, cs, V, H, work)
+        k += 1
+        if k % every == 0:
+            xy[k // every, 0], xy[k // every, 1] = w.x[0], w.y[0]
+        if w.tick % K.decision_ticks == 0:
+            finish(S, F, K, obs)
+            break
+    return k

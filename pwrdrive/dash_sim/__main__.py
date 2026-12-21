@@ -1,0 +1,95 @@
+"""A simulated robot for the team dashboard: `/dash/*` on NT4, driven by the learned driver.
+
+uv run python -m pwrdrive.dash_sim                     # 127.0.0.1:5810, 2026 field
+uv run python -m pwrdrive.dash_sim --game 2025 --cycle PARKED:10,HUMAN:20,FSD:40
+"""
+
+import os
+
+for _name, _value in (("NUMBA_NUM_THREADS", "2"), ("OMP_NUM_THREADS", "1"),
+                      ("VECLIB_MAXIMUM_THREADS", "1"), ("OPENBLAS_NUM_THREADS", "1")):  # fmt: skip
+    os.environ.setdefault(_name, _value)
+
+import argparse  # noqa: E402
+import logging  # noqa: E402
+import shutil  # noqa: E402
+import signal  # noqa: E402
+import time  # noqa: E402
+
+import ntcore  # noqa: E402
+
+from . import contract as c  # noqa: E402
+from .server import FAULTS, Clock, Options, SimRobot, parse_cycle, start_server  # noqa: E402
+from .world import DEFAULT_DRIVER, GAMES, MEASURED, SimWorld  # noqa: E402
+
+log = logging.getLogger("dash_sim")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=c.PORT)
+    p.add_argument("--game", choices=GAMES, default="2026", help="field and human-like robots")
+    p.add_argument("--driver", default=str(DEFAULT_DRIVER), help="learned driver checkpoint")
+    p.add_argument("--cycle", default="HUMAN:20,FSD:40", help="modes and seconds, repeated")
+    p.add_argument("--seed", type=int, help="world seed; default: new every run")
+    p.add_argument("--level", type=int, default=2, choices=(0, 1, 2), help="our human's skill")
+    p.add_argument("--no-fsd-caps", action="store_true", help="caps 0: no FSD, no grey ghost")
+    p.add_argument(
+        "--teleop-clock",
+        type=float,
+        default=0.0,
+        metavar="S",
+        help="practice countdown of S seconds while enabled (2026 teleop: 140)",
+    )
+    p.add_argument("--autos", default=",".join(("Left", "Middle", "Right")))
+    p.add_argument("--fault", action="append", choices=FAULTS, default=[])
+    p.add_argument("--seconds", type=float, default=0.0, help="stop after this long; 0 = never")
+    args = p.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    os.nice(10)
+
+    if not os.path.exists(args.driver):
+        raise SystemExit(f"{args.driver} is missing; see the README section 'Dashboard simulator'")
+    seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "little")
+    measured = MEASURED[args.game]
+    log.warning("learned driver on the %s field: %s", args.game, measured)
+    world = SimWorld(args.game, args.driver, seed=seed, human_level=args.level)
+    options = Options(
+        host=args.host,
+        port=args.port,
+        cycle=parse_cycle(args.cycle),
+        fsd_caps=not args.no_fsd_caps,
+        autos=tuple(a for a in args.autos.split(",") if a),
+        faults=frozenset(args.fault),
+        teleop_clock_s=args.teleop_clock,
+        measured=measured,
+    )
+    inst, folder = start_server(args.host, args.port)
+    robot = SimRobot(world, options, inst)
+    log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,
+             sorted(options.faults) or "none")  # fmt: skip
+    stop = False
+
+    def halt(*_):
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGINT, halt)
+    signal.signal(signal.SIGTERM, halt)
+    clock = Clock()
+    started = time.monotonic()
+    try:
+        while not stop and not (args.seconds and time.monotonic() - started >= args.seconds):
+            clock.wait()
+            robot.loop()
+    finally:
+        log.info("stopping after %.1f s, %d late loops", robot.t, clock.overruns)
+        robot.close()
+        inst.stopServer()
+        ntcore.NetworkTableInstance.destroy(inst)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,38 @@
+# 2026 REBUILT, plan view, for pwrdrive/learned_driving. GENERATED from
+# rebuilt_2026.toml by `uv run python -m pwrdrive.dash_sim.field_2026`; do not edit.
+# Frame: WPILib blue origin, metres. Bumps and trench openings are drivable.
+name = "rebuilt_2026"
+units = "m"
+boundary = [[0.0, 0.0], [16.541, 0.0], [16.541, 8.069], [0.0, 8.069]]
+
+[[obstacles]]
+name = "hub_blue"
+vertices = [[4.0287, 3.4376], [5.2225, 3.4376], [5.2225, 4.6314], [4.0287, 4.6314]]
+
+[[obstacles]]
+name = "hub_red"
+vertices = [[11.3185, 3.4376], [12.5123, 3.4376], [12.5123, 4.6314], [11.3185, 4.6314]]
+
+[[obstacles]]
+name = "tower_blue"
+vertices = [[0.0000, 3.1265], [1.1445, 3.1265], [1.1445, 4.3647], [0.0000, 4.3647]]
+
+[[obstacles]]
+name = "tower_red"
+vertices = [[15.3965, 3.7043], [16.5410, 3.7043], [16.5410, 4.9425], [15.3965, 4.9425]]
+
+[[obstacles]]
+name = "trench_blue_low_leg_hi"
+vertices = [[4.0287, 1.2774], [5.2225, 1.2774], [5.2225, 1.5834], [4.0287, 1.5834]]
+
+[[obstacles]]
+name = "trench_blue_high_leg_lo"
+vertices = [[4.0287, 6.4856], [5.2225, 6.4856], [5.2225, 6.8056], [4.0287, 6.8056]]
+
+[[obstacles]]
+name = "trench_red_low_leg_hi"
+vertices = [[11.3185, 1.2774], [12.5123, 1.2774], [12.5123, 1.5834], [11.3185, 1.5834]]
+
+[[obstacles]]
+name = "trench_red_high_leg_lo"
+vertices = [[11.3185, 6.4856], [12.5123, 6.4856], [12.5123, 6.8056], [11.3185, 6.8056]]
