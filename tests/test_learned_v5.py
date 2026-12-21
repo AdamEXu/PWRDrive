@@ -209,6 +209,8 @@ def test_the_filter_cost_prices_commands_it_would_brake_and_being_off_square_in_
     w = np.zeros(1, ak.WORLD)[0]
     w["x"][0], w["y"][0], w["half"][0], w["max_speed"][0] = 8.0, 4.0, 0.457, 4.0
     w["plant"][0, 2] = 6.0
+    assert ak._filter_cost(w, F, K, 0, -1.0, 0.0) == 0.0
+    w["vx"][0] = -3.0
     assert ak._filter_cost(w, F, K, 0, -1.0, 0.0) < -0.5
     assert ak._filter_cost(w, F, K, 0, 0.0, 1.0) == 0.0
     assert ak._filter_cost(w, F, K, 0, -0.04, 0.0) == 0.0

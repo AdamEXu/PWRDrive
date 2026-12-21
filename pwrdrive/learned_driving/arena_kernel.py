@@ -1702,15 +1702,17 @@ def _switch_cost(w, F, K, i, ax, ay):
 @njit
 def _filter_cost(w, F, K, i, ax, ay):
     """What the safety filter would hold against a command, roughly: how far its path to a
-    stop, after the filter's assumed delay and with its growing margin, falls short of the room
-    before a structure or closed bump; and, on or heading into a passage, how far the robot is
-    turned off square beyond what the filter allows there."""
+    stop, at the speed the command can reach within the filter's assumed delay and with its
+    growing margin, falls short of the room before a structure or closed bump; and, on or
+    heading into a passage, how far the robot is turned off square beyond what the filter
+    allows there."""
     x, y, yaw = w.x[i], w.y[i], w.yaw[i]
     cost = 0.0
     size = math.hypot(ax, ay)
     if K.r_margin != 0.0 and size > 0.05:
-        speed = size * w.max_speed[i]
         brake = max(w.plant[i, 2], 1.0)
+        now = math.hypot(w.vx[i], w.vy[i])
+        speed = min(size * w.max_speed[i], now + brake * FILTER_REACT_S)
         need = (speed * FILTER_REACT_S + 0.5 * speed * speed / brake + FILTER_MARGIN
                 + FILTER_HEADWAY * speed + FILTER_GROWTH * speed / brake)  # fmt: skip
         room = keepout_cast(F, x, y, yaw, w.half[i], ax / size, ay / size, need + 0.01)

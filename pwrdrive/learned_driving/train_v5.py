@@ -67,7 +67,9 @@ PARTNER_HARD_MPS = 1.0
 # still costs more than running out the clock (15 s, then the timeout). A touch of a structure was
 # -1.5 for the first 32 minutes of the main run, which kept touching on 57% of 2026 trips; the
 # costs of what the filter would step in for began at 70 minutes, when the filter added 0.66 s
-# to the median trip.
+# to the median trip, at -1.5 per metre of a command's full speed; by 90 minutes that had made it
+# slow (2026 arrivals 81%, time ratio 2.1), and from then on it is -0.4 per metre of the speed
+# the command can reach.
 V5_REWARD = replace(
     V4_REWARD,
     progress=0.0,
@@ -79,7 +81,7 @@ V5_REWARD = replace(
     protected=-4.0,
     team_hit=2.0,
     partner_hard=-4.0,
-    margin=-1.5,
+    margin=-0.4,
     square=-0.5,
 )
 VALIDATION_GAMES = ("2026", "2025", "2024")
