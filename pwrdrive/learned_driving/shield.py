@@ -20,9 +20,10 @@ Other contact with robots is normal in FRC and no reason to step in; keeping off
 stand still is an option (`avoid_parked`). When the driver is overridden at most decisions of
 the last second, or corrected without progress, or gets no nearer than ever for
 `escalate_still_s`, the planner drives, still filtered: its route-following command with a turn
-toward the target heading, or the whole planner where one is given. It hands back once its
-command has passed for `clear_s` away from structures, and never within `finish_path` of the
-target. When nothing passes for `give_up_s`, the filter says it gave up.
+toward the target heading near the end, or the whole planner where one is given. The
+route-following command is never faster toward a surface than lets it stop. It hands back
+once its command has passed for `clear_s` away from structures, and never within `finish_path`
+of the target. When nothing passes for `give_up_s`, the filter says it gave up.
 
     shield = Shield(field.arrays, rules=game.rules, mirrored=game.mirrored)
     safe, kinds = shield.filter(obs, actions)      # (N, ARENA_OBS_SIZE), (N, 3)
@@ -86,10 +87,10 @@ class ShieldConfig:
     wheels_s: float = 0.5  # this long after the filter starts, wheel angles are only guessed
     horizon_s: float = 2.0
     step_s: float = 0.04
-    margin: float = 0.045  # m of bumper gap kept to structures and parked robots
+    margin: float = 0.06  # m of bumper gap kept to structures and parked robots
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
-    headway_s: float = 0.03  # m more per m/s of speed, for the plant's unknowns
+    headway_s: float = 0.05  # m more per m/s of speed, for the plant's unknowns
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
     avoid_parked: bool = False  # robots standing still as obstacles too; contact with them is
@@ -109,15 +110,17 @@ class ShieldConfig:
     turn_gain: float = 3.0  # 1/s toward the heading a candidate turns to; 0 leaves turning out
     escalate: bool = True  # past the triggers below the planner drives until clear
     escalate_overrides: int = 9  # of the last 12 decisions
-    escalate_still_s: float = 2.0  # this long without getting 0.3 m nearer than ever before
+    escalate_still_s: float = 4.0  # this long without getting 0.3 m nearer than ever before
     clear_s: float = 1.0  # escalated, this long with the planner's command passing hands back
     clear_gap: float = 0.3  # m from structures needed to hand back
     finish_path: float = 1.5  # m of route left within which the planner finishes the trip
+    route_brake: bool = True  # the route-following command no faster toward a surface than
+    # lets it stop before it, as `barrier_one` limits any command
 
 
 # The filter before it could turn the robot or hand it over for long: `stuck_s` of correction
 # without progress gave the planner's route-following command `fallback_s`.
-LEGACY = ShieldConfig(margin=0.06, headway_s=0.05, stop_cost=0.0, turn_gain=0.0, escalate=False)
+LEGACY = ShieldConfig(stop_cost=0.0, turn_gain=0.0, escalate=False, route_brake=False)
 
 ShieldParams = namedtuple(
     "ShieldParams",
@@ -582,6 +585,8 @@ def shield_one(F, P, R, o, a, st, out, planner):
         rx, ry = planner[0] * b.vmax, planner[1] * b.vmax
     else:
         rx, ry = _route_command(F, R, b, o)
+        if P.route_brake:
+            rx, ry = _barrier(F, P, b, near, n_near, others, n_oth, rx, ry)
     to_target = math.atan2(o[OBS_TARGET_YAW + 1], o[OBS_TARGET_YAW])
     want = np.empty(3)
     _normalize(P, b, a, want)
@@ -596,7 +601,8 @@ def shield_one(F, P, R, o, a, st, out, planner):
         if escalated and full:
             want[2] = clip(planner[2], -1.0, 1.0) * P.max_omega
         elif escalated:
-            want[2] = clip(P.turn_gain * to_target, -P.max_omega, P.max_omega)
+            near_end = path < 2.0 * P.finish_path
+            want[2] = clip(P.turn_gain * to_target, -P.max_omega, P.max_omega) if near_end else 0.0
 
     kind = FALLBACK if fallback else NONE
     st.gap = gap0
@@ -718,17 +724,8 @@ def _limit(ux, uy, nx, ny, room, vn_now, brake, latency):
 
 
 @njit
-def barrier_one(F, P, o, a, st, out):
-    """The alternative to `shield_one`: a barrier-function speed limit toward every nearby
-    structure and parked robot, with no rollout."""
-    b = _body(F, o)
-    others = np.empty((MAX_ROBOTS, 6))
-    n_oth = _others(P, o, others)
-    near = np.empty(MAX_NEAR, np.int64)
-    n_near = _near(F, P, b, near)
-    want = np.empty(3)
-    _normalize(P, b, a, want)
-    ux, uy = want[0], want[1]
+def _barrier(F, P, b, near, n_near, others, n_oth, ux, uy):
+    """(ux, uy) cut to what can stop before every nearby structure and parked robot."""
     brake = 0.8 * min(b.a0, P.cof * 9.81)
     c, s = math.cos(b.yaw), math.sin(b.yaw)
     for _ in range(3):
@@ -751,6 +748,21 @@ def barrier_one(F, P, o, a, st, out):
             nx, ny = rx / d, ry / d
             room = _square_to_disc(rx, ry, b.yaw, b.half, others[j, 5]) - P.margin
             ux, uy = _limit(ux, uy, nx, ny, room, b.vx * nx + b.vy * ny, brake, P.latency_s)
+    return ux, uy
+
+
+@njit
+def barrier_one(F, P, o, a, st, out):
+    """The alternative to `shield_one`: a barrier-function speed limit toward every nearby
+    structure and parked robot, with no rollout."""
+    b = _body(F, o)
+    others = np.empty((MAX_ROBOTS, 6))
+    n_oth = _others(P, o, others)
+    near = np.empty(MAX_NEAR, np.int64)
+    n_near = _near(F, P, b, near)
+    want = np.empty(3)
+    _normalize(P, b, a, want)
+    ux, uy = _barrier(F, P, b, near, n_near, others, n_oth, want[0], want[1])
     before, after = math.hypot(want[0], want[1]), math.hypot(ux, uy)
     kind = NONE
     if math.hypot(ux - want[0], uy - want[1]) > 0.05:
