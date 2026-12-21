@@ -182,6 +182,7 @@ def report(e: np.ndarray, c) -> dict:
         r[key] = [p, *wilson(p, n)]
     arrived = out == Outcome.ARRIVED
     r["time"] = list(interval(e["tick"][arrived] * TICK))
+    r["time_median"] = float(np.median(e["tick"][arrived] * TICK)) if arrived.any() else math.nan
     r["bumped_parked"] = [s["bumped_still"], *wilson(s["bumped_still"], n)]
     decisions = np.maximum(np.ceil(e["tick"] / 4), 1)
     r["change"] = list(interval(c.change / decisions))
@@ -206,13 +207,15 @@ def pct(v) -> str:
 
 def table(results: dict[str, dict]) -> str:
     head = (f"{"controller":26s} {'crashed %':>18s} {'arrived %':>18s} {'timed out %':>18s} "
-            f"{'time s':>16s} {'steps in %':>10s} {'dv m/s':>7s} {'parked %':>6s}")  # fmt: skip
+            f"{'time s':>16s} {'median':>6s} {'steps in %':>10s} {'dv m/s':>7s} "
+            f"{'parked %':>6s}")  # fmt: skip
     lines = [head]
     for name, r in results.items():
         t = r["time"]
         lines.append(
             f"{name:26s} {pct(r['crashed']):>18s} {pct(r['arrived']):>18s} "
             f"{pct(r['timed_out']):>18s} {t[0]:5.2f} [{t[1]:4.2f}, {t[2]:4.2f}] "
+            f"{r['time_median']:6.2f} "
             f"{100 * r.get('intervened', 0.0):10.1f} {r['change'][0]:7.3f} "
             f"{100 * r['bumped_parked'][0]:6.1f}"
         )
@@ -222,12 +225,24 @@ def table(results: dict[str, dict]) -> str:
 def effect(base: np.ndarray, guarded: np.ndarray) -> dict:
     """Paired differences, guarded minus base, on the same seeds."""
     out = {}
-    for key, code in (("crashed", Outcome.HIT_STRUCTURE), ("arrived", Outcome.ARRIVED)):
+    for key, code in (("crashed", Outcome.HIT_STRUCTURE), ("arrived", Outcome.ARRIVED),
+                      ("timed_out", Outcome.TIMED_OUT)):  # fmt: skip
         out[key] = paired(guarded["outcome"] == code, base["outcome"] == code)
     both = (base["outcome"] == Outcome.ARRIVED) & (guarded["outcome"] == Outcome.ARRIVED)
     if both.sum() > 2:
         out["time_both_arrived"] = paired(guarded["tick"][both] * TICK, base["tick"][both] * TICK)
     return out
+
+
+def describe(f: dict) -> str:
+    line = ", ".join(
+        f"{k} {100 * v['diff']:+.1f} [{100 * v['lo']:+.1f}, {100 * v['hi']:+.1f}] pts"
+        for k, v in f.items() if k != "time_both_arrived"
+    )  # fmt: skip
+    if "time_both_arrived" in f:
+        t = f["time_both_arrived"]
+        line += f", time {t['diff']:+.2f} [{t['lo']:+.2f}, {t['hi']:+.2f}] s"
+    return line
 
 
 def main() -> None:
@@ -240,6 +255,7 @@ def main() -> None:
     p.add_argument("--delay-ms", type=int, nargs="+", help="fixed delays instead of the mix")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--json", type=Path)
+    p.add_argument("--against", help="also pair every other controller with this one")
     args = p.parse_args()
     seeds = seeds_for("validation", HUMAN_MATCH, args.first_seed + args.episodes)[args.first_seed:]
     everything = {}
@@ -255,19 +271,14 @@ def main() -> None:
             base = name.partition("+")[0]
             if name != base and base in episodes:
                 results[name]["effect"] = effect(episodes[base], episodes[name])
+            if args.against in episodes and name != args.against:
+                results[name]["against"] = effect(episodes[args.against], episodes[name])
         print(f"\ngame {args.game}, {len(seeds)} trips, delay {label}")
         print(table(results))
         for name, r in results.items():
             if "effect" in r:
                 f = r["effect"]
-                line = ", ".join(
-                    f"{k} {100 * v['diff']:+.1f} [{100 * v['lo']:+.1f}, {100 * v['hi']:+.1f}] pts"
-                    for k, v in f.items() if k != "time_both_arrived"
-                )  # fmt: skip
-                if "time_both_arrived" in f:
-                    t = f["time_both_arrived"]
-                    line += f", time {t['diff']:+.2f} [{t['lo']:+.2f}, {t['hi']:+.2f}] s"
-                print(f"  {name} vs {name.partition('+')[0]}: {line}")
+                print(f"  {name} vs {name.partition('+')[0]}: {describe(f)}")
                 print(f"  {name} kinds: " + ", ".join(
                     f"{k} {100 * v:.1f}%" for k, v in r["kinds"].items() if k != "NONE"
                 ) + f"; still unsafe {100 * r['unsafe']:.2f}% of decisions, "
@@ -275,6 +286,8 @@ def main() -> None:
                 print(f"  {name} stepped in because of: " + ", ".join(
                     f"{k} {100 * v:.2f}%" for k, v in r["causes"].items()
                 ) + " of decisions")  # fmt: skip
+            if "against" in r:
+                print(f"  {name} vs {args.against}: {describe(r['against'])}")
         everything[label] = results
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
