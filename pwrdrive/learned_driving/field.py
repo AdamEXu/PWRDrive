@@ -67,6 +67,7 @@ class FieldArrays(NamedTuple):
     other_mps: float  # every other robot's
     route_mps: float
     route_accel: float
+    nav_shut: np.ndarray  # (L, M, M) nav_d with each lane in turn closed
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,17 +262,28 @@ def load_field(
     zone_h_list = [_half_planes(v) for v in zone_list]
     costed = zone_h_list if bump_mps > 0.0 else []
     m = len(nav)
-    d = np.full((m, m), np.inf)
-    for i in range(m):
-        d[i, i] = 0.0
-        for j in range(i):
-            if _visible(grown, lane, nav[i], nav[j]):
-                d[i, j] = d[j, i] = float(np.hypot(*(nav[i] - nav[j]))) + sum(
-                    bump_extra(_clip_inside(h, nav[i], nav[j]), ROUTE_MPS, bump_mps, ROUTE_ACCEL)
-                    for h in costed
-                )
-    for k in range(m):
-        d = np.minimum(d, d[:, k : k + 1] + d[k : k + 1, :])
+
+    def least_costs(shut: int) -> np.ndarray:
+        d = np.full((m, m), np.inf)
+        for i in range(m):
+            d[i, i] = 0.0
+            for j in range(i):
+                if shut >= 0 and _lane_spans(_passage(lane[shut])[None], nav[i], nav[j]):
+                    continue
+                if _visible(grown, lane, nav[i], nav[j]):
+                    d[i, j] = d[j, i] = float(np.hypot(*(nav[i] - nav[j]))) + sum(
+                        bump_extra(_clip_inside(h, nav[i], nav[j]), ROUTE_MPS, bump_mps,
+                                   ROUTE_ACCEL)
+                        for h in costed
+                    )  # fmt: skip
+        for k in range(m):
+            d = np.minimum(d, d[:, k : k + 1] + d[k : k + 1, :])
+        return d
+
+    d = least_costs(-1)
+    shut = np.zeros((len(lane), m, m))
+    for k in range(len(lane)):
+        shut[k] = least_costs(k)
 
     zmax = max((len(v) for v in zone_list), default=1)
     zone_v = np.zeros((len(zone_list), zmax, 2))
@@ -305,8 +317,16 @@ def load_field(
             other_mps=float(other_mps),
             route_mps=float(ROUTE_MPS),
             route_accel=float(ROUTE_ACCEL),
+            nav_shut=c(shut),
         ),
     )
+
+
+def _passage(b: np.ndarray) -> np.ndarray:
+    """A lane row whose band is its passage between the faces, as `geometry.passage_box`."""
+    rx = b[8] if b[2] - b[0] >= b[3] - b[1] else 0.0
+    ry = b[8] - rx
+    return np.array([b[4] + rx, b[5] + ry, b[6] - rx, b[7] - ry])
 
 
 def _lane_spans(lane: np.ndarray, p: np.ndarray, q: np.ndarray) -> list[tuple[float, float]]:

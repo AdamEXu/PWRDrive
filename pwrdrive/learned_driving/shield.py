@@ -161,16 +161,16 @@ class ShieldConfig:
 # The filter before it could turn the robot or hand it over for long: `stuck_s` of correction
 # without progress gave the planner's route-following command `fallback_s`.
 LEGACY = ShieldConfig(stop_cost=0.0, turn_gain=0.0, escalate=False, route_brake=False)
-# For a driver trained against this filter's margins and lanes (version 5): it squares itself in
-# a passage and keeps off structures on its own, and the planner drives worse than it in traffic
-# even when it stalls, so the filter keeps only the margin safety needs, leaves its turning
-# alone until it steps in, hands it the planner only when it keeps driving into structures or
-# idles, and takes the robot back as soon as its own command is safe again.
+# For a driver trained against this filter's margins and lanes (versions 5 and 6): it squares
+# itself in a passage and keeps off structures on its own, and the planner drives worse than it
+# in traffic even when it stalls, so the filter keeps only the margin safety needs, leaves its
+# turning alone until it steps in, hands it the planner only when it keeps driving into
+# structures or idles, and takes the robot back as soon as its own command is safe again.
 LIGHT = ShieldConfig(
     margin=0.03, margin_growth=0.02, headway_s=0.0, square_driver=False, partner_share=0.5,
     structure_escalates=True, still_idle=0.1, own_clear_s=0.5, planner_stall_s=1.5,
 )  # fmt: skip
-TRAINED_AGAINST_FILTER = ("v5",)
+TRAINED_AGAINST_FILTER = ("v5", "v6")
 
 
 def config_for(driver) -> ShieldConfig:
