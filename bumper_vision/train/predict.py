@@ -22,6 +22,7 @@ def main():
     p.add_argument("--checkpoint", default="best")
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r2")
+    p.add_argument("--device", default="mps")
     args = p.parse_args()
 
     images = sorted((args.data / "images" / args.split).glob("*.jpg"))
@@ -34,7 +35,7 @@ def main():
             # rect=False pads to the full square the robot will run.
             for path, result in zip(
                 batch,
-                model.predict(batch, imgsz=args.imgsz, rect=False, conf=0.001, iou=0.7, max_det=300, device="mps", verbose=False),
+                model.predict(batch, imgsz=args.imgsz, rect=False, conf=0.001, iou=0.7, max_det=300, device=args.device, verbose=False),
                 strict=True,
             ):
                 boxes, scale = result.boxes, 640 / result.orig_shape[1]
