@@ -38,10 +38,10 @@ from .human_kernel import (
 # Settings, a flat array for the kernels.
 SHADOW = (
     "push", "ratio", "spell_lo", "spell_hi", "gap", "release", "closing", "cooldown", "apart",
-    "hands_off",
+    "hands_off", "edge",
 )  # fmt: skip
 (P_PUSH, P_RATIO, P_SPELL, _, P_GAP, P_RELEASE, P_CLOSING, P_COOLDOWN, P_APART,
- P_HANDS_OFF) = range(len(SHADOW))  # fmt: skip
+ P_HANDS_OFF, P_EDGE) = range(len(SHADOW))  # fmt: skip
 DEFAULTS = dict(
     push=1.0,  # drive into a mark that stands on its spot; 0 only ever stands in the way
     ratio=1.0,  # its pushing force over that of a robot of its kind: traction and motor alike
@@ -54,16 +54,19 @@ DEFAULTS = dict(
     cooldown=3.0,  # s before it marks a robot it has just left again
     apart=2.0,  # m between bumpers while a pin count runs out
     hands_off=1.0,  # m from a protected zone at which an opponent is left alone
+    edge=1.5,  # m between its bumpers and the edge of a zone that protects opponents
 )
 # Its memory, per world: mark, end of the spell, end of a release, whom from and where to; then
 # by robot when it may be marked again, its own pin count and how long they have been apart.
-S_MARK, S_UNTIL, S_FREE, S_FROM, S_EX, S_EY = range(6)
+S_MARK, S_UNTIL, _, S_FROM, S_EX, S_EY = range(6)
 S_COOL = 6
 S_COUNT = S_COOL + ak.MAX_ROBOTS
 S_APART = S_COUNT + ak.MAX_ROBOTS
-STATE = S_APART + ak.MAX_ROBOTS
+S_LETGO = S_APART + ak.MAX_ROBOTS
+STATE = S_LETGO + ak.MAX_ROBOTS
 SEEN = 3  # by robot: its points when last seen scoring, and where
 STOP_ACCEL = 2.5  # m/s^2 it plans to brake with
+RELEASE_MOST_S = 8.0
 
 
 def settings(**given) -> np.ndarray:
@@ -175,33 +178,89 @@ def _count_pins(w, F, K, j, P, st, seen):
         if st[S_APART + i] > K.pin_clear_s:
             st[S_COUNT + i] = 0.0
         held = max(st[S_COUNT + i], w.pin[j, i])
-        if held >= P[P_RELEASE] and w.tick >= st[S_FREE]:
-            st[S_FREE], st[S_FROM] = w.tick + (K.pin_clear_s + 0.5) / TICK, i
-            st[S_EX], st[S_EY] = _escape(w, F, K, j, i, P, seen)
+        if held >= P[P_RELEASE] and not letting_go(w, K, st, i):
+            st[S_LETGO + i] = w.tick + RELEASE_MOST_S / TICK
             st[S_COUNT + i] = 0.0
+    st[S_FROM], nearest = -1.0, 1e18
+    for i in range(w.n):
+        if w.team[i] != w.team[j] and letting_go(w, K, st, i):
+            d = math.hypot(w.x[i] - w.x[j], w.y[i] - w.y[j])
+            if d < nearest:
+                st[S_FROM], nearest = i, d
+    if st[S_FROM] >= 0:
+        st[S_EX], st[S_EY] = _escape(w, F, K, j, int(st[S_FROM]), P, st, seen)
 
 
 @njit
-def _escape(w, F, K, j, r, P, seen):
-    """Where to wait out a pin count: clear of structures, out of `r`'s way to its goal, and
-    close to where it is now."""
+def letting_go(w, K, st, i):
+    """Letting go of a pin of `i`: until 72 in away for longer than the count's wait."""
+    return w.tick < st[S_LETGO + i] and st[S_APART + i] <= K.pin_clear_s + 0.5
+
+
+@njit
+def _escape(w, F, K, j, r, P, st, seen):
+    """Where to wait out a pin count, chosen anew at every decision: clear of structures and
+    walls, reached without passing `r`, away from any other robot it lets go of, out of `r`'s
+    way to its goal, and close."""
     qx, qy = deny_point(w, F, K, r, seen)
     gx, gy, _ = ak._unit(qx - w.x[r], qy - w.y[r])
-    reach = P[P_APART] + w.half[j] + w.half[r] + 0.3
+    rx, ry = w.x[r] + 0.5 * w.vx[r], w.y[r] + 0.5 * w.vy[r]
+    near = w.half[j] + w.half[r] + 0.2
     best, bx, by = 1e18, w.x[j], w.y[j]
     fx, fy = push_to_free(F, w.x[j], w.y[j], F.route_radius)
-    for k in range(16):
-        a = 2.0 * math.pi * k / 16
-        cx, cy = math.cos(a), math.sin(a)
-        x, y = w.x[r] + reach * cx, w.y[r] + reach * cy
-        if structure_gap(F, x, y, 0.0, w.half[j]) < 0.05 or not line_free(F, fx, fy, x, y):
-            continue
-        if (x - w.x[j]) * (w.x[r] - w.x[j]) + (y - w.y[j]) * (w.y[r] - w.y[j]) > 0.0:
-            continue
-        cost = math.hypot(x - w.x[j], y - w.y[j]) + 2.0 * max(cx * gx + cy * gy, 0.0)
-        if cost < best:
-            best, bx, by = cost, x, y
+    for ring in (1.0, 1.5):
+        reach = ring * (P[P_APART] + w.half[j] + w.half[r] + 0.3)
+        for k in range(16):
+            a = 2.0 * math.pi * k / 16
+            cx, cy = math.cos(a), math.sin(a)
+            x, y = rx + reach * cx, ry + reach * cy
+            room = structure_gap(F, x, y, 0.0, w.half[j])
+            if room < 0.05 or not line_free(F, fx, fy, x, y):
+                continue
+            if _passes(w.x[j], w.y[j], x, y, w.x[r], w.y[r]) < near:
+                continue
+            crowded = False
+            for i in range(w.n):
+                if i != r and w.team[i] != w.team[j] and letting_go(w, K, st, i):
+                    crowded = crowded or math.hypot(x - w.x[i], y - w.y[i]) < reach
+            if crowded:
+                continue
+            cost = math.hypot(x - w.x[j], y - w.y[j]) + 2.0 * max(cx * gx + cy * gy, 0.0)
+            cost += 3.0 * max(0.6 - room, 0.0)
+            if cost < best:
+                best, bx, by = cost, x, y
+    if best == 1e18:
+        ux, uy, _ = ak._unit(w.x[j] - w.x[r], w.y[j] - w.y[r])
+        bx, by = push_to_free(F, w.x[j] + 2.0 * ux, w.y[j] + 2.0 * uy, F.route_radius)
     return bx, by
+
+
+@njit
+def _passes(ax, ay, bx, by, x, y):
+    """How close the way from a to b comes to (x, y)."""
+    dx, dy = bx - ax, by - ay
+    t = clip(((x - ax) * dx + (y - ay) * dy) / max(dx * dx + dy * dy, 1e-9), 0.0, 1.0)
+    return math.hypot(ax + t * dx - x, ay + t * dy - y)
+
+
+@njit
+def _zone_wall(w, F, K, j, vx, vy, margin):
+    """No nearer than `margin` between our bumpers and the edge of a zone that protects an
+    opponent inside it: an opponent's bumpers can reach out of its zone by a robot's width."""
+    foe = 1 - w.team[j]
+    for z in range(K.human_zones.shape[0]):
+        if K.human_zones[z, 0] == VISITOR or not _applies(w, K, z):
+            continue
+        d, nx, ny = _depth(F, K, z, foe, w.x[j], w.y[j])
+        room = -d - w.half[j] - margin
+        if room > 2.0:
+            continue
+        inward = -(vx * nx + vy * ny)
+        most = math.sqrt(2.0 * STOP_ACCEL * max(room, 0.0)) if room > 0.0 else -min(-room, 1.0)
+        if inward > most:
+            vx += (inward - most) * nx
+            vy += (inward - most) * ny
+    return vx, vy
 
 
 @njit
@@ -259,6 +318,7 @@ def hold_post(w, F, K, j, P, st, seen, x, y):
         bumper = robot_gap(w.x[j], w.y[j], w.yaw[j], w.half[j], w.x[i], w.y[i], w.yaw[i], w.half[i])
         if bumper < 2.0:
             vx, vy = _no_faster_toward(vx, vy, rx, ry, _stopping(w, i, rx, ry, bumper))
+    vx, vy = _zone_wall(w, F, K, j, vx, vy, P[P_EDGE])
     vx, vy = _limit(w, j, vx, vy)
     return vx, vy, 0.0
 
@@ -289,7 +349,6 @@ def _limit(w, j, vx, vy):
 
 @njit
 def _steer(w, F, K, j, P, st, seen, passages, m):
-    now = w.tick
     dx, dy = deny_point(w, F, K, m, seen)
     lead = 0.3
     mx, my = w.x[m] + lead * w.vx[m], w.y[m] + lead * w.vy[m]
@@ -305,8 +364,7 @@ def _steer(w, F, K, j, P, st, seen, passages, m):
         rx, ry, _ = ak._unit(w.x[j] - w.x[m], w.y[j] - w.y[m])
         reach = gap if not touching_allowed else w.half[m] + w.half[j] + 0.05
         px, py = w.x[m] + reach * rx, w.y[m] + reach * ry
-    releasing = now < st[S_FREE] and st[S_FROM] >= 0
-    if releasing:
+    if st[S_FROM] >= 0:
         px, py = st[S_EX], st[S_EY]
     px, py = _keep_out(w, F, K, j, px, py, 0.3)
     px, py = _clear_of_zones(w, F, K, j, px, py, 2.0 * w.half[j] + P[P_HANDS_OFF])
@@ -319,7 +377,7 @@ def _steer(w, F, K, j, P, st, seen, passages, m):
         rx, ry, d = ak._unit(w.x[i] - w.x[j], w.y[i] - w.y[j])
         bumper = robot_gap(w.x[j], w.y[j], w.yaw[j], w.half[j], w.x[i], w.y[i], w.yaw[i], w.half[i])
         hands_off = must_not_touch(w, F, K, j, i, P[P_HANDS_OFF])
-        if releasing and i == int(st[S_FROM]):
+        if letting_go(w, K, st, i):
             most = -1.0 if bumper < K.pin_distance + 0.2 else 0.0
         elif hands_off and bumper < 2.0:
             most = _stopping(w, i, rx, ry, bumper)
@@ -330,6 +388,7 @@ def _steer(w, F, K, j, P, st, seen, passages, m):
         else:
             continue
         vx, vy = _no_faster_toward(vx, vy, rx, ry, most)
+    vx, vy = _zone_wall(w, F, K, j, vx, vy, P[P_EDGE])
     vx, vy = _limit(w, j, vx, vy)
     face = math.atan2(w.y[m] - w.y[j], w.x[m] - w.x[j]) - w.yaw[j]
     quarter = 0.5 * math.pi

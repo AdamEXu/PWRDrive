@@ -74,39 +74,44 @@ class StrategyConfig:
     travel_mps: float = 2.5
     lead: float = 1.5  # a lead this many times what they can still score ends defending
     post_u: float = 1.2  # m on our side of the centre line
-    # Points per second while one's hub is active, before anything is seen; `none` arm medians.
+    # `defense_eval calibrate`, 600 matches on seed 7: points per robot and second of its hub
+    # being active, before anything is seen; the share of a marked robot's points the shadow
+    # denies; its fouls per second of defending, and their mean value.
     our_rate: float = 0.5
     their_rate: float = 0.5
-    refill_s: float = 8.0  # s to fetch a load, the part of offense done while our hub is off
-    # Measured with the shadow (`defense_eval calibrate`): the share of a marked robot's points
-    # that it denies, and its fouls per second of defending at their mean value.
     denied: float = 0.5
     fouls_per_s: float = 0.005
     foul_points: float = 5.0
+    refill_s: float = 8.0  # GUESS: s to fetch a load, offense that can be done while our hub is off
 
 
 SEASONS = {
     "2026": StrategyConfig(
-        our_rate=0.62,
-        their_rate=0.62,
+        our_rate=0.56,
+        their_rate=0.57,
         refill_s=7.0,
-        denied=0.62,
-        fouls_per_s=0.0035,
-        foul_points=6.0,
-    ),  # fmt: skip
+        denied=0.71,
+        fouls_per_s=0.0033,
+        foul_points=8.6,
+    ),
     "2025": StrategyConfig(
-        our_rate=0.2, their_rate=0.2, refill_s=9.0, denied=0.33, fouls_per_s=0.0035, foul_points=3.0
-    ),  # fmt: skip
+        our_rate=0.195,
+        their_rate=0.195,
+        refill_s=9.0,
+        denied=0.17,
+        fouls_per_s=0.0019,
+        foul_points=4.1,
+    ),
 }
 
 FIELDS = tuple(asdict(StrategyConfig()))
 GAME = ("hub_end", "hub_s", "hub_shifts", "cap", "beyond_x", "length", "width")
 NAMES = FIELDS + GAME
-C = {name: i for i, name in enumerate(NAMES)}
 (C_HORIZON, C_EVERY, C_WIN, C_WINS, C_FLOOR, C_SPELL_MIN, C_SPELL_MAX, C_COOLDOWN, C_LEG,
- C_JUMP, C_DISCOUNT, C_PRIOR, C_TRAVEL, C_LEAD, C_POST, C_OUR_RATE, C_THEIR_RATE, C_REFILL,
- C_DENIED, C_FOULS, C_FOUL_POINTS, C_HUB_END, C_HUB_S, C_SHIFTS, C_CAP, C_BEYOND, C_LENGTH,
+ C_JUMP, C_DISCOUNT, C_PRIOR, C_TRAVEL, C_LEAD, C_POST, C_OUR_RATE, C_THEIR_RATE, C_DENIED,
+ C_FOULS, C_FOUL_POINTS, C_REFILL, C_HUB_END, C_HUB_S, C_SHIFTS, C_CAP, C_BEYOND, C_LENGTH,
  C_WIDTH) = range(len(NAMES))  # fmt: skip
+assert NAMES[C_REFILL] == "refill_s" and NAMES[C_WIDTH] == "width"
 
 ME = ("t", "left", "auto", "first_off", "team", "x", "y", "load", "points", "eta", "errand",
       "margin", "offense", "beyond", "home_x", "home_y", "their_points")  # fmt: skip

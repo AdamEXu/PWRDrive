@@ -226,7 +226,9 @@ Times are over the trips that arrived; on trips both arrived on, the filter cost
 0.68 s on 2026 and 0.30 s on 2025. `--record` adds `debug/path_raw`, the plan without the filter,
 with every `/dash/path` at its timestamp (empty with an empty path), `debug/intervention`, each
 change of what the filter does (NONE, SLOWED, STEERED, FALLBACK_PLANNER, STOPPED, SAFETY_GAVE_UP),
-and `dash/boot_id`; none is on NT.
+`debug/strategy`, the strategist's decision as JSON twice a second while enabled (mode, mark,
+reason, the values weighed and the stance from `fsd.stance`; shown, not yet driven), and
+`dash/boot_id`; none is on NT.
 `python -m pwrdrive.dash_sim.paths` counts plans that still predict contact and how far
 consecutive plans disagree: in 16 min of FSD on 2026, 8.8% of the plans shown still touch a
 structure somewhere in their 3 s (38.5% without the filter), with 1 crash against 102 without
@@ -290,6 +292,69 @@ every measure from 0.320, 0.383 and 0.691 to 0.319, 0.389 and 0.703. Defended ro
 median 1.4, 0.7 and 1.8 s per encounter (real 0.9, 1.5 and 1.7). How often a hindered robot
 tries another place could not be fitted: chances from 0 to 0.9 all land within the noise, so
 the game files keep the guess of 0.2-0.6.
+
+## Defense: the strategist
+
+`pwrdrive/learned_driving/strategist.py` decides, for our robot, between offense (its own play:
+drive to a scoring or pickup point) and defense (the shadow on one opponent), one at a time.
+Twice a second it weighs a plan per opponent: drive there, defend until just in time to be back
+for our hub (one spell at least, 15 s from now at most), drive back. The plan gains the
+opponent's observed points per second of active hub times its active seconds while defended,
+times the share the shadow denies (0.71 in 2026, 0.17 in 2025, from `defense_eval calibrate`)
+and a sim-to-real discount of 0.5, less the fouls it draws; it costs what our robot would have
+scored in the same time, fetching game pieces while our hub is off included. The slider
+`offense` biases it: with w = offense / 100 it defends when (1 - w) gain > (1 + w) cost, and at
+-100 or +100 it skips the comparison. A switch needs a 25% win on two evaluations in a row (one
+after a slider move of 20), spells last 4-12 s on a mark, a mark left waits 3 s, an offense leg
+within 3 s of its end is finished, an errand (`fsd.goto`, a climb) comes first, and a lead larger
+than 1.5 times what the opponents can still score ends defending. Rules gate every stance: no
+mark in its protected zone, no post that closes a 2026 pair's second passage, none across the
+2025 line while a teammate is beyond it; at -100 our robot then holds a post on our side of the
+centre line. Every parameter is in `StrategyConfig`, and every decision carries a reason and the
+numbers: "defending 4: worth more (denies 1.9 in 15 s, scoring 0.0)", "offense: worth more
+(defending 4 denies 0.7 in 5 s, scoring 2.6)", "holding a post: the one-defender cap: a teammate
+is across the line".
+
+The shadow now lets go of a pin after 1.0 s of the count, stays away until it has been 72 in
+apart for the count's wait, picks its way out anew at every decision and away from any other
+robot it lets go of, and keeps its bumpers 1.5 m from the edge of a zone that protects an
+opponent (2025 reef and barge zones, the 2026 tower in the last 30 s). Played all match it draws
+0.46 fouls in 2026 and 0.28 in 2025, against 2.08 and 1.77 before; `baseline` above no longer
+gives its table.
+
+```sh
+uv run python -m pwrdrive.learned_driving.defense_eval strategy --matches 1000 --seed 20261222
+uv run python -m pwrdrive.learned_driving.defense_eval calibrate --matches 600 --seed 7
+```
+
+`strategy` pairs 1000 full matches per arm on seeds no setting was chosen on. Our robot, red's
+slot 0, plays offense alone, the shadow all match, or the strategist; it climbs at the same time
+as in offense alone except under the shadow. The net margin is our alliance's points less
+theirs less what our robot's fouls give them, per match; fouls are our robot's, offense's
+accidental ones included; 95% intervals:
+
+| game | arm | net margin | against offense | fouls | defending s (our hub off) | switches |
+|---|---|---|---|---|---|---|
+| 2026 | offense | -0.8 | | 0.08 | | |
+| 2026 | shadow all match | -6.6 | -5.8 [-9.7, -2.0] | 0.46 | 140 (50) | |
+| 2026 | strategist -100 | -5.9 | -5.2 [-8.8, -1.6] | 0.42 | 120 (50) | 2.0 |
+| 2026 | strategist -50 | 12.3 | 13.0 [10.5, 15.6] | 0.23 | 35 (32) | 4.0 |
+| 2026 | strategist 0 | 10.1 | 10.9 [8.4, 13.3] | 0.17 | 24 (24) | 3.2 |
+| 2026 | strategist +50 | 9.0 | 9.8 [7.4, 12.2] | 0.18 | 20 (20) | 2.9 |
+| 2026 | strategist +100 | -0.8 | 0.0, the same matches | 0.08 | 0 | 0 |
+| 2026 | strategist 0, no discount | 11.1 | 11.9 [9.3, 14.4] | 0.23 | 31 (30) | 3.7 |
+| 2025 | offense | -1.5 | | 0.21 | | |
+| 2025 | shadow all match | -19.5 | -18.1 [-19.5, -16.7] | 0.28 | 135 | |
+| 2025 | strategist -100 | -19.5 | -18.0 [-19.4, -16.7] | 0.38 | 113, a post 5 s | 2.0 |
+| 2025 | strategist -50 to +100 | -1.5 | 0.0, the same matches | 0.21 | 0 | 0 |
+
+In 2026 it defends only while our hub is off: in the shifts at 10-35 s and 60-85 s of teleop it
+defends up to 74% of the time, and it leaves in the last 5 s before our hub comes back. In 2025
+defense never pays: the reef zone protects opponents where they score, so the shadow played
+all match denies 4.2 points and costs 22.2 of ours. Pushing gives 19% [8, 30] of the strategist's denial in 2026. With
+every robot's hopper size, firing rate or accuracy 30% lower or higher than the game file
+guesses, while the strategist keeps its own, it gains 6.9 to 14.1 points a match over offense
+in 2026 (each interval above 5), and nothing changes in 2025.
 
 ## Controls
 

@@ -70,7 +70,8 @@ N_REASONS = len(sg.REASONS)
 # Per match: points and scores by robot, then the defender's fouls and contact, then what the
 # strategist did: switches, defending with our hub on and off, holding a post, seconds with more
 # of our alliance across the 2025 line than the cap allows, whether our hub was the first off,
-# defending and switches by 5 s of the match, and evaluations by reason.
+# defending and switches by 5 s of the match, and evaluations by reason. A switch is between
+# offense or an errand and defense or a post.
 O_POINTS, O_SCORES = 0, MAX_ROBOTS
 (
     O_MINOR,
@@ -136,10 +137,11 @@ def _our_move(w, F, K, P, passages, C, offense, mem, o):
     now = int(sout[sg.O_MODE])
     mark = int(opp[int(sout[sg.O_MARK]), sg.P_ROBOT]) if now == sg.DEFENSE else -1
     if now != mode or mark != robot:
-        if now != mode:
+        defended, defends = mode in (sg.DEFENSE, sg.POST), now in (sg.DEFENSE, sg.POST)
+        if defended != defends:
             o[O_SWITCHES] += 1.0
             o[O_SWITCH_BINS + min(int(w.tick * TICK / BIN_S), N_BINS - 1)] += 1.0
-        else:
+        elif mode == now == sg.DEFENSE:
             o[O_REMARKS] += 1.0
         _to_mode(w, F, K, mode, now, mark)
         held[0], held[1] = now, mark
@@ -323,18 +325,37 @@ def ratio_interval(top: np.ndarray, bottom: np.ndarray, rng, draws: int = 4000) 
     return Interval(float(top.mean() / bottom.mean()), *np.percentile(ratios, (2.5, 97.5)))
 
 
-def summary(name: str, arms: dict[str, np.ndarray]) -> dict:
-    """Per arm against `none`: points denied, what defending costs our side, fouls, contact."""
+def theirs(o: np.ndarray) -> np.ndarray:
+    return o[:, O_POINTS + 3 : O_POINTS + 6].sum(1)
+
+
+def ours(o: np.ndarray) -> np.ndarray:
+    return o[:, O_POINTS : O_POINTS + 3].sum(1)
+
+
+def fouls(o: np.ndarray) -> np.ndarray:
+    return o[:, O_MINOR] + o[:, O_MAJOR] + o[:, O_ZONE]
+
+
+def foul_points(name: str, o: np.ndarray) -> np.ndarray:
     minor, major = game(name).scoring.fouls
+    return minor * o[:, O_MINOR] + major * (o[:, O_MAJOR] + o[:, O_ZONE])
+
+
+def net(name: str, o: np.ndarray) -> np.ndarray:
+    """Our alliance's margin per match: our points less theirs less what our fouls give them."""
+    return ours(o) - theirs(o) - foul_points(name, o)
+
+
+def summary(name: str, arms: dict[str, np.ndarray]) -> dict:
+    """Per arm against `none`: points denied, what defending costs our side, fouls, contact. The
+    margin counts only the fouls that `none`, which can foul by accident too, does not draw."""
     base = arms["none"]
-    theirs = lambda o: o[:, O_POINTS + 3 : O_POINTS + 6].sum(1)  # noqa: E731
-    ours = lambda o: o[:, O_POINTS : O_POINTS + 3].sum(1)  # noqa: E731
     out = {"none": {"theirs": interval(theirs(base)), "ours": interval(ours(base))}}
     for arm, o in arms.items():
         if arm == "none":
             continue
-        fouls = o[:, O_MINOR] + o[:, O_MAJOR] + o[:, O_ZONE]
-        foul_points = minor * o[:, O_MINOR] + major * (o[:, O_MAJOR] + o[:, O_ZONE])
+        drawn = foul_points(name, o)
         denied = theirs(base) - theirs(o)
         cost = ours(base) - ours(o)
         out[arm] = {
@@ -342,11 +363,11 @@ def summary(name: str, arms: dict[str, np.ndarray]) -> dict:
             "denied": interval(denied),
             "ours": interval(ours(o)),
             "cost": interval(cost),
-            "fouls": interval(fouls),
+            "fouls": interval(fouls(o)),
             "pin fouls": interval(o[:, O_MINOR] + o[:, O_MAJOR]),
             "zone fouls": interval(o[:, O_ZONE]),
-            "foul points": interval(foul_points),
-            "margin": interval(denied - cost - foul_points),
+            "foul points": interval(drawn),
+            "margin": interval(denied - cost - drawn + foul_points(name, base)),
             "contact s": interval(o[:, O_CONTACT]),
             "pushed back m": interval(o[:, O_BACK]),
             "defending s": interval(o[:, O_DEFENDING]),
@@ -377,6 +398,120 @@ def baseline(name: str, matches: int, seed: int, ratios: tuple[float, ...], thre
     for r in ratios:
         result["ratio"][r] = summary(name, pair(ratio=r))
     return result
+
+
+def calibrate(name: str, matches: int, seed: int, threads: int) -> dict:
+    """The strategist's priors from the shadow: points per robot and second of its hub being
+    active, the share of a marked robot's points the shadow denies, and its fouls per second of
+    defending and their mean value."""
+    g = game(name)
+    none = play_arm(name, "none", matches, seed, threads)
+    shadow = play_arm(name, "shadow", matches, seed, threads)
+    C = sg.params(name)
+    teleop = g.teleop[1] - g.teleop[0]
+    active = np.mean([sg.active_s(C, 1.0, f, teleop, 0.0, teleop) for f in (0.0, 1.0)])
+    rate = float(ours(none).mean() / 3 / active)
+    expected = rate * active * shadow[:, O_DEFENDING].mean() / teleop
+    drawn = fouls(shadow).sum()
+    return {
+        "our_rate": rate,
+        "their_rate": float(theirs(none).mean() / 3 / active),
+        "denied": float((theirs(none) - theirs(shadow)).mean() / expected),
+        "fouls_per_s": float(drawn / shadow[:, O_DEFENDING].sum()),
+        "foul_points": float(foul_points(name, shadow).sum() / max(drawn, 1.0)),
+    }
+
+
+STANCES = (0, -50, 50, -100, 100)
+SCALES = {"2026": ("capacity", "fire", "accuracy"), "2025": ("accuracy",)}
+
+
+def _times(o: np.ndarray, at: int) -> dict:
+    """Per 5 s of the match, by whether our hub was the first to be off: share of the time
+    defending and switches per match."""
+    out = {}
+    for first, label in ((1.0, "ours off first"), (0.0, "theirs off first")):
+        some = o[o[:, O_OURS_FIRST_OFF] == first]
+        out[label] = {
+            "defending share": (some[:, at : at + N_BINS].mean(0) / BIN_S).round(3).tolist(),
+            "switches": some[:, O_SWITCH_BINS : O_SWITCH_BINS + N_BINS].mean(0).round(3).tolist(),
+        }
+    return out
+
+
+def strategy(name: str, matches: int, seed: int, threads: int) -> dict:
+    """Always offense (`none`), always defense (the shadow) and the strategist at each stance and
+    at 0 trusting the simulator's denial in full, paired on the same seeds; the share of the
+    strategist's denial that pushing gives; when it defends; and the strategist against offense
+    alone with the game's scoring guesses 30% off either way."""
+    arms = {"offense": play_arm(name, "none", matches, seed, threads)}
+    arms["defense"] = play_arm(name, "shadow", matches, seed, threads)
+    for stance in STANCES:
+        arms[f"strategist {stance:+d}"] = play_arm(
+            name, "strategist", matches, seed, threads, offense=stance
+        )
+    arms["strategist +0, no discount"] = play_arm(
+        name, "strategist", matches, seed, threads, strategy={"discount": 1.0}
+    )
+    gentle = play_arm(name, "strategist gentle", matches, seed, threads, offense=0)
+    base = arms["offense"]
+    result = {"arms": {}}
+    for arm, o in arms.items():
+        reasons = o[:, O_REASONS : O_REASONS + N_REASONS].sum(0)
+        result["arms"][arm] = {
+            "net margin": interval(net(name, o)),
+            "vs offense": interval(net(name, o) - net(name, base)),
+            "ours": interval(ours(o)),
+            "theirs": interval(theirs(o)),
+            "fouls": interval(fouls(o)),
+            "foul points": interval(foul_points(name, o)),
+            "defending s": interval(o[:, O_DEFENDING]),
+            "defending s, our hub on": interval(o[:, O_DEF_ON]),
+            "defending s, our hub off": interval(o[:, O_DEF_OFF]),
+            "post s": interval(o[:, O_POST]),
+            "over the cap s": interval(o[:, O_OVER_CAP]),
+            "switches": interval(o[:, O_SWITCHES]),
+            "new marks": interval(o[:, O_REMARKS]),
+            "reasons": {
+                sg.REASONS[k]: round(float(reasons[k] / max(reasons.sum(), 1.0)), 4)
+                for k in range(N_REASONS)
+                if reasons[k]
+            },
+        }
+    zero = arms["strategist +0"]
+    denied = theirs(base) - theirs(zero)
+    result["push share"] = ratio_interval(
+        theirs(gentle) - theirs(zero), denied, np.random.default_rng(5)
+    )
+    result["when"] = _times(zero, O_BINS)
+    result["sensitivity"] = {}
+    for what in SCALES.get(name, ()):
+        for factor in (0.7, 1.3):
+            scale = {what: factor}
+            off = play_arm(name, "none", matches, seed, threads, scale=scale)
+            on = play_arm(name, "strategist", matches, seed, threads, scale=scale)
+            result["sensitivity"][f"{what} x{factor}"] = {
+                "offense net": interval(net(name, off)),
+                "strategist vs offense": interval(net(name, on) - net(name, off)),
+                "fouls": interval(fouls(on)),
+                "defending s": interval(on[:, O_DEFENDING]),
+            }
+    return result
+
+
+def show_strategy(name: str, result: dict) -> None:
+    print(f"== {name}")
+    for arm, rows in result["arms"].items():
+        off = rows["defending s, our hub off"].mean
+        print(f"  {arm:16} net {rows['net margin']}  vs offense {rows['vs offense']}  "
+              f"fouls {rows['fouls'].mean:.2f}  defending {rows['defending s'].mean:5.1f} s "
+              f"(hub off {off:5.1f})  switches {rows['switches'].mean:.1f}  "
+              f"post {rows['post s'].mean:.1f} s")  # fmt: skip
+    print(f"  push share at 0: {result['push share']}")
+    for label, rows in result["sensitivity"].items():
+        print(f"  {label:14} offense net {rows['offense net']}  "
+              f"strategist vs offense {rows['strategist vs offense']}  "
+              f"fouls {rows['fouls'].mean:.2f}")  # fmt: skip
 
 
 def show(name: str, result: dict) -> None:
@@ -438,7 +573,7 @@ def realism(matches: int, seed: int, jobs: int, habits: dict | None = None) -> d
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("action", choices=("baseline", "realism"))
+    p.add_argument("action", choices=("baseline", "realism", "calibrate", "strategy"))
     p.add_argument("--game", action="append", help="2025, 2026, ...; repeatable")
     p.add_argument("--matches", type=int, default=600)
     p.add_argument("--seed", type=int, default=20261221)
@@ -456,8 +591,17 @@ def main() -> None:
         return
     results = {}
     for name in args.game or ("2026", "2025"):
-        results[name] = baseline(name, args.matches, args.seed, tuple(args.ratios), args.threads)
-        show(name, results[name])
+        if args.action == "calibrate":
+            results[name] = calibrate(name, args.matches, args.seed, args.threads)
+            print(name, json.dumps(results[name]))
+        elif args.action == "strategy":
+            results[name] = strategy(name, args.matches, args.seed, args.threads)
+            show_strategy(name, results[name])
+        else:
+            results[name] = baseline(
+                name, args.matches, args.seed, tuple(args.ratios), args.threads
+            )
+            show(name, results[name])
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(_plain(results), indent=1))
