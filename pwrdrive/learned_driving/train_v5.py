@@ -142,9 +142,8 @@ def validation_scores(
     out["2026_human"] = trip_stats(plain)
     out["2026_layer"] = trip_stats(guarded) | layer_cost(plain, guarded)
     for k, g in enumerate(VALIDATION_GAMES):
-        if k == 0:
-            continue
-        out[f"{g}_human"] = play(g, HUMAN_MATCH, mixed(g), at=k * episodes)
+        if k:
+            out[f"{g}_human"] = play(g, HUMAN_MATCH, mixed(g), at=k * episodes)
         varied = humans(g, population(game(g).habits, VALIDATION, k, fast=k % 2 == 1))
         out[f"{g}_varied"] = play(g, HUMAN_MATCH, mixed(g), at=(k + 3) * episodes, humans=varied)
     out["2026_trench"] = play("2026", HUMAN_MATCH, mixed("2026", trench_targets=1.0),
