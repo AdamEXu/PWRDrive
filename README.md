@@ -298,6 +298,33 @@ among human-like robots, 95% intervals):
 It touches alliance partners hard (over 1 m/s) more often than version 3, and it fails the plan's
 pass rule by 0.4 points on one condition (2025 with scripted defenders: crashes counting fouls and
 hard partner contact, 9.8% against 6.4%). The dashboard simulator still defaults to version 3.
+Those partner numbers counted the contact point's normal speed, spin included, whoever brought
+it; the arena now judges partner contact as the filter and the dashboard do (closing speed along
+the line between the centres), and a hard contact is ours only when our robot brought at least
+half of that speed.
+
+**Version 5** (`runs/learned_driving/v5/driver.npz`) is version 4 trained on for 240 minutes
+(`pwrdrive.learned_driving.train_v5`) on the 2026 field with the bumps closed and the trench lanes
+open, as built and jittered, 30% of its targets in or past a trench, with 2025 and 2022-2024 kept
+in the mix. It also sees casts that stop at closed bumps and the nearest lane. Rewards are in
+route seconds at the robot's own top speed, less 1/s, with costs for structure touches, likely
+fouls, running into teammates and for commands the safety filter would brake or turn
+(`arena_kernel._filter_cost`). Fresh seeds (`eval_v5`, plan fixed before training), 2026, among
+human-like robots with training's noise and delays, 2000 trips, 95% intervals:
+
+| driver | arrived (reachable) | timed out | structure crash | crash incl. fouls, hard partner | trench-leg touch per trench trip | median time / best |
+|---|---|---|---|---|---|---|
+| version 5 | 96.5% [95.6, 97.2] | 3.4% | 0.1% [0.0, 0.4] | 2.1% [1.6, 2.8] | 4.4% [3.5, 5.6] | 1.92 [1.89, 1.95] |
+| version 5 + filter | 94.5% [93.4, 95.4] | 5.3% | 0.2% [0.1, 0.5] | 3.2% [2.5, 4.1] | 3.6% [2.8, 4.7] | 2.04 [2.00, 2.07] |
+| version 3 + filter | 87.6% [86.1, 89.0] | 10.3% | 2.0% [1.5, 2.7] | 7.3% [6.2, 8.5] | 15.9% [14.1, 17.9] | 2.36 [2.32, 2.43] |
+| version 4 + filter | 86.0% [84.4, 87.5] | 11.9% | 2.1% [1.5, 2.8] | 8.0% [6.8, 9.2] | 16.5% [14.6, 18.6] | 2.47 [2.43, 2.51] |
+| planner + filter | 79.8% [78.0, 81.5] | 19.5% | 0.7% [0.4, 1.2] | 4.2% [3.5, 5.2] | 6.7% [5.5, 8.1] | 2.65 [2.55, 2.74] |
+
+The filter adds 0.06 s [0.04, 0.08] to version 5's median trip, but 64 timeouts against 25 it
+removes, mostly where it hands a stuck robot to the planner, which then runs out of time; version 5
+fails the plan's pass rule on those two counts (arrival with the filter at least 97%, no net added
+timeouts) and passes the rest. On 2025 it arrives as often as version 4 (99.6% against 99.1%) but
+takes longer (median ratio 1.79 against 1.65). Results: `runs/learned_driving/v5/eval/results.md`.
 
 The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
 repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
