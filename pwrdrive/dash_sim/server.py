@@ -267,11 +267,13 @@ def start_server(host: str, port: int) -> tuple[ntcore.NetworkTableInstance, Pat
 
 
 class Clock:
-    """Absolute 50 Hz deadlines: a late loop does not push the later ones back."""
+    """Absolute 50 Hz deadlines: a late loop does not push the later ones back. `stamp()` is the
+    NT time of the deadline being served, which is the time the simulated state is valid for."""
 
     def __init__(self, period_s: float = c.LOOP_S):
         self.period = round(period_s * 1e9)
         self.start = time.monotonic_ns()
+        self.nt_start = ntcore._now()
         self.k = 0
         self.overruns = 0
 
@@ -283,3 +285,6 @@ class Clock:
             self.overruns += 1
         if late < 0:
             time.sleep(-late / 1e9)
+
+    def stamp(self) -> int:
+        return self.nt_start + self.k * self.period // 1000

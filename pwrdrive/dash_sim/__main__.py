@@ -66,7 +66,8 @@ def main() -> None:
         measured=measured,
     )
     inst, folder = start_server(args.host, args.port)
-    robot = SimRobot(world, options, inst)
+    clock = Clock()
+    robot = SimRobot(world, options, inst, now=clock.stamp)
     log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,
              sorted(options.faults) or "none")  # fmt: skip
     stop = False
@@ -77,7 +78,6 @@ def main() -> None:
 
     signal.signal(signal.SIGINT, halt)
     signal.signal(signal.SIGTERM, halt)
-    clock = Clock()
     started = time.monotonic()
     try:
         while not stop and not (args.seconds and time.monotonic() - started >= args.seconds):

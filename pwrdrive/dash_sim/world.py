@@ -37,10 +37,11 @@ SCORE, PICKUP = KINDS.index("score"), KINDS.index("pickup")
 DWELL_S = 1.0
 MIN_TRAVEL = 2.0
 ACTIVE = np.ones(1, bool)
-# `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline").
+# `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
+# sensing as in this simulator.
 MEASURED = {
-    "2026": "of 2000 trips among human-like robots version 3 crashed on 55.2% (planner 6.6%)",
-    "2025": "of 2000 trips among human-like robots version 3 crashed on 0.8% (planner 5.3%)",
+    "2026": "version 3 crashed on 54.5% of 2000 trips among human-like robots (planner 5.6%)",
+    "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%)",
 }
 
 
