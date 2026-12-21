@@ -180,7 +180,7 @@ def test_robots_at_10_hz_in_every_state(tap_goto):
 
 
 def test_errand():
-    r = Run("errand", 24.0, seed=6)
+    r = Run("errand", 24.0, seed=0)
     fsd = r.fsd()
     assert fsd[0][1] == c.START_FSD and fsd[1] == (0.0, FsdValue(Status.DRIVING))
     errands = [v for _, v in fsd if v.trip == Trip.ERRAND]
@@ -206,7 +206,7 @@ def test_takeovers():
 
 
 def test_refusals():
-    r = Run("refusals", 21.0, seed=0)
+    r = Run("refusals", 21.0, seed=1)
     n = 2_000_000_000
     acks = [a for _, a in r.acks()]
     assert acks == [
@@ -237,7 +237,7 @@ def no_route_due(statuses: list[tuple[float, int]]) -> float:
 
 
 def test_no_route():
-    r = Run("no-route", 16.0, seed=1)
+    r = Run("no-route", 16.0, seed=2)
     fsd = r.fsd()
     ends = [t for t, e in r.ends() if e == Ended.NO_ROUTE]
     assert len(ends) == 2
@@ -250,6 +250,17 @@ def test_no_route():
     unreachable = [t for t, v in fsd if v.status == Status.UNREACHABLE]
     assert unreachable[0] == pytest.approx(3.0, abs=0.03)
     assert any(v.status == Status.DRIVING and 4.0 <= t < 4.3 for t, v in fsd)
+    r.check_one_timestamp()
+    r.check_combinations()
+
+
+def test_a_covered_target_is_waited_for_not_given_up():
+    r = Run("covered", 20.0, seed=3)
+    fsd = r.fsd()
+    assert not any(v.status == Status.UNREACHABLE for _, v in fsd)
+    assert r.ended() == [Ended.REACHED, Ended.NO_ROUTE]
+    (end,) = [t for t, e in r.ends() if e == Ended.NO_ROUTE]
+    assert end == pytest.approx(11.5 + c.GOTO_SETTLE_S, abs=0.1)
     r.check_one_timestamp()
     r.check_combinations()
 

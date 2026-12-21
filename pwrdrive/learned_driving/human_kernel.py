@@ -853,11 +853,21 @@ def _watch(w, F, K, j, dt):
             _next_point(w, F, K, j)
 
 
+OUR_WAYS = 9.0
+
+
 @njit
 def ways_of(w, F, K, j):
     """The field as robot `j` plans its ways on it: around the opponents' zones, unless it does
     not care or is in one, when the shortest way out may lead through it."""
     m, margin = w.hm[j], K.human_habits[H_MARGIN]
+    if j == 0:
+        # Our own robot, which a human drives only in the dashboard simulator: its driver knows
+        # it cannot cross bumps and fits the trenches, and plans its ways as our routing does.
+        if m[M_WAYS] != OUR_WAYS:
+            m[M_WAYS] = OUR_WAYS
+            route_table(F, w.tx[j], w.ty[j], w.table[j])
+        return F
     k = w.team[j]
     if m[M_OBEYS] == 0.0 or _trespass(w, F, K, j, w.x[j], w.y[j], margin) > 0.1:
         k = 2

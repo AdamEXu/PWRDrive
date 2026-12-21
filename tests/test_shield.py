@@ -23,11 +23,14 @@ from pwrdrive.learned_driving.kernel import (
     VEL_SCALE,
 )
 from pwrdrive.learned_driving.shield import (
+    LEGACY,
     PARTNER_HARD_MPS,
     Intervention,
     Shield,
     ShieldConfig,
+    _body,
     _protected,
+    _square_yaw,
     closing_speed,
     hard_partner_hit,
 )
@@ -150,6 +153,44 @@ def test_a_rollout_uses_its_own_state(env):
     assert other.tobytes() != own.tobytes()
     again = shield.filter(robot_ahead(obs, 1.8, foe=True, pin=0.8), want, states=own.copy())
     np.testing.assert_array_equal(first[0], again[0])
+
+
+def idle(env, config: ShieldConfig, seconds: float = 15.0):
+    """A driver that never moves, behind the filter; the outcomes and the share of decisions the
+    filter drove."""
+    obs = start(env)
+    shield = Shield(env.field.arrays, config)
+    actions = np.zeros((N, MAX_ROBOTS, 3), np.float32)
+    stepped = []
+    for _ in range(round(seconds / env.spec.decision_dt)):
+        active = env.state["outcome"] == 0
+        actions[:, 0], kinds = shield.filter(obs[:, 0], np.zeros((N, 3), np.float32), active)
+        stepped.append(kinds[active] != Intervention.NONE)
+        obs, *_ = env.step(actions)
+    return env.state["outcome"].copy(), np.concatenate(stepped).mean()
+
+
+def test_a_driver_that_gets_no_nearer_is_driven_to_its_target(env):
+    legacy, _ = idle(env, LEGACY)
+    driven, share = idle(env, ShieldConfig())
+    assert (legacy == Outcome.ARRIVED).sum() == 0
+    # With bumps closed to our robot most of these trips run through a trench, and the misses
+    # are trench trips that run out of time, most of them within 0.3 m of the target.
+    assert (driven == Outcome.ARRIVED).mean() > 0.7
+    assert (driven == Outcome.HIT_STRUCTURE).sum() == 0
+    assert share > 0.3
+
+
+def test_the_square_heading_is_the_nearest_one_along_the_nearest_edge(env):
+    field = env.field.arrays
+    obs = start(env)[:, 0].astype(np.float64)
+    for o in obs[:8]:
+        b = _body(field, o)
+        square, edge = _square_yaw(field, b)
+        x0, y0, x1, y1 = field.edges[edge]
+        along = np.arctan2(y1 - y0, x1 - x0)
+        assert abs(np.sin(2.0 * (square - along))) < 1e-9
+        assert abs(np.arctan2(np.sin(square - b.yaw), np.cos(square - b.yaw))) <= np.pi / 4 + 1e-9
 
 
 def test_the_barrier_alternative_slows_toward_a_wall(env):

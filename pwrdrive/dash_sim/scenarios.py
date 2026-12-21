@@ -14,8 +14,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import ntcore
+import numpy as np
 
-from pwrdrive.learned_driving.geometry import push_to_free
+from pwrdrive.learned_driving.geometry import in_passage, push_to_free
 
 from . import contract as c
 from .fsd import Stick
@@ -56,8 +57,20 @@ class Scenario:
         return self.nonce
 
 
+DIRECT = 1.2  # most route cost to a spot per metre of straight line
+
+
+def _through_a_passage(F, x0: float, y0: float, x1: float, y1: float) -> bool:
+    for f in np.linspace(0.0, 1.0, 40):
+        x, y = x0 + f * (x1 - x0), y0 + f * (y1 - y0)
+        if any(in_passage(F, k, x, y) for k in range(len(F.lane))):
+            return True
+    return False
+
+
 def _spot(robot, distance: float, avoid=()) -> tuple[float, float]:
-    """A point in the open about `distance` from our robot, clear of the other robots."""
+    """A point in the open about `distance` from our robot, clear of the other robots, that it
+    can drive to about straight and not through a passage, which version 3 drives badly."""
     w = robot.world
     x0, y0, *_ = w.pose()
     others = [(r.x, r.y) for r in w.others()] + list(avoid)
@@ -66,9 +79,11 @@ def _spot(robot, distance: float, avoid=()) -> tuple[float, float]:
         for j in range(1, 16):
             x, y = i * w.F.length / 33, j * w.F.width / 16
             open_ = push_to_free(w.F, x, y, w.F.route_radius) == (x, y)
-            if not open_ or not w.route_ok(x, y) or any(
-                math.hypot(x - a, y - b) < 1.5 for a, b in others
-            ):
+            if not open_ or any(math.hypot(x - a, y - b) < 1.5 for a, b in others):
+                continue
+            if not w.route_ok(x, y) or w.route_cost(x, y) > DIRECT * math.hypot(x - x0, y - y0):
+                continue
+            if _through_a_passage(w.F, x0, y0, x, y):
                 continue
             miss = abs(math.hypot(x - x0, y - y0) - distance)
             if miss < best:
@@ -146,6 +161,20 @@ def park_aside():
 
 def unpark():
     return lambda s, robot: robot.world.unpark(BLOCKER)
+
+
+def close_route():
+    def do(s: Scenario, robot) -> None:
+        robot.world.route_closed = True
+
+    return do
+
+
+def open_route():
+    def do(s: Scenario, robot) -> None:
+        robot.world.route_closed = False
+
+    return do
 
 
 def circle(radius: float):
@@ -233,16 +262,27 @@ def _refusals() -> Scenario:
 def _no_route() -> Scenario:
     return Scenario("no-route", "REST:600", [
         At(2.0, tap(3.0)),
-        At(3.0, park_on_target(), "a robot parks on the target: UNREACHABLE, hold"),
-        At(4.0, park_aside(), "a route for 0.3 s"),
-        At(4.3, park_on_target(), "the timer kept running: NO_ROUTE 2 s after 3.0"),
-        At(6.0, unpark()),
+        At(3.0, close_route(), "no route to the target: UNREACHABLE, hold"),
+        At(4.0, open_route(), "a route for 0.3 s"),
+        At(4.3, close_route(), "the timer kept running: NO_ROUTE 2 s after 3.0"),
+        At(6.0, open_route()),
         At(9.0, tap(2.5)),
-        At(10.0, park_on_target()),
-        At(11.0, park_aside(), "a route for 0.8 s resets the timer"),
-        At(11.8, park_on_target(), "NO_ROUTE 2 s after 11.8"),
-        At(15.0, unpark()),
+        At(10.0, close_route()),
+        At(11.0, open_route(), "a route for 0.8 s resets the timer"),
+        At(11.8, close_route(), "NO_ROUTE 2 s after 11.8"),
+        At(15.0, open_route()),
     ], "UNREACHABLE and the NO_ROUTE timer, with a route that flickers")  # fmt: skip
+
+
+def _covered() -> Scenario:
+    return Scenario("covered", "REST:600", [
+        At(2.0, tap(4.0)),
+        At(2.5, park_on_target(), "a robot stands on the target: ours waits beside it"),
+        At(5.0, unpark(), "the target clears: REACHED"),
+        At(11.0, tap(3.0)),
+        At(11.5, park_on_target(), "still covered GOTO_SETTLE_S on: NO_ROUTE"),
+        At(16.0, unpark()),
+    ], "a target another robot stands on")  # fmt: skip
 
 
 def _settle() -> Scenario:
@@ -268,7 +308,8 @@ def _auto() -> Scenario:
 
 SCENARIOS = {
     s().name: s
-    for s in (_tap_goto, _errand, _takeovers, _refusals, _no_route, _settle, _gave_up, _auto)
+    for s in (_tap_goto, _errand, _takeovers, _refusals, _no_route, _covered, _settle, _gave_up,
+              _auto)
 }
 
 

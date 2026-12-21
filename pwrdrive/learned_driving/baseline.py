@@ -28,6 +28,7 @@ from .env import DEFAULT_THREADS, EnvSpec, thread_limit
 from .field import NAV_MAX, FieldArrays
 from .geometry import (
     clip,
+    in_lane,
     in_lane_box,
     keepout_gap,
     leg_cost,
@@ -293,15 +294,36 @@ def _add_octagon(h, i, x, y, r):
 
 LANE_LOOK_S = 1.0  # s ahead at its velocity: near a passage, it turns square to it
 LANE_NEAR_M = 1.5  # m to a waypoint on a lane: near a passage
+LANE_MOVING = 0.5  # m/s; slower, only being on a lane counts
 
 
 @njit
 def _near_lane(F, x, y, vx, vy, wx, wy):
-    """Whether the robot is on a lane, will be within LANE_LOOK_S, or heads for a waypoint on
-    one close by: then it should be square to the passage."""
+    """Whether the robot should be square to a passage: on its lane, or driving into it within
+    LANE_LOOK_S or toward a waypoint on it close by. Slow beside one, as when docking, it need
+    not be."""
+    for k in range(F.lane.shape[0]):
+        if in_lane(F, k, x, y):
+            return True
+    if math.hypot(vx, vy) < LANE_MOVING:
+        return False
     if _on_lane(F, x, y) or _on_lane(F, x + vx * LANE_LOOK_S, y + vy * LANE_LOOK_S):
         return True
     return math.hypot(wx - x, wy - y) < LANE_NEAR_M and _on_lane(F, wx, wy)
+
+
+@njit
+def _off_square(yaw):
+    return (yaw + 0.25 * math.pi) % (0.5 * math.pi) - 0.25 * math.pi
+
+
+@njit
+def _square_err(F, yaw, goal_yaw, gx, gy):
+    """How far to turn to be square: to the nearest square heading, or to the one nearest the
+    target's heading when the target is in a passage, where a square robot cannot turn round."""
+    if _on_lane(F, gx, gy):
+        return wrap(goal_yaw - _off_square(goal_yaw) - yaw)
+    return -_off_square(yaw)
 
 
 LANE_GAIN = 4.0  # 1/s toward the middle of a lane, across it
@@ -544,7 +566,7 @@ def _plan(F, P, o, max_omega, period, T, action):
                     follow = t >= hold - 1e-9
                 err = wrap(err0 - (yaw - yaw0))
                 if F.lane.shape[0] and _near_lane(F, x, y, vx, vy, wx, wy):
-                    err = -((yaw + 0.25 * math.pi) % (0.5 * math.pi) - 0.25 * math.pi)
+                    err = _square_err(F, yaw, yaw0 + err0, gx, gy)
                 uw = _turn_rate(P, err, max_omega) if turn_now or t >= 0.4 else 0.0
                 if follow:
                     ux, uy = _follow(F, P, x, y, vx, vy, wx, wy, tail, cap)
@@ -651,6 +673,11 @@ class Baseline:
                 out,
             )
         return out
+
+    def forget(self, rows: np.ndarray) -> None:
+        """Drop the tracks of these rows, for rows the planner has not seen for a while."""
+        if len(self._tracks):
+            self._tracks["n"][rows] = 0
 
 
 class PathFollower:

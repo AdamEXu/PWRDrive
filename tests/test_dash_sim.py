@@ -13,7 +13,7 @@ from pwrdrive.dash_sim.commands import CommandHandler
 from pwrdrive.dash_sim.contract import Ack, Drive
 from pwrdrive.dash_sim.paths import disagreement
 from pwrdrive.dash_sim.server import GAVE_UP, Options, SimRobot, mode_at, parse_cycle
-from pwrdrive.dash_sim.world import DEFAULT_DRIVER, STARTING_LINE_X, Mode, SimWorld
+from pwrdrive.dash_sim.world import DEFAULT_DRIVER, FRONT_X, STARTING_LINE_X, Mode, SimWorld
 from pwrdrive.learned_driving.config import TICK
 from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention
 
@@ -321,7 +321,8 @@ def test_our_robot_starts_on_its_starting_line_by_seed():
     for seed in range(8):
         world = SimWorld("2026", seed=seed)
         x, y, yaw, vx, vy, omega = world.pose()
-        assert x + world.w["half"][0] == pytest.approx(STARTING_LINE_X)
+        assert x + world.w["half"][0] == pytest.approx(FRONT_X)
+        assert STARTING_LINE_X - 0.0254 <= x + world.w["half"][0] <= STARTING_LINE_X + 0.0254
         assert (yaw, vx, vy, omega) == (0.0, 0.0, 0.0, 0.0)
         assert SimWorld("2026", seed=seed).pose()[:2] == (x, y)
         starts[seed] = (x, y)

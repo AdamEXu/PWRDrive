@@ -15,6 +15,7 @@ FIELD = Field(1654, 807)
 class FakePlanner:
     def __init__(self):
         self.route = True
+        self.cover = False
         self.refuse = ""
         self.checks = []
 
@@ -23,6 +24,9 @@ class FakePlanner:
 
     def route_ok(self, target):
         return self.route
+
+    def covered(self, target):
+        return self.cover
 
     def engage_check(self, target, trip):
         self.checks.append((target, trip))

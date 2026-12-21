@@ -1,6 +1,7 @@
 """The safety filter against the drivers it guards, among human-like robots.
 
     uv run python -m pwrdrive.learned_driving.shield_eval --game 2026 --episodes 2000
+    uv run python -m pwrdrive.learned_driving.shield_eval --controllers v3 v3+legacy v3+shield
     uv run python -m pwrdrive.learned_driving.shield_eval --game 2025 --delay-ms 0 100 200 \\
         --controllers v3 v3+shield --json runs/learned_driving/shield/2025_delay.json
 
@@ -28,21 +29,26 @@ from .config import TICK, Outcome, seeds_for
 from .env import EnvSpec
 from .human_config import game
 from .human_population import V3
-from .shield import CAUSES, Intervention, Shield, ShieldConfig
+from .shield import CAUSES, LEGACY, Intervention, Shield, ShieldConfig
 
 TUNING_SEED = 200_000
 FIRST_SEED = 300_000
-DRIVERS = {"v3": str(V3 / "driver.npz"), "planner": "baseline"}
+DRIVERS = {"v3": str(V3 / "driver.npz"), "v4": str(V3.parent / "v4" / "driver.npz"),
+           "planner": "baseline"}  # fmt: skip
 
 
 class Shielded:
     """A controller behind the safety filter, counting per row what the filter did."""
 
     def __init__(
-        self, spec: EnvSpec, inner, config: ShieldConfig | None = None, planner=None, **kw
-    ):
+        self, spec: EnvSpec, inner, config: ShieldConfig | None = None, planner=None,
+        lazy: bool = False, **kw
+    ):  # fmt: skip
+        """`lazy` runs the planner only where the filter has handed it the robot."""
         self.inner = inner
         self.planner = planner
+        self.lazy = lazy
+        self.planned = np.zeros(0, bool)
         self.shield = Shield(spec.field.arrays, config, period=spec.decision_dt,
                              max_omega=spec.max_omega, **kw)  # fmt: skip
         self.counts = np.zeros((0, len(Intervention)), np.int64)
@@ -61,7 +67,19 @@ class Shielded:
             self.unsafe, self.gave_up = np.zeros(n, np.int64), np.zeros(n, bool)
             self.change, self.last = np.zeros(n), np.full((n, 2), np.nan)
         raw = self.inner.act(obs, active)
-        plan = None if self.planner is None else self.planner.act(obs, active)
+        plan = None
+        if self.planner is not None and self.lazy:
+            use = active & (self.shield.states["escalated"] > 0.0) if len(self.shield.states) == n \
+                else np.zeros(n, bool)  # fmt: skip
+            if len(self.planned) != n:
+                self.planned = np.zeros(n, bool)
+            self.planner.forget(np.flatnonzero(use & ~self.planned))
+            self.planned = use
+            plan = np.full((n, 3), np.nan, np.float32)
+            if use.any():
+                plan[use] = self.planner.act(obs, use)[use]
+        elif self.planner is not None:
+            plan = self.planner.act(obs, active)
         out, kinds = self.shield.filter(obs, raw, active, plan)
         rows = np.flatnonzero(active)
         np.add.at(self.counts, (rows, kinds[rows]), 1)
@@ -100,23 +118,29 @@ def track_change(c, obs: np.ndarray, out: np.ndarray, rows: np.ndarray) -> None:
 
 
 def make(name: str, config: ShieldConfig | None = None, game_name: str | None = None):
-    """'v3', 'planner', or either with '+shield' or '+barrier'. '+shield+planner' falls back on
-    the whole planner instead of its route-following layer; '+shield+parked' also keeps off
-    robots that stand still. `game_name` gives the filter the game's protected zones."""
+    """'v3', 'planner', or either with '+shield', '+legacy' or '+barrier'. '+legacy' is the
+    filter as it was before it could turn the robot or hand it over until clear (`LEGACY`).
+    '+shield+planner' hands over to the whole planner instead of its route-following layer;
+    '+shield+parked' also keeps off robots that stand still. `game_name` gives the filter the
+    game's protected zones."""
     base, *guards = name.split("+")
     inner = factory(DRIVERS.get(base, base))
     if not guards:
         return lambda spec: Plain(inner(spec))
-    if guards[0] not in ("shield", "barrier") or guards[1:] not in ([], ["planner"], ["parked"]):
+    if guards[0] not in ("shield", "barrier", "legacy") or guards[1:] not in (
+        [], ["planner"], ["parked"]
+    ):  # fmt: skip
         raise ValueError(f"unknown guard in {name!r}")
+    config = config or (LEGACY if guards[0] == "legacy" else ShieldConfig())
     planner = factory(DRIVERS["planner"]) if guards[1:] == ["planner"] else None
     if guards[1:] == ["parked"]:
-        config = replace(config or ShieldConfig(), avoid_parked=True)
+        config = replace(config, avoid_parked=True)
     g = None if game_name is None else game(game_name)
     rules = {} if g is None else {"rules": g.rules, "mirrored": g.mirrored}
     return lambda spec: Shielded(spec, inner(spec), config,
                                  planner=planner(spec) if planner else None,
-                                 barrier=guards[0] == "barrier", **rules)  # fmt: skip
+                                 lazy=config.escalate, barrier=guards[0] == "barrier",
+                                 **rules)  # fmt: skip
 
 
 def arena(game_name: str, delay_ms: int | None) -> ArenaConfig:
@@ -159,6 +183,7 @@ def report(e: np.ndarray, c) -> dict:
         r[key] = [p, *wilson(p, n)]
     arrived = out == Outcome.ARRIVED
     r["time"] = list(interval(e["tick"][arrived] * TICK))
+    r["time_median"] = float(np.median(e["tick"][arrived] * TICK)) if arrived.any() else math.nan
     r["bumped_parked"] = [s["bumped_still"], *wilson(s["bumped_still"], n)]
     decisions = np.maximum(np.ceil(e["tick"] / 4), 1)
     r["change"] = list(interval(c.change / decisions))
@@ -183,13 +208,15 @@ def pct(v) -> str:
 
 def table(results: dict[str, dict]) -> str:
     head = (f"{"controller":26s} {'crashed %':>18s} {'arrived %':>18s} {'timed out %':>18s} "
-            f"{'time s':>16s} {'steps in %':>10s} {'dv m/s':>7s} {'parked %':>6s}")  # fmt: skip
+            f"{'time s':>16s} {'median':>6s} {'steps in %':>10s} {'dv m/s':>7s} "
+            f"{'parked %':>6s}")  # fmt: skip
     lines = [head]
     for name, r in results.items():
         t = r["time"]
         lines.append(
             f"{name:26s} {pct(r['crashed']):>18s} {pct(r['arrived']):>18s} "
             f"{pct(r['timed_out']):>18s} {t[0]:5.2f} [{t[1]:4.2f}, {t[2]:4.2f}] "
+            f"{r['time_median']:6.2f} "
             f"{100 * r.get('intervened', 0.0):10.1f} {r['change'][0]:7.3f} "
             f"{100 * r['bumped_parked'][0]:6.1f}"
         )
@@ -199,12 +226,24 @@ def table(results: dict[str, dict]) -> str:
 def effect(base: np.ndarray, guarded: np.ndarray) -> dict:
     """Paired differences, guarded minus base, on the same seeds."""
     out = {}
-    for key, code in (("crashed", Outcome.HIT_STRUCTURE), ("arrived", Outcome.ARRIVED)):
+    for key, code in (("crashed", Outcome.HIT_STRUCTURE), ("arrived", Outcome.ARRIVED),
+                      ("timed_out", Outcome.TIMED_OUT)):  # fmt: skip
         out[key] = paired(guarded["outcome"] == code, base["outcome"] == code)
     both = (base["outcome"] == Outcome.ARRIVED) & (guarded["outcome"] == Outcome.ARRIVED)
     if both.sum() > 2:
         out["time_both_arrived"] = paired(guarded["tick"][both] * TICK, base["tick"][both] * TICK)
     return out
+
+
+def describe(f: dict) -> str:
+    line = ", ".join(
+        f"{k} {100 * v['diff']:+.1f} [{100 * v['lo']:+.1f}, {100 * v['hi']:+.1f}] pts"
+        for k, v in f.items() if k != "time_both_arrived"
+    )  # fmt: skip
+    if "time_both_arrived" in f:
+        t = f["time_both_arrived"]
+        line += f", time {t['diff']:+.2f} [{t['lo']:+.2f}, {t['hi']:+.2f}] s"
+    return line
 
 
 def main() -> None:
@@ -213,10 +252,11 @@ def main() -> None:
     p.add_argument("--episodes", type=int, default=2000)
     p.add_argument("--first-seed", type=int, default=FIRST_SEED)
     p.add_argument("--controllers", nargs="+",
-                   default=["v3", "v3+shield", "planner", "planner+shield"])  # fmt: skip
+                   default=["v3", "v3+legacy", "v3+shield", "planner", "planner+shield"])
     p.add_argument("--delay-ms", type=int, nargs="+", help="fixed delays instead of the mix")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--json", type=Path)
+    p.add_argument("--against", help="also pair every other controller with this one")
     args = p.parse_args()
     seeds = seeds_for("validation", HUMAN_MATCH, args.first_seed + args.episodes)[args.first_seed:]
     everything = {}
@@ -232,19 +272,14 @@ def main() -> None:
             base = name.partition("+")[0]
             if name != base and base in episodes:
                 results[name]["effect"] = effect(episodes[base], episodes[name])
+            if args.against in episodes and name != args.against:
+                results[name]["against"] = effect(episodes[args.against], episodes[name])
         print(f"\ngame {args.game}, {len(seeds)} trips, delay {label}")
         print(table(results))
         for name, r in results.items():
             if "effect" in r:
                 f = r["effect"]
-                line = ", ".join(
-                    f"{k} {100 * v['diff']:+.1f} [{100 * v['lo']:+.1f}, {100 * v['hi']:+.1f}] pts"
-                    for k, v in f.items() if k != "time_both_arrived"
-                )  # fmt: skip
-                if "time_both_arrived" in f:
-                    t = f["time_both_arrived"]
-                    line += f", time {t['diff']:+.2f} [{t['lo']:+.2f}, {t['hi']:+.2f}] s"
-                print(f"  {name} vs {name.partition('+')[0]}: {line}")
+                print(f"  {name} vs {name.partition('+')[0]}: {describe(f)}")
                 print(f"  {name} kinds: " + ", ".join(
                     f"{k} {100 * v:.1f}%" for k, v in r["kinds"].items() if k != "NONE"
                 ) + f"; still unsafe {100 * r['unsafe']:.2f}% of decisions, "
@@ -252,6 +287,8 @@ def main() -> None:
                 print(f"  {name} stepped in because of: " + ", ".join(
                     f"{k} {100 * v:.2f}%" for k, v in r["causes"].items()
                 ) + " of decisions")  # fmt: skip
+            if "against" in r:
+                print(f"  {name} vs {args.against}: {describe(r['against'])}")
         everything[label] = results
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

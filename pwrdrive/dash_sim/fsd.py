@@ -103,6 +103,9 @@ class Planner(Protocol):
     def route_ok(self, target: Target) -> bool:
         """Whether there is a route to the target right now."""
 
+    def covered(self, target: Target) -> bool:
+        """Whether another robot stands on the target, so that ours can only wait nearby."""
+
     def engage_check(self, target: Target | None, trip: Trip) -> str:
         """The section 11.4 engage check on the first plan; "" passes, else why it fails."""
 
@@ -165,6 +168,7 @@ class FsdController:
         self.no_route_since: float | None = None
         self.driving_since: float | None = None
         self.settle_since: float | None = None
+        self.covered_since: float | None = None
         self.applied_loop = -1
         self.loop = -1
         self.t = 0.0
@@ -233,7 +237,7 @@ class FsdController:
     def _engage(self, trip: Trip, target: Target | None, out: Step) -> None:
         self.engaged, self.trip, self.target = True, trip, target
         self.status, self.ended, self.shown = Status.DRIVING, Ended.NONE, None
-        self.no_route_since = self.driving_since = self.settle_since = None
+        self.no_route_since = self.driving_since = self.settle_since = self.covered_since = None
         self.applied_loop = self.loop
         self.rule.reset()
         self.latch.clear()
@@ -243,7 +247,7 @@ class FsdController:
         reached = self.target if reason == Ended.REACHED else None
         self.engaged, self.ended = False, reason
         self.trip, self.target, self.status = Trip.NONE, None, Status.NONE
-        self.no_route_since = self.driving_since = self.settle_since = None
+        self.no_route_since = self.driving_since = self.settle_since = self.covered_since = None
         self.shown = None
         if reached is not None:
             self.shown = Shown(Trip.GOTO_THEN_STOP, reached, self.t + c.ARRIVED_S)
@@ -293,7 +297,7 @@ class FsdController:
     def _clear(self, inp: Inputs, out: Step) -> None:
         if self.engaged and self.trip == Trip.ERRAND:
             self.trip, self.target, self.status = Trip.NONE, None, Status.DRIVING
-            self.no_route_since = self.driving_since = self.settle_since = None
+            self.no_route_since = self.driving_since = self.settle_since = self.covered_since = None
         elif self.engaged and self.trip == Trip.GOTO_THEN_STOP:
             self._end(Ended.CLEARED, out)
         elif self.shown is not None:
@@ -355,6 +359,15 @@ class FsdController:
             self.status, self.no_route_since, self.driving_since = self._route(inp)
             if self.status == Status.UNREACHABLE and (
                 inp.t - self.no_route_since >= c.NO_ROUTE_S - EPS
+            ):
+                self._end(Ended.NO_ROUTE, out)
+                return
+            if self.planner.covered(self.target):
+                self.covered_since = inp.t if self.covered_since is None else self.covered_since
+            else:
+                self.covered_since = None
+            if self.trip == Trip.GOTO_THEN_STOP and self.covered_since is not None and (
+                inp.t - self.covered_since >= c.GOTO_SETTLE_S - EPS
             ):
                 self._end(Ended.NO_ROUTE, out)
                 return
