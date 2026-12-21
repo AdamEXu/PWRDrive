@@ -62,6 +62,71 @@ def structure_gap(F, x, y, yaw, half):
 
 
 @njit
+def zone_gap(F, z, x, y, yaw, half):
+    """`obstacle_gap` for zone `z`."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    gap = -1e9
+    lo1 = lo2 = 1e9
+    hi1 = hi2 = -1e9
+    for k in range(F.zone_n[z]):
+        nx, ny = F.zone_h[z, k, 0], F.zone_h[z, k, 1]
+        reach = half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+        gap = max(gap, nx * x + ny * y - F.zone_h[z, k, 2] - reach)
+        dx, dy = F.zone_v[z, k, 0] - x, F.zone_v[z, k, 1] - y
+        a, b = dx * c + dy * s, dy * c - dx * s
+        lo1, hi1 = min(lo1, a), max(hi1, a)
+        lo2, hi2 = min(lo2, b), max(hi2, b)
+    return max(gap, lo1 - half, -hi1 - half, lo2 - half, -hi2 - half)
+
+
+@njit
+def closed_zone_gap(F, x, y, yaw, half):
+    """Gap to the nearest bump our robot may not drive onto; 1e9 where it may cross them."""
+    gap = 1e9
+    if F.bump_mps <= 0.0:
+        for z in range(F.zone_n.shape[0]):
+            gap = min(gap, zone_gap(F, z, x, y, yaw, half))
+    return gap
+
+
+@njit
+def keepout_gap(F, x, y, yaw, half):
+    """`structure_gap` with the bumps our robot may not cross counted as structures."""
+    return min(structure_gap(F, x, y, yaw, half), closed_zone_gap(F, x, y, yaw, half))
+
+
+@njit
+def in_zone(F, z, x, y):
+    for k in range(F.zone_n[z]):
+        if F.zone_h[z, k, 0] * x + F.zone_h[z, k, 1] * y > F.zone_h[z, k, 2]:
+            return False
+    return True
+
+
+@njit
+def in_lane(F, k, x, y):
+    """Whether (x, y) is on lane `k`, where a centre square to the passage clears its faces."""
+    b = F.lane[k]
+    return b[0] <= x <= b[2] and b[1] <= y <= b[3]
+
+
+@njit
+def in_lane_box(F, k, x, y):
+    """Whether (x, y) is between lane `k`'s faces or on the lane past their ends."""
+    b = F.lane[k]
+    return b[4] <= x <= b[6] and b[5] <= y <= b[7]
+
+
+@njit
+def in_passage(F, k, x, y):
+    """Whether (x, y) is between passage `k`'s faces, not on the lane past their ends."""
+    b = F.lane[k]
+    rx = b[8] if b[2] - b[0] >= b[3] - b[1] else 0.0
+    ry = b[8] - rx
+    return b[4] + rx <= x <= b[6] - rx and b[5] + ry <= y <= b[7] - ry
+
+
+@njit
 def robot_gap(x0, y0, yaw0, h0, x1, y1, yaw1, h1):
     """Separating-axis gap between two squares; negative means overlap."""
     dx, dy = x1 - x0, y1 - y0
@@ -110,9 +175,97 @@ def ray_distance(F, x, y, ux, uy, reach):
 
 
 @njit
+def body_cast(F, x, y, yaw, half, ux, uy, reach):
+    """How far a square can slide along the unit vector (ux, uy) before its outline meets a
+    wall or structure, capped at `reach`; 0 if it already does. Unlike a ray from the centre,
+    this sees anything in the band the whole bumper sweeps, however thin."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    best = reach
+    for k in range(F.bound.shape[0]):
+        nx, ny = F.bound[k, 0], F.bound[k, 1]
+        du = nx * ux + ny * uy
+        if du > 1e-12:
+            room = (
+                F.bound[k, 2]
+                - nx * x
+                - ny * y
+                - half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+            )
+            best = min(best, max(room / du, 0.0))
+    return _cast_polygons(F.poly_v, F.poly_h, F.poly_n, x, y, c, s, half, ux, uy, best)
+
+
+@njit
+def keepout_cast(F, x, y, yaw, half, ux, uy, reach):
+    """`body_cast` with the bumps our robot may not cross counted as structures."""
+    best = body_cast(F, x, y, yaw, half, ux, uy, reach)
+    if F.bump_mps > 0.0:
+        return best
+    c, s = math.cos(yaw), math.sin(yaw)
+    return _cast_polygons(F.zone_v, F.zone_h, F.zone_n, x, y, c, s, half, ux, uy, best)
+
+
+@njit
+def _cast_polygons(pv, ph, pn, x, y, c, s, half, ux, uy, best):
+    for o in range(pn.shape[0]):
+        n = pn[o]
+        t_in, t_out = -1e18, 1e18
+        for k in range(n + 4):
+            if k < n:
+                nx, ny = ph[o, k, 0], ph[o, k, 1]
+                off = ph[o, k, 2] + half * (abs(nx * c + ny * s) + abs(ny * c - nx * s))
+            else:
+                q = k - n
+                nx, ny = (c, s) if q % 2 == 0 else (-s, c)
+                if q >= 2:
+                    nx, ny = -nx, -ny
+                off = -1e18
+                for v in range(n):
+                    off = max(off, nx * pv[o, v, 0] + ny * pv[o, v, 1])
+                off += half
+            a = nx * x + ny * y - off
+            du = nx * ux + ny * uy
+            if abs(du) < 1e-12:
+                if a > 0.0:
+                    t_in, t_out = 1.0, 0.0
+                    break
+                continue
+            t = -a / du
+            if du < 0.0:
+                t_in = max(t_in, t)
+            else:
+                t_out = min(t_out, t)
+        if t_in <= t_out and t_out >= 0.0:
+            best = min(best, max(t_in, 0.0))
+    return best
+
+
+@njit
+def nearest_lane(F, x, y):
+    """(lane, distance) of the lane whose band, run-outs included, is nearest to (x, y); lane
+    -1 on a field without lanes."""
+    best, at = 1e18, -1
+    for k in range(F.lane.shape[0]):
+        b = F.lane[k]
+        dx = max(b[0] - x, 0.0, x - b[2])
+        dy = max(b[1] - y, 0.0, y - b[3])
+        d = math.hypot(dx, dy)
+        if d < best:
+            best, at = d, k
+    return at, best
+
+
+@njit
 def push_to_free(F, x, y, radius):
     """Nearest-face projection of a point out of every obstacle grown by the route radius
-    and into the boundary shrunk by `radius`."""
+    and into the boundary shrunk by `radius`. A point on a lane stays; one between a passage's
+    faces goes onto its lane instead."""
+    for k in range(F.lane.shape[0]):
+        if in_lane(F, k, x, y):
+            return x, y
+        if in_passage(F, k, x, y):
+            b = F.lane[k]
+            return clip(x, b[0], b[2]), clip(y, b[1], b[3])
     for _ in range(4):
         moved = False
         for o in range(F.grown_n.shape[0]):
@@ -132,8 +285,36 @@ def push_to_free(F, x, y, radius):
                 y -= F.bound[k, 1] * over
                 moved = True
         if not moved:
-            break
+            return x, y
+    if F.lane.shape[0] or F.zone_n.shape[0] or _free(F, x, y, radius):
+        return x, y
+    # In a pocket narrower than twice the radius, such as a 2026 trench opening on a field read
+    # without its lanes and bumps (version 4's), the projections undo each other; take the
+    # nearest free point instead. Fields with either route as the trench lanes were made to.
+    for ring in range(1, 61):
+        r = 0.05 * ring
+        for k in range(24):
+            a = 2.0 * math.pi * k / 24
+            cx, cy = x + r * math.cos(a), y + r * math.sin(a)
+            if _free(F, cx, cy, radius):
+                return cx, cy
     return x, y
+
+
+@njit
+def _free(F, x, y, radius):
+    for k in range(F.bound.shape[0]):
+        if F.bound[k, 0] * x + F.bound[k, 1] * y - F.bound[k, 2] + radius > 1e-6:
+            return False
+    for o in range(F.grown_n.shape[0]):
+        inside = True
+        for k in range(F.grown_n[o]):
+            if F.grown_h[o, k, 0] * x + F.grown_h[o, k, 1] * y - F.grown_h[o, k, 2] >= 0.0:
+                inside = False
+                break
+        if inside:
+            return False
+    return True
 
 
 @njit
@@ -153,9 +334,76 @@ def line_free(F, x0, y0, x1, y1):
                 t0 = max(t0, a / (a - b))
             elif b > 0.0:
                 t1 = min(t1, a / (a - b))
-        if t0 < t1:
+        if t0 < t1 and (F.lane.shape[0] == 0 or not _on_lanes(F, x0, y0, x1, y1, t0, t1)):
             return False
     return True
+
+
+@njit
+def _lane_span(b, x0, y0, x1, y1):
+    """The part (t0, t1) of the segment on lane band `b`; empty if t0 >= t1."""
+    t0, t1 = 0.0, 1.0
+    dx, dy = x1 - x0, y1 - y0
+    for k in range(4):
+        if k == 0:
+            p, q = -dx, x0 - b[0]
+        elif k == 1:
+            p, q = dx, b[2] - x0
+        elif k == 2:
+            p, q = -dy, y0 - b[1]
+        else:
+            p, q = dy, b[3] - y0
+        if p == 0.0:
+            if q < 0.0:
+                return 1.0, 0.0
+        elif p < 0.0:
+            t0 = max(t0, q / p)
+        else:
+            t1 = min(t1, q / p)
+    return t0, t1
+
+
+@njit
+def _on_lanes(F, x0, y0, x1, y1, t0, t1):
+    """Whether the part (t0, t1) of the segment runs wholly along lanes."""
+    at = t0
+    for _ in range(F.lane.shape[0]):
+        for k in range(F.lane.shape[0]):
+            s0, s1 = _lane_span(F.lane[k], x0, y0, x1, y1)
+            if s0 < s1 and s0 <= at + 1e-9 and s1 > at:
+                at = s1
+    return at >= t1 - 1e-9
+
+
+@njit
+def _zone_inside(F, z, x0, y0, x1, y1):
+    """Length of the segment inside zone `z`."""
+    t0, t1 = 0.0, 1.0
+    for k in range(F.zone_n[z]):
+        h0, h1, h2 = F.zone_h[z, k, 0], F.zone_h[z, k, 1], F.zone_h[z, k, 2]
+        a = h0 * x0 + h1 * y0 - h2
+        b = h0 * x1 + h1 * y1 - h2
+        if a >= 0.0 and b >= 0.0:
+            return 0.0
+        if a > 0.0:
+            t0 = max(t0, a / (a - b))
+        elif b > 0.0:
+            t1 = min(t1, a / (a - b))
+    return max(t1 - t0, 0.0) * math.hypot(x1 - x0, y1 - y0)
+
+
+@njit
+def leg_cost(F, x0, y0, x1, y1):
+    """Route cost of a straight leg, metres at `F.route_mps`: its length, plus what the bumps on
+    it cost a robot that crosses them at `F.bump_mps` (`field.bump_extra`)."""
+    d = math.hypot(x1 - x0, y1 - y0)
+    if F.bump_mps > 0.0:
+        v, cap = F.route_mps, F.bump_mps
+        for z in range(F.zone_n.shape[0]):
+            inside = _zone_inside(F, z, x0, y0, x1, y1)
+            if inside > 0.0 and cap < v:
+                d += inside * (v / cap - 1.0) + (v - cap) ** 2 / F.route_accel
+    return d
 
 
 @njit
@@ -166,14 +414,14 @@ def route_table(F, gx, gy, table):
     table[:] = 1e9
     for j in range(m):
         if line_free(F, F.nav[j, 0], F.nav[j, 1], px, py):
-            d = math.hypot(F.nav[j, 0] - gx, F.nav[j, 1] - gy)
+            d = leg_cost(F, F.nav[j, 0], F.nav[j, 1], gx, gy)
             for i in range(m):
                 table[i] = min(table[i], F.nav_d[i, j] + d)
 
 
 @njit
 def route(F, table, x, y, gx, gy):
-    """(path length, waypoint x, waypoint y) from a point to the goal `table` was built for.
+    """(route cost, waypoint x, waypoint y) from a point to the goal `table` was built for.
 
     Either end may lie inside the grown obstacles (a robot beside a structure). Visibility
     is then judged from its projection into free space while lengths use the true point,
@@ -182,19 +430,37 @@ def route(F, table, x, y, gx, gy):
     px, py = push_to_free(F, x, y, F.route_radius)
     qx, qy = push_to_free(F, gx, gy, F.route_radius)
     if line_free(F, px, py, qx, qy):
-        return math.hypot(x - gx, y - gy), gx, gy
+        return leg_cost(F, x, y, gx, gy), gx, gy
     best, at = 1e18, -1
     for i in range(F.nav.shape[0]):
-        away = math.hypot(F.nav[i, 0] - x, F.nav[i, 1] - y)
+        away = leg_cost(F, x, y, F.nav[i, 0], F.nav[i, 1])
         if away + table[i] < best and line_free(F, px, py, F.nav[i, 0], F.nav[i, 1]):
             best, at = away + table[i], i
     if at < 0:
-        return math.hypot(x - gx, y - gy), gx, gy
+        return leg_cost(F, x, y, gx, gy), gx, gy
     if math.hypot(F.nav[at, 0] - x, F.nav[at, 1] - y) < 0.05:
         # Standing on the node: aim at its successor, or the waypoint direction is noise.
         for j in range(F.nav.shape[0]):
-            step = math.hypot(F.nav[j, 0] - F.nav[at, 0], F.nav[j, 1] - F.nav[at, 1])
+            step = leg_cost(F, F.nav[at, 0], F.nav[at, 1], F.nav[j, 0], F.nav[j, 1])
             if step > 0.05 and abs(step + table[j] - table[at]) < 1e-9:
+                if F.lane.shape[0]:
+                    return (best, *_lane_middle(F, px, py, F.nav[j, 0], F.nav[j, 1]))
                 return best, F.nav[j, 0], F.nav[j, 1]
         return best, gx, gy
-    return best, F.nav[at, 0], F.nav[at, 1]
+    wx, wy = F.nav[at, 0], F.nav[at, 1]
+    if F.lane.shape[0]:
+        wx, wy = _lane_middle(F, px, py, wx, wy)
+    return best, wx, wy
+
+
+@njit
+def _lane_middle(F, x, y, wx, wy):
+    """A waypoint at the end of the lane (x, y) is on, moved across to the lane's middle: the
+    lane's corners are where routes join it, not a line to drive along."""
+    for k in range(F.lane.shape[0]):
+        if in_lane(F, k, x, y) and in_lane(F, k, wx, wy):
+            b = F.lane[k]
+            if b[2] - b[0] >= b[3] - b[1]:
+                return wx, 0.5 * (b[1] + b[3])
+            return 0.5 * (b[0] + b[2]), wy
+    return wx, wy

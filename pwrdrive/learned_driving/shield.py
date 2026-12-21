@@ -10,13 +10,24 @@ opponent inside a protected zone of the game file, or closer to one we are being
 pinning. Braking is always available against what stands still, so a robot that only ever
 takes such commands does not drive into a structure. Otherwise it takes the cheapest command
 that passes, from: the same command slower, turned aside, the hand-written planner's
-route-following command, and a stop. Cheapest means closest to what the driver wanted, with a
-bonus for progress along the route.
+route-following command, turning toward the target heading or square to the nearest edge
+(while moving, in place, or backing off that edge), and a stop. Cheapest means closest to what
+the driver wanted, with a bonus for progress along the route and a charge for stopping. Without
+the turns a robot at 45 degrees stops for good at a trench opening it fits through square, and
+one at its target with the wrong heading never turns.
 
 Other contact with robots is normal in FRC and no reason to step in; keeping off robots that
-stand still is an option (`avoid_parked`). When the robot makes no progress while being
-corrected, the planner's route-following command drives for a while, still filtered. When
-nothing passes for `give_up_s`, the filter says it gave up.
+stand still is an option (`avoid_parked`). When the driver is overridden at most decisions of
+the last second, or corrected without progress, or gets no nearer than ever for
+`escalate_still_s`, the planner drives, still filtered: its route-following command with a turn
+toward the target heading near the end, or the whole planner where one is given. The
+route-following command is never faster toward a surface than lets it stop. It hands back
+once its command has passed for `clear_s` away from structures, and never within `finish_path`
+of the target. When nothing passes for `give_up_s`, the filter says it gave up. `LIGHT`, for a
+driver trained against the filter (`config_for`), keeps smaller margins, leaves the driver's
+turning alone in a passage until it steps in, counts only step-ins for structures and an idle
+driver's standing still toward the hand-over, and hands back once the driver's own command has
+passed for `own_clear_s` or the planner has gained nothing for `planner_stall_s`.
 
     shield = Shield(field.arrays, rules=game.rules, mirrored=game.mirrored)
     safe, kinds = shield.filter(obs, actions)      # (N, ARENA_OBS_SIZE), (N, 3)
@@ -28,6 +39,7 @@ import math
 from collections import namedtuple
 from dataclasses import dataclass, fields
 from enum import IntEnum
+from pathlib import Path
 from typing import NamedTuple
 
 import numba as nb
@@ -37,15 +49,27 @@ from pwrdrive.config.models import RobotParams
 
 from .arena_config import MAX_ROBOTS
 from .arena_kernel import OBS_HINT, OBS_PAST, OBS_TRACKS, TRACK_SIZE
-from .baseline import ARENA_BASELINE, _go_to, _square_to_disc
+from .baseline import ARENA_BASELINE, _follow, _square_to_disc
 from .baseline import _params as planner_params
 from .config import TICK, EnvConfig
-from .geometry import boundary_gap, clip, closest_on_obstacle, njit, obstacle_gap, wrap
+from .geometry import (
+    boundary_gap,
+    clip,
+    closest_on_obstacle,
+    in_lane,
+    in_lane_box,
+    njit,
+    obstacle_gap,
+    wrap,
+    zone_gap,
+)
 from .kernel import (
     ACCEL_SCALE,
     OBS_LIMITS,
     OBS_POS,
     OBS_PREV,
+    OBS_TARGET,
+    OBS_TARGET_YAW,
     OBS_TIME,
     OBS_VEL,
     OBS_YAW,
@@ -83,6 +107,15 @@ class ShieldConfig:
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
     headway_s: float = 0.05  # m more per m/s of speed, for the plant's unknowns
+    lane_margin: float = 0.05  # m kept to the faces of a passage our robot drives square-on
+    # through, in place of the margin above, which grows past what the passage leaves
+    lane_creep: float = 0.01  # m closer to a passage's face than now that a command may bring
+    # it, where elsewhere 0.03 is allowed: a lane leaves too little room to creep in on
+    lane_square: float = math.radians(5.0)  # off square by more, it keeps the usual margin
+    lane_turn: float = 6.0  # 1/s: in or near a passage, our robot is turned square to it
+    lane_turn_max: float = 2.5  # rad/s, at most: a corner swung into a face is a hit too
+    lane_look_s: float = 1.5  # this far ahead at its present velocity counts as near
+    lane_moving: float = 0.5  # m/s; slower, only being on the lane counts
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
     avoid_parked: bool = False  # robots standing still as obstacles too; contact with them is
@@ -98,7 +131,51 @@ class ShieldConfig:
     stuck_s: float = 1.0  # corrected this long without 0.3 m of progress: the planner drives
     fallback_s: float = 2.0
     give_up_s: float = 3.0
+    explain: bool = True  # find what the driver's command would have run into, for `CAUSES`;
+    # it costs up to three more rollouts each time the filter steps in
+    stop_cost: float = 0.5  # extra cost of stopping, so a safe way to move or turn wins
+    turn_gain: float = 3.0  # 1/s toward the heading a candidate turns to; 0 leaves turning out
+    escalate: bool = True  # past the triggers below the planner drives until clear
+    escalate_overrides: int = 9  # of the last 12 decisions
+    escalate_still_s: float = 4.0  # this long without getting 0.3 m nearer than ever before
+    clear_s: float = 1.0  # escalated, this long with the planner's command passing hands back
+    clear_gap: float = 0.3  # m from structures needed to hand back
+    finish_path: float = 1.5  # m of route left within which the planner finishes the trip
+    route_brake: bool = True  # the route-following command no faster toward a surface than
+    # lets it stop before it, as `barrier_one` limits any command
+    square_driver: bool = True  # in or near a passage the driver's own command is turned square
+    # too, not only the filter's own
+    partner_share: float = 0.0  # a hard hit on a partner counts only where we bring at least
+    # this share of the closing speed, as the arena blames
+    structure_escalates: bool = False  # only step-ins for structures count toward handing the
+    # robot to the planner, not those for robots
+    still_idle: float = 0.0  # share of top speed and turn rate below which the driver's own
+    # command counts as idle; above 0, `escalate_still_s` counts only while it is idle
+    own_clear_s: float = 0.0  # escalated, this long with the driver's own command passing hands
+    # back, wherever it is, unless the driver idles; 0 leaves it out
+    planner_stall_s: float = 0.0  # escalated, this long without the planner getting 0.3 m
+    # nearer hands back, outside `finish_path`; 0 leaves it out
+    stall_hold_s: float = 3.0  # after that, this long before the planner may drive again
 
+
+# The filter before it could turn the robot or hand it over for long: `stuck_s` of correction
+# without progress gave the planner's route-following command `fallback_s`.
+LEGACY = ShieldConfig(stop_cost=0.0, turn_gain=0.0, escalate=False, route_brake=False)
+# For a driver trained against this filter's margins and lanes (version 5): it squares itself in
+# a passage and keeps off structures on its own, and the planner drives worse than it in traffic
+# even when it stalls, so the filter keeps only the margin safety needs, leaves its turning
+# alone until it steps in, hands it the planner only when it keeps driving into structures or
+# idles, and takes the robot back as soon as its own command is safe again.
+LIGHT = ShieldConfig(
+    margin=0.03, margin_growth=0.02, headway_s=0.0, square_driver=False, partner_share=0.5,
+    structure_escalates=True, still_idle=0.1, own_clear_s=0.5, planner_stall_s=1.5,
+)  # fmt: skip
+TRAINED_AGAINST_FILTER = ("v5",)
+
+
+def config_for(driver) -> ShieldConfig:
+    """The filter for a driver checkpoint, by the version directory it is in."""
+    return LIGHT if Path(str(driver)).parent.name in TRAINED_AGAINST_FILTER else ShieldConfig()
 
 ShieldParams = namedtuple(
     "ShieldParams",
@@ -146,6 +223,16 @@ STATE = np.dtype(
         ("az", "f8", (4,)),  # wheel azimuths, steered through the commands sent
         ("wheels", "i8"),  # 1 once `az` holds an estimate
         ("known", "f8"),  # seconds since then
+        ("recent", "i8"),  # bit k set if the decision k ago was overridden
+        ("least_path", "f8"),  # shortest route length of the trip so far
+        ("since_least", "f8"),  # seconds since it last shrank by 0.3 m
+        ("escalated", "f8"),  # seconds the planner has been driving, 0 when it is not
+        ("clear", "f8"),  # escalated, seconds in a row its command passed
+        ("own_clear", "f8"),  # escalated, seconds in a row the driver's own command passed
+        ("esc_best", "f8"),  # escalated, shortest route length since the planner last gained
+        ("esc_since", "f8"),  # escalated, seconds since then
+        ("hold", "f8"),  # seconds before the planner may drive again
+        ("idle_s", "f8"),  # seconds in a row the driver's own command was idle
     ],
     align=True,
 )
@@ -153,9 +240,16 @@ SLOW = np.array([1.0, 0.75, 0.5, 0.3, 0.15])
 TURNS = np.radians(np.array([20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0,
                              150.0, -150.0, 180.0]))  # fmt: skip
 SPEEDS = np.array([1.0, 0.6, 0.3])
-N_CANDIDATES = 2 * len(SLOW) + len(TURNS) * len(SPEEDS) + 3
+KEEP = np.array([1.0, 0.5, 0.0])  # share of the translation kept while turning
+RETREAT = 0.15  # share of top speed at which a turning candidate backs off the nearest edge
+N_CANDIDATES = 2 * len(SLOW) + len(TURNS) * len(SPEEDS) + 3 + 2 * (len(KEEP) + 1)
+WINDOW = 12
 MAX_NEAR = 64
 CREEP = 1e-3  # m/s: braking by commanding this along the motion keeps the wheels where they are
+LEAD_K, LEAD_AZ, LEAD_STATE = 0, 1, 5  # a `_lead` row: steps, wheel azimuths, state
+LEAD_FIRST = LEAD_STATE + 6  # row 0 only: the rollout to try first
+LEAD_SIZE = LEAD_FIRST + 1
+N_LEADS = 6  # two delays, each with the wheel angles as guessed and turned either way
 
 
 class Body(NamedTuple):
@@ -284,7 +378,8 @@ def _foul_room(P, others, n_oth, x, y, yaw, half, vx, vy, t, ox, oy, gaps0):
         if kind == PARTNER:
             gap = _square_to_disc(rx, ry, yaw, half, others[j, 5])
             closing = closing_speed(rx, ry, vx, vy, others[j, 3], others[j, 4])
-            if hard_partner_hit(gap, closing, ours, P.partner_hard_mps):
+            if hard_partner_hit(gap, closing, ours, P.partner_hard_mps) and (
+                    ours >= P.partner_share * closing):  # fmt: skip
                 room = min(room, gap - TOUCH)
             continue
         if ours < max(-(others[j, 3] * rx + others[j, 4] * ry) / d, 0.1):
@@ -312,15 +407,29 @@ def _near(F, P, b, near):
         if math.hypot(dx, dy) < reach and n < MAX_NEAR:
             near[n] = k
             n += 1
+    if F.bump_mps <= 0.0:
+        for z in range(F.zone_n.shape[0]):
+            lo_x, hi_x = F.zone_v[z, :, 0].min(), F.zone_v[z, :, 0].max()
+            lo_y, hi_y = F.zone_v[z, :, 1].min(), F.zone_v[z, :, 1].max()
+            dx = max(lo_x - b.x, b.x - hi_x, 0.0)
+            dy = max(lo_y - b.y, b.y - hi_y, 0.0)
+            if math.hypot(dx, dy) < reach and n < MAX_NEAR:
+                near[n] = F.poly_n.shape[0] + z
+                n += 1
     return n
 
 
 @njit
 def _gap(F, x, y, yaw, half, near, n_near, others, n_oth, ox, oy):
-    """Gap to the nearest structure, or parked robot among `others`."""
+    """Gap to the nearest structure, bump our robot may not cross, or parked robot among
+    `others`. `near` lists obstacles by index, then such bumps after them."""
     g = boundary_gap(F, x, y, yaw, half)
+    count = F.poly_n.shape[0]
     for k in range(n_near):
-        g = min(g, obstacle_gap(F, near[k], x, y, yaw, half))
+        if near[k] < count:
+            g = min(g, obstacle_gap(F, near[k], x, y, yaw, half))
+        else:
+            g = min(g, zone_gap(F, near[k] - count, x, y, yaw, half))
     for j in range(n_oth):
         if others[j, 0] != PARKED_ROBOT:
             continue
@@ -375,84 +484,176 @@ def _steer_wheels(P, b, hist, st, work):
 
 
 @njit
-def _slack(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, early,
+def _slack(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, lead, cut,
            st):  # fmt: skip
     """`_slack_at` for the shortest and the longest delay assumed, and while the wheel angles
-    are a guess, with them turned either way."""
+    are a guess, with them turned either way. Below `cut`, any value below it. `lead` (N_LEADS,
+    LEAD_SIZE) is filled as needed by `_lead`, and holds for one decision."""
     worst = 1e9
     turns = 3 if st.known < P.wheels_s else 1
-    az = np.empty(4)
-    for latency in (P.latency_min_s, P.latency_s):
-        for k in range(turns):
+    first = int(lead[0, LEAD_FIRST])
+    for q in range(2 * turns):
+        r = (first + q) % (2 * turns)
+        li, k = r // turns, r % turns
+        latency = P.latency_min_s if li == 0 else P.latency_s
+        row = lead[3 * li + k]
+        if row[LEAD_K] < 0.0:
             for i in range(4):
-                az[i] = az0[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
-            worst = min(worst, _slack_at(F, P, b, cmd, hist, az, near, n_near, others, n_oth,
-                                         gaps0, gap0, work, early, latency))  # fmt: skip
-            if early and worst < 0.0:
-                return worst
+                row[LEAD_AZ + i] = az0[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
+            _lead(P, b, hist, work, latency, row)
+        worst = min(worst, _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0,
+                                     gap0, work, cut, latency))  # fmt: skip
+        if worst < cut:
+            # The order of the rollouts changes only how soon a failure shows, so the one
+            # that showed the last goes first.
+            lead[0, LEAD_FIRST] = r
+            return worst
     return worst
 
 
 @njit
-def _slack_at(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, early,
+def _advance(plant, P, dt, ex, ey, ew, s, az, work):
+    """One rollout step of state `s` (x, y, yaw, vx, vy, w) under command (ex, ey, ew)."""
+    x, y, yaw, vx, vy, w = s
+    c, sn = math.cos(yaw), math.sin(yaw)
+    ax, ay, alpha = body_accel_into(
+        plant, P.module_offset, dt, c * ex + sn * ey, -sn * ex + c * ey, ew,
+        c * vx + sn * vy, -sn * vx + c * vy, w, az, work,
+    )  # fmt: skip
+    vx += (c * ax - sn * ay) * dt
+    vy += (sn * ax + c * ay) * dt
+    w += alpha * dt
+    x += vx * dt
+    y += vy * dt
+    yaw += w * dt
+    return x, y, yaw, vx, vy, w
+
+
+@njit
+def _plant(P, b):
+    return (P.plant[0], P.plant[1], b.a0, P.plant[3], P.plant[4], P.plant[5], P.plant[6],
+            P.plant[7])  # fmt: skip
+
+
+@njit
+def _lead(P, b, hist, work, latency, row):
+    """Fill `row` with the rollout through the commands already on their way, which every
+    candidate shares: the steps taken, then the wheel azimuths and the state after them.
+    `row[LEAD_AZ:LEAD_STATE]` holds the azimuths to start from."""
+    plant = _plant(P, b)
+    az = row[LEAD_AZ:LEAD_STATE].copy()
+    s = (b.x, b.y, b.yaw, b.vx, b.vy, b.w)
+    dt = P.step_s
+    steps = int(round(P.horizon_s / dt))
+    k = 0
+    while k < steps and k * dt < latency - 1e-9:
+        t = k * dt
+        j = min(int(math.ceil((latency - t) / P.period - 1e-9)) - 1, HISTORY - 1)
+        s = _advance(plant, P, dt, hist[j, 0], hist[j, 1], hist[j, 2], s, az, work)
+        k += 1
+    row[LEAD_K] = k
+    row[LEAD_AZ:LEAD_STATE] = az
+    for i in range(6):
+        row[LEAD_STATE + i] = s[i]
+
+
+@njit
+def _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0, gap0, work, cut,
               latency):  # fmt: skip
     """Least room left, in m beyond the margin, to a structure, a parked robot or a likely foul
-    along the plan: the commands on their way, `cmd` for a decision, then braking. Only from
-    when `cmd` arrives, since nothing can change what happens before. Negative means it fails;
-    `early` returns at the first failure."""
-    plant = (P.plant[0], P.plant[1], b.a0, P.plant[3], P.plant[4], P.plant[5], P.plant[6],
-             P.plant[7])  # fmt: skip
-    az = az0.copy()
-    x, y, yaw, vx, vy, w = b.x, b.y, b.yaw, b.vx, b.vy, b.w
+    along the plan: the commands on their way (`row`, from `_lead`), `cmd` for a decision, then
+    braking. Only from when `cmd` arrives, since nothing can change what happens before.
+    Negative means it fails. It returns as soon as the room falls below `cut`, with a value
+    below `cut` that need not be the least."""
+    plant = _plant(P, b)
+    k0 = int(row[LEAD_K])
+    az = row[LEAD_AZ:LEAD_STATE].copy()
+    s = (row[LEAD_STATE], row[LEAD_STATE + 1], row[LEAD_STATE + 2], row[LEAD_STATE + 3],
+         row[LEAD_STATE + 4], row[LEAD_STATE + 5])  # fmt: skip
     dt = P.step_s
     steps = int(round(P.horizon_s / dt))
     hold_until = latency + P.hold_s
     floor = gap0 - 0.03
     worst = 1e9
-    for k in range(steps):
+    for k in range(max(k0 - 1, 0), steps):
         t = k * dt
-        if t < latency - 1e-9:
-            j = min(int(math.ceil((latency - t) / P.period - 1e-9)) - 1, HISTORY - 1)
-            ex, ey, ew = hist[j, 0], hist[j, 1], hist[j, 2]
-        elif t < hold_until - 1e-9:
-            ex, ey, ew = cmd[0], cmd[1], cmd[2]
-        else:
-            speed = math.hypot(vx, vy)
-            if speed < 0.03 and abs(w) < 0.05:
-                break
-            ex, ey, ew = CREEP * vx / speed, CREEP * vy / speed, 0.0
-        c, s = math.cos(yaw), math.sin(yaw)
-        ax, ay, alpha = body_accel_into(
-            plant, P.module_offset, dt, c * ex + s * ey, -s * ex + c * ey, ew,
-            c * vx + s * vy, -s * vx + c * vy, w, az, work,
-        )  # fmt: skip
-        vx += (c * ax - s * ay) * dt
-        vy += (s * ax + c * ay) * dt
-        w += alpha * dt
-        x += vx * dt
-        y += vy * dt
-        yaw += w * dt
+        if k >= k0:
+            if t < hold_until - 1e-9:
+                ex, ey, ew = cmd[0], cmd[1], cmd[2]
+            else:
+                speed = math.hypot(s[3], s[4])
+                if speed < 0.03 and abs(s[5]) < 0.05:
+                    break
+                ex, ey, ew = CREEP * s[3] / speed, CREEP * s[4] / speed, 0.0
+            s = _advance(plant, P, dt, ex, ey, ew, s, az, work)
         if t + dt < latency - 1e-9:
             continue
+        x, y, yaw, vx, vy, _ = s
         need = P.margin + P.margin_growth * (t + dt) + P.headway_s * math.hypot(vx, vy)
-        need = min(need, floor)
+        if _on_lanes(F, x, y) and abs(_off_square(yaw)) <= P.lane_square:
+            need = min(need, P.lane_margin, gap0 - P.lane_creep)
+        else:
+            need = min(need, floor)
         room = _gap(F, x, y, yaw, b.half, near, n_near, others, n_oth, b.x, b.y) - need
         if n_oth:
             room = min(room, _foul_room(P, others, n_oth, x, y, yaw, b.half, vx, vy, t + dt,
                                         b.x, b.y, gaps0))  # fmt: skip
         worst = min(worst, room)
-        if early and worst < 0.0:
+        if worst < cut:
             break
     return worst
 
 
 @njit
+def _in_lanes(F, x, y):
+    for k in range(F.lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if in_lane_box(F, k, x, y):
+            return True
+    return False
+
+
+@njit
+def _off_square(yaw):
+    return (yaw + 0.25 * math.pi) % (0.5 * math.pi) - 0.25 * math.pi
+
+
+@njit
+def _on_lanes(F, x, y):
+    for k in range(F.lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if in_lane(F, k, x, y):
+            return True
+    return False
+
+
+@njit
+def _square_up(F, P, b, o, want):
+    """On a lane, or driving into or past a passage, turn square to it, which is how the lane
+    assumes it is driven; True if it does. Slow beside one, as when docking, it does not. Of
+    the square headings it takes the nearest, or the one nearest the target's heading when the
+    target is in the passage, since a square robot cannot turn round inside one."""
+    ahead = P.lane_look_s
+    moving = math.hypot(b.vx, b.vy) > P.lane_moving
+    near = _in_lanes(F, b.x, b.y) or _in_lanes(F, b.x + b.vx * ahead, b.y + b.vy * ahead)
+    if not (_on_lanes(F, b.x, b.y) or (moving and near)):
+        return False
+    top = min(P.lane_turn_max, P.max_omega)
+    tx, ty = b.x + o[OBS_TARGET] * TARGET_SCALE, b.y + o[OBS_TARGET + 1] * TARGET_SCALE
+    err = -_off_square(b.yaw)
+    if _in_lanes(F, tx, ty):
+        heading = b.yaw + math.atan2(o[OBS_TARGET_YAW + 1], o[OBS_TARGET_YAW])
+        err = wrap(heading - _off_square(heading) - b.yaw)
+    want[2] = clip(P.lane_turn * err, -top, top)
+    return True
+
+
+@njit
 def _route_command(F, R, b, o):
-    """The planner's global layer: along the shortest route, slowing to stop at the target."""
+    """The planner's global layer: along the route, slowing to stop at the target, keeping to
+    the middle of a lane."""
     ux, uy = o[OBS_HINT], o[OBS_HINT + 1]
     leg = o[OBS_HINT + 2] * TARGET_SCALE
     tail = max(o[OBS_HINT + 3] * 10.0 - leg, 0.0)
-    return _go_to(R, b.x, b.y, b.vx, b.vy, b.x + ux * leg, b.y + uy * leg, tail, b.vmax)
+    return _follow(F, R, b.x, b.y, b.vx, b.vy, b.x + ux * leg, b.y + uy * leg, tail, b.vmax)
 
 
 @njit
@@ -467,8 +668,8 @@ def _normalize(P, b, a, out):
 def _cause(F, P, b, want, others, n_oth, args, st):
     """What the driver's command would have run into: structures first, then parked robots,
     then partners."""
-    hist, az, near, n_near, _, _, gaps0, gap0, work = args
-    if _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work, True,
+    hist, az, near, n_near, _, _, gaps0, gap0, work, lead = args
+    if _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work, lead, 0.0,
               st) < 0.0:  # fmt: skip
         return STRUCTURE
     some = others.copy()
@@ -480,9 +681,59 @@ def _cause(F, P, b, want, others, n_oth, args, st):
                 some[k], some_gaps[k] = others[j], gaps0[j]
                 k += 1
         if k and _slack(F, P, b, want, hist, az, near, n_near, some, k, some_gaps, gap0, work,
-                        True, st) < 0.0:  # fmt: skip
+                        lead, 0.0, st) < 0.0:  # fmt: skip
             return cause
     return FOUL
+
+
+@njit
+def _square_yaw(F, b):
+    """The heading nearest ours that squares our bumpers to the nearest edge of the field, and
+    that edge's index."""
+    best, ang, at = 1e18, 0.0, 0
+    for k in range(F.edges.shape[0]):
+        x0, y0 = F.edges[k, 0], F.edges[k, 1]
+        dx, dy = F.edges[k, 2] - x0, F.edges[k, 3] - y0
+        t = clip(((b.x - x0) * dx + (b.y - y0) * dy) / max(dx * dx + dy * dy, 1e-12), 0.0, 1.0)
+        d = math.hypot(x0 + t * dx - b.x, y0 + t * dy - b.y)
+        if d < best:
+            best, ang, at = d, math.atan2(dy, dx), k
+    q = 0.5 * math.pi
+    return ang + round((b.yaw - ang) / q) * q, at
+
+
+@njit
+def _same(a, b):
+    """Bit for bit, since -0.0 turns a wheel otherwise than 0.0."""
+    for i in range(3):
+        if a[i] != b[i] or math.copysign(1.0, a[i]) != math.copysign(1.0, b[i]):
+            return False
+    return True
+
+
+@njit
+def _seen(cands, i, before):
+    for j in before:  # noqa: SIM110  numba has no any()
+        if _same(cands[i], cands[j]):
+            return True
+    return False
+
+
+@njit
+def _seen_at(cands, i, lo, hi):
+    for j in range(lo, hi):
+        if _same(cands[i], cands[j]):
+            return j
+    return -1
+
+
+@njit
+def _bits(v):
+    n = 0
+    while v:
+        n += v & 1
+        v >>= 1
+    return n
 
 
 @njit
@@ -494,7 +745,11 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.last[:] = 0.0
         st.best_path = 1e9
         st.since_best = st.corrected = st.fallback = st.blocked = 0.0
-        st.gave_up = st.wheels = 0
+        st.gave_up = st.wheels = st.recent = 0
+        st.least_path = 1e9
+        st.since_least = st.escalated = st.clear = 0.0
+        st.own_clear = st.esc_since = st.hold = st.idle_s = 0.0
+        st.esc_best = 1e9
     hist = np.empty((HISTORY, 3))
     _sent(P, o, b, hist)
     others = np.empty((MAX_ROBOTS, 6))
@@ -519,28 +774,60 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.best_path, st.since_best, st.corrected = path, 0.0, 0.0
     else:
         st.since_best += P.period
-    if np.isfinite(planner[0]):
+    if path < st.least_path - 0.3:
+        st.least_path, st.since_least = path, 0.0
+    else:
+        st.since_least += P.period
+    full = np.isfinite(planner[0])
+    if full:
         rx, ry = planner[0] * b.vmax, planner[1] * b.vmax
     else:
         rx, ry = _route_command(F, R, b, o)
+        if P.route_brake:
+            rx, ry = _barrier(F, P, b, near, n_near, others, n_oth, rx, ry)
+    to_target = math.atan2(o[OBS_TARGET_YAW + 1], o[OBS_TARGET_YAW])
     want = np.empty(3)
     _normalize(P, b, a, want)
-    fallback = st.fallback > 0.0
-    if fallback:
+    own = want.copy()
+    idle = (math.hypot(own[0], own[1]) < P.still_idle * b.vmax
+            and abs(own[2]) < P.still_idle * P.max_omega)  # fmt: skip
+    st.idle_s = st.idle_s + P.period if idle else 0.0
+    escalated = st.escalated > 0.0
+    fallback = st.fallback > 0.0 or escalated
+    if escalated:
+        st.escalated += P.period
+    elif fallback:
         st.fallback -= P.period
+    if fallback:
         want[0], want[1] = rx, ry
+        if escalated and full:
+            want[2] = clip(planner[2], -1.0, 1.0) * P.max_omega
+        elif escalated:
+            near_end = path < 2.0 * P.finish_path
+            want[2] = clip(P.turn_gain * to_target, -P.max_omega, P.max_omega) if near_end else 0.0
+    squared = want.copy()
+    square = F.lane.shape[0] > 0 and _square_up(F, P, b, o, squared)
+    if P.square_driver or fallback:
+        want[2] = squared[2]
 
     kind = FALLBACK if fallback else NONE
     st.gap = gap0
     st.cause = STUCK if fallback else NO_CAUSE
-    args = (hist, az, near, n_near, others, n_oth, gaps0, gap0, work)
-    after = (st,)
-    if _slack(F, P, b, want, *args, True, *after) >= 0.0:
+    lead = np.full((N_LEADS, LEAD_SIZE), -1.0)
+    lead[0, LEAD_FIRST] = 0.0
+    args = (hist, az, near, n_near, others, n_oth, gaps0, gap0, work, lead)
+    counts = False
+    if _slack(F, P, b, want, *args, 0.0, st) >= 0.0:
         chosen = want
         st.blocked = 0.0
         st.unsafe = 0
     else:
-        st.cause = _cause(F, P, b, want, others, n_oth, args, st)
+        if P.explain:
+            st.cause = _cause(F, P, b, want, others, n_oth, args, st)
+        elif P.structure_escalates:
+            alone = _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work,
+                           lead, 0.0, st)  # fmt: skip
+            st.cause = STRUCTURE if alone < 0.0 else NO_CAUSE
         cands = np.zeros((N_CANDIDATES, 3))
         kinds = np.zeros(N_CANDIDATES, np.int64)
         m = 0
@@ -558,6 +845,7 @@ def shield_one(F, P, R, o, a, st, out, planner):
             for f in SPEEDS:
                 cands[m, 0] = speed * f * math.cos(base + turn)
                 cands[m, 1] = speed * f * math.sin(base + turn)
+                cands[m, 2] = squared[2] if square else 0.0
                 kinds[m] = STEERED
                 m += 1
         cands[m, 0], cands[m, 1] = rx, ry
@@ -566,6 +854,19 @@ def shield_one(F, P, R, o, a, st, out, planner):
         cands[m, 0], cands[m, 1], cands[m, 2] = 0.5 * rx, 0.5 * ry, 0.0
         kinds[m] = FALLBACK
         m += 1
+        if P.turn_gain > 0.0:
+            square, edge = _square_yaw(F, b)
+            for err in (wrap(square - b.yaw), to_target):
+                turn = clip(P.turn_gain * err, -P.max_omega, P.max_omega)
+                for f in KEEP:
+                    cands[m, 0], cands[m, 1], cands[m, 2] = want[0] * f, want[1] * f, turn
+                    kinds[m] = STEERED
+                    m += 1
+                cands[m, 0] = RETREAT * b.vmax * F.edge_n[edge, 0]
+                cands[m, 1] = RETREAT * b.vmax * F.edge_n[edge, 1]
+                cands[m, 2] = turn
+                kinds[m] = STEERED
+                m += 1
         speed = math.hypot(b.vx, b.vy)
         if speed > 1e-3:
             cands[m, 0], cands[m, 1] = CREEP * b.vx / speed, CREEP * b.vy / speed
@@ -580,18 +881,31 @@ def shield_one(F, P, R, o, a, st, out, planner):
             along = cands[i, 0] * ux + cands[i, 1] * uy
             spin = 0.3 * abs(cands[i, 2] - want[2]) / P.max_omega
             cost[i] = (dev + P.steady * steady - P.progress * along) / b.vmax + spin
+            if kinds[i] == STOPPED:
+                cost[i] += P.stop_cost
         order = np.argsort(cost)
         pick = -1
-        for i in order:
-            if _slack(F, P, b, cands[i], *args, True, *after) >= 0.0:
+        for q in range(m):
+            i = order[q]
+            if _same(cands[i], want) or _seen(cands, i, order[:q]):
+                continue
+            if _slack(F, P, b, cands[i], *args, 0.0, st) >= 0.0:
                 pick = i
                 break
         safe = pick >= 0
         if not safe:
             best, pick = -1e18, m - 1
+            rooms = np.empty(m)
             for i in range(m - 1, -1, -1):
-                room = _slack(F, P, b, cands[i], *args, False, *after)
-                if room > best + 0.01:
+                limit = best + 0.01
+                j = _seen_at(cands, i, i + 1, m)
+                if j >= 0:
+                    room = rooms[j]
+                else:
+                    # Only a room above `limit` can win, so its rollouts stop at or below it.
+                    room = _slack(F, P, b, cands[i], *args, np.nextafter(limit, np.inf), st)
+                rooms[i] = room
+                if room > limit:
                     best, pick = room, i
         chosen = cands[pick]
         kind = kinds[pick]
@@ -599,8 +913,43 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.blocked = 0.0 if safe else st.blocked + P.period
         if st.blocked >= P.give_up_s:
             st.gave_up = 1
-        st.corrected += P.period
-    if not fallback and st.since_best >= P.stuck_s and st.corrected >= 0.5 * st.since_best:
+        counts = not P.structure_escalates or st.cause == STRUCTURE
+        if counts:
+            st.corrected += P.period
+    counts = counts and kind != NONE and not fallback
+    st.recent = ((st.recent << 1) | counts) & ((1 << WINDOW) - 1)
+    st.hold = max(st.hold - P.period, 0.0)
+    stuck = st.since_best >= P.stuck_s and st.corrected >= 0.5 * st.since_best
+    still = st.since_least >= P.escalate_still_s and (
+        P.still_idle <= 0.0 or st.idle_s >= P.escalate_still_s)
+    if escalated:
+        st.clear = st.clear + P.period if kind == FALLBACK else 0.0
+        if P.own_clear_s > 0.0 and not (idle and P.still_idle > 0.0):
+            passes = _slack(F, P, b, own, *args, 0.0, st) >= 0.0
+            st.own_clear = st.own_clear + P.period if passes else 0.0
+        else:
+            st.own_clear = 0.0
+        if path < st.esc_best - 0.3:
+            st.esc_best, st.esc_since = path, 0.0
+        else:
+            st.esc_since += P.period
+        stalled = (P.planner_stall_s > 0.0 and st.esc_since >= P.planner_stall_s
+                   and path >= P.finish_path)  # fmt: skip
+        clear = st.clear >= P.clear_s and gap0 >= P.clear_gap
+        own_clear = P.own_clear_s > 0.0 and st.own_clear >= P.own_clear_s
+        if stalled or (st.escalated >= P.fallback_s and path >= P.finish_path
+                       and (clear or own_clear)):  # fmt: skip
+            st.escalated = st.clear = st.since_least = st.since_best = st.corrected = 0.0
+            st.own_clear = 0.0
+            st.recent = 0
+            if stalled:
+                st.hold = P.stall_hold_s
+    elif P.escalate and not fallback and st.hold <= 0.0 and (
+            stuck or still or _bits(st.recent) >= P.escalate_overrides):  # fmt: skip
+        st.escalated, st.clear = 1e-9, 0.0
+        st.since_best = st.corrected = 0.0
+        st.own_clear, st.esc_best, st.esc_since = 0.0, path, 0.0
+    elif not fallback and stuck and not (P.escalate and st.hold > 0.0):
         st.fallback = P.fallback_s
         st.since_best, st.corrected = 0.0, 0.0
     out[0], out[1] = chosen[0] / b.vmax, chosen[1] / b.vmax
@@ -623,17 +972,8 @@ def _limit(ux, uy, nx, ny, room, vn_now, brake, latency):
 
 
 @njit
-def barrier_one(F, P, o, a, st, out):
-    """The alternative to `shield_one`: a barrier-function speed limit toward every nearby
-    structure and parked robot, with no rollout."""
-    b = _body(F, o)
-    others = np.empty((MAX_ROBOTS, 6))
-    n_oth = _others(P, o, others)
-    near = np.empty(MAX_NEAR, np.int64)
-    n_near = _near(F, P, b, near)
-    want = np.empty(3)
-    _normalize(P, b, a, want)
-    ux, uy = want[0], want[1]
+def _barrier(F, P, b, near, n_near, others, n_oth, ux, uy):
+    """(ux, uy) cut to what can stop before every nearby structure and parked robot."""
     brake = 0.8 * min(b.a0, P.cof * 9.81)
     c, s = math.cos(b.yaw), math.sin(b.yaw)
     for _ in range(3):
@@ -643,6 +983,8 @@ def barrier_one(F, P, o, a, st, out):
             room = F.bound[k, 2] - nx * b.x - ny * b.y - reach - P.margin
             ux, uy = _limit(ux, uy, nx, ny, room, b.vx * nx + b.vy * ny, brake, P.latency_s)
         for q in range(n_near):
+            if near[q] >= F.poly_n.shape[0]:
+                continue
             dx, dy = closest_on_obstacle(F, near[q], b.x, b.y)
             d = max(math.hypot(dx, dy), 1e-6)
             nx, ny = dx / d, dy / d
@@ -656,6 +998,21 @@ def barrier_one(F, P, o, a, st, out):
             nx, ny = rx / d, ry / d
             room = _square_to_disc(rx, ry, b.yaw, b.half, others[j, 5]) - P.margin
             ux, uy = _limit(ux, uy, nx, ny, room, b.vx * nx + b.vy * ny, brake, P.latency_s)
+    return ux, uy
+
+
+@njit
+def barrier_one(F, P, o, a, st, out):
+    """The alternative to `shield_one`: a barrier-function speed limit toward every nearby
+    structure and parked robot, with no rollout."""
+    b = _body(F, o)
+    others = np.empty((MAX_ROBOTS, 6))
+    n_oth = _others(P, o, others)
+    near = np.empty(MAX_NEAR, np.int64)
+    n_near = _near(F, P, b, near)
+    want = np.empty(3)
+    _normalize(P, b, a, want)
+    ux, uy = _barrier(F, P, b, near, n_near, others, n_oth, want[0], want[1])
     before, after = math.hypot(want[0], want[1]), math.hypot(ux, uy)
     kind = NONE
     if math.hypot(ux - want[0], uy - want[1]) > 0.05:
@@ -701,7 +1058,7 @@ def _shield_rows(F, P, R, obs, actions, active, states, out, kinds, barrier, pla
 
 def fresh(n: int) -> np.ndarray:
     states = np.zeros(n, STATE)
-    states["best_path"] = 1e9
+    states["best_path"] = states["least_path"] = 1e9
     return states
 
 

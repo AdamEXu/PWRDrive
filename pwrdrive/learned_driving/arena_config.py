@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
-from .field import DEFAULT_FIELD
+from .field import _RP, DEFAULT_FIELD, OUR_HALF
 from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
@@ -88,7 +88,7 @@ class Behaviour(IntEnum):
 TRAFFIC = (Behaviour.PARKED, Behaviour.WANDERER, Behaviour.CROSSER)
 TRAINING_DEFENDERS = (Behaviour.BLOCKER, Behaviour.WALL, Behaviour.RAMMER, Behaviour.PUSHER)
 HELD_OUT_BEHAVIOURS = (Behaviour.GOALKEEPER, Behaviour.HIT_AND_RUN, Behaviour.SWEEPER)
-HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "sandbox")
+HELD_OUT_SPLITS = ("held_out_v2", "held_out_v3", "held_out_v4", "held_out_v5", "sandbox")
 # Not a `Lineup`: evaluations and training loop over those, and this one needs a game file.
 HUMAN_MATCH = len(Lineup)  # three against three, everyone but the primary a human-like robot
 
@@ -155,7 +155,26 @@ class ArenaReward:
     bump_opponent: float = 0.0
     bump_defender: float = 0.0
     rub: float = 0.0  # per second of staying in touch after such a bump, but not with a defender
+    rub_opponent: float = 1.0  # 0: staying in touch with an opponent is free too
     protected: float = 0.0  # on top, where the game's zones forbid touching that opponent
+    # Turning away from the last command while it could still be followed to a stop, per decision:
+    # switch * (change of the commanded velocity, as a share of top speed, beyond switch_dead)^2.
+    switch: float = 0.0
+    switch_dead: float = 0.15
+    # Route seconds at the robot's own top speed: per second of route removed, on top of
+    # `progress` per metre. Neither pays while the target has no route.
+    progress_s: float = 0.0
+    touch: float = 0.0  # each time it touches a structure without having been pushed there
+    # Running into a teammate, judged along the line between the centres when the robot brought
+    # at least half of the closing speed: team_hit per (m/s)^2 above free_speed, as `hit` is,
+    # and partner_hard once a touch closes faster than `ArenaConfig.partner_hard_mps`.
+    team_hit: float = 0.0
+    partner_hard: float = 0.0
+    # What the safety filter would step in for (`arena_kernel._filter_cost`): per m that a
+    # command's path to a stop falls short of the room ahead, and per radian off square beyond
+    # 5 degrees on or heading into a passage.
+    margin: float = 0.0
+    square: float = 0.0
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
@@ -188,6 +207,7 @@ class ArenaConfig:
     target_clearance: float = 0.15
     min_travel: float = 2.0
     near_structure_targets: float = 0.5
+    trench_targets: float = 0.0  # share of the primary's targets on a passage's lane
     other_half_size: Pair = EnvConfig().other_half_size
     other_speed: Pair = EnvConfig().other_speed  # m/s, traffic
     blocker_speed: Pair = EnvConfig().blocker_speed  # share of its mark's top speed
@@ -199,6 +219,7 @@ class ArenaConfig:
     crash_speed: float = 1.0  # m/s into the surface
     shove_window_s: float = 0.5
     hard_hit_speed: float = 2.0  # m/s; only for the statistics
+    partner_hard_mps: float = 1.0  # m/s of closing speed along the centres' line
     pin_limit_s: float = 3.0
     pin_distance: float = 6 * 0.3048  # m
     pin_clear_s: float = 3.0
@@ -219,10 +240,26 @@ class ArenaConfig:
     human_level: int = -1  # skill of the robots in a `HUMAN_MATCH`: 0-2, or -1 to draw each
     human_parked: float = 0.0  # share of them that stand parked, as if broken down
     human_defended: float = 0.0  # share of those worlds that begin with one defending the primary
+    # The primary's routing on the field (`field.load_field`): whether it can cross bumps and at
+    # what speed, as `RobotParams` says of our robot; whether it uses the lanes through passages
+    # its footprint fits; whether the field's zones exist at all.
+    bump_crossable: bool = _RP.bump_crossable
+    bump_max_mps: float = _RP.bump_max_mps
+    passages: bool = True
+    field_zones: bool = True
+    moving_start: float = 0.0  # share of worlds whose primary is handed over while under way
 
     @property
     def decision_dt(self) -> float:
         return TICK * self.decision_ticks
+
+    @property
+    def field_options(self) -> dict:
+        return {
+            "half": OUR_HALF if self.passages else None,
+            "bump_mps": self.bump_max_mps if self.bump_crossable else 0.0,
+            "zones": self.field_zones,
+        }
 
 
 ARENA_RAND = tuple(f.name for f in fields(ArenaRandomization))
@@ -234,7 +271,7 @@ _SHARED = tuple(
     if f.name
     not in (
         "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
-        "human_game",
+        "human_game", "bump_crossable", "bump_max_mps", "passages", "field_zones",
     )
 )  # fmt: skip
 _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")

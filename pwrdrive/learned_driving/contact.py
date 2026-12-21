@@ -33,6 +33,9 @@ CONTACT = np.dtype(
         ("closing", "f8"),  # normal approach speed before the impulse,
         ("push_a", "f8"),  # and how much of it each side brought
         ("push_b", "f8"),
+        ("line", "f8"),  # relative approach speed along the line between the robots' centres,
+        ("line_a", "f8"),  # and each one's own speed toward the other along it
+        ("line_b", "f8"),
         ("jn", "f8"),
         ("jt", "f8"),
     ],
@@ -196,6 +199,14 @@ def solve_contacts(cs, count, dt, friction, x, y, vx, vy, w, mass, moi):
         bx, by = vx[b] - w[b] * (c.py - y[b]), vy[b] + w[b] * (c.px - x[b])
         c.push_b = max(-(bx * c.nx + by * c.ny), 0.0)
         c.push_a = max((bx - ux) * c.nx + (by - uy) * c.ny, 0.0)
+        c.line = c.line_a = c.line_b = 0.0
+        a = c.a
+        if a >= 0:
+            dx, dy = x[b] - x[a], y[b] - y[a]
+            d = max(math.hypot(dx, dy), 1e-9)
+            c.line_a = (vx[a] * dx + vy[a] * dy) / d
+            c.line_b = -(vx[b] * dx + vy[b] * dy) / d
+            c.line = c.line_a + c.line_b
     for _ in range(ITERATIONS):
         for k in range(count):
             c = cs[k]

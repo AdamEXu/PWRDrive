@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import math
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -34,10 +34,16 @@ from pwrdrive.learned_driving.arena_config import (
 )
 from pwrdrive.learned_driving.arena_policy import ArenaPolicy
 from pwrdrive.learned_driving.config import TICK
-from pwrdrive.learned_driving.field import REPO_ROOT, load_field
-from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
+from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, REPO_ROOT, load_field
+from pwrdrive.learned_driving.geometry import keepout_gap, push_to_free, route, route_table, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
-from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention, Shield, fresh
+from pwrdrive.learned_driving.shield import (
+    PARTNER_HARD_MPS,
+    Intervention,
+    Shield,
+    config_for,
+    fresh,
+)
 
 from . import kernel
 from .contract import ENGAGE_CONTACT_S
@@ -57,23 +63,29 @@ DOCK_TURN = 2.5  # 1/s
 DOCK_REST_M = 0.02
 CIRCLE_RADPS = 3.0
 ADJUST_M = 0.5  # a target is moved at most this far to fit the robot
+FIT_M = LANE_CLEARANCE  # m of bumper gap our robot needs where it stands
+NO_ROUTE = 1e8  # route cost at and above which there is none
+STAGE_M = (1.4, 1.8, 2.4)  # m from a covered target, nearest first, where our robot waits
 STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # 2026 Game Manual G303 D-E: BUMPERS overlap the ROBOT STARTING LINE without touching a BUMP.
 # The line is 2-in tape centred on the ALLIANCE ZONE edge (rebuilt_2026.toml, blue x 4.0033)
-# whose far edge is flush with the HUB and TRENCH faces. Only the BUMP lanes are used: in front
-# of the HUB our robot would sit inside the safety filter's structure margin, and the TRENCH
-# openings are narrower than the planner's route radius, so a robot there has no route out.
-# Blue poses, front bumper on the tape's centre; red is the point mirror through the centre.
+# whose far edge is flush with the HUB and TRENCH faces. Only the BUMP lanes are used, our
+# front bumper on the tape's near edge: 8 cm from the BUMP, which our robot cannot cross, keeps
+# it outside the safety filter's margin at rest. In front of the HUB it would sit inside it,
+# and from a TRENCH opening version 3's first plans are mostly corrected.
+# Blue poses; red is the point mirror through the centre.
 STARTING_LINE_X = 4.0033
+FRONT_X = STARTING_LINE_X - 0.0254
 STARTING_YS = (2.31, 2.51, 2.71, 5.36, 5.56, 5.76)
 STARTING_GAMES = ("2026",)
-# `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
-# sensing as in this simulator.
+# 2026: `python -m pwrdrive.learned_driving.route_eval --episodes 2000`, bumps closed to our
+# robot, sensing as in training. 2025: `python -m pwrdrive.dash_sim.measure --episodes 2000`,
+# version 3 then the planner ("baseline"), sensing as in this simulator, and
 # `python -m pwrdrive.learned_driving.shield_eval --episodes 2000`, sensing as in training.
 MEASURED = {
-    "2026": "version 3 crashed on 54.5% of 2000 trips among human-like robots (planner 5.6%); "
-    "behind the safety filter 1.2%, arriving on 86.0%",
+    "2026": "version 3 crashed on 52.8% of 2000 trips among human-like robots with bumps closed "
+    "to it; behind the safety filter 2.0%, arriving on 89.5%",
     "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%); "
     "behind the safety filter 0.0%, arriving on 99.1%",
 }
@@ -162,7 +174,7 @@ class SimWorld:
             raise ValueError(f"game must be one of {GAMES}")
         self.game = game(game_name)
         self.config = ArenaConfig(field_path=self.game.field_path, human_game=game_name)
-        self.F = load_field(self.game.field_path).arrays
+        self.F = load_field(self.game.field_path, **self.config.field_options).arrays
         self.K = arena_kernel_config(self.config, BRAINS)
         self.dt_ticks = self.config.decision_ticks
         self.horizon = round(horizon_s / TICK)
@@ -170,8 +182,10 @@ class SimWorld:
         self.points = self.horizon // self.every + 1
         self.policy = ArenaPolicy(driver)
         self.shield = (
-            Shield(self.F, period=self.config.decision_dt, max_omega=self.config.max_omega,
-                   rules=self.game.rules, mirrored=self.game.mirrored)  # fmt: skip
+            Shield(self.F, replace(config_for(driver), explain=False),
+                   period=self.config.decision_dt,
+                   max_omega=self.config.max_omega, rules=self.game.rules,
+                   mirrored=self.game.mirrored)  # fmt: skip
             if shield
             else None
         )
@@ -201,6 +215,7 @@ class SimWorld:
         self.hold = False
         self.mask = kernel.OBEY_ALL.copy()
         self.circle_m = 0.0
+        self.route_closed = False  # a fault for scenarios: no route to anywhere
         self.play: tuple[float, float, float] | None = None
         self.last: Prediction | None = None
         self.next_kind = PICKUP
@@ -219,7 +234,7 @@ class SimWorld:
 
     def start_poses(self) -> list[tuple[float, float, float]]:
         """Our robot's starting line poses in the seed's order, for our alliance."""
-        x = STARTING_LINE_X - float(self.w["half"][0])
+        x = FRONT_X - float(self.w["half"][0])
         poses = [(x, STARTING_YS[k], 0.0) for k in self.start_order]
         if int(self.w["team"][0]) == 0:
             return poses
@@ -290,22 +305,70 @@ class SimWorld:
     def plan(self) -> Plan:
         return Plan(self.target, self.trip is not None, self.hold, self.mode == Mode.FSD)
 
+    def fits(self, x: float, y: float) -> bool:
+        """Whether our robot fits at (x, y), square to the field: FIT_M of bumper gap to every
+        structure, the field's edge and every bump it cannot cross."""
+        return keepout_gap(self.F, x, y, 0.0, float(self.w["half"][0])) >= FIT_M - 1e-9
+
     def adjust(self, x: float, y: float) -> tuple[float, float]:
-        """The nearest point where our robot fits, if it is within ADJUST_M; else (x, y)."""
-        px, py = push_to_free(self.F, x, y, self.F.route_radius)
-        return (px, py) if math.hypot(px - x, py - y) <= ADJUST_M else (x, y)
+        """The nearest point where our robot `fits`, if one is within ADJUST_M; else (x, y). A
+        target on a bump our robot cannot cross moves off it this way or not at all."""
+        if self.fits(x, y):
+            return x, y
+        for r in np.arange(0.01, ADJUST_M + 1e-9, 0.01):
+            best = None
+            for a in np.linspace(0.0, 2.0 * math.pi, 72, endpoint=False):
+                px, py = x + r * math.cos(a), y + r * math.sin(a)
+                if self.fits(px, py):
+                    gap = keepout_gap(self.F, px, py, 0.0, float(self.w["half"][0]))
+                    if best is None or gap > best[0]:
+                        best = (gap, px, py)
+            if best is not None:
+                return best[1], best[2]
+        return x, y
 
     def route_ok(self, x: float, y: float) -> bool:
-        """Whether our robot can get to (x, y) now: it fits there and no robot stands on it."""
-        px, py = push_to_free(self.F, x, y, self.F.route_radius)
-        if math.hypot(px - x, py - y) > 0.01:
+        """Whether our robot can get to (x, y): it `fits` there and a route leads there."""
+        if self.route_closed or not self.fits(x, y):
             return False
+        return self.route_cost(x, y) < NO_ROUTE
+
+    def route_cost(self, x: float, y: float) -> float:
+        """Our robot's route cost from where it is to (x, y), metres at its top speed."""
+        table = np.empty(NAV_MAX)
+        route_table(self.F, x, y, table)
+        w = self.w
+        return route(self.F, table, float(w["x"][0]), float(w["y"][0]), x, y)[0]
+
+    def covered(self, x: float, y: float) -> bool:
+        """Whether another robot stands on (x, y), slower than STANDING_MPS."""
         w = self.w
         for j in range(1, int(w["n"])):
             near = math.hypot(w["x"][j] - x, w["y"][j] - y) < w["half"][0] + w["half"][j]
             if near and math.hypot(w["vx"][j], w["vy"][j]) < STANDING_MPS:
-                return False
-        return True
+                return True
+        return False
+
+    def staging(self, x: float, y: float, yaw: float) -> tuple[float, float, float]:
+        """Where our robot waits for a covered target: the nearest point to it, STAGE_M out,
+        where it fits and stands clear of every other robot, facing as the target asks."""
+        w = self.w
+        x0, y0 = float(w["x"][0]), float(w["y"][0])
+        best, at = math.inf, (x, y)
+        for r in STAGE_M:
+            for a in np.linspace(0.0, 2.0 * math.pi, 24, endpoint=False):
+                px, py = x + r * math.cos(a), y + r * math.sin(a)
+                if not self.fits(px, py):
+                    continue
+                room = min((math.hypot(w["x"][j] - px, w["y"][j] - py)
+                            - math.sqrt(2.0) * (w["half"][0] + w["half"][j])
+                            for j in range(1, int(w["n"]))), default=math.inf)  # fmt: skip
+                d = math.hypot(px - x0, py - y0)
+                if room > 0.2 and d < best:
+                    best, at = d, (px, py)
+            if best < math.inf:
+                break
+        return (*at, yaw)
 
     def park(self, j: int, x: float, y: float) -> None:
         """Robot `j` stops dead at (x, y), for a scenario; `unpark` lets it go again."""
@@ -370,6 +433,8 @@ class SimWorld:
     def step(self) -> Event | None:
         S, F, K = self.state, self.F, self.K
         if int(self.w["tick"]) % self.dt_ticks == 0:
+            if self.mode == Mode.FSD and self.trip is not None:
+                self._wait_if_covered()
             if self.mode in DRIVEN:
                 plan = self.plan()
                 states = None if self.shield is None or not plan.shield else self.shield.states
@@ -384,6 +449,15 @@ class SimWorld:
         if self.mode in DRIVEN and 0.0 <= self.dwell_until <= self.now:
             self._drive_to(self._next_play())
         return event
+
+    def _wait_if_covered(self) -> None:
+        """Wait at a staging pose while another robot stands on the trip's target; go on to the
+        target once it clears."""
+        covered = self.covered(self.trip[0], self.trip[1])
+        if covered and self.target == self.trip:
+            self._drive_to(self.staging(*self.trip))
+        elif not covered and self.target != self.trip:
+            self._drive_to(self.trip)
 
     def pose(self) -> tuple[float, float, float, float, float, float]:
         w = self.w
@@ -587,7 +661,7 @@ class SimWorld:
             else:
                 yaw = math.atan2(y - y0, x - x0)
             far = math.hypot(x - x0, y - y0) >= MIN_TRAVEL
-            if far and structure_gap(F, x, y, yaw, half) >= self.config.target_clearance:
+            if far and keepout_gap(F, x, y, yaw, half) >= self.config.target_clearance:
                 return x, y, yaw
         raise RuntimeError(f"no free {KINDS[kind]} spot found")
 

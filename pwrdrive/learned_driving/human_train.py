@@ -25,15 +25,21 @@ import time
 from functools import partial
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
-from mlx.utils import tree_map
 
 from .arena import ArenaEnv
 from .arena_config import HUMAN_MATCH, ArenaConfig, ArenaReward, Lineup
 from .arena_eval import run_worlds, summarize
 from .arena_policy import CHECKPOINTS as V2
-from .arena_train import SWAP_LIMIT_MB, Frozen, Learner, Trainer, read_state, swap_used_mb
+from .arena_train import (
+    SWAP_LIMIT_MB,
+    Frozen,
+    Learner,
+    Trainer,
+    read_state,
+    swap_used_mb,
+    widen_to_casts,
+)
 from .config import seeds_for
 from .env import DEFAULT_THREADS
 from .human_config import game
@@ -154,13 +160,7 @@ class HumanTrainer(Trainer):
         self.draw_pool()
 
     def start_from_v2(self) -> Learner:
-        tree, _ = read_state(self.args.init)
-        learner = Learner.restore(tree["driver"], self.args.lr, 0)
-        with np.load(self.args.driver) as f:
-            learner.params["pi"] = {k: mx.array(f[f"pi/{k}"]) for k in learner.params["pi"]}
-        learner.m = tree_map(mx.zeros_like, learner.params)
-        learner.v = tree_map(mx.zeros_like, learner.params)
-        return learner
+        return widen_to_casts(self.args.init, self.args.driver, self.args.lr)
 
     def start_env(self) -> None:
         a = self.args
@@ -273,11 +273,13 @@ class HumanTrainer(Trainer):
             print(f"   {name:13s}{cells}", flush=True)
 
 
-def pick(args: argparse.Namespace) -> None:
-    """Validate the best few checkpoints again on many more, other validation seeds."""
+def pick(args: argparse.Namespace, keep=None) -> None:
+    """Validate the best few checkpoints again on many more, other validation seeds; `keep`
+    says which of the logged validations to choose among."""
     folder = args.out / args.run
     with (folder / "log.jsonl").open() as fh:
         runs = [r["validation"] for r in map(json.loads, fh) if "validation" in r]
+    runs = [r for r in runs if keep is None or keep(r)]
     best = {r["file"]: r["score"] for r in runs}
     table = {}
     for name in sorted(best, key=best.get, reverse=True)[: args.candidates]:

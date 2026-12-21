@@ -26,7 +26,19 @@ from pwrdrive.config.models import RobotParams
 from .config import MAX_OTHERS
 from .env import DEFAULT_THREADS, EnvSpec, thread_limit
 from .field import NAV_MAX, FieldArrays
-from .geometry import line_free, njit, push_to_free, route, route_table, structure_gap, wrap
+from .geometry import (
+    clip,
+    in_lane,
+    in_lane_box,
+    keepout_gap,
+    leg_cost,
+    line_free,
+    njit,
+    push_to_free,
+    route,
+    route_table,
+    wrap,
+)
 from .kernel import (
     ACCEL_SCALE,
     N_OTHER_OBS,
@@ -280,6 +292,84 @@ def _add_octagon(h, i, x, y, r):
         h[i, k, 2] = h[i, k, 0] * x + h[i, k, 1] * y + r
 
 
+LANE_LOOK_S = 1.0  # s ahead at its velocity: near a passage, it turns square to it
+LANE_NEAR_M = 1.5  # m to a waypoint on a lane: near a passage
+LANE_MOVING = 0.5  # m/s; slower, only being on a lane counts
+
+
+@njit
+def _near_lane(F, x, y, vx, vy, wx, wy):
+    """Whether the robot should be square to a passage: on its lane, or driving into it within
+    LANE_LOOK_S or toward a waypoint on it close by. Slow beside one, as when docking, it need
+    not be."""
+    for k in range(F.lane.shape[0]):
+        if in_lane(F, k, x, y):
+            return True
+    if math.hypot(vx, vy) < LANE_MOVING:
+        return False
+    if _on_lane(F, x, y) or _on_lane(F, x + vx * LANE_LOOK_S, y + vy * LANE_LOOK_S):
+        return True
+    return math.hypot(wx - x, wy - y) < LANE_NEAR_M and _on_lane(F, wx, wy)
+
+
+@njit
+def _off_square(yaw):
+    return (yaw + 0.25 * math.pi) % (0.5 * math.pi) - 0.25 * math.pi
+
+
+@njit
+def _square_err(F, yaw, goal_yaw, gx, gy):
+    """How far to turn to be square: to the nearest square heading, or to the one nearest the
+    target's heading when the target is in a passage, where a square robot cannot turn round."""
+    if _on_lane(F, gx, gy):
+        return wrap(goal_yaw - _off_square(goal_yaw) - yaw)
+    return -_off_square(yaw)
+
+
+LANE_GAIN = 4.0  # 1/s toward the middle of a lane, across it
+LANE_SIDE_MPS = 1.0  # most speed across a lane
+LANE_LEAD_S = 0.15  # s: steer across from where it will be, against the steering lag
+LANE_HOLD_M = 0.6  # m short of a passage's mouth where it waits until it is on the lane
+
+
+@njit
+def _follow(F, P, x, y, vx, vy, wx, wy, tail, vmax):
+    """`_go_to`, except in front of or inside a passage, where it drives along the lane and
+    steers to the lane's middle, or across to a waypoint inside the lane, as it goes. Off the
+    lane, it goes no nearer the passage's mouth until it is across on the lane."""
+    for k in range(F.lane.shape[0]):
+        if not in_lane_box(F, k, x, y):
+            continue
+        b = F.lane[k]
+        along_x = b[2] - b[0] >= b[3] - b[1]
+        a, a_to, v_a = (x, wx, vx) if along_x else (y, wy, vy)
+        s, s_to, v_s = (y, wy, vy) if along_x else (x, wx, vx)
+        lo, hi = (b[1], b[3]) if along_x else (b[0], b[2])
+        a_lo, a_hi = (b[0], b[2]) if along_x else (b[1], b[3])
+        if abs(a_to - a) < 0.3:
+            break
+        ahead = a_to - a - v_a * P.lead_s
+        dist = abs(ahead) + tail
+        speed = min(vmax, math.sqrt(2.0 * P.brake * dist), P.pos_gain * dist)
+        aim = clip(s_to, lo, hi) if a_lo + 1e-6 < a_to < a_hi - 1e-6 else 0.5 * (lo + hi)
+        side = clip(LANE_GAIN * (aim - s - v_s * LANE_LEAD_S), -LANE_SIDE_MPS, LANE_SIDE_MPS)
+        along = math.copysign(math.sqrt(max(speed * speed - side * side, 0.0)), ahead)
+        if not lo <= s <= hi:
+            mouth = a_lo + b[8] if ahead > 0.0 else a_hi - b[8]
+            room = abs(mouth - a) - LANE_HOLD_M
+            along = math.copysign(min(abs(along), max(room, 0.0) * P.pos_gain), along)
+        return (along, side) if along_x else (side, along)
+    return _go_to(P, x, y, vx, vy, wx, wy, tail, vmax)
+
+
+@njit
+def _on_lane(F, x, y):
+    for k in range(F.lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if in_lane_box(F, k, x, y):
+            return True
+    return False
+
+
 @njit
 def _route_around(F, gx, gy, ox, oy, slow, radius):
     """The field with slow robots added as routing obstacles, and its distance table."""
@@ -308,10 +398,11 @@ def _route_around(F, gx, gy, ox, oy, slow, radius):
     for i in range(m):
         x, y = nav[i, 0], nav[i, 1]
         ok = True
+        lane_end = i < F.nav.shape[0] and _on_lane(F, x, y)
         for k in range(F.bound.shape[0]):
             if F.bound[k, 0] * x + F.bound[k, 1] * y > F.bound[k, 2] - F.route_radius + 1e-9:
-                ok = False
-        for q in range(base + count):
+                ok = ok and lane_end
+        for q in range(base if lane_end else 0, base + count):
             inside = True
             for k in range(grown_n[q]):
                 if grown_h[q, k, 0] * x + grown_h[q, k, 1] * y >= grown_h[q, k, 2]:
@@ -324,7 +415,8 @@ def _route_around(F, gx, gy, ox, oy, slow, radius):
     nav = nav[:kept].copy()
     G = FieldArrays(
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
-        F.route_radius, grown_h, grown_n, nav, F.nav_d,
+        F.route_radius, grown_h, grown_n, nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
+        F.bump_mps, F.other_mps, F.route_mps, F.route_accel,
     )  # fmt: skip
 
     # Dijkstra from the goal, testing visibility only where it could shorten a path.
@@ -333,7 +425,7 @@ def _route_around(F, gx, gy, ox, oy, slow, radius):
     px, py = push_to_free(G, gx, gy, F.route_radius)
     for i in range(kept):
         if line_free(G, nav[i, 0], nav[i, 1], px, py):
-            table[i] = math.hypot(nav[i, 0] - gx, nav[i, 1] - gy)
+            table[i] = leg_cost(G, nav[i, 0], nav[i, 1], gx, gy)
     for _ in range(kept):
         near, i = 1e9, -1
         for q in range(kept):
@@ -343,7 +435,7 @@ def _route_around(F, gx, gy, ox, oy, slow, radius):
             break
         closed[i] = True
         for q in range(kept):
-            d = near + math.hypot(nav[i, 0] - nav[q, 0], nav[i, 1] - nav[q, 1])
+            d = near + leg_cost(G, nav[i, 0], nav[i, 1], nav[q, 0], nav[q, 1])
             if (
                 not closed[q]
                 and d < table[q]
@@ -473,9 +565,11 @@ def _plan(F, P, o, max_omega, period, T, action):
                     tail = d - math.hypot(wx - x, wy - y)
                     follow = t >= hold - 1e-9
                 err = wrap(err0 - (yaw - yaw0))
+                if F.lane.shape[0] and _near_lane(F, x, y, vx, vy, wx, wy):
+                    err = _square_err(F, yaw, yaw0 + err0, gx, gy)
                 uw = _turn_rate(P, err, max_omega) if turn_now or t >= 0.4 else 0.0
                 if follow:
-                    ux, uy = _go_to(P, x, y, vx, vy, wx, wy, tail, cap)
+                    ux, uy = _follow(F, P, x, y, vx, vy, wx, wy, tail, cap)
                 else:
                     ux, uy = cvx, cvy
                 if k == 0:
@@ -502,7 +596,7 @@ def _plan(F, P, o, max_omega, period, T, action):
             left = tail + math.hypot(wx - x, wy - y)
             cost += ahead_cost * (left + P.yaw_cost * abs(wrap(err0 - (yaw - yaw0))))
             weight = math.exp(-ahead / P.discount_s)
-            gap = structure_gap(F, x, y, yaw, half)
+            gap = keepout_gap(F, x, y, yaw, half)
             if gap < P.structure_margin:
                 cost += P.margin_cost * (1.0 - max(gap, 0.0) / P.structure_margin) * weight
                 if gap < 0.0:
@@ -579,6 +673,11 @@ class Baseline:
                 out,
             )
         return out
+
+    def forget(self, rows: np.ndarray) -> None:
+        """Drop the tracks of these rows, for rows the planner has not seen for a while."""
+        if len(self._tracks):
+            self._tracks["n"][rows] = 0
 
 
 class PathFollower:

@@ -171,6 +171,9 @@ class Planner:
     def route_ok(self, target: Target) -> bool:
         return self.world.route_ok(target.x, target.y)
 
+    def covered(self, target: Target) -> bool:
+        return self.world.covered(target.x, target.y)
+
     def engage_check(self, target: Target | None, trip) -> str:
         goal = None if target is None else (target.x, target.y, target.yaw)
         return self.world.engage_check(goal, dock=target is not None)

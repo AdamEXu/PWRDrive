@@ -10,17 +10,32 @@ from pwrdrive.learned_driving.arena_config import (
     ArenaRandomization,
     Lineup,
 )
-from pwrdrive.learned_driving.arena_kernel import OBS_PAST, OBS_TRACKS
+from pwrdrive.learned_driving.arena_kernel import OBS_HINT, OBS_PAST, OBS_TRACKS
 from pwrdrive.learned_driving.config import Outcome, seeds_for
+from pwrdrive.learned_driving.geometry import in_lane_box
 from pwrdrive.learned_driving.human_config import game
-from pwrdrive.learned_driving.kernel import OBS_GAP, OBS_LIMITS, OBS_PREV, OBS_VEL, VEL_SCALE
+from pwrdrive.learned_driving.human_population import V3
+from pwrdrive.learned_driving.kernel import (
+    OBS_GAP,
+    OBS_LIMITS,
+    OBS_POS,
+    OBS_PREV,
+    OBS_TIME,
+    OBS_VEL,
+    VEL_SCALE,
+)
 from pwrdrive.learned_driving.shield import (
+    LEGACY,
+    LIGHT,
     PARTNER_HARD_MPS,
     Intervention,
     Shield,
     ShieldConfig,
+    _body,
     _protected,
+    _square_yaw,
     closing_speed,
+    config_for,
     hard_partner_hit,
 )
 
@@ -79,10 +94,20 @@ def moving(obs: np.ndarray, speed: float) -> np.ndarray:
 
 def test_free_driving_is_left_alone(env):
     obs = moving(open_space(env), 1.0)
+    field = env.field.arrays
+    obs = obs[[not near_a_passage(field, o) for o in obs]]
     want = obs[:, OBS_PREV : OBS_PREV + 3].copy()
     out, kinds = Shield(env.field.arrays).filter(obs, want)
     assert (kinds == Intervention.NONE).all()
     np.testing.assert_allclose(out, want, atol=1e-6)
+
+
+def near_a_passage(field, o) -> bool:
+    """Where the filter turns our robot square to a passage it is about to drive through."""
+    x, y = o[OBS_POS] * field.length, o[OBS_POS + 1] * field.width
+    ahead = ShieldConfig().lane_look_s * o[OBS_VEL] * VEL_SCALE
+    lanes = range(len(field.lane))
+    return any(in_lane_box(field, k, px, y) for k in lanes for px in (x, x + ahead))
 
 
 def robot_ahead(obs: np.ndarray, metres: float, still_s=0.0, foe=False, pin=0.0) -> np.ndarray:
@@ -135,6 +160,44 @@ def test_a_rollout_uses_its_own_state(env):
     np.testing.assert_array_equal(first[0], again[0])
 
 
+def idle(env, config: ShieldConfig, seconds: float = 15.0):
+    """A driver that never moves, behind the filter; the outcomes and the share of decisions the
+    filter drove."""
+    obs = start(env)
+    shield = Shield(env.field.arrays, config)
+    actions = np.zeros((N, MAX_ROBOTS, 3), np.float32)
+    stepped = []
+    for _ in range(round(seconds / env.spec.decision_dt)):
+        active = env.state["outcome"] == 0
+        actions[:, 0], kinds = shield.filter(obs[:, 0], np.zeros((N, 3), np.float32), active)
+        stepped.append(kinds[active] != Intervention.NONE)
+        obs, *_ = env.step(actions)
+    return env.state["outcome"].copy(), np.concatenate(stepped).mean()
+
+
+def test_a_driver_that_gets_no_nearer_is_driven_to_its_target(env):
+    legacy, _ = idle(env, LEGACY)
+    driven, share = idle(env, ShieldConfig())
+    assert (legacy == Outcome.ARRIVED).sum() == 0
+    # With bumps closed to our robot most of these trips run through a trench, and the misses
+    # are trench trips that run out of time, most of them within 0.3 m of the target.
+    assert (driven == Outcome.ARRIVED).mean() > 0.7
+    assert (driven == Outcome.HIT_STRUCTURE).sum() == 0
+    assert share > 0.3
+
+
+def test_the_square_heading_is_the_nearest_one_along_the_nearest_edge(env):
+    field = env.field.arrays
+    obs = start(env)[:, 0].astype(np.float64)
+    for o in obs[:8]:
+        b = _body(field, o)
+        square, edge = _square_yaw(field, b)
+        x0, y0, x1, y1 = field.edges[edge]
+        along = np.arctan2(y1 - y0, x1 - x0)
+        assert abs(np.sin(2.0 * (square - along))) < 1e-9
+        assert abs(np.arctan2(np.sin(square - b.yaw), np.cos(square - b.yaw))) <= np.pi / 4 + 1e-9
+
+
 def test_the_barrier_alternative_slows_toward_a_wall(env):
     shield = Shield(env.field.arrays, barrier=True)
     bare = ram(env, 0.0, None)
@@ -171,3 +234,62 @@ def test_a_partner_ahead_matters_only_for_a_hard_hit(env):
     want = slow[:, OBS_PREV : OBS_PREV + 3].copy()
     np.testing.assert_array_equal(kinds(robot_ahead(slow, 1.2), want),
                                   kinds(robot_ahead(slow, 30.0), want))  # fmt: skip
+
+
+def test_a_driver_trained_against_the_filter_gets_the_light_one():
+    assert config_for(V3.parent / "v5" / "driver.npz") is LIGHT
+    assert config_for(V3 / "driver.npz") == ShieldConfig()
+
+
+def test_the_light_filter_still_drives_an_idle_driver_to_its_target(env):
+    driven, _ = idle(env, LIGHT)
+    assert (driven == Outcome.ARRIVED).mean() > 0.7
+    assert (driven == Outcome.HIT_STRUCTURE).sum() == 0
+
+
+def test_the_light_filter_leaves_the_drivers_turning_alone_near_a_passage(env):
+    field = env.field.arrays
+    obs = moving(start(env)[:, 0].copy(), 1.0)
+    obs = obs[[near_a_passage(field, o) for o in obs]]
+    assert len(obs) > 0
+    want = obs[:, OBS_PREV : OBS_PREV + 3].copy()
+    want[:, 2] = 0.5
+    squared, _ = Shield(field).filter(obs, want)
+    left, kinds = Shield(field, LIGHT).filter(obs, want)
+    assert (np.abs(squared[:, 2] - want[:, 2]) > 1e-3).any()
+    free = kinds == Intervention.NONE
+    assert free.any()
+    np.testing.assert_allclose(left[free], want[free], atol=1e-6)
+
+
+def test_a_partner_driving_into_us_is_no_reason_for_the_light_filter_to_step_in(env):
+    slow = moving(open_space(env), 0.4)
+    want = slow[:, OBS_PREV : OBS_PREV + 3].copy()
+    o = robot_ahead(slow, 1.2)
+    o[:, OBS_TRACKS + 5] = -3.0 / VEL_SCALE
+    field = env.field.arrays
+    alone = Shield(field, LIGHT).filter(robot_ahead(slow, 30.0), want)[1]
+    free = alone == Intervention.NONE
+    assert free.sum() >= 3
+    assert (Shield(field).filter(o, want)[1][free] != Intervention.NONE).all()
+    np.testing.assert_array_equal(Shield(field, LIGHT).filter(o, want)[1], alone)
+
+
+def test_the_light_filter_hands_back_once_the_drivers_own_command_is_safe(env):
+    obs = open_space(env)
+    far = obs[:, OBS_HINT + 3] * 10.0 > 2.0 * LIGHT.finish_path
+    obs = obs[far]
+    assert len(obs) > 0
+    obs[:, OBS_TIME] = 0.5
+    want = np.zeros((len(obs), 3), np.float32)
+    want[:, :2] = 0.3 * obs[:, OBS_HINT : OBS_HINT + 2]
+    shield = Shield(env.field.arrays, replace(LIGHT, planner_stall_s=0.0))
+    shield.filter(obs, want)
+    shield.states["escalated"] = 1e-9
+    held = []
+    for _ in range(round(3.0 / shield.params.period)):
+        shield.filter(obs, want)
+        held.append(shield.states["escalated"] > 0.0)
+    held = np.array(held)
+    assert held[: round(LIGHT.fallback_s / shield.params.period) - 1].all()
+    assert not held[-1].any()
