@@ -43,7 +43,16 @@ def session(tmp_path_factory):
             sendAll=True, pollStorage=5000, periodic=0.01, keepDuplicates=True
         )
         raw = {n: inst.getRawTopic(n).subscribe(c.TOPICS[n].type_string, b"", opts)
-               for n in (c.STATE, c.CLOCK, c.MOTION, c.PATH)}  # fmt: skip
+               for n in (c.STATE, c.CLOCK, c.MOTION, c.PATH, c.PATH_META, c.ROBOTS,
+                         c.FSD)}  # fmt: skip
+        group = ntcore.PubSubOptions(sendAll=True, pollStorage=5000, periodic=0.1,
+                                     keepDuplicates=True)  # fmt: skip
+        dashboard = {n: inst.getRawTopic(n).subscribe(c.TOPICS[n].type_string, b"", group)
+                     for n in (c.PATH, c.PATH_META)}  # fmt: skip
+        plain = ntcore.PubSubOptions(sendAll=True, pollStorage=5000, periodic=0.1)
+        dashboard["filtered " + c.PATH_META] = inst.getRawTopic(c.PATH_META).subscribe(
+            c.TOPICS[c.PATH_META].type_string, b"", plain
+        )
         hello = inst.getIntegerArrayTopic(c.HELLO).subscribe([], opts)
         ack = inst.getIntegerArrayTopic(c.ACK).subscribe([], opts)
         options = inst.getStringArrayTopic(c.AUTO_OPTIONS).subscribe([], opts)
@@ -60,7 +69,8 @@ def session(tmp_path_factory):
             time.sleep(0.05)
         connected = time.monotonic()
         boot = hello.get()[4]
-        got = {n: [] for n in raw} | {"ack": [], "selected": [], "lag": []}
+        got = {n: [] for n in raw} | {"ack": [], "ack_t": [], "selected": [], "lag": []}
+        got |= {"dashboard " + n: [] for n in dashboard}
         plan = [(1.0, [str(boot), "11", "auto.select", "Middle"]),
                 (2.0, [str(boot), "11", "auto.select", "Left"]),
                 (2.5, [str(boot + 1), "12", "auto.select", "Left"]),
@@ -69,7 +79,10 @@ def session(tmp_path_factory):
                 (3.0, [str(boot), "0", "auto.select", "Left"]),
                 (3.1, [str(boot), "14", "drive.turbo"]),
                 (3.2, ["boot", "15", "auto.select", "Left"]),
-                (3.3, [str(boot), "15", "auto.select", "Left"])]  # fmt: skip
+                (3.3, [str(boot), "15", "auto.select", "Left"]),
+                (8.5, [str(boot), "16", "fsd.goto", "800", "400"]),
+                (9.0, [str(boot), "17", "fsd.stance", "30"]),
+                (9.5, [str(boot), "18", "fsd.clear"])]  # fmt: skip
         while time.monotonic() - connected < READ_S:
             t = time.monotonic() - connected
             while plan and plan[0][0] <= t:
@@ -79,7 +92,11 @@ def session(tmp_path_factory):
                 for v in sub.readQueue():
                     got[n].append((v.serverTime, v.value))
                     got["lag"].append(now - v.time)
-            got["ack"] += [list(v.value) for v in ack.readQueue()]
+            for n, sub in dashboard.items():
+                got["dashboard " + n] += [(v.serverTime, v.value) for v in sub.readQueue()]
+            for v in ack.readQueue():
+                got["ack"].append(list(v.value))
+                got["ack_t"].append(v.serverTime)
             got["selected"] += [v.value for v in selected.readQueue()]
             time.sleep(0.01)
         types = {n: inst.getTopic(n).getTypeString() for n in c.TOPICS}
@@ -156,7 +173,7 @@ def test_path_spacing_and_meaning(session):
         points = c.unpack_path(v)
         assert len(points) == c.PATH_POINTS
         assert points[0] == pytest.approx(motion[t][:2], abs=1e-6)
-        if fsd <= t and t + 3_000_000 < human:
+        if fsd <= t and t + 3_000_000 < min(human, fsd + 4_500_000):
             for k, p in enumerate(points):
                 near = min(motion, key=lambda s, k=k: abs(s - (t + k * 200_000)))
                 assert abs(near - (t + k * 200_000)) < 2_000
@@ -167,7 +184,8 @@ def test_path_spacing_and_meaning(session):
 
 def test_acks(session):
     assert session["got"]["ack"] == [
-        [11, 0], [11, 1], [12, 4], [13, 2], [-1, 5], [-1, 5], [14, 3], [15, 5], [15, 0]
+        [11, 0], [11, 1], [12, 4], [13, 2], [-1, 5], [-1, 5], [14, 3], [15, 5], [15, 0],
+        [16, 0], [17, 0], [18, 0],
     ]  # fmt: skip
     assert session["got"]["selected"][0] == "" and session["got"]["selected"][-1] == "Left"
 
@@ -182,6 +200,64 @@ def test_the_recording_has_every_value_at_its_nt_timestamp(session):
         assert read == sorted(r for r in logged if first <= r[0] <= last), name
     acks = [list(struct.unpack(f"<{len(v) // 8}q", v)) for _, v in log["NT:" + c.ACK].records]
     assert acks == got["ack"]
-    assert len(log["NT:" + c.CMD].records) == 9
+    assert len(log["NT:" + c.CMD].records) == 12
     connections = [json.loads(v) for _, v in log["NTConnection"].records]
     assert [x["connected"] for x in connections][:1] == [True]
+
+
+def test_robots(session):
+    g = session["got"]
+    assert session["types"][c.ROBOTS] == "struct:DashRobot[]"
+    times = [t for t, _ in g[c.ROBOTS]]
+    assert rate(times) == pytest.approx(10, rel=0.05)
+    states = sorted((t, c.unpack_state(v)[0]) for t, v in g[c.STATE])
+    fsd_at = min(t for t, d in states if d == c.Drive.FSD)
+    assert rate([t for t in times if t < fsd_at]) == pytest.approx(10, rel=0.1)
+    seen = set()
+    for _, v in g[c.ROBOTS]:
+        robots = c.unpack_robots(v)
+        assert len(robots) <= c.MAX_ROBOTS
+        ids = [r[0] for r in robots]
+        assert 0 not in ids and len(set(ids)) == len(ids)
+        assert all(-90 <= r[6] <= 89 or r[6] == -128 for r in robots)
+        assert all(r[8] <= 100 for r in robots)
+        seen.update(ids)
+    assert seen
+
+
+def test_path_meta_pairs_with_every_path_value_on_the_raw_timestamp(session):
+    g = session["got"]
+    assert session["types"][c.PATH_META] == "struct:DashPathMeta"
+    paths, metas = [t for t, _ in g[c.PATH]], [t for t, _ in g[c.PATH_META]]
+    assert len(paths) > 100 and paths == metas
+    for name in ("path", "meta"):
+        assert len(set(paths if name == "path" else metas)) == len(paths)
+    slow_paths = [t for t, _ in g["dashboard " + c.PATH]]
+    slow_metas = [t for t, _ in g["dashboard " + c.PATH_META]]
+    common = [t for t in paths if slow_paths and slow_paths[0] <= t <= slow_paths[-1]]
+    assert slow_paths == slow_metas == common, "a 0.1 s subscription with all sees every value"
+    filtered = g["dashboard filtered " + c.PATH_META]
+    assert len(filtered) < len(slow_metas), "repeats reach the client: keepDuplicates is set"
+    assert all(a[1] != b[1] for a, b in zip(filtered, filtered[1:], strict=False))
+    for _, v in g[c.PATH_META]:
+        m = c.unpack_meta(v)
+        assert m[7] == 255 and 0 <= m[5] <= 150 and m[2] <= 3 and m[3] <= 4
+
+
+def test_fsd_transitions(session):
+    g = session["got"]
+    assert session["types"][c.FSD] == "struct:DashFsd"
+    fsd = [(t, c.unpack_fsd(v)) for t, v in g[c.FSD]]
+    states = {t: c.unpack_state(v)[0] for t, v in g[c.STATE]}
+    assert fsd[0][1] == c.START_FSD
+    engage = min(t for t, d in states.items() if d == c.Drive.FSD)
+    handback = min(t for t, d in states.items() if d == c.Drive.HUMAN and t > engage)
+    by_time = dict(fsd)
+    assert by_time[engage] == c.FsdValue(c.Status.DRIVING)
+    errand = [(t, v) for t, v in fsd if v.trip == c.Trip.ERRAND]
+    assert errand and errand[0][1].x_cm == 800 and errand[0][1].y_cm == 400
+    acks = dict(zip((a[0] for a in g["ack"]), g["ack_t"], strict=True))
+    assert acks[16] == errand[0][0]
+    assert by_time[acks[17]].offense == 30
+    assert by_time[acks[18]] == c.FsdValue(c.Status.DRIVING, c.Trip.NONE, 30)
+    assert by_time[handback] == c.FsdValue(offense=30, ended=c.Ended.DRIVER_TAKEOVER)

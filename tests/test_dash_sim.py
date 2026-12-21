@@ -372,6 +372,7 @@ def test_warm_up_leaves_the_world_as_it_was():
 NO_COMPILING_AFTER_WARM_UP = """
 import sys
 import numba
+import numpy as np
 from pwrdrive.dash_sim.world import Mode, SimWorld
 
 def compiled():
@@ -390,6 +391,28 @@ for mode in (Mode.HUMAN, Mode.PARKED, Mode.FSD, Mode.HUMAN, Mode.FSD):
             world.predict()
 world.set_target(3, 4, 1)
 world.step()
+world.set_mode(Mode.AUTO)
+for k in range(30):
+    world.step()
+world.predict()
+world.set_mode(Mode.FSD)
+x, y, *_ = world.pose()
+world.trip_to(x + 1.0, y, None)
+for k in range(60):
+    world.step()
+    if k % 5 == 0:
+        world.predict()
+        world.predict(filtered=False)
+world.hold = True
+world.circle_m = 0.08
+for k in range(20):
+    world.step()
+world.set_mode(Mode.HUMAN)
+world.mask = np.array([0.0, 1.0, 0.0, 0.3, 0.0, 0.0])
+for k in range(20):
+    world.step()
+world.engage_check((8.0, 4.0, None), True)
+world.engage_check(None, False)
 grown = {k: v for k, v in compiled().items() if v != before.get(k, 0)}
 print(grown)
 sys.exit(1 if grown else 0)
