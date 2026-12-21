@@ -81,6 +81,11 @@ from .kernel import (
 
 _RP = RobotParams()
 HISTORY = 4
+WHEEL_STARTS = 7  # hypotheses of where the wheels started: six angles 30 degrees apart, and
+# along the motion; the arena turns all four the same way at random
+WHEEL_DELAYS = 3  # and of how late commands arrive, from the shortest delay to the longest
+N_HYP = WHEEL_STARTS * WHEEL_DELAYS
+WHEEL_APART = math.radians(15.0)  # rolled-out wheel angle sets differ by at least this
 PARTNER_HARD_MPS = 1.0  # m/s of closing speed above which running into a partner counts
 TOUCH = 0.02  # m of bumper gap that counts as contact, as in `contact.TOUCH_GAP`
 
@@ -101,8 +106,22 @@ class ShieldConfig:
     latency_s: float = 0.2  # command delay assumed; every check is made for this and for
     latency_min_s: float = 0.04  # this one, since commands that arrive early hurt too
     wheels_s: float = 0.5  # this long after the filter starts, wheel angles are only guessed
+    wheel_latency_s: float = 0.2  # command delay the wheel angle estimate assumes
+    track_wheels: bool = False  # in place of the two above, weigh hypotheses of where the wheels
+    # started and how late commands arrive by how well each foretells the robot's motion, and
+    # roll out each still about as likely as the best
+    wheel_memory: float = 0.6  # share of a hypothesis's past misfit kept each decision
+    wheel_doubt: float = 0.01  # (m/s)^2 of misfit within which a hypothesis counts as likely
+    wheel_lost: float = 0.15  # (m/s)^2: the likeliest misfitting this much, the wheels are taken
+    # as unknown again, as at the start, around where it had them
+    wheel_square: float = math.radians(20.0)  # a command still to reach the wheels that turns one
+    # within this of square to where it points rolls out with them also `wheel_straddle` either
+    # way, since which way a wheel turns and drives from square is a toss-up
+    wheel_straddle: float = math.radians(15.0)
     horizon_s: float = 2.0
-    step_s: float = 0.04
+    step_s: float = 0.04  # between checks of the room left
+    substeps: int = 1  # rollout steps per check: at 0.04 s a step stops short of the arena's
+    # 0.02 s ticks by about 0.02 s of speed
     margin: float = 0.06  # m of bumper gap kept to structures and parked robots
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
@@ -118,6 +137,8 @@ class ShieldConfig:
     lane_moving: float = 0.5  # m/s; slower, only being on the lane counts
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
+    drive_tau: float = _RP.drive_tau  # s, the drive response the rollout assumes
+    steer_k: float = _RP.steer_k  # 1/s, the steering rate the rollout assumes
     avoid_parked: bool = False  # robots standing still as obstacles too; contact with them is
     # legal, so this is off unless asked for
     robot_radius: float = 0.62  # m, another robot as a disc
@@ -180,7 +201,7 @@ def config_for(driver) -> ShieldConfig:
 ShieldParams = namedtuple(
     "ShieldParams",
     (*(f.name for f in fields(ShieldConfig)), "period", "max_omega", "module_offset", "plant",
-     "zones", "mirrored", "foe", "field_length", "field_width"),
+     "zones", "mirrored", "foe", "field_length", "field_width", "wheel_plant"),
 )  # fmt: skip
 TARGET, VISITOR = 0, 1  # `human_config.WHO`
 PARKED_ROBOT, FOE, PINNED, PARTNER = 0, 1, 2, 3
@@ -196,7 +217,7 @@ def _params(c: ShieldConfig, period, max_omega, rules, mirrored: bool, team: int
         max_omega=float(max_omega),
         module_offset=float(EnvConfig().module_offset),
         plant=np.array(
-            [_RP.drive_tau, _RP.drive_gain, _RP.accel_a0, _RP.accel_droop, _RP.steer_k, c.cof,
+            [c.drive_tau, _RP.drive_gain, _RP.accel_a0, _RP.accel_droop, c.steer_k, c.cof,
              _RP.mass, _RP.moi]
         ),  # fmt: skip
         zones=zones,
@@ -204,6 +225,10 @@ def _params(c: ShieldConfig, period, max_omega, rules, mirrored: bool, team: int
         foe=1 - int(team),
         field_length=float(field.length),
         field_width=float(field.width),
+        wheel_plant=np.array(
+            [_RP.drive_tau, _RP.drive_gain, _RP.accel_a0, _RP.accel_droop, _RP.steer_k, c.cof,
+             _RP.mass, _RP.moi]
+        ),  # fmt: skip
     )
 
 
@@ -233,6 +258,10 @@ STATE = np.dtype(
         ("esc_since", "f8"),  # escalated, seconds since then
         ("hold", "f8"),  # seconds before the planner may drive again
         ("idle_s", "f8"),  # seconds in a row the driver's own command was idle
+        ("guesses", "i8"),  # wheel angle sets rolled out this decision
+        ("seen", "f8", (4,)),  # yaw, vx, vy, w at the last decision
+        ("hyp_az", "f8", (N_HYP, 4)),  # wheel azimuths under each hypothesis
+        ("hyp_err", "f8", (N_HYP,)),  # its misfit to the motion seen
     ],
     align=True,
 )
@@ -249,7 +278,8 @@ CREEP = 1e-3  # m/s: braking by commanding this along the motion keeps the wheel
 LEAD_K, LEAD_AZ, LEAD_STATE = 0, 1, 5  # a `_lead` row: steps, wheel azimuths, state
 LEAD_FIRST = LEAD_STATE + 6  # row 0 only: the rollout to try first
 LEAD_SIZE = LEAD_FIRST + 1
-N_LEADS = 6  # two delays, each with the wheel angles as guessed and turned either way
+N_GUESSES = 5  # wheel angle sets: up to three likely ones, then the likeliest straddled
+N_LEADS = 2 * N_GUESSES  # with two delays each
 
 
 class Body(NamedTuple):
@@ -463,11 +493,12 @@ def _steer_wheels(P, b, hist, st, work):
     their own ground velocity, since the delay is only assumed."""
     c, s = math.cos(b.yaw), math.sin(b.yaw)
     ticks = int(round(P.period / TICK))
-    plant = (P.plant[0], P.plant[1], b.a0, P.plant[3], P.plant[4], P.plant[5], P.plant[6],
-             P.plant[7])  # fmt: skip
+    W = P.wheel_plant
+    plant = (W[0], W[1], b.a0, W[3], W[4], W[5], W[6], W[7])
     for k in range(ticks):
         t = -P.period + k * TICK
-        j = min(max(int(math.ceil((P.latency_s - t) / P.period - 1e-9)) - 1, 0), HISTORY - 1)
+        j = min(max(int(math.ceil((P.wheel_latency_s - t) / P.period - 1e-9)) - 1, 0),
+                HISTORY - 1)
         ex, ey = hist[j, 0], hist[j, 1]
         body_accel_into(plant, P.module_offset, TICK, c * ex + s * ey, -s * ex + c * ey,
                         hist[j, 2], 0.0, 0.0, 0.0, st.az, work)  # fmt: skip
@@ -484,22 +515,153 @@ def _steer_wheels(P, b, hist, st, work):
 
 
 @njit
+def _apart(a, b):
+    """Largest difference between two sets of wheel azimuths, a wheel and its reverse alike."""
+    d = 0.0
+    for i in range(4):
+        e = wrap(a[i] - b[i])
+        d = max(d, min(abs(e), math.pi - abs(e)))
+    return d
+
+
+@njit
+def _track_wheels(P, b, hist, st, work):
+    """Carry every hypothesis through the decision just past from what was seen then, and add
+    how far its velocity now misses the one seen."""
+    W = P.wheel_plant
+    plant = (W[0], W[1], b.a0, W[3], W[4], W[5], W[6], W[7])
+    ticks = int(round(P.period / TICK))
+    for h in range(N_HYP):
+        d = h // WHEEL_STARTS
+        latency = P.latency_min_s + (P.latency_s - P.latency_min_s) * d / (WHEEL_DELAYS - 1)
+        s = (0.0, 0.0, st.seen[0], st.seen[1], st.seen[2], st.seen[3])
+        az = st.hyp_az[h]
+        for k in range(ticks):
+            t = -P.period + k * TICK
+            j = min(max(int(math.ceil((latency - t) / P.period - 1e-9)) - 1, 0), HISTORY - 1)
+            s = _advance(plant, P, TICK, hist[j, 0], hist[j, 1], hist[j, 2], s, az, work)
+        miss = (s[3] - b.vx) ** 2 + (s[4] - b.vy) ** 2 + (0.3 * (s[5] - b.w)) ** 2
+        st.hyp_err[h] = P.wheel_memory * st.hyp_err[h] + miss
+    best = np.argmin(st.hyp_err)
+    if st.hyp_err[best] > P.wheel_lost:
+        _seed_wheels(P, b, hist, st, st.hyp_az[best].copy())
+
+
+@njit
+def _seed_wheels(P, b, hist, st, base):
+    """Hypotheses with the wheels anywhere: turned 0 to 150 degrees from `base`, or along the
+    motion, each with every delay."""
+    along = np.empty(4)
+    _wheels(P, b, hist, along)
+    for h in range(N_HYP):
+        m = h % WHEEL_STARTS
+        if m < WHEEL_STARTS - 1:
+            st.hyp_az[h, :] = base + m * math.pi / (WHEEL_STARTS - 1)
+        else:
+            st.hyp_az[h, :] = along
+        st.hyp_err[h] = 0.0
+
+
+@njit
+def _turns_square(P, b, hist, cmd, az):
+    """Whether a command that may still reach the wheels, `cmd` last, turns some wheel to
+    within `wheel_square` of square to where it points before: `az` for the first."""
+    c, s = math.cos(b.yaw), math.sin(b.yaw)
+    r = P.module_offset
+    prev = az.copy()
+    late = min(int(math.ceil(P.latency_s / P.period - 1e-9)), HISTORY)
+    for j in range(late - 1, -2, -1):
+        ex, ey, ew = (cmd[0], cmd[1], cmd[2]) if j < 0 else (hist[j, 0], hist[j, 1], hist[j, 2])
+        ux, uy = c * ex + s * ey, -s * ex + c * ey
+        for i in range(4):
+            rx = r if i < 2 else -r
+            ry = r if i % 2 == 0 else -r
+            aim = math.atan2(uy + ew * rx, ux - ew * ry)
+            d = abs(wrap(aim - prev[i]))
+            if min(d, math.pi - d) > 0.5 * math.pi - P.wheel_square:
+                return True
+            prev[i] = aim
+    return False
+
+
+@njit
+def _wheel_guesses(P, st, out):
+    """The likely wheel angle sets to roll out into `out[:3]`, the likeliest first, and how many:
+    with `track_wheels`, the likeliest hypothesis and those still about as likely that differ
+    most from the ones taken; else the estimate, and while it is a guess, it turned 60 degrees
+    either way."""
+    if not P.track_wheels:
+        n = 3 if st.known < P.wheels_s else 1
+        for k in range(n):
+            for i in range(4):
+                out[k, i] = st.az[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
+        return n
+    best = 0
+    for h in range(N_HYP):
+        if st.hyp_err[h] < st.hyp_err[best]:
+            best = h
+    out[0] = st.hyp_az[best]
+    st.az[:] = out[0]
+    limit = st.hyp_err[best] + P.wheel_doubt
+    n = 1
+    while n < 3:
+        far, pick = 0.0, -1
+        for h in range(N_HYP):
+            if st.hyp_err[h] > limit:
+                continue
+            d = 1e9
+            for g in range(n):
+                d = min(d, _apart(out[g], st.hyp_az[h]))
+            if d > far:
+                far, pick = d, h
+        if far < WHEEL_APART:
+            break
+        out[n] = st.hyp_az[pick]
+        n += 1
+    return n
+
+
+@njit
+def _update_wheels(P, b, hist, st, work, guesses):
+    """Bring the wheel angle estimate up to this decision; the sets to roll out into
+    `guesses` (N_GUESSES, 4), the count of likely ones into `st.guesses`."""
+    if st.wheels:
+        if P.track_wheels:
+            _track_wheels(P, b, hist, st, work)
+        else:
+            _steer_wheels(P, b, hist, st, work)
+        st.known += P.period
+    else:
+        _wheels(P, b, hist, st.az)
+        st.wheels, st.known = 1, 0.0
+        if P.track_wheels:
+            _seed_wheels(P, b, hist, st, np.zeros(4))
+    st.seen[0], st.seen[1], st.seen[2], st.seen[3] = b.yaw, b.vx, b.vy, b.w
+    st.guesses = _wheel_guesses(P, st, guesses)
+    for i in range(4):
+        guesses[N_GUESSES - 2, i] = guesses[0, i] + P.wheel_straddle
+        guesses[N_GUESSES - 1, i] = guesses[0, i] - P.wheel_straddle
+
+
+@njit
 def _slack(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, lead, cut,
            st):  # fmt: skip
-    """`_slack_at` for the shortest and the longest delay assumed, and while the wheel angles
-    are a guess, with them turned either way. Below `cut`, any value below it. `lead` (N_LEADS,
-    LEAD_SIZE) is filled as needed by `_lead`, and holds for one decision."""
+    """`_slack_at` for the shortest and the longest delay assumed, and for each of the
+    `st.guesses` wheel angle sets in `az0` (N_GUESSES, 4), and the two straddling the first
+    where `_turns_square`. Below `cut`, any value below it. `lead` (N_LEADS, LEAD_SIZE) is
+    filled as needed by `_lead`, and holds for one decision."""
     worst = 1e9
-    turns = 3 if st.known < P.wheels_s else 1
+    n = st.guesses
+    turns = n + (2 if P.track_wheels and _turns_square(P, b, hist, cmd, az0[0]) else 0)
     first = int(lead[0, LEAD_FIRST])
     for q in range(2 * turns):
         r = (first + q) % (2 * turns)
         li, k = r // turns, r % turns
+        g = k if k < n else N_GUESSES - 2 + k - n
         latency = P.latency_min_s if li == 0 else P.latency_s
-        row = lead[3 * li + k]
+        row = lead[N_GUESSES * li + g]
         if row[LEAD_K] < 0.0:
-            for i in range(4):
-                row[LEAD_AZ + i] = az0[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
+            row[LEAD_AZ:LEAD_STATE] = az0[g]
             _lead(P, b, hist, work, latency, row)
         worst = min(worst, _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0,
                                      gap0, work, cut, latency))  # fmt: skip
@@ -543,8 +705,9 @@ def _lead(P, b, hist, work, latency, row):
     plant = _plant(P, b)
     az = row[LEAD_AZ:LEAD_STATE].copy()
     s = (b.x, b.y, b.yaw, b.vx, b.vy, b.w)
-    dt = P.step_s
-    steps = int(round(P.horizon_s / dt))
+    sub = int(P.substeps)
+    dt = P.step_s / sub
+    steps = int(round(P.horizon_s / P.step_s)) * sub
     k = 0
     while k < steps and k * dt < latency - 1e-9:
         t = k * dt
@@ -570,8 +733,9 @@ def _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0, gap0, work,
     az = row[LEAD_AZ:LEAD_STATE].copy()
     s = (row[LEAD_STATE], row[LEAD_STATE + 1], row[LEAD_STATE + 2], row[LEAD_STATE + 3],
          row[LEAD_STATE + 4], row[LEAD_STATE + 5])  # fmt: skip
-    dt = P.step_s
-    steps = int(round(P.horizon_s / dt))
+    sub = int(P.substeps)
+    dt = P.step_s / sub
+    steps = int(round(P.horizon_s / P.step_s)) * sub
     hold_until = latency + P.hold_s
     floor = gap0 - 0.03
     worst = 1e9
@@ -586,7 +750,7 @@ def _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0, gap0, work,
                     break
                 ex, ey, ew = CREEP * s[3] / speed, CREEP * s[4] / speed, 0.0
             s = _advance(plant, P, dt, ex, ey, ew, s, az, work)
-        if t + dt < latency - 1e-9:
+        if t + dt < latency - 1e-9 or (k >= k0 and (k + 1) % sub):
             continue
         x, y, yaw, vx, vy, _ = s
         need = P.margin + P.margin_growth * (t + dt) + P.headway_s * math.hypot(vx, vy)
@@ -760,13 +924,8 @@ def shield_one(F, P, R, o, a, st, out, planner):
     near = np.empty(MAX_NEAR, np.int64)
     n_near = _near(F, P, b, near)
     work = np.empty((5, 4))
-    if st.wheels:
-        _steer_wheels(P, b, hist, st, work)
-        st.known += P.period
-    else:
-        _wheels(P, b, hist, st.az)
-        st.wheels, st.known = 1, 0.0
-    az = st.az.copy()
+    az = np.empty((N_GUESSES, 4))
+    _update_wheels(P, b, hist, st, work, az)
     gap0 = _gap(F, b.x, b.y, b.yaw, b.half, near, n_near, others, n_oth, b.x, b.y)
 
     path = o[OBS_HINT + 3] * 10.0
