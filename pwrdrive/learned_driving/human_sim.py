@@ -33,7 +33,16 @@ from .field import REPO_ROOT
 from .geometry import clip, njit, robot_gap, structure_gap
 from .human_config import LEVELS, NO_ITINERARIES, HumanConfig, game, human_arrays
 from .human_data.clean import DT, drop_jumps, smooth
-from .human_kernel import START, T_LEVEL, _pick_place, go_climb, human_setup, point_in
+from .human_kernel import (
+    M_BANKED,
+    M_SCORES,
+    START,
+    T_LEVEL,
+    _pick_place,
+    go_climb,
+    human_setup,
+    point_in,
+)
 from .kernel import _mix, _uni
 
 OUT = REPO_ROOT / "runs" / "learned_driving" / "human_sim"
@@ -134,9 +143,11 @@ def play(
     habits: HumanConfig | None = None,
     itineraries: np.ndarray = NO_ITINERARIES,
     threads: int = 4,
+    scored: bool = False,
 ) -> dict[str, np.ndarray]:
     """Full matches of the named game: pose (match, robot, sample, 3) on the real match clock,
-    mode (see `human_kernel`), level (match, robot) and the robots' half sizes. Red is 0-2."""
+    mode (see `human_kernel`), level (match, robot) and the robots' half sizes. Red is 0-2.
+    With `scored`, robots play by the game's [scoring] and each one's points are returned."""
     g = game(name)
     F = g.field.arrays
     K = arena_kernel_config(
@@ -147,7 +158,7 @@ def play(
             pin_clear_s=float(g.rules.pin[2]),
         ),
         BRAINS,
-        human_arrays(g, habits, itineraries),
+        human_arrays(g, habits, itineraries, scored),
     )
     rng = np.random.default_rng([seed, 7])
     seeds = rng.integers(0, 2**63, matches, np.uint64)
@@ -171,6 +182,8 @@ def play(
         "half": S["half"],
         "fouls": S["fouls"],
         "itinerary": which,
+        "points": S["hm"][:, :, M_BANKED],
+        "scores": S["hm"][:, :, M_SCORES],
     }
 
 
@@ -235,8 +248,9 @@ def main() -> None:
     p.add_argument("--out", type=Path, default=OUT / "matches")
     p.add_argument("--exact", action="store_true", help="true positions, no recorder")
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--scored", action="store_true", help="play by the game's [scoring]")
     args = p.parse_args()
-    played = play(args.game, args.matches, args.seed, threads=args.threads)
+    played = play(args.game, args.matches, args.seed, threads=args.threads, scored=args.scored)
     print(write(args.game, played, args.seed, args.out, args.exact).resolve())
 
 

@@ -11,10 +11,12 @@ tell a still robot from a stale one. The log header is the run's `info()` as JSO
 `dash/boot_id` holds each boot_id the robot announces, from the NT time it took effect
 (section 14.5 rule 4).
 
-Two entries are for us, never on NT: `debug/path_raw`, the learned driver's plan without the
+Three entries are for us, never on NT: `debug/path_raw`, the learned driver's plan without the
 safety filter, `struct:DashPathPoint[]` written with every `/dash/path` value at its timestamp
-and empty with an empty one (section 14.5 rule 5), and `debug/intervention`, what the filter
-does in FSD from each change on.
+and empty with an empty one (section 14.5 rule 5), `debug/intervention`, what the filter does in
+FSD from each change on, and `debug/strategy`, the strategist's decision as JSON at each of its
+evaluations: mode (offense, defense, post, errand), mark (world index), reason, the values it
+compared and the stance it read from `fsd.stance`.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ CONNECTIONS = "NTConnection"
 BOOT_ID = "dash/boot_id"
 RAW_PATH = "debug/path_raw"
 INTERVENTION = "debug/intervention"
+STRATEGY = "debug/strategy"
 
 
 def info(boot_id: int, seed: int, options: Mapping[str, Any], argv: Sequence[str]) -> dict:
@@ -67,6 +70,7 @@ class Recorder:
         self.boot_id: int | None = None
         self.raw_entry = RawLogEntry(self.log, RAW_PATH, "", c.TOPICS[c.PATH].type_string)
         self.intervention_entry = StringLogEntry(self.log, INTERVENTION)
+        self.strategy_entry = StringLogEntry(self.log, STRATEGY, "json")
 
     def boot(self, boot_id: int, nt_time_us: int) -> None:
         """Call with the robot's boot_id every loop; only a new one is logged."""
@@ -76,13 +80,20 @@ class Recorder:
 
     def hooks(self) -> dict:
         """`SimRobot` keywords that feed the debug entries."""
-        return {"on_intervention": self.intervention, "on_raw_path": self.raw_path}
+        return {
+            "on_intervention": self.intervention,
+            "on_raw_path": self.raw_path,
+            "on_strategy": self.strategy,
+        }
 
     def raw_path(self, nt_time_us: int, points) -> None:
         self.raw_entry.append(c.pack_path(points), nt_time_us)
 
     def intervention(self, nt_time_us: int, name: str) -> None:
         self.intervention_entry.append(name, nt_time_us)
+
+    def strategy(self, nt_time_us: int, decision: str) -> None:
+        self.strategy_entry.append(decision, nt_time_us)
 
     def flush(self) -> None:
         self.log.flush()
@@ -91,7 +102,8 @@ class Recorder:
         for handle in self.entries:
             self.inst.stopEntryDataLog(handle)
         self.inst.stopConnectionDataLog(self.connections)
-        for entry in (self.boot_entry, self.raw_entry, self.intervention_entry):
+        entries = (self.boot_entry, self.raw_entry, self.intervention_entry, self.strategy_entry)
+        for entry in entries:
             entry.finish()
         self.log.flush()
         self.log.stop()
