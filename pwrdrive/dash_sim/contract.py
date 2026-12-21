@@ -37,7 +37,7 @@ IDLE_MOTION_LOOPS = 10  # motion every 10th loop (5 Hz) while disabled and still
 PATH_LOOPS = 5  # 10 Hz
 PATH_STEP_S = 0.2
 PATH_POINTS = 16
-REMEMBERED_NONCES = 16
+CMD_QUEUE_DEPTH = 16
 AUTO_SELECT = "auto.select"
 
 
@@ -66,7 +66,7 @@ class Period(IntEnum):
 
 class Ack(IntEnum):
     APPLIED = 0
-    NOT_ALLOWED = 1  # also a nonce applied before
+    NOT_ALLOWED = 1  # also a nonce seen before in this boot
     BAD_ARGUMENTS = 2
     UNKNOWN_COMMAND = 3
     WRONG_BOOT_ID = 4
@@ -148,7 +148,11 @@ def pack_clock(period: int, running: bool, remaining_s: int) -> bytes:
 
 def pack_motion(x, y, heading, vx, vy, omega, localized: bool) -> bytes:
     values = [x, y, heading, vx, vy, omega]
-    if not all(math.isfinite(v) for v in struct.unpack("<6f", struct.pack("<6f", *values))):
+    try:
+        finite = all(math.isfinite(v) for v in struct.unpack("<6f", struct.pack("<6f", *values)))
+    except OverflowError:
+        finite = False
+    if not finite:
         values, localized = [0.0] * 6, False
     return struct.pack(DASH_MOTION.fmt, *values, localized)
 

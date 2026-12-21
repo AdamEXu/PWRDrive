@@ -1,12 +1,15 @@
-"""`/dash/cmd` handling, as DashCommandHandler.java does it."""
+"""`/dash/cmd` handling, as DashCommandHandler.java does it (2026Rebuilt 8dac0b8).
+
+Every nonce that comes with this boot's boot_id is used up, whatever the answer: nonces from
+different dashboards need not increase, and a client republishing its last value on reconnect
+must not apply it twice."""
 
 from __future__ import annotations
 
 import re
-from collections import deque
 from collections.abc import Callable, Sequence
 
-from .contract import AUTO_SELECT, NO_NONCE, REMEMBERED_NONCES, Ack, Drive
+from .contract import AUTO_SELECT, NO_NONCE, Ack, Drive
 
 _LONG = re.compile(r"[+-]?[0-9]+")
 
@@ -22,7 +25,7 @@ def _parse(text: str) -> int:
 class CommandHandler:
     def __init__(self, boot_id: int):
         self.boot_id = boot_id
-        self.applied: deque[int] = deque(maxlen=REMEMBERED_NONCES)
+        self.seen: set[int] = set()
 
     def handle(
         self,
@@ -37,8 +40,9 @@ class CommandHandler:
             return [nonce, Ack.BAD_ARGUMENTS]
         if _parse(cmd[0]) != self.boot_id:
             return [nonce, Ack.WRONG_BOOT_ID]
-        if nonce in self.applied:
+        if nonce in self.seen:
             return [nonce, Ack.NOT_ALLOWED]
+        self.seen.add(nonce)
         if cmd[2] != AUTO_SELECT:
             return [nonce, Ack.UNKNOWN_COMMAND]
         if len(cmd) != 4 or not (cmd[3] == "" or cmd[3] in auto_options):
@@ -46,5 +50,4 @@ class CommandHandler:
         if drive != Drive.PARKED:
             return [nonce, Ack.NOT_ALLOWED]
         select_auto(cmd[3])
-        self.applied.append(nonce)
         return [nonce, Ack.APPLIED]

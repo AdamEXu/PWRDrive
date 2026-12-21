@@ -97,7 +97,7 @@ class DashPublisher:
             ntcore.PubSubOptions(keepDuplicates=True)
         )
         self.cmd = inst.getStringArrayTopic(c.CMD).subscribe(
-            [], ntcore.PubSubOptions(sendAll=True, pollStorage=c.REMEMBERED_NONCES)
+            [], ntcore.PubSubOptions(sendAll=True, pollStorage=c.CMD_QUEUE_DEPTH)
         )
         self.auto_options.set(list(autos))
 
@@ -121,34 +121,38 @@ class SimRobot:
         options: Options,
         inst: ntcore.NetworkTableInstance,
         on_others: Callable[[int, list[Robot]], None] | None = None,
+        now: Callable[[], int] = ntcore._now,
     ):
+        """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
+        truly are: the hook for a detected-robots topic. `now` is the NT clock in µs."""
         if not options.fsd_caps and any(m == Mode.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         self.world, self.o, self.inst = world, options, inst
-        self.on_others = on_others
+        self.on_others, self.now = on_others, now
         self.boot = boot_id()
         self.caps = c.CAP_FSD if options.fsd_caps else 0
         self.commands = CommandHandler(self.boot)
         self.pub = DashPublisher(inst, options.autos)
-        self.pub.say_hello(self.boot, self.caps, 2 if "wrong-major" in options.faults else 1)
+        self.major = 2 if "wrong-major" in options.faults else c.CORE_MAJOR
+        self.pub.say_hello(self.boot, self.caps, self.major)
         self.selected = ""
         self.loops = 0
         self.drive: c.Drive | None = None
-        self.planning = False
-        self.enabled_since: float | None = None
+        self.last_path: int | None = None
+        self.enabled_at: int | None = None
         self.next_summary = SUMMARY_S
         self.paths = 0
         log.info("boot_id %d, caps %d, game %s", self.boot, self.caps, world.game.name)
 
     @property
     def t(self) -> float:
-        return self.loops * c.LOOP_S
+        return round(self.loops * c.LOOP_S, 6)
 
     def _faulty(self, name: str, every: float, length: float) -> bool:
         return name in self.o.faults and self.t % every < length
 
     def loop(self) -> None:
-        now = ntcore._now()
+        now = self.now()
         mode = mode_at(self.o.cycle, self.t)
         if mode != self.world.mode:
             log.info("t=%.2f s: %s -> %s", self.t, self.world.mode, mode)
@@ -161,7 +165,7 @@ class SimRobot:
         if "boot-id-change" in self.o.faults and self.loops % round(30 / c.LOOP_S) == 0:
             self.boot = boot_id()
             self.commands = CommandHandler(self.boot)
-            self.pub.say_hello(self.boot, self.caps)
+            self.pub.say_hello(self.boot, self.caps, self.major)
             log.info("fault: new boot_id %d", self.boot)
         self._commands()
         if self._faulty("heartbeat-stop", 30.0, 5.0):
@@ -199,13 +203,13 @@ class SimRobot:
         planner = self.world.mode == Mode.FSD or (self.world.mode == Mode.HUMAN and self.caps)
         planner = planner and not self._faulty("planner-stops", 15.0, 3.0)
         if not planner:
-            if self.planning:
+            if self.last_path is not None:
                 self.pub.path.set(b"", now)
-            self.planning = False
+            self.last_path = None
             return
-        if self.planning and self.loops % c.PATH_LOOPS != 0:
+        if self.last_path is not None and self.loops - self.last_path < c.PATH_LOOPS:
             return
-        self.planning = True
+        self.last_path = self.loops
         points = self.world.predict()
         stamp = now - 1_000_000 if "stale-path" in self.o.faults else now
         self.pub.path.set(c.pack_path(points), stamp)
@@ -215,12 +219,14 @@ class SimRobot:
         enabled = self.drive in (c.Drive.HUMAN, c.Drive.FSD)
         if self.o.teleop_clock_s <= 0:
             return c.pack_clock(c.Period.NONE, False, c.NO_CLOCK)
-        if enabled and self.enabled_since is None:
-            self.enabled_since = self.t
-        if self.enabled_since is None:
+        if enabled and self.enabled_at is None:
+            self.enabled_at = self.loops
+        if self.enabled_at is None:
             return c.pack_clock(c.Period.NONE, False, c.NO_CLOCK)
-        left = self.o.teleop_clock_s - (self.t - self.enabled_since) % self.o.teleop_clock_s
-        return c.pack_clock(c.Period.TELEOP, enabled, min(math.ceil(left), c.NO_CLOCK - 1))
+        length = round(self.o.teleop_clock_s / c.LOOP_S)
+        left = length - (self.loops - self.enabled_at) % length
+        seconds = -(-left * round(c.LOOP_S * 1000) // 1000)
+        return c.pack_clock(c.Period.TELEOP, enabled, min(seconds, c.NO_CLOCK - 1))
 
     def _commands(self) -> None:
         for v in self.pub.cmd.readQueue():

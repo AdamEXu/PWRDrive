@@ -152,20 +152,19 @@ def to_parked(S):
 
 
 @njit
-def ghost(S, F, K, tyaw, obs):
-    """Turn a copy of the world into one where the learned driver has robot 0, bound for where
-    its present driver is going, with a fresh clock. Robot 0 sees without noise."""
+def ghost(S, F, K, tx, ty, tyaw, obs):
+    """Turn a copy of the world into one where the learned driver has robot 0, bound for
+    (tx, ty, tyaw) with a fresh clock."""
     w = S[0]
-    tx, ty = w.tx[0], w.ty[0]
     to_driver(S, K)
     w.tx[0], w.ty[0], w.tyaw[0], w.t0[0] = tx, ty, tyaw, w.tick
     route_table(F, tx, ty, w.table[0])
-    quiet(S)
     observe(S, F, K, obs)
 
 
 @njit
 def quiet(S):
+    """Robot 0 sees the others without noise or dropouts, and its commands arrive on time."""
     w = S[0]
     w.pos_sigma[0] = w.vel_sigma[0] = w.drop_p[0] = 0.0
     w.jitter[0] = 0

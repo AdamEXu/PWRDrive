@@ -26,7 +26,7 @@ from pwrdrive.learned_driving.config import TICK
 from pwrdrive.learned_driving.field import REPO_ROOT, load_field
 from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
-from pwrdrive.learned_driving.human_kernel import M_YAW
+from pwrdrive.learned_driving.human_kernel import M_MAIN_X, M_MAIN_Y, M_YAW
 
 from . import kernel
 
@@ -104,6 +104,7 @@ class SimWorld:
         obs = np.zeros((1, MAX_ROBOTS, ak.ARENA_OBS_SIZE), np.float32)
         seeds, lineups = np.array([seed], np.uint64), np.array([HUMAN_MATCH], np.int64)
         ak.reset_batch(self.state, self.F, self.K, seeds, lineups, obs)
+        kernel.quiet(self.state)
         self.obs = obs[0, :1].copy()
         self.scratch = kernel.scratch()
         self.action = np.zeros(3, np.float32)
@@ -184,9 +185,9 @@ class SimWorld:
         S, F, K = self.state.copy(), self.F, self.K
         obs = np.zeros((1, ak.ARENA_OBS_SIZE), np.float32)
         if self.mode == Mode.HUMAN:
-            kernel.ghost(S, F, K, float(S[0]["hm"][0, M_YAW]), obs[0])
+            m = S[0]["hm"][0]
+            kernel.ghost(S, F, K, float(m[M_MAIN_X]), float(m[M_MAIN_Y]), float(m[M_YAW]), obs[0])
         else:
-            kernel.quiet(S)
             kernel.observe(S, F, K, obs[0])
         xy = np.zeros((self.points, 2))
         xy[0] = S[0]["x"][0], S[0]["y"][0]
