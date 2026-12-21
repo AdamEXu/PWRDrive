@@ -5,8 +5,10 @@
 # Training stops while the laptop is short of memory or disk, needed by another GPU job, or DRIVE fails a timed write,
 # and continues from the last epoch, taking the copy in results/checkpoints on the laptop if DRIVE lost its own. It is frozen in place at heavy thermal pressure or worse, not at moderate. After more
 # than 3 such freezes in an hour, the run restarts lighter: one data worker, then a growing rest after each batch.
-# A new queue takes over a run in progress.
+# A new queue takes over a run in progress. While the file GPU_LOCK (default DRIVE/pwrdrive-work/GPU_LOCK_DRIVING) exists,
+# no run starts, and a run with more than 20 minutes left stops after its next checkpoint, to continue once it is gone.
 cd "$(dirname "$0")/.." || exit 1
+lock=${GPU_LOCK:-${DRIVE:+$DRIVE/pwrdrive-work/GPU_LOCK_DRIVING}}
 project=$1
 shift
 
@@ -55,6 +57,12 @@ too_hot() {
     freezes=$(for t in $freezes $now; do [ $((now - t)) -lt 3600 ] && echo "$t"; done | tr '\n' ' ')
     [ "$(echo "$freezes" | wc -w)" -gt 3 ]
 }
+locked() { [ -n "$lock" ] && [ -e "$lock" ]; }
+saved_at() { stat -f %m "$out/weights/copies" 2>/dev/null || echo 0; }
+seconds_left() {
+    awk -F, -v epochs="$epochs" 'NR > 1 { previous = time; time = $2; epoch = $1 }
+        END { if (NR < 3) print 1000000000; else print (epochs - epoch) * (time - previous) }' "$out/results.csv" 2>/dev/null || echo 1000000000
+}
 say() { echo "$(date +%T) $*"; }
 stop() {
     kill "$pid" 2>/dev/null
@@ -69,6 +77,7 @@ wait_until_clear() {
     clear=0 told=
     while [ $clear -lt 2 ]; do
         why=$(trouble | tr '\n' ' ')$(drive_sick)
+        locked && why="$why GPU lock"
         hot && why="$why hot"
         if [ -z "$why" ]; then
             clear=$((clear + 1))
@@ -104,11 +113,30 @@ for run in "$@"; do
             pid=$!
             [ $light -gt 0 ] && say "LIGHTER $(lighter_args)"
         fi
-        stopped= frozen= ticks=0
+        stopped= frozen= ticks=0 handoff=
         while kill -0 $pid 2>/dev/null; do
             sleep 10
             ticks=$((ticks + 1))
-            stopped=$(trouble | tr '\n' ' ')
+            if locked; then
+                # The run in progress keeps the GPU until it ends or reaches a checkpoint, as the lock's owner expects.
+                stopped=$(trouble | grep -v "another GPU job" | tr '\n' ' ')
+                if [ -z "$handoff" ]; then
+                    left=$(seconds_left)
+                    if [ "$(echo "$left > 1200" | bc)" = 1 ]; then
+                        handoff=$(saved_at)
+                        say "GPU LOCK, $((${left%.*} / 60)) min left, stopping at the next checkpoint"
+                    else
+                        handoff=finish
+                        say "GPU LOCK, $((${left%.*} / 60)) min left, finishing first"
+                    fi
+                elif [ "$handoff" != finish ] && [ "$(saved_at)" -gt "$handoff" ]; then
+                    say "PAUSE for the GPU lock after epoch $(tail -1 "$out/results.csv" | cut -d, -f1 | tr -d ' ')"
+                    stopped="GPU lock"
+                fi
+            else
+                handoff=
+                stopped=$(trouble | tr '\n' ' ')
+            fi
             [ $((ticks % 3)) -eq 0 ] && stopped="$stopped$(drive_sick)"
             if [ -n "$stopped" ]; then
                 say "STOP $stopped"
