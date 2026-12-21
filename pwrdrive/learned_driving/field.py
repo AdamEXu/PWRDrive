@@ -19,8 +19,9 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIELD = REPO_ROOT / "assets" / "field" / "reefscape_2025.toml"
 _UNITS = {"m": 1.0, "in": 0.0254}
-NAV_MAX = 48
+NAV_MAX = 64
 _NODE_PUSH = 0.01
+ROUTE_RADIUS = 0.70
 
 
 class FieldArrays(NamedTuple):
@@ -109,12 +110,15 @@ def segment_hits(h: np.ndarray, p: np.ndarray, q: np.ndarray) -> bool:
 def load_field(
     path: str | Path = DEFAULT_FIELD,
     *,
-    route_radius: float = 0.70,
+    route_radius: float | None = None,
     extra: Sequence[np.ndarray] = (),
 ) -> FieldMap:
-    """`extra` are the vertices, in metres, of further obstacles that the file does not have."""
+    """`extra` are the vertices, in metres, of further obstacles that the file does not have.
+    `route_radius` defaults to the file's, else ROUTE_RADIUS."""
     with Path(path).open("rb") as fh:
         raw = tomllib.load(fh)
+    if route_radius is None:
+        route_radius = float(raw.get("route_radius", ROUTE_RADIUS))
     scale = _UNITS[raw["units"]]
     boundary = _ccw(np.asarray(raw["boundary"], float) * scale)
     bound = _half_planes(boundary)

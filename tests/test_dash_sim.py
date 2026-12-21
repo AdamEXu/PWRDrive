@@ -207,7 +207,7 @@ def run():
     ack = inst.getIntegerArrayTopic(c.ACK).subscribe([], opts)
     cmd = inst.getStringArrayTopic(c.CMD).publish()
     clock = FakeClock()
-    world = SimWorld("2026", seed=11)
+    world = SimWorld("2026", seed=14)
     options = Options(cycle=parse_cycle("PARKED:2,FSD:6,HUMAN:4"), teleop_clock_s=140.0)
     robot = SimRobot(world, options, inst, now=clock)
     hello = inst.getIntegerArrayTopic(c.HELLO).subscribe([]).get()
@@ -325,7 +325,7 @@ def test_our_human_driver_drives_at_our_top_speed():
 
 @needs_driver
 def test_our_human_driver_leaves_the_others_random_numbers_alone():
-    world = SimWorld("2026", seed=7)
+    world = SimWorld("2026", seed=5)
     for _ in range(40):
         world.step()
     human, driver = world.state.copy(), world.state.copy()

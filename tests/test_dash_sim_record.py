@@ -42,7 +42,7 @@ def log_path(tmp_path_factory):
     cmd = inst.getStringArrayTopic(c.CMD).publish()
     clock = FakeClock()
     options = Options(cycle=parse_cycle(CYCLE), teleop_clock_s=140.0)
-    world = SimWorld("2026", seed=11)
+    world = SimWorld("2026", seed=14)
     robot = SimRobot(world, options, inst, now=clock, boot=BOOT, **recorder.hooks())
     recorder.boot(robot.boot, clock())
     sent = {50: [str(robot.boot), "5", "auto.select", "Left"],

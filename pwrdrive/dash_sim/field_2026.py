@@ -19,6 +19,9 @@ from pwrdrive.learned_driving.field import REPO_ROOT
 SOURCE = REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
 PLAN = REPO_ROOT / "assets" / "field" / "rebuilt_2026_plan.toml"
 MIN_SIZE = 0.02
+# Below half the narrowest trench opening (1.263 m) less the node push, or no route runs under a
+# trench and a target placed there has none at all.
+ROUTE_RADIUS = 0.60
 
 
 def trench_legs(t: dict) -> list[tuple[str, float, float, float, float]]:
@@ -59,6 +62,7 @@ def render(raw: dict) -> str:
         "# Frame: WPILib blue origin, metres. Bumps and trench openings are drivable.",
         'name = "rebuilt_2026"',
         'units = "m"',
+        f"route_radius = {ROUTE_RADIUS}",
         f"boundary = [[0.0, 0.0], [{length}, 0.0], [{length}, {width}], [0.0, {width}]]",
     ]
     for name, x0, y0, x1, y1 in boxes(raw):

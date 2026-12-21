@@ -3,6 +3,7 @@
 # Frame: WPILib blue origin, metres. Bumps and trench openings are drivable.
 name = "rebuilt_2026"
 units = "m"
+route_radius = 0.6
 boundary = [[0.0, 0.0], [16.541, 0.0], [16.541, 8.069], [0.0, 8.069]]
 
 [[obstacles]]
