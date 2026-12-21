@@ -201,3 +201,11 @@ def test_the_reward_is_the_marks_points_and_the_costs():
     cost = sum(sp.penalty_of(a, minor, major) for a in acc)
     points = w.stat[..., dt.X_SPELL].sum() + w.stat[..., dt.X_TAIL].sum()
     assert w.rew.sum() == pytest.approx(-points - cost)
+
+
+def test_paired_branches_without_a_nudge_play_the_same_world():
+    v = dt.Vines(8, 2, threads=2, seed=3)
+    v.grow(random_model(4).theta(), 0.0, np.zeros((8, 2, ds.N_ACT)), 0.3, 6, 2.0)
+    np.testing.assert_array_equal(v.gain[..., 0], v.gain[..., 1])
+    v.grow(random_model(4).theta(), 0.3, np.ones((8, 2, ds.N_ACT)), 0.3, 6, 2.0)
+    assert (v.gain[..., 0] != v.gain[..., 1]).any()

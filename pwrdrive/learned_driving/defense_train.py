@@ -52,6 +52,7 @@ from .defense import (
 )
 from .defense_eval import _kernel_config
 from .env import thread_limit
+from .geometry import njit
 from .human_config import game
 from .human_kernel import M_BANKED
 from .human_sim import DT, SETTLE_TICKS
@@ -85,10 +86,22 @@ N_STAT = X_ACC + sp.N_ACC
 def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, theta, std, noise,
              teacher, samples, minor, major, obs, priv, act, mean, rew, done, stat, last_obs,
              last_priv, open_):  # fmt: skip
+    for q in nb.prange(S.shape[0]):
+        _rollout_world(q, S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, theta,
+                       std, noise, teacher, samples, minor, major, obs, priv, act, mean, rew,
+                       done, stat, last_obs, last_priv, open_)  # fmt: skip
+
+
+@njit
+def _rollout_world(q, S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, theta, std,
+                   noise, teacher, samples, minor, major, obs, priv, act, mean, rew, done, stat,
+                   last_obs, last_priv, open_):  # fmt: skip
+    """One world's part of `_rollout`. Kept out of the parallel loop's body, whose rewriting by
+    numba broke the copies into the twin world."""
     T = obs.shape[1]
     dk = K.decision_ticks
     S2, ST2, SEENS2, SK2, LEAVE2, PF2 = TWINS
-    for q in nb.prange(S.shape[0]):
+    if True:
         w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
         w2, st2, seen2, sk2, leave2, pf2 = S2[q], ST2[q], SEENS2[q], SK2[q], LEAVE2[q], PF2[q]
         cs = np.empty(MAX_CONTACTS, CONTACT)
@@ -233,6 +246,165 @@ def _rollout(S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, passages, the
                 stat[q, cur, X_TWIN] += gained
 
 
+@njit
+def _branch(w, st, seen, sk, leave, pf, F, K, P, passages, theta, fixed, hold, ticks, m, spell_end,
+            ratio, minor, major, scratch, first):  # fmt: skip
+    """Play on from here for `ticks`: the skill holds action `fixed` for `hold` decisions, then
+    acts by `theta`; at the spell's end it lets go and goes back to its own play. Minus the mark's
+    points and the costs; the observation at the start goes into `first`."""
+    cs, V, H, work, touched, before, acc, o, mu = scratch
+    dk = K.decision_ticks
+    end = w.tick + ticks
+    bank = w.hm[m, M_BANKED]
+    total = 0.0
+    defending, releasing, k = True, False, 0
+    while w.tick < end and w.tick <= w.ends:
+        if defending and (w.tick >= spell_end or not sp.legal(w, F, K, P, m)):
+            defending, releasing = False, True
+        for j in range(MAX_ROBOTS):
+            if j == 0 and defending:
+                ds.prepare(w, F, K, 0, P, st, seen, sk, m, o)
+                if k == 0:
+                    first[:] = o
+                if k < hold:
+                    mu[:] = fixed
+                else:
+                    ds.mlp(theta, o, mu)
+                cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, mu, sk)
+                k += 1
+            elif j == 0 and releasing:
+                cx, cy, cw, releasing = let_go_first(w, F, K, 0, P, st, seen, passages)
+                if not releasing:
+                    sp.end_spell(w, F, K, ratio)
+                    cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+            else:
+                cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+            ak._send(w, K, j, cx, cy, cw)
+        acc[:] = 0.0
+        for _ in range(dk):
+            sp.before_tick(w, touched, before)
+            ak.physics_tick(w, F, K, cs, V, H, work)
+            sp.account(w, F, K, m, touched, before, pf, acc)
+        total -= sp.penalty_of(acc, minor, major)
+    return total - (w.hm[m, M_BANKED] - bank)
+
+
+@nb.njit(parallel=True, cache=True, error_model="numpy")
+def _vines(S, ST, SEENS, SK, E, LEAVE, PF, BRANCHES, base, F, K, P, passages, theta, step, noise,
+           odds, hold, ticks, samples, minor, major, obs, eps, gain):  # fmt: skip
+    """Pairs of branches from states of the skill's own spells: the same world twice, drawing
+    from the same stream, with the skill's action nudged by +eps and -eps for `hold` decisions;
+    `gain` is what each branch is worth."""
+    A, B = BRANCHES
+    for q in nb.prange(S.shape[0]):
+        _vine_world(q, S, ST, SEENS, SK, E, LEAVE, PF, A, B, base, F, K, P, passages, theta, step,
+                    noise, odds, hold, ticks, samples, minor, major, obs, eps, gain)  # fmt: skip
+
+
+@njit
+def _vine_world(q, S, ST, SEENS, SK, E, LEAVE, PF, A, B, base, F, K, P, passages, theta, step,
+                noise, odds, hold, ticks, samples, minor, major, obs, eps, gain):  # fmt: skip
+    """One world's part of `_vines`, kept out of the parallel loop's body for the same reason as
+    `_rollout_world`."""
+    count = obs.shape[1]
+    dk = K.decision_ticks
+    if True:
+        w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
+        cs = np.empty(MAX_CONTACTS, CONTACT)
+        V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
+        work = np.empty((5, 4))
+        touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
+        o, mu = np.empty(ds.OBS_SIZE), np.empty(ds.N_ACT)
+        acc = np.empty(sp.N_ACC)
+        scratch = (cs, V, H, work, touched, before, acc, o, mu)
+        a, center = np.empty(ds.N_ACT), np.empty(ds.N_ACT)
+        sta, seena, ska, leavea, pfa = np.empty(STATE), np.empty((MAX_ROBOTS, SEEN)), \
+            np.empty(ds.K_SIZE), np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS)
+        made = 0
+        while made < count:
+            if e[E_TOTAL] == 0.0 or w.tick > e[E_TOTAL]:
+                e[E_MATCH] += 1.0
+                match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
+                seed = _mix(np.uint64(base) ^ _mix(match))
+                e[E_TOTAL] = sp.new_match(S, q, F, K, seed >> np.uint64(1), samples, leave)
+                e[E_QUIT] = leave[0]
+                reset(st, seen)
+                ds.reset_memory(sk)
+                pf[:] = 0.0
+                e[E_PHASE], e[E_MARK], e[E_RELEASING] = OFF, -1.0, 0.0
+                first = 100.0 if e[E_MATCH] == 1.0 else 8.0
+                e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, first) / TICK
+                continue
+            tick = w.tick
+            m = int(e[E_MARK])
+            if e[E_PHASE] == SPELL and (tick >= e[E_UNTIL] or not sp.legal(w, F, K, P, m)):
+                e[E_PHASE], e[E_RELEASING] = OFF, 1.0
+                e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
+            soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
+            free = e[E_RELEASING] == 0.0
+            if e[E_PHASE] == OFF and free and tick >= SETTLE_TICKS and tick >= e[E_NEXT] and soon:
+                m = -1
+                if ds._hub_at(w, K, 1 - w.team[0], tick):
+                    m = sp.choose_mark(w, F, K, P, st, seen, _rnd(w))
+                if m < 0:
+                    e[E_NEXT] = tick + 0.5 / TICK
+                else:
+                    if _rnd(w) < TELEPORT:
+                        sp.place_near(w, F, m, _uni(w, sp.START_M[0], sp.START_M[1]))
+                    e[E_RATIO] = _uni(w, sp.RATIO[0], sp.RATIO[1])
+                    sp.begin_spell(w, m, e[E_RATIO])
+                    e[E_PHASE], e[E_MARK] = SPELL, m
+                    spell = _uni(w, sp.SPELL_S[0], sp.SPELL_S[1])
+                    e[E_UNTIL] = tick + int(round(spell / TICK / dk)) * dk
+            m = int(e[E_MARK])
+            if e[E_PHASE] == SPELL and _rnd(w) < odds:
+                key = np.uint64(q) << np.uint64(40) ^ np.uint64(e[E_MATCH]) << np.uint64(20)
+                rng = _mix(np.uint64(base) ^ _mix(key ^ np.uint64(tick)))
+                ds.observe(w, F, K, 0, m, P, st, seen, sk, o)
+                ds.mlp(theta, o, center)
+                for side in range(2):
+                    sign = 1.0 if side == 0 else -1.0
+                    for c in range(ds.N_ACT):
+                        a[c] = center[c] + sign * step * noise[q, made, c]
+                    X = A if side == 0 else B
+                    X[q] = S[q]
+                    X[q].rng = rng
+                    sta[:], seena[:], ska[:], leavea[:], pfa[:] = st, seen, sk, leave, pf
+                    gain[q, made, side] = _branch(
+                        X[q], sta, seena, ska, leavea, pfa, F, K, P, passages, theta, a, hold,
+                        ticks, m, e[E_UNTIL], e[E_RATIO], minor, major, scratch, obs[q, made],
+                    )
+                eps[q, made] = noise[q, made]
+                made += 1
+            for j in range(MAX_ROBOTS):
+                cx = cy = cw = 0.0
+                if tick >= SETTLE_TICKS:
+                    if j == 0 and e[E_PHASE] == SPELL:
+                        ds.prepare(w, F, K, 0, P, st, seen, sk, m, o)
+                        ds.mlp(theta, o, mu)
+                        cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, mu, sk)
+                    elif j == 0 and e[E_RELEASING] == 1.0:
+                        cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
+                        if not busy:
+                            sp.end_spell(w, F, K, e[E_RATIO])
+                            e[E_RELEASING] = 0.0
+                            cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+                    else:
+                        cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+                ak._send(w, K, j, cx, cy, cw)
+            for _ in range(dk):
+                sp.before_tick(w, touched, before)
+                ak.physics_tick(w, F, K, cs, V, H, work)
+                sp.account(w, F, K, m, touched, before, pf, acc)
+
+
+def vine_loss(params, norm, obs, eps, coef, old_mu, kappa):
+    mu = forward(params["pi"], normed(obs, norm["mean"], norm["std"]))
+    ascent = (coef[:, None] * eps * mu).sum(-1).mean()
+    near = mx.square(mu - old_mu).sum(-1).mean()
+    return -ascent + kappa * near, near
+
+
 class Worlds:
     """Matches that go on from one rollout to the next, and the buffers of one rollout."""
 
@@ -271,6 +443,27 @@ class Worlds:
                      bool(teacher), self.samples, self.minor, self.major, self.obs, self.priv,
                      self.act, self.mean, self.rew, self.done, self.stat, self.last_obs,
                      self.last_priv, self.open)  # fmt: skip
+
+
+class Vines(Worlds):
+    """Worlds that give pairs of branches instead of rollouts."""
+
+    def __init__(self, worlds: int, count: int, threads: int, seed: int):
+        super().__init__(worlds, 1, threads, seed)
+        n = worlds
+        self.branches = (np.zeros(n, ak.WORLD), np.zeros(n, ak.WORLD))
+        self.vobs = np.zeros((n, count, ds.OBS_SIZE))
+        self.eps = np.zeros((n, count, ds.N_ACT))
+        self.gain = np.zeros((n, count, 2))
+
+    def grow(self, theta, step: float, noise, odds: float, hold: int, seconds: float) -> None:
+        ticks = int(seconds / TICK)
+        with thread_limit(self.threads):
+            _vines(self.S, self.ST, self.SEENS, self.SK, self.E, self.LEAVE, self.PF,
+                   self.branches, np.uint64(self.seed), self.F, self.K, self.P, self.passages,
+                   np.ascontiguousarray(theta, float), float(step), noise, float(odds), int(hold),
+                   ticks, self.samples, self.minor, self.major, self.vobs, self.eps,
+                   self.gain)  # fmt: skip
 
 
 # --- networks ---------------------------------------------------------------------------
@@ -546,6 +739,73 @@ def validate(theta: np.ndarray, n: int, threads: int, cache: dict) -> dict:
     return out
 
 
+def _wait_out_trouble(log: Path) -> None:
+    why = _trouble()
+    while why:
+        _say(log, stage="pause", why=why)
+        time.sleep(60)
+        why = _trouble()
+
+
+def _checkpoint(model, meta, run, it, args, threads, cache, log) -> None:
+    if it % args.valid_every == 0:
+        v = validate(model.theta(), args.valid, threads, cache)
+        better = bool(v["skill"]["score"] > meta["best"])
+        if better:
+            meta["best"] = v["skill"]["score"]
+        _say(log, stage="validate", iteration=it, best=better, **v)
+        if better:
+            _store(model, "best.npz", run, meta)
+        _store(model, f"it{it:04d}.npz", run, meta)
+    _store(model, "last.npz", run, meta)
+
+
+def vines(model, meta, run, stop_at, worlds, threads, args, cache, log) -> None:
+    """Improve the skill from paired branches: for each pair, how much better the action nudged
+    by +eps did than the one nudged by -eps, on the same world and stream, moves the network's
+    action along eps; a penalty keeps each step near the last network."""
+    w = Vines(worlds, args.count, threads, seed=5000 + meta["iteration"])
+    rng = np.random.default_rng([11, meta["iteration"]])
+    grad = mx.value_and_grad(vine_loss, argnums=0)
+    model.opt = optim.Adam(learning_rate=args.vine_lr)
+    while time.time() < stop_at:
+        _wait_out_trouble(log)
+        t = time.time()
+        it = meta["iteration"] + 1
+        noise = rng.standard_normal((worlds, args.count, ds.N_ACT))
+        w.grow(model.theta(), args.step, noise, args.odds, args.hold, args.horizon)
+        t_grow = time.time() - t
+        obs = w.vobs.reshape(-1, ds.OBS_SIZE)
+        eps = w.eps.reshape(-1, ds.N_ACT)
+        gain = w.gain.reshape(-1, 2)
+        diff = gain[:, 0] - gain[:, 1]
+        coef = diff / (diff.std() + 1e-8)
+        x = mx.array(obs, mx.float32)
+        old_mu = forward(model.params["pi"], normed(x, model.norm["mean"], model.norm["std"]))
+        data = [x, mx.array(eps, mx.float32), mx.array(coef, mx.float32), old_mu]
+        n = len(obs)
+        near = 0.0
+        updates = 0
+        for _ in range(args.vine_epochs):
+            order = rng.permutation(n)
+            for k in range(0, n - BATCH + 1, BATCH):
+                idx = mx.array(order[k : k + BATCH])
+                (_, nr), g = grad(model.params, model.norm, *(d[idx] for d in data), args.kappa)
+                g, _ = optim.clip_grad_norm(g, 1.0)
+                model.opt.update(model.params, g)
+                mx.eval(model.params, model.opt.state)
+                near, updates = near + float(nr), updates + 1
+        meta["iteration"] = it
+        along = (diff[:, None] * eps).mean(0) / (2.0 * args.step)
+        _say(log, stage="vine", iteration=it, grow_s=round(t_grow, 1),
+             update_s=round(time.time() - t - t_grow, 1), pairs=int(n),
+             value_per_s=float(gain.mean() / args.horizon),
+             diff_sd=float(diff.std()), along=along.round(3).tolist(),
+             moved=near / max(updates, 1))  # fmt: skip
+        _checkpoint(model, meta, run, it, args, threads, cache, log)
+    _say(log, stage="stopped", iteration=meta["iteration"])
+
+
 def train(run: str, minutes: float, worlds: int, steps: int, threads: int, args) -> None:
     out, mirror = _dirs(run)
     out.mkdir(parents=True, exist_ok=True)
@@ -573,6 +833,9 @@ def train(run: str, minutes: float, worlds: int, steps: int, threads: int, args)
         _say(log, stage="validate", iteration=0, **v)
         meta["best"] = v["skill"]["score"]
         _store(model, "best.npz", run, meta)
+    if args.mode == "vine":
+        vines(model, meta, run, stop_at, worlds, threads, args, cache, log)
+        return
     w = Worlds(worlds, steps, threads, seed=1000 + meta["iteration"])
     rng = np.random.default_rng([7, meta["iteration"]])
     grad = mx.value_and_grad(ppo_loss, argnums=0)
@@ -647,6 +910,15 @@ def main() -> None:
     p.add_argument("--valid", type=int, default=1500)
     p.add_argument("--valid-every", type=int, default=10)
     p.add_argument("--reset-best", action="store_true", help="after a change of the reward")
+    p.add_argument("--mode", choices=("ppo", "vine"), default="ppo")
+    p.add_argument("--count", type=int, default=4, help="vine: pairs per world and round")
+    p.add_argument("--step", type=float, default=0.25, help="vine: size of the nudge")
+    p.add_argument("--odds", type=float, default=0.12, help="vine: chance per decision")
+    p.add_argument("--hold", type=int, default=6, help="vine: decisions the nudge is held")
+    p.add_argument("--horizon", type=float, default=6.0, help="vine: s each branch plays")
+    p.add_argument("--kappa", type=float, default=1.0, help="vine: pull toward the last network")
+    p.add_argument("--vine-lr", type=float, default=1e-4)
+    p.add_argument("--vine-epochs", type=int, default=3)
     args = p.parse_args()
     train(args.run, args.minutes, args.worlds, args.steps, args.threads, args)
 
