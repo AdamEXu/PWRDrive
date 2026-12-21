@@ -349,6 +349,13 @@ def _limit(w, j, vx, vy):
 
 @njit
 def _steer(w, F, K, j, P, st, seen, passages, m):
+    px, py = shadow_point(w, F, K, j, P, seen, m)
+    return steer_to(w, F, K, j, P, st, passages, m, px, py, P[P_CLOSING])
+
+
+@njit
+def shadow_point(w, F, K, j, P, seen, m):
+    """Where the shadow stands against mark `m`: goal-side of it, or pushing it off its spot."""
     dx, dy = deny_point(w, F, K, m, seen)
     lead = 0.3
     mx, my = w.x[m] + lead * w.vx[m], w.y[m] + lead * w.vy[m]
@@ -364,6 +371,14 @@ def _steer(w, F, K, j, P, st, seen, passages, m):
         rx, ry, _ = ak._unit(w.x[j] - w.x[m], w.y[j] - w.y[m])
         reach = gap if not touching_allowed else w.half[m] + w.half[j] + 0.05
         px, py = w.x[m] + reach * rx, w.y[m] + reach * ry
+    return px, py
+
+
+@njit
+def steer_to(w, F, K, j, P, st, passages, m, px, py, closing):
+    """The command toward (px, py) against mark `m`, under the rules: away from a pin it lets go
+    of, out of protected zones and hands off the robots in them, no second passage of a pair
+    closed, and toward the mark no faster than `closing` m/s over its own speed."""
     if st[S_FROM] >= 0:
         px, py = st[S_EX], st[S_EY]
     px, py = _keep_out(w, F, K, j, px, py, 0.3)
@@ -384,7 +399,7 @@ def _steer(w, F, K, j, P, st, seen, passages, m):
         elif (i != m or P[P_PUSH] == 0.0) and bumper < 0.1:
             most = 0.0
         elif i == m and d < 1.8:
-            most = w.vx[i] * rx + w.vy[i] * ry + P[P_CLOSING]
+            most = w.vx[i] * rx + w.vy[i] * ry + closing
         else:
             continue
         vx, vy = _no_faster_toward(vx, vy, rx, ry, most)

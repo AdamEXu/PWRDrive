@@ -25,6 +25,7 @@ import numba as nb
 import numpy as np
 
 from . import arena_kernel as ak
+from . import defense_skill as ds
 from . import strategist as sg
 from .arena_config import MAX_ROBOTS, ArenaConfig, arena_kernel_config
 from .config import TICK
@@ -64,14 +65,17 @@ from .kernel import _mix
 OUT = REPO_ROOT / "runs" / "learned_driving" / "defense"
 NONE, HUMAN_DEFENDER, SHADOW, STRATEGIST = 0, 1, 2, 3
 ARMS = {"none": NONE, "human": HUMAN_DEFENDER, "shadow": SHADOW, "gentle": SHADOW,
-        "strategist": STRATEGIST, "strategist gentle": STRATEGIST}  # fmt: skip
+        "strategist": STRATEGIST, "strategist gentle": STRATEGIST, "skill": SHADOW,
+        "skill gentle": SHADOW, "strategist skill": STRATEGIST,
+        "strategist skill gentle": STRATEGIST}  # fmt: skip
 BIN_S, N_BINS = 5.0, 30
 N_REASONS = len(sg.REASONS)
 # Per match: points and scores by robot, then the defender's fouls and contact, then what the
 # strategist did: switches, defending with our hub on and off, holding a post, seconds with more
 # of our alliance across the 2025 line than the cap allows, whether our hub was the first off,
-# defending and switches by 5 s of the match, and evaluations by reason. A switch is between
-# offense or an errand and defense or a post.
+# defending and switches by 5 s of the match, and evaluations by reason; then our robot's
+# crashes into structures, alone and while shoved, opponents it pushes into one, and its impact
+# price on structures. A switch is between offense or an errand and defense or a post.
 O_POINTS, O_SCORES = 0, MAX_ROBOTS
 (
     O_MINOR,
@@ -87,8 +91,12 @@ O_POINTS, O_SCORES = 0, MAX_ROBOTS
     O_POST,
     O_OVER_CAP,
     O_OURS_FIRST_OFF,
-) = range(2 * MAX_ROBOTS, 2 * MAX_ROBOTS + 13)
-O_BINS = O_OURS_FIRST_OFF + 1
+    O_CRASH,
+    O_JAMMED,
+    O_SHOVED,
+    O_STRUCT,
+) = range(2 * MAX_ROBOTS, 2 * MAX_ROBOTS + 17)
+O_BINS = O_STRUCT + 1
 O_SWITCH_BINS = O_BINS + N_BINS
 O_REASONS = O_SWITCH_BINS + N_BINS
 O_SIZE = O_REASONS + N_REASONS
@@ -124,8 +132,9 @@ def _over_cap(w, F, K):
 
 
 @njit
-def _our_move(w, F, K, P, passages, C, offense, mem, o):
-    """Our robot's command under the strategist; `held` is its mode, mark and errand."""
+def _our_move(w, F, K, P, passages, C, offense, mem, o, theta, sk):
+    """Our robot's command under the strategist; `held` is its mode, mark and errand. With a
+    learned skill in `theta` it defends with that instead of the shadow."""
     st, seen, sst, sout, me, opp, held = mem
     first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
     left = (w.ends - w.tick) * TICK
@@ -145,14 +154,27 @@ def _our_move(w, F, K, P, passages, C, offense, mem, o):
         _to_mode(w, F, K, mode, now, mark)
         held[0], held[1] = now, mark
     if now == sg.DEFENSE:
+        if theta.shape[0] > 0:
+            return ds.skill_follow(w, F, K, 0, P, st, seen, passages, mark, theta, sk)
         return shadow_follow(w, F, K, 0, P, st, seen, passages, mark)
     if now == sg.POST:
         return hold_post(w, F, K, 0, P, st, seen, sout[sg.O_POST_X], sout[sg.O_POST_Y])
     return human_decide(w, F, K, 0)
 
 
+@njit
+def _structures(w, F, K, before, o):
+    if w.shitmax[0] >= K.crash_speed > before[0]:
+        o[O_JAMMED if ak._shoved(w, K, 0) else O_CRASH] += 1.0
+    for i in range(w.n):
+        foe = w.team[i] != w.team[0] and w.touch[0, i] < 0.5
+        if foe and w.shitmax[i] >= K.crash_speed > before[i]:
+            o[O_SHOVED] += 1.0
+    o[O_STRUCT] += w.c_shit[0] - before[MAX_ROBOTS]
+
+
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offense, out):
+def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offense, theta, out):
     for q in nb.prange(S.shape[0]):
         w = S[q]
         S[q] = ak._BLANK[0]
@@ -177,6 +199,9 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
         first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
         held = np.array([sg.OFFENSE, -1.0, 0.0])
         mem = (st, seen, sst, sout, me, opp, held)
+        sk = np.empty(ds.K_SIZE)
+        ds.reset_memory(sk)
+        before = np.empty(MAX_ROBOTS + 1)
         cs = np.empty(MAX_CONTACTS, CONTACT)
         V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
         work = np.empty((5, 4))
@@ -193,6 +218,7 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
         pins, touched = np.zeros(MAX_ROBOTS), np.zeros(MAX_ROBOTS)
         for tick in range(total + 1):
             if tick % K.decision_ticks == 0:
+                ds.remember(w, 0, sk, TICK * K.decision_ticks)
                 for j in range(MAX_ROBOTS):
                     cx = cy = cw = 0.0
                     if tick >= SETTLE_TICKS:
@@ -201,13 +227,20 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
                         if j == 0 and arm == STRATEGIST:
                             if tick > quits[0]:
                                 quits[0], held[2] = 1e18, 1.0
-                            cx, cy, cw = _our_move(w, F, K, P, passages, C, offense, mem, o)
+                            cx, cy, cw = _our_move(
+                                w, F, K, P, passages, C, offense, mem, o, theta, sk
+                            )
                             ak._send(w, K, j, cx, cy, cw)
                             continue
                         if tick > quits[j]:
                             quits[j] = 1e18
                             go_climb(w, F, K, j)
-                        if j == 0 and arm == SHADOW:
+                        if j == 0 and arm == SHADOW and theta.shape[0] > 0:
+                            cx, cy, cw = ds.skill_decide(
+                                w, F, K, 0, P, st, seen, passages, theta, sk
+                            )
+                            w.mark[0] = int(st[0])
+                        elif j == 0 and arm == SHADOW:
                             cx, cy, cw = shadow_decide(w, F, K, 0, P, st, seen, passages)
                             w.mark[0] = int(st[0])
                         else:
@@ -215,9 +248,12 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
                     ak._send(w, K, j, cx, cy, cw)
             for i in range(w.n):
                 touched[i] = w.touch[0, i]
+                before[i] = w.shitmax[i] * ak.HIT_FADE
+            before[MAX_ROBOTS] = w.c_shit[0]
             ak.physics_tick(w, F, K, cs, V, H, work)
             if tick < SETTLE_TICKS:
                 continue
+            _structures(w, F, K, before, o)
             mode = int(held[0])
             if arm == STRATEGIST:
                 defending = mode == sg.DEFENSE
@@ -278,11 +314,15 @@ def play_arm(
     offense: float = 0.0,
     scale: dict[str, float] | None = None,
     strategy: dict | None = None,
+    skill: np.ndarray | None = None,
     **shadow,
 ) -> np.ndarray:
     """(match, O_SIZE) for one arm. The same seed gives the same robots in every arm. `scale`
     multiplies the game's capacity, fire rate or accuracy ("accuracy" is the points per FUEL or
-    per visit) for every robot; the strategist keeps its own guesses, changed by `strategy`."""
+    per visit) for every robot; the strategist keeps its own guesses, changed by `strategy`.
+    Arms named with "skill" defend with the learned skill `skill` (`defense_skill.load`)."""
+    if ("skill" in arm) != (skill is not None):
+        raise ValueError(f"arm {arm!r} and the learned skill go together")
     g = game(name)
     K = _kernel_config(g, scale)
     rng = np.random.default_rng([seed, 7])
@@ -295,8 +335,9 @@ def play_arm(
     out = np.zeros((matches, O_SIZE))
     S = np.zeros(matches, ak.WORLD)
     with thread_limit(threads):
+        theta = ds.NONE if skill is None else np.ascontiguousarray(skill, float)
         _matches(S, g.field.arrays, K, seeds, levels, leave, ARMS[arm], P, passage_table(g),
-                 samples, C, float(offense), out)  # fmt: skip
+                 samples, C, float(offense), theta, out)  # fmt: skip
     return out
 
 
@@ -399,13 +440,16 @@ def baseline(name: str, matches: int, seed: int, ratios: tuple[float, ...], thre
     return result
 
 
-def calibrate(name: str, matches: int, seed: int, threads: int) -> dict:
-    """The strategist's priors from the shadow: points per robot and second of its hub being
-    active, the share of a marked robot's points the shadow denies, and its fouls per second of
-    defending and their mean value."""
+def calibrate(name: str, matches: int, seed: int, threads: int, skill: np.ndarray | None = None,
+              none: np.ndarray | None = None) -> dict:  # fmt: skip
+    """The strategist's priors from the shadow, or from the learned `skill`, played all match:
+    points per robot and second of its hub being active, the share of a marked robot's points it
+    denies, and its fouls per second of defending and their mean value."""
     g = game(name)
-    none = play_arm(name, "none", matches, seed, threads)
-    shadow = play_arm(name, "shadow", matches, seed, threads)
+    if none is None:
+        none = play_arm(name, "none", matches, seed, threads)
+    arm = "shadow" if skill is None else "skill"
+    shadow = play_arm(name, arm, matches, seed, threads, skill=skill)
     C = sg.params(name)
     teleop = g.teleop[1] - g.teleop[0]
     active = np.mean([sg.active_s(C, 1.0, f, teleop, 0.0, teleop) for f in (0.0, 1.0)])
@@ -513,6 +557,109 @@ def show_strategy(name: str, result: dict) -> None:
               f"fouls {rows['fouls'].mean:.2f}")  # fmt: skip
 
 
+def skill_table(name: str, matches: int, seed: int, threads: int, skill: np.ndarray) -> dict:
+    """The learned skill against the shadow, each played all match with the shadow's choice of
+    marks, with gentle twins that never push: the share of a marked robot's points denied as
+    `calibrate` counts it, points denied per second of defending, fouls per second of defending,
+    the share of denial that pushing gives, and crashes into structures."""
+    g = game(name)
+    C = sg.params(name)
+    teleop = g.teleop[1] - g.teleop[0]
+    active = np.mean([sg.active_s(C, 1.0, f, teleop, 0.0, teleop) for f in (0.0, 1.0)])
+    none = play_arm(name, "none", matches, seed, threads)
+    arms = {
+        "shadow": play_arm(name, "shadow", matches, seed, threads),
+        "shadow gentle": play_arm(name, "gentle", matches, seed, threads),
+        "skill": play_arm(name, "skill", matches, seed, threads, skill=skill),
+        "skill gentle": play_arm(name, "skill gentle", matches, seed, threads, skill=skill),
+    }
+    rate = ours(none) / 3 / active
+    rng = np.random.default_rng(5)
+    out = {"none": {"theirs": interval(theirs(none)), "crashes": interval(none[:, O_CRASH])}}
+    for arm, o in arms.items():
+        denied = theirs(none) - theirs(o)
+        defending = o[:, O_DEFENDING]
+        out[arm] = {
+            "denial share": ratio_interval(denied, rate.mean() * active * defending / teleop, rng),
+            "denied per s": ratio_interval(denied, defending, rng),
+            "fouls per s": ratio_interval(fouls(o), defending, rng),
+            "fouls": interval(fouls(o)),
+            "pin fouls": interval(o[:, O_MINOR] + o[:, O_MAJOR]),
+            "zone fouls": interval(o[:, O_ZONE]),
+            "foul points": interval(foul_points(name, o)),
+            "crashes": interval(o[:, O_CRASH]),
+            "crashes over none": interval(o[:, O_CRASH] - none[:, O_CRASH]),
+            "crashes while shoved": interval(o[:, O_JAMMED]),
+            "opponents pushed into structures": interval(o[:, O_SHOVED]),
+            "structure impact price": interval(o[:, O_STRUCT]),
+            "contact s": interval(o[:, O_CONTACT]),
+            "pushed back m": interval(o[:, O_BACK]),
+            "defending s": interval(defending),
+            "margin": interval(
+                denied - (ours(none) - ours(o)) - foul_points(name, o) + foul_points(name, none)
+            ),
+        }
+    for arm in ("shadow", "skill"):
+        push = theirs(arms[f"{arm} gentle"]) - theirs(arms[arm])
+        out[arm]["push share"] = ratio_interval(push, theirs(none) - theirs(arms[arm]), rng)
+    out["skill over shadow, denied"] = interval(theirs(arms["shadow"]) - theirs(arms["skill"]))
+    out["skill over shadow, crashes"] = interval(
+        arms["skill"][:, O_CRASH] - arms["shadow"][:, O_CRASH]
+    )
+    return out
+
+
+def stage3(name: str, matches: int, seed: int, threads: int, skill: np.ndarray,
+           priors: dict) -> dict:  # fmt: skip
+    """Offense alone and the strategist defending with the shadow or with the learned skill (its
+    priors `priors` from `calibrate`), at stances 0, -50 and -100, paired on the same seeds."""
+    arms = {"offense": play_arm(name, "none", matches, seed, threads)}
+    for stance in (0, -50, -100):
+        arms[f"shadow {stance:+d}"] = play_arm(
+            name, "strategist", matches, seed, threads, offense=stance
+        )
+        arms[f"skill {stance:+d}"] = play_arm(
+            name, "strategist skill", matches, seed, threads, offense=stance, strategy=priors,
+            skill=skill,
+        )  # fmt: skip
+    gentle = play_arm(name, "strategist skill gentle", matches, seed, threads, strategy=priors,
+                      skill=skill)  # fmt: skip
+    base = arms["offense"]
+    result = {"arms": {}}
+    for arm, o in arms.items():
+        result["arms"][arm] = {
+            "net margin": interval(net(name, o)),
+            "vs offense": interval(net(name, o) - net(name, base)),
+            "fouls": interval(fouls(o)),
+            "foul points": interval(foul_points(name, o)),
+            "defending s": interval(o[:, O_DEFENDING]),
+            "defending s, our hub off": interval(o[:, O_DEF_OFF]),
+            "switches": interval(o[:, O_SWITCHES]),
+            "crashes": interval(o[:, O_CRASH]),
+            "denied": interval(theirs(base) - theirs(o)),
+        }
+    for stance in (0, -50, -100):
+        a, b = arms[f"skill {stance:+d}"], arms[f"shadow {stance:+d}"]
+        result[f"skill over shadow {stance:+d}"] = interval(net(name, a) - net(name, b))
+    zero = arms["skill +0"]
+    result["push share skill +0"] = ratio_interval(
+        theirs(gentle) - theirs(zero), theirs(base) - theirs(zero), np.random.default_rng(5)
+    )
+    return result
+
+
+def show_stage3(name: str, result: dict) -> None:
+    print(f"== {name}")
+    for arm, rows in result["arms"].items():
+        print(f"  {arm:12} net {rows['net margin']}  vs offense {rows['vs offense']}  "
+              f"fouls {rows['fouls'].mean:.2f}  defending {rows['defending s'].mean:5.1f} s  "
+              f"switches {rows['switches'].mean:.1f}  "
+              f"crashes {rows['crashes'].mean:.2f}")  # fmt: skip
+    for k, v in result.items():
+        if k != "arms":
+            print(f"  {k:24} {v}")
+
+
 def show(name: str, result: dict) -> None:
     print(f"== {name}")
     for arm, rows in result["main"].items():
@@ -572,7 +719,12 @@ def realism(matches: int, seed: int, jobs: int, habits: dict | None = None) -> d
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("action", choices=("baseline", "realism", "calibrate", "strategy"))
+    p.add_argument(
+        "action", choices=("baseline", "realism", "calibrate", "strategy", "skill", "stage3")
+    )
+    p.add_argument("--skill", type=Path, default=None, help="a learned skill, for skill, stage3")
+    p.add_argument("--priors-seed", type=int, default=7, help="calibration seed, for stage3")
+    p.add_argument("--priors-matches", type=int, default=600)
     p.add_argument("--game", action="append", help="2025, 2026, ...; repeatable")
     p.add_argument("--matches", type=int, default=600)
     p.add_argument("--seed", type=int, default=20261221)
@@ -589,10 +741,22 @@ def main() -> None:
             args.out.write_text(json.dumps(results, indent=1))
         return
     results = {}
+    skill = ds.load(args.skill) if args.skill else None
     for name in args.game or ("2026", "2025"):
         if args.action == "calibrate":
-            results[name] = calibrate(name, args.matches, args.seed, args.threads)
+            results[name] = calibrate(name, args.matches, args.seed, args.threads, skill)
             print(name, json.dumps(results[name]))
+        elif args.action == "skill":
+            results[name] = skill_table(name, args.matches, args.seed, args.threads, skill)
+            print(name, json.dumps(_plain(results[name]), indent=1))
+        elif args.action == "stage3":
+            priors = calibrate(name, args.priors_matches, args.priors_seed, args.threads, skill)
+            keep = ("denied", "fouls_per_s", "foul_points")
+            priors = {k: v for k, v in priors.items() if k in keep}
+            print(name, "priors", json.dumps(priors))
+            results[name] = stage3(name, args.matches, args.seed, args.threads, skill, priors)
+            results[name]["priors"] = priors
+            show_stage3(name, results[name])
         elif args.action == "strategy":
             results[name] = strategy(name, args.matches, args.seed, args.threads)
             show_strategy(name, results[name])
