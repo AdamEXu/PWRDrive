@@ -38,8 +38,11 @@ DRIVERS = {"v3": str(V3 / "driver.npz"), "planner": "baseline"}
 class Shielded:
     """A controller behind the safety filter, counting per row what the filter did."""
 
-    def __init__(self, spec: EnvSpec, inner, config: ShieldConfig | None = None, **kw):
+    def __init__(
+        self, spec: EnvSpec, inner, config: ShieldConfig | None = None, planner=None, **kw
+    ):
         self.inner = inner
+        self.planner = planner
         self.shield = Shield(spec.field.arrays, config, period=spec.decision_dt,
                              max_omega=spec.max_omega, **kw)  # fmt: skip
         self.counts = np.zeros((0, len(Intervention)), np.int64)
@@ -56,7 +59,8 @@ class Shielded:
             self.unsafe, self.gave_up = np.zeros(n, np.int64), np.zeros(n, bool)
             self.change, self.last = np.zeros(n), np.full((n, 2), np.nan)
         raw = self.inner.act(obs, active)
-        out, kinds = self.shield.filter(obs, raw, active)
+        plan = None if self.planner is None else self.planner.act(obs, active)
+        out, kinds = self.shield.filter(obs, raw, active, plan)
         rows = np.flatnonzero(active)
         np.add.at(self.counts, (rows, kinds[rows]), 1)
         self.unsafe[rows] += self.shield.states["unsafe"][rows]
@@ -92,14 +96,18 @@ def track_change(c, obs: np.ndarray, out: np.ndarray, rows: np.ndarray) -> None:
 
 
 def make(name: str, config: ShieldConfig | None = None):
-    """'v3', 'planner', or either with '+shield' or '+barrier'."""
-    base, _, guard = name.partition("+")
+    """'v3', 'planner', or either with '+shield' or '+barrier'; '+shield+planner' falls back on
+    the whole planner instead of its route-following layer."""
+    base, *guards = name.split("+")
     inner = factory(DRIVERS.get(base, base))
-    if not guard:
+    if not guards:
         return lambda spec: Plain(inner(spec))
-    if guard not in ("shield", "barrier"):
-        raise ValueError(f"unknown guard {guard!r}")
-    return lambda spec: Shielded(spec, inner(spec), config, barrier=guard == "barrier")
+    if guards[0] not in ("shield", "barrier") or guards[1:] not in ([], ["planner"]):
+        raise ValueError(f"unknown guard in {name!r}")
+    planner = factory(DRIVERS["planner"]) if guards[1:] else None
+    return lambda spec: Shielded(spec, inner(spec), config,
+                                 planner=planner(spec) if planner else None,
+                                 barrier=guards[0] == "barrier")  # fmt: skip
 
 
 def arena(game_name: str, delay_ms: int | None) -> ArenaConfig:

@@ -74,6 +74,7 @@ class ShieldConfig:
     margin: float = 0.06  # m of bumper gap kept to structures and parked robots
     margin_growth: float = 0.04  # m more per second ahead, for model error
     hold_s: float = 0.16  # how long a command is assumed to last before braking can start
+    slow_speed: float = 0.0  # m/s; below it only contact itself fails, not the margin
     headway_s: float = 0.05  # m more per m/s of speed, for the plant's unknowns
     cof: float = 0.95  # tire friction the rollout assumes: the low end of the range brakes
     # too curved, the middle too short
@@ -82,7 +83,7 @@ class ShieldConfig:
     still_speed: float = 0.3  # m/s
     progress: float = 0.3  # cost per unit of normalized velocity along the route
     steady: float = 0.15  # cost per unit of normalized change from the last command
-    stuck_s: float = 1.5  # corrected this long without 0.3 m of progress: the planner drives
+    stuck_s: float = 1.0  # corrected this long without 0.3 m of progress: the planner drives
     fallback_s: float = 2.0
     give_up_s: float = 3.0
 
@@ -296,7 +297,10 @@ def _slack(F, P, b, cmd, hist, az0, near, n_near, robots, n_rob, gap0, work, ear
         x += vx * dt
         y += vy * dt
         yaw += w * dt
-        need = P.margin + P.margin_growth * (t + dt) + P.headway_s * math.hypot(vx, vy)
+        speed = math.hypot(vx, vy)
+        need = P.margin + P.margin_growth * (t + dt) + P.headway_s * speed
+        if speed < P.slow_speed:
+            need = 0.0
         need = min(need, floor)
         if t + dt < P.latency_s - 1e-9:
             continue
@@ -325,7 +329,7 @@ def _normalize(P, b, a, out):
 
 
 @njit
-def shield_one(F, P, R, o, a, st, out):
+def shield_one(F, P, R, o, a, st, out, planner):
     """Filter one normalized command `a` (3,) into `out`; returns the `Intervention`. `R` is
     the planner's parameters."""
     b = _body(F, o)
@@ -354,7 +358,10 @@ def shield_one(F, P, R, o, a, st, out):
         st.best_path, st.since_best, st.corrected = path, 0.0, 0.0
     else:
         st.since_best += P.period
-    rx, ry = _route_command(F, R, b, o)
+    if np.isfinite(planner[0]):
+        rx, ry = planner[0] * b.vmax, planner[1] * b.vmax
+    else:
+        rx, ry = _route_command(F, R, b, o)
     want = np.empty(3)
     _normalize(P, b, a, want)
     fallback = st.fallback > 0.0
@@ -500,14 +507,14 @@ def barrier_one(F, P, o, a, st, out):
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _shield_batch(F, P, R, obs, actions, active, states, out, kinds, barrier):
+def _shield_batch(F, P, R, obs, actions, active, states, out, kinds, barrier, planner):
     for i in nb.prange(obs.shape[0]):
         if active[i] and barrier:
             kinds[i] = barrier_one(F, P, obs[i].astype(np.float64),
                                    actions[i].astype(np.float64), states[i], out[i])  # fmt: skip
         elif active[i]:
             kinds[i] = shield_one(F, P, R, obs[i].astype(np.float64), actions[i].astype(np.float64),
-                                  states[i], out[i])  # fmt: skip
+                                  states[i], out[i], planner[i].astype(np.float64))  # fmt: skip
         else:
             out[i] = 0.0
             kinds[i] = 0
@@ -538,8 +545,14 @@ class Shield:
         self.states["best_path"] = 1e9
 
     def filter(
-        self, obs: np.ndarray, actions: np.ndarray, active: np.ndarray | None = None
+        self,
+        obs: np.ndarray,
+        actions: np.ndarray,
+        active: np.ndarray | None = None,
+        planner: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
+        """`planner` (N, 3), the planner's commands, takes the place of its route-following
+        command where it is finite."""
         n = len(obs)
         if len(self.states) != n:
             self.reset(n)
@@ -556,5 +569,6 @@ class Shield:
             out,
             kinds,
             self.barrier,
+            np.full((n, 3), np.nan, np.float32) if planner is None else planner.astype(np.float32),
         )
         return out, kinds
