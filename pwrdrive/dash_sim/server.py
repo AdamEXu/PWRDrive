@@ -139,7 +139,7 @@ class SimRobot:
         self.loops = 0
         self.drive: c.Drive | None = None
         self.last_path: int | None = None
-        self.enabled_at: int | None = None
+        self.clock_loops: int | None = None
         self.next_summary = SUMMARY_S
         self.paths = 0
         log.info("boot_id %d, caps %d, game %s", self.boot, self.caps, world.game.name)
@@ -161,6 +161,8 @@ class SimRobot:
         if event is not None:
             self._report(event)
         self.drive = DRIVE_OF[self.world.mode]
+        if self.drive in (c.Drive.HUMAN, c.Drive.FSD):
+            self.clock_loops = 0 if self.clock_loops is None else self.clock_loops + 1
         self.loops += 1
         if "boot-id-change" in self.o.faults and self.loops % round(30 / c.LOOP_S) == 0:
             self.boot = boot_id()
@@ -216,17 +218,13 @@ class SimRobot:
         self.paths += 1
 
     def _clock(self) -> bytes:
-        enabled = self.drive in (c.Drive.HUMAN, c.Drive.FSD)
-        if self.o.teleop_clock_s <= 0:
-            return c.pack_clock(c.Period.NONE, False, c.NO_CLOCK)
-        if enabled and self.enabled_at is None:
-            self.enabled_at = self.loops
-        if self.enabled_at is None:
+        if self.o.teleop_clock_s <= 0 or self.clock_loops is None:
             return c.pack_clock(c.Period.NONE, False, c.NO_CLOCK)
         length = round(self.o.teleop_clock_s / c.LOOP_S)
-        left = length - (self.loops - self.enabled_at) % length
+        left = length - self.clock_loops % length
         seconds = -(-left * round(c.LOOP_S * 1000) // 1000)
-        return c.pack_clock(c.Period.TELEOP, enabled, min(seconds, c.NO_CLOCK - 1))
+        running = self.drive in (c.Drive.HUMAN, c.Drive.FSD)
+        return c.pack_clock(c.Period.TELEOP, running, min(seconds, c.NO_CLOCK - 1))
 
     def _commands(self) -> None:
         for v in self.pub.cmd.readQueue():

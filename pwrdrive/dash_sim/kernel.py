@@ -46,9 +46,13 @@ def _remember_human(w, K):
 
 
 @njit
-def begin(S, F, K, action):
-    """Commands for the decision that starts now; `action` is robot 0's when the driver has it."""
+def begin(S, F, K, action, own):
+    """Commands for the decision that starts now; `action` is robot 0's when the driver has it.
+    A human-like driver of robot 0 draws from its own stream `own` (1,), so that the others draw
+    the same numbers whoever drives robot 0, and a rollout in which the learned driver has it
+    meets the same future as the next one."""
     w = S[0]
+    shared = w.rng
     for i in range(w.n):
         w.c_hit[i] = w.c_shit[i] = w.c_scrape[i] = w.c_bump[i] = 0.0
         w.c_foul[i] = w.verdict[i] = 0
@@ -63,9 +67,11 @@ def begin(S, F, K, action):
         else:
             if i == 0:
                 _remember_human(w, K)
+                shared, w.rng = w.rng, own[0]
             cx, cy, cw = ak.decide(w, F, K, i)
             cw = clip(cw, -K.max_omega, K.max_omega)
             if i == 0:
+                own[0], w.rng = w.rng, shared
                 w.prev[0, 2] = cw
         ak._send(w, K, i, cx, cy, cw)
 
@@ -126,9 +132,9 @@ def to_driver(S, K):
 
 
 @njit
-def to_human(S, F, K, level):
-    """Robot 0 to a human-like driver of skill `level` who never defends nor breaks down. It
-    keeps our robot's plant and top speed."""
+def to_human(S, F, K, level, own):
+    """Robot 0 to a human-like driver of skill `level` who never defends nor breaks down, drawn
+    from the stream `own`. It keeps our robot's plant and top speed."""
     w = S[0]
     if w.behaviour[0] == BRAIN:
         w.prev[0, 0] *= w.max_speed[0]
@@ -136,9 +142,11 @@ def to_human(S, F, K, level):
         w.prev[0, 2] *= K.max_omega
     elif w.behaviour[0] == PARKED:
         w.prev[0, :] = 0.0
-    top, speed, plant = w.max_speed[0], w.speed[0], w.plant[0].copy()
+    top, plant = w.max_speed[0], w.plant[0].copy()
+    shared, w.rng = w.rng, own[0]
     human_setup(w, F, K, 0, level, -1)
-    w.max_speed[0], w.speed[0] = top, speed
+    own[0], w.rng = w.rng, shared
+    w.max_speed[0] = w.speed[0] = top
     w.plant[0, :] = plant
     w.ht[0, T_DEFEND] = 0.0
     w.ht[0, T_DIES_AT] = 1e18

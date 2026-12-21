@@ -1,4 +1,6 @@
 import math
+import subprocess
+import sys
 import tomllib
 
 import ntcore
@@ -6,11 +8,12 @@ import numpy as np
 import pytest
 
 from pwrdrive.dash_sim import contract as c
-from pwrdrive.dash_sim import field_2026
+from pwrdrive.dash_sim import field_2026, kernel
 from pwrdrive.dash_sim.commands import CommandHandler
 from pwrdrive.dash_sim.contract import Ack, Drive
 from pwrdrive.dash_sim.server import Options, SimRobot, mode_at, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, Mode, SimWorld
+from pwrdrive.learned_driving.config import TICK
 
 BOOT = 12345
 OPTIONS = ["Left", "Right"]
@@ -285,3 +288,109 @@ def test_path_rate_spacing_and_timestamps(run):
 def test_acks(run):
     assert [v for _, v in run["got"][c.ACK]] == [[5, 0], [5, 1], [6, 4], [7, 1], [-1, 5], [-1, 5]]
     assert [v for _, v in run["got"][c.AUTO_SELECTED]] == ["", "Left"]
+
+
+@needs_driver
+def test_the_practice_clock_holds_while_disabled():
+    world = SimWorld("2026", seed=5)
+    options = Options(cycle=parse_cycle("PARKED:1,HUMAN:3,PARKED:2,HUMAN:2"), teleop_clock_s=140)
+    robot = SimRobot(world, options, ntcore.NetworkTableInstance.create(), now=FakeClock())
+    clocks = []
+    for _ in range(400):
+        robot.loop()
+        clocks.append(c.unpack_clock(robot._clock()))
+    robot.close()
+    assert set(clocks[:50]) == {(c.Period.NONE, False, c.NO_CLOCK)}
+    assert clocks[50] == (c.Period.TELEOP, True, 140)
+    assert clocks[199] == (c.Period.TELEOP, True, 138)
+    assert set(clocks[200:300]) == {(c.Period.TELEOP, False, 138)}
+    assert clocks[300] == (c.Period.TELEOP, True, 137)
+    assert clocks[-1] == (c.Period.TELEOP, True, 136)
+
+
+@needs_driver
+def test_our_human_driver_drives_at_our_top_speed():
+    for seed in (1, 2, 3):
+        world = SimWorld("2026", seed=seed)
+        assert world.w["speed"][0] == world.w["max_speed"][0] > 2.0
+        travelled, (x0, y0, *_) = 0.0, world.pose()
+        for _ in range(round(12 / TICK)):
+            world.step()
+            x, y, *_ = world.pose()
+            travelled, x0, y0 = travelled + math.hypot(x - x0, y - y0), x, y
+        assert travelled > 5.0, seed
+
+
+@needs_driver
+def test_our_human_driver_leaves_the_others_random_numbers_alone():
+    world = SimWorld("2026", seed=7)
+    for _ in range(40):
+        world.step()
+    human, driver = world.state.copy(), world.state.copy()
+    kernel.to_driver(driver, world.K)
+    own = world.own.copy()
+    kernel.begin(human, world.F, world.K, np.zeros(3, np.float32), own)
+    kernel.begin(driver, world.F, world.K, np.zeros(3, np.float32), world.own.copy())
+    assert own[0] != world.own[0]
+    assert human["rng"][0] == driver["rng"][0]
+
+
+@needs_driver
+@pytest.mark.parametrize("mode", [Mode.HUMAN, Mode.FSD])
+def test_a_prediction_is_repeatable_and_changes_nothing(mode):
+    world = SimWorld("2026", seed=3)
+    world.set_mode(mode)
+    for _ in range(23):
+        world.step()
+    before = world.state.copy()
+    first = world.predict()
+    assert np.array_equal(first, world.predict())
+    assert world.state.tobytes() == before.tobytes()
+
+
+@needs_driver
+def test_warm_up_leaves_the_world_as_it_was():
+    warm, cold = SimWorld("2026", seed=9), SimWorld("2026", seed=9)
+    warm.warm_up()
+    for mode in (Mode.HUMAN, Mode.FSD):
+        warm.set_mode(mode)
+        cold.set_mode(mode)
+        for _ in range(100):
+            warm.step()
+            cold.step()
+    assert warm.state.tobytes() == cold.state.tobytes()
+    assert warm.target == cold.target
+
+
+NO_COMPILING_AFTER_WARM_UP = """
+import sys
+import numba
+from pwrdrive.dash_sim.world import Mode, SimWorld
+
+def compiled():
+    return {(m, k): len(f.overloads) for m, mod in list(sys.modules.items())
+            if m.startswith("pwrdrive") for k, f in vars(mod).items()
+            if isinstance(f, numba.core.registry.CPUDispatcher)}
+
+world = SimWorld("2026", seed=2)
+world.warm_up()
+before = compiled()
+for mode in (Mode.HUMAN, Mode.PARKED, Mode.FSD, Mode.HUMAN, Mode.FSD):
+    world.set_mode(mode)
+    for k in range(150):
+        world.step()
+        if k % 5 == 0:
+            world.predict()
+world.set_target(3, 4, 1)
+world.step()
+grown = {k: v for k, v in compiled().items() if v != before.get(k, 0)}
+print(grown)
+sys.exit(1 if grown else 0)
+"""
+
+
+@needs_driver
+def test_nothing_compiles_after_warm_up():
+    done = subprocess.run([sys.executable, "-c", NO_COMPILING_AFTER_WARM_UP], capture_output=True,
+                          text=True, timeout=600)  # fmt: skip
+    assert done.returncode == 0, done.stdout + done.stderr

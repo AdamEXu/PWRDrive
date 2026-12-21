@@ -55,6 +55,9 @@ def main() -> None:
     measured = MEASURED[args.game]
     log.warning("learned driver on the %s field: %s", args.game, measured)
     world = SimWorld(args.game, args.driver, seed=seed, human_level=args.level)
+    started = time.monotonic()
+    world.warm_up()
+    log.info("warmed up in %.1f s", time.monotonic() - started)
     options = Options(
         host=args.host,
         port=args.port,

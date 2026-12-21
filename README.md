@@ -145,8 +145,9 @@ uv run python -m pwrdrive.dash_sim        # 127.0.0.1:5810; then: comp-gpui --nt
 ```
 
 `--cycle PARKED:10,HUMAN:20,FSD:40` sets the modes (auto.select is accepted only while PARKED),
-`--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown,
-`--no-fsd-caps` and `--fault <name>` (see `--help`) test the dashboard's failure handling. The
+`--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown that runs while
+enabled and holds while disabled, `--no-fsd-caps` and `--fault <name>` (see `--help`) test the
+dashboard's failure handling. The
 contract lives in `pwrdrive/dash_sim/contract.py`; `SimWorld.set_target(x, y, yaw)` sends the
 learned driver anywhere, and `SimRobot(on_others=...)` gets the other robots every loop for a
 detected-robots topic.

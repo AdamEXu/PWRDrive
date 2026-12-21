@@ -6,6 +6,7 @@ driver at the wheel, the other robots included, and returns where our robot woul
 
 from __future__ import annotations
 
+import copy
 import math
 from collections import Counter
 from dataclasses import dataclass
@@ -108,6 +109,7 @@ class SimWorld:
         kernel.quiet(self.state)
         self.obs = obs[0, :1].copy()
         self.scratch = kernel.scratch()
+        self.own = np.array([seed ^ 0x5DEECE66D], np.uint64)
         self.action = np.zeros(3, np.float32)
         self.mode = Mode.FSD
         self.target: tuple[float, float, float] | None = None
@@ -132,7 +134,7 @@ class SimWorld:
             self._drive_to(self.pending or self._next_target())
             self.pending = None
         elif mode == Mode.HUMAN:
-            kernel.to_human(self.state, self.F, self.K, self.human_level)
+            kernel.to_human(self.state, self.F, self.K, self.human_level, self.own)
         else:
             kernel.to_parked(self.state)
         self.mode = mode
@@ -144,16 +146,31 @@ class SimWorld:
         if not (0.0 <= x <= self.F.length and 0.0 <= y <= self.F.width):
             raise ValueError(f"({x}, {y}) is off the field")
         if self.mode == Mode.FSD:
-            self._drive_to((x, y, wrap(yaw)))
+            self._drive_to((x, y, wrap(float(yaw))))
         else:
-            self.pending = (x, y, wrap(yaw))
+            self.pending = (x, y, wrap(float(yaw)))
+
+    def warm_up(self) -> None:
+        """Compile every numba function that any mode needs, on a copy of the world, so that no
+        mode's first loop waits for the compiler. This world is left as it was."""
+        twin = copy.copy(self)
+        twin.state, twin.obs, twin.action = self.state.copy(), self.obs.copy(), self.action.copy()
+        twin.own, twin.scratch = self.own.copy(), kernel.scratch()
+        twin.rng = np.random.default_rng(0)
+        twin.events, twin.counts = [], Counter()
+        for mode in (Mode.PARKED, Mode.HUMAN, Mode.FSD):
+            twin.set_mode(mode)
+            for _ in range(2 * self.dt_ticks):
+                twin.step()
+            twin.predict()
+        twin.set_target(self.F.length / 2, self.F.width / 2, 0.0)
 
     def step(self) -> Event | None:
         S, F, K = self.state, self.F, self.K
         if int(self.w["tick"]) % self.dt_ticks == 0:
             if self.mode == Mode.FSD:
                 self.action = self.policy.act(self.obs, ACTIVE)[0]
-            kernel.begin(S, F, K, self.action)
+            kernel.begin(S, F, K, self.action, self.own)
         verdict = int(kernel.tick(S, F, K, *self.scratch))
         event = self._judge(verdict) if verdict else None
         if int(self.w["tick"]) % self.dt_ticks == 0:
@@ -190,12 +207,13 @@ class SimWorld:
             kernel.ghost(S, F, K, float(m[M_MAIN_X]), float(m[M_MAIN_Y]), float(m[M_YAW]), obs[0])
         else:
             kernel.observe(S, F, K, obs[0])
+        own = self.own.copy()
         xy = np.zeros((self.points, 2))
         xy[0] = S[0]["x"][0], S[0]["y"][0]
         k = 0
         while k < self.horizon:
             if int(S[0]["tick"]) % self.dt_ticks == 0:
-                kernel.begin(S, F, K, self.policy.act(obs, ACTIVE)[0])
+                kernel.begin(S, F, K, self.policy.act(obs, ACTIVE)[0], own)
             k = kernel.run_until_decision(
                 S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch
             )
@@ -219,7 +237,7 @@ class SimWorld:
     def _drive_to(self, target: tuple[float, float, float]) -> None:
         self.target = target
         self.dwell_until = -1.0
-        kernel.set_task(self.state, self.F, self.K, *target)
+        kernel.set_task(self.state, self.F, self.K, *map(float, target))
 
     def _next_target(self) -> tuple[float, float, float]:
         """A spot in one of our alliance's places, pickup and score by turns, as a robot cycling
