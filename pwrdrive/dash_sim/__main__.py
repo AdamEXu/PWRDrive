@@ -2,6 +2,7 @@
 
 uv run python -m pwrdrive.dash_sim                     # 127.0.0.1:5810, 2026 field
 uv run python -m pwrdrive.dash_sim --game 2025 --cycle PARKED:10,HUMAN:20,FSD:40
+uv run python -m pwrdrive.dash_sim --record runs/dash_sim/run.wpilog
 """
 
 import os
@@ -19,6 +20,7 @@ import time  # noqa: E402
 import ntcore  # noqa: E402
 
 from . import contract as c  # noqa: E402
+from .record import Recorder  # noqa: E402
 from .server import FAULTS, Clock, Options, SimRobot, parse_cycle, start_server  # noqa: E402
 from .world import DEFAULT_DRIVER, GAMES, MEASURED, SimWorld  # noqa: E402
 
@@ -45,6 +47,7 @@ def main() -> None:
     p.add_argument("--autos", default=",".join(("Left", "Middle", "Right")))
     p.add_argument("--fault", action="append", choices=FAULTS, default=[])
     p.add_argument("--seconds", type=float, default=0.0, help="stop after this long; 0 = never")
+    p.add_argument("--record", metavar="PATH.wpilog", help="log every /dash topic to a wpilog")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     os.nice(10)
@@ -69,6 +72,11 @@ def main() -> None:
         measured=measured,
     )
     inst, folder = start_server(args.host, args.port)
+    recorder = None
+    if args.record:
+        header = f"pwrdrive.dash_sim game={args.game} seed={seed} cycle={args.cycle}"
+        recorder = Recorder(inst, args.record, header)
+        log.info("recording to %s", args.record)
     clock = Clock()
     robot = SimRobot(world, options, inst, now=clock.stamp)
     log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,
@@ -86,9 +94,13 @@ def main() -> None:
         while not stop and not (args.seconds and time.monotonic() - started >= args.seconds):
             clock.wait()
             robot.loop()
+            if recorder is not None and robot.loops % round(1 / c.LOOP_S) == 0:
+                recorder.flush()
     finally:
         log.info("stopping after %.1f s, %d late loops", robot.t, clock.overruns)
         robot.close()
+        if recorder is not None:
+            recorder.close()
         inst.stopServer()
         ntcore.NetworkTableInstance.destroy(inst)
         shutil.rmtree(folder, ignore_errors=True)

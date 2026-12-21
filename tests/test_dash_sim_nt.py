@@ -1,7 +1,9 @@
 """Connects to a running simulator over NT4 as the dashboard would and checks what it reads."""
 
+import json
 import math
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -11,6 +13,7 @@ import numpy as np
 import pytest
 
 from pwrdrive.dash_sim import contract as c
+from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER
 
 pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
@@ -26,11 +29,12 @@ def free_port() -> int:
 
 
 @pytest.fixture(scope="module")
-def session():
+def session(tmp_path_factory):
     port = free_port()
+    wpilog = tmp_path_factory.mktemp("nt") / "run.wpilog"
     sim = subprocess.Popen(
         [sys.executable, "-m", "pwrdrive.dash_sim", "--port", str(port), "--cycle", CYCLE,
-         "--teleop-clock", "140", "--seed", "4", "--seconds", "120"],
+         "--teleop-clock", "140", "--seed", "4", "--seconds", "120", "--record", str(wpilog)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
     inst = ntcore.NetworkTableInstance.create()
@@ -79,13 +83,16 @@ def session():
             got["selected"] += [v.value for v in selected.readQueue()]
             time.sleep(0.01)
         types = {n: inst.getTopic(n).getTypeString() for n in c.TOPICS}
-        yield {
+        out = {
             "got": got,
             "hello": list(hello.get()),
             "types": types,
             "schemas": {k: bytes(s.get()).decode() for k, s in schemas.items()},
             "options": list(options.get()),
         }
+        sim.terminate()
+        sim.wait(timeout=20)
+        yield out | {"record": record.read(wpilog)}
     finally:
         ntcore.NetworkTableInstance.destroy(inst)
         sim.terminate()
@@ -163,3 +170,18 @@ def test_acks(session):
         [11, 0], [11, 1], [12, 4], [13, 2], [-1, 5], [-1, 5], [14, 3], [15, 5], [15, 0]
     ]  # fmt: skip
     assert session["got"]["selected"][0] == "" and session["got"]["selected"][-1] == "Left"
+
+
+def test_the_recording_has_every_value_at_its_nt_timestamp(session):
+    log, got = session["record"], session["got"]
+    for name in (c.STATE, c.CLOCK, c.MOTION, c.PATH):
+        read = [(t, bytes(v)) for t, v in got[name]]
+        logged = log["NT:" + name].records
+        first, last = read[0][0], read[-1][0]
+        assert len(read) >= 3
+        assert read == sorted(r for r in logged if first <= r[0] <= last), name
+    acks = [list(struct.unpack(f"<{len(v) // 8}q", v)) for _, v in log["NT:" + c.ACK].records]
+    assert acks == got["ack"]
+    assert len(log["NT:" + c.CMD].records) == 9
+    connections = [json.loads(v) for _, v in log["NTConnection"].records]
+    assert [x["connected"] for x in connections][:1] == [True]

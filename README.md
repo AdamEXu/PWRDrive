@@ -152,6 +152,20 @@ contract lives in `pwrdrive/dash_sim/contract.py`; `SimWorld.set_target(x, y, ya
 learned driver anywhere, and `SimRobot(on_others=...)` gets the other robots every loop for a
 detected-robots topic.
 
+`--record PATH.wpilog` logs the run for replay, through ntcore's own entry data log: every `/dash`
+topic and every `/.schema/struct:*` schema, each value at its NT timestamp (integer µs, the same
+number a client reads as the value's server time), `/dash/cmd` as received and `/dash/ack` as
+answered, and `NTConnection` for connects and disconnects. Entries are named as WPILib's
+DataLogManager names them, `NT:` + the topic (`NT:/dash/motion`); an NT `int[]` is `int64[]` in
+the log, and timestamps are as published, faults included (`stale-path`, `timestamps-x1000`).
+Records need not be in timestamp order. AdvantageScope opens the file; `dash_sim.record.read(path)`
+reads it back in Python.
+
+```sh
+uv run python -m pwrdrive.dash_sim --seed 1 --cycle PARKED:8,HUMAN:24,FSD:46,HUMAN:16 \
+    --teleop-clock 140 --seconds 94 --record runs/dash_sim/sample_seed1.wpilog   # 94 s, 270 KB
+```
+
 **The learned driver crashes on the 2026 field.** It was trained on the 2025 field only. Among
 human-like robots (`python -m pwrdrive.dash_sim.measure --episodes 2000`) it ends a trip in a
 crash this often, with this simulator's noise-free sensing (with training's sensor noise:
