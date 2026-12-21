@@ -14,7 +14,15 @@ from pwrdrive.learned_driving.arena_kernel import OBS_PAST, OBS_TRACKS
 from pwrdrive.learned_driving.config import Outcome, seeds_for
 from pwrdrive.learned_driving.human_config import game
 from pwrdrive.learned_driving.kernel import OBS_GAP, OBS_LIMITS, OBS_PREV, OBS_VEL, VEL_SCALE
-from pwrdrive.learned_driving.shield import Intervention, Shield, ShieldConfig, _protected
+from pwrdrive.learned_driving.shield import (
+    PARTNER_HARD_MPS,
+    Intervention,
+    Shield,
+    ShieldConfig,
+    _protected,
+    closing_speed,
+    hard_partner_hit,
+)
 
 N = 48
 
@@ -97,9 +105,9 @@ def test_robots_are_no_reason_to_step_in_unless_asked_or_a_foul_is_likely(env):
     alone = kinds(robot_ahead(obs, 30.0))
     free = alone == Intervention.NONE
     assert free.sum() >= 3
-    np.testing.assert_array_equal(kinds(robot_ahead(obs, 1.8, still_s=2.0)), alone)
+    np.testing.assert_array_equal(kinds(robot_ahead(obs, 1.8, still_s=2.0, foe=True)), alone)
     np.testing.assert_array_equal(kinds(robot_ahead(obs, 1.8, foe=True)), alone)
-    assert (kinds(robot_ahead(obs, 1.8, still_s=2.0), avoid_parked=True)[free] != 0).all()
+    assert (kinds(robot_ahead(obs, 1.8, still_s=2.0, foe=True), avoid_parked=True)[free] != 0).all()
     assert (kinds(robot_ahead(obs, 1.8, foe=True, pin=0.8))[free] != 0).all()
 
 
@@ -132,3 +140,34 @@ def test_the_barrier_alternative_slows_toward_a_wall(env):
     bare = ram(env, 0.0, None)
     limited = ram(env, 0.0, shield)
     assert (limited == Outcome.HIT_STRUCTURE).mean() < (bare == Outcome.HIT_STRUCTURE).mean()
+
+
+def test_closing_speed_is_along_the_line_between_the_centres():
+    assert closing_speed(1.0, 0.0, 1.5, 0.0, 0.5, 0.0) == pytest.approx(1.0)
+    assert closing_speed(1.0, 1.0, 1.0, 0.0, 0.0, 0.0) == pytest.approx(np.sqrt(0.5))
+    assert closing_speed(1.0, 0.0, 0.0, 3.0, 0.0, 0.0) == pytest.approx(0.0)
+    assert closing_speed(1.0, 0.0, -1.0, 0.0, 0.0, 0.0) == pytest.approx(-1.0)
+
+
+@pytest.mark.parametrize(("closing", "hard"), [(0.99, False), (1.01, True)])
+def test_a_partner_hit_counts_only_above_the_limit(closing, hard):
+    assert hard_partner_hit(0.0, closing, closing, PARTNER_HARD_MPS) == hard
+    assert not hard_partner_hit(0.0, closing, -0.1, PARTNER_HARD_MPS)
+    assert not hard_partner_hit(0.1, closing, closing, PARTNER_HARD_MPS)
+
+
+def test_a_partner_ahead_matters_only_for_a_hard_hit(env):
+    field = env.field.arrays
+
+    def kinds(o, want):
+        return Shield(field).filter(o, want)[1]
+
+    fast = moving(open_space(env), 3.5)
+    want = fast[:, OBS_PREV : OBS_PREV + 3].copy()
+    free = kinds(robot_ahead(fast, 30.0), want) == Intervention.NONE
+    assert free.sum() >= 3
+    assert (kinds(robot_ahead(fast, 1.2), want)[free] != Intervention.NONE).all()
+    slow = moving(open_space(env), 0.4)
+    want = slow[:, OBS_PREV : OBS_PREV + 3].copy()
+    np.testing.assert_array_equal(kinds(robot_ahead(slow, 1.2), want),
+                                  kinds(robot_ahead(slow, 30.0), want))  # fmt: skip

@@ -1,20 +1,24 @@
 """A safety filter between any driver and the drivetrain: it keeps our robot off structures and
-off robots that stand still, and changes nothing else.
+out of likely fouls, and changes nothing else.
 
 Every decision it rolls the driver's command forward through a model of the drivetrain, from
-what the observation shows: the commands still on their way, `latency_s` of them, then the new
-command for one decision, then full braking. The command passes if that keeps a margin to every
-structure and every parked robot; braking is always available against things that stand still,
-so a robot that only ever takes such commands never drives into one. Otherwise it takes the
-cheapest command that passes, from: the same command slower, turned aside, the hand-written
-planner's route-following command, and a stop. Cheapest means closest to what the driver wanted,
-with a bonus for progress along the route. Moving robots are left to the driver: contact with
-them is allowed, and being hit is not our crash.
+what the observation shows: the commands still on their way, then the new command for
+`hold_s`, then braking. It does so for the shortest and the longest command delay assumed, and
+while the wheel angles are only a guess, with them turned either way. The command passes if
+every rollout keeps a margin to the structures and commits no likely foul: driving into an
+opponent inside a protected zone of the game file, or closer to one we are being counted for
+pinning. Braking is always available against what stands still, so a robot that only ever
+takes such commands does not drive into a structure. Otherwise it takes the cheapest command
+that passes, from: the same command slower, turned aside, the hand-written planner's
+route-following command, and a stop. Cheapest means closest to what the driver wanted, with a
+bonus for progress along the route.
 
-When the robot makes no progress while being corrected, the planner's command drives for a
-while, still filtered. When nothing passes for `give_up_s`, the filter says it gave up.
+Other contact with robots is normal in FRC and no reason to step in; keeping off robots that
+stand still is an option (`avoid_parked`). When the robot makes no progress while being
+corrected, the planner's route-following command drives for a while, still filtered. When
+nothing passes for `give_up_s`, the filter says it gave up.
 
-    shield = Shield(field.arrays)
+    shield = Shield(field.arrays, rules=game.rules, mirrored=game.mirrored)
     safe, kinds = shield.filter(obs, actions)      # (N, ARENA_OBS_SIZE), (N, 3)
 """
 
@@ -53,6 +57,8 @@ from .kernel import (
 
 _RP = RobotParams()
 HISTORY = 4
+PARTNER_HARD_MPS = 1.0  # m/s of closing speed above which running into a partner counts
+TOUCH = 0.02  # m of bumper gap that counts as contact, as in `contact.TOUCH_GAP`
 
 
 class Intervention(IntEnum):
@@ -86,6 +92,7 @@ class ShieldConfig:
     still_speed: float = 0.3  # m/s
     foul_gap: float = 0.15  # m: closer than this to an opponent in a protected zone is a foul
     pin_warn: float = 0.5  # share of the pin limit counted against us: no closer to that robot
+    partner_hard_mps: float = PARTNER_HARD_MPS
     progress: float = 0.3  # cost per unit of normalized velocity along the route
     steady: float = 0.15  # cost per unit of normalized change from the last command
     stuck_s: float = 1.0  # corrected this long without 0.3 m of progress: the planner drives
@@ -99,9 +106,9 @@ ShieldParams = namedtuple(
      "zones", "mirrored", "foe", "field_length", "field_width"),
 )  # fmt: skip
 TARGET, VISITOR = 0, 1  # `human_config.WHO`
-PARKED_ROBOT, FOE, PINNED = 0, 1, 2
-CAUSES = ("none", "structure", "parked robot", "likely foul", "stuck")
-NO_CAUSE, STRUCTURE, PARKED_CAUSE, FOUL, STUCK = range(len(CAUSES))
+PARKED_ROBOT, FOE, PINNED, PARTNER = 0, 1, 2, 3
+CAUSES = ("none", "structure", "parked robot", "partner hard hit", "likely foul", "stuck")
+NO_CAUSE, STRUCTURE, PARKED_CAUSE, PARTNER_CAUSE, FOUL, STUCK = range(len(CAUSES))
 
 
 def _params(c: ShieldConfig, period, max_omega, rules, mirrored: bool, team: int, field):
@@ -190,8 +197,8 @@ def _sent(P, o, b, hist):
 @njit
 def _others(P, o, others):
     """The robots that matter, as (kind, x, y relative to us, vx, vy, radius grown by their
-    sigma): parked ones if asked for, opponents where the game has protected zones, and those
-    we are close to being called for pinning."""
+    sigma): parked ones if asked for, opponents where the game has protected zones, those we
+    are close to being called for pinning, and partners, which only a hard hit concerns."""
     n = 0
     for r in range(MAX_ROBOTS - 1):
         q = OBS_TRACKS + r * TRACK_SIZE
@@ -205,6 +212,8 @@ def _others(P, o, others):
             kind = FOE
         elif P.avoid_parked and 2.0 * o[q + 9] >= P.still_s and math.hypot(vx, vy) <= P.still_speed:
             kind, vx, vy = PARKED_ROBOT, 0.0, 0.0
+        elif not foe:
+            kind = PARTNER
         else:
             continue
         others[n, 0] = kind
@@ -242,10 +251,25 @@ def _protected(P, x, y, half, fx, fy, foe_half):
 
 
 @njit
+def closing_speed(rx, ry, vx, vy, ovx, ovy):
+    """Relative speed along the line between two robot centres, positive while they close:
+    the other robot at (rx, ry) from us, our velocity (vx, vy), its (ovx, ovy)."""
+    d = max(math.hypot(rx, ry), 1e-9)
+    return ((vx - ovx) * rx + (vy - ovy) * ry) / d
+
+
+@njit
+def hard_partner_hit(gap, closing, ours, limit):
+    """Contact with a partner counts only when it is hard, and only when we drive into it."""
+    return gap < TOUCH and closing > limit and ours > 0.0
+
+
+@njit
 def _foul_room(P, others, n_oth, x, y, yaw, half, vx, vy, t, ox, oy, gaps0):
     """Least room in m before a likely foul of ours: driving into an opponent in a protected
-    zone, or closer to one we are about to be called for pinning. Their driving into us is
-    theirs, as the referee and the arena blame whoever brought most of the approach speed."""
+    zone, or closer to one we are about to be called for pinning, or a hard hit on a partner.
+    An opponent's driving into us is theirs, as the referee and the arena blame whoever brought
+    most of the approach speed."""
     room = 1e9
     for j in range(n_oth):
         kind = int(others[j, 0])
@@ -257,6 +281,12 @@ def _foul_room(P, others, n_oth, x, y, yaw, half, vx, vy, t, ox, oy, gaps0):
             continue
         d = max(math.hypot(rx, ry), 1e-6)
         ours = (vx * rx + vy * ry) / d
+        if kind == PARTNER:
+            gap = _square_to_disc(rx, ry, yaw, half, others[j, 5])
+            closing = closing_speed(rx, ry, vx, vy, others[j, 3], others[j, 4])
+            if hard_partner_hit(gap, closing, ours, P.partner_hard_mps):
+                room = min(room, gap - TOUCH)
+            continue
         if ours < max(-(others[j, 3] * rx + others[j, 4] * ry) / d, 0.1):
             continue
         gap = _square_to_disc(rx, ry, yaw, half, others[j, 5])
@@ -435,20 +465,23 @@ def _normalize(P, b, a, out):
 
 @njit
 def _cause(F, P, b, want, others, n_oth, args, st):
-    """What the driver's command would have run into: structures first, then parked robots."""
+    """What the driver's command would have run into: structures first, then parked robots,
+    then partners."""
     hist, az, near, n_near, _, _, gaps0, gap0, work = args
     if _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work, True,
               st) < 0.0:  # fmt: skip
         return STRUCTURE
-    parked = others.copy()
-    k = 0
-    for j in range(n_oth):
-        if others[j, 0] == PARKED_ROBOT:
-            parked[k] = others[j]
-            k += 1
-    if k and _slack(F, P, b, want, hist, az, near, n_near, parked, k, gaps0, gap0, work,
-                    True, st) < 0.0:  # fmt: skip
-        return PARKED_CAUSE
+    some = others.copy()
+    some_gaps = gaps0.copy()
+    for kind, cause in ((PARKED_ROBOT, PARKED_CAUSE), (PARTNER, PARTNER_CAUSE)):
+        k = 0
+        for j in range(n_oth):
+            if others[j, 0] == kind:
+                some[k], some_gaps[k] = others[j], gaps0[j]
+                k += 1
+        if k and _slack(F, P, b, want, hist, az, near, n_near, some, k, some_gaps, gap0, work,
+                        True, st) < 0.0:  # fmt: skip
+            return cause
     return FOUL
 
 

@@ -171,7 +171,8 @@ def report(e: np.ndarray, c) -> dict:
         r["unsafe"] = float(c.unsafe.sum() / max(total, 1))
         r["causes"] = {k: float(c.causes[:, i].sum() / max(total, 1)) for i, k in
                        enumerate(CAUSES) if i}  # fmt: skip
-        r["robot_caused"] = r["causes"]["parked robot"] + r["causes"]["likely foul"]
+        r["robot_caused"] = sum(r["causes"][k] for k in ("parked robot", "partner hard hit",
+                                                          "likely foul"))  # fmt: skip
         r["gave_up"] = float(c.gave_up.mean())
     return r
 

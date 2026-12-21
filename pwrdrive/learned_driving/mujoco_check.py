@@ -5,6 +5,8 @@
         --out runs/learned_driving/v2/eval/mujoco
     uv run python -m pwrdrive.learned_driving.mujoco_check --controllers v3 v2 retuned \
         --split held_out_v3 --out runs/learned_driving/v3/eval/mujoco
+    uv run python -m pwrdrive.learned_driving.mujoco_check --controllers v3 v3+shield \
+        --out runs/learned_driving/shield/mujoco
 
 The robot under test is the real `Sim` robot: four torque-limited modules on a battery, tire
 friction under the measured wheel loads, pitch and roll. The other robots, the sensor error,
@@ -45,6 +47,7 @@ from .evaluate import load_controller, summarize
 from .geometry import clip
 from .human_population import V3
 from .kernel import drive_tick, end_decision, plan_others, world_tick, write_obs
+from .shield_eval import make as shielded
 
 _FIELD = """
 [field]
@@ -77,6 +80,7 @@ ARENA_CONTROLLERS = {
     "v3": str(V3 / "driver.npz"),
     "control": str(V3 / "control.npz"),
     "retuned": "baseline",
+    "v3+shield": shielded("v3+shield"),
 }
 
 

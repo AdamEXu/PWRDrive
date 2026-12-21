@@ -33,7 +33,7 @@ from pwrdrive.learned_driving.field import REPO_ROOT, load_field
 from pwrdrive.learned_driving.geometry import push_to_free, structure_gap, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
 from pwrdrive.learned_driving.human_kernel import M_MAIN_X, M_MAIN_Y, M_YAW
-from pwrdrive.learned_driving.shield import Intervention, Shield, fresh
+from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention, Shield, fresh
 
 from . import kernel
 
@@ -247,16 +247,18 @@ class SimWorld:
         w = S[0]
         touched, fouls = float(w["structure_s"][0]), int(w["protected"][0] + w["fouls"][0])
         self.contact_in_s = self.foul_in_s = math.inf
+        hit = np.zeros(1)
         k = 0
         while k < self.horizon:
             if int(S[0]["tick"]) % self.dt_ticks == 0:
                 kernel.begin(S, F, K, self._act(obs, states), own)
             k = kernel.run_until_decision(
-                S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch
+                S, F, K, obs[0], xy, k, self.horizon, self.every, *self.scratch, hit
             )
             if math.isinf(self.contact_in_s) and float(w["structure_s"][0]) > touched:
                 self.contact_in_s = k * TICK
-            if math.isinf(self.foul_in_s) and int(w["protected"][0] + w["fouls"][0]) > fouls:
+            foul = int(w["protected"][0] + w["fouls"][0]) > fouls or hit[0] > PARTNER_HARD_MPS
+            if math.isinf(self.foul_in_s) and foul:
                 self.foul_in_s = k * TICK
         self.predicted_contact = not math.isinf(self.contact_in_s)
         self.predicted_foul = not math.isinf(self.foul_in_s)
@@ -264,8 +266,8 @@ class SimWorld:
 
     def engage_refused(self, within_s: float = ENGAGE_S) -> bool:
         """Whether FSD should refuse to start now: its first plan, filtered as FSD would be,
-        hits a structure or commits a likely foul within `within_s`. Contact with robots that
-        breaks no rule is no reason."""
+        hits a structure, commits a likely foul or hits a partner harder than PARTNER_HARD_MPS
+        within `within_s`. Other contact with robots is no reason."""
         if self.mode == Mode.PARKED:
             return True
         if self.mode == Mode.HUMAN:

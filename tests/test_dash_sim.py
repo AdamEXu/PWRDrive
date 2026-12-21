@@ -15,7 +15,7 @@ from pwrdrive.dash_sim.paths import disagreement
 from pwrdrive.dash_sim.server import GAVE_UP, Options, SimRobot, mode_at, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, Mode, SimWorld
 from pwrdrive.learned_driving.config import TICK
-from pwrdrive.learned_driving.shield import Intervention
+from pwrdrive.learned_driving.shield import PARTNER_HARD_MPS, Intervention
 
 BOOT = 12345
 OPTIONS = ["Left", "Right"]
@@ -443,3 +443,17 @@ def test_plans_that_agree_do_not_disagree():
     line = np.stack([np.arange(16) * 0.2, np.zeros(16)], 1)
     assert disagreement(line, line + [0.1, 0.0], 0.1, 0.2) == pytest.approx(0.0)
     assert disagreement(line, line + [0.1, 0.3], 0.1, 0.2) == pytest.approx(0.3)
+
+
+@needs_driver
+@pytest.mark.parametrize(("speed", "hard"), [(0.99, False), (1.01, True)])
+def test_a_plan_that_runs_into_a_partner_counts_only_a_hard_hit(speed, hard):
+    world = SimWorld("2026", seed=4)
+    w = world.state[0]
+    j = next(j for j in range(1, int(w["n"])) if w["team"][j] == w["team"][0])
+    w["x"][0], w["y"][0], w["yaw"][0] = 5.0, 4.0, 0.0
+    w["x"][j], w["y"][j], w["yaw"][j] = 5.0 + w["half"][0] + w["half"][j] + 0.01, 4.0, 0.0
+    w["vx"][0], w["vy"][0], w["vx"][j], w["vy"][j] = speed + 0.2, 0.0, 0.2, 0.0
+    closing = kernel.partner_hit(world.state[0])
+    assert closing == pytest.approx(speed)
+    assert (closing > PARTNER_HARD_MPS) == hard

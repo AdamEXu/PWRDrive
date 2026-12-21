@@ -15,10 +15,11 @@ import numpy as np
 from pwrdrive.learned_driving import arena_kernel as ak
 from pwrdrive.learned_driving.arena_config import MAX_ROBOTS, Behaviour
 from pwrdrive.learned_driving.config import TICK
-from pwrdrive.learned_driving.contact import CONTACT, MAX_CONTACTS
-from pwrdrive.learned_driving.geometry import clip, njit, route, route_table
+from pwrdrive.learned_driving.contact import CONTACT, MAX_CONTACTS, TOUCH_GAP
+from pwrdrive.learned_driving.geometry import clip, njit, robot_gap, route, route_table
 from pwrdrive.learned_driving.human_kernel import T_DEFEND, T_DIES_AT, human_setup
 from pwrdrive.learned_driving.kernel import OMEGA_SCALE, VEL_SCALE
+from pwrdrive.learned_driving.shield import closing_speed
 
 BRAIN, PARKED, HUMAN = int(Behaviour.BRAIN), int(Behaviour.PARKED), int(Behaviour.HUMAN)
 DRIVER = 0
@@ -179,12 +180,32 @@ def quiet(S):
 
 
 @njit
-def run_until_decision(S, F, K, obs, xy, k, horizon, every, cs, V, H, work):
+def partner_hit(w):
+    """The hardest closing speed, along the line between the centres, at which robot 0 is
+    driving into a partner it touches now; 0 when there is none."""
+    hardest = 0.0
+    for j in range(1, w.n):
+        if w.team[j] != w.team[0]:
+            continue
+        if robot_gap(w.x[0], w.y[0], w.yaw[0], w.half[0], w.x[j], w.y[j], w.yaw[j],
+                     w.half[j]) >= TOUCH_GAP:  # fmt: skip
+            continue
+        rx, ry = w.x[j] - w.x[0], w.y[j] - w.y[0]
+        if w.vx[0] * rx + w.vy[0] * ry <= 0.0:
+            continue
+        hardest = max(hardest, closing_speed(rx, ry, w.vx[0], w.vy[0], w.vx[j], w.vy[j]))
+    return hardest
+
+
+@njit
+def run_until_decision(S, F, K, obs, xy, k, horizon, every, cs, V, H, work, hit):
     """Ticks until the next decision is due or `horizon` ticks have passed since the rollout
-    began; robot 0's position goes to xy[k // every] every `every` ticks. Returns k."""
+    began; robot 0's position goes to xy[k // every] every `every` ticks, and the hardest
+    `partner_hit` so far to hit[0]. Returns k."""
     w = S[0]
     while k < horizon:
         tick(S, F, K, cs, V, H, work)
+        hit[0] = max(hit[0], partner_hit(w))
         k += 1
         if k % every == 0:
             xy[k // every, 0], xy[k // every, 1] = w.x[0], w.y[0]
