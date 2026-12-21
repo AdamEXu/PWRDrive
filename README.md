@@ -387,12 +387,17 @@ count against us, 0.3 per metre the mark is pushed back, and crash costs. Two im
 there. PPO, rewarded against a twin world in which the shadow plays the same spell, and paired
 branches (`--mode vine`): the same world twice on the same random stream, the action nudged one
 way and the other for half a second, both played on 6 s. Independent plays of one spell differ by
-about 8 points, paired branches by about 2. Copies made inside numba's parallel loop came out
-wrong, which made the first PPO twin noise; the per-world bodies are now plain functions and a
-test holds that an unnudged pair plays the same world. Paired branches cut pin counts by about a third but
-gave up denial in whole matches (0.65-0.69 against the shadow's 0.71, 600 matches); the skill
-kept is PPO iteration 60 from the copy, the twin then still broken (it adds only noise), which
-held the shadow's denial with fewer fouls on the selection seeds.
+about 8 points, paired branches by about 2. Numba's parallel loop drops a store at its index into
+an array unpacked from a tuple argument and reads the stored value back in its place
+(`scripts/numba_prange_tuple_store_repro.py`), which broke the branch copies while their code sat
+in the loop; the per-world bodies are now plain functions, a test holds that an unnudged pair
+plays the same world, and `tests/test_prange_equivalence.py` holds every parallel kernel to its
+serial build. The twin's copy was never hit: given our robot's controller it plays the same world
+to the bit, so what it adds is the spread of two plays with different defenders, noise and no
+bias. Paired branches cut pin counts by about a third but gave up denial in whole matches
+(0.65-0.69 against the shadow's 0.71, 600 matches); the skill kept is PPO iteration 60 from the
+copy, rewarded against the twin, which held the shadow's denial with fewer fouls on the
+selection seeds.
 `runs/learned_driving/defense/stage3/skill.npz` holds it; `defense/stage3/video/` has spells
 of it beside the shadow.
 
