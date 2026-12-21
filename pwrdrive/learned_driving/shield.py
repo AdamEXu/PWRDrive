@@ -208,6 +208,10 @@ N_CANDIDATES = 2 * len(SLOW) + len(TURNS) * len(SPEEDS) + 3 + 2 * (len(KEEP) + 1
 WINDOW = 12
 MAX_NEAR = 64
 CREEP = 1e-3  # m/s: braking by commanding this along the motion keeps the wheels where they are
+LEAD_K, LEAD_AZ, LEAD_STATE = 0, 1, 5  # a `_lead` row: steps, wheel azimuths, state
+LEAD_FIRST = LEAD_STATE + 6  # row 0 only: the rollout to try first
+LEAD_SIZE = LEAD_FIRST + 1
+N_LEADS = 6  # two delays, each with the wheel angles as guessed and turned either way
 
 
 class Body(NamedTuple):
@@ -441,65 +445,111 @@ def _steer_wheels(P, b, hist, st, work):
 
 
 @njit
-def _slack(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, early,
+def _slack(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, lead, cut,
            st):  # fmt: skip
     """`_slack_at` for the shortest and the longest delay assumed, and while the wheel angles
-    are a guess, with them turned either way."""
+    are a guess, with them turned either way. Below `cut`, any value below it. `lead` (N_LEADS,
+    LEAD_SIZE) is filled as needed by `_lead`, and holds for one decision."""
     worst = 1e9
     turns = 3 if st.known < P.wheels_s else 1
-    az = np.empty(4)
-    for latency in (P.latency_min_s, P.latency_s):
-        for k in range(turns):
+    first = int(lead[0, LEAD_FIRST])
+    for q in range(2 * turns):
+        r = (first + q) % (2 * turns)
+        li, k = r // turns, r % turns
+        latency = P.latency_min_s if li == 0 else P.latency_s
+        row = lead[3 * li + k]
+        if row[LEAD_K] < 0.0:
             for i in range(4):
-                az[i] = az0[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
-            worst = min(worst, _slack_at(F, P, b, cmd, hist, az, near, n_near, others, n_oth,
-                                         gaps0, gap0, work, early, latency))  # fmt: skip
-            if early and worst < 0.0:
-                return worst
+                row[LEAD_AZ + i] = az0[i] + (0.0, 1.0, -1.0)[k] * math.pi / 3.0
+            _lead(P, b, hist, work, latency, row)
+        worst = min(worst, _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0,
+                                     gap0, work, cut, latency))  # fmt: skip
+        if worst < cut:
+            # The order of the rollouts changes only how soon a failure shows, so the one
+            # that showed the last goes first.
+            lead[0, LEAD_FIRST] = r
+            return worst
     return worst
 
 
 @njit
-def _slack_at(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0, work, early,
+def _advance(plant, P, dt, ex, ey, ew, s, az, work):
+    """One rollout step of state `s` (x, y, yaw, vx, vy, w) under command (ex, ey, ew)."""
+    x, y, yaw, vx, vy, w = s
+    c, sn = math.cos(yaw), math.sin(yaw)
+    ax, ay, alpha = body_accel_into(
+        plant, P.module_offset, dt, c * ex + sn * ey, -sn * ex + c * ey, ew,
+        c * vx + sn * vy, -sn * vx + c * vy, w, az, work,
+    )  # fmt: skip
+    vx += (c * ax - sn * ay) * dt
+    vy += (sn * ax + c * ay) * dt
+    w += alpha * dt
+    x += vx * dt
+    y += vy * dt
+    yaw += w * dt
+    return x, y, yaw, vx, vy, w
+
+
+@njit
+def _plant(P, b):
+    return (P.plant[0], P.plant[1], b.a0, P.plant[3], P.plant[4], P.plant[5], P.plant[6],
+            P.plant[7])  # fmt: skip
+
+
+@njit
+def _lead(P, b, hist, work, latency, row):
+    """Fill `row` with the rollout through the commands already on their way, which every
+    candidate shares: the steps taken, then the wheel azimuths and the state after them.
+    `row[LEAD_AZ:LEAD_STATE]` holds the azimuths to start from."""
+    plant = _plant(P, b)
+    az = row[LEAD_AZ:LEAD_STATE].copy()
+    s = (b.x, b.y, b.yaw, b.vx, b.vy, b.w)
+    dt = P.step_s
+    steps = int(round(P.horizon_s / dt))
+    k = 0
+    while k < steps and k * dt < latency - 1e-9:
+        t = k * dt
+        j = min(int(math.ceil((latency - t) / P.period - 1e-9)) - 1, HISTORY - 1)
+        s = _advance(plant, P, dt, hist[j, 0], hist[j, 1], hist[j, 2], s, az, work)
+        k += 1
+    row[LEAD_K] = k
+    row[LEAD_AZ:LEAD_STATE] = az
+    for i in range(6):
+        row[LEAD_STATE + i] = s[i]
+
+
+@njit
+def _slack_at(F, P, b, cmd, row, near, n_near, others, n_oth, gaps0, gap0, work, cut,
               latency):  # fmt: skip
     """Least room left, in m beyond the margin, to a structure, a parked robot or a likely foul
-    along the plan: the commands on their way, `cmd` for a decision, then braking. Only from
-    when `cmd` arrives, since nothing can change what happens before. Negative means it fails;
-    `early` returns at the first failure."""
-    plant = (P.plant[0], P.plant[1], b.a0, P.plant[3], P.plant[4], P.plant[5], P.plant[6],
-             P.plant[7])  # fmt: skip
-    az = az0.copy()
-    x, y, yaw, vx, vy, w = b.x, b.y, b.yaw, b.vx, b.vy, b.w
+    along the plan: the commands on their way (`row`, from `_lead`), `cmd` for a decision, then
+    braking. Only from when `cmd` arrives, since nothing can change what happens before.
+    Negative means it fails. It returns as soon as the room falls below `cut`, with a value
+    below `cut` that need not be the least."""
+    plant = _plant(P, b)
+    k0 = int(row[LEAD_K])
+    az = row[LEAD_AZ:LEAD_STATE].copy()
+    s = (row[LEAD_STATE], row[LEAD_STATE + 1], row[LEAD_STATE + 2], row[LEAD_STATE + 3],
+         row[LEAD_STATE + 4], row[LEAD_STATE + 5])  # fmt: skip
     dt = P.step_s
     steps = int(round(P.horizon_s / dt))
     hold_until = latency + P.hold_s
     floor = gap0 - 0.03
     worst = 1e9
-    for k in range(steps):
+    for k in range(max(k0 - 1, 0), steps):
         t = k * dt
-        if t < latency - 1e-9:
-            j = min(int(math.ceil((latency - t) / P.period - 1e-9)) - 1, HISTORY - 1)
-            ex, ey, ew = hist[j, 0], hist[j, 1], hist[j, 2]
-        elif t < hold_until - 1e-9:
-            ex, ey, ew = cmd[0], cmd[1], cmd[2]
-        else:
-            speed = math.hypot(vx, vy)
-            if speed < 0.03 and abs(w) < 0.05:
-                break
-            ex, ey, ew = CREEP * vx / speed, CREEP * vy / speed, 0.0
-        c, s = math.cos(yaw), math.sin(yaw)
-        ax, ay, alpha = body_accel_into(
-            plant, P.module_offset, dt, c * ex + s * ey, -s * ex + c * ey, ew,
-            c * vx + s * vy, -s * vx + c * vy, w, az, work,
-        )  # fmt: skip
-        vx += (c * ax - s * ay) * dt
-        vy += (s * ax + c * ay) * dt
-        w += alpha * dt
-        x += vx * dt
-        y += vy * dt
-        yaw += w * dt
+        if k >= k0:
+            if t < hold_until - 1e-9:
+                ex, ey, ew = cmd[0], cmd[1], cmd[2]
+            else:
+                speed = math.hypot(s[3], s[4])
+                if speed < 0.03 and abs(s[5]) < 0.05:
+                    break
+                ex, ey, ew = CREEP * s[3] / speed, CREEP * s[4] / speed, 0.0
+            s = _advance(plant, P, dt, ex, ey, ew, s, az, work)
         if t + dt < latency - 1e-9:
             continue
+        x, y, yaw, vx, vy, _ = s
         need = P.margin + P.margin_growth * (t + dt) + P.headway_s * math.hypot(vx, vy)
         if _on_lanes(F, x, y) and abs(_off_square(yaw)) <= P.lane_square:
             need = min(need, P.lane_margin, gap0 - P.lane_creep)
@@ -510,7 +560,7 @@ def _slack_at(F, P, b, cmd, hist, az0, near, n_near, others, n_oth, gaps0, gap0,
             room = min(room, _foul_room(P, others, n_oth, x, y, yaw, b.half, vx, vy, t + dt,
                                         b.x, b.y, gaps0))  # fmt: skip
         worst = min(worst, room)
-        if early and worst < 0.0:
+        if worst < cut:
             break
     return worst
 
@@ -579,8 +629,8 @@ def _normalize(P, b, a, out):
 def _cause(F, P, b, want, others, n_oth, args, st):
     """What the driver's command would have run into: structures first, then parked robots,
     then partners."""
-    hist, az, near, n_near, _, _, gaps0, gap0, work = args
-    if _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work, True,
+    hist, az, near, n_near, _, _, gaps0, gap0, work, lead = args
+    if _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work, lead, 0.0,
               st) < 0.0:  # fmt: skip
         return STRUCTURE
     some = others.copy()
@@ -592,7 +642,7 @@ def _cause(F, P, b, want, others, n_oth, args, st):
                 some[k], some_gaps[k] = others[j], gaps0[j]
                 k += 1
         if k and _slack(F, P, b, want, hist, az, near, n_near, some, k, some_gaps, gap0, work,
-                        True, st) < 0.0:  # fmt: skip
+                        lead, 0.0, st) < 0.0:  # fmt: skip
             return cause
     return FOUL
 
@@ -611,6 +661,31 @@ def _square_yaw(F, b):
             best, ang, at = d, math.atan2(dy, dx), k
     q = 0.5 * math.pi
     return ang + round((b.yaw - ang) / q) * q, at
+
+
+@njit
+def _same(a, b):
+    """Bit for bit, since -0.0 turns a wheel otherwise than 0.0."""
+    for i in range(3):
+        if a[i] != b[i] or math.copysign(1.0, a[i]) != math.copysign(1.0, b[i]):
+            return False
+    return True
+
+
+@njit
+def _seen(cands, i, before):
+    for j in before:  # noqa: SIM110  numba has no any()
+        if _same(cands[i], cands[j]):
+            return True
+    return False
+
+
+@njit
+def _seen_at(cands, i, lo, hi):
+    for j in range(lo, hi):
+        if _same(cands[i], cands[j]):
+            return j
+    return -1
 
 
 @njit
@@ -690,9 +765,10 @@ def shield_one(F, P, R, o, a, st, out, planner):
     kind = FALLBACK if fallback else NONE
     st.gap = gap0
     st.cause = STUCK if fallback else NO_CAUSE
-    args = (hist, az, near, n_near, others, n_oth, gaps0, gap0, work)
-    after = (st,)
-    if _slack(F, P, b, want, *args, True, *after) >= 0.0:
+    lead = np.full((N_LEADS, LEAD_SIZE), -1.0)
+    lead[0, LEAD_FIRST] = 0.0
+    args = (hist, az, near, n_near, others, n_oth, gaps0, gap0, work, lead)
+    if _slack(F, P, b, want, *args, 0.0, st) >= 0.0:
         chosen = want
         st.blocked = 0.0
         st.unsafe = 0
@@ -756,16 +832,27 @@ def shield_one(F, P, R, o, a, st, out, planner):
                 cost[i] += P.stop_cost
         order = np.argsort(cost)
         pick = -1
-        for i in order:
-            if _slack(F, P, b, cands[i], *args, True, *after) >= 0.0:
+        for q in range(m):
+            i = order[q]
+            if _same(cands[i], want) or _seen(cands, i, order[:q]):
+                continue
+            if _slack(F, P, b, cands[i], *args, 0.0, st) >= 0.0:
                 pick = i
                 break
         safe = pick >= 0
         if not safe:
             best, pick = -1e18, m - 1
+            rooms = np.empty(m)
             for i in range(m - 1, -1, -1):
-                room = _slack(F, P, b, cands[i], *args, False, *after)
-                if room > best + 0.01:
+                limit = best + 0.01
+                j = _seen_at(cands, i, i + 1, m)
+                if j >= 0:
+                    room = rooms[j]
+                else:
+                    # Only a room above `limit` can win, so its rollouts stop at or below it.
+                    room = _slack(F, P, b, cands[i], *args, np.nextafter(limit, np.inf), st)
+                rooms[i] = room
+                if room > limit:
                     best, pick = room, i
         chosen = cands[pick]
         kind = kinds[pick]
