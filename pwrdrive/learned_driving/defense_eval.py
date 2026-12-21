@@ -629,17 +629,22 @@ def skill_table(name: str, matches: int, seed: int, threads: int, skill: np.ndar
 
 def stage3(name: str, matches: int, seed: int, threads: int, skill: np.ndarray,
            priors: dict) -> dict:  # fmt: skip
-    """Offense alone and the strategist defending with the shadow or with the learned skill (its
-    priors `priors` from `calibrate`), at stances 0, -50 and -100, paired on the same seeds."""
+    """Offense alone, the strategist of stage 2 (the shadow) and the strategist defending with the
+    learned skill (its priors `priors` from `calibrate`), at stances 0, -50 and -100, paired on
+    the same seeds; and the stage 2 strategist getting clear of pin counts before it leaves
+    defense (`release_first`)."""
     arms = {"offense": play_arm(name, "none", matches, seed, threads)}
     for stance in (0, -50, -100):
-        arms[f"shadow {stance:+d}"] = play_arm(
+        arms[f"stage 2 {stance:+d}"] = play_arm(
             name, "strategist", matches, seed, threads, offense=stance
         )
         arms[f"skill {stance:+d}"] = play_arm(
             name, "strategist skill", matches, seed, threads, offense=stance, strategy=priors,
             skill=skill,
         )  # fmt: skip
+    arms["stage 2 letting go first +0"] = play_arm(
+        name, "strategist", matches, seed, threads, strategy={"release_first": 1.0}
+    )
     gentle = play_arm(name, "strategist skill gentle", matches, seed, threads, strategy=priors,
                       skill=skill)  # fmt: skip
     base = arms["offense"]
@@ -657,8 +662,11 @@ def stage3(name: str, matches: int, seed: int, threads: int, skill: np.ndarray,
             "denied": interval(theirs(base) - theirs(o)),
         }
     for stance in (0, -50, -100):
-        a, b = arms[f"skill {stance:+d}"], arms[f"shadow {stance:+d}"]
-        result[f"skill over shadow {stance:+d}"] = interval(net(name, a) - net(name, b))
+        a, b = arms[f"skill {stance:+d}"], arms[f"stage 2 {stance:+d}"]
+        result[f"skill over stage 2 {stance:+d}"] = interval(net(name, a) - net(name, b))
+    result["letting go first over stage 2 +0"] = interval(
+        net(name, arms["stage 2 letting go first +0"]) - net(name, arms["stage 2 +0"])
+    )
     zero = arms["skill +0"]
     result["push share skill +0"] = ratio_interval(
         theirs(gentle) - theirs(zero), theirs(base) - theirs(zero), np.random.default_rng(5)
@@ -669,13 +677,13 @@ def stage3(name: str, matches: int, seed: int, threads: int, skill: np.ndarray,
 def show_stage3(name: str, result: dict) -> None:
     print(f"== {name}")
     for arm, rows in result["arms"].items():
-        print(f"  {arm:12} net {rows['net margin']}  vs offense {rows['vs offense']}  "
+        print(f"  {arm:28} net {rows['net margin']}  vs offense {rows['vs offense']}  "
               f"fouls {rows['fouls'].mean:.2f}  defending {rows['defending s'].mean:5.1f} s  "
               f"switches {rows['switches'].mean:.1f}  "
               f"crashes {rows['crashes'].mean:.2f}")  # fmt: skip
     for k, v in result.items():
         if k != "arms":
-            print(f"  {k:24} {v}")
+            print(f"  {k:44} {v}")
 
 
 def show(name: str, result: dict) -> None:

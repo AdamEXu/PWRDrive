@@ -83,7 +83,7 @@ class StrategyConfig:
     fouls_per_s: float = 0.005
     foul_points: float = 5.0
     refill_s: float = 8.0  # GUESS: s to fetch a load, offense that can be done while our hub is off
-    release_first: float = 1.0  # 1: leaving defense, get clear of any pin count before playing on
+    release_first: float = 0.0  # 1: leaving defense, get clear of a pin count before playing on
 
 
 SEASONS = {

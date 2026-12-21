@@ -360,6 +360,73 @@ every robot's hopper size, firing rate or accuracy 30% lower or higher than the 
 guesses, while the strategist keeps its own, it gains 6.9 to 14.1 points a match over offense
 in 2026 (each interval above 5), and nothing changes in 2025.
 
+## Defense: a learned skill (2026)
+
+`pwrdrive/learned_driving/defense_skill.py` is a small network that can stand in for the shadow
+inside the strategist's defense mode. Against one mark it picks a point (an anchor anywhere on
+the way from the mark to where it was last seen scoring, plus up to 3 m along and across that
+way) and a closing speed of 0 to 1.5 m/s. The shadow's shield drives there, so pin release,
+protected zones and G419 stay masked, in training too. `defense_spells.py` plays spells of 4-12 s
+on one mark inside full human-like matches, started while the mark's hub is active, from where
+our own play left our robot or 1.5-8 m away, with our pushing force 0.6-1.6 times its kind's, and
+counts the 8 s after each spell, since points only put off are not denied. The opponents are the
+game file's human-like robots and never learn.
+
+```sh
+sh scripts/learned_driving/train_defense.sh 180 RUN [--mode vine]   # takes the GPU lock
+uv run python -m pwrdrive.learned_driving.defense_spells --skill SKILL.npz --cases 4000
+uv run python -m pwrdrive.learned_driving.defense_eval skill --game 2026 --skill SKILL.npz
+uv run python -m pwrdrive.learned_driving.defense_eval stage3 --game 2026 --skill SKILL.npz \
+    --matches 1000 --seed 20261224
+uv run python -m pwrdrive.learned_driving.defense_video --skill SKILL.npz --out DIR
+```
+
+`defense_train.py` first copies the shadow, then improves it against a reward in points: minus
+what the mark banks, minus 3 times each foul's manual value, half a point per second of a pin
+count against us, 0.3 per metre the mark is pushed back, and crash costs. Two improvers are
+there. PPO, rewarded against a twin world in which the shadow plays the same spell, and paired
+branches (`--mode vine`): the same world twice on the same random stream, the action nudged one
+way and the other for half a second, both played on 6 s. Independent plays of one spell differ by
+about 8 points, paired branches by about 2. Copies made inside numba's parallel loop came out
+wrong, which made the first PPO twin noise; the per-world bodies are now plain functions and a
+test holds that an unnudged pair plays the same world. Paired branches cut pin counts by about a third but
+gave up denial in whole matches (0.65-0.69 against the shadow's 0.71, 600 matches); the skill
+kept is PPO iteration 60 from the copy, the twin then still broken (it adds only noise), which
+held the shadow's denial with fewer fouls on the selection seeds.
+`runs/learned_driving/defense/stage3/skill.npz` holds it; `defense/stage3/video/` has spells
+of it beside the shadow.
+
+It does not beat the shadow. Spells, 4000 fresh cases (seed 20261223); both defenders let go of
+pin counts before handing back to our own play, since 84% of the shadow's spell fouls were
+called after the spell, in our own play:
+
+| arm | denial share of spell and tail | denied per s of spell | fouls per s | pin count share | push share | crashes per 100 spells |
+|---|---|---|---|---|---|---|
+| shadow | 0.186 [0.167, 0.205] | 0.258 [0.229, 0.288] | 0.0047 | 0.177 | 0.26 [0.19, 0.33] | 193 [188, 199] |
+| skill | 0.177 [0.158, 0.196] | 0.245 [0.216, 0.276] | 0.0031 | 0.148 | 0.23 [0.16, 0.31] | 201 [196, 207] |
+
+Fouls per second include our own play in the tail; over offense alone they are 0.0032 and
+0.0017. Played all match with the shadow's choice of marks, 1000 matches (seed 20261225), the
+skill denies 0.667 [0.623, 0.713] of a marked robot's points as `calibrate` counts it, the
+shadow 0.675 [0.635, 0.716], 0.39 points a match fewer [-1.47, 2.26]; fouls 0.0031 per second of
+defending for both, push shares 0.25 and 0.26, and the skill crashes into structures 1.2 more
+times a match [0.9, 1.6] (15.0 against 13.8). In the strategist, with its priors from
+`calibrate` on seed 7 (denied 0.672, 0.0034 fouls per s), 1000 fresh matches (seed 20261224),
+net margin against offense alone:
+
+| stance | stage 2 (shadow) | skill | skill over stage 2 | fouls, stage 2 / skill |
+|---|---|---|---|---|
+| 0 | 7.4 [5.0, 9.8] | 7.6 [5.2, 10.0] | 0.2 [-2.2, 2.6] | 0.23 / 0.20 |
+| -50 | 10.7 [8.1, 13.2] | 11.3 [8.8, 13.7] | 0.6 [-1.8, 3.0] | 0.30 / 0.23 |
+| -100 | -8.7 [-12.3, -5.1] | -7.5 [-11.2, -3.8] | 1.2 [-1.2, 3.6] | 0.46 / 0.41 |
+
+These seeds give stage 2 at 0 only 7.4 over offense, against 10.9 on stage 2's own seeds:
+compare arms only on the same seeds. Pushing gives 26% [14, 37] of the skill's denial at 0. The
+strategist's `release_first` (getting clear of a pin count before leaving defense) changes its
+margin by -0.2 [-2.0, 1.6] and is off by default, so the strategist plays stage 2 exactly. In
+2025 the skill denies 0.031 points per second of defending (the shadow 0.030), far below the
+0.2 at which defense would pay there.
+
 ## Controls
 
 ### Keyboard (dev / fallback / 6th driver)

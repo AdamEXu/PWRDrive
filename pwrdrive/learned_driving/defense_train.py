@@ -1,20 +1,21 @@
 """Train the learned defense skill (`defense_skill`) in spells inside 2026 matches of human-like
 robots, resuming where the last run stopped.
 
-    sh scripts/learned_driving/train_defense.sh 180       # holds the GPU lock
-    uv run python -m pwrdrive.learned_driving.defense_train train --run main --minutes 30
+    sh scripts/learned_driving/train_defense.sh 180 RUN [--mode vine]    # holds the GPU lock
 
 Every world is a full match. Our robot plays its own game, and every few seconds, while the
 opponents' hub is active, it defends one of them for 4 to 12 s (`defense_spells`), sometimes from
-a spot 1.5 to 8 m away, with a pushing force drawn from 0.6 to 1.6 times its kind's; then it goes
-back to its own play for 8 s, which still count. The opponents are the game file's human-like
-robots and never learn. Reward per decision, in points: minus what the mark banks, minus 1.5
-times each foul's value in the manual, minus 3 per crash of ours into a structure and 2 per
-opponent we push into one, minus the impact price on structures.
+a spot 1.5 to 8 m away, with a pushing force drawn from 0.6 to 1.6 times its kind's; then it gets
+clear of any pin count and goes back to its own play for 8 s, which still count. The opponents
+are the game file's human-like robots and never learn. Reward per decision, in points: minus what
+the mark banks, minus the costs of `defense_spells.penalty_of` (fouls, pin counts, pushing the
+mark back, crashes into structures).
 
-The network first copies the shadow (behaviour cloning), then PPO improves it. The critic also
-sees what the policy cannot: the mark's load, its interrupted stop, the push ratio and the
-spell's time left. Checkpoints go to the T9 and a copy to ~/Library/Caches/pwrdrive-defense3; the
+The network first copies the shadow (behaviour cloning). Then either PPO improves it, its reward
+taken against a twin world in which the shadow plays the same spell, or (`--mode vine`) pairs of
+branches do: the same world twice from the same random stream, the skill's action nudged one way
+and the other for half a second, both played on for 6 s, and the network moved along the nudge
+that did better. Checkpoints go to the T9 and a copy to ~/Library/Caches/pwrdrive-defense3; the
 one kept as best scores highest on validation cases that the report does not use.
 """
 
@@ -101,149 +102,148 @@ def _rollout_world(q, S, ST, SEENS, SK, E, LEAVE, PF, TWINS, base, F, K, P, pass
     T = obs.shape[1]
     dk = K.decision_ticks
     S2, ST2, SEENS2, SK2, LEAVE2, PF2 = TWINS
-    if True:
-        w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
-        w2, st2, seen2, sk2, leave2, pf2 = S2[q], ST2[q], SEENS2[q], SK2[q], LEAVE2[q], PF2[q]
-        cs = np.empty(MAX_CONTACTS, CONTACT)
-        V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
-        work = np.empty((5, 4))
-        touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
-        o, pv = np.empty(ds.OBS_SIZE), np.empty(ds.PRIV_SIZE)
-        a, mu = np.empty(ds.N_ACT), np.empty(ds.N_ACT)
-        acc = np.empty(sp.N_ACC)
-        steps, cur = 0, -1
-        open_[q] = 0
-        while True:
-            if e[E_TOTAL] == 0.0 or w.tick > e[E_TOTAL]:
-                if cur >= 0:
-                    done[q, cur] = 1
-                cur = -1
-                e[E_TWIN] = e[E_RELEASING] = 0.0
-                e[E_MATCH] += 1.0
-                match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
-                seed = _mix(np.uint64(base) ^ _mix(match))
-                e[E_TOTAL] = sp.new_match(S, q, F, K, seed >> np.uint64(1), samples, leave)
-                e[E_QUIT] = leave[0]
-                reset(st, seen)
-                ds.reset_memory(sk)
-                pf[:] = 0.0
-                e[E_PHASE], e[E_MARK] = OFF, -1.0
-                first = 100.0 if e[E_MATCH] == 1.0 else 8.0
-                e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, first) / TICK
-                continue
-            tick = w.tick
-            m = int(e[E_MARK])
-            if e[E_PHASE] == SPELL and (tick >= e[E_UNTIL] or not sp.legal(w, F, K, P, m)):
-                e[E_PHASE], e[E_UNTIL], e[E_RELEASING] = TAIL, tick + sp.TAIL_S / TICK, 1.0
-            elif e[E_PHASE] == TAIL and tick >= e[E_UNTIL]:
-                if cur >= 0:
-                    done[q, cur] = 1
-                cur = -1
-                e[E_TWIN] = 0.0
-                if e[E_RELEASING] == 1.0:
-                    sp.end_spell(w, F, K, e[E_RATIO])
-                    e[E_RELEASING] = 0.0
-                e[E_PHASE], e[E_MARK] = OFF, -1.0
-                e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
-            soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
-            if e[E_PHASE] == OFF and tick >= SETTLE_TICKS and tick >= e[E_NEXT] and soon:
-                m = -1
-                if ds._hub_at(w, K, 1 - w.team[0], tick):
-                    m = sp.choose_mark(w, F, K, P, st, seen, _rnd(w))
-                if m < 0:
-                    e[E_NEXT] = tick + 0.5 / TICK
-                else:
-                    if _rnd(w) < TELEPORT:
-                        sp.place_near(w, F, m, _uni(w, sp.START_M[0], sp.START_M[1]))
-                    e[E_RATIO] = _uni(w, sp.RATIO[0], sp.RATIO[1])
-                    sp.begin_spell(w, m, e[E_RATIO])
-                    e[E_PHASE], e[E_MARK] = SPELL, m
-                    spell = _uni(w, sp.SPELL_S[0], sp.SPELL_S[1])
-                    e[E_UNTIL] = e[E_SPELL_END] = tick + int(round(spell / TICK / dk)) * dk
-                    e[E_BANK] = e[E_TWIN_BANK] = w.hm[m, M_BANKED]
-                    if not teacher:
-                        key = np.uint64(q) << np.uint64(40) ^ np.uint64(e[E_MATCH]) << np.uint64(20)
-                        w.rng = _mix(np.uint64(base) ^ _mix(key ^ np.uint64(tick)))
-                        S2[q] = S[q]
-                        st2[:], seen2[:], sk2[:] = st, seen, sk
-                        leave2[:], pf2[:] = leave, pf
-                        e[E_TWIN] = e[E_TWIN_ON] = 1.0
-                        e[E_TWIN_RELEASING] = 0.0
-            m = int(e[E_MARK])
-            if e[E_PHASE] == SPELL and steps == T:
-                ds.observe(w, F, K, 0, m, P, st, seen, sk, last_obs[q])
-                ds.privileged(w, K, 0, m, e[E_RATIO], (e[E_UNTIL] - tick) * TICK, last_priv[q])
-                open_[q] = 1
-                break
-            for j in range(MAX_ROBOTS):
-                cx = cy = cw = 0.0
-                if tick >= SETTLE_TICKS:
-                    if j == 0 and e[E_PHASE] == SPELL:
-                        ds.prepare(w, F, K, 0, P, st, seen, sk, m, o)
-                        ds.privileged(w, K, 0, m, e[E_RATIO], (e[E_UNTIL] - tick) * TICK, pv)
-                        obs[q, steps] = o
-                        priv[q, steps] = pv
-                        if teacher:
-                            ds.shadow_action(w, F, K, 0, P, seen, m, a)
-                            mean[q, steps] = a
-                            act[q, steps] = a
-                            cx, cy, cw = _steer(w, F, K, 0, P, st, seen, passages, m)
-                        else:
-                            ds.mlp(theta, o, mu)
-                            for c in range(ds.N_ACT):
-                                a[c] = mu[c] + std[c] * noise[q, steps, c]
-                            mean[q, steps] = mu
-                            act[q, steps] = a
-                            cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, a, sk)
-                        cur = steps
-                        steps += 1
-                    elif j == 0 and e[E_RELEASING] == 1.0:
-                        cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
-                        if not busy:
-                            sp.end_spell(w, F, K, e[E_RATIO])
-                            e[E_RELEASING] = 0.0
-                            cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+    w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
+    w2, st2, seen2, sk2, leave2, pf2 = S2[q], ST2[q], SEENS2[q], SK2[q], LEAVE2[q], PF2[q]
+    cs = np.empty(MAX_CONTACTS, CONTACT)
+    V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
+    work = np.empty((5, 4))
+    touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
+    o, pv = np.empty(ds.OBS_SIZE), np.empty(ds.PRIV_SIZE)
+    a, mu = np.empty(ds.N_ACT), np.empty(ds.N_ACT)
+    acc = np.empty(sp.N_ACC)
+    steps, cur = 0, -1
+    open_[q] = 0
+    while True:
+        if e[E_TOTAL] == 0.0 or w.tick > e[E_TOTAL]:
+            if cur >= 0:
+                done[q, cur] = 1
+            cur = -1
+            e[E_TWIN] = e[E_RELEASING] = 0.0
+            e[E_MATCH] += 1.0
+            match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
+            seed = _mix(np.uint64(base) ^ _mix(match))
+            e[E_TOTAL] = sp.new_match(S, q, F, K, seed >> np.uint64(1), samples, leave)
+            e[E_QUIT] = leave[0]
+            reset(st, seen)
+            ds.reset_memory(sk)
+            pf[:] = 0.0
+            e[E_PHASE], e[E_MARK] = OFF, -1.0
+            first = 100.0 if e[E_MATCH] == 1.0 else 8.0
+            e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, first) / TICK
+            continue
+        tick = w.tick
+        m = int(e[E_MARK])
+        if e[E_PHASE] == SPELL and (tick >= e[E_UNTIL] or not sp.legal(w, F, K, P, m)):
+            e[E_PHASE], e[E_UNTIL], e[E_RELEASING] = TAIL, tick + sp.TAIL_S / TICK, 1.0
+        elif e[E_PHASE] == TAIL and tick >= e[E_UNTIL]:
+            if cur >= 0:
+                done[q, cur] = 1
+            cur = -1
+            e[E_TWIN] = 0.0
+            if e[E_RELEASING] == 1.0:
+                sp.end_spell(w, F, K, e[E_RATIO])
+                e[E_RELEASING] = 0.0
+            e[E_PHASE], e[E_MARK] = OFF, -1.0
+            e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
+        soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
+        if e[E_PHASE] == OFF and tick >= SETTLE_TICKS and tick >= e[E_NEXT] and soon:
+            m = -1
+            if ds._hub_at(w, K, 1 - w.team[0], tick):
+                m = sp.choose_mark(w, F, K, P, st, seen, _rnd(w))
+            if m < 0:
+                e[E_NEXT] = tick + 0.5 / TICK
+            else:
+                if _rnd(w) < TELEPORT:
+                    sp.place_near(w, F, m, _uni(w, sp.START_M[0], sp.START_M[1]))
+                e[E_RATIO] = _uni(w, sp.RATIO[0], sp.RATIO[1])
+                sp.begin_spell(w, m, e[E_RATIO])
+                e[E_PHASE], e[E_MARK] = SPELL, m
+                spell = _uni(w, sp.SPELL_S[0], sp.SPELL_S[1])
+                e[E_UNTIL] = e[E_SPELL_END] = tick + int(round(spell / TICK / dk)) * dk
+                e[E_BANK] = e[E_TWIN_BANK] = w.hm[m, M_BANKED]
+                if not teacher:
+                    key = np.uint64(q) << np.uint64(40) ^ np.uint64(e[E_MATCH]) << np.uint64(20)
+                    w.rng = _mix(np.uint64(base) ^ _mix(key ^ np.uint64(tick)))
+                    S2[q] = S[q]
+                    st2[:], seen2[:], sk2[:] = st, seen, sk
+                    leave2[:], pf2[:] = leave, pf
+                    e[E_TWIN] = e[E_TWIN_ON] = 1.0
+                    e[E_TWIN_RELEASING] = 0.0
+        m = int(e[E_MARK])
+        if e[E_PHASE] == SPELL and steps == T:
+            ds.observe(w, F, K, 0, m, P, st, seen, sk, last_obs[q])
+            ds.privileged(w, K, 0, m, e[E_RATIO], (e[E_UNTIL] - tick) * TICK, last_priv[q])
+            open_[q] = 1
+            break
+        for j in range(MAX_ROBOTS):
+            cx = cy = cw = 0.0
+            if tick >= SETTLE_TICKS:
+                if j == 0 and e[E_PHASE] == SPELL:
+                    ds.prepare(w, F, K, 0, P, st, seen, sk, m, o)
+                    ds.privileged(w, K, 0, m, e[E_RATIO], (e[E_UNTIL] - tick) * TICK, pv)
+                    obs[q, steps] = o
+                    priv[q, steps] = pv
+                    if teacher:
+                        ds.shadow_action(w, F, K, 0, P, seen, m, a)
+                        mean[q, steps] = a
+                        act[q, steps] = a
+                        cx, cy, cw = _steer(w, F, K, 0, P, st, seen, passages, m)
                     else:
+                        ds.mlp(theta, o, mu)
+                        for c in range(ds.N_ACT):
+                            a[c] = mu[c] + std[c] * noise[q, steps, c]
+                        mean[q, steps] = mu
+                        act[q, steps] = a
+                        cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, a, sk)
+                    cur = steps
+                    steps += 1
+                elif j == 0 and e[E_RELEASING] == 1.0:
+                    cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
+                    if not busy:
+                        sp.end_spell(w, F, K, e[E_RATIO])
+                        e[E_RELEASING] = 0.0
                         cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
-                ak._send(w, K, j, cx, cy, cw)
+                else:
+                    cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+            ak._send(w, K, j, cx, cy, cw)
+        acc[:] = 0.0
+        for _ in range(dk):
+            sp.before_tick(w, touched, before)
+            ak.physics_tick(w, F, K, cs, V, H, work)
+            sp.account(w, F, K, m, touched, before, pf, acc)
+        if cur >= 0 and m >= 0:
+            gained = w.hm[m, M_BANKED] - e[E_BANK]
+            e[E_BANK] = w.hm[m, M_BANKED]
+            rew[q, cur] += -gained - sp.penalty_of(acc, minor, major)
+            stat[q, cur, X_SPELL if e[E_PHASE] == SPELL else X_TAIL] += gained
+            for c in range(sp.N_ACC):
+                stat[q, cur, X_ACC + c] += acc[c]
+        if e[E_TWIN] == 1.0 and cur >= 0:
+            if e[E_TWIN_ON] == 1.0:
+                ended = w2.tick >= e[E_SPELL_END] or not sp.legal(w2, F, K, P, m)
+                if ended:
+                    e[E_TWIN_ON], e[E_TWIN_RELEASING] = 0.0, 1.0
+            for j in range(MAX_ROBOTS):
+                if j == 0 and e[E_TWIN_ON] == 1.0:
+                    cx, cy, cw = shadow_follow(w2, F, K, 0, P, st2, seen2, passages, m)
+                elif j == 0 and e[E_TWIN_RELEASING] == 1.0:
+                    cx, cy, cw, busy = let_go_first(w2, F, K, 0, P, st2, seen2, passages)
+                    if not busy:
+                        sp.end_spell(w2, F, K, e[E_RATIO])
+                        e[E_TWIN_RELEASING] = 0.0
+                        cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
+                else:
+                    cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
+                ak._send(w2, K, j, cx, cy, cw)
             acc[:] = 0.0
             for _ in range(dk):
-                sp.before_tick(w, touched, before)
-                ak.physics_tick(w, F, K, cs, V, H, work)
-                sp.account(w, F, K, m, touched, before, pf, acc)
-            if cur >= 0 and m >= 0:
-                gained = w.hm[m, M_BANKED] - e[E_BANK]
-                e[E_BANK] = w.hm[m, M_BANKED]
-                rew[q, cur] += -gained - sp.penalty_of(acc, minor, major)
-                stat[q, cur, X_SPELL if e[E_PHASE] == SPELL else X_TAIL] += gained
-                for c in range(sp.N_ACC):
-                    stat[q, cur, X_ACC + c] += acc[c]
-            if e[E_TWIN] == 1.0 and cur >= 0:
-                if e[E_TWIN_ON] == 1.0:
-                    ended = w2.tick >= e[E_SPELL_END] or not sp.legal(w2, F, K, P, m)
-                    if ended:
-                        e[E_TWIN_ON], e[E_TWIN_RELEASING] = 0.0, 1.0
-                for j in range(MAX_ROBOTS):
-                    if j == 0 and e[E_TWIN_ON] == 1.0:
-                        cx, cy, cw = shadow_follow(w2, F, K, 0, P, st2, seen2, passages, m)
-                    elif j == 0 and e[E_TWIN_RELEASING] == 1.0:
-                        cx, cy, cw, busy = let_go_first(w2, F, K, 0, P, st2, seen2, passages)
-                        if not busy:
-                            sp.end_spell(w2, F, K, e[E_RATIO])
-                            e[E_TWIN_RELEASING] = 0.0
-                            cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
-                    else:
-                        cx, cy, cw = sp.our_play(w2, F, K, j, leave2, seen2, sk2)
-                    ak._send(w2, K, j, cx, cy, cw)
-                acc[:] = 0.0
-                for _ in range(dk):
-                    sp.before_tick(w2, touched, before)
-                    ak.physics_tick(w2, F, K, cs, V, H, work)
-                    sp.account(w2, F, K, m, touched, before, pf2, acc)
-                gained = w2.hm[m, M_BANKED] - e[E_TWIN_BANK]
-                e[E_TWIN_BANK] = w2.hm[m, M_BANKED]
-                rew[q, cur] += gained + sp.penalty_of(acc, minor, major)
-                stat[q, cur, X_TWIN] += gained
+                sp.before_tick(w2, touched, before)
+                ak.physics_tick(w2, F, K, cs, V, H, work)
+                sp.account(w2, F, K, m, touched, before, pf2, acc)
+            gained = w2.hm[m, M_BANKED] - e[E_TWIN_BANK]
+            e[E_TWIN_BANK] = w2.hm[m, M_BANKED]
+            rew[q, cur] += gained + sp.penalty_of(acc, minor, major)
+            stat[q, cur, X_TWIN] += gained
 
 
 @njit
@@ -308,94 +308,93 @@ def _vine_world(q, S, ST, SEENS, SK, E, LEAVE, PF, A, B, base, F, K, P, passages
     `_rollout_world`."""
     count = obs.shape[1]
     dk = K.decision_ticks
-    if True:
-        w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
-        cs = np.empty(MAX_CONTACTS, CONTACT)
-        V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
-        work = np.empty((5, 4))
-        touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
-        o, mu = np.empty(ds.OBS_SIZE), np.empty(ds.N_ACT)
-        acc = np.empty(sp.N_ACC)
-        scratch = (cs, V, H, work, touched, before, acc, o, mu)
-        a, center = np.empty(ds.N_ACT), np.empty(ds.N_ACT)
-        sta, seena, ska, leavea, pfa = np.empty(STATE), np.empty((MAX_ROBOTS, SEEN)), \
-            np.empty(ds.K_SIZE), np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS)
-        made = 0
-        while made < count:
-            if e[E_TOTAL] == 0.0 or w.tick > e[E_TOTAL]:
-                e[E_MATCH] += 1.0
-                match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
-                seed = _mix(np.uint64(base) ^ _mix(match))
-                e[E_TOTAL] = sp.new_match(S, q, F, K, seed >> np.uint64(1), samples, leave)
-                e[E_QUIT] = leave[0]
-                reset(st, seen)
-                ds.reset_memory(sk)
-                pf[:] = 0.0
-                e[E_PHASE], e[E_MARK], e[E_RELEASING] = OFF, -1.0, 0.0
-                first = 100.0 if e[E_MATCH] == 1.0 else 8.0
-                e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, first) / TICK
-                continue
-            tick = w.tick
-            m = int(e[E_MARK])
-            if e[E_PHASE] == SPELL and (tick >= e[E_UNTIL] or not sp.legal(w, F, K, P, m)):
-                e[E_PHASE], e[E_RELEASING] = OFF, 1.0
-                e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
-            soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
-            free = e[E_RELEASING] == 0.0
-            if e[E_PHASE] == OFF and free and tick >= SETTLE_TICKS and tick >= e[E_NEXT] and soon:
-                m = -1
-                if ds._hub_at(w, K, 1 - w.team[0], tick):
-                    m = sp.choose_mark(w, F, K, P, st, seen, _rnd(w))
-                if m < 0:
-                    e[E_NEXT] = tick + 0.5 / TICK
-                else:
-                    if _rnd(w) < TELEPORT:
-                        sp.place_near(w, F, m, _uni(w, sp.START_M[0], sp.START_M[1]))
-                    e[E_RATIO] = _uni(w, sp.RATIO[0], sp.RATIO[1])
-                    sp.begin_spell(w, m, e[E_RATIO])
-                    e[E_PHASE], e[E_MARK] = SPELL, m
-                    spell = _uni(w, sp.SPELL_S[0], sp.SPELL_S[1])
-                    e[E_UNTIL] = tick + int(round(spell / TICK / dk)) * dk
-            m = int(e[E_MARK])
-            if e[E_PHASE] == SPELL and _rnd(w) < odds:
-                key = np.uint64(q) << np.uint64(40) ^ np.uint64(e[E_MATCH]) << np.uint64(20)
-                rng = _mix(np.uint64(base) ^ _mix(key ^ np.uint64(tick)))
-                ds.observe(w, F, K, 0, m, P, st, seen, sk, o)
-                ds.mlp(theta, o, center)
-                for side in range(2):
-                    sign = 1.0 if side == 0 else -1.0
-                    for c in range(ds.N_ACT):
-                        a[c] = center[c] + sign * step * noise[q, made, c]
-                    X = A if side == 0 else B
-                    X[q] = S[q]
-                    X[q].rng = rng
-                    sta[:], seena[:], ska[:], leavea[:], pfa[:] = st, seen, sk, leave, pf
-                    gain[q, made, side] = _branch(
-                        X[q], sta, seena, ska, leavea, pfa, F, K, P, passages, theta, a, hold,
-                        ticks, m, e[E_UNTIL], e[E_RATIO], minor, major, scratch, obs[q, made],
-                    )
-                eps[q, made] = noise[q, made]
-                made += 1
-            for j in range(MAX_ROBOTS):
-                cx = cy = cw = 0.0
-                if tick >= SETTLE_TICKS:
-                    if j == 0 and e[E_PHASE] == SPELL:
-                        ds.prepare(w, F, K, 0, P, st, seen, sk, m, o)
-                        ds.mlp(theta, o, mu)
-                        cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, mu, sk)
-                    elif j == 0 and e[E_RELEASING] == 1.0:
-                        cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
-                        if not busy:
-                            sp.end_spell(w, F, K, e[E_RATIO])
-                            e[E_RELEASING] = 0.0
-                            cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
-                    else:
+    w, st, seen, sk, e, leave, pf = S[q], ST[q], SEENS[q], SK[q], E[q], LEAVE[q], PF[q]
+    cs = np.empty(MAX_CONTACTS, CONTACT)
+    V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
+    work = np.empty((5, 4))
+    touched, before = np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS + 1)
+    o, mu = np.empty(ds.OBS_SIZE), np.empty(ds.N_ACT)
+    acc = np.empty(sp.N_ACC)
+    scratch = (cs, V, H, work, touched, before, acc, o, mu)
+    a, center = np.empty(ds.N_ACT), np.empty(ds.N_ACT)
+    sta, seena = np.empty(STATE), np.empty((MAX_ROBOTS, SEEN))
+    ska, leavea, pfa = np.empty(ds.K_SIZE), np.empty(MAX_ROBOTS), np.empty(MAX_ROBOTS)
+    made = 0
+    while made < count:
+        if e[E_TOTAL] == 0.0 or w.tick > e[E_TOTAL]:
+            e[E_MATCH] += 1.0
+            match = np.uint64(q) << np.uint64(20) ^ np.uint64(e[E_MATCH])
+            seed = _mix(np.uint64(base) ^ _mix(match))
+            e[E_TOTAL] = sp.new_match(S, q, F, K, seed >> np.uint64(1), samples, leave)
+            e[E_QUIT] = leave[0]
+            reset(st, seen)
+            ds.reset_memory(sk)
+            pf[:] = 0.0
+            e[E_PHASE], e[E_MARK], e[E_RELEASING] = OFF, -1.0, 0.0
+            first = 100.0 if e[E_MATCH] == 1.0 else 8.0
+            e[E_NEXT] = SETTLE_TICKS + _uni(w, 0.0, first) / TICK
+            continue
+        tick = w.tick
+        m = int(e[E_MARK])
+        if e[E_PHASE] == SPELL and (tick >= e[E_UNTIL] or not sp.legal(w, F, K, P, m)):
+            e[E_PHASE], e[E_RELEASING] = OFF, 1.0
+            e[E_NEXT] = tick + _uni(w, GAP_S[0], GAP_S[1]) / TICK
+        soon = tick < e[E_QUIT] - (sp.SPELL_S[0] + sp.TAIL_S) / TICK
+        free = e[E_RELEASING] == 0.0
+        if e[E_PHASE] == OFF and free and tick >= SETTLE_TICKS and tick >= e[E_NEXT] and soon:
+            m = -1
+            if ds._hub_at(w, K, 1 - w.team[0], tick):
+                m = sp.choose_mark(w, F, K, P, st, seen, _rnd(w))
+            if m < 0:
+                e[E_NEXT] = tick + 0.5 / TICK
+            else:
+                if _rnd(w) < TELEPORT:
+                    sp.place_near(w, F, m, _uni(w, sp.START_M[0], sp.START_M[1]))
+                e[E_RATIO] = _uni(w, sp.RATIO[0], sp.RATIO[1])
+                sp.begin_spell(w, m, e[E_RATIO])
+                e[E_PHASE], e[E_MARK] = SPELL, m
+                spell = _uni(w, sp.SPELL_S[0], sp.SPELL_S[1])
+                e[E_UNTIL] = tick + int(round(spell / TICK / dk)) * dk
+        m = int(e[E_MARK])
+        if e[E_PHASE] == SPELL and _rnd(w) < odds:
+            key = np.uint64(q) << np.uint64(40) ^ np.uint64(e[E_MATCH]) << np.uint64(20)
+            rng = _mix(np.uint64(base) ^ _mix(key ^ np.uint64(tick)))
+            ds.observe(w, F, K, 0, m, P, st, seen, sk, o)
+            ds.mlp(theta, o, center)
+            for side in range(2):
+                sign = 1.0 if side == 0 else -1.0
+                for c in range(ds.N_ACT):
+                    a[c] = center[c] + sign * step * noise[q, made, c]
+                X = A if side == 0 else B
+                X[q] = S[q]
+                X[q].rng = rng
+                sta[:], seena[:], ska[:], leavea[:], pfa[:] = st, seen, sk, leave, pf
+                gain[q, made, side] = _branch(
+                    X[q], sta, seena, ska, leavea, pfa, F, K, P, passages, theta, a, hold,
+                    ticks, m, e[E_UNTIL], e[E_RATIO], minor, major, scratch, obs[q, made]
+                )  # fmt: skip
+            eps[q, made] = noise[q, made]
+            made += 1
+        for j in range(MAX_ROBOTS):
+            cx = cy = cw = 0.0
+            if tick >= SETTLE_TICKS:
+                if j == 0 and e[E_PHASE] == SPELL:
+                    ds.prepare(w, F, K, 0, P, st, seen, sk, m, o)
+                    ds.mlp(theta, o, mu)
+                    cx, cy, cw = ds.command(w, F, K, 0, P, st, seen, passages, m, mu, sk)
+                elif j == 0 and e[E_RELEASING] == 1.0:
+                    cx, cy, cw, busy = let_go_first(w, F, K, 0, P, st, seen, passages)
+                    if not busy:
+                        sp.end_spell(w, F, K, e[E_RATIO])
+                        e[E_RELEASING] = 0.0
                         cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
-                ak._send(w, K, j, cx, cy, cw)
-            for _ in range(dk):
-                sp.before_tick(w, touched, before)
-                ak.physics_tick(w, F, K, cs, V, H, work)
-                sp.account(w, F, K, m, touched, before, pf, acc)
+                else:
+                    cx, cy, cw = sp.our_play(w, F, K, j, leave, seen, sk)
+            ak._send(w, K, j, cx, cy, cw)
+        for _ in range(dk):
+            sp.before_tick(w, touched, before)
+            ak.physics_tick(w, F, K, cs, V, H, work)
+            sp.account(w, F, K, m, touched, before, pf, acc)
 
 
 def vine_loss(params, norm, obs, eps, coef, old_mu, kappa):
