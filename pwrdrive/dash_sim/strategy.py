@@ -1,5 +1,7 @@
 """The strategist's decision for our robot (`learned_driving.strategist`), for `debug/strategy`:
-shown, not yet driven. FSD's own play still cycles pickup and scoring spots.
+shown, not yet driven. FSD's own play still cycles pickup and scoring spots; what the strategist
+would make of the spot (`learned_driving.targets`), or that a robot on a tap's target has our
+robot waiting beside it, follows the reason after a semicolon.
 
 The simulator's robots score nothing, so the opponents' rates are the strategist's priors. The
 hubs take turns only on a practice clock, in an order drawn from the seed; without one both are
@@ -15,6 +17,7 @@ import math
 import numpy as np
 
 from pwrdrive.learned_driving import strategist as sg
+from pwrdrive.learned_driving import targets as tg
 from pwrdrive.learned_driving.arena_config import MAX_ROBOTS
 from pwrdrive.learned_driving.defense import SEEN, passage_table
 from pwrdrive.learned_driving.geometry import njit
@@ -79,10 +82,15 @@ class Strategy:
     def decision(self, offense: int, names: dict[int, str] | None = None) -> dict:
         out, opp = self.out, self.opp
         mode, mark = int(out[sg.O_MODE]), int(out[sg.O_MARK])
+        reason = sg.explain(out, opp, names)
+        code, moved = self.world.target_reason
+        if (code == tg.TAP) == (mode == sg.ERRAND) and mode in (sg.OFFENSE, sg.ERRAND):
+            target = tg.explain(code, moved)
+            reason = f"{reason}; {target}" if target else reason
         return {
             "mode": sg.MODES[mode],
             "mark": int(opp[mark, sg.P_ROBOT]) if mode == sg.DEFENSE else None,
-            "reason": sg.explain(out, opp, names),
+            "reason": reason,
             "v_off": round(float(out[sg.O_V_OFF]), 2),
             "gain": [
                 round(float(v), 2) if v > sg.NOT_LEGAL else None
