@@ -47,9 +47,12 @@ MIN_TRAVEL = 2.0
 ACTIVE = np.ones(1, bool)
 # `python -m pwrdrive.dash_sim.measure --episodes 2000`, version 3 then the planner ("baseline"),
 # sensing as in this simulator.
+# `python -m pwrdrive.learned_driving.shield_eval --episodes 2000`, sensing as in training.
 MEASURED = {
-    "2026": "version 3 crashed on 54.5% of 2000 trips among human-like robots (planner 5.6%)",
-    "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%)",
+    "2026": "version 3 crashed on 54.5% of 2000 trips among human-like robots (planner 5.6%); "
+    "behind the safety filter 1.2%, arriving on 86.0%",
+    "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%); "
+    "behind the safety filter 0.0%, arriving on 99.1%",
 }
 
 

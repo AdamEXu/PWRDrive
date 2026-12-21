@@ -166,18 +166,46 @@ uv run python -m pwrdrive.dash_sim --seed 1 --cycle PARKED:8,HUMAN:24,FSD:46,HUM
     --teleop-clock 140 --seconds 94 --record runs/dash_sim/sample_seed1.wpilog   # 94 s, 270 KB
 ```
 
-**The learned driver crashes on the 2026 field.** It was trained on the 2025 field only. Among
-human-like robots (`python -m pwrdrive.dash_sim.measure --episodes 2000`) it ends a trip in a
-crash this often, with this simulator's noise-free sensing (with training's sensor noise:
-55.2% and 0.8%); the hand-written planner is beside it:
+**The learned driver crashes on the 2026 field; the safety filter stops it.** Version 3 was
+trained on the 2025 field only. Among human-like robots (`python -m pwrdrive.dash_sim.measure
+--episodes 2000`) it ends a trip in a crash this often on its own, with this simulator's
+noise-free sensing (with training's sensor noise: 55.2% and 0.8%); the hand-written planner is
+beside it:
 
 | field | version 3 crashed | arrived | planner crashed |
 |---|---|---|---|
 | 2026 (`assets/field/rebuilt_2026_plan.toml`) | 54.5% | 44.7% | 5.6% |
 | 2025 | 0.9% | 98.6% | 3.8% |
 
-Most 2026 crashes are into the thin trench legs. The simulator logs every crash and does not hide
-them; use `--game 2025` to watch it drive well.
+Most 2026 crashes are into the thin trench legs. So every command of the learned driver, in FSD
+and in every `/dash/path` prediction, passes the safety filter (`pwrdrive.learned_driving.shield`,
+on by default, `--no-shield` turns it off), and the path shown is the one followed. Each
+decision it rolls the command forward through the drivetrain, the commands still in flight
+included, then brakes; a command that would come within a margin of a structure, drive into an
+opponent in a protected zone, push on toward a robot we are close to being called for pinning,
+or hit a partner harder than 1.0 m/s is swapped for the closest one that does not (slower,
+turned, the planner's route, or a stop). Other contact with robots never makes it step in.
+Stuck, it lets the planner's route drive for 2 s; finding nothing safe for 3 s, it hands FSD back
+to our human until FSD comes round again. With training's sensor noise and command delays,
+2000 fresh trips per field (`python -m pwrdrive.learned_driving.shield_eval`, 95% intervals):
+
+| field | driver | crashed | arrived | timed out | time to target |
+|---|---|---|---|---|---|
+| 2026 | version 3 | 55.9% [53.7, 58.1] | 43.2% [41.1, 45.4] | 0.9% | 4.05 s |
+| 2026 | version 3 + filter | 1.2% [0.8, 1.8] | 86.0% [84.4, 87.5] | 12.8% | 6.58 s |
+| 2026 | planner | 7.5% [6.5, 8.8] | 79.1% [77.3, 80.8] | 13.4% | 5.97 s |
+| 2026 | planner + filter | 1.1% [0.7, 1.6] | 81.8% [80.0, 83.4] | 17.2% | 6.35 s |
+| 2025 | version 3 | 0.9% [0.6, 1.4] | 98.6% [98.0, 99.0] | 0.5% | 4.58 s |
+| 2025 | version 3 + filter | 0.0% [0.0, 0.2] | 99.1% [98.5, 99.4] | 0.9% | 4.89 s |
+
+Times are over the trips that arrived; on trips both arrived on, the filter costs version 3
+0.68 s on 2026 and 0.30 s on 2025. `--record` adds `debug:/pwrdrive/path_raw`, the plan without
+the filter, beside each `/dash/path`, and `debug:/pwrdrive/intervention`, each change of what the
+filter does (NONE, SLOWED, STEERED, FALLBACK_PLANNER, STOPPED, SAFETY_GAVE_UP); neither is on NT.
+`python -m pwrdrive.dash_sim.paths` counts plans that still predict contact and how far
+consecutive plans disagree: in 16 min of FSD on 2026, 8.8% of the plans shown still touch a
+structure somewhere in their 3 s (38.5% without the filter), with 1 crash against 102 without
+it; consecutive plans disagree by 0.036 m on average (0.046 m without).
 
 The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
 repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
