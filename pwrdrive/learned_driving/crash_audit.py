@@ -63,9 +63,13 @@ from .shield import (
 from .shield_eval import make
 
 OUT = REPO_ROOT / "runs" / "learned_driving" / "v5" / "crashes"
-PRESETS = {"default": ShieldConfig(), "light": LIGHT}
+LIGHT_BEFORE = replace(LIGHT, latency_s=0.2, substeps=1, track_wheels=False,
+                       short_latency_s=0.0)  # fmt: skip
+PRESETS = {"default": ShieldConfig(), "light": LIGHT, "light_before": LIGHT_BEFORE}
 TRUTHS = ("delay", "drive tau", "steering", "grip", "rest of plant", "wheel angles")
 LOOK_BACK_S = 1.5
+REPLAY_ROWS = 4  # fewer rows take the filter's serial loop, whose rounding can differ from the
+# parallel one the trips were played with
 
 
 def overrides(items: list[str]) -> dict:
@@ -170,7 +174,7 @@ def _slacks(F, P, o, st, cmd, true_az, out):
     n_near = _near(F, P, b, near)
     work = np.empty((5, 4))
     guesses = np.empty((N_GUESSES, 4))
-    _update_wheels(P, b, hist, st, work, guesses)
+    _update_wheels(P, b, hist, st, work, guesses, True)
     c = np.empty(3)
     c[0], c[1], c[2] = cmd[0] * b.vmax, cmd[1] * b.vmax, cmd[2] * P.max_omega
     use = np.arange(st.guesses)
@@ -252,8 +256,9 @@ def why(F, P, steps: list, plant: np.ndarray, delay: int, jitter: int, crash_tic
 
 def crash_causes(game_name: str, seeds, idx, shield: ShieldConfig,
                  crash_speed: float | None = None) -> list[dict]:  # fmt: skip
-    e, world, steps, F = play("v5+shield", game_name, seeds[idx], 2, shield, trace=True,
-                              crash_speed=crash_speed)  # fmt: skip
+    rest = np.setdiff1d(np.arange(len(seeds)), idx)[: max(REPLAY_ROWS - len(idx), 0)]
+    e, world, steps, F = play("v5+shield", game_name, seeds[np.concatenate((idx, rest))], 2,
+                              shield, trace=True, crash_speed=crash_speed)  # fmt: skip
     g = game(game_name)
     cfg = eval_config(game_name)
     P = _params(shield, cfg.decision_dt, EnvConfig().max_omega, g.rules, g.mirrored, 0, F)
