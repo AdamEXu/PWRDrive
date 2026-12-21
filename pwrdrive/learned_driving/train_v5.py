@@ -63,7 +63,8 @@ PARTS = (
 TRENCH_TARGETS = 0.3
 PARTNER_HARD_MPS = 1.0
 # Per decision of 0.08 s: the time cost is 1/s against 4 per route second at top speed. A crash
-# still costs more than running out the clock (15 s, then the timeout).
+# still costs more than running out the clock (15 s, then the timeout). A touch of a structure was
+# -1.5 for the first 32 minutes of the main run, which kept touching on 57% of 2026 trips.
 V5_REWARD = replace(
     V4_REWARD,
     progress=0.0,
@@ -71,7 +72,7 @@ V5_REWARD = replace(
     time=-0.08,
     crash=-30.0,
     scrape=-0.1,
-    touch=-1.5,
+    touch=-4.0,
     protected=-4.0,
     team_hit=2.0,
     partner_hard=-4.0,
