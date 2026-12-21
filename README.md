@@ -327,6 +327,10 @@ uv run python -m pwrdrive.learned_driving.defense_eval strategy --matches 1000 -
 uv run python -m pwrdrive.learned_driving.defense_eval calibrate --matches 600 --seed 7
 ```
 
+Numba's on-disk cache does not notice a change to a function that a cached kernel calls from
+another module, and runs the old one: after editing `defense`, `human_kernel` or `strategist`,
+delete the `.nbi` and `.nbc` files under `pwrdrive/**/__pycache__/`.
+
 `strategy` pairs 1000 full matches per arm on seeds no setting was chosen on. Our robot, red's
 slot 0, plays offense alone, the shadow all match, or the strategist; it climbs at the same time
 as in offense alone except under the shadow. The net margin is our alliance's points less
