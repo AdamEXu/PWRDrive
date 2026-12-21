@@ -30,7 +30,6 @@ from .arena_config import MAX_ROBOTS, ArenaConfig, ArenaReward, Lineup, Role
 from .arena_eval import BUILT_IN, run_worlds, summarize
 from .arena_kernel import (
     ARENA_OBS_SIZE,
-    N_CASTS,
     OBS_CAST,
     OBS_ROLE,
     OBS_TRACKS,
@@ -54,7 +53,6 @@ POOL = 3  # frozen checkpoints in play at a time
 BUCKET = 512
 SWAP_LIMIT_MB = 4096
 REWARD_LIMIT = 100.0  # well above any real step; guards the critic against a broken route
-CASTS = N_CASTS + 2
 DRIVER_LINEUPS = [k for k in Lineup if k != Lineup.UNSEEN]
 
 
@@ -237,11 +235,12 @@ def read_state(path: Path) -> tuple[dict, dict]:
 
 def widen_to_casts(
     state: Path, driver: Path, lr: float, std: float | None = None, *, at: int = ap.V3_EGO_SIZE,
-    count: int = CASTS,
+    count: int | None = None,
 ) -> Learner:  # fmt: skip
     """A driver with `at` ego inputs, with the critic and input scales of a trainer state, as a
-    learner whose policy and critic take `count` more but ignore them. `std` replaces the
-    state's action noise."""
+    learner whose policy and critic take `count` more (all there are, by default) but ignore
+    them. `std` replaces the state's action noise."""
+    count = ap.EGO_SIZE - at if count is None else count
     tree, _ = read_state(state)
     old = tree["driver"]
     with np.load(driver) as f:

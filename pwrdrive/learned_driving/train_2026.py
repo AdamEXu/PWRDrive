@@ -35,7 +35,6 @@ import numpy as np
 from . import arena_policy as ap
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds, summarize
-from .arena_kernel import N_CASTS
 from .arena_train import (
     SWAP_LIMIT_MB,
     Frozen,
@@ -60,7 +59,6 @@ LAPTOP = Path.home() / "Library" / "Caches" / "pwrdrive-v4"
 DRIVE = Path("/Volumes/T9")
 THERMAL = "com.apple.system.thermalpressurelevel"
 HEAVY = 2
-NEW_INPUTS = N_CASTS + 2
 # (game, share of the worlds); the first 2026 part keeps the field as built.
 PARTS = (
     ("2026", 0.18),
@@ -143,7 +141,7 @@ def score(stats: dict[str, dict[str, float]]) -> float:
 def calibrate_casts(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None:
     ego = np.array(critic_features(mx.array(obs), mx.array(priv))[0])
     mean, std = np.array(learner.norm[0]), np.array(learner.norm[1])
-    new = slice(ap.V3_EGO_SIZE, ap.V3_EGO_SIZE + NEW_INPUTS)
+    new = slice(ap.V3_EGO_SIZE, ap.EGO_SIZE)
     mean[new] = ego.mean(0)[new]
     std[new] = np.sqrt(ego.var(0)[new] + STD_FLOOR**2)
     learner.norm = (mx.array(mean), mx.array(std))
