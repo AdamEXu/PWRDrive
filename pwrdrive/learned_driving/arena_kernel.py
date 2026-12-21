@@ -138,6 +138,15 @@ PLAN_MARGIN = 0.3  # m
 PATH_CAP = 30.0  # m; a robot with no route reports 1e9
 UNROUTED = 1e8
 TRENCH_BEYOND = 1.0  # m past a lane's run-out that trench targets still reach
+# The safety filter's defaults (`shield.ShieldConfig`): delay plus hold before braking, margin,
+# its growth per second of braking and per m/s, how far ahead a passage counts as near, and how
+# far off square it lets the robot be in one.
+FILTER_REACT_S = 0.36
+FILTER_MARGIN = 0.06
+FILTER_GROWTH = 0.04
+FILTER_HEADWAY = 0.05
+FILTER_LANE_LOOK_S = 1.5
+FILTER_SQUARE = math.radians(5.0)
 PARTNER_TOUCHED = 1e-3  # m/s; marks a touch without speed
 NEW_TOUCH_S = 0.5  # apart for this long, and the next touch is a new one
 GUESS_S = 1.0  # how far along its present course others take a driver to be headed
@@ -1691,6 +1700,33 @@ def _switch_cost(w, F, K, i, ax, ay):
 
 
 @njit
+def _filter_cost(w, F, K, i, ax, ay):
+    """What the safety filter would hold against a command, roughly: how far its path to a
+    stop, after the filter's assumed delay and with its growing margin, falls short of the room
+    before a structure or closed bump; and, on or heading into a passage, how far the robot is
+    turned off square beyond what the filter allows there."""
+    x, y, yaw = w.x[i], w.y[i], w.yaw[i]
+    cost = 0.0
+    size = math.hypot(ax, ay)
+    if K.r_margin != 0.0 and size > 0.05:
+        speed = size * w.max_speed[i]
+        brake = max(w.plant[i, 2], 1.0)
+        need = (speed * FILTER_REACT_S + 0.5 * speed * speed / brake + FILTER_MARGIN
+                + FILTER_HEADWAY * speed + FILTER_GROWTH * speed / brake)  # fmt: skip
+        room = keepout_cast(F, x, y, yaw, w.half[i], ax / size, ay / size, need + 0.01)
+        cost += K.r_margin * max(need - room, 0.0)
+    if K.r_square != 0.0 and F.lane.shape[0]:
+        k, d = nearest_lane(F, x, y)
+        ahead = math.hypot(w.vx[i], w.vy[i]) * FILTER_LANE_LOOK_S
+        if k >= 0 and (in_lane_box(F, k, x, y) or d < ahead):
+            b = F.lane[k]
+            heading = 0.0 if b[2] - b[0] >= b[3] - b[1] else 0.5 * math.pi
+            off = abs(wrap(4.0 * (yaw - heading))) / 4.0
+            cost += K.r_square * max(off - FILTER_SQUARE, 0.0)
+    return cost
+
+
+@njit
 def remember(w, i):
     for k in range(HISTORY - 1, 0, -1):
         w.past[i, k] = w.past[i, k - 1]
@@ -1727,6 +1763,8 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
             ax, ay = ax / size, ay / size
             if K.r_switch != 0.0 and w.role[i] == DRIVER:
                 switch[i] = _switch_cost(w, F, K, i, ax, ay)
+            if (K.r_margin != 0.0 or K.r_square != 0.0) and w.role[i] == DRIVER:
+                switch[i] += _filter_cost(w, F, K, i, ax, ay)
             w.prev[i, 0], w.prev[i, 1], w.prev[i, 2] = ax, ay, aw
             cx, cy, cw = ax * w.max_speed[i], ay * w.max_speed[i], aw * K.max_omega
             if w.role[i] == DRIVER:

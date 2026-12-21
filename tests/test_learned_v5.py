@@ -201,3 +201,19 @@ def test_jittered_2026_fields_keep_their_bumps_and_trench_openings(tmp_path):
             y = 0.5 * (b[1] + b[3])
             x = 0.5 * (b[4] + b[6])
             assert keepout_gap(F, x, y, 0.0, 0.457) >= LANE_CLEARANCE - 1e-6
+
+
+def test_the_filter_cost_prices_commands_it_would_brake_and_being_off_square_in_a_lane():
+    F = load_field(FIELD_2026).arrays
+    K = kernel_config(margin=-1.0, square=-1.0)
+    w = np.zeros(1, ak.WORLD)[0]
+    w["x"][0], w["y"][0], w["half"][0], w["max_speed"][0] = 8.0, 4.0, 0.457, 4.0
+    w["plant"][0, 2] = 6.0
+    assert ak._filter_cost(w, F, K, 0, -1.0, 0.0) < -0.5
+    assert ak._filter_cost(w, F, K, 0, 0.0, 1.0) == 0.0
+    assert ak._filter_cost(w, F, K, 0, -0.04, 0.0) == 0.0
+    b = F.lane[0]
+    w["x"][0], w["y"][0] = 4.6, 0.5 * (b[1] + b[3])
+    assert ak._filter_cost(w, F, K, 0, 0.0, 0.0) == 0.0
+    w["yaw"][0] = math.radians(20.0)
+    assert ak._filter_cost(w, F, K, 0, 0.0, 0.0) == pytest.approx(-math.radians(15.0))

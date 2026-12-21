@@ -43,6 +43,7 @@ from .human_config import game
 from .human_population import VALIDATION, humans, population
 from .human_train import DEFENDERS, REST
 from .human_train import pick as pick_v3
+from .shield_eval import make
 from .train import SELECTION_OFFSET, STD_FLOOR
 from .train_2026 import LAPTOP as V4_LAPTOP
 from .train_2026 import V4, V4_REWARD, Trainer2026
@@ -64,7 +65,9 @@ TRENCH_TARGETS = 0.3
 PARTNER_HARD_MPS = 1.0
 # Per decision of 0.08 s: the time cost is 1/s against 4 per route second at top speed. A crash
 # still costs more than running out the clock (15 s, then the timeout). A touch of a structure was
-# -1.5 for the first 32 minutes of the main run, which kept touching on 57% of 2026 trips.
+# -1.5 for the first 32 minutes of the main run, which kept touching on 57% of 2026 trips; the
+# costs of what the filter would step in for began at 70 minutes, when the filter added 0.66 s
+# to the median trip.
 V5_REWARD = replace(
     V4_REWARD,
     progress=0.0,
@@ -76,6 +79,8 @@ V5_REWARD = replace(
     protected=-4.0,
     team_hit=2.0,
     partner_hard=-4.0,
+    margin=-1.5,
+    square=-0.5,
 )
 VALIDATION_GAMES = ("2026", "2025", "2024")
 # Time over the straight route at top speed plus this, a stand-in for speeding up and stopping.
@@ -122,13 +127,23 @@ def validation_scores(
     me = partial(lambda f, _: Frozen.load(f), driver)
     foes = [partial(lambda f, _: Frozen.load(f), d) for d in DEFENDERS]
 
+    def seeds(lineup, at):
+        return seeds_for("validation", lineup, skip + at + episodes)[skip + at :]
+
     def play(name, lineup, config, at=0, **kw):
-        first = skip + at
-        seeds = seeds_for("validation", lineup, first + episodes)[first:]
-        return trip_stats(run_worlds(me, lineup, seeds, config=config, threads=threads, **kw))
+        e = run_worlds(me, lineup, seeds(lineup, at), config=config, threads=threads, **kw)
+        return trip_stats(e)
 
     out = {}
+    plain = run_worlds(me, HUMAN_MATCH, seeds(HUMAN_MATCH, 0), config=mixed("2026"),
+                       threads=threads)  # fmt: skip
+    guarded = run_worlds(make(f"{driver}+shield", None, "2026"), HUMAN_MATCH,
+                         seeds(HUMAN_MATCH, 0), config=mixed("2026"), threads=threads)  # fmt: skip
+    out["2026_human"] = trip_stats(plain)
+    out["2026_layer"] = trip_stats(guarded) | layer_cost(plain, guarded)
     for k, g in enumerate(VALIDATION_GAMES):
+        if k == 0:
+            continue
         out[f"{g}_human"] = play(g, HUMAN_MATCH, mixed(g), at=k * episodes)
         varied = humans(g, population(game(g).habits, VALIDATION, k, fast=k % 2 == 1))
         out[f"{g}_varied"] = play(g, HUMAN_MATCH, mixed(g), at=(k + 3) * episodes, humans=varied)
@@ -143,11 +158,31 @@ def validation_scores(
     return out
 
 
+def layer_cost(plain: np.ndarray, guarded: np.ndarray) -> dict[str, float]:
+    """The filter's median added seconds on trips both arrived, and the timeouts it adds net of
+    those it removes, as a share of trips."""
+    a = plain["outcome"] == Outcome.ARRIVED
+    b = guarded["outcome"] == Outcome.ARRIVED
+    both = a & b
+    added = (guarded["tick"][both] - plain["tick"][both]) * TICK
+    out_a, out_b = plain["outcome"] == Outcome.TIMED_OUT, guarded["outcome"] == Outcome.TIMED_OUT
+    return {
+        "layer_s": float(np.median(added)) if both.any() else 1.0,
+        "layer_timeouts": float(((out_b & ~out_a).sum() - (out_a & ~out_b).sum()) / len(plain)),
+    }
+
+
 def score(stats: dict[str, dict[str, float]]) -> float:
     """Arrivals of reachable targets less twice the crashes, half the structure touches and a
-    tenth of the time ratio; the 2026 conditions weigh as much as the rest together."""
+    tenth of the time ratio, and behind the filter half its median added seconds and twice its
+    net added timeouts; the 2026 conditions weigh as much as the rest together."""
     worth = {
-        k: s["arrived"] - 2.0 * s["crashed"] - 0.5 * s["touched"] - 0.1 * s["ratio"]
+        k: s["arrived"]
+        - 2.0 * s["crashed"]
+        - 0.5 * s["touched"]
+        - 0.1 * s["ratio"]
+        - 0.5 * max(s.get("layer_s", 0.0), 0.0)
+        - 2.0 * max(s.get("layer_timeouts", 0.0), 0.0)
         for k, s in stats.items()
     }
     groups = [[v for k, v in worth.items() if k.startswith("2026") == h] for h in (True, False)]
@@ -231,6 +266,12 @@ class TrainerV5(Trainer2026):
         for name in ("arrived", "crashed", "touched", "ratio"):
             cells = " ".join(f"{k} {s[name]:.3f}" for k, s in result["stats"].items())
             print(f"   {name:9s}{cells}", flush=True)
+        layer = result["stats"]["2026_layer"]
+        print(
+            f"   layer adds {layer['layer_s']:.2f} s median, "
+            f"{100 * layer['layer_timeouts']:+.1f}% timeouts",
+            flush=True,
+        )
 
 
 def pick(args: argparse.Namespace) -> None:

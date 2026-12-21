@@ -170,6 +170,11 @@ class ArenaReward:
     # and partner_hard once a touch closes faster than `ArenaConfig.partner_hard_mps`.
     team_hit: float = 0.0
     partner_hard: float = 0.0
+    # What the safety filter would step in for (`arena_kernel._filter_cost`): per m that a
+    # command's path to a stop falls short of the room ahead, and per radian off square beyond
+    # 5 degrees on or heading into a passage.
+    margin: float = 0.0
+    square: float = 0.0
 
     defend_progress: float = 1.0  # per metre the mark's path grows
     defend_time: float = 0.05  # while the mark is still under way
