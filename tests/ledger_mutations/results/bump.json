@@ -206,7 +206,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 2.8
+   "seconds": 3.1
   },
   {
    "key": "039c0ed29bf5e721",
@@ -227,7 +227,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 0.5
+   "seconds": 0.6
   },
   {
    "key": "79c12f0b08bc682e",
@@ -253,14 +253,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_bump_profile.py:256: assert np.percentile(off, 99) < 0.02, f\"the rays disagree with the {source} sections\"",
-     "message": "AssertionError: the rays disagree with the fresh sections\nassert np.float64(32.16982126976322) < 0.02\n +  where np.float64(32.16982126976322) = <function percentile at 0x101fed0f0>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00,\\n       0.00000000e+00, 0.00000000e+00, 0.000000...0.00000000e+00, 0.00000000e+00, 0.00000000e+00,\\n       0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00]), 99)\n +    where <function percentile at 0x101fed0f0> = np.percentile"
+     "message": "AssertionError: the rays disagree with the fresh sections\nassert np.float64(32.16982126976322) < 0.02\n +  where np.float64(32.16982126976322) = <function percentile at 0x106b157b0>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00,\\n       0.00000000e+00, 0.00000000e+00, 0.000000...0.00000000e+00, 0.00000000e+00, 0.00000000e+00,\\n       0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00]), 99)\n +    where <function percentile at 0x106b157b0> = np.percentile"
     }
    },
    "sha256": {
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 3.0
+   "seconds": 3.1
   },
   {
    "key": "0e371c4add19c0bb",
@@ -314,7 +314,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 2.8
+   "seconds": 2.9
   },
   {
    "key": "79c15a29d6741ffe",
@@ -335,7 +335,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 1.9
+   "seconds": 1.8
   },
   {
    "key": "5cc6019f90874e99",
@@ -376,14 +376,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_bump_profile.py:214: assert np.array(live[key]) == pytest.approx(np.array(kept[key]), abs=2e-6), key",
-     "message": "AssertionError: centre_x_m\nassert array(4.6256) == approx(11.9154 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 7.2898\n  Max relative difference: 1.5759685230024212\n  Index | Obtained | Expected         \n  ()    | 4.6256   | 11.9154 \u00b1 2.0e-06"
+     "message": "AssertionError: ridge_lo_x_m\nassert array(4.621519) == approx(11.911319 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 7.2898000000000005\n  Max relative difference: 1.577360170974089\n  Index | Obtained | Expected           \n  ()    | 4.621519 | 11.911319 \u00b1 2.0e-06"
     }
    },
    "sha256": {
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 3.0
+   "seconds": 2.7
   },
   {
    "key": "7bd0f6629116bcec",
@@ -397,14 +397,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_bump_profile.py:214: assert np.array(live[key]) == pytest.approx(np.array(kept[key]), abs=2e-6), key",
-     "message": "AssertionError: x_start_m\nassert array(3.91173) == approx(3.911 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 0.0007299999999998974\n  Max relative difference: 0.00018661819706367706\n  Index | Obtained | Expected       \n  ()    | 3.91173  | 3.911 \u00b1 2.0e-06"
+     "message": "AssertionError: x_step_m\nassert array(0.00101) == approx(0.001 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 1.0000000000000026e-05\n  Max relative difference: 0.009900990099009927\n  Index | Obtained | Expected       \n  ()    | 0.00101  | 0.001 \u00b1 2.0e-06"
     }
    },
    "sha256": {
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 2.9
+   "seconds": 2.8
   },
   {
    "key": "f801c0cd71df110d",
@@ -439,14 +439,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_bump_profile.py:278: with pytest.raises(ValueError, match=\"not in the field frame\"):",
-     "message": "AssertionError: Regex pattern did not match.\n  Expected regex: 'not in the field frame'\n  Actual message: \"'/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2436/test_a_cad_2_cm_out_of_the_fie0/layout.json' is not in the subpath of '/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/ledger-mutate-zr7z5tid/copy0/tree'\""
+     "message": "AssertionError: Regex pattern did not match.\n  Expected regex: 'not in the field frame'\n  Actual message: \"'/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2504/test_a_cad_2_cm_out_of_the_fie0/layout.json' is not in the subpath of '/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/ledger-mutate-hluej2cf/copy0/tree'\""
     }
    },
    "sha256": {
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 23.2
+   "seconds": 22.7
   },
   {
    "key": "48b9e63ea93c4849",
@@ -599,7 +599,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 0.8
+   "seconds": 0.9
   },
   {
    "key": "9e98b1cb532e77a2",
@@ -626,7 +626,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "9ff1233abfccef6d",
@@ -647,7 +647,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 15.5
+   "seconds": 15.0
   },
   {
    "key": "6b8badeb32ebc7cd",
@@ -668,7 +668,7 @@
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 15.6
+   "seconds": 15.1
   },
   {
    "key": "6806a4383137ea0f",
@@ -682,14 +682,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_bump_profile.py:421: assert drawn.sum() > 2000, f\"{name}: no {what} line\"",
-     "message": "AssertionError: bump_blue_low: no collider line\nassert np.int64(1649) > 2000\n +  where np.int64(1649) = <built-in method sum of numpy.ndarray object at 0x110d897d0>()\n +    where <built-in method sum of numpy.ndarray object at 0x110d897d0> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...e, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]],\\n      shape=(1500, 1300)).sum"
+     "message": "AssertionError: bump_blue_low: no collider line\nassert np.int64(1649) > 2000\n +  where np.int64(1649) = <built-in method sum of numpy.ndarray object at 0x10f0517d0>()\n +    where <built-in method sum of numpy.ndarray object at 0x10f0517d0> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...e, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]],\\n      shape=(1500, 1300)).sum"
     }
    },
    "sha256": {
     "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
     "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
    },
-   "seconds": 16.9
+   "seconds": 15.1
   }
  ]
 }
