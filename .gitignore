@@ -30,3 +30,6 @@ Manual.pdf
 
 # learned-driving checkpoints, videos and logs
 runs/learned_driving/
+
+# spec and planning documents, never committed
+.specs/
