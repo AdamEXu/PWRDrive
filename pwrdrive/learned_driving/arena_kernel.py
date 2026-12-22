@@ -227,6 +227,7 @@ WORLD = np.dtype(
         # who it is
         *((name, "i8", (_N,)) for name in ("team", "role", "behaviour", "brain", "mark")),
         ("knows_goal", "i8", (_N,)),
+        ("trench", "i8", (_N,)),  # 1 if it fits under the trenches and routes through their lanes
         # task; for scripted traffic the target is its current destination
         *((name, "f8", (_N,)) for name in ("tx", "ty", "tyaw", "path", "wx", "wy", "path0")),
         ("table", "f8", (_N, NAV_MAX)),
@@ -488,6 +489,7 @@ def _equip(w, K, i):
         w.half[i] = _draw(w, K, R_HALF)
     else:
         w.half[i] = _uni(w, K.other_half_size[0], K.other_half_size[1])
+    w.trench[i] = K.trench[0 if i == 0 else 1]
     w.delay[i] = _int(w, int(K.rand[R_DELAY, 0]), int(K.rand[R_DELAY, 1]))
     w.jitter[i] = _int(w, int(K.rand[R_JITTER, 0]), int(K.rand[R_JITTER, 1]))
     w.pos_sigma[i] = _draw(w, K, R_POS_SIG)

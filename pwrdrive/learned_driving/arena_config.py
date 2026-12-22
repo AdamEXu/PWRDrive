@@ -254,6 +254,11 @@ class ArenaConfig:
     bump_max_mps: float = _RP.bump_max_mps
     passages: bool = True
     field_zones: bool = True
+    # Whether a human-like robot fits under the trenches and drives through their lanes: robot 0
+    # where it is one (the match simulators), and every other robot. `World.trench` holds it per
+    # robot, for a caller to change.
+    trench_capable: bool = _RP.trench_capable
+    other_trench_capable: bool = True
     moving_start: float = 0.0  # share of worlds whose primary is handed over while under way
     near_start: float = 0.0  # share of worlds whose primary is handed over under way 0.5-2 m
     # from its target
@@ -285,13 +290,14 @@ _SHARED = tuple(
     not in (
         "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
         "human_game", "bump_crossable", "bump_max_mps", "passages", "field_zones",
+        "trench_capable", "other_trench_capable",
     )
 )  # fmt: skip
 _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")
 
-# `ArenaConfig` flattened for numba, which does not take nested tuples into a parallel loop:
-# the scalar fields, rewards as r_<name>, cumulative sampling weights and `rand`, (lo, hi) rows
-# in ARENA_RAND order.
+# `ArenaConfig` flattened for numba, which takes neither nested tuples nor more than 100 fields
+# into a parallel loop: the scalar fields, rewards as r_<name>, cumulative sampling weights,
+# `rand`, (lo, hi) rows in ARENA_RAND order, and `trench`, trench_capable of robot 0 and the others.
 ArenaKernelConfig = namedtuple(
     "ArenaKernelConfig",
     (
@@ -300,6 +306,7 @@ ArenaKernelConfig = namedtuple(
         *(f"r_{f.name}" for f in fields(ArenaReward)),
         *_CDFS,
         "rand",
+        "trench",
         *(f"human_{name}" for name in HumanArrays._fields),
     ),
 )
@@ -330,6 +337,7 @@ def arena_kernel_config(
     if worst > CMD_QUEUE - 2:
         raise ValueError(f"delay plus jitter must be at most {CMD_QUEUE - 2} ticks")
     values = {"timeout_ticks": int(round(cfg.timeout_s / TICK)), "rand": rand}
+    values["trench"] = np.array([cfg.trench_capable, cfg.other_trench_capable], np.int64)
     for name in _SHARED:
         v = getattr(cfg, name)
         if isinstance(v, tuple):

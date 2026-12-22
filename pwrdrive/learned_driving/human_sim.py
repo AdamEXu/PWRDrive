@@ -144,10 +144,12 @@ def play(
     itineraries: np.ndarray = NO_ITINERARIES,
     threads: int = 4,
     scored: bool = False,
+    trench_capable: bool = True,
 ) -> dict[str, np.ndarray]:
     """Full matches of the named game: pose (match, robot, sample, 3) on the real match clock,
     mode (see `human_kernel`), level (match, robot) and the robots' half sizes. Red is 0-2.
-    With `scored`, robots play by the game's [scoring] and each one's points are returned."""
+    With `scored`, robots play by the game's [scoring] and each one's points are returned; without
+    `trench_capable`, none of them fits under a trench."""
     g = game(name)
     F = g.field.arrays
     K = arena_kernel_config(
@@ -156,6 +158,8 @@ def play(
             pin_limit_s=float(g.rules.pin[0]),
             pin_distance=float(g.rules.pin[1]),
             pin_clear_s=float(g.rules.pin[2]),
+            trench_capable=trench_capable,
+            other_trench_capable=trench_capable,
         ),
         BRAINS,
         human_arrays(g, habits, itineraries, scored),
