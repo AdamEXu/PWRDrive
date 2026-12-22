@@ -1,0 +1,715 @@
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''if ep.tick != self._tick]:'''
+new = '''if ep.tick <= self._tick]:'''
+breaks = "every tick of one long contact is a new hit"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''if ep.tick != self._tick]:'''
+new = '''if ep.tick < 0]:'''
+breaks = "a contact never ends, so a second blow is free"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''self._grade_contact((victim, other), victim'''
+new = '''self._grade_contact((victim, 0), victim'''
+breaks = "one blow on two robots is one hit"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            ep.credited = severity
+'''
+new = '''            ep.credited = delta
+'''
+breaks = "the credit already given is given again every tick"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''        ep.j += abs(float(force[0])) * TICK_DT'''
+new = '''        ep.j = max(ep.j, abs(float(force[0])) * TICK_DT)'''
+breaks = "the impulse of a contact is not added up over its ticks"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            severity = speed * min(1.0, ep.j / mc.impact_j_ref)'''
+new = '''            severity = speed'''
+breaks = "a hit is credited in full at its first tick instead of with its impulse"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''                rel = rel - self._point_vel(aggressor, cpos)'''
+new = '''                rel = rel - 0.0 * self._point_vel(aggressor, cpos)'''
+breaks = "only the speed of the robot that owns the intake counts, not that of the one that comes in"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''                rel = rel - self._point_vel(aggressor, cpos)'''
+new = '''                rel = rel + self._point_vel(aggressor, cpos)'''
+breaks = "two robots driving the same way hit each other with the sum of their speeds"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            rel = self._point_vel(victim, cpos)'''
+new = '''            rel = self._pre_vel3[victim].copy()'''
+breaks = "a robot that turns its intake into something is graded by the speed of its centre"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''                rel = rel - self._point_vel(aggressor, cpos)'''
+new = '''                rel = rel - self._pre_vel3[aggressor]'''
+breaks = "a corner turned into a standing intake is graded by the speed of its robot's centre"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            self._intake_damage[victim] += delta'''
+new = '''            slower = aggressor >= 0 and np.linalg.norm(self._pre_vel3[aggressor]) > np.linalg.norm(self._pre_vel3[victim])
+            self._intake_damage[aggressor if slower else victim] += delta'''
+breaks = "the robot that moved faster pays for the damage to the other's intake"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''                        self._grade_contact((victim, other), victim, other, ci, con)'''
+new = '''                        self._grade_contact((victim, other), victim, other, ci, con)
+                        break'''
+breaks = "roller on roller damages one of the two intakes"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''        aggressor = self._box_to_robot.get(other, self._intake_to_robot.get(other, -1))'''
+new = '''        aggressor = self._intake_to_robot.get(other, -1)'''
+breaks = "a bumper that hits an intake is taken for a part of the field"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''            omega[i] = self._data.qvel[va + 3 : va + 6]'''
+new = '''            omega[i] = self._data.xmat[self._body_ids[i]].reshape(3, 3) @ self._data.qvel[va + 3 : va + 6]'''
+breaks = "the pinned defect changes: the pitch rate is turned into the world frame"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''            omega[i] = self._data.qvel[va + 3 : va + 6]'''
+new = '''            omega[i, 2] = self._data.qvel[va + 5]'''
+breaks = "the arm's whip over the crest is not counted"
+
+[[mutation]]
+row = "SIM-03"
+tests = ["tests/test_gap_core.py::test_extake_event_is_emitted"]
+file = "pwrdrive/core/sim.py"
+old = '''            for b in np.nonzero(extaked)[0]:'''
+new = '''            for b in np.nonzero(extaked)[0][:1]:'''
+breaks = "two balls in one tick give one event"
+
+[[mutation]]
+row = "SIM-03"
+tests = ["tests/test_gap_core.py::test_extake_event_is_emitted"]
+file = "pwrdrive/core/sim.py"
+old = '''_IntakeEvent(int(self._tick), int(owner_before[b]), "EXTAKE", (int(b),))'''
+new = '''_IntakeEvent(int(self._tick), int(owner_after[b]), "EXTAKE", (int(b),))'''
+breaks = "an EXTAKE event does not say which robot"
+
+[[mutation]]
+row = "SIM-03"
+tests = ["tests/test_gap_core.py::test_extake_event_is_emitted"]
+file = "pwrdrive/core/sim.py"
+old = '''        extaked = (state_before == FuelState.HOPPERED) & (after == FuelState.IN_PLAY)'''
+new = '''        extaked = (state_before != FuelState.IN_PLAY) & (after == FuelState.IN_PLAY)'''
+breaks = "a ball that comes back out of the HUB is reported as an EXTAKE"
+
+[[mutation]]
+row = "SIM-03"
+tests = ["tests/test_gap_core.py::test_extake_event_is_emitted"]
+file = "pwrdrive/core/sim.py"
+old = '''        extaked = (state_before == FuelState.HOPPERED) & (after == FuelState.IN_PLAY)'''
+new = '''        extaked = (state_before == FuelState.HOPPERED) & (after == FuelState.IN_PLAY) & (self._intake.jammed_counts().sum() > 0)'''
+breaks = "an EXTAKE is reported only when the path is jammed"
+
+[[mutation]]
+row = "SIM-03"
+tests = ["tests/test_gap_core.py::test_extake_event_is_emitted"]
+file = "pwrdrive/core/sim.py"
+old = '''_IntakeEvent(int(self._tick), int(owner_before[b]), "EXTAKE", (int(b),))'''
+new = '''_IntakeEvent(int(self._tick) + 1, int(owner_before[b]), "EXTAKE", (int(b),))'''
+breaks = "the event is dated one tick late"
+
+[[mutation]]
+row = "SIM-11"
+tests = ["tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"]
+file = "pwrdrive/core/sim.py"
+old = '''self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())'''
+new = '''self._shooting.arm(self._robot_pose4(), 0 * self._fuel.hopper_counts())'''
+breaks = "the shooter is not armed by the preloads"
+
+[[mutation]]
+row = "SIM-11"
+tests = ["tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
+'''
+new = '''        self._shooting.shooter.spin_down()
+'''
+breaks = "the wheels stand still at reset"
+
+[[mutation]]
+row = "SIM-11"
+tests = ["tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"]
+file = "pwrdrive/core/sim.py"
+old = '''self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())'''
+new = '''self._shooting.arm(self._robot_pose4(), 1 + self._fuel.hopper_counts())'''
+breaks = "an empty robot is armed as well"
+
+[[mutation]]
+row = "SIM-11"
+tests = ["tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._data.time = 0.0
+        self._intake.place_carried'''
+new = '''        self._intake.place_carried'''
+breaks = "the clock still holds the settling time after reset"
+
+[[mutation]]
+row = "SIM-11"
+tests = ["tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"]
+file = "pwrdrive/core/sim.py"
+old = '''        for _ in range(self._settle_steps):'''
+new = '''        for _ in range(self._settle_steps // 2):'''
+breaks = "the scene settles for 0.2 s only"
+
+[[mutation]]
+row = "SIM-11"
+tests = ["tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._tick = 0
+        self._last_controls[:] = 0.0'''
+new = '''        self._tick = min(self._tick, 1)
+        self._last_controls[:] = 0.0'''
+breaks = "a second reset does not go back to tick 0"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''            dampratio = _d_pts[k] + f * (_d_pts[k + 1] - _d_pts[k])'''
+new = '''            dampratio = _d_pts[k] + (1.0 - f) * (_d_pts[k + 1] - _d_pts[k])'''
+breaks = "the restitution is read off the table backwards"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''    e = min(max(fc.restitution, _e_pts[-1]), _e_pts[0])'''
+new = '''    e = min(max(fc.restitution, _e_pts[1]), _e_pts[0])'''
+breaks = "balls bounce higher than 0.3 asks for"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''"mass": f"{config.fuel.mass:.6f}"'''
+new = '''"mass": f"{config.fuel.mass * 1.03:.6f}"'''
+breaks = "a ball weighs 221 g"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''    radius = config.fuel.diameter / 2.0
+    for b in range(config.fuel.pool_size):'''
+new = '''    radius = 0.98 * config.fuel.diameter / 2.0
+    for b in range(config.fuel.pool_size):'''
+breaks = "a ball is 0.147 m wide"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''            model.dof_damping[adr : adr + 3] = fc.linear_damping'''
+new = '''            model.dof_damping[adr : adr + 6] = fc.linear_damping'''
+breaks = "the drag also stops the spin, so balls skid"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''            model.dof_damping[adr : adr + 3] = fc.linear_damping'''
+new = '''            model.dof_damping[adr : adr + 3] = 1.05 * fc.linear_damping'''
+breaks = "a ball coasts 5 percent less far"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''            "condim": str(fc.condim),'''
+new = '''            "condim": str(min(fc.condim, 4)),'''
+breaks = "condim 6 has no rolling resistance"
+
+[[mutation]]
+row = "GAME-04"
+tests = ["tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"]
+file = "pwrdrive/core/model.py"
+old = '''    if fc.condim < 6 and fc.linear_damping > 0.0 and fc.pool_size > 0:'''
+new = '''    if fc.linear_damping > 0.0 and fc.pool_size > 0:'''
+breaks = "condim 6 has the drag on top of the rolling resistance"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''int(round(cc.release_interval / TICK_DT))'''
+new = '''int(round(cc.release_interval / TICK_DT)) + 1'''
+breaks = "a ball every 1.02 s"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''if float(np.hypot(pose4[i, 0] - ox, pose4[i, 1] - oy)) <= cc.trigger_radius:'''
+new = '''if float(np.hypot(pose4[i, 0] - ox, pose4[i, 1] - oy)) <= cc.trigger_radius + 0.05:'''
+breaks = "the player feeds from 3.05 m"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''if float(np.hypot(pose4[i, 0] - ox, pose4[i, 1] - oy)) <= cc.trigger_radius:'''
+new = '''if max(abs(pose4[i, 0] - ox), abs(pose4[i, 1] - oy)) <= cc.trigger_radius:'''
+breaks = "the 3 m circle is a square"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''                if self._robot_alliance_name[i] != oa:
+                    continue
+'''
+new = ''''''
+breaks = "any robot is fed at any outpost"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''                if self._robot_alliance_name[i] != oa:'''
+new = '''                if self._robot_alliance_name[i] == oa:'''
+breaks = "robots are fed at the other alliance's outpost"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''        if not cc.enabled or self._rng_chute is None:'''
+new = '''        if self._rng_chute is None:'''
+breaks = "the off switch does nothing"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''                self._chute_cd[outpost] = interval_ticks'''
+new = '''                self._chute_cd[:] = interval_ticks'''
+breaks = "one end waits for the other"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/sim.py"
+old = '''                self._chute_cd[outpost] = interval_ticks'''
+new = '''                self._chute_cd[outpost] = interval_ticks // self._robot_alliance_name.count(oa)'''
+breaks = "two robots get balls twice as fast"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/core/fuel.py"
+old = '''        o = self._field.raw["outposts"][outpost]'''
+new = '''        o = self._field.raw["outposts"][1 - outpost]'''
+breaks = "the ball comes in at the other end of the field"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/config/models.py"
+old = '''    release_interval: float = 1.0  #'''
+new = '''    release_interval: float = 0.9  #'''
+breaks = "a ball every 0.9 s"
+why_elsewhere = "the number itself is a default of the config"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
+file = "pwrdrive/config/models.py"
+old = '''    trigger_radius: float = 3.0  #'''
+new = '''    trigger_radius: float = 3.1  #'''
+breaks = "the player feeds from 3.1 m"
+why_elsewhere = "the number itself is a default of the config"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_stops_when_the_robot_leaves"]
+file = "pwrdrive/core/sim.py"
+old = '''            triggered = False
+            for i in range(self._n):'''
+new = '''            triggered = len(self._fuel.chutes[outpost]) < self._config.fuel.chute_count
+            for i in range(self._n):'''
+breaks = "once started the player feeds on after the robot has left"
+
+[[mutation]]
+row = "GAME-06"
+tests = ["tests/test_gap_game.py::test_human_player_stops_when_the_robot_leaves"]
+file = "pwrdrive/core/sim.py"
+old = '''        np.maximum(self._chute_cd - 1, 0, out=self._chute_cd)'''
+new = '''        np.maximum(self._chute_cd - 2, 0, out=self._chute_cd)'''
+breaks = "a ball every half second"
+
+[[mutation]]
+row = "GAME-31"
+tests = ["tests/test_gap_game.py::test_practice_mode_false_starts_the_match_at_reset"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._match_running = not self._config.match.practice_mode'''
+new = '''        self._match_running = False'''
+breaks = "the match waits for the M key"
+
+[[mutation]]
+row = "GAME-31"
+tests = ["tests/test_gap_game.py::test_practice_mode_false_starts_the_match_at_reset"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._match_running = not self._config.match.practice_mode'''
+new = '''        self._match_running = True'''
+breaks = "practice starts the match too"
+
+[[mutation]]
+row = "GAME-31"
+tests = ["tests/test_gap_game.py::test_practice_mode_false_starts_the_match_at_reset"]
+file = "pwrdrive/core/sim.py"
+old = '''        if self._match_running:
+            self._intake.release_staged(0)
+'''
+new = ''''''
+breaks = "the preloads stay staged when the match starts at reset"
+
+[[mutation]]
+row = "GAME-31"
+tests = ["tests/test_gap_game.py::test_practice_mode_false_starts_the_match_at_reset"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._match_running = not self._config.match.practice_mode
+        self._match_start_tick = 0'''
+new = '''        self._match_running = not self._config.match.practice_mode
+        self._match_start_tick = -50'''
+breaks = "the match is one second old at reset"
+
+[[mutation]]
+row = "GAME-32"
+tests = ["tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''            self._intake.unstage_all(self._tick)'''
+new = '''            for i in np.flatnonzero(intake_flags):
+                for b in self._fuel.hoppers[i]:
+                    self._intake._path_state[b] = PathState.MOVING'''
+breaks = "the pinned behaviour changes: only the robot whose driver pressed starts its preloads"
+
+[[mutation]]
+row = "GAME-32"
+tests = ["tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''if not self._match_running and bool(intake_flags.any())'''
+new = '''if not self._match_running and bool(intake_flags.all())'''
+breaks = "the preloads start only when every driver runs the intake"
+
+[[mutation]]
+row = "GAME-32"
+tests = ["tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''if not self._match_running and bool(intake_flags.any())'''
+new = '''if not self._match_running and bool(intake_flags[0])'''
+breaks = "only robot 0's driver can start the preloads"
+
+[[mutation]]
+row = "GAME-32"
+tests = ["tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''if not self._match_running and bool(intake_flags.any())'''
+new = '''if not self._match_running and bool((intake_flags | gated.shoot | gated.extake).any())'''
+breaks = "any button starts the preloads"
+
+[[mutation]]
+row = "GAME-32"
+tests = ["tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''if not self._match_running and bool(intake_flags.any()) and'''
+new = '''if not self._match_running and'''
+breaks = "the preloads start by themselves before the match"
+
+[[mutation]]
+row = "CTL-13"
+tests = ["tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"]
+file = "pwrdrive/config/models.py"
+old = '''            # Raises on a malformed slot string.
+            _ = self.pad_slot
+'''
+new = ''''''
+breaks = "a bad pad string is accepted"
+
+[[mutation]]
+row = "CTL-13"
+tests = ["tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"]
+file = "pwrdrive/config/models.py"
+old = '''        # Raises on a malformed auton string ("scripted:<name>" or "idle").
+        _ = self.auton_routine
+'''
+new = ''''''
+breaks = "a bad auton string is accepted"
+
+[[mutation]]
+row = "CTL-13"
+tests = ["tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"]
+file = "pwrdrive/config/models.py"
+old = '''        if s.startswith("pad") and s[3:].isdigit():
+            return int(s[3:])'''
+new = '''        if s[-1:].isdigit():
+            return int(s[-1:])'''
+breaks = "anything that ends in a digit is a pad"
+
+[[mutation]]
+row = "CTL-13"
+tests = ["tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"]
+file = "pwrdrive/config/models.py"
+old = '''        if s.lower().startswith("scripted:"):'''
+new = '''        if ":" in s:'''
+breaks = "any word before the colon will do"
+
+[[mutation]]
+row = "CTL-13"
+tests = ["tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"]
+file = "pwrdrive/config/models.py"
+old = '''            if self.control != ControlSource.HUMAN:'''
+new = '''            if self.control == ControlSource.IDLE:'''
+breaks = "a scripted robot may bind a pad"
+
+[[mutation]]
+row = "CTL-13"
+tests = ["tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"]
+file = "pwrdrive/config/models.py"
+old = '''raise ValueError(f"invalid pad binding {self.pad!r}; expected 'pad<N>'")'''
+new = '''raise ValueError("invalid pad binding; expected 'pad<N>'")'''
+breaks = "the message does not say which string is bad"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"]
+file = "pwrdrive/config/models.py"
+old = '''        if staged > f.pool_size:'''
+new = '''        if staged > f.pool_size + 1:'''
+breaks = "one ball too many is accepted"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"]
+file = "pwrdrive/config/models.py"
+old = '''        if staged > f.pool_size:'''
+new = '''        if staged >= f.pool_size:'''
+breaks = "a pool that is just large enough is refused"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"]
+file = "pwrdrive/config/models.py"
+old = '''        staged = 2 * f.depot_count + 2 * f.chute_count + self.num_robots * eff_preload'''
+new = '''        staged = 2 * f.depot_count + 2 * f.chute_count + eff_preload'''
+breaks = "the preloads of one robot only are counted"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"]
+file = "pwrdrive/config/models.py"
+old = '''        staged = 2 * f.depot_count + 2 * f.chute_count + self.num_robots * eff_preload'''
+new = '''        staged = 2 * f.depot_count + 2 * f.chute_count + self.num_robots * f.preload'''
+breaks = "balls a robot cannot hold are counted"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"]
+file = "pwrdrive/config/models.py"
+old = '''        if f.stage_jitter >= (f.stage_pitch - f.diameter) / 2.0:'''
+new = '''        if f.stage_jitter > (f.stage_pitch - f.diameter) / 2.0:'''
+breaks = "balls may start touching"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"]
+file = "pwrdrive/config/models.py"
+old = '''        if f.stage_jitter >= (f.stage_pitch - f.diameter) / 2.0:'''
+new = '''        if f.stage_jitter >= f.stage_pitch - f.diameter:'''
+breaks = "only one of two neighbours is thought to move"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_every_config_section_is_frozen_and_refuses_an_unknown_key"]
+file = "pwrdrive/config/models.py"
+old = '''fuel.release_chute)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")'''
+new = '''fuel.release_chute)."""
+
+    model_config = ConfigDict(extra="forbid")'''
+breaks = "one section can be changed after the start"
+
+[[mutation]]
+row = "SIM-10"
+tests = ["tests/test_gap_config.py::test_every_config_section_is_frozen_and_refuses_an_unknown_key"]
+file = "pwrdrive/config/models.py"
+old = '''fuel.release_chute)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")'''
+new = '''fuel.release_chute)."""
+
+    model_config = ConfigDict(frozen=True)'''
+breaks = "a misspelt key in one section is ignored"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''            enabled = enabled & ~self._auton_is_idle'''
+new = '''            enabled = enabled & ~self._gate_mask'''
+breaks = "an idle auton no longer holds the mechanism, only the chassis"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''            enabled = enabled & ~self._auton_is_idle'''
+new = '''            enabled = enabled & ~(self._auton_is_idle & ~self._is_human)'''
+breaks = "the human's exemption for the chassis also frees the mechanism"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''                mask = self._auton_is_idle & ~self._is_human'''
+new = '''                mask = self._auton_is_idle'''
+breaks = "the human's chassis is held as the mechanism is"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''                mask = self._auton_is_idle & ~self._is_human'''
+new = '''                mask = np.zeros(self._n, dtype=bool)'''
+breaks = "a robot nobody drives moves through AUTO"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''            if self._config.match.strict_auto_lockout:'''
+new = '''            if False:'''
+breaks = "the lockout does nothing"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''            roller_on=enabled & ('''
+new = '''            roller_on=('''
+breaks = "the roller runs on an idle auton"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"]
+file = "pwrdrive/core/sim.py"
+old = '''            enabled = enabled & ~self._auton_is_idle'''
+new = '''            enabled = enabled & False'''
+breaks = "no robot's mechanism runs in AUTO"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_ends_with_auto"]
+file = "pwrdrive/core/sim.py"
+old = '''self._match_running and self._fsm.state is MatchState.AUTO:
+            enabled'''
+new = '''self._match_running:
+            enabled'''
+breaks = "an idle auton holds the mechanism for the whole match"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''            intake_flags & self._wrist_down,'''
+new = '''            intake_flags & self._wrist_down & enabled,'''
+breaks = "the pinned behaviour changes: no ball is taken in"
+
+[[mutation]]
+row = "CTL-14"
+tests = ["tests/test_gap_control.py::test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''            self._tick,
+            pose4_pre,
+            intake_flags & self._wrist_down,
+            np.asarray(gated.extake, dtype=bool),'''
+new = '''            self._tick,
+            pose4_pre,
+            intake_flags & self._wrist_down,
+            np.asarray(gated.extake, dtype=bool) & enabled,'''
+breaks = "the pinned behaviour changes: no ball is thrown out"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            m_eff = self._config.robot_params.mass * (0.5 if aggressor >= 0 else 1.0)'''
+new = '''            m_eff = self._config.robot_params.mass'''
+breaks = "a blow between robots is free up to 68 N s instead of 34"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            if ep.j <= m_eff * mc.impact_v_free:
+                return
+'''
+new = ''''''
+breaks = "a tap with hardly any impulse costs something"
+
+[[mutation]]
+row = "PHY-37"
+tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
+file = "pwrdrive/core/sim.py"
+old = '''            mujoco.mj_step(self._model, self._data)
+
+        # Clear applied forces'''
+new = '''            mujoco.mj_step(self._model, self._data)
+        self._pre_vel3, self._pre_omega3, self._pre_xpos = self._robot_twist()
+
+        # Clear applied forces'''
+breaks = "the closing speed is read after the blow has taken it away"
