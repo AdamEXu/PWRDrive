@@ -1,0 +1,119 @@
+id = "G-PAD"
+variant = "box"
+ticks = 1100
+commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+machine = "Darwin 27.3.0 arm64"
+command = "uv run python scripts/golden_capture.py capture --commit a22e8e9 --physics-build 1 --variant box"
+
+[versions]
+python = "3.12.4"
+mujoco = "3.10.0"
+numpy = "2.5.1"
+pygame = "2.5.7"
+
+[[epochs]]
+tick = 0
+kind = "reset"
+sim_tick = 0
+state = "083a958feb2eb19ec8bf086f39808957f1d527bfe6ff58e5f221c91bc774cfec"
+
+[events]
+ARRIVAL = 2
+CAPTURE = 3
+EXTAKE = 2
+FIRED = 3
+HELD = 14
+MISSED = 1
+RECIRC = 2
+
+[streams]
+
+[streams.D_state]
+chain = "63f8ea5a254966d8791dd37ba87d093c97e9517e5d40e3c22c5b191413995fb6"
+
+[streams.D_state.leaves]
+schema = "505261fc2514db38262a562239661215385bae1c66e1ea775a554c96676210b2"
+tick = "ae4b348cf652357a302793c60673c396923297013fbb1a7dea4acaf42d1d662f"
+sim_time = "4fa68ca8a199dd4d9d2b4ec11a11cbf8cbe7f8aabbf4e11a38fa629fa21d15f8"
+"match.running" = "b5d36f4fe607c1b3d14687f7831140f5f05ccf82b8da229e9216c1592f5eae64"
+"match.match_state" = "85cdd3a6f60dd91704794aa8baf5e316f42d83bb002a44e6b40123d8016c29bc"
+"match.period" = "58037145e7fcbebce436775e89d392f007fae40625ed61d15c52c3ad88defa1d"
+"match.shift" = "85cdd3a6f60dd91704794aa8baf5e316f42d83bb002a44e6b40123d8016c29bc"
+"match.clock" = "ca62cfea73420660416a2de3efd95824a0bc540a35c18b6589932a6ba804ddff"
+"match.elapsed" = "707af1d1c90d518c0ab80cc8396a09d0b130013abc13634c51b6fcc5bf6f0664"
+"match.game_data_latched" = "b5d36f4fe607c1b3d14687f7831140f5f05ccf82b8da229e9216c1592f5eae64"
+"match.game_data" = "58037145e7fcbebce436775e89d392f007fae40625ed61d15c52c3ad88defa1d"
+"match.hub_status" = "3fc8030b24123d1687774ac77903114a71bb92a90b91cdea8b131e179d6ddd3e"
+"match.hub_active" = "983979b74f31ae76cbf7dc84e60076395cf9fd7d1c65787c481e8d686ba1c4a6"
+"match.hub_deactivated_at" = "089a6950024b37bfa7ad74ba198177307a68a999714f620a1cb8345eb9fc9f11"
+"match.match_points" = "2d7166fc14ce0ab858770f2ac96f2c078b23e4cbbbf2d9d31969a91ad9d06b2c"
+"match.auto_fuel" = "2d7166fc14ce0ab858770f2ac96f2c078b23e4cbbbf2d9d31969a91ad9d06b2c"
+"match.teleop_fuel" = "2d7166fc14ce0ab858770f2ac96f2c078b23e4cbbbf2d9d31969a91ad9d06b2c"
+"match.tower_points" = "2d7166fc14ce0ab858770f2ac96f2c078b23e4cbbbf2d9d31969a91ad9d06b2c"
+"match.foul_points" = "2d7166fc14ce0ab858770f2ac96f2c078b23e4cbbbf2d9d31969a91ad9d06b2c"
+"match.rp_total" = "2d7166fc14ce0ab858770f2ac96f2c078b23e4cbbbf2d9d31969a91ad9d06b2c"
+"match.rp_flags" = "c51fed8af70430bfe0316d2c6ac27fba434be6d76ed53cb784bdbfceb4a9a12e"
+robot_pose = "f15230e57731d98bc6a196f1203703009430f59a11579b5704791768d99d4f81"
+robot_z = "09d7db46c6f5fda612b9882b96ce2310eb7b15ae4a0a67da8c8f3901f5b9fe78"
+robot_quat = "08289658f8fafa6aba2ebe26aa1ef7e87878a6956af5c7451e1418c51328370a"
+robot_vel = "edf22e47c65b3f970705cc895175675b9b4adc89337c0d4a851b2a9e93c4357c"
+robot_last_controls = "67dfd0119f7ed7f48dd0e0e75fe528f7154c29aab5eea752353f30fc09f7afd8"
+robot_hopper = "9ef1f9026732685c1bc7b9c58c264fddf3d6096db40644a2bfc795b121e6a151"
+robot_intake_impacts = "e4578f63d3d516d5e05f99f8bca7cab9b0ddeffc335c7e544134523ae2883b8a"
+robot_intake_down = "fc343466c440844dc1bd264725d10eda877c223c2c4e088278049349f2848e96"
+robot_intake_damage = "473dc1b5627572e6b586e2d66c435be872cf91939d286982991cc44ebf9b9a1a"
+robot_intake_destroyed = "5e63806e409ea01fe6210b65f983ad870c99811c6b9d6b271a8cc5385f5f20d5"
+robot_flywheel_rpm = "60aae3307f19b92dceefe189a2c48f7bfe9f798ca948959ba98c6b8a45fea074"
+robot_flywheel_sp = "ad3c67141d6196010e80a83ff8f8573980f755bf36e6a902804dd01642a84bf4"
+robot_spun_up = "f155b180adbb77e98c666ec47bcd6f60e957f8ef44620f4b779701977ce8e797"
+robot_turret = "9b734126369e8b06de545e726598492bd778501ffba39be16b019d935836f017"
+robot_turret_err = "73caadbec5a79c501c3caab6a427e89cdd5d79a060689ca228520a8ec9be1edb"
+robot_path_jammed = "ef9656f51d227a4f01aed9d25dfca578911295afeddc12656433e6bd6a296042"
+robot_shot_exit = "5f3eabc73c988ad88790304b9f178bcfd7339925417f2899dea951acaf22ebe5"
+robot_feed_dry = "a54e936310128a903d2e00a754c28c4ada526a4c23ecf6c6a701ad9caeff0595"
+fuel_pos = "b7cc8fdeb89dfc1c35f926581aaa7a1c713aefba31cd8d4259b5b6554ac4d1f4"
+fuel_vel = "da5ac73bf066f0dd05ccfde3922e931f288f6762220371dc000c5592a779f05a"
+fuel_state = "f482e34bb4c1bbeaa17bdc7f6719a60ad52401325a7b8c61b45aeeee3ee813d5"
+fuel_owner = "41bc093ce0b56c173b8ee9bfef15d30df77bcd7cc2531592e61785e583ab5a14"
+
+[streams.D_controls]
+chain = "e12516efc01d4f3fa17976d63264f27837663352bbfa505cf54330001e6f13c5"
+
+[streams.D_controls.leaves]
+chassis = "a835a4a389630e47325d8b3a4ac49e076fb7a53ef9c697d379bbd8823a23d95a"
+intake_active = "0a8a0f239479e51d1870d309d361966081aa1b5a436b3da6efa2b29f82fbc838"
+extake = "fcea9f2d538535f9d02dbd04ddb856e45fd3576d98145cbc14029d6f106c6663"
+shoot = "b495d3e5d0981ca8535fcee94d3ae269fe373904b8a78c291cff90de9a863a17"
+wrist_cmd = "dbdfd7374ea947917172e85192a6616055dd284cbf62e7bc10d0186354365bef"
+
+[streams.D_events]
+chain = "b0701c03a41eb5538c11549d38638739f56ba6c084fa625b0cbdf6f2981c1264"
+
+[streams.D_events.leaves]
+last_events = "1b1bab5824748fbcd373f38d3845dfb00cae03c63398a6c6ea677e243bcfc425"
+
+[streams.D_drive]
+chain = "0e6282443096c8cf62b56394ccf53ac8e28461580d29b59bdee6a4a53568d612"
+
+[streams.D_drive.leaves]
+"module_state.azimuth" = "add74ba32980367d7851011cb1210b25de446f00e28593a42a37eb143a58ce2b"
+"module_state.commanded_speed" = "9d898dfcaa122fb98daa8ef6ed88cdfa5baaa8f47ab744a16cc44861c23eb942"
+"module_state.commanded_azimuth" = "32c11938af1c1cc735b90ca5f04e12a5c42e971a09c4b539cc31f68fd4f90b10"
+"module_drive_state.wheel_speed" = "67f09fd9bb1937bc8db4c39f2318b354ffbb4ba026cc4b910c40f307de6bd819"
+"module_drive_state.stator_current" = "cff592f8424a8e59b37e3e417c07e77f06388e676df97848ea0c026d2ff27240"
+"module_drive_state.bus_voltage" = "9c00c13a4938a2c6471b10b792f290f83bc7b616c6c7d4e801ce17d1011254f2"
+"power_state.accessory_current" = "75e2b9a856e28ecd26ed8574ae7effc11b35e843114a8de156100cb94a9ad9e2"
+"power_state.flywheel_rpm" = "e49e1d5634513c35d29195528de6dc44d218c1021a5e196dd9e79d56490dbeeb"
+"power_state.bus_voltage" = "846b77d062be3f06d71e202fd3d04b54c8c7d10000e813a2daff8956dbbfc95e"
+"power_state.browned_out" = "bf24fd1002682703d522eb99f886ffb20d6d121a8cc92d96696be7d820626c1f"
+
+[streams.D_ui]
+chain = "3b0adeb54cc2bd1e1e4c61a8d67232ccad0c542e981247ecbfa934acf6d5b9a2"
+
+[streams.D_ui.leaves]
+banner = "8daf06f35aa5c180cac766d19c0a9ea9b9c07d81c080f0c79cfe1bc42b23e6a4"
+toasts = "0a46ea7362bc7e5ad1f9de1f0b74c9e6c8678fb4bb993290a7fb0b564edc6c8d"
+help_visible = "63be934bb7993c83e0beefebb2792f83cdccf76df8531e60f34270c8bdbcb4ab"
+source_labels = "11a66b076a408f4ff5c19e4dd216678f9e6e9222d19539bd96be5899cfdcf328"
+window_size = "2ffa8cd7de4613dbcc6f2edc63d549d142a85b387c7141d218afda8047a2871c"
+shot_message = "b7817f274c9cd6e3c1acf523846ec2dcad3e90fcd78717e152b1aef7c9a1b1f6"
