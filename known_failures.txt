@@ -6,27 +6,6 @@
 #   tests/test_dash_sim_nt.py on tips without fix/dash-sim-nt-tests (9134432)
 #   tests/test_defense.py::test_without_scoring_matches_play_as_before[2024] on feat/driver-v6
 #   without 9db5c81
-tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel | main | assets/build was made by the later mesh pipeline; main falls back to primitive visuals
-tests/test_app_e2e.py::test_intake_wrist_visibly_lowers_in_rendered_output | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_app_e2e.py::test_meshed_session_zone_shots_fire_and_feeds_panel_open | main | assets/build was made by the later mesh pipeline; main falls back to primitive visuals
-tests/test_app_e2e.py::test_turret_tracking_visible_in_rendered_output | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_meshes.py::test_decimation_preserves_group_bboxes | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_meshes.py::test_field_prepare_decimates_and_caches | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_meshes.py::test_field_toml_is_generated_from_current_cad | main | assets/build was made by the later mesh pipeline; main's generator finds the field file out of date against it
-tests/test_meshes.py::test_hub_collider_is_cad_base_slice_not_full_bbox | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_meshes.py::test_hub_mesh_footprint_is_sane | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_perception_export.py::test_export_does_not_perturb_physics_bit_identical | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_perception_export.py::test_headless_gl_export_runs | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_perf_step5.py::test_meshed_physics_holds_realtime | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_feed_fovy_matches_intrinsics | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_feeds_render_nonblank_and_distinct | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_field_mesh_geom_aligns_with_collider | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_meshed_model_has_cameras_only_for_camera_robots | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_tag_poses_match_wpilib_json | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_tag_quads_flush_on_cad_faces | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_turret_tracks_hub_when_holding_fuel | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
-tests/test_visual_scene.py::test_wrist_mirrors_intake | main | assets/build was made by the later mesh pipeline, whose manifest main's reader cannot read (KeyError 'file')
 tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does | every tip from feat/driver-v5 on | slews 22.5 deg, limit 15
 tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command | every tip from feat/driver-v5 on | reaches 2.51 m/s, limit 3.0
 tests/test_depth_geometry.py::test_occluding_robot_is_rejected_as_outliers | every tip from feat/driver-v5 on | scale 0.438 for 0.5, limit 5%
