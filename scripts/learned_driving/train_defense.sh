@@ -4,12 +4,12 @@
 # Resumable: run it again after a stop. While the hold file exists the lock outlives this script.
 #   nohup sh scripts/learned_driving/train_defense.sh 180 main [trainer options] > train.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
+. scripts/learned_driving/lib.sh
 minutes=${1:-180}
 run=${2:-main}
 [ $# -ge 2 ] && shift 2
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
 hold=$lock.hold
-say() { echo "$(date +%T) $*"; }
 
 until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
 while [ -e "$lock" ] && ! grep -q "^defense:" "$lock"; do
@@ -19,7 +19,7 @@ done
 echo "defense: feat/defense-stage3 train_defense.sh pid $$, $(date)" > "$lock"
 trap '[ -e "$hold" ] || { rm -f "$lock"; say "lock released"; }' EXIT
 trap 'exit 1' INT TERM HUP
-while pgrep -f 'train/train.py|MacOS/Blender (-b|--background)|learned_driving\.(arena_)?train |train_v[0-9]' >/dev/null; do
+while pgrep -f "$TRAINERS|MacOS/Blender (-b|--background)" >/dev/null; do
     say "waiting for another GPU job to finish"
     sleep 30
 done
