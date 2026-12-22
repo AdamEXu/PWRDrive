@@ -255,8 +255,8 @@ row = "RND-10"
 tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
 file = "pwrdrive/render/feeds_panel.py"
 old = '''            frame = feeds.get(cam)'''
-new = '''            frame = feeds.get(sorted(feeds, reverse=True)[idx])'''
-breaks = "the pictures are stacked in another order than their labels"
+new = '''            frame = feeds.get(CAMERA_ORDER[3 - idx])'''
+breaks = "the pictures are stacked bottom to top under labels that are not"
 
 [[mutation]]
 row = "RND-10"

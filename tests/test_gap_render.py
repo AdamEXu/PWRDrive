@@ -382,12 +382,15 @@ def test_a_ball_that_does_not_count_pulses_the_hub_but_not_the_score():
 PANEL_X, PANEL_W, HEADER_H, LABEL_H, FEED_H = 640, 320, 22, 20, 240
 
 
-def bar_of_text(text: str, height: int = LABEL_H, y: int = 2) -> np.ndarray:
+def misprint(bar: np.ndarray, text: str, y: int) -> float:
+    """The largest difference, 0 to 1, between a drawn bar and ``text`` in the panel's font."""
     pygame.font.init()
     font = pygame.font.SysFont("monospace", 14, bold=True)
-    bar = pygame.Surface((PANEL_W, height))
-    bar.blit(font.render(text, True, (255, 255, 255)), (6, y))
-    return np.transpose(pygame.surfarray.array3d(bar), (1, 0, 2)).mean(axis=2)
+    clean = pygame.Surface((PANEL_W, bar.shape[0]))
+    clean.blit(font.render(text, True, (255, 255, 255)), (6, y))
+    expected = np.transpose(pygame.surfarray.array3d(clean), (1, 0, 2)).mean(axis=2) / 255
+    grey = bar.mean(axis=2)
+    return float(np.abs((grey - grey.min()) / max(np.ptp(grey), 1) - expected).max())
 
 
 def likeness(a: np.ndarray, b: np.ndarray) -> float:
@@ -441,14 +444,12 @@ def test_feed_panel_labels_and_order(monkeypatch):
             renderer.update_scene(data, camera=f"robot0_cam_{name}")
             small = cv2.resize(renderer.render(), (PANEL_W, FEED_H), interpolation=cv2.INTER_AREA)
             truth.append(small)
-    header = panel[:HEADER_H].mean(axis=2)
-    assert likeness(header, bar_of_text("robot0 cameras - C to hide", HEADER_H, 3)) > 0.97
+    assert misprint(panel[:HEADER_H], "robot0 cameras - C to hide", 3) < 0.05, "the header"
     for slot in range(4):
         top = HEADER_H + slot * (LABEL_H + FEED_H)
-        bar = panel[top : top + LABEL_H].mean(axis=2)
-        scores = [likeness(bar, bar_of_text(t)) for t in texts]
-        assert int(np.argmax(scores)) == slot and scores[slot] > 0.97, (
-            f"label {slot} should read {texts[slot]!r}; likeness to each: {np.round(scores, 2)}"
+        wrong = [misprint(panel[top : top + LABEL_H], text, 2) for text in texts]
+        assert wrong[slot] < 0.05 < min(np.delete(wrong, slot)), (
+            f"label {slot} should read {texts[slot]!r}; difference from each: {np.round(wrong, 2)}"
         )
         feed = panel[top + LABEL_H : top + LABEL_H + FEED_H]
         scores = [likeness(feed, t) for t in truth]

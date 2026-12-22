@@ -1,0 +1,1244 @@
+{
+ "package": "render",
+ "mutations": [
+  {
+   "key": "17fac5479c55bc0e",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the driver stands 0.65 m behind the wall, not 0.75 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.89\nassert np.float64(0.8859596145261666) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "f5d71b0cc916d146",
+   "row": "RND-02",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the driver's eye is at 2.10 m, not 2.20 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.89\nassert np.float64(0.8884910624677896) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "0cc57f711cd8136b",
+   "row": "RND-02",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the view is 97 degrees wide, not 100",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.82\nassert np.float64(0.8170020595022456) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "ec24f760e93a822c",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the driver looks 0.6 m further down the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.77\nassert np.float64(0.7741175278108609) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "1ba6bae586cdc06d",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the red driver looks from the blue wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: red driver: own robots overlap their projection 0.00\nassert np.float64(0.0) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "b6610d71e6ccf6d8",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the 100 degrees are applied to the height of the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:209: assert lit > 0.7, f\"{alliance} driver sees a black frame: {lit:.0%} lit\"",
+     "message": "AssertionError: blue driver sees a black frame: 64% lit\nassert np.float64(0.6381717096560846) > 0.7"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "05a3c38c2e0d22b3",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the driver's own wall and tower are drawn and hide the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.00\nassert np.float64(0.0) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "6bc30fff111bbb78",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the own wall is hidden but the own tower is drawn",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.42\nassert np.float64(0.42377091303603037) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "6fc1e3569562a6ec",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the far wall and tower are hidden too",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:215: assert wall.min() > 60, f\"{alliance} driver: the far alliance wall is not drawn\"",
+     "message": "AssertionError: blue driver: the far alliance wall is not drawn\nassert np.uint8(0) > 60\n +  where np.uint8(0) = <built-in method min of numpy.ndarray object at 0x119ede490>()\n +    where <built-in method min of numpy.ndarray object at 0x119ede490> = array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n    ...0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0]]], dtype=uint8).min"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "9e59a9d5eedf84b8",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the red driver has the blue station hidden and looks into the red wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: red driver: own robots overlap their projection 0.00\nassert np.float64(0.0) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "db8d0897f1ac6463",
+   "row": "RND-02",
+   "file": "pwrdrive/render/driver_view.py",
+   "breaks": "the camera drifts after robot 0 and is no longer fixed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: blue driver: own robots overlap their projection 0.56\nassert np.float64(0.5595670312323825) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/driver_view.py": "e3780d16fbeb58221b4157bddb1c2be766b54d27fa5f14bf8b39fb9c29af287b",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "d1c5e3dd2593e7e1",
+   "row": "RND-02",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the windowed app always shows the blue driver's view",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:145: assert overlap > 0.965, f\"{alliance} driver: own robots overlap their projection {overlap:.2f}\"",
+     "message": "AssertionError: red driver: own robots overlap their projection 0.00\nassert np.float64(0.0) > 0.965"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "5c6ded87540810f4",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the muzzle flash grows instead of shrinking",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:329: assert 12 <= sizes[0] <= 15, f\"{alliance}'s flash starts {sizes[0]:.1f} px wide\"",
+     "message": "AssertionError: blue's flash starts 4.5 px wide\nassert 12 <= 4.47213595499958"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "bceca663c1788586",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "no muzzle flash is drawn",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:329: assert 12 <= sizes[0] <= 15, f\"{alliance}'s flash starts {sizes[0]:.1f} px wide\"",
+     "message": "AssertionError: blue's flash starts 0.0 px wide\nassert 12 <= 0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 8.5
+  },
+  {
+   "key": "bdee55ecba6f162e",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the marks are drawn upside down: the flash is across the field from the robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:329: assert 12 <= sizes[0] <= 15, f\"{alliance}'s flash starts {sizes[0]:.1f} px wide\"",
+     "message": "AssertionError: blue's flash starts 0.0 px wide\nassert 12 <= 0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 11.7
+  },
+  {
+   "key": "55c28aade4ded8f5",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "each hub pulses in the other alliance's colour",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:343: assert np.abs(colour - RING[alliance]).max() < 25, f\"{alliance} ring is {colour}\"",
+     "message": "AssertionError: blue ring is [221.  40.  40.]\nassert np.float64(195.0) < 25\n +  where np.float64(195.0) = <built-in method max of numpy.ndarray object at 0x1178ac870>()\n +    where <built-in method max of numpy.ndarray object at 0x1178ac870> = array([161.,  50., 195.]).max\n +      where array([161.,  50., 195.]) = <ufunc 'absolute'>((array([221.,  40.,  40.]) - (60, 90, 235)))\n +        where <ufunc 'absolute'> = np.abs"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 8.9
+  },
+  {
+   "key": "824af3795bce14ba",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the hub ring closes instead of opening",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:342: assert 24 <= radius <= 28, f\"the {alliance} hub's ring starts at {radius:.1f} px\"",
+     "message": "AssertionError: the blue hub's ring starts at 54.9 px\nassert 54.88517026160354 <= 28"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 8.4
+  },
+  {
+   "key": "2db69d1be7d19094",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the hub ring no longer fades to white",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:347: assert np.abs(colour - (np.array(RING[alliance]) + 255) / 2).max() < 25, f\"{colour}\"",
+     "message": "AssertionError: [ 60.  90. 235.]\nassert np.float64(97.5) < 25\n +  where np.float64(97.5) = <built-in method max of numpy.ndarray object at 0x106390b70>()\n +    where <built-in method max of numpy.ndarray object at 0x106390b70> = array([97.5, 82.5, 10. ]).max\n +      where array([97.5, 82.5, 10. ]) = <ufunc 'absolute'>((array([ 60.,  90., 235.]) - ((array([ 60,  90, 235]) + 255) / 2)))\n +        where <ufunc 'absolute'> = np.abs\n +        and   array([ 60,  90, 235]) = <built-in function array>((60, 90, 235))\n +          where <built-in function array> = np.array"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 8.8
+  },
+  {
+   "key": "a99eef53b4c7a39e",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "blue's score flashes when red scores",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:355: assert (green > 60) == wanted and (white > 60) != wanted, (",
+     "message": "AssertionError: blue score 0 ticks after scoring: 0 green, 288 white px\nassert ((0 > 60) == True)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 10.2
+  },
+  {
+   "key": "ab6106f3e867e049",
+   "row": "RND-08",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the score does not turn green when an alliance scores",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:355: assert (green > 60) == wanted and (white > 60) != wanted, (",
+     "message": "AssertionError: blue score 0 ticks after scoring: 0 green, 288 white px\nassert ((0 > 60) == True)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 9.3
+  },
+  {
+   "key": "7294efdbbcec9462",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the muzzle flash lasts 0.45 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:330: assert 4 <= sizes[9] <= 8, f\"0.18 s on, {alliance}'s flash is {sizes[9]:.1f} px wide\"",
+     "message": "AssertionError: 0.18 s on, blue's flash is 8.2 px wide\nassert 8.246211251235321 <= 8"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 8.8
+  },
+  {
+   "key": "ca927840f2d6f79d",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the hub pulse lasts 0.8 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:349: assert pulse(36)[0] == pulse(50)[0] == 0, f\"the {alliance} hub's ring outlives 0.7 s\"",
+     "message": "AssertionError: the blue hub's ring outlives 0.7 s\nassert 1268 == 0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 9.0
+  },
+  {
+   "key": "55833bc693e8b1b8",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the score flash lasts 0.7 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:355: assert (green > 60) == wanted and (white > 60) != wanted, (",
+     "message": "AssertionError: blue score 37 ticks after scoring: 0 green, 288 white px\nassert ((0 > 60) == True)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 9.3
+  },
+  {
+   "key": "dca58230d8fef60a",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a muzzle flash never goes away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:332: assert sizes[18] == sizes[30] == 0, f\"{alliance}'s flash outlives 0.35 s: {sizes}\"",
+     "message": "AssertionError: blue's flash outlives 0.35 s: {-4: 0.0, 0: 14.317821063276353, 9: 6.324555320336759, 16: 4.47213595499958, 18: 4.47213595499958, 30: 4.47213595499958}\nassert 4.47213595499958 == 0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 9.7
+  },
+  {
+   "key": "8b84cd378df77a85",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "every shot flashes at robot 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:329: assert 12 <= sizes[0] <= 15, f\"{alliance}'s flash starts {sizes[0]:.1f} px wide\"",
+     "message": "AssertionError: red's flash starts 0.0 px wide\nassert 12 <= 0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 9.5
+  },
+  {
+   "key": "60fe3b273ec78459",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a ball in one hub pulses the other hub and the other score",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:341: assert count > 450, f\"the {alliance} hub's ring is {count} px\"",
+     "message": "AssertionError: the blue hub's ring is 0 px\nassert 0 > 450"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "b47527d218061f45",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the score flashes for a ball that did not count",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_a_ball_that_does_not_count_pulses_the_hub_but_not_the_score": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:377: assert green == [0, 0], f\"a score flashed {t - tick} ticks after a ball that scored nothing\"",
+     "message": "AssertionError: a score flashed 0 ticks after a ball that scored nothing\nassert [453, 0] == [0, 0]\n  \n  At index 0 diff: 453 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "582153b8427514ed",
+   "row": "RND-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a ball that went in without counting does not pulse the hub",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_a_ball_that_does_not_count_pulses_the_hub_but_not_the_score": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:374: assert first[0] > 450, f\"no ring at the blue hub: {first}\"",
+     "message": "AssertionError: no ring at the blue hub: (0, 0.0, array([0., 0., 0.]))\nassert 0 > 450"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "9029966634928dd3",
+   "row": "RND-10",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "the two rear labels are exchanged",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:451: assert wrong[slot] < 0.05 < min(np.delete(wrong, slot)), (",
+     "message": "AssertionError: label 2 should read 'CAM 2 REAR LEFT'; difference from each: [1. 1. 1. 1.]\nassert 1.0 < 0.05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "d480d94fcf5e0de7",
+   "row": "RND-10",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "the labels count from 1",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:451: assert wrong[slot] < 0.05 < min(np.delete(wrong, slot)), (",
+     "message": "AssertionError: label 0 should read 'CAM 0 FRONT LEFT'; difference from each: [1. 1. 1. 1.]\nassert 1.0 < 0.05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "b1ccc0a361d8c83a",
+   "row": "RND-10",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "the pictures are stacked bottom to top under labels that are not",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:456: assert int(np.argmax(scores)) == slot and scores[slot] > 0.97, (",
+     "message": "AssertionError: under 'CAM 0 FRONT LEFT': likeness to each camera's own view: [ 0.68 -0.12  0.52  1.  ]\nassert (3 == 0)\n +  where 3 = int(np.int64(3))\n +    where np.int64(3) = <function argmax at 0x104e78670>([0.6760948516685115, -0.11674055087584567, 0.5190882815966054, 0.9999489244301586])\n +      where <function argmax at 0x104e78670> = np.argmax"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "8b7af69500311e61",
+   "row": "RND-10",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "left and right labels are exchanged on the panel",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:451: assert wrong[slot] < 0.05 < min(np.delete(wrong, slot)), (",
+     "message": "AssertionError: label 0 should read 'CAM 0 FRONT LEFT'; difference from each: [1. 0. 1. 1.]\nassert 1.0 < 0.05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.1
+  },
+  {
+   "key": "da63e3ea97336e1e",
+   "row": "RND-10",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "the feeds are drawn mirrored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:456: assert int(np.argmax(scores)) == slot and scores[slot] > 0.97, (",
+     "message": "AssertionError: under 'CAM 0 FRONT LEFT': likeness to each camera's own view: [ 0.85 -0.09  0.57  0.7 ]\nassert (0 == 0 and 0.8508929501318198 > 0.97)\n +  where 0 = int(np.int64(0))\n +    where np.int64(0) = <function argmax at 0x1051f76f0>([0.8508929501318198, -0.09157673016608016, 0.5715560349109867, 0.6981943741269274])\n +      where <function argmax at 0x1051f76f0> = np.argmax"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.1
+  },
+  {
+   "key": "334e2c80a48a6c9f",
+   "row": "RND-10",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "the header names another robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:447: assert misprint(panel[:HEADER_H], \"robot0 cameras - C to hide\", 3) < 0.05, \"the header\"",
+     "message": "AssertionError: the header\nassert 1.0 < 0.05\n +  where 1.0 = misprint(array([[[30, 34, 44],\\n        [30, 34, 44],\\n        [30, 34, 44],\\n        ...,\\n        [30, 34, 44],\\n        [30, 34, ... 44],\\n        ...,\\n        [30, 34, 44],\\n        [30, 34, 44],\\n        [30, 34, 44]]], shape=(22, 320, 3), dtype=uint8), 'robot0 cameras - C to hide', 3)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.0
+  },
+  {
+   "key": "ba2689ae0c05ed99",
+   "row": "RND-10",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the feeds are 280 px wide in a 320 px column",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:447: assert misprint(panel[:HEADER_H], \"robot0 cameras - C to hide\", 3) < 0.05, \"the header\"",
+     "message": "AssertionError: the header\nassert 0.1250620772326398 < 0.05\n +  where 0.1250620772326398 = misprint(array([[[30, 34, 44],\\n        [30, 34, 44],\\n        [30, 34, 44],\\n        ...,\\n        [ 6,  7, 10],\\n        [ 6,  7, ... 44],\\n        ...,\\n        [ 6,  7, 10],\\n        [ 6,  7, 10],\\n        [ 6,  7, 10]]], shape=(22, 320, 3), dtype=uint8), 'robot0 cameras - C to hide', 3)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "7bfb7094785d9d35",
+   "row": "RND-10",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "each pair of feeds shows its first camera twice",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:456: assert int(np.argmax(scores)) == slot and scores[slot] > 0.97, (",
+     "message": "AssertionError: under 'CAM 1 FRONT RIGHT': likeness to each camera's own view: [ 1.   -0.08  0.62  0.68]\nassert (0 == 1)\n +  where 0 = int(np.int64(0))\n +    where np.int64(0) = <function argmax at 0x1043b0bf0>([0.9999301402619133, -0.08439062933978866, 0.6153346618843516, 0.6755229881492616])\n +      where <function argmax at 0x1043b0bf0> = np.argmax"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 4.1
+  },
+  {
+   "key": "1fcfca0fa7bf1c0e",
+   "row": "RND-10",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the panel is 300 px wide",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_feed_panel_labels_and_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:433: assert frame.shape == (1080, PANEL_X + PANEL_W, 3), \"the panel adds a column 320 px wide\"",
+     "message": "AssertionError: the panel adds a column 320 px wide\nassert (1080, 940, 3) == (1080, 960, 3)\n  \n  At index 1 diff: 940 != 960\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 3.8
+  },
+  {
+   "key": "d3d30fdd30098f87",
+   "row": "RND-11",
+   "file": "pwrdrive/render/feeds_panel.py",
+   "breaks": "the panel labels an unknown camera: the pinned KeyError is gone",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:535: assert five[\"deaths\"].get(\"panel\") == [\"KeyError\", \"rear_left_out\"], (",
+     "message": "AssertionError: the feed panel has no label for the fifth camera: {'feeds-a': ['ValueError', 'Image width 1920 > framebuffer width 800. Either reduce the image\\nwidth or specify a larger offscreen framebuffer in the model XML using the\\nclause:\\n<visual>\\n  <global offwidth=\"my_width\"/>\\n</visual>'], 'feeds-b': ['ValueError', 'Image width 1920 > framebuffer width 800. Either reduce the image\\nwidth or specify a larger offscreen framebuffer in the model XML using the\\nclause:\\n<visual>\\n  <global offwidth=\"my_width\"/>\\n</visual>']}\nassert None == ['KeyError', 'rear_left_out']\n +  where None = <"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/feeds_panel.py": "758b30f0ba1491098663d194f13246eefa9cf11178f64b7805c2938a91d0ee9a",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "d013eec91f88f474",
+   "row": "RND-11",
+   "file": "pwrdrive/perception/calibration.py",
+   "breaks": "PWRDRIVE_CAMERA_RIG no longer selects the rig",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:533: assert five[\"cameras\"] == [f\"robot0_cam_{n}\" for n in (*CAMERAS, \"rear_left_out\")]",
+     "message": "AssertionError: assert ['robot0_cam_...m_rear_right'] == ['robot0_cam_...ear_left_out']\n  \n  Right contains one more item: 'robot0_cam_rear_left_out'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/calibration.py": "646b7ba0ad717ccc126b71a90f64d0d303cccdd5c8ec74ae3ed9990b0162764c",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "223e2ae33afef411",
+   "row": "RND-11",
+   "file": "pwrdrive/perception/calibration.py",
+   "breaks": "the five cameras are 1920x1080",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:534: assert five[\"resolution\"] == [1920, 1200]",
+     "message": "AssertionError: assert [1920, 1080] == [1920, 1200]\n  \n  At index 1 diff: 1080 != 1200\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/calibration.py": "646b7ba0ad717ccc126b71a90f64d0d303cccdd5c8ec74ae3ed9990b0162764c",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "9bf548c4fcf1cc6e",
+   "row": "RND-11",
+   "file": "pwrdrive/render/cameras.py",
+   "breaks": "the rig loses its fifth, proposed camera",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:533: assert five[\"cameras\"] == [f\"robot0_cam_{n}\" for n in (*CAMERAS, \"rear_left_out\")]",
+     "message": "AssertionError: assert ['robot0_cam_...m_rear_right'] == ['robot0_cam_...ear_left_out']\n  \n  Right contains one more item: 'robot0_cam_rear_left_out'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/cameras.py": "41291e37d23c04b65318ab539e4977c97ad3eaa47a1f13cb80e98dd493cdc4af",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "0556e3dad6f9c4ac",
+   "row": "RND-11",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the app runs on without its dead workers",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:547: assert kind == \"RuntimeError\" and message in {",
+     "message": "AssertionError: the crash stops the app: None\nassert ('nothing' == 'RuntimeError'\n  \n  - RuntimeError\n  + nothing)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 82.0
+  },
+  {
+   "key": "8fa6fc0ae8f9c2e9",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "red and blue bumpers are exchanged",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:603: assert colour[own] > 150 and np.delete(colour, own).max() < 40, (",
+     "message": "AssertionError: robot 0, red, has a bumper of colour [ 17.  17. 193.]\nassert (np.float64(17.097560975609756) > 150)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "96693373c21f4261",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the bumper colour follows the robot's number and not its alliance",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:603: assert colour[own] > 150 and np.delete(colour, own).max() < 40, (",
+     "message": "AssertionError: robot 0, red, has a bumper of colour [ 17.  17. 193.]\nassert (np.float64(17.097560975609756) > 150)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "7156aab1db1884fe",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the bumper keeps its CAD colour",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:603: assert colour[own] > 150 and np.delete(colour, own).max() < 40, (",
+     "message": "AssertionError: robot 0, red, has a bumper of colour [34. 99. 41.]\nassert (np.float64(33.67570009033424) > 150)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "36da1b59ef35d12f",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the whole robot is painted in its alliance colour",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:607: assert np.ptp(chassis) < 8, f\"robot {i}'s chassis took a colour: {chassis.round()}\"",
+     "message": "AssertionError: robot 0's chassis took a colour: [180.  18.  17.]\nassert np.float64(162.13876194432905) < 8\n +  where np.float64(162.13876194432905) = <function ptp at 0x1029e1b70>(array([179.61238056,  17.57748234,  17.47361861]))\n +    where <function ptp at 0x1029e1b70> = np.ptp"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "f1f96bcc13f3df81",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "one bump on each side takes the other side's tint",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:633: assert np.abs(colour / colour.max() - expected).max() < 0.03, f\"{part}: {colour.round()}\"",
+     "message": "AssertionError: vis_field_GE-26100_Bump_2: [123. 128. 137.]\nassert np.float64(0.8) < 0.03\n +  where np.float64(0.8) = <built-in method max of numpy.ndarray object at 0x110e33bd0>()\n +    where <built-in method max of numpy.ndarray object at 0x110e33bd0> = array([0.10337454, 0.33119201, 0.8       ]).max\n +      where array([0.10337454, 0.33119201, 0.8       ]) = <ufunc 'absolute'>(((array([122.78470719, 127.51828234, 136.94091148]) / np.float64(136.9409114842333)) - (1.0, 0.6, 0.2)))\n +        where <ufunc 'absolute'> = np.abs\n +        and   np.float64(136.9409114842333) = <built-in method max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "452ed1de662a6254",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the hubs are the grey of the perimeter",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:633: assert np.abs(colour / colour.max() - expected).max() < 0.03, f\"{part}: {colour.round()}\"",
+     "message": "AssertionError: vis_field_GE-26300_Hub_1: [ 94.  98. 105.]\nassert np.float64(0.5800000000000001) < 0.03\n +  where np.float64(0.5800000000000001) = <built-in method max of numpy.ndarray object at 0x10f2afed0>()\n +    where <built-in method max of numpy.ndarray object at 0x10f2afed0> = array([0.1036358 , 0.10049619, 0.58      ]).max\n +      where array([0.1036358 , 0.10049619, 0.58      ]) = <ufunc 'absolute'>(((array([ 94.21101871,  97.79841105, 105.1035046 ]) / np.float64(105.1035046035046)) - (1.0, 0.83, 0.42)))\n +        where <ufunc 'absolute'> = np.abs\n +        and   np.float64(105.103504"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "f80df0f21ef567a6",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the depots are drawn in the hub's colour",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:633: assert np.abs(colour / colour.max() - expected).max() < 0.03, f\"{part}: {colour.round()}\"",
+     "message": "AssertionError: vis_field_GE-26600_Depot: [154. 129.  66.]\nassert np.float64(0.13979531194693756) < 0.03\n +  where np.float64(0.13979531194693756) = <built-in method max of numpy.ndarray object at 0x10ee23510>()\n +    where <built-in method max of numpy.ndarray object at 0x10ee23510> = array([0.        , 0.04249242, 0.13979531]).max\n +      where array([0.        , 0.04249242, 0.13979531]) = <ufunc 'absolute'>(((array([153.79785021, 128.80686546,  66.10159501]) / np.float64(153.7978502080444)) - (1.0, 0.88, 0.29)))\n +        where <ufunc 'absolute'> = np.abs\n +        and   np.float64(153.7978"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "860578067b1c2b43",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "red and blue tape are exchanged",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:633: assert np.abs(colour / colour.max() - expected).max() < 0.03, f\"{part}: {colour.round()}\"",
+     "message": "AssertionError: vis_field_Gaffer_Tape_Red: [ 45.  71. 188.]\nassert np.float64(0.78) < 0.03\n +  where np.float64(0.78) = <built-in method max of numpy.ndarray object at 0x1130e3570>()\n +    where <built-in method max of numpy.ndarray object at 0x1130e3570> = array([0.76294083, 0.15587758, 0.78      ]).max\n +      where array([0.76294083, 0.15587758, 0.78      ]) = <ufunc 'absolute'>(((array([ 44.64698586,  70.79161498, 188.33688911]) / np.float64(188.33688910940214)) - (1.0, 0.22, 0.22)))\n +        where <ufunc 'absolute'> = np.abs\n +        and   np.float64(188.33688910940214) = <built-in meth"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "03f60f8c40727723",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the tape lies under the carpet and cannot be seen",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:630: assert mask.sum() > 800, f\"{part} covers {mask.sum()} px\"",
+     "message": "AssertionError: vis_field_Gaffer_Tape_Red covers 0 px\nassert np.int64(0) > 800\n +  where np.int64(0) = <built-in method sum of numpy.ndarray object at 0x1131a3930>()\n +    where <built-in method sum of numpy.ndarray object at 0x1131a3930> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...e, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(900, 1600)).sum"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "082b6b5294320f61",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the trenches are drawn white",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:633: assert np.abs(colour / colour.max() - expected).max() < 0.03, f\"{part}: {colour.round()}\"",
+     "message": "AssertionError: vis_field_GE-26200_Trench: [204. 206. 210.]\nassert np.float64(0.11171913403414646) < 0.03\n +  where np.float64(0.11171913403414646) = <built-in method max of numpy.ndarray object at 0x11279bed0>()\n +    where <built-in method max of numpy.ndarray object at 0x11279bed0> = array([0.11171913, 0.07052834, 0.        ]).max\n +      where array([0.11171913, 0.07052834, 0.        ]) = <ufunc 'absolute'>(((array([204.28624663, 206.13822164, 210.23178352]) / np.float64(210.23178352347648)) - (0.86, 0.91, 1.0)))\n +        where <ufunc 'absolute'> = np.abs\n +        and   np.float64(210.23"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "29497a69cf727958",
+   "row": "RND-14",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the black cable tape is drawn white",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:635: assert black.sum() > 5000 and frame[black].mean() < 35",
+     "message": "AssertionError: assert (np.int64(11420) > 5000 and np.float64(180.32127845884412) < 35)\n +  where np.int64(11420) = <built-in method sum of numpy.ndarray object at 0x1125c7bd0>()\n +    where <built-in method sum of numpy.ndarray object at 0x1125c7bd0> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...e, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(900, 1600)).sum\n +  and   np.float64(180.32127845884412) = <built-in method mean of numpy.ndarray object at 0x1125"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "7645f1a69d9db24c",
+   "row": "RND-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the drawn turret turns the wrong way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:695: assert abs(off) < 1.0, (",
+     "message": "AssertionError: robot 0: drawn -89.4 deg, simulated 43.7 deg\nassert 133.12471803057264 < 1.0\n +  where 133.12471803057264 = abs(-133.12471803057264)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "b46ac705d4749794",
+   "row": "RND-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the drawn turret is a quarter turn off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:695: assert abs(off) < 1.0, (",
+     "message": "AssertionError: robot 0: drawn -46.0 deg, simulated 43.7 deg\nassert 89.78840113620163 < 1.0\n +  where 89.78840113620163 = abs(-89.78840113620163)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "b227572d8a03694b",
+   "row": "RND-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the drawn turret is 1.5 degrees off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:695: assert abs(off) < 1.0, (",
+     "message": "AssertionError: robot 0: drawn 45.4 deg, simulated 43.7 deg\nassert 1.7012267467292632 < 1.0\n +  where 1.7012267467292632 = abs(1.7012267467292632)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "a6a5699c34595a9d",
+   "row": "RND-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "every robot shows robot 0's turret",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:695: assert abs(off) < 1.0, (",
+     "message": "AssertionError: robot 1: drawn -4.3 deg, simulated -207.4 deg\nassert 156.90492851192414 < 1.0\n +  where 156.90492851192414 = abs(-156.90492851192414)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "2de11420fd5408c2",
+   "row": "RND-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the drawn turret jumps to its aim instead of showing the simulated lag",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:695: assert abs(off) < 1.0, (",
+     "message": "AssertionError: robot 0: drawn 45.4 deg, simulated 46.8 deg\nassert 1.3780818579632808 < 1.0\n +  where 1.3780818579632808 = abs(-1.3780818579632808)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "cd788916b02b52af",
+   "row": "RND-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the drawn turret stops at a quarter turn either way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_render.py:695: assert abs(off) < 1.0, (",
+     "message": "AssertionError: robot 1: drawn -160.9 deg, simulated -207.4 deg\nassert 46.477378987630544 < 1.0\n +  where 46.477378987630544 = abs(46.477378987630544)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gap_render.py": "1e888a4c51d423a57e0fb90b17d3c5814f839d19ca46a68dc5f793b788501224"
+   },
+   "seconds": 1.8
+  }
+ ]
+}
