@@ -149,12 +149,14 @@ def calibrate_casts(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None
 
 class Trainer2026(HumanTrainer):
     parts = PARTS
+    laptop = LAPTOP
+    defenders = DEFENDERS
 
     def __init__(self, args: argparse.Namespace):
         self.args = args
         self.dir = args.out / args.run
         self.dir.mkdir(parents=True, exist_ok=True)
-        last, spare = self.dir / "last.npz", LAPTOP / args.run / "last.npz"
+        last, spare = self.dir / "last.npz", self.laptop / args.run / "last.npz"
         if not last.exists() and spare.exists():
             shutil.copy(spare, last)
         fresh = not last.exists()
@@ -240,7 +242,7 @@ class Trainer2026(HumanTrainer):
         mate = self.dir / "snapshots" / names[-1] if names else self.args.driver
         self.pool = {
             "driver": [Frozen.load(self.args.driver), Frozen.load(mate)],
-            "defender": [Frozen.load(d) for d in DEFENDERS],
+            "defender": [Frozen.load(d) for d in self.defenders],
         }
 
     def iterate(self) -> dict:
@@ -273,7 +275,10 @@ class Trainer2026(HumanTrainer):
 
     def save(self) -> None:
         super().save()
-        spare = LAPTOP / self.args.run / "last.npz"
+        self.mirror()
+
+    def mirror(self) -> None:
+        spare = self.laptop / self.args.run / "last.npz"
         spare.parent.mkdir(parents=True, exist_ok=True)
         tmp = spare.with_suffix(".tmp")
         shutil.copy(self.dir / "last.npz", tmp)
