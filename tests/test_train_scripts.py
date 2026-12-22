@@ -1575,3 +1575,84 @@ os.fsync, os.link = noted_fsync, noted_link
     assert box.run("train_v5.sh", "5")[0] == 4
     synced, linked = (line.split() for line in box.seen.read_text().splitlines())
     assert (synced[0], linked[0]) == ("fsync", "link") and synced[1:] == linked[1:]
+
+
+def doctor(box) -> tuple[int, str]:
+    done = subprocess.run(
+        [SHELL, str(box.scripts / "gpu_lock_doctor.sh")], env=box.env, cwd="/", text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT * 2,
+    )  # fmt: skip
+    return done.returncode, done.stdout
+
+
+@pytest.mark.parametrize(
+    ("claim", "hold", "then"),
+    [
+        (None, None, "would start\n"),
+        ("launcher: driving: a b.sh pid 1, today\n", None, "would start and replace this leftover"),
+        ("launcher: driving: a b.sh pid 1, today\nevaluation: x\n", None, "kept for an evaluation"),
+        ("launcher: other: a pid 4, here\nreserved: B\n", None, "is no claim of these scripts"),
+        ("reserved: A\n", None, "reserved by hand"),
+        ("bumpers: queue.sh\n", REQUEST, "is no claim of these scripts"),
+        (None, REQUEST, "would start\n"),
+        (None, "", "keeps it for an evaluation"),
+    ],
+)
+def test_the_doctor_tells_what_a_launcher_would_do_and_changes_nothing(tmp_path, claim, hold, then):
+    box = Sandbox(tmp_path, [4], on_sleep='touch "$SEEN"; rm -f "$LOCK" "$LOCK.hold"')
+    for path, text in ((box.lock, claim), (box.hold, hold)):
+        if text is not None:
+            path.write_text(text)
+    before = {p.name: (p.read_text(), p.stat().st_mtime_ns) for p in box.work.iterdir()}
+    _, output = doctor(box)
+    assert then in output and f"kernel lock on {box.gpu}: free" in output, output
+    assert {p.name: (p.read_text(), p.stat().st_mtime_ns) for p in box.work.iterdir()} == before
+    assert "trainers running: none" in output
+    assert box.run("train_v5.sh", "5")[0] == 4
+    assert box.seen.exists() == ("would start" not in then)
+
+
+def test_the_doctor_finds_the_holder_the_trainers_and_the_old_checkouts(tmp_path):
+    old = old_scripts(tmp_path, "983eb53")
+    box = Sandbox(tmp_path, on_pgrep="echo $PPID")
+    repo = box.scripts.parents[1]
+
+    def git(*command: str) -> None:
+        name = ("-c", "user.name=t", "-c", "user.email=t@t")
+        subprocess.run(["git", *name, *command], cwd=repo, check=True, capture_output=True)
+
+    def commit(branch: str) -> None:
+        git("checkout", "-q", "-B", branch)
+        git("add", "-A")
+        git("commit", "-q", "-m", branch)
+
+    git("init", "-q")
+    checked = repo / "pwrdrive" / "learned_driving" / "gpu_lock.py"
+    commit("unchecked")
+    checked.parent.mkdir(parents=True)
+    checked.write_text("GPU = 1\n")
+    commit("new")
+    assert doctor(box)[0] == 0
+    git("worktree", "add", "-q", "-b", "older", str(tmp_path / "older checkout"))
+    shutil.copytree(old, tmp_path / "older checkout/scripts/learned_driving", dirs_exist_ok=True)
+    git("branch", "bumpers", "unchecked")
+    git("worktree", "add", "-q", str(tmp_path / "bumpers"), "bumpers")
+    (tmp_path / "bumpers/bumper_vision/train").mkdir(parents=True)
+    (tmp_path / "bumpers/bumper_vision/train/queue.sh").write_text("#!/bin/sh\n")
+    with lock_process(box, "A") as owner:
+        wait_for_marker(box, "A.owner")
+        code, output = doctor(box)
+    assert code == 1
+    assert re.search(rf"kernel lock on {box.gpu}: held by .*pid {owner.pid} \(", output)
+    assert re.search(r"trainers running:\n    pid \d+ .*gpu_lock_doctor", output)
+    checkouts, branches = output.split("checkouts and worktrees")[1].split("local branches")
+    names = "train_defense.sh train_v4.sh train_v5.sh train_v6.sh"
+    found = {
+        re.match(r"/.*?([^/]*) \(", part)[1]: part for part in re.split(r"\n(?=/)", checkouts)[1:]
+    }
+    launchers = f"scripts/learned_driving: {names}"
+    assert f"kernel lock, checked by its trainers: {launchers}" in found["repo"]
+    assert f"NO KERNEL LOCK: {launchers}" in found["older checkout"]
+    assert "NO KERNEL LOCK: bumper_vision/train/queue.sh" in found["bumpers"]
+    assert f"kernel lock, but its trainers do not check it: {launchers}" in found["bumpers"]
+    assert re.findall(r"^(\w+)$", branches, re.M) == ["bumpers", "new", "older", "unchecked"]
