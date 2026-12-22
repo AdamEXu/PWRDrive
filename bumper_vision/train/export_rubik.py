@@ -1,14 +1,22 @@
 """Export a trained YOLO11 to the uint8 TFLite layout that PhotonVision's TFLiteJNI reads on a Rubik Pi 3, without Qualcomm's cloud.
 
-    <export venv>/bin/python train/export_rubik.py runs/train3/main/r23all_yolo11s_s0/weights/best.pt runs/train3/export/s.tflite
+    <export venv>/bin/python train/export_rubik.py runs/train3/main/r23all_yolo11s_s0/weights/best.pt runs/train3/export/s.tflite \
+        --manifest train/calibration/r2all_s0_real429.txt
 
 PhotonVision's own notebook sends the model to Qualcomm AI Hub. This writes the same inputs and outputs locally:
 image [1, 640, 640, 3] RGB, boxes [1, 8400, 4] as corners in pixels, scores [1, 8400], class_idx [1, 8400], all uint8, in that order.
 The venv needs tensorflow, tf-keras, onnx, onnx2tf, onnxsim, onnx-graphsurgeon, sng4onnx, ai-edge-litert, torch and ultralytics.
+
+INT8 calibrates on the images of a calibration.py manifest, whose hashes must match. Weights are per channel unless
+--per-tensor. --float keeps more of the network in floating point on the CPU: first (the first convolution with its
+activation), last (the last convolution of each output branch and everything after it), box (all of the box branch
+after the neck) and scores (all of the score branch after the neck). Inputs and outputs stay bytes either way.
 """
 
 import argparse
 import copy
+import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -21,6 +29,7 @@ import numpy as np  # noqa: E402
 import onnx2tf  # noqa: E402
 import tensorflow as tf  # noqa: E402
 import torch  # noqa: E402
+from calibration import read as read_manifest  # noqa: E402
 from tensorflow.lite.python import schema_py_generated as schema  # noqa: E402
 from tensorflow.lite.tools import flatbuffer_utils  # noqa: E402
 from ultralytics import YOLO  # noqa: E402
@@ -100,23 +109,40 @@ def as_bytes(tensor, step):
     tensor.quantization.scale, tensor.quantization.zeroPoint = [step], [0]
 
 
+def opcode(model, builtin):
+    for index, code in enumerate(model.operatorCodes):
+        if code.builtinCode == builtin:
+            return index
+    code = schema.OperatorCodeT()
+    code.builtinCode, code.deprecatedBuiltinCode, code.version = builtin, min(builtin, 127), 1
+    model.operatorCodes.append(code)
+    return len(model.operatorCodes) - 1
+
+
 def give_bytes(model, graph):
     """Turn the float image, boxes and scores of a partly quantized model into bytes."""
     made_by = {out: op for op in graph.operators for out in op.outputs}
-    quantize = next(op for op in graph.operators if graph.inputs[0] in op.inputs)
-    if model.operatorCodes[quantize.opcodeIndex].builtinCode != schema.BuiltinOperator.QUANTIZE:
-        raise ValueError("the image does not go straight into a QUANTIZE step")
+    quantize = next(op for op in graph.operators if kind(model, op) == schema.BuiltinOperator.QUANTIZE)
+    first = next(op for op in graph.operators if graph.inputs[0] in op.inputs)
+    if kind(model, first) != schema.BuiltinOperator.QUANTIZE:
+        image = copy.deepcopy(graph.tensors[graph.inputs[0]])
+        image.name = b"image_float"
+        graph.tensors.append(image)
+        for op in graph.operators:
+            op.inputs = [len(graph.tensors) - 1 if i == graph.inputs[0] else i for i in op.inputs]
+        step = copy.deepcopy(quantize)
+        step.opcodeIndex = opcode(model, schema.BuiltinOperator.DEQUANTIZE)
+        step.inputs, step.outputs = [graph.inputs[0]], [len(graph.tensors) - 1]
+        graph.operators.insert(0, step)
     as_bytes(graph.tensors[graph.inputs[0]], 1 / 255)
     outputs = []
     for index in graph.outputs:
         tensor = graph.tensors[index]
         if tensor.type == TensorType.FLOAT32:
             boxes, source = len(tensor.shape) == 3, index
-            if not boxes:
-                last = made_by[index]
+            last = made_by[index]
+            if model.operatorCodes[last.opcodeIndex].builtinCode == schema.BuiltinOperator.DEQUANTIZE:
                 source = last.inputs[0]
-                if model.operatorCodes[last.opcodeIndex].builtinCode != schema.BuiltinOperator.DEQUANTIZE:
-                    raise ValueError("the scores do not come out of a DEQUANTIZE step")
                 graph.operators.remove(last)
             result = copy.deepcopy(tensor)
             result.name = b"boxes" if boxes else b"scores"
@@ -164,23 +190,87 @@ def corner_steps(content):
     return names
 
 
-def calibration_images(folder, count):
-    """Training images only: half real, half synthetic, spread evenly over each."""
-    files = sorted(folder.glob("*.jpg"))
-    for pool in ([f for f in files if not f.name.startswith("synth_")], [f for f in files if f.name.startswith("synth_")]):
-        for i in np.linspace(0, len(pool) - 1, count // 2).astype(int):
-            yield cv2.imread(str(pool[i]))
+def calibration_batches(paths):
+    for path in paths:
+        image = cv2.imread(str(path))
+        if image is None:
+            raise SystemExit(f"cannot decode calibration image {path}")
+        yield [letterbox(image)[0][None].astype(np.float32) / 255]
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def graph_of(content):
+    model = flatbuffer_utils.read_model_from_bytearray(bytearray(content))
+    return model, model.subgraphs[0]
+
+
+def kind(model, op):
+    return model.operatorCodes[op.opcodeIndex].builtinCode
+
+
+def output_names(graph, ops):
+    return [graph.tensors[i].name.decode() for op in ops for i in op.outputs]
+
+
+def first_layer(content):
+    """The steps up to the activation of the first convolution."""
+    model, graph = graph_of(content)
+    ops, seen_conv = [], False
+    for op in graph.operators:
+        ops.append(op)
+        seen_conv |= kind(model, op) == schema.BuiltinOperator.CONV_2D
+        if seen_conv and kind(model, op) == schema.BuiltinOperator.MUL:
+            return output_names(graph, ops)
+    raise ValueError("no convolution with an activation")
+
+
+def last_layers(content):
+    """The last convolution before each output and everything after it."""
+    model, graph = graph_of(content)
+    made_by = {out: op for op in graph.operators for out in op.outputs}
+    ops, todo = [], list(graph.outputs)
+    while todo:
+        op = made_by.get(todo.pop())
+        if op is None or op in ops:
+            continue
+        ops.append(op)
+        if kind(model, op) != schema.BuiltinOperator.CONV_2D:
+            todo += list(op.inputs)
+    return output_names(graph, ops)
+
+
+def branch(content, boxes):
+    """Every step whose results reach only the box output, or only the score and class outputs."""
+    model, graph = graph_of(content)
+    wanted = {i for i in graph.outputs if (len(graph.tensors[i].shape) == 3) == boxes}
+    users = {}
+    for op in graph.operators:
+        for i in op.inputs:
+            users.setdefault(i, []).append(op)
+    inside = []
+    for op in reversed(graph.operators):
+        if all(i in wanted or (users.get(i) and all(user in inside for user in users[i])) for i in op.outputs):
+            inside.append(op)
+            wanted.update(op.outputs)
+    return output_names(graph, inside)
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("weights", type=Path)
     p.add_argument("out", type=Path)
-    p.add_argument("--images", type=Path, default=HERE.parent / "data/train640_r3/images/train")
-    p.add_argument("--count", type=int, default=200)
-    p.add_argument("--float", action="store_true", help="also write <out>_float.tflite, to separate conversion from quantization")
+    p.add_argument("--manifest", type=Path, required=True, help="calibration images, from calibration.py")
+    p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r3", help="the folder the manifest's paths start from")
+    p.add_argument("--also-float", action="store_true", help="also write <out>_float.tflite, to separate conversion from quantization")
     p.add_argument("--whole", action="store_true", help="quantize every step, the box arithmetic too")
+    p.add_argument("--float", nargs="*", default=[], choices=("first", "last", "box", "scores"), help="also keep these in floating point")
+    p.add_argument("--per-tensor", action="store_true", help="one scale per weight tensor instead of per output channel")
     args = p.parse_args()
+    args.manifest = args.manifest.resolve()
+    calibration = read_manifest(args.manifest, args.data)
 
     model = Corners(YOLO(args.weights).model.fuse().eval().float())
     for module in model.modules():
@@ -194,7 +284,7 @@ def main():
     )
     # onnx2tf compares layers on sample images, which it downloads unless this file is in the current folder.
     np.save(work / "calibration_image_sample_data_20x128x128x3_float32.npy", np.random.default_rng(0).random((20, 128, 128, 3), np.float32))
-    args.weights, args.out, args.images = (path.resolve() for path in (args.weights, args.out, args.images))
+    args.weights, args.out = (path.resolve() for path in (args.weights, args.out))
     os.chdir(work)
     onnx2tf.convert(str(work / "m.onnx"), output_folder_path=str(work / "saved"), output_signaturedefs=True, non_verbose=True)
     module = Deployed(work / "saved")
@@ -204,13 +294,12 @@ def main():
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     plain = converter().convert()
-    if args.float:
+    if args.also_float:
         write(args.out.with_name(f"{args.out.stem}_float.tflite"), plain)
     quantized = converter()
     quantized.optimizations = [tf.lite.Optimize.DEFAULT]
-    quantized.representative_dataset = lambda: (
-        [letterbox(image)[0][None].astype(np.float32) / 255] for image in calibration_images(args.images, args.count)
-    )
+    quantized.representative_dataset = lambda: calibration_batches(calibration)
+    quantized._experimental_disable_per_channel = args.per_tensor
     quantized.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8, tf.lite.OpsSet.TFLITE_BUILTINS]
     quantized.inference_input_type = quantized.inference_output_type = tf.uint8
     if args.whole:
@@ -218,13 +307,25 @@ def main():
     else:
         # In 8 bits these steps round to 3 to 5 pixels each, more than a far bumper is tall. They are a few thousand
         # additions, so they stay in floating point on the CPU and only the result is rounded, to 2.5 pixels.
-        options = tf.lite.experimental.QuantizationDebugOptions(denylisted_nodes=corner_steps(plain))
+        kept = {"first": first_layer, "last": last_layers, "box": lambda c: branch(c, True), "scores": lambda c: branch(c, False)}
+        names = corner_steps(plain) + [name for part in args.float for name in kept[part](plain)]
+        options = tf.lite.experimental.QuantizationDebugOptions(denylisted_nodes=sorted(set(names)))
         debugger = tf.lite.experimental.QuantizationDebugger(
             converter=quantized, debug_dataset=quantized.representative_dataset, debug_options=options
         )
         write(args.out, debugger.get_nondebug_quantized_model(), whole_bytes=True)
     shutil.rmtree(work)
 
+    model, graph = graph_of(args.out.read_bytes())
+    floats = sum(graph.tensors[op.outputs[0]].type == TensorType.FLOAT32 for op in graph.operators)
+    print(f"{len(calibration)} calibration images, {floats} of {len(graph.operators)} steps in floating point")
+    meta = {
+        "model": args.out.name, "model_sha256": sha256(args.out), "weights": str(args.weights), "weights_sha256": sha256(args.weights),
+        "manifest": args.manifest.name, "manifest_sha256": sha256(args.manifest), "calibration_images": len(calibration),
+        "whole": args.whole, "float": args.float, "per_tensor": args.per_tensor,
+        "float_steps": int(floats), "steps": len(graph.operators),
+    }
+    Path(f"{args.out}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
     reader = tf.lite.Interpreter(str(args.out))
     for tensor in reader.get_input_details() + reader.get_output_details():
         print(tensor["name"], tensor["shape"], tensor["dtype"].__name__, tensor["quantization"])

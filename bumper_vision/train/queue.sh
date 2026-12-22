@@ -12,8 +12,14 @@ lock=${GPU_LOCK:-${DRIVE:+$DRIVE/pwrdrive-work/GPU_LOCK_DRIVING}}
 project=$1
 shift
 
+# Driving and defense trainers as scripts/learned_driving/lib.sh matches them, without this queue's own train/train.py.
+_name='(arena_|defense_|human_)?train(_v[0-9]+|_2026)?'
+_job="(-m pwrdrive\\.learned_driving\\.$_name|([^ ]*/)?learned_driving/$_name\\.py)"
+_python='([^ ]*/)?[Pp]ython[0-9.]*( -[XW] ?[^ ]+| -[BbdEhiIOPqRsSuvx]+)*'
+_uv='([^ ]*/)?uv run( -[^ ]+| (-p|--(python|extra|group|with|project|directory|package|env-file)) [^ ]+)*'
+DRIVING="^($_python|$_uv( $_python)?) $_job( |\$)"
 trouble() {
-    pgrep -f 'pwrdrive\.learned_driving\.(arena_)?train|runs/.*learned_driving.*train|MacOS/Blender (-b|--background)' >/dev/null && echo "another GPU job"
+    { pgrep -f "$DRIVING" || pgrep -f 'MacOS/Blender (-b|--background)'; } >/dev/null && echo "another GPU job"
     sysctl -n vm.swapusage | awk '{ gsub("M", "", $6); if ($6 + 0 > 4096) print "swap " $6 "M" }'
     df -k /System/Volumes/Data | awk 'NR == 2 && $4 * 1024 < 8e9 { print "disk " $4 * 1024 / 1e9 " GB" }'
 }

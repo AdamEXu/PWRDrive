@@ -1,5 +1,8 @@
 """Checks of the ignore.json masking in train.py. CPU only: .venv/bin/python test_masking.py"""
 
+import tempfile
+from pathlib import Path
+
 import numpy as np
 import torch
 import train
@@ -59,6 +62,38 @@ def test_a_region_lowers_only_the_score_loss():
     plain, _ = train.MaskedLoss(net)(preds, {k: v[:1] for k, v in batch(2).items()})
     assert masked[1] < plain[1]
     assert torch.equal(masked[[0, 2]], plain[[0, 2]])
+
+
+def test_validation_rows_are_in_pixels_of_the_image_file():
+    found = torch.tensor([[64.0, 184.0, 128.0, 248.0, 0.9, 1.0]])
+    pbatch = {"imgsz": (640, 640), "ori_shape": (600, 960), "ratio_pad": ((2 / 3, 2 / 3), (0, 120))}
+    assert train.image_rows(found, pbatch) == [[1, 0.9, 96.0, 96.0, 192.0, 192.0]]
+
+
+def refused(out, unmasked, resuming):
+    try:
+        train.check_masking(out, unmasked, resuming)
+    except SystemExit:
+        return True
+    return False
+
+
+def test_a_run_keeps_its_masking():
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "run"
+        assert not refused(out, unmasked=False, resuming=False)
+        assert refused(out, unmasked=True, resuming=True)
+        assert not refused(out, unmasked=False, resuming=True)
+        assert not refused(out, unmasked=True, resuming=False)
+        assert refused(out, unmasked=False, resuming=True)
+
+
+def test_a_run_from_before_masking_continues_only_unmasked():
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "old"
+        out.mkdir()
+        assert refused(out, unmasked=False, resuming=True)
+        assert not refused(out, unmasked=True, resuming=True)
 
 
 if __name__ == "__main__":

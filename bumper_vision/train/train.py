@@ -113,6 +113,15 @@ class MaskedLoss(v8DetectionLoss):
         return hit.view(images, self.nc, count).permute(0, 2, 1) > 0
 
 
+def image_rows(found, pbatch):
+    """Rows of class, score and corners in pixels of the image file, the frame score.load_truth uses."""
+    boxes = ops.scale_boxes(pbatch["imgsz"], found[:, :4].clone(), pbatch["ori_shape"], ratio_pad=pbatch["ratio_pad"])
+    return [
+        [int(c), round(float(s), 5), *(round(float(v), 2) for v in xyxy)]
+        for c, s, xyxy in zip(found[:, 5].cpu(), found[:, 4].cpu(), boxes.cpu(), strict=True)
+    ]
+
+
 class MaskedValidator(DetectionValidator):
     """Ultralytics' validation, with the numbers that count from score.py; Ultralytics' own are kept under stock/.
 
@@ -132,13 +141,7 @@ class MaskedValidator(DetectionValidator):
     def update_metrics(self, preds, batch):
         super().update_metrics(preds, batch)
         for found, pbatch in zip(self.single, self._prepare_batch(batch), strict=True):
-            pred = {"bboxes": found[:, :4], "conf": found[:, 4], "cls": found[:, 5]}
-            boxes = ops.scale_boxes(pbatch["imgsz"], pred["bboxes"].clone(), pbatch["ori_shape"], ratio_pad=pbatch["ratio_pad"])
-            scale = 640 / pbatch["ori_shape"][1]
-            self.found[Path(pbatch["im_file"]).name] = [
-                [int(c), round(float(s), 5), *(round(float(v) * scale, 2) for v in xyxy)]
-                for c, s, xyxy in zip(pred["cls"].cpu(), pred["conf"].cpu(), boxes.cpu(), strict=True)
-            ]
+            self.found[Path(pbatch["im_file"]).name] = image_rows(found, pbatch)
 
     def get_stats(self):
         stock = {k.replace("metrics/", "stock/"): v for k, v in super().get_stats().items() if k.startswith("metrics/")}
@@ -246,6 +249,17 @@ def last_epoch(weights, mirror=None):
     return epoch
 
 
+def check_masking(out, unmasked, resuming):
+    """A run keeps the masking it started with. Runs from before masking have no record and trained unmasked."""
+    record, wanted = out / "masking", "unmasked" if unmasked else "masked"
+    if resuming:
+        stored = record.read_text().strip() if record.exists() else "unmasked"
+        if stored != wanted:
+            raise SystemExit(f"{out.name} trained {stored} so far; continue it {'with' if stored == 'unmasked' else 'without'} --unmasked")
+    out.mkdir(parents=True, exist_ok=True)
+    record.write_text(wanted + "\n")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("arm")
@@ -268,6 +282,8 @@ def main():
         return print(f"{name} already done")
     last = out / "weights/last.pt"
     epoch = last_epoch(last.parent, args.mirror)
+    if epoch is None or epoch >= 0:
+        check_masking(out, args.unmasked, resuming=epoch is not None)
     if epoch is not None and epoch >= 0:
         model, settings = YOLO(last), dict(resume=True)
     elif epoch is not None:
