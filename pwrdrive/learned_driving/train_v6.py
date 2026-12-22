@@ -18,10 +18,15 @@ from the target; more matches have a defender on it. Time costs 1.5/s, a crash 4
 pays 10 plus 10 times the share of the time limit left. The costs for what the safety filter
 would step in for are priced at the light filter's margins (`shield.LIGHT`).
 
-A run resumes where it stopped and keeps a copy of its last state on the laptop. It waits while
-the machine is under heavy thermal pressure, swapping past its limit, short of disk, or the T9 is
-gone. Swap already in use when the run first starts, beyond the 4 GB limit, raises the limit to
-that plus `SWAP_SLACK_MB` for the run.
+A run continues where it stopped only when started again with `--resume`; without it, a run
+that already has a checkpoint, on the T9 or on the laptop, refuses to start (`mirror.STALE_EXIT`).
+Every save also keeps on the laptop, in ~/Library/Caches/pwrdrive-v6/RUN, everything a resume
+loads: the last state, the snapshot it drives beside, version 5's driver and version 2's two
+defenders, with their SHA-256s in `manifest.json` (`mirror`). With the T9 gone, `--resume --out
+FOLDER` on the laptop checks those hashes and resumes from them. It waits while the machine is
+under heavy thermal pressure, swapping past its limit, short of disk, or, for a run on the T9,
+the T9 is gone. Swap already in use when the run first starts, beyond the 4 GB limit, raises the
+limit to that plus `SWAP_SLACK_MB` for the run.
 """
 
 from __future__ import annotations
@@ -38,6 +43,7 @@ import mlx.core as mx
 import numpy as np
 
 from . import arena_policy as ap
+from . import mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds
 from .arena_train import (
@@ -95,12 +101,13 @@ def mixed(game_name: str, **kw) -> ArenaConfig:
 
 
 def validation_scores(
-    driver: Path, episodes: int, threads: int, *, skip: int = SELECTION_OFFSET
-) -> dict[str, dict[str, float]]:
+    driver: Path, episodes: int, threads: int, *, skip: int = SELECTION_OFFSET,
+    defenders: tuple[Path, ...] = DEFENDERS,
+) -> dict[str, dict[str, float]]:  # fmt: skip
     """`train_v5.validation_scores` with the light filter, and 2026 with every passage on the
     route held."""
     me = partial(lambda f, _: Frozen.load(f), driver)
-    foes = [partial(lambda f, _: Frozen.load(f), d) for d in DEFENDERS]
+    foes = [partial(lambda f, _: Frozen.load(f), d) for d in defenders]
     guard = make(f"{driver}+shield", LIGHT, "2026")
 
     def seeds(lineup, at):
@@ -162,16 +169,27 @@ def calibrate_new(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None:
 
 class TrainerV6(TrainerV5):
     parts = PARTS
+    laptop = LAPTOP
 
     def __init__(self, args: argparse.Namespace):
         self.args = args
         self.dir = args.out / args.run
+        self.resumed = None
+        last, spare = self.dir / "last.npz", self.laptop / args.run
+        if not args.resume:
+            found = [p for p in (last, spare / mirror.MANIFEST, spare / "last.npz") if p.exists()]
+            if found:
+                mirror.refuse(mirror.STALE_EXIT, (
+                    f"run {args.run!r} already has a checkpoint: {', '.join(map(str, found))}. "
+                    "Pass --resume to continue it, or start under another --run."
+                ))  # fmt: skip
         self.dir.mkdir(parents=True, exist_ok=True)
-        last, spare = self.dir / "last.npz", LAPTOP / args.run / "last.npz"
-        if not last.exists() and spare.exists():
-            shutil.copy(spare, last)
+        if args.resume and not last.exists():
+            self.recover(spare)
         fresh = not last.exists()
         if fresh:
+            if args.resume:
+                print(f"nothing to resume in {self.dir} or {spare}; starting fresh", flush=True)
             self.meta = {
                 "iteration": 0, "steps": 0, "seconds": 0.0, "pool": {"driver": []},
                 "best": {"driver": None},
@@ -181,15 +199,63 @@ class TrainerV6(TrainerV5):
                                      at=ap.V5_EGO_SIZE, count=NEW_INPUTS)  # fmt: skip
             self.learners = {"driver": learner}
         else:
+            digest = mirror.sha256(last)
             tree, self.meta = read_state(last)
             self.learners = {
                 "driver": Learner.restore(tree["driver"], **self.meta["optimizer"]["driver"])
             }
+            self.resumed = {"file": str(last), "sha256": digest} | {
+                k: self.meta[k] for k in ("iteration", "steps", "seconds")
+            }
+            print(
+                f"resuming {last} (sha256 {digest}) at iteration {self.meta['iteration']}, "
+                f"{self.meta['seconds'] / 60:.1f} min",
+                flush=True,
+            )
         self.start_env()
         if fresh:
             mine = (self.env.brain >= 0) & (self.env.role == 0)
             calibrate_new(self.learners["driver"], self.env._obs[mine], self.env.privileged()[mine])
         self.draw_pool()
+
+    def recover(self, spare: Path) -> None:
+        """Bring back the laptop copy into the empty run folder, and use its copies of version 5's
+        driver and the defenders where the originals are gone or differ."""
+        if not (spare / mirror.MANIFEST).exists():
+            if (spare / "last.npz").exists():
+                mirror.refuse(mirror.UNVERIFIED_EXIT, (
+                    f"{spare / 'last.npz'} has no {mirror.MANIFEST} to check it against; "
+                    "copy it into the run folder by hand if it is the state to resume."
+                ))  # fmt: skip
+            return
+        try:
+            manifest, files = mirror.read(spare)
+        except mirror.MirrorError as e:
+            mirror.refuse(mirror.UNVERIFIED_EXIT, f"cannot resume from {spare}: {e}")
+        entries = manifest["files"]
+
+        def original(name: str) -> Path:
+            source = Path(entries[name]["source"])
+            if source.exists() and mirror.sha256(source) == entries[name]["sha256"]:
+                return source
+            print(f"{source} is gone or changed; using its laptop copy {files[name]}", flush=True)
+            return files[name]
+
+        self.args.driver = original("driver")
+        self.defenders = tuple(original(k) for k in sorted(entries) if k.startswith("defender"))
+        if "mate" in files:
+            mate = self.dir / "snapshots" / Path(entries["mate"]["source"]).name
+            mate.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(files["mate"], mate)
+        tmp = self.dir / "last.tmp.npz"
+        shutil.copyfile(files["state"], tmp)
+        tmp.replace(self.dir / "last.npz")
+        print(f"recovered {self.dir / 'last.npz'} from {spare}", flush=True)
+
+    def run(self) -> None:
+        if self.resumed:
+            self.log({"resumed": self.resumed})
+        super().run()
 
     def config(self) -> ArenaConfig:
         a = self.args
@@ -202,30 +268,41 @@ class TrainerV6(TrainerV5):
 
     def validate(self) -> dict:
         path = self.snapshot()["driver"]
-        stats = validation_scores(path, self.args.eval_episodes, self.args.threads)
+        stats = validation_scores(
+            path, self.args.eval_episodes, self.args.threads, defenders=self.defenders
+        )
         result = {"file": path.name, "score": score(stats), "stats": stats}
         best = self.meta["best"]["driver"]
         if best is None or result["score"] > best["score"]:
             self.meta["best"]["driver"] = {"score": result["score"], "file": path.name}
         return result
 
+    def on_drive(self) -> bool:
+        return self.dir.resolve().is_relative_to(DRIVE)
+
+    def machine_troubles(self) -> list[str]:
+        gone = f"{DRIVE} is missing"
+        found = [
+            t for t in troubles(self.args.free_disk_gb)
+            if "swap" not in t and (t != gone or self.on_drive())
+        ]  # fmt: skip
+        if (used := swap_used_mb()) > self.meta.get("swap_limit_mb", SWAP_LIMIT_MB):
+            found.append(f"{used:.0f} MB of swap in use")
+        return found
+
     def wait_for_machine(self) -> None:
-        limit = self.meta.get("swap_limit_mb", SWAP_LIMIT_MB)
-        while found := [t for t in troubles(self.args.free_disk_gb) if "swap" not in t] + (
-            [f"{used:.0f} MB of swap in use"] if (used := swap_used_mb()) > limit else []
-        ):  # fmt: skip
+        while found := self.machine_troubles():
             print(f"{time.strftime('%T')} paused: {', '.join(found)}", flush=True)
-            if os.path.ismount(DRIVE):
+            if os.path.ismount(DRIVE) or not self.on_drive():
                 self.save()
             time.sleep(20)
 
-    def save(self) -> None:
-        super(TrainerV5, self).save()
-        spare = LAPTOP / self.args.run / "last.npz"
-        spare.parent.mkdir(parents=True, exist_ok=True)
-        tmp = spare.with_suffix(".tmp")
-        shutil.copy(self.dir / "last.npz", tmp)
-        tmp.replace(spare)
+    def mirror(self) -> None:
+        files = {"state": self.dir / "last.npz", "driver": self.args.driver}
+        files |= {f"defender{k}": d for k, d in enumerate(self.defenders)}
+        if names := self.meta["pool"]["driver"]:
+            files["mate"] = self.dir / "snapshots" / names[-1]
+        mirror.write(self.laptop / self.args.run, files, run=self.args.run, meta=self.meta)
 
 
 def pick(args: argparse.Namespace) -> None:
@@ -241,12 +318,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub = p.add_subparsers(dest="command", required=True)
     t, c = sub.add_parser("train"), sub.add_parser("pick")
     for q in (t, c):
-        q.add_argument("--run", default="main", help="folder name; an existing run resumes")
+        q.add_argument("--run", default="main", help="folder name")
         q.add_argument("--out", type=Path, default=V6 / "train")
         q.add_argument("--threads", type=int, default=DEFAULT_THREADS)
     c.add_argument("--to", type=Path, required=True)
     c.add_argument("--candidates", type=int, default=5)
     c.add_argument("--episodes", type=int, default=1000, help="per condition")
+    t.add_argument("--resume", action="store_true",
+                   help="continue the run's checkpoint, or its laptop copy; without it a run "
+                   "that has one refuses to start")  # fmt: skip
     t.add_argument("--driver", type=Path, default=V5 / "driver.npz", help="policy to start from")
     t.add_argument("--init", type=Path, default=V5 / "train" / "main" / "last.npz",
                    help="trainer state whose critic and input scales to take")  # fmt: skip

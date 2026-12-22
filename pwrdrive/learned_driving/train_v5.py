@@ -201,12 +201,13 @@ def calibrate_new(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None:
 
 class TrainerV5(Trainer2026):
     parts = PARTS
+    laptop = LAPTOP
 
     def __init__(self, args: argparse.Namespace):
         self.args = args
         self.dir = args.out / args.run
         self.dir.mkdir(parents=True, exist_ok=True)
-        last, spare = self.dir / "last.npz", LAPTOP / args.run / "last.npz"
+        last, spare = self.dir / "last.npz", self.laptop / args.run / "last.npz"
         if not last.exists() and spare.exists():
             shutil.copy(spare, last)
         fresh = not last.exists()
@@ -245,14 +246,6 @@ class TrainerV5(Trainer2026):
         if best is None or result["score"] > best["score"]:
             self.meta["best"]["driver"] = {"score": result["score"], "file": path.name}
         return result
-
-    def save(self) -> None:
-        super(Trainer2026, self).save()
-        spare = LAPTOP / self.args.run / "last.npz"
-        spare.parent.mkdir(parents=True, exist_ok=True)
-        tmp = spare.with_suffix(".tmp")
-        shutil.copy(self.dir / "last.npz", tmp)
-        tmp.replace(spare)
 
     def show(self, recent: list[dict], result: dict) -> None:
         line = f"{self.meta['seconds'] / 60:6.1f} min {self.meta['steps'] / 1e6:6.1f}M"
