@@ -1,0 +1,1202 @@
+{
+ "package": "replay",
+ "mutations": [
+  {
+   "key": "4ce3430dff6067fa",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "SPACE plays but no longer pauses",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:172: assert (yield from after(K.K_SPACE)) == 6",
+     "message": "AssertionError: assert 7 == 6"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "2db0625b9f76dacd",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "LEFT no longer pauses a replay that is playing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:209: assert (yield from after(K.K_LEFT)) == 52",
+     "message": "AssertionError: assert 53 == 52"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "5c546e7da62f2098",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "LEFT goes back two rows",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:152: assert (yield from after(K.K_LEFT)) == 2",
+     "message": "AssertionError: assert 1 == 2"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "87a3dd6da1740d5d",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "RIGHT no longer pauses a replay that is playing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:205: assert (yield from after(K.K_RIGHT)) == 2",
+     "message": "AssertionError: assert 3 == 2"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 4.1
+  },
+  {
+   "key": "4619504e324dc4d4",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "RIGHT cannot stand on the last row",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:163: assert (yield from after(K.K_RIGHT)) == LAST, \"RIGHT stops at the end\"",
+     "message": "AssertionError: RIGHT stops at the end\nassert 468 == 469"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "0fb836a41aedfe73",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "UP jumps 1.2 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:156: assert (yield from after(K.K_UP)) == 50",
+     "message": "AssertionError: assert 60 == 50"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "5f0fa67a6ce7ad61",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "UP pauses a replay that is playing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:201: assert (yield from after(K.K_UP)) == at + 51",
+     "message": "AssertionError: assert 188 == (138 + 51)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "c2037dccfc8c8550",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "DOWN jumps 0.2 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:158: assert (yield from after(K.K_DOWN)) == 100",
+     "message": "AssertionError: assert 140 == 100"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "5d7b6a06eaf69106",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "HOME does not reach the first row",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:167: assert (yield from after(K.K_HOME)) == 0",
+     "message": "AssertionError: assert 1 == 0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "64278c1845517438",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "END does not reach the last row",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:162: assert (yield from after(K.K_END)) == LAST",
+     "message": "AssertionError: assert 468 == 469"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "f8449cbcc49d69ec",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "] at 4x wraps to 0.25x",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:195: assert v.says(\"PLAY\", speed), speed",
+     "message": "AssertionError: 4\nassert False\n +  where False = says('PLAY', '4')\n +    where says = Viewer(drawn=[0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 1...0, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60]).says"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "ebf8484a96ae27c8",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "[ cannot reach 0.25x",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:195: assert v.says(\"PLAY\", speed), speed",
+     "message": "AssertionError: 0.25\nassert False\n +  where False = says('PLAY', '0.25')\n +    where says = Viewer(drawn=[0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 1...0, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60]).says"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 3.9
+  },
+  {
+   "key": "89d7376a1206f5b6",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "ESC pauses and does not quit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:226: assert done == [True]",
+     "message": "AssertionError: assert [True, 'the l...on after ESC'] == [True]\n  \n  Left contains one more item: 'the loop went on after ESC'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "e5b51b7a315c5f32",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "slow motion plays at 1x while the hint says 0.25x",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:197: assert steps.sum() == in_8_frames, f\"at {speed}x\"",
+     "message": "AssertionError: at 0.5x\nassert np.int64(8) == 4\n +  where np.int64(8) = <built-in method sum of numpy.ndarray object at 0x7f351ccee2b0>()\n +    where <built-in method sum of numpy.ndarray object at 0x7f351ccee2b0> = array([1, 1, 1, 1, 1, 1, 1, 1]).sum"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 3.8
+  },
+  {
+   "key": "5494900af544558f",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "playing past the end starts over and does not stop",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:214: assert (yield from rows(4)) == [LAST - 1, LAST, LAST, LAST]",
+     "message": "AssertionError: assert [468, 0, 1, 2] == [468, 469, 469, 469]\n  \n  At index 1 diff: 0 != 469\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "4d30af8944ccd368",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the hint does not show the speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:195: assert v.says(\"PLAY\", speed), speed",
+     "message": "AssertionError: 2\nassert False\n +  where False = says('PLAY', '2')\n +    where says = Viewer(drawn=[0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 1...0, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60]).says"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "17b9f0b11b29af85",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "everything plays at half speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:228: assert set(viewer.fps) == {60}",
+     "message": "AssertionError: assert {30} == {60}\n  \n  Extra items in the left set:\n  30\n  Extra items in the right set:\n  60\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "1b576dd164ba8419",
+   "row": "REC-06",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "C changes the speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_today_c_changes_nothing_although_the_viewer_documents_a_feed_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:242: assert np.array_equal(v.window, before), \"C did something\"",
+     "message": "AssertionError: C did something\nassert False\n +  where False = <function array_equal at 0x7fe25b5933f0>(array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...78],\\n        ...,\\n        [70, 70, 78],\\n        [70, 70, 78],\\n        [70, 70, 78]]], shape=(540, 960, 3), dtype=uint8), array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...78],\\n        ...,\\n        [70, 70, 78],\\n        [70, 70, 78],\\n        [70, 70, 78]]], shape=(540, 960, 3), dtype=ui"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "6c1464c40e361af4",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "SHIFT 1 cannot be told from SHIFT 2",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:269: assert not wrong, f\"{name}: columns {wrong[:5]} of {inside} are not {colour}\"",
+     "message": "AssertionError: SHIFT 1: columns [216, 217, 218, 219, 220] of range(216, 341) are not (70, 180, 110)\nassert not [216, 217, 218, 219, 220, 221, ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "42aef3848827acde",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the bar is coloured by the shift number and not by the period",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:269: assert not wrong, f\"{name}: columns {wrong[:5]} of {inside} are not {colour}\"",
+     "message": "AssertionError: before the match: columns [2, 3, 4, 5, 6] of range(0, 60) are not (70, 70, 78)\nassert not [2, 3, 4, 5, 6, 7, ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "1ac7cfd6557c3791",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the bar covers a row a pixel and not the whole session",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:269: assert not wrong, f\"{name}: columns {wrong[:5]} of {inside} are not {colour}\"",
+     "message": "AssertionError: before the match: columns [30, 31, 32, 33, 34] of range(0, 60) are not (70, 70, 78)\nassert not [30, 31, 32, 33, 34, 35, ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "cc8f03fb539c2cf9",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the bar covers more of the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:271: assert not any((above == c).all(axis=1).mean() > 0.05 for *_, c in PERIODS), \"14 px tall\"",
+     "message": "AssertionError: 14 px tall\nassert not True\n +  where True = any(<generator object test_timeline_bar_period_colours_and_playhead.<locals>.assert_bar.<locals>.<genexpr> at 0x7f7b13439000>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "700b3926c6532f13",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the playhead falls behind the bar",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:283: assert head[1] == pytest.approx(to / LAST * (W - 1), abs=1)",
+     "message": "AssertionError: assert 60 == 61.343283582089555 \u00b1 1\n  \n  comparison failed\n  Obtained: 60\n  Expected: 61.343283582089555 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "6a82171ec618fdaa",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the playhead does not move",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:282: assert len(head) == 3",
+     "message": "AssertionError: assert 2 == 3\n +  where 2 = len([0, 1])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "8cdfebc67164bc52",
+   "row": "REC-07",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the playhead wipes out the bar behind it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_replay_keys.py:282: assert len(head) == 3",
+     "message": "AssertionError: assert 63 == 3\n +  where 63 = len([0, 1, 2, 3, 4, 5, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_replay_keys.py": "61636c563887c01b937325bd0c5750dafe39e2a64e0e7094fcaed36d608f0ed3"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "a4397e58c8a6cbb2",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "the switch does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:234: assert tags_in(off) == {}, f\"{camera} still shows a tag\"",
+     "message": "AssertionError: front_left still shows a tag\nassert {26: array([[...type=float32)} == {}\n  \n  Left contains 2 more items:\n  {25: array([[441., 205.],\n         [421., 209.],\n         [421., 184.],\n         [441., 179.]], dtype=float32),\n   26: array([[490., 196.],...\n  \n  ...Full output truncated (4 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.8
+  },
+  {
+   "key": "feacc7d909849197",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "hidden tags never come back",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:245: assert np.array_equal(cameras_again[camera], on), f\"{camera} did not get its tags back\"",
+     "message": "AssertionError: front_left did not get its tags back\nassert False\n +  where False = <function array_equal at 0x7f9ee9e7b730>(array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0...   [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0]]], shape=(600, 800, 3), dtype=uint8), array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0...   [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0]]], shape="
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "f03388de0b76fed7",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "only tags 2 and 20 to 29 are hidden",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:234: assert tags_in(off) == {}, f\"{camera} still shows a tag\"",
+     "message": "AssertionError: rear_left still shows a tag\nassert {31: array([[...type=float32)} == {}\n  \n  Left contains 2 more items:\n  {31: array([[338., 252.],\n         [308., 249.],\n         [308., 212.],\n         [338., 217.]], dtype=float32),\n   32: array([[403., 258.],...\n  \n  ...Full output truncated (4 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 6.7
+  },
+  {
+   "key": "11b1f3998d04a5d9",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "the drawn field vanishes together with the tags",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:244: assert not changed.any(), f\"{camera} lost more than its tags\"",
+     "message": "AssertionError: front_left lost more than its tags\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x7f679ef93210>()\n +    where <built-in method any of numpy.ndarray object at 0x7f679ef93210> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...se, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(600, 800)).any"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 6.7
+  },
+  {
+   "key": "1ae596f3f37191d2",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the switch of the stack does not reach the export",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:234: assert tags_in(off) == {}, f\"{camera} still shows a tag\"",
+     "message": "AssertionError: front_left still shows a tag\nassert {26: array([[...type=float32)} == {}\n  \n  Left contains 2 more items:\n  {25: array([[441., 205.],\n         [421., 209.],\n         [421., 184.],\n         [441., 179.]], dtype=float32),\n   26: array([[490., 196.],...\n  \n  ...Full output truncated (4 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "84eade5e35feee4e",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the switch writes into the sim's own model",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:226: assert np.array_equal(sim.model.geom_group, groups), \"the switch reached the sim's model\"",
+     "message": "AssertionError: the switch reached the sim's model\nassert False\n +  where False = <function array_equal at 0x7f923670c370>(array([0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,\\n       3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,...1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,\\n       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], dtype=int32), array([0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,\\n       3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,...1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,\\n       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], dty"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 6.1
+  },
+  {
+   "key": "37c87ceee7f1ad68",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the tags do not come back at t_on",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_headless_run_hides_the_tags_from_t_off_until_t_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:304: assert min(seen) > 60 and tags_in(frame), f\"{camera} shows no tag at tick {k}\"",
+     "message": "AssertionError: front_left shows no tag at tick 20\nassert (0.0 > 60)\n +  where 0.0 = min([0.0, 0.0])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "61e23bc75fe33acc",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the tags go one tick late",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_headless_run_hides_the_tags_from_t_off_until_t_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:302: assert max(seen) < 10 and tags_in(frame) == {}, f\"{camera} shows a tag at tick {k}\"",
+     "message": "AssertionError: front_left shows a tag at tick 10\nassert (78.0 < 10)\n +  where 78.0 = max([77.0, 78.0])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 7.2
+  },
+  {
+   "key": "36ed382270d9b446",
+   "row": "PER-03",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the tags are hidden outside the window and shown in it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_headless_run_hides_the_tags_from_t_off_until_t_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:304: assert min(seen) > 60 and tags_in(frame), f\"{camera} shows no tag at tick {k}\"",
+     "message": "AssertionError: front_left shows no tag at tick 0\nassert (0.0 > 60)\n +  where 0.0 = min([0.0, 0.0])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 6.9
+  },
+  {
+   "key": "30f7a48e7b9c220b",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "frames/s counts failures and stays at 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: fl/s reads 0.0 for 6 in 2.536 s\nassert ((6 / 2.53615665435791) - 0.501) <= 0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.5
+  },
+  {
+   "key": "2e00c4487c95d6b3",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "every camera shows the rate of front_left",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: fr/s reads 25.0 for 20 in 0.404 s\nassert ((20 / 0.4038240909576416) - 0.501) <= 25.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.7
+  },
+  {
+   "key": "50611c1e63c74431",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "tags/s shows the poses",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: tags/s reads 6.7 for 7 in 0.450 s\nassert ((7 / 0.4507567882537842) - 0.0501) <= 6.7"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.7
+  },
+  {
+   "key": "b77628d4d47fb8b6",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "poses/s shows the tags",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: poses/s reads 33.1 for 3 in 0.212 s\nassert 33.1 <= ((3 / 0.21166610717773438) + 0.0501)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.4
+  },
+  {
+   "key": "dcaa63106673f813",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "odom/s shows what was dropped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: odom/s reads 0.0 for 18 in 2.386 s\nassert ((18 / 2.3856360912323) - 0.501) <= 0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.3
+  },
+  {
+   "key": "7a3d4df1ec15745a",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "a rate counts everything since the start",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: fl/s reads 39.0 for 10 in 0.407 s\nassert 39.0 <= ((10 / 0.4067089557647705) + 0.501)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.5
+  },
+  {
+   "key": "076fe7aec16f4271",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "counts are printed as rates",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: fl/s reads 6.0 for 6 in 1.926 s\nassert 6.0 <= ((6 / 1.926494836807251) + 0.501)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.3
+  },
+  {
+   "key": "94b2ff1f62b03954",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "rates are averaged since the first line and not since the last",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:389: assert count / longest - half <= printed <= count / shortest + half, (",
+     "message": "AssertionError: fl/s reads 6.0 for 10 in 0.211 s\nassert ((10 / 0.21114635467529297) - 0.501) <= 6.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.5
+  },
+  {
+   "key": "0076a2fdce036902",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the pose age is ten times too small",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:453: assert silent.before - fed.after - 0.001 <= grown <= silent.after - fed.before + 0.001",
+     "message": "AssertionError: assert ((1797953775.9738936 - 1797953775.573795) - 0.001) <= 0.04\n +  where 1797953775.9738936 = Reading(before=1797953775.9738936, after=1797953775.9739478, fields={'fl': '0', 'fr': '0', 'rl': '0', 'rr': '0', 'tags': '0.0', 'poses': '0.0', 'odom': '0', 'age_ms': '40', 'link': 'up'}).before\n +  and   1797953775.573795 = Reading(before=1797953775.5737638, after=1797953775.573795, fields={'fl': '48', 'fr': '95', 'rl': '143', 'rr': '191', 'tags': '33.3', 'poses': '14.3', 'odom': '0', 'age_ms': '0', 'link': 'up'}).after"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "9dea70767a240f6d",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the pose age is the time since the last line",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:447: assert 0.0 <= fed.age_s <= fed.after - posed + 0.001",
+     "message": "AssertionError: assert 0.239 <= ((1797953777.0025244 - 1797953777.00039) + 0.001)\n +  where 0.239 = Reading(before=1797953777.0024958, after=1797953777.0025244, fields={'fl': '42', 'fr': '84', 'rl': '125', 'rr': '167', 'tags': '29.2', 'poses': '12.5', 'odom': '0', 'age_ms': '239', 'link': 'up'}).age_s\n +  and   1797953777.0025244 = Reading(before=1797953777.0024958, after=1797953777.0025244, fields={'fl': '42', 'fr': '84', 'rl': '125', 'rr': '167', 'tags': '29.2', 'poses': '12.5', 'odom': '0', 'age_ms': '239', 'link': 'up'}).after"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 4.5
+  },
+  {
+   "key": "ba23ba29fa7b522b",
+   "row": "PER-04",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "a lost link still reads up",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_perception.py:460: assert cut.fields[\"link\"] == \"DOWN\"",
+     "message": "AssertionError: assert 'up' == 'DOWN'\n  \n  - DOWN\n  + up"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_gap_perception.py": "671044d9252eae1a6f0fe46d441f6897a171f8b0a6c8776b804c470d6a14c0d3"
+   },
+   "seconds": 5.1
+  },
+  {
+   "key": "f924e03b39a67390",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "no strip is written (this one survived the first audit)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:105: assert sorted(p.name for p in tmp_path.iterdir()) == sorted(STRIPS)",
+     "message": "AssertionError: assert [] == ['feel_releas..._release.png']\n  \n  Right contains 4 more items, first extra item: 'feel_release_stop.png'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.7
+  },
+  {
+   "key": "16e7d3eef0f5d0bb",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "the strips are black",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:91: assert blue.sum() > 200, f\"no robot in a frame of {path.name}\"",
+     "message": "AssertionError: no robot in a frame of feel_release_stop.png\nassert np.int64(0) > 200\n +  where np.int64(0) = <built-in method sum of numpy.ndarray object at 0x7f72163619b0>()\n +    where <built-in method sum of numpy.ndarray object at 0x7f72163619b0> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...se, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(220, 420)).sum"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.8
+  },
+  {
+   "key": "34e63c5de19aca4e",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "every frame of a strip is the first one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:114: assert stop[1, 1] - stop[0, 1] > 5 * PIXEL, \"the second frame is 0.12 s after the release\"",
+     "message": "AssertionError: the second frame is 0.12 s after the release\nassert (np.float64(3.533328571428572) - np.float64(3.533328571428572)) > (5 * 0.04176428571428571)"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.7
+  },
+  {
+   "key": "f455b93499dd33f9",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "a strip lacks its first frame",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:85: assert pixels.shape == (FRAME_H, frames * FRAME_W, 3), path.name",
+     "message": "AssertionError: feel_release_stop.png\nassert (220, 1680, 3) == (220, 2100, 3)\n  \n  At index 1 diff: 1680 != 2100\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.7
+  },
+  {
+   "key": "a3036164e7288b68",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "the stop time is printed in ticks",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:111: assert 0.3 <= a[\"stop_time_s\"] <= 0.6",
+     "message": "AssertionError: assert 21.0 <= 0.6"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.7
+  },
+  {
+   "key": "51a593a984e2dae8",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "the stop distance is a quarter too long, still in its bounds, and no longer that of the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:115: assert stop[-1, 1] - stop[0, 1] == pytest.approx(a[\"stop_dist_m\"], abs=2 * PIXEL)",
+     "message": "AssertionError: assert np.float64(0.5846999999999998) == 0.786 \u00b1 0.0835286\n  \n  comparison failed\n  Obtained: 0.5846999999999998\n  Expected: 0.786 \u00b1 0.0835286"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.7
+  },
+  {
+   "key": "e76aef90f7bc4ad5",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "the settle time stays nan",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:103: assert np.isfinite(numbers).all(), found",
+     "message": "AssertionError: {'A release_stop': {'release_speed': 3.504, 'stop_time_s': 0.42, 'stop_dist_m': 0.629}, 'B wall_release': {'settle_tim...eed_overshoot_mps': 0.023}, 'D wall_push_held': {'mean_push_N': 456.17, 'min_push_N': 439.636, 'held_slide_m_3s': 0.0}}\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f4c069618f0>()\n +    where <built-in method all of numpy.ndarray object at 0x7f4c069618f0> = array([ True,  True,  True, False,  True,  True,  True,  True,  True,\\n        True,  True,  True,  True,  True,  True]).all\n +      where array([ True,  True, "
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.7
+  },
+  {
+   "key": "22f3c8603ec96a0e",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "the push is read without asking the drive for it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:119: assert 30 > b[\"push_N_at_0.2s\"] > b[\"push_N_at_0.3s\"] > b[\"max_push_N_after_0.3s\"] > 0",
+     "message": "AssertionError: assert 0.0 > 0.0"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "fcf79339a3fd70fa",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "a metric is renamed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:100: assert {k: list(v) for k, v in found.items()} == METRICS",
+     "message": "AssertionError: assert {'A release_s..._slide_m_3s']} == {'A release_s..._slide_m_3s']}\n  \n  Omitting 3 identical items, use -vv to show\n  Differing items:\n  {'D wall_push_held': ['mean_push_kN', 'min_push_N', 'held_slide_m_3s']} != {'D wall_push_held': ['mean_push_N', 'min_push_N', 'held_slide_m_3s']}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "0be441278c72f483",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "--no-png still draws",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_where_out_says_and_only_numbers_with_no_png": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:144: assert list((tmp_path / \"b\").iterdir()) == []",
+     "message": "AssertionError: assert [PosixPath('/...se_stop.png')] == []\n  \n  Left contains 4 more items, first extra item: PosixPath('/tmp/pytest-of-ubuntu/pytest-134/test_feel_check_writes_where_o0/b/feel_wall_push_held.png')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "5a8f97acd162749b",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "--out is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_feel_check_writes_where_out_says_and_only_numbers_with_no_png": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:141: assert sorted(p.name for p in (tmp_path / \"a\" / \"shots\").iterdir()) == sorted(STRIPS)",
+     "message": "AssertionError: assert [] == ['feel_releas..._release.png']\n  \n  Right contains 4 more items, first extra item: 'feel_release_stop.png'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "9e648159796d4329",
+   "row": "PRF-05",
+   "file": "scripts/feel_check.py",
+   "breaks": "not a regression but the repair: the script runs as shipped, and this pin must go",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_feel_check_script.py::test_today_feel_check_as_shipped_stops_at_its_first_start_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_feel_check_script.py:154: assert result.returncode == 1, \"it runs again: drop ON_A_LEGAL_LANE and this test\"",
+     "message": "AssertionError: it runs again: drop ON_A_LEGAL_LANE and this test\nassert 0 == 1\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/replay/.venv/bin/python', '/tmp/ledger-mutate-q56lo3gx/copy3/tree/scr...hot (G407) until it drives back \u2014 is the start_pose on the right side of the field?\\n  self._validate_start_poses()\\n\").returncode"
+    }
+   },
+   "sha256": {
+    "scripts/feel_check.py": "6702c8e5602ca25899c4b2537a1c6942898874e4c072daa652a616eff58af03f",
+    "tests/test_feel_check_script.py": "aa4456e407f39dad416a6c0772e87a16bac002fc5d454dc4f0e0c714b10b51bc"
+   },
+   "seconds": 3.4
+  }
+ ]
+}
