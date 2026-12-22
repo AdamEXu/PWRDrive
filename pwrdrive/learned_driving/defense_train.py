@@ -38,6 +38,7 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from . import arena_kernel as ak
 from . import defense_skill as ds
 from . import defense_spells as sp
+from . import gpu_lock
 from .arena_config import MAX_ROBOTS
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
@@ -923,4 +924,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    gpu_lock.require()
     main()

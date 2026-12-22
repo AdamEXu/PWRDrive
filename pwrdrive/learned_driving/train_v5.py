@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from . import arena_policy as ap
-from . import mirror
+from . import gpu_lock, mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds
 from .arena_train import Frozen
@@ -296,4 +296,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    gpu_lock.require()
     main()

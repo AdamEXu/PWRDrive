@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import mirror
+from . import gpu_lock, mirror
 from .arena import ArenaEnv
 from .arena_config import HUMAN_MATCH, ArenaConfig, ArenaReward, Lineup
 from .arena_eval import run_worlds, summarize
@@ -347,4 +347,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    gpu_lock.require()
     main()

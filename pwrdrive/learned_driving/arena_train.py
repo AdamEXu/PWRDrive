@@ -25,7 +25,7 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from . import arena_policy as ap
-from . import mirror
+from . import gpu_lock, mirror
 from . import policy as v1
 from .arena import ArenaEnv
 from .arena_config import MAX_ROBOTS, ArenaConfig, ArenaReward, Lineup, Role
@@ -735,4 +735,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    gpu_lock.require()
     main()

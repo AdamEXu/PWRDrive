@@ -21,7 +21,7 @@ import mlx.core as mx
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
-from . import mirror
+from . import gpu_lock, mirror
 from .config import MAX_OTHERS, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv
 from .evaluate import run_episodes, summarize
@@ -437,4 +437,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    gpu_lock.require()
     main()

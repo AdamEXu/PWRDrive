@@ -51,7 +51,7 @@ import mlx.core as mx
 import numpy as np
 
 from . import arena_policy as ap
-from . import mirror
+from . import gpu_lock, mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds, summarize
 from .arena_train import (
@@ -561,4 +561,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    gpu_lock.require()
     main()
