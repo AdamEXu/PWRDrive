@@ -1,0 +1,872 @@
+{
+ "package": "golden",
+ "mutations": [
+  {
+   "key": "64e60e232efca040",
+   "row": "APP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--auto-start is accepted and ignored in the windowed app",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_autostart_variant_is_auto_on_tick_1_and_pre_match_without_the_flag": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:207: assert autostart.trace[\"match_state\"][0] == AUTO",
+     "message": "AssertionError: assert 0 == 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.6
+  },
+  {
+   "key": "c307b01c9e0c1231",
+   "row": "APP-09",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the match starts by itself at reset, with no flag and no M",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_autostart_variant_is_auto_on_tick_1_and_pre_match_without_the_flag": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:208: assert autostart_control.trace[\"match_state\"][0] == PRE_MATCH",
+     "message": "AssertionError: assert 1 == 0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "575ddff0926889fb",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "D_events alone: the match events never reach the recorder, nothing else changes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_autostart_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-AUTOSTART (box): D_events first differs at tick 0 in last_events (1 ticks differ, last 0)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\n  robots up to 0.000000 m from the captured ones, at tick 0\nassert not [Difference(stream='D_events', first_tick=0, last_tick=0, count=1, leaves=('last_events',), detail='')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "ac0465ca48dec16d",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "D_state alone: the reported height of the robot is rounded to single precision",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_autostart_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-AUTOSTART (box): D_state first differs at tick 0 in robot_z (250 ticks differ, last 249)\n  G-AUTOSTART (box): epochs first differs at tick 0 in reset or match start (1 ticks differ, last 249)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\n  robots up to 0.000000 m from the captured ones, at tick 0\nassert not [Difference(stream='"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "24bfd185952fbb4c",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "D_drive alone: the commanded steer angle is reported as the actual one, State is untouched",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_autostart_control_never_starts_and_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-AUTOSTART-CONTROL (box): D_drive first differs at tick 152 in module_state.azimuth (19 ticks differ, last 170)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\n  robots up to 0.000000 m from the captured ones, at tick 0\nassert not [Difference(stream='D_drive', first_tick=152, last_tick=170, count=19, leaves=('module_state.azimuth'"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "2b32be275902033c",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the match clock runs before anybody starts the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_autostart_control_never_starts_and_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:224: assert set(autostart_control.trace[\"match_state\"]) == {PRE_MATCH}",
+     "message": "AssertionError: assert {1} == {0}\n  \n  Extra items in the left set:\n  1\n  Extra items in the right set:\n  0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "4cb9340320204925",
+   "row": "-",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "with manual fire on, a ready ball leaves after a while without the trigger",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_manualfire_a_ball_leaves_only_while_f_is_held_and_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:235: assert all(manualfire[\"shoot\"][t, 0] for t in fired)",
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g_manualfire_a_ball_leaves_only_while_f_is_held_and_equals_the_capture.<locals>.<genexpr> at 0x103f7a340>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.0
+  },
+  {
+   "key": "83b2c9e728404b7e",
+   "row": "-",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "F is needed to fire even with manual fire off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_manualfire_control_fires_by_itself_and_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:246: assert not any(manualfire_control[\"shoot\"][t, 0] for t in fired)",
+     "message": "AssertionError: assert not True\n +  where True = any(<generator object test_g_manualfire_control_fires_by_itself_and_equals_the_capture.<locals>.<genexpr> at 0x106502340>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.0
+  },
+  {
+   "key": "bff1e5e0caa3008d",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "D_controls alone: the trigger is dropped before the match, where nothing reads it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_manualfire_control_fires_by_itself_and_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-MANUALFIRE-CONTROL (box): D_controls first differs at tick 20 in shoot (40 ticks differ, last 59)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\n  robots up to 0.000000 m from the captured ones, at tick 0\nassert not [Difference(stream='D_controls', first_tick=20, last_tick=59, count=40, leaves=('shoot',), detail='')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.0
+  },
+  {
+   "key": "4e1b49acf38b902b",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "X does nothing while the intake is latched on",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_keys_every_key_acts_and_every_stream_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:97: assert s[\"shoot\"][985, 0] and s[\"extake\"][620, 0]",
+     "message": "AssertionError: assert (np.True_ and np.False_)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 18.3
+  },
+  {
+   "key": "ef71beb34977364d",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "Z raises the wrist to MIDDLE instead of TOP",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_keys_every_key_acts_and_every_stream_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:98: assert s[\"wrist_cmd\"][1100, 0] == WRIST_CMD_TOP",
+     "message": "AssertionError: assert np.int8(1) == 2"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 18.6
+  },
+  {
+   "key": "7252de2c1ffccb2e",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "D_ui alone: a toast stays up one tick longer",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_keys_every_key_acts_and_every_stream_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-KEYS (box): D_ui first differs at tick 300 in toasts (2 ticks differ, last 520)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\n  robots up to 0.000000 m from the captured ones, at tick 0\nassert not [Difference(stream='D_ui', first_tick=300, last_tick=520, count=2, leaves=('toasts',), detail='')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 18.4
+  },
+  {
+   "key": "b0a12f436f808612",
+   "row": "-",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "D_ui alone: the unplug toast has another text",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_pad_a_hot_plugged_pad_takes_over_and_every_stream_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-PAD (box): D_ui first differs at tick 900 in toasts (200 ticks differ, last 1099)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\n  robots up to 0.000000 m from the captured ones, at tick 0\nassert not [Difference(stream='D_ui', first_tick=900, last_tick=1099, count=200, leaves=('toasts',), detail='')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 7.1
+  },
+  {
+   "key": "80338c0d32de8d08",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "after the pad is unplugged the keyboard does not get the robot back",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_pad_a_hot_plugged_pad_takes_over_and_every_stream_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:130: assert pad.changes(\"source_labels\") == [(200, (\"pad0:xbox\",)), (900, (\"keyboard\",))]",
+     "message": "AssertionError: assert [(200, ('pad0...0 absent)',))] == [(200, ('pad0...'keyboard',))]\n  \n  At index 1 diff: (900, ('idle (pad0 absent)',)) != (900, ('keyboard',))\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 7.4
+  },
+  {
+   "key": "8f700acf038f1b67",
+   "row": "-",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the stick's expo curve is gone, which a full or centred stick does not show",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_pad_a_hot_plugged_pad_takes_over_and_every_stream_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-PAD (box): D_state first differs at tick 231 in robot_last_controls (869 ticks differ, last 1099)\n  G-PAD (box): D_controls first differs at tick 230 in chassis (90 ticks differ, last 899)\n  G-PAD (box): D_events first differs at tick 408 in last_events (32 ticks differ, last 882)\n  G-PAD (box): D_drive first differs at tick 231 in module_state.commanded_speed (869 ticks differ, last 1099)\n  G-PAD (box): D_ui first differs at tick 408 in shot_message (35 ticks differ, last 557)\n  golden: {'commit': 'a22e8e98de27ff79005f8f5b8d4996546c975f4e', 'machine': 'Darwin 27.3.0 arm64', "
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 7.2
+  },
+  {
+   "key": "c3b094198cbf59fa",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a human robot keeps driving after MATCH OVER",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_match_a_whole_match_and_a_restart_equal_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:176: assert not match[\"applied\"][8102:8130, 0].any()",
+     "message": "AssertionError: assert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x1063795f0>()\n +    where <built-in method any of numpy.ndarray object at 0x1063795f0> = array([[3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ]...      [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ],\\n       [3.5, 3.5, 0. ]]).any"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 63.2
+  },
+  {
+   "key": "e4f6d729d3d28661",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "M after MATCH OVER does not start a second match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_match_a_whole_match_and_a_restart_equal_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:144: assert match.changes(\"match_state\") == [",
+     "message": "AssertionError: assert [(100, 1), (1...2), (8100, 3)] == [(100, 1), (1...3), (8200, 1)]\n  \n  Right contains one more item: (8200, 1)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 65.9
+  },
+  {
+   "key": "f2ea4820787a360e",
+   "row": "-",
+   "file": "pwrdrive/core/match.py",
+   "breaks": "every SHIFT is one tick too long",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_match_a_whole_match_and_a_restart_equal_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:144: assert match.changes(\"match_state\") == [",
+     "message": "AssertionError: assert [(100, 1), (1...3), (8200, 1)] == [(100, 1), (1...3), (8200, 1)]\n  \n  At index 2 diff: (8104, 3) != (8100, 3)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 64.6
+  },
+  {
+   "key": "36afc2ca33a70d40",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R stages another field than the one the session began with",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_reset_r_twice_during_a_recording_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:185: assert len({e[\"state\"] for e in resets}) == 1",
+     "message": "AssertionError: assert 2 == 1\n +  where 2 = len({'083a958feb2eb19ec8bf086f39808957f1d527bfe6ff58e5f221c91bc774cfec', '89b5418e9ea662778e95d79fc3e77d7effedb63e8fe9b3d4509e0c6e29297055'})"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "b484a1e4b1705312",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R clears the intake switch: the fix P1 plans, which must show up in this golden",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_reset_r_twice_during_a_recording_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:189: assert reset[\"intake_active\"][399:700, 0].all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x103b015f0>()\n +    where <built-in method all of numpy.ndarray object at 0x103b015f0> = array([ True, False, False, False, False, False, False, False, False,\\n       False, False, False, False, False, False,...False, False,\\n       False, False, False, False, False, False, False, False, False,\\n       False, False, False, False]).all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "18778e713a15f594",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the recording misses the first tick after every reset",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_reset_r_twice_during_a_recording_equals_the_capture_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:194: assert recording.num_ticks == 900",
+     "message": "AssertionError: assert 897 == 900\n +  where 897 = <pwrdrive.record.reader.SessionReader object at 0x1074cb230>.num_ticks"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "76917dec2efd6ad5",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "strict lockout does not lock out the driver of a single robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_strict_human_leaks_two_ticks_into_auto_and_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:261: assert applied[102:180].max() < -1.8",
+     "message": "AssertionError: assert np.float64(2.500000962552419) < -1.8\n +  where np.float64(2.500000962552419) = <built-in method max of numpy.ndarray object at 0x105a7d5f0>()\n +    where <built-in method max of numpy.ndarray object at 0x105a7d5f0> = array([2.50000096, 2.50000096, 2.50000096, 2.50000096, 2.50000096,\\n       2.50000096, 2.50000096, 2.50000096, 2.500000...0000096,\\n       2.50000096, 2.50000096, 2.50000096, 2.50000096, 2.50000096,\\n       2.50000096, 2.50000096, 2.50000096]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "13f3ff01a1735af4",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "one of the two leaked ticks is gone: half of F-PHASE, which must show up in this golden",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_strict_human_leaks_two_ticks_into_auto_and_equals_the_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:260: assert applied[100:102] == pytest.approx(2.5, abs=0.001)",
+     "message": "AssertionError: assert array([2.5000..., 0.        ]) == 2.5 \u00b1 0.001\n  \n  comparison failed\n  Obtained: [2.50000096 0.        ]\n  Expected: 2.5 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "0833b502b3e801e2",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "one massless body of the drawn robot gets twice its millionth of a kilogram",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_cadhist_keys_accidental_physics_equals_its_own_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-KEYS (cad): D_state first differs at tick 0 in robot_pose, robot_quat, robot_vel, fuel_vel (3000 ticks differ, last 2999)\n  G-KEYS (cad): D_events first differs at tick 638 in last_events (107 ticks differ, last 2342)\n  G-KEYS (cad): D_drive first differs at tick 0 in module_drive_state.wheel_speed, module_drive_state.stator_current (3000 ticks differ, last 2999)\n  G-KEYS (cad): D_ui first differs at tick 746 in shot_message (95 ticks differ, last 1015)\n  G-KEYS (cad): epochs first differs at tick 0 in reset or match start (1 ticks differ, last 2999)\n  golden: {'commit': 'a22"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 26.3
+  },
+  {
+   "key": "47fca4f899047866",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "D_ui alone: C hides the camera panel but the window keeps its width",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_cadhist_keys_accidental_physics_equals_its_own_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:274: assert wide[0] - narrow[0] == 320",
+     "message": "AssertionError: assert (1008 - 1008) == 320"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 25.6
+  },
+  {
+   "key": "7311d8878d4e5634",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "one massless body of each drawn robot gets twice its millionth of a kilogram",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_cadhist_match_accidental_physics_equals_its_own_capture": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:64: assert not differences, \"\\n\".join(",
+     "message": "AssertionError: G-MATCH (cad): D_state first differs at tick 0 in robot_pose, robot_z, robot_quat, robot_vel, fuel_vel (2700 ticks differ, last 2699)\n  G-MATCH (cad): D_controls first differs at tick 143 in chassis (2531 ticks differ, last 2699)\n  G-MATCH (cad): D_events first differs at tick 1300 in last_events (86 ticks differ, last 2591)\n  G-MATCH (cad): D_drive first differs at tick 0 in module_drive_state.wheel_speed, module_drive_state.stator_current (2700 ticks differ, last 2699)\n  G-MATCH (cad): D_ui first differs at tick 1409 in shot_message (505 ticks differ, last 2699)\n  G-MATCH (ca"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 45.9
+  },
+  {
+   "key": "af88a896808315dd",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the app never builds the CAD scene, so the two runs agree for the wrong reason",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_g_cad_keys_equals_its_box_twin_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:291: assert (cad.mesh_count > 200, box.mesh_count) == (True, 0)",
+     "message": "AssertionError: assert (False, 0) == (True, 0)\n  \n  At index 0 diff: False != True\n  Use -v to get more diff"
+    },
+    "tests/test_golden_session.py::test_g_cad_match_equals_its_box_twin_on_every_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:291: assert (cad.mesh_count > 200, box.mesh_count) == (True, 0)",
+     "message": "AssertionError: assert (False, 0) == (True, 0)\n  \n  At index 0 diff: False != True\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 122.8
+  },
+  {
+   "key": "443d4430d2e6f91a",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "State gains a field that no golden covers",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_every_golden_covers_every_field_of_state_and_controls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:324: assert len(state) == 43",
+     "message": "AssertionError: assert 44 == 43\n +  where 44 = len(['schema', 'tick', 'sim_time', 'match.running', 'match.match_state', 'match.period', ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "7755afa37c91c926",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "Controls gains a column that no stream carries",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_every_golden_covers_every_field_of_state_and_controls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:325: assert _leaf_names(Controls) == [\"schema\", *gl.CONTROL_LEAVES]",
+     "message": "AssertionError: assert ['schema', 'c...ist_cmd', ...] == ['schema', 'c..., 'wrist_cmd']\n  \n  Left contains one more item: 'inhibit'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "522140d765e76ee7",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the field is staged from a hash that differs in every process",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_two_processes_agree_whatever_the_hash_seed_and_the_speed_of_the_renderer": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:451: assert not differences, gl.report(goldens[\"fast\"], differences)",
+     "message": "AssertionError: G-MANUALFIRE-CONTROL (box): D_state first differs at tick 0 in robot_vel, fuel_pos, fuel_vel (500 ticks differ, last 499)\n  G-MANUALFIRE-CONTROL (box): D_events first differs at tick 188 in last_events (6 ticks differ, last 327)\n  G-MANUALFIRE-CONTROL (box): D_drive first differs at tick 188 in module_drive_state.bus_voltage, power_state.accessory_current, power_state.flywheel_rpm, power_state.bus_voltage (312 ticks differ, last 499)\n  G-MANUALFIRE-CONTROL (box): epochs first differs at tick 0 in reset or match start (1 ticks differ, last 499)\n  golden: {'commit': 'working tree"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.8
+  },
+  {
+   "key": "ef28fe3cb954dd63",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "every finished frame draws from the simulator's random stream",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_two_processes_agree_whatever_the_hash_seed_and_the_speed_of_the_renderer": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:451: assert not differences, gl.report(goldens[\"fast\"], differences)",
+     "message": "AssertionError: G-MANUALFIRE-CONTROL (box): D_state first differs at tick 281 in fuel_pos, fuel_vel (219 ticks differ, last 499)\n  golden: {'commit': 'working tree', 'machine': 'Darwin 27.3.0 arm64', 'versions': {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'}}\n  here: {'python': '3.12.4', 'mujoco': '3.10.0', 'numpy': '2.5.1', 'pygame': '2.5.7'} on Darwin 27.3.0 arm64\nassert not [Difference(stream='D_state', first_tick=281, last_tick=499, count=219, leaves=('fuel_pos', 'fuel_vel'), detail='')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 4.8
+  },
+  {
+   "key": "9c53b50dbd45414f",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "arrays are hashed as printed, which hides the last bits and the middle of the ball list",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:384: assert [(d.stream, d.first_tick, d.last_tick) for d in found] == [(stream, 2, 2)], name",
+     "message": "AssertionError: robot_pose\nassert [] == [('D_state', 2, 2)]\n  \n  Right contains one more item: ('D_state', 2, 2)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "19279e4a33d9d058",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "scalars are hashed in single precision",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:384: assert [(d.stream, d.first_tick, d.last_tick) for d in found] == [(stream, 2, 2)], name",
+     "message": "AssertionError: sim_time\nassert [] == [('D_state', 2, 2)]\n  \n  Right contains one more item: ('D_state', 2, 2)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "aeb0676170d7b21c",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "the report names the tick after the one that changed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_a_bit_planted_in_a_running_session_is_reported_at_its_tick_and_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:421: assert (state.first_tick, state.count, state.leaves) == (37, 1, (\"fuel_vel\",))",
+     "message": "AssertionError: assert (38, 1, ()) == (37, 1, ('fuel_vel',))\n  \n  At index 0 diff: 38 != 37\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "e7238555912c8605",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "D_drive is rounded before it is hashed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_a_bit_planted_in_a_running_session_is_reported_at_its_tick_and_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:422: assert (drive.first_tick, drive.count) == (41, 1)",
+     "message": "AssertionError: assert (0, 60) == (41, 1)\n  \n  At index 0 diff: 0 != 41\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "ddcdf6e1ceb16661",
+   "row": "-",
+   "file": "tests/golden/1/box/G-PAD.toml",
+   "breaks": "a baseline golden is edited in place",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_the_committed_goldens_keep_the_delta_rule": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:461: assert digest.hexdigest() == PHYSICS_BUILD_1, (",
+     "message": "AssertionError: the goldens of physics build 1 changed. They are the baseline: capture a new build, with the DELTA file that allows the change.\nassert 'd3037e02309e...d64a4d5f89b74' == 'e9a7d670e3e1...a51ad77570730'\n  \n  - e9a7d670e3e12040f0e6aeac2e208491b89eedea705b161a572a51ad77570730\n  + d3037e02309e8990b8ad82ba7630c509fb60da85dfad5b32438d64a4d5f89b74"
+    }
+   },
+   "sha256": {
+    "tests/golden/1/box/G-PAD.toml": "1d49dcf76ccb75835ef7e5d8cb735f625a27e4afaa2b1b1c3129d14b988d67b1",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "801fb68c2fd41ead",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "a delta file lets a change begin before the tick it states",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:510: assert len(problems) == 1 and problem in problems[0], problems",
+     "message": "AssertionError: []\nassert (0 == 1)\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "b3c8f7b47aeaeba0",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "a delta file allows every stream",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:510: assert len(problems) == 1 and problem in problems[0], problems",
+     "message": "AssertionError: []\nassert (0 == 1)\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "ce55dd3b91ee821f",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "a delta file may stay silent about a scenario",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:510: assert len(problems) == 1 and problem in problems[0], problems",
+     "message": "AssertionError: []\nassert (0 == 1)\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "551caf27781a3db6",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "a new physics build needs no delta file",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:510: assert len(problems) == 1 and problem in problems[0], problems",
+     "message": "AssertionError: []\nassert (0 == 1)\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "7d6443f9c659def7",
+   "row": "-",
+   "file": "tests/golden_lib.py",
+   "breaks": "a field whose one-byte digests collide is not named in the report",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_golden_session.py::test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_golden_session.py:385: assert found[0].leaves == (name,)",
+     "message": "AssertionError: assert () == ('robot_intake_down',)\n  \n  Right contains one more item: 'robot_intake_down'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden_lib.py": "9c986ba3a38a4a96659ffbe3300360c85e1d7550a4286bc8d2d181cf37544a86",
+    "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
+   },
+   "seconds": 0.8
+  }
+ ]
+}
