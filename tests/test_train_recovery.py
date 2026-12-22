@@ -66,6 +66,23 @@ def t9(tmp_path):
     }
 
 
+def kit(root: Path, state: float = 1.0, mate: str | None = MATE, **meta) -> dict[str, Path]:
+    """The files of a save, `state` telling one save's checkpoint from another's."""
+    root.mkdir(parents=True, exist_ok=True)
+    meta = {"iteration": 40, "steps": 123, "seconds": 600.0} | meta
+    meta |= {"pool": {"driver": [mate] if mate else []}}
+    np.savez(root / "last.npz", w=np.full(3, state), meta=json.dumps(meta))
+    files = {
+        "state": root / "last.npz",
+        "driver": policy(root / "driver.npz", 0.5),
+        "defender0": policy(root / "defender.npz", 1.0),
+        "defender1": policy(root / "defender_lawful.npz", 2.0),
+    }
+    if mate:
+        files["mate"] = policy(root / "snapshots" / mate, 3.0)
+    return files
+
+
 def args_for(out: Path, driver: Path, *extra: str):
     a = train_v6.parse_args(["train", "--out", str(out), "--run", "main", *extra])
     a.driver = driver
@@ -201,14 +218,13 @@ def test_with_the_t9_gone_the_laptop_copy_resumes_the_run_and_its_pool(
 
 
 def test_a_kept_file_is_named_by_its_hash_alone(tmp_path):
-    source = tmp_path / "driver.npz"
-    source.write_bytes(b"driver")
-    folder = tmp_path / "copy"
+    files, folder = kit(tmp_path / "run"), tmp_path / "copy"
+    names = {k: f"{mirror.sha256(f)}.npz" for k, f in files.items()}
     for _ in range(3):
-        mirror.write(folder, {"driver": source})
+        mirror.write(folder, files)
         _, files = mirror.read(folder)
-        assert files["driver"] == folder / "blobs" / f"{mirror.sha256(source)}.npz"
-        source = files["driver"]
+        assert files == {k: folder / "blobs" / n for k, n in names.items()}
+        files["mate"] = tmp_path / "run" / "snapshots" / MATE
 
 
 def test_a_damaged_laptop_copy_is_refused(laptops, t9, tmp_path):
@@ -226,16 +242,16 @@ def test_a_damaged_laptop_copy_is_refused(laptops, t9, tmp_path):
 
 
 def test_a_newer_save_replaces_the_laptop_copy_and_drops_old_files(tmp_path):
-    a, b = tmp_path / "a.npz", tmp_path / "b.npz"
-    a.write_bytes(b"one")
-    b.write_bytes(b"two")
     folder = tmp_path / "copy"
-    mirror.write(folder, {"state": a, "mate": b})
-    a.write_bytes(b"three")
-    mirror.write(folder, {"state": a})
-    manifest, files = mirror.read(folder)
-    assert set(files) == {"state"} and files["state"].read_bytes() == b"three"
-    assert sorted(p.name for p in (folder / mirror.STORE).iterdir()) == [files["state"].name]
+    mirror.write(folder, kit(tmp_path / "run"))
+    _, old = mirror.read(folder)
+    files = kit(tmp_path / "run", state=2.0, mate="driver_00060.npz", iteration=60)
+    policy(files["mate"], 4.0)
+    mirror.write(folder, files)
+    manifest, kept = mirror.read(folder)
+    assert manifest["meta"]["iteration"] == 60
+    assert not old["state"].exists() and not old["mate"].exists()
+    assert {p.name for p in (folder / mirror.STORE).iterdir()} == {p.name for p in kept.values()}
 
 
 def test_a_run_off_the_t9_does_not_wait_for_the_t9(tmp_path, monkeypatch):
@@ -278,29 +294,24 @@ def test_a_trainer_stays_in_its_own_folders(module, trainer, laptops, tmp_path):
 
 
 def test_a_save_replaces_a_damaged_file_it_would_reuse(tmp_path):
-    source = tmp_path / "driver.npz"
-    source.write_bytes(b"driver")
-    folder = tmp_path / "copy"
-    mirror.write(folder, {"driver": source})
-    _, files = mirror.read(folder)
-    files["driver"].write_bytes(b"drivel")
-    mirror.write(folder, {"driver": source})
-    _, files = mirror.read(folder)
-    assert files["driver"].read_bytes() == b"driver"
+    files, folder = kit(tmp_path / "run"), tmp_path / "copy"
+    mirror.write(folder, files)
+    _, kept = mirror.read(folder)
+    kept["driver"].write_bytes(b"damaged")
+    mirror.write(folder, files)
+    _, kept = mirror.read(folder)
+    assert kept["driver"].read_bytes() == files["driver"].read_bytes()
 
 
 def test_concurrent_saves_and_reads_always_see_a_whole_copy(tmp_path):
-    folder, shared = tmp_path / "copy", tmp_path / "driver.npz"
-    shared.write_bytes(b"driver" * 50_000)
-    own = [tmp_path / f"mate{k}.npz" for k in range(4)]
-    for k, f in enumerate(own):
-        f.write_bytes(bytes([k]) * 200_000)
-    mirror.write(folder, {"driver": shared, "mate": own[0]})
+    folder = tmp_path / "copy"
+    own = [kit(tmp_path / f"run{k}", state=k) for k in range(4)]
+    mirror.write(folder, own[0])
 
     def work(k: int) -> None:
         for _ in range(25):
             if k < len(own):
-                mirror.write(folder, {"driver": shared, "mate": own[k]})
+                mirror.write(folder, own[k])
             else:
                 mirror.read(folder)
 
@@ -312,8 +323,7 @@ def test_concurrent_saves_and_reads_always_see_a_whole_copy(tmp_path):
 
 
 def test_a_save_waits_for_another_process_that_holds_the_lock(tmp_path):
-    source, folder = tmp_path / "a.npz", tmp_path / "copy"
-    source.write_bytes(b"a")
+    files, folder = kit(tmp_path / "run"), tmp_path / "copy"
     hold = (
         "import sys; from pathlib import Path; from pwrdrive.learned_driving import mirror\n"
         "with mirror.locked(Path(sys.argv[1])):\n"
@@ -326,7 +336,7 @@ def test_a_save_waits_for_another_process_that_holds_the_lock(tmp_path):
     try:
         assert holder.stdout.readline() == "held\n"
         with ThreadPoolExecutor(1) as pool:
-            save = pool.submit(mirror.write, folder, {"state": source})
+            save = pool.submit(mirror.write, folder, files)
             try:
                 with pytest.raises(FutureTimeout):
                     save.result(timeout=0.3)
@@ -337,4 +347,67 @@ def test_a_save_waits_for_another_process_that_holds_the_lock(tmp_path):
     finally:
         holder.kill()
         holder.wait()
-    assert mirror.read(folder)[1]["state"].read_bytes() == b"a"
+    assert mirror.read(folder)[1].keys() == files.keys()
+
+
+def edited(change):
+    def edit(path: Path) -> None:
+        manifest = json.loads(path.read_text())
+        change(manifest)
+        path.write_text(json.dumps(manifest))
+
+    return edit
+
+
+BAD_MANIFESTS = {
+    "not json": lambda p: p.write_text(p.read_text()[:-40]),
+    "not text": lambda p: p.write_bytes(b"\xff\xfe\x00"),
+    "a list": lambda p: p.write_text("[]"),
+    "empty": lambda p: p.write_text("{}"),
+    "files a list": edited(lambda m: m.update(files=[])),
+    "no state": edited(lambda m: m["files"].pop("state")),
+    "no driver": edited(lambda m: m["files"].pop("driver")),
+    "no defender0": edited(lambda m: m["files"].pop("defender0")),
+    "no defender1": edited(lambda m: m["files"].pop("defender1")),
+    "no mate": edited(lambda m: m["files"].pop("mate")),
+    "unknown role": edited(lambda m: m["files"].update(extra=m["files"]["driver"])),
+    "an entry a string": edited(lambda m: m["files"].update(driver="x")),
+    "no hash": edited(lambda m: m["files"]["driver"].pop("sha256")),
+    "no source": edited(lambda m: m["files"]["driver"].pop("source")),
+    "a path outside": edited(lambda m: m["files"]["driver"].update(file="../../x.npz")),
+    "another run": edited(lambda m: m.update(run="other")),
+    "another mate": edited(lambda m: m["files"]["mate"].update(source="/x/driver_00020.npz")),
+    "meta not the state's": edited(lambda m: m["meta"].update(iteration=41)),
+    "iteration a string": edited(lambda m: m["meta"].update(iteration="40")),
+    "a pool name a path": edited(lambda m: m["meta"]["pool"].update(driver=["../x.npz"])),
+}
+
+
+@pytest.mark.parametrize("damage", BAD_MANIFESTS.values(), ids=BAD_MANIFESTS.keys())
+def test_a_manifest_that_does_not_hold_together_is_refused(laptops, t9, tmp_path, damage):
+    saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"])
+    shutil.rmtree(t9["root"])
+    damage(laptops["v6"] / "main" / mirror.MANIFEST)
+    with pytest.raises(SystemExit) as e:
+        TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume"))
+    assert e.value.code == mirror.UNVERIFIED_EXIT
+    assert not (tmp_path / "recovered" / "main" / "last.npz").exists()
+
+
+@pytest.mark.parametrize("role", ["state", "driver", "defender0", "defender1", "mate"])
+def test_an_incomplete_save_keeps_the_last_laptop_copy(tmp_path, role):
+    files, folder = kit(tmp_path / "run"), tmp_path / "copy"
+    mirror.write(folder, files)
+    before = (folder / mirror.MANIFEST).read_bytes()
+    del files[role]
+    with pytest.raises(mirror.MirrorError):
+        mirror.write(folder, files)
+    assert (folder / mirror.MANIFEST).read_bytes() == before
+    mirror.read(folder)
+
+
+def test_a_run_saved_before_its_first_snapshot_has_no_mate(laptops, t9, tmp_path):
+    saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"], pool=())
+    shutil.rmtree(t9["root"])
+    t = TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume"))
+    assert [float(np.array(f.net["w"])[0, 0]) for f in t.pool["driver"]] == [0.5, 0.5]

@@ -306,9 +306,7 @@ class TrainerV6(TrainerV5):
         files |= {f"defender{k}": d for k, d in enumerate(self.defenders)}
         if names := self.meta["pool"]["driver"]:
             files["mate"] = self.dir / "snapshots" / names[-1]
-        mirror.write(
-            mirror.run_folder(self.laptop, self.args.run), files, run=self.args.run, meta=self.meta
-        )
+        mirror.write(mirror.run_folder(self.laptop, self.args.run), files)
 
 
 def pick(args: argparse.Namespace) -> None:
