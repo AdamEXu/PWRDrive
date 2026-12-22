@@ -121,6 +121,9 @@ class Inputs:
     model_ok: bool = True
     engage_pressed: bool = False  # the driver's own engage control, this loop
     planner_cycle: bool = True  # the planner makes a plan this loop
+    engage_checked: bool = False  # the driver's own engage control, behind fsd.goto's checks
+    cancel_pressed: bool = False  # the driver's own cancel control: a takeover
+    stance_nudge: int = 0  # stance points the driver adds
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,8 +135,8 @@ class Shown:
 
 @dataclass
 class Pending:
-    nonce: int
-    target: Target
+    nonce: int | None  # None: the driver's own engage control, which has no ack
+    target: Target | None  # None: own play
     read_at: float
     read_loop: int
 
@@ -146,6 +149,7 @@ class Step:
     ended: Ended | None = None
     engaged: bool = False  # engaged this loop
     takeover: bool = False
+    refused: tuple[Ack, str] | None = None  # the driver's own checked engage, what an ack would say
 
 
 class FsdController:
@@ -197,21 +201,27 @@ class FsdController:
         fired = self.rule.step(inp.stick)
         if self.engaged and inp.base != Drive.HUMAN:
             self._end(Ended.DISABLED, out)
-        if self.engaged and fired:
+        if self.engaged and (fired or inp.cancel_pressed):
             self._end(Ended.DRIVER_TAKEOVER, out)
             out.takeover = True
         if self.engaged and not inp.inputs_ok:
             self._end(Ended.INPUT_LOST, out)
         if self.engaged and inp.safety_gave_up:
             self._end(Ended.SAFETY_GAVE_UP, out)
-        if self.pending is not None and (self._drive(inp) != Drive.HUMAN or inp.stick.active):
+        driving = inp.stick.active or inp.cancel_pressed
+        if self.pending is not None and (self._drive(inp) != Drive.HUMAN or driving):
+            self.why = "the driver is driving" if driving else "not HUMAN"
             self._answer_pending(Ack.NOT_ALLOWED, out)
         for cmd in commands:
             result = self._apply(cmd, inp, out)
             if result is not None:
                 out.acks.append([cmd.nonce, int(result)])
+        if inp.stance_nudge and self._drive(inp) not in (Drive.TEST, Drive.FAULT, Drive.ESTOP):
+            self.offense = max(-c.OFFENSE_MAX, min(c.OFFENSE_MAX, self.offense + inp.stance_nudge))
         if inp.engage_pressed:
             self._engage_control(inp, out)
+        if inp.engage_checked:
+            self._engage_checked(inp, out)
         if self.pending is not None:
             self._check_pending(inp, out)
         if self.engaged:
@@ -257,7 +267,11 @@ class FsdController:
         out.ended = reason
 
     def _answer_pending(self, result: int, out: Step) -> None:
-        out.acks.append([self.pending.nonce, int(result)])
+        if self.pending.nonce is None:
+            if result != Ack.APPLIED:
+                out.refused = (Ack(result), self.why)
+        else:
+            out.acks.append([self.pending.nonce, int(result)])
         self.pending = None
 
     def _apply(self, cmd: Command, inp: Inputs, out: Step) -> int | None:
@@ -270,6 +284,7 @@ class FsdController:
             return Ack.APPLIED
         if cmd.name == c.FSD_CLEAR:
             if self.pending is not None:
+                self.why = "fsd.clear"
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             self._clear(inp, out)
             return Ack.APPLIED
@@ -283,6 +298,7 @@ class FsdController:
             if not inp.inputs_ok or inp.stick.active:
                 return Ack.NOT_ALLOWED
             if self.pending is not None:
+                self.why = "a newer fsd.goto"
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             self.pending = Pending(cmd.nonce, target, inp.t, self.loop)
             return None
@@ -316,16 +332,33 @@ class FsdController:
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             self._engage(Trip.NONE, None, out)
 
+    def _engage_checked(self, inp: Inputs, out: Step) -> None:
+        """The driver's own engage control behind the checks of `fsd.goto` from HUMAN, into own
+        play. What an ack would say goes in `Step.refused` instead."""
+        if self.engaged:
+            return
+        if self._drive(inp) != Drive.HUMAN or not inp.inputs_ok or inp.stick.active:
+            self.why = ("not HUMAN" if self._drive(inp) != Drive.HUMAN
+                        else "FSD's inputs are missing" if not inp.inputs_ok
+                        else "the driver is driving")  # fmt: skip
+            out.refused = (Ack.NOT_ALLOWED, self.why)
+            return
+        if self.pending is not None:
+            self.why = "the driver's own engage control"
+            self._answer_pending(Ack.NOT_ALLOWED, out)
+        self.pending = Pending(None, None, inp.t, self.loop)
+
     def _check_pending(self, inp: Inputs, out: Step) -> None:
         p = self.pending
         ready = inp.planner_cycle and self.loop > p.read_loop
         if ready and inp.t - p.read_at >= self.check_latency_s - EPS:
-            self.why = self.planner.engage_check(p.target, Trip.GOTO_THEN_STOP)
+            trip = Trip.NONE if p.target is None else Trip.GOTO_THEN_STOP
+            self.why = self.planner.engage_check(p.target, trip)
             if self.why:
                 self._answer_pending(Ack.ENGAGE_REFUSED, out)
             else:
                 self._answer_pending(Ack.APPLIED, out)
-                self._engage(Trip.GOTO_THEN_STOP, p.target, out)
+                self._engage(trip, p.target, out)
         elif inp.t - p.read_at >= c.ENGAGE_CHECK_S - EPS:
             self.why = "no plan within ENGAGE_CHECK_S"
             self._answer_pending(Ack.ENGAGE_REFUSED, out)

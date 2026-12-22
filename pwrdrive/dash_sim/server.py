@@ -21,7 +21,7 @@ from .contract import Drive, Ended, Safety
 from .fsd import CENTRED, DEADBAND, FsdController, Inputs, Stick, Target
 from .paths import rms_disagreement
 from .perception import Tracker
-from .stick import LiveStick, deadband
+from .stick import LiveStick, Trim, deadband
 from .world import Mode, Robot, SimWorld
 
 GAVE_UP = "SAFETY_GAVE_UP"
@@ -212,6 +212,7 @@ class SimRobot:
         on_raw_path: Callable[[int, np.ndarray], None] | None = None,
         scenario=None,
         stick: LiveStick | None = None,
+        on_stick: Callable[[int, str], None] | None = None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
         truly are. `now` is the NT clock in µs. `on_intervention(nt_time_us, name)` hears every
@@ -219,14 +220,16 @@ class SimRobot:
         it hands the robot back to our human. `on_raw_path(nt_time_us, points)` gets the
         learned driver's plan without the filter with every /dash/path and its timestamp, empty
         with an empty path. `scenario` (`scenarios.Scenario`) acts at set times. `stick`: our
-        driver is a person on a real stick, who drives in HUMAN and takes FSD back; FSD then
-        engages only from the dashboard."""
+        driver is a person on a real stick, who drives in HUMAN, engages FSD's own play with a
+        double press of the trim wheel behind the engage check, takes FSD back with the stick
+        or one press of the wheel, and rolls the wheel to set the stance. `on_stick(nt_time_us,
+        text)` hears each double press, cancelling press and refused engage."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         if stick is not None and (scenario is not None or any(
                 m in (Intent.REST, Intent.FSD) for m, _ in options.cycle)):  # fmt: skip
             raise ValueError("a real stick takes PARKED, AUTO and HUMAN only and no scenario")
-        self.live = stick
+        self.live, self.on_stick = stick, on_stick
         self.world, self.o, self.inst = world, options, inst
         self.on_others, self.now = on_others, now
         self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
@@ -281,6 +284,8 @@ class SimRobot:
         if intent != self.intent:
             self._new_stretch(intent, t)
         stick = self._stick(t, intent) if self.live is None else self.live()
+        active = self.fsd.engaged or self.fsd.pending is not None
+        trim = Trim() if self.live is None else self.live.trim(active)
         pressed = self.engage_now or (
             intent == Intent.FSD
             and not self.released
@@ -302,11 +307,16 @@ class SimRobot:
             safety_gave_up=w.mode == Mode.FSD and w.safety_gave_up,
             engage_pressed=pressed,
             planner_cycle=planner_up and (self.loops % c.PATH_LOOPS == 0),
+            engage_checked=trim.engage,
+            cancel_pressed=trim.cancel,
+            stance_nudge=trim.stance,
         )
         before = self.fsd.drive
         step = self.fsd.step(inp, fsd_cmds)
         acks += step.acks
         self._after(step, t, intent)
+        if self.live is not None:
+            self._trimmed(now, t, trim, step)
         self._apply_to_world(intent, stick)
         event = w.step()
         if event is not None:
@@ -392,6 +402,20 @@ class SimRobot:
                 self.sticks.hands_off_until = t + REACT_S
         if step.takeover or not self.fsd.engaged:
             self.sticks.pushing = False
+
+    def _trimmed(self, now: int, t: float, trim: Trim, step) -> None:
+        if trim.stance:
+            log.info("t=%.2f s: trim wheel: stance %+d, now %d", t, trim.stance, self.fsd.offense)
+        said = ["double press: engage own play"] if trim.engage else []
+        if trim.cancel:
+            said.append("press: cancel")
+        if step.refused is not None:
+            code, why = step.refused
+            said.append(f"engage refused, ack {int(code)} if it had one: {why}")
+        for text in said:
+            log.info("t=%.2f s: trim wheel: %s", t, text)
+            if self.on_stick is not None:
+                self.on_stick(now, text)
 
     def _apply_to_world(self, intent: Intent, stick: Stick) -> None:
         w, f = self.world, self.fsd

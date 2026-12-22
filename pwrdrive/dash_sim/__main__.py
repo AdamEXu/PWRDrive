@@ -35,7 +35,17 @@ from .server import (  # noqa: E402
     parse_cycle,
     start_server,
 )
-from .stick import Binding, HidApi, LiveStick, StickReader  # noqa: E402
+from .stick import (  # noqa: E402
+    DOUBLE_PRESS_S,
+    STANCE_GAIN,
+    STANCE_STEP,
+    TRIM_AXIS,
+    Binding,
+    HidApi,
+    LiveStick,
+    StickReader,
+    TrimWheel,
+)
 from .world import DEFAULT_DRIVER, GAMES, MEASURED, SimWorld  # noqa: E402
 
 log = logging.getLogger("dash_sim")
@@ -93,10 +103,12 @@ def main() -> None:
     g = p.add_argument_group(
         "flightstick",
         "--stick: our robot is driven by the flightstick (10f5:7055, F2 firmware, PC mode), read "
-        "only and shared with the dashboard, instead of the simulated driver. FSD engages only "
-        "from the dashboard's fsd.goto; the stick takes it back. Axes and buttons are WPILib's, "
-        "0-based. The defaults are 2026Rebuilt's: forward -axis 1, left -axis 0, "
-        "counter-clockwise -axis 2, drive buttons 4,5 (B5, B6).",
+        "only and shared with the dashboard, instead of the simulated driver. A double press of "
+        "the trim wheel (button 14) engages FSD's own play behind fsd.goto's engage check, and "
+        "the dashboard's fsd.goto engages a trip; one press of the wheel or the stick (15% for "
+        "100 ms, 50% at once) takes FSD back. Rolling the wheel (axis 7) sets the stance. Axes "
+        "and buttons are WPILib's, 0-based. The defaults are 2026Rebuilt's: forward -axis 1, "
+        "left -axis 0, counter-clockwise -axis 2; no button drives (B5 and B6 re-zero heading).",
     )
     g.add_argument("--stick", action="store_true", help="drive with the real flightstick")
     g.add_argument("--stick-forward-axis", type=int, default=1, metavar="N")
@@ -106,10 +118,33 @@ def main() -> None:
     g.add_argument("--stick-flip-strafe", action="store_true", help="left is +axis")
     g.add_argument("--stick-flip-twist", action="store_true", help="counter-clockwise is +axis")
     g.add_argument(
-        "--stick-buttons",
-        default="4,5",
-        metavar="LIST",
-        help="drive buttons that take FSD back, 0-based; empty for none",
+        "--stick-double-press-s",
+        type=float,
+        default=DOUBLE_PRESS_S,
+        metavar="S",
+        help=f"longest gap between the two presses that engage (default {DOUBLE_PRESS_S})",
+    )
+    g.add_argument(
+        "--stick-stance-gain",
+        type=float,
+        default=STANCE_GAIN,
+        metavar="G",
+        help=f"stance points per unit of trim wheel roll, axis -1 to 1 (default {STANCE_GAIN:g}; "
+        "negative reverses it)",
+    )
+    g.add_argument(
+        "--stick-stance-step",
+        type=int,
+        default=STANCE_STEP,
+        metavar="N",
+        help=f"the stance moves in steps of N points (default {STANCE_STEP})",
+    )
+    g.add_argument(
+        "--stick-trim-axis",
+        type=int,
+        default=TRIM_AXIS,
+        metavar="N",
+        help=f"the trim wheel's axis (default {TRIM_AXIS}, the Dial)",
     )
     g.add_argument(
         "--stick-deadband",
@@ -122,6 +157,11 @@ def main() -> None:
     args = p.parse_args()
     if args.stick and (args.scenario or args.takeover):
         p.error("--stick drives with the real stick: no --scenario or --takeover")
+    try:
+        wheel = TrimWheel(args.stick_double_press_s, args.stick_stance_gain,
+                          args.stick_stance_step, args.stick_trim_axis)  # fmt: skip
+    except ValueError as e:
+        p.error(str(e))
     if not 0.0 <= args.stick_deadband < 1.0:
         p.error("--stick-deadband must be at least 0 and below 1")
     args.takeover = args.takeover or "fast"
@@ -149,10 +189,11 @@ def main() -> None:
             flip_forward=args.stick_flip_forward,
             flip_strafe=args.stick_flip_strafe,
             flip_twist=args.stick_flip_twist,
-            buttons=tuple(int(b) for b in args.stick_buttons.split(",") if b.strip()),
         )
-        live = LiveStick(StickReader(HidApi()).start(), binding, deadband=args.stick_deadband)
-        log.info("flightstick drives: %s, driving deadband %.3f", binding, live.deadband)
+        live = LiveStick(StickReader(HidApi(), watch=wheel.button).start(), binding,
+                         deadband=args.stick_deadband, wheel=wheel)  # fmt: skip
+        log.info("flightstick drives: %s, driving deadband %.3f, %s", binding, live.deadband,
+                 wheel)  # fmt: skip
     if script is not None:
         log.info("scenario %s: %s", script.name, script.about)
     options = Options(

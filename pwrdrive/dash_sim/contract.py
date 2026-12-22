@@ -50,6 +50,7 @@ FSD_GOTO = "fsd.goto"
 FSD_CLEAR = "fsd.clear"
 FSD_STANCE = "fsd.stance"
 FSD_COMMANDS = (FSD_GOTO, FSD_CLEAR, FSD_STANCE)
+OFFENSE_MAX = 100
 ROBOTS_LOOPS = 5  # 10 Hz
 MAX_ROBOTS = 8
 

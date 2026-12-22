@@ -177,17 +177,40 @@ check (a "should" in the spec) unless `--check-driver-engage` is given, or FSD s
 mostly not start.
 
 `--stick` puts a person on our robot: the flightstick (10f5:7055, F2 firmware, PC mode) drives it
-instead of the human-like driver, and FSD engages only from the dashboard's `fsd.goto`. The stick
-takes FSD back by the takeover rule (15% for 100 ms, 50% at once, or a drive button), so
-`--takeover` and `--scenario` do not apply, and the cycle (default `HUMAN:3600`) takes PARKED,
-AUTO and HUMAN only. The bindings are 2026Rebuilt's `SwerveMoveTeleop` on one stick, field
-relative: forward is -axis 1, left -axis 0, counter-clockwise -axis 2 (the robot turns with its
-left stick), the drive buttons are 4 and 5 (B5 and B6, WPILib's 0-based numbers), and the
-driving deadband is the robot's 5%, rescaled to full deflection as its `LocalMath.deadband` does
-(`--stick-deadband`). FSD's takeover rule and no-drift latch read the raw stick, the latch with its own 8% deadband.
-`--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis` move an axis,
-`--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one, and
-`--stick-buttons` sets the drive buttons. A thread reads every report (`pwrdrive/dash_sim/stick.py`);
+instead of the human-like driver. The stick takes FSD back by the takeover rule (15% for 100 ms,
+50% at once), so `--takeover` and `--scenario` do not apply, and the cycle (default `HUMAN:3600`)
+takes PARKED, AUTO and HUMAN only. The bindings are 2026Rebuilt's `SwerveMoveTeleop` on one
+stick, field relative: forward is -axis 1, left -axis 0, counter-clockwise -axis 2 (the robot
+turns with its left stick), and the driving deadband is the robot's 5%, rescaled to full
+deflection as its `LocalMath.deadband` does (`--stick-deadband`). No button drives: on the robot
+B5 and B6 (0-based 4 and 5) re-zero the driver-relative heading, which a field-relative sim has
+no use for. FSD's takeover rule and no-drift latch read the raw stick, the latch with its own 8%
+deadband. `--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis` move an axis,
+and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one.
+
+The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
+press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.35 s apart
+(`--stick-double-press-s`) engage FSD's own play from HUMAN behind the engage check of a
+`fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
+first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
+lone press does nothing. While FSD is engaged, or an engage check is pending, one press ends it
+with `DRIVER_TAKEOVER` (or cancels the check), whatever started it. Presses come in bursts, each
+within the window of the one before, and only a burst's first press (cancel) or second (engage)
+acts, so a cancel cannot turn into an engage and the press after an engage cannot cancel it; the
+stick takes over at any time. A refused engage has no ack to carry it: nothing changes on NT, as
+for a refused `fsd.goto` apart from the ack, and the reason goes to the log and, with
+`--record`, to `debug/stick`. The dashboard's `fsd.goto` still engages a go-to-then-stop trip.
+Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot
+is PARKED): the wheel is an endless encoder on axis 7 (the Dial, `--stick-trim-axis`) that
+wraps from +1 to -1, each loop's change is taken the short way round the seam, scaled by
+`--stick-stance-gain` (1000 points per unit of axis, a guess until a roll is measured; negative
+reverses it) and sent in whole steps of `--stick-stance-step` (5), the rest carried. The stance
+is echoed on `/dash/fsd` and changes nothing in how FSD drives on this branch. Version 3's own
+play, once engaged, ran 30 s from each of 24 spots our human-like driver left it, with no crash
+and no end; the engage check refused 13 of those 24 starts, all for the safety filter stopping or
+replacing the first plan within 1.5 s.
+
+A thread reads every report (`pwrdrive/dash_sim/stick.py`), counting every press of the wheel;
 each loop takes the newest, and one older than 100 ms counts as zero input. The stick is opened
 shared, so the dashboard reads it at the same time (on macOS hidapi seizes a device unless told
 not to), and only read: nothing in the simulator can send it an output or feature report, as the

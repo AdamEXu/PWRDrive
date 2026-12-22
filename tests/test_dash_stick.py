@@ -129,8 +129,7 @@ def test_the_robots_bindings_by_default():
     assert b.stick(sample(y=-1.0)).x == 1.0
     assert b.stick(sample(x=-1.0)).y == 1.0
     assert b.stick(sample(z=1.0)).r == -1.0
-    assert b.stick(sample(buttons=1 << 4)).button and b.stick(sample(buttons=1 << 5)).button
-    assert not b.stick(sample(buttons=1 << 0 | 1 << 17)).button
+    assert not any(b.stick(sample(buttons=1 << k)).button for k in range(32))
 
 
 def test_each_axis_sign_flips_and_each_index_remaps():
@@ -138,13 +137,11 @@ def test_each_axis_sign_flips_and_each_index_remaps():
     s = sample(x=-0.4, y=-0.6, z=0.3)
     assert flipped.stick(s) == type(CENTRED)(-0.6, -0.4, 0.3)
     assert Binding(flip_twist=True).stick(s) == type(CENTRED)(0.6, 0.4, 0.3)
-    moved = Binding(forward=3, strafe=4, twist=5, buttons=(0,))
+    moved = Binding(forward=3, strafe=4, twist=5)
     s = Sample(0.0, (0.9, 0.9, 0.9, -0.5, 0.25, 0.75, 0.0, 0.0), 1)
-    assert moved.stick(s) == type(CENTRED)(0.5, -0.25, -0.75, True)
+    assert moved.stick(s) == type(CENTRED)(0.5, -0.25, -0.75)
     with pytest.raises(ValueError):
         Binding(twist=8)
-    with pytest.raises(ValueError):
-        Binding(buttons=(32,))
 
 
 def test_takeover_from_real_deflection():
@@ -159,8 +156,8 @@ def test_takeover_from_real_deflection():
     assert not any(loops(sample(z=0.149), 50))
     assert loops(sample(x=0.5), 1) == [True]
     assert loops(sample(z=-0.5), 1) == [True]
-    assert loops(sample(buttons=1 << 5), 3) == [True, False, False]
-    assert not any(loops(sample(buttons=1 << 17), 5))
+    for k in (4, 5, 14, 17):
+        assert not any(loops(sample(buttons=1 << k), 5))
     assert not any(loops(sample(y=-0.06, x=0.06, z=-0.06), 100))
 
 
@@ -176,9 +173,14 @@ class StubReader:
         self.s = None
         self.reports = 0
         self.connected = True
+        self.pressed: list[float] = []
 
     def latest(self):
         return self.s
+
+    def presses(self):
+        out, self.pressed = self.pressed, []
+        return out
 
 
 def test_a_sample_older_than_100_ms_is_zero_input():

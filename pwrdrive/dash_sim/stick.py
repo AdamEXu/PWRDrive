@@ -19,10 +19,12 @@ import struct
 import sys
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from . import contract as c
 from .fsd import CENTRED, Stick
 
 VID, PID = 0x10F5, 0x7055
@@ -35,8 +37,14 @@ READ_TIMEOUT_MS = 50
 STALE_S = 0.1
 REOPEN_S = 0.5
 SILENT_S = 1.0
-DRIVE_BUTTONS = (4, 5)
 DRIVE_DEADBAND = 0.05
+TRIM_PRESS = 14
+TRIM_AXIS = 7
+DOUBLE_PRESS_S = 0.35
+STANCE_GAIN = 1000.0
+STANCE_STEP = 5
+TRIM_DEADBAND = 1.5 * 2.0 / 65535.0
+PRESSES_KEPT = 16
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,9 +74,10 @@ def deadband(v: float, band: float = DRIVE_DEADBAND) -> float:
 class Binding:
     """2026Rebuilt's `SwerveMoveTeleop` on one stick. The robot drives field-relative with
     forward = -axis 1 and left = -axis 0 of the right stick (negated on red; our simulated robot
-    is blue) and turns counter-clockwise with -axis 2 of the left stick; its drive buttons are B5
-    and B6 (0-based 4 and 5) of the right stick. Here all three come from the one stick. Each
-    flip negates that axis against these defaults."""
+    is blue) and turns counter-clockwise with -axis 2 of the left stick. Here all three come
+    from the one stick. Each flip negates that axis against these defaults. No button drives:
+    the robot's B5 and B6 (0-based 4 and 5) re-zero its driver-relative heading, so no button
+    counts toward the takeover rule; the trim wheel's press is FSD's own control (`TrimWheel`)."""
 
     forward: int = 1
     strafe: int = 0
@@ -76,15 +85,11 @@ class Binding:
     flip_forward: bool = False
     flip_strafe: bool = False
     flip_twist: bool = False
-    buttons: tuple[int, ...] = DRIVE_BUTTONS
 
     def __post_init__(self):
         for axis in (self.forward, self.strafe, self.twist):
             if not 0 <= axis < AXES:
                 raise ValueError(f"axis {axis} is not one of the stick's 0 to {AXES - 1}")
-        for b in self.buttons:
-            if not 0 <= b < 32:
-                raise ValueError(f"button {b} is not one of the stick's 0 to 31")
 
     def stick(self, s: Sample) -> Stick:
         """Field-relative raw deflections: x away from our driver station on blue, y to the
@@ -92,8 +97,86 @@ class Binding:
         forward = -s.axes[self.forward] * (-1.0 if self.flip_forward else 1.0)
         left = -s.axes[self.strafe] * (-1.0 if self.flip_strafe else 1.0)
         ccw = -s.axes[self.twist] * (-1.0 if self.flip_twist else 1.0)
-        pressed = any(s.buttons >> b & 1 for b in self.buttons)
-        return Stick(forward, left, ccw, pressed)
+        return Stick(forward, left, ccw)
+
+
+@dataclass(frozen=True, slots=True)
+class Trim:
+    """What the trim wheel asked for in one loop."""
+
+    engage: bool = False
+    cancel: bool = False
+    stance: int = 0  # stance points to add
+
+
+@dataclass(frozen=True, slots=True)
+class TrimWheel:
+    """FSD's own control on the trim wheel. Presses come in bursts, each press within
+    `double_press_s` of the one before. A burst that starts while FSD is active (engaged, or an
+    engage check pending) cancels on its first press; one that starts while it is not engages
+    on its second. Every other press of a burst does nothing, so the press after a cancel
+    cannot start an engage and the press after an engage cannot cancel it.
+
+    The wheel is an endless encoder on `axis`, wrapping from +1 to -1. Each loop's change, the
+    short way round the seam, is worth `gain` stance points per unit and goes out in whole
+    `step`s, the remainder carried."""
+
+    double_press_s: float = DOUBLE_PRESS_S
+    gain: float = STANCE_GAIN
+    step: int = STANCE_STEP
+    axis: int = TRIM_AXIS
+    button: int = TRIM_PRESS
+
+    def __post_init__(self):
+        if not self.double_press_s > 0.0:
+            raise ValueError(f"double press window {self.double_press_s} s is not positive")
+        if not 1 <= self.step <= 2 * c.OFFENSE_MAX:
+            raise ValueError(f"stance step {self.step} is not 1 to {2 * c.OFFENSE_MAX}")
+        if not 0 <= self.axis < AXES:
+            raise ValueError(f"axis {self.axis} is not one of the stick's 0 to {AXES - 1}")
+        if not 0 <= self.button < 32:
+            raise ValueError(f"button {self.button} is not one of the stick's 0 to 31")
+
+
+class TrimState:
+    def __init__(self, wheel: TrimWheel):
+        self.wheel = wheel
+        self.last_press: float | None = None
+        self.presses = 0
+        self.cancels = False
+        self.axis: float | None = None
+        self.carry = 0.0
+
+    def step(self, presses: Sequence[float], axis: float | None, active: bool) -> Trim:
+        w = self.wheel
+        engage = cancel = False
+        for t in presses:
+            if self.last_press is not None and t - self.last_press <= w.double_press_s + 1e-9:
+                self.presses += 1
+            else:
+                self.presses, self.cancels = 1, active
+            self.last_press = t
+            if self.cancels and self.presses == 1:
+                cancel = True
+            elif not self.cancels and self.presses == 2:
+                engage = True
+        return Trim(engage and not cancel, cancel, self._stance(axis))
+
+    def _stance(self, axis: float | None) -> int:
+        before, self.axis = self.axis, axis
+        if axis is None or before is None:
+            return 0
+        delta = axis - before
+        if delta > 1.0:
+            delta -= 2.0
+        elif delta < -1.0:
+            delta += 2.0
+        if abs(delta) <= TRIM_DEADBAND:
+            return 0
+        self.carry += self.wheel.gain * delta
+        steps = math.trunc(self.carry / self.wheel.step)
+        self.carry -= steps * self.wheel.step
+        return steps * self.wheel.step
 
 
 class Device(Protocol):
@@ -190,11 +273,14 @@ class StickReader:
         report: Callable[[str], None] = say,
         reopen_s: float = REOPEN_S,
         silent_s: float = SILENT_S,
+        watch: int = TRIM_PRESS,
     ):
         self._hid, self._clock, self._say = hid, clock, report
         self._reopen_s, self._silent_s = reopen_s, silent_s
+        self._watch = watch
         self._lock = threading.Lock()
         self._latest: Sample | None = None
+        self._presses: deque[float] = deque(maxlen=PRESSES_KEPT)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.reports = 0
@@ -214,6 +300,15 @@ class StickReader:
     def latest(self) -> Sample | None:
         with self._lock:
             return self._latest
+
+    def presses(self) -> list[float]:
+        """When the `watch` button went down since the last call, from every report read: a
+        tap shorter than a sim loop still counts. A press already held when the stick opens,
+        or comes back, is not one."""
+        with self._lock:
+            out = list(self._presses)
+            self._presses.clear()
+            return out
 
     def _open(self, missing_said: bool) -> tuple[Device | None, Any]:
         try:
@@ -262,7 +357,11 @@ class StickReader:
             sample = decode(data, now) if data else None
             if sample is not None:
                 heard = now
+                down = bool(sample.buttons >> self._watch & 1)
                 with self._lock:
+                    before = self._latest
+                    if down and before is not None and not before.buttons >> self._watch & 1:
+                        self._presses.append(sample.t)
                     self._latest = sample
                     self.reports += 1
             elif now - heard >= self._silent_s:
@@ -276,7 +375,8 @@ class StickReader:
 class LiveStick:
     """Our driver's stick for one sim loop: the newest sample, or centred when it is older than
     `stale_s` or there is none. The sample stays raw, for FSD's takeover rule; `deadband` is
-    the robot's driving deadband, applied only to what drives it."""
+    the robot's driving deadband, applied only to what drives it. `trim` reads the trim wheel
+    for the same loop."""
 
     def __init__(
         self,
@@ -285,12 +385,16 @@ class LiveStick:
         clock: Callable[[], float] = time.monotonic,
         stale_s: float = STALE_S,
         deadband: float = DRIVE_DEADBAND,
+        wheel: TrimWheel | None = None,
     ):
         if not 0.0 <= deadband < 1.0:
             raise ValueError(f"deadband {deadband} is not in [0, 1)")
         self.reader, self.binding = reader, binding
         self.deadband = deadband
         self.clock, self.stale_s = clock, stale_s
+        self.wheel = wheel or TrimWheel()
+        self.trimmed = TrimState(self.wheel)
+        self.sample: Sample | None = None
         self.loops = self.stale = 0
         self.counted = (clock(), 0)
 
@@ -299,8 +403,16 @@ class LiveStick:
         s = self.reader.latest()
         if s is None or self.clock() - s.t > self.stale_s:
             self.stale += 1
+            self.sample = None
             return CENTRED
+        self.sample = s
         return self.binding.stick(s)
+
+    def trim(self, active: bool) -> Trim:
+        """After this loop's call: `active` is whether FSD is engaged or an engage check is
+        pending."""
+        axis = None if self.sample is None else self.sample.axes[self.wheel.axis]
+        return self.trimmed.step(self.reader.presses(), axis, active)
 
     def summary(self) -> str:
         now, reports = self.clock(), self.reader.reports
