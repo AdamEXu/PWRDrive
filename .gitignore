@@ -19,7 +19,7 @@ assets/models/
 MUJOCO_LOG.TXT
 
 # Robot log data (5.4GB of .revlog/.wpilog binaries); tooling lives in scripts/logs/
-Logs/
+/Logs/
 # source tarball snapshot, not source
 _pwrdrive_src.tgz
 # FRC game manual; notes distilled into docs/ground_truth/manual.md

@@ -1,0 +1,3 @@
+# Local npm install of REV's revlog->wpilog converter (regenerate with `npm install`).
+node_modules/
+package-lock.json
