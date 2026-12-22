@@ -28,13 +28,16 @@ from pwrdrive.control.flightstick import (
     INTAKE,
     SHOOT,
     STOW,
+    Buttons,
     FlightstickSource,
+    control_map_lines,
 )
 from pwrdrive.control.source import ControlSource, RobotCommand
 from pwrdrive.control.stick import (
     Binding,
     HidApi,
     ReadOnly,
+    Sample,
     StickReader,
     deadband,
     decode,
@@ -155,6 +158,50 @@ def test_a_tap_between_two_ticks_counts():
         rig.put()
         rig.put()
         assert rig.source.poll().intake_active
+
+
+def test_a_release_followed_by_a_report_gap_acts_within_30_ms():
+    with Rig() as rig:
+        assert rig.poll(buttons=(INTAKE, EXTAKE)).intake_active
+        rig.put()
+        rig.now += 24 * MS
+        cmd = rig.source.poll()
+        assert cmd.intake_active and cmd.extake
+        rig.now += 1 * MS
+        assert rig.source.poll() == RobotCommand() and not rig.source.lost
+
+
+def test_a_button_held_down_stays_held_through_a_report_gap():
+    with Rig() as rig:
+        assert rig.poll(buttons=(INTAKE,)).intake_active
+        for _ in range(10):
+            rig.now += 10 * MS
+            assert rig.source.poll().intake_active
+        assert rig.poll(buttons=(INTAKE,)).intake_active
+
+
+def test_a_long_backlog_costs_a_few_reports_and_changes_nothing(monkeypatch):
+    rng = random.Random(4765)
+    followed = []
+    follow = Buttons.follow
+    monkeypatch.setattr(Buttons, "follow", lambda b, s: (followed.append(s), follow(b, s))[1])
+    for _ in range(300):
+        quick, slow = Buttons(), Buttons()
+        t = 10_000 * MS
+        for _ in range(3):
+            reports = []
+            for _ in range(rng.choice((0, 1, 3, 20, 400))):
+                t += rng.choice((1, 5, 5, 5, 29, 30, 31, 60)) * MS
+                bits = rng.getrandbits(32) & rng.getrandbits(32) & rng.getrandbits(32)
+                reports.append(None if rng.random() < 0.03 else Sample(t, (0.0,) * 8, bits))
+            now = t + rng.choice((0, 1, 10, 29, 30, 31, 80)) * MS
+            for s in reports:
+                follow(slow, s)
+            followed.clear()
+            quick.catch_up(reports, now)
+            assert len(followed) <= 32 and followed[-1:] == reports[-1:]
+            assert quick.held(now) == slow.held(now)
+            t = now
 
 
 def test_a_stick_silent_for_over_100_ms_commands_nothing_until_it_reports():
@@ -412,6 +459,12 @@ def test_the_report_count_is_read_under_the_readers_lock():
         assert got == []
     t.join(3.0)
     assert got == [0]
+
+
+def test_the_control_map_says_which_way_forward_is():
+    blue, red = "\n".join(control_map_lines()), "\n".join(control_map_lines(red=True))
+    assert "push = +x" in blue and "push = -x" not in blue
+    assert "push = -x" in red and "W = +x" in red and "flip when the stick takes over" in red
 
 
 DASH_SIM = "8e3ade5"

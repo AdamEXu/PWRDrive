@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import time
+from collections.abc import Sequence
 
 from pwrdrive.config.models import RobotParams
 from pwrdrive.control.source import ControlSource, RobotCommand
@@ -27,7 +28,7 @@ DEBOUNCE_S = 0.03
 SHOW_S = 0.2
 SHOW_STILL_S = 2.0
 
-# 0-based, PWRUPCore's `FlightStick.ButtonEnum` minus one.
+# 0-based, as in PWRUPCore's `FlightStick.ButtonEnum`.
 BUTTON_NAMES = (
     "A", "B", "X", "Y", "B5", "B6", "B7", "B8", "LEFTSLIDERUP", "LEFTSLIDERDOWN",
     "RIGHTSLIDERUP", "RIGHTSLIDERDOWN", "MYSTERYBUTTON", "MYSTERYBUTTON2", "SCROLLPRESS",
@@ -49,24 +50,46 @@ def button_name(button: int) -> str:
     return BUTTON_NAMES[button] if button < len(BUTTON_NAMES) else "unnamed"
 
 
-def control_map_lines() -> list[str]:
+def control_map_lines(red: bool = False) -> list[str]:
+    convention = (
+        [
+            "  RED alliance: push = -x, left on the top-down view, as on the real robot. The",
+            "  keyboard stays blue-origin (W = +x), so directions flip when the stick takes over.",
+        ]
+        if red
+        else ["  BLUE alliance: push = +x, right on the top-down view, the same as W."]
+    )
     return [
         "flightstick:",
         "  push / pull    drive away from / toward your alliance wall (field-relative)",
         "  left / right   drive left / right as seen from your alliance wall",
         "  twist          rotate",
+        *convention,
         *(f"  {button_name(b):<14} {action}" for b, action in ACTIONS.items()),
     ]
 
 
 class Buttons:
-    """A press counts from its first report, a release once the button has been up for
-    `DEBOUNCE_S`. A tap that falls between two sim ticks still counts."""
+    """A button is held while the newest report has it down, and until `DEBOUNCE_S` after the
+    last report that had. A tap that falls between two sim ticks still counts."""
 
     def __init__(self) -> None:
         self._down: dict[int, int] = {}
+        self._newest = 0
+
+    def catch_up(self, reports: Sequence[Sample | None], now: int) -> None:
+        """Follow only the reports that can still change `held(now)`: while the source is not
+        polled, thousands pile up."""
+        settled = (
+            i
+            for i, s in enumerate(reversed(reports), 1)
+            if s is None or now - s.t >= ns(DEBOUNCE_S)
+        )
+        for s in reports[-next(settled, len(reports)) :]:
+            self.follow(s)
 
     def follow(self, s: Sample | None) -> None:
+        self._newest = s.buttons if s else 0
         if s is None:
             self._down.clear()
             return
@@ -75,7 +98,9 @@ class Buttons:
                 self._down[b] = s.t
 
     def held(self, now: int) -> set[int]:
-        return {b for b, t in self._down.items() if now - t < ns(DEBOUNCE_S)}
+        return {
+            b for b, t in self._down.items() if self._newest >> b & 1 or now - t < ns(DEBOUNCE_S)
+        }
 
 
 class FlightstickSource:
@@ -117,13 +142,14 @@ class FlightstickSource:
     def poll(self) -> RobotCommand:
         if self._reader.reports == 0:
             return self._fallback.poll() if self._fallback else RobotCommand()
-        for s in self._reader.take():
-            self._buttons.follow(s)
-            self._newest = s
+        reports, now = self._reader.take(), self._reader.clock()
+        self._buttons.catch_up(reports, now)
+        if reports:
+            self._newest = reports[-1]
         s = self._newest
         if s is None or not self._fresh(s):
             return RobotCommand()
-        stick, held = self._binding.stick(s), self._buttons.held(s.t)
+        stick, held = self._binding.stick(s), self._buttons.held(now)
         return RobotCommand(
             vx=deadband(stick.x) * self._rp.max_vel,
             vy=deadband(stick.y) * self._rp.max_vel,

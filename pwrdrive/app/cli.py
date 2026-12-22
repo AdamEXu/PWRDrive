@@ -945,10 +945,9 @@ def run_windowed(
         manager.process_events()
 
     keyboard = KeyboardSource(config.robot_params)
+    red = _driver_alliance(config) == "red"
     flightstick = (
-        FlightstickSource(
-            config.robot_params, stick, red=_driver_alliance(config) == "red", fallback=keyboard
-        )
+        FlightstickSource(config.robot_params, stick, red=red, fallback=keyboard)
         if stick is not None
         else None
     )
@@ -989,7 +988,7 @@ def run_windowed(
     if manager is not None:
         _print_control_map(manager)
     elif flightstick is not None:
-        print("\n".join(control_map_lines()))
+        print("\n".join(control_map_lines(red)))
     elif not pads:
         print("note: controllers disabled (--no-pad); the keyboard drives")
     if mesh_notice is not None:
