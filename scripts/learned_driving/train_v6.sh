@@ -2,12 +2,20 @@
 # Train version 6 (pwrdrive.learned_driving.train_v6) and pick its driver, holding the GPU lock
 # that the bumper queue waits on. While the hold file exists the lock outlives this script, for
 # the evaluation that follows. Options after the minutes go to the trainer: after a stop, run it
-# again with --resume. A trainer that refuses to start ends the script; one that crashes is
-# started again with --resume.
+# again with --resume. The run is always main in the default folder, because the picker reads it
+# there: --run and --out are refused. A trainer that refuses to start ends the script; one that
+# crashes is started again with --resume.
 #   nohup sh scripts/learned_driving/train_v6.sh 240 > runs/learned_driving/v6/train/main.out 2>&1 &
 #   nohup sh scripts/learned_driving/train_v6.sh 240 --resume >> runs/learned_driving/v6/train/main.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
 . scripts/learned_driving/lib.sh
+for option; do
+    case $option in
+        --run|--run=*|--out|--out=*)
+            say "$option: this script always trains and picks the run main"
+            exit 2 ;;
+    esac
+done
 minutes=${1:-240}
 [ $# -ge 1 ] && shift
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING

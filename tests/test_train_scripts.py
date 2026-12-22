@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from pwrdrive.learned_driving import mirror
+from pwrdrive.learned_driving import mirror, train_v6
 from pwrdrive.learned_driving.field import REPO_ROOT
 
 SCRIPTS = REPO_ROOT / "scripts" / "learned_driving"
@@ -157,3 +157,63 @@ def test_pgrep_finds_a_running_trainer(tmp_path, script):
     finally:
         dummy.kill()
         dummy.wait()
+
+
+def sandboxed_v6_script(tmp_path: Path, *options: str) -> tuple[int, str, list[str]]:
+    """train_v6.sh with its lock folder in tmp_path and every program it starts stubbed: its exit
+    code, its output and the `uv` command lines."""
+    root, work, stubs = tmp_path / "repo", tmp_path / "work", tmp_path / "stubs"
+    scripts = root / "scripts" / "learned_driving"
+    for d in (scripts, work, stubs):
+        d.mkdir(parents=True)
+    (scripts / "lib.sh").write_text(LIB.read_text())
+    text = (SCRIPTS / "train_v6.sh").read_text().replace("/Volumes/T9/pwrdrive-work", str(work))
+    assert text.count("/Volumes/T9") == 1 and 'grep -q " on /Volumes/T9 ("' in text
+    (scripts / "train_v6.sh").write_text(text)
+    bodies = {
+        "mount": 'echo "disk on /Volumes/T9 (apfs)"', "pgrep": "exit 1", "sleep": "exit 0",
+        "nice": 'shift 2; "$@"', "caffeinate": 'shift; "$@"', "uv": 'echo "$*" >> "$CALLS"',
+    }  # fmt: skip
+    for name, body in bodies.items():
+        (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
+        (stubs / name).chmod(0o755)
+    calls = tmp_path / "calls"
+    calls.touch()
+    done = subprocess.run(
+        ["/bin/sh", str(scripts / "train_v6.sh"), *options], capture_output=True, text=True,
+        env={"PATH": f"{stubs}:/usr/bin:/bin", "CALLS": str(calls)}, timeout=30,
+    )  # fmt: skip
+    locked = any(work.iterdir())
+    assert locked == bool(calls.read_text())
+    return done.returncode, done.stdout + done.stderr, calls.read_text().splitlines()
+
+
+def test_the_v6_script_picks_from_the_run_it_trained(tmp_path):
+    code, _, calls = sandboxed_v6_script(tmp_path, "5", "--resume", "--worlds", "64")
+    assert code == 0
+    train, pick = calls
+    assert " train --run main --minutes 5 " in train and train.endswith("--resume --worlds 64")
+    assert " pick --run main " in pick and "--out" not in train + pick
+
+
+@pytest.mark.parametrize(
+    "options",
+    [["5", "--run", "other"], ["5", "--run=other"], ["5", "--resume", "--out=x"], ["--out", "x"]],
+    ids=" ".join,
+)  # fmt: skip
+def test_the_v6_script_refuses_another_run_before_it_takes_the_lock(tmp_path, options):
+    code, output, calls = sandboxed_v6_script(tmp_path, *options)
+    assert code == 2 and calls == []
+    assert "always trains and picks the run main" in output
+
+
+def test_an_abbreviated_option_cannot_slip_another_run_past_the_script():
+    for option in ("--ru", "--ou"):
+        with pytest.raises(SystemExit) as e:
+            train_v6.parse_args(["train", option, "other"])
+        assert e.value.code == 2
+
+
+def test_a_usage_error_is_not_retried(tmp_path):
+    code, calls = retries(tmp_path, [2, 0])
+    assert code == 2 and calls == ["train --run main"]
