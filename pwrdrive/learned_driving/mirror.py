@@ -12,6 +12,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -21,6 +22,9 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
+from zipfile import BadZipFile
+
+import numpy as np
 
 MANIFEST = "manifest.json"
 STORE = "blobs"
@@ -29,6 +33,9 @@ LOCK = "lock"
 STALE_EXIT = 3
 UNVERIFIED_EXIT = 4
 RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+# Besides these, the snapshot the state drives beside is kept as "mate" once the run has one.
+ROLES = ("state", "driver", "defender0", "defender1")
 
 
 class MirrorError(Exception):
@@ -69,6 +76,57 @@ def matches(path: Path, digest: str) -> bool:
         return False
 
 
+def need(met: bool, message: str) -> None:
+    if not met:
+        raise MirrorError(message)
+
+
+def read_meta(state: Path) -> dict:
+    try:
+        with np.load(state) as f:
+            meta = json.loads(str(f["meta"]))
+    except (OSError, EOFError, ValueError, KeyError, BadZipFile) as e:
+        raise MirrorError(f"{state} is not a trainer's checkpoint: {e}") from e
+    check_meta(meta, str(state))
+    return meta
+
+
+def check_meta(meta: object, where: str) -> None:
+    need(isinstance(meta, dict), f"{where}: its meta is not an object")
+    for k in ("iteration", "steps"):
+        need(type(meta.get(k)) is int and meta[k] >= 0, f"{where}: {k} is {meta.get(k)!r}")
+    seconds = meta.get("seconds")
+    need(type(seconds) in (int, float) and math.isfinite(seconds) and seconds >= 0,
+         f"{where}: seconds is {seconds!r}")  # fmt: skip
+    pool = meta.get("pool")
+    names = pool.get("driver") if isinstance(pool, dict) else None
+    need(isinstance(names, list), f"{where}: it lists no snapshots")
+    need(all(isinstance(n, str) and RUN_NAME.fullmatch(n) for n in names),
+         f"{where}: a snapshot's name is not a file name")  # fmt: skip
+
+
+def check_manifest(manifest: object, run: str) -> None:
+    need(isinstance(manifest, dict), "the manifest is not an object")
+    need(manifest.get("run") == run, f"the manifest is of run {manifest.get('run')!r}, not {run!r}")
+    meta, files = manifest.get("meta"), manifest.get("files")
+    check_meta(meta, "the manifest")
+    need(isinstance(files, dict), "the manifest lists no files")
+    snapshots = meta["pool"]["driver"]
+    roles = {*ROLES, "mate"} if snapshots else {*ROLES}
+    need(files.keys() == roles,
+         f"the manifest lists {sorted(files)}, a resume needs {sorted(roles)}")  # fmt: skip
+    for name, e in files.items():
+        need(isinstance(e, dict), f"the manifest's {name} is not an object")
+        digest, source = e.get("sha256"), e.get("source")
+        need(isinstance(digest, str) and SHA256.fullmatch(digest) is not None,
+             f"the manifest's {name} has no SHA-256")  # fmt: skip
+        need(e.get("file") == f"{STORE}/{digest}.npz", f"the manifest's {name} is misfiled")
+        need(isinstance(source, str) and source != "", f"the manifest's {name} has no source")
+    if snapshots:
+        mate = Path(files["mate"]["source"]).name
+        need(mate == snapshots[-1], f"the mate is {mate}, the state drives beside {snapshots[-1]}")
+
+
 @contextmanager
 def locked(folder: Path, shared: bool = False) -> Iterator[None]:
     """Hold a run's laptop copy, waiting for it if need be. Not reentrant, even in one process."""
@@ -100,13 +158,14 @@ def keep(store: Path, source: Path) -> str:
     return digest
 
 
-def write(folder: Path, files: dict[str, Path], **info) -> dict:
+def write(folder: Path, files: dict[str, Path]) -> dict:
     with locked(folder):
-        return publish(folder, files, **info)
+        return publish(folder, files)
 
 
-def publish(folder: Path, files: dict[str, Path], **info) -> dict:
+def publish(folder: Path, files: dict[str, Path]) -> dict:
     """`write` for a caller that holds the lock."""
+    need("state" in files, "a save needs its state")
     store = folder / STORE
     store.mkdir(exist_ok=True)
     entries = {}
@@ -116,7 +175,11 @@ def publish(folder: Path, files: dict[str, Path], **info) -> dict:
             "file": f"{STORE}/{digest}.npz", "sha256": digest,
             "source": str(Path(source).absolute()),
         }  # fmt: skip
-    manifest = {"saved": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **info, "files": entries}
+    manifest = {
+        "saved": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "run": folder.name,
+        "meta": read_meta(folder / entries["state"]["file"]), "files": entries,
+    }  # fmt: skip
+    check_manifest(manifest, folder.name)
     text = json.dumps(manifest, indent=1) + "\n"
     replace(folder / MANIFEST, store / f"{uuid4().hex}.tmp", lambda tmp: tmp.write_text(text))
     named = {Path(e["file"]).name for e in entries.values()}
@@ -131,19 +194,24 @@ def read(folder: Path) -> tuple[dict, dict[str, Path]]:
         return check(folder)
 
 
+def read_manifest(folder: Path) -> dict:
+    path = folder / MANIFEST
+    try:
+        manifest = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        raise MirrorError(f"{path} cannot be read: {e}") from e
+    check_manifest(manifest, folder.name)
+    return manifest
+
+
 def check(folder: Path) -> tuple[dict, dict[str, Path]]:
     """The manifest and, per name, the checked copy, for a caller that holds the lock;
-    MirrorError if any copy is missing or does not match its hash."""
-    path = folder / MANIFEST
-    if not path.exists():
-        raise MirrorError(f"{path} does not exist")
-    manifest = json.loads(path.read_text())
+    MirrorError if they do not hold together."""
+    manifest = read_manifest(folder)
     out = {}
     for name, e in manifest["files"].items():
-        kept = folder / e["file"]
-        if not kept.exists():
-            raise MirrorError(f"{kept} ({name}) is missing")
-        if (got := sha256(kept)) != e["sha256"]:
-            raise MirrorError(f"{kept} ({name}) has sha256 {got}, the manifest says {e['sha256']}")
-        out[name] = kept
+        out[name] = folder / e["file"]
+        need(matches(out[name], e["sha256"]),
+             f"{out[name]} ({name}) is missing or damaged")  # fmt: skip
+    need(read_meta(out["state"]) == manifest["meta"], "the manifest describes another state")
     return manifest, out
