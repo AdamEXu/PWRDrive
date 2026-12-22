@@ -267,38 +267,41 @@ def test_view_driver_renders_and_drops_feed_panel(tmp_path):
         render="meshes = true\nfeed_panel_width = 40",
     )  # fmt: skip
 
-    def look(view: str, renderer_type, *args):
+    below_banner = np.s_[260:480, 0:960]
+
+    def look(view: str, renderer_type, *args, width: int):
         seen = SimpleNamespace()
 
         def script(app):
+            yield
+            assert app.window().shape == (540, width, 3)
             app.press(pygame.K_z)
-            yield from until(lambda: threads_named("driver") or threads_named("topdown"), "view")
-            yield from until(lambda: _banner_rows(app.window()[:, :960]) > 0, "a HUD frame")
-            yield from ticks(60)
-            painted = len(app.states)
-            yield from until(lambda: _settled(app, painted), "the settled robot")
-            seen.window = app.window().astype(int)
-            seen.threads = [t.name for t in threading.enumerate()]
+            yield from until(lambda: _settled(app, 0), "the settled robot")
             renderer = renderer_type(app.sim, *args)
             seen.field = renderer.render().astype(int)
             renderer.close()
+
+            def painted() -> bool:
+                return _error(app.window()[below_banner], seen.field[below_banner]) < 1.0
+
+            yield from until(painted, "a frame of the view asked for")
+            yield from ticks(20)
+            seen.window = app.window().astype(int)
+            seen.threads = [t.name for t in threading.enumerate()]
             seen.robot = app.states[-1].robot_pose[0]
 
         assert run_app(["run", "--config", config, *view.split()], script).code == 0
         return seen
 
-    driver = look("--view driver", DriverViewRenderer, "blue")
-    top = look("", TopDownRenderer)
+    driver = look("--view driver", DriverViewRenderer, "blue", width=960)
+    top = look("", TopDownRenderer, width=960 + 40)
 
-    assert driver.window.shape == (540, 960, 3)
-    assert top.window.shape == (540, 1000, 3)
     feed_threads = {"feeds-a", "feeds-b", "panel"}
     assert feed_threads.isdisjoint(driver.threads)
     assert feed_threads <= set(top.threads)
 
     x, y = _px(960, 540, *driver.robot[:2])
     marker = np.s_[y - 32 : y - 20, x - 10 : x + 11]
-    below_banner = np.s_[260:480, 0:960]
     assert _error(driver.window[below_banner], driver.field[below_banner]) < 0.5
     assert _error(driver.window[marker], driver.field[marker]) < 0.5
     assert _error(top.window[marker], top.field[marker]) > 40
@@ -397,6 +400,7 @@ def test_record_flag_records_through_the_app_loop_and_resimulates(tmp_path, monk
 
     app = run_app(["run", "--config", config, "--record", path], script)
     assert len(app.states) > 180
+    assert path.exists(), "nothing was recorded"
     recording = SessionReader(path)
     assert recording.num_ticks == len(app.states)
     assert recording.header.seed == 5
@@ -431,9 +435,10 @@ def test_record_flag_records_through_the_app_loop_and_resimulates(tmp_path, monk
 
     monkeypatch.chdir(tmp_path)
     bare = run_app(["run", "--config", config, "--record"], lambda _s: ticks(3))
-    (default,) = (tmp_path / "sessions").glob("*_5.parquet")
-    assert re.fullmatch(r"\d{8}-\d{6}_5\.parquet", default.name)
-    assert SessionReader(default).num_ticks == len(bare.states)
+    written = sorted((tmp_path / "sessions").glob("*[0-9].parquet"))
+    assert len(written) == 1
+    assert re.fullmatch(r"\d{8}-\d{6}_5\.parquet", written[0].name)
+    assert SessionReader(written[0]).num_ticks == len(bare.states)
 
 
 # --nt
@@ -457,6 +462,8 @@ def test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note(tmp_path, monke
 
     def sees_robot(port: int):
         def look(app):
+            assert app.servers, "no NT server was started"
+            yield from until(lambda: listening(port), f"a server on port {port}", seconds=30)
             with nt_client(port) as read:
                 yield from until(lambda: read("Global/TruePose_arr"), "a pose over NT")
                 x, y, _yaw = read("Global/TruePose_arr")
@@ -558,6 +565,7 @@ def test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_caden
 
     # Exactly 30 without the machine's load in it, less the one frame in 24 the worker may have
     # waited for but not written when the app closed.
+    assert clock.slept > 0, "the export never waited"
     rate = (len(jpegs(out)) - 1) / clock.slept
     assert rate == pytest.approx(30.0, rel=0.05)
 
@@ -652,6 +660,7 @@ def test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_n
     config = write_config(tmp_path / "c.toml", render=CAD)
 
     def working(app, network, read):
+        assert len(app.notes("perception loop up")) == 1
         yield from until(lambda: read("Global/pose_arr"), "the Pis' pose over NT")
         assert read("Global/pose_arr")[:2] == pytest.approx(PiNetwork.POSE, abs=1e-5)
         yield from until(lambda: network.topics.count("robot/odometry") >= 30, "odometry")
@@ -661,13 +670,13 @@ def test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_n
     app, network = _run_perception(config, ["--perception"], up=True, look=working)
     assert len(network.frames) == 4
     assert len(app.servers) == 1
-    assert len(app.notes("perception loop up")) == 1
     assert app.notes("failed") == []
     assert threads_named("autobahn-bridge") == []
 
     before = threads_named("feeder-")
 
     def fallen_back(app, _network, read):
+        assert app.servers, "the fallback started no NT server"
         app.keys.hold(pygame.K_w)
         yield from until(lambda: read("Global/TruePose_arr"), "the robot over NT")
         ticked = len(app.states)
@@ -757,6 +766,7 @@ def test_perception_export_nt_precedence_matrix(tmp_path):
         files_get_frames = bool(export and not pis_get_frames)
 
         def look(app, network, read, *, out=out, pis=pis_get_frames, files=files_get_frames):
+            assert len(app.notes("perception loop up")) == int(pis), out
             if pis:
                 yield from until(lambda: all(network.frames.values()), f"frames at the Pis, {out}")
             elif files:
@@ -773,7 +783,6 @@ def test_perception_export_nt_precedence_matrix(tmp_path):
         assert any(network.frames.values()) == pis_get_frames, case
         assert out.exists() == files_get_frames, case
         assert len(app.notes("camera export ->")) == int(files_get_frames), case
-        assert len(app.notes("perception loop up")) == int(pis_get_frames), case
         fell_back = int(perception and not up)
         assert len(app.notes("perception stack failed to start")) == fell_back, case
         assert bool(network.attempts) == bool(perception), case
@@ -823,6 +832,7 @@ def test_replay_subcommand_parses_and_opens_a_recording(tmp_path):
         app = run_app(["replay", file], script)
         assert app.code == 0
         assert app.states == [], "a replay must not step the physics"
+        assert len(seen) == 2, "the replay window never opened"
         for tick, (x, y) in zip((0, recording.num_ticks - 1), seen, strict=True):
             pose = recording.state_at(tick).robot_pose[0]
             assert (x, y) == pytest.approx(_px(width, height, *pose[:2]), abs=4)
