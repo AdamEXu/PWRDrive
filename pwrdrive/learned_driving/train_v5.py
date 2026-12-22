@@ -17,26 +17,23 @@ robot's own top speed less a cost per second, an arrival, and costs for touching
 likely fouls, running into teammates and turning away from a command it could still follow.
 Contact with opponents is free.
 
-A run resumes where it stopped and keeps a copy of its last state on the laptop. It waits while
-the machine is under heavy thermal pressure, swapping, short of disk, or the T9 is gone.
+It resumes, keeps its laptop copy and waits for the machine as `train_2026` describes.
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
 
 from . import arena_policy as ap
 from . import mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds
-from .arena_train import Frozen, Learner, critic_features, read_state, widen_to_casts
+from .arena_train import Frozen
 from .config import TICK, Outcome, seeds_for
 from .env import DEFAULT_THREADS
 from .field import REPO_ROOT
@@ -45,13 +42,12 @@ from .human_population import VALIDATION, humans, population
 from .human_train import DEFENDERS, REST
 from .human_train import pick as pick_v3
 from .shield_eval import make
-from .train import SELECTION_OFFSET, STD_FLOOR
+from .train import SELECTION_OFFSET
 from .train_2026 import LAPTOP as V4_LAPTOP
-from .train_2026 import V4, V4_REWARD, Trainer2026
+from .train_2026 import V4, V4_REWARD, Trainer2026, resume_option
 
 V5 = REPO_ROOT / "runs" / "learned_driving" / "v5"
 LAPTOP = V4_LAPTOP.with_name("pwrdrive-v5")
-NEW_INPUTS = ap.EGO_SIZE - ap.V4_EGO_SIZE
 PARTS = (
     ("2026", 0.2),
     ("2026~", 0.14),
@@ -125,10 +121,11 @@ def trip_stats(e: np.ndarray) -> dict[str, float]:
 
 
 def validation_scores(
-    driver: Path, episodes: int, threads: int, *, skip: int = SELECTION_OFFSET
-) -> dict[str, dict[str, float]]:
+    driver: Path, episodes: int, threads: int, *, skip: int = SELECTION_OFFSET,
+    defenders: tuple[Path, ...] = DEFENDERS,
+) -> dict[str, dict[str, float]]:  # fmt: skip
     me = partial(lambda f, _: Frozen.load(f), driver)
-    foes = [partial(lambda f, _: Frozen.load(f), d) for d in DEFENDERS]
+    foes = [partial(lambda f, _: Frozen.load(f), d) for d in defenders]
 
     def seeds(lineup, at):
         return seeds_for("validation", lineup, skip + at + episodes)[skip + at :]
@@ -191,46 +188,11 @@ def score(stats: dict[str, dict[str, float]]) -> float:
     return float(np.mean([np.mean(g) for g in groups]))
 
 
-def calibrate_new(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None:
-    ego = np.array(critic_features(mx.array(obs), mx.array(priv))[0])
-    mean, std = np.array(learner.norm[0]), np.array(learner.norm[1])
-    new = slice(ap.V4_EGO_SIZE, ap.EGO_SIZE)
-    mean[new] = ego.mean(0)[new]
-    std[new] = np.sqrt(ego.var(0)[new] + STD_FLOOR**2)
-    learner.norm = (mx.array(mean), mx.array(std))
-
-
 class TrainerV5(Trainer2026):
+    version = "v5"
     parts = PARTS
     laptop = LAPTOP
-
-    def __init__(self, args: argparse.Namespace):
-        self.args = args
-        self.dir = mirror.run_folder(args.out, args.run)
-        spare = mirror.run_folder(self.laptop, args.run) / "last.npz"
-        self.dir.mkdir(parents=True, exist_ok=True)
-        last = self.dir / "last.npz"
-        if not last.exists() and spare.exists():
-            shutil.copy(spare, last)
-        fresh = not last.exists()
-        if fresh:
-            self.meta = {
-                "iteration": 0, "steps": 0, "seconds": 0.0, "pool": {"driver": []},
-                "best": {"driver": None},
-            }  # fmt: skip
-            learner = widen_to_casts(args.init, args.driver, args.lr, args.start_std,
-                                     at=ap.V4_EGO_SIZE, count=NEW_INPUTS)  # fmt: skip
-            self.learners = {"driver": learner}
-        else:
-            tree, self.meta = read_state(last)
-            self.learners = {
-                "driver": Learner.restore(tree["driver"], **self.meta["optimizer"]["driver"])
-            }
-        self.start_env()
-        if fresh:
-            mine = (self.env.brain >= 0) & (self.env.role == 0)
-            calibrate_new(self.learners["driver"], self.env._obs[mine], self.env.privileged()[mine])
-        self.draw_pool()
+    known_inputs = ap.V4_EGO_SIZE
 
     def config(self) -> ArenaConfig:
         a = self.args
@@ -242,7 +204,9 @@ class TrainerV5(Trainer2026):
 
     def validate(self) -> dict:
         path = self.snapshot()["driver"]
-        stats = validation_scores(path, self.args.eval_episodes, self.args.threads)
+        stats = validation_scores(
+            path, self.args.eval_episodes, self.args.threads, defenders=self.defenders
+        )
         result = {"file": path.name, "score": score(stats), "stats": stats}
         best = self.meta["best"]["driver"]
         if best is None or result["score"] > best["score"]:
@@ -281,19 +245,15 @@ def pick(args: argparse.Namespace) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
-    t, c = sub.add_parser("train"), sub.add_parser("pick")
+    t, c = (sub.add_parser(name, allow_abbrev=False) for name in ("train", "pick"))
     for q in (t, c):
-        q.add_argument(
-            "--run",
-            type=mirror.run_name,
-            default="main",
-            help="folder name; an existing run resumes",
-        )
+        q.add_argument("--run", type=mirror.run_name, default="main", help="folder name")
         q.add_argument("--out", type=Path, default=V5 / "train")
         q.add_argument("--threads", type=int, default=DEFAULT_THREADS)
     c.add_argument("--to", type=Path, required=True)
     c.add_argument("--candidates", type=int, default=5)
     c.add_argument("--episodes", type=int, default=1000, help="per condition")
+    resume_option(t)
     t.add_argument("--driver", type=Path, default=V4 / "driver.npz", help="policy to start from")
     t.add_argument("--init", type=Path, default=V4 / "train" / "main" / "last.npz",
                    help="trainer state whose critic and input scales to take")  # fmt: skip

@@ -18,34 +18,16 @@ from the target; more matches have a defender on it. Time costs 1.5/s, a crash 4
 pays 10 plus 10 times the share of the time limit left. The costs for what the safety filter
 would step in for are priced at the light filter's margins (`shield.LIGHT`).
 
-A run continues where it stopped only when started again with `--resume`; without it, a run
-that already has a checkpoint, on the T9 or on the laptop, refuses to start (`mirror.STALE_EXIT`).
-Every save also keeps on the laptop, in ~/Library/Caches/pwrdrive-v6/RUN, everything a resume
-loads: the last state, the snapshot it drives beside, version 5's driver and version 2's two
-defenders, with their SHA-256s in `manifest.json` (`mirror`). With the T9 gone, `--resume --out
-FOLDER` on the laptop checks those hashes and resumes from them. Every resume checks the driver,
-the defenders and the snapshot, and takes the laptop's where the original is gone or changed. Of
-the run folder's state and the laptop copy it resumes the one trained on from the other; if
-neither was, or a save would replace such a state, the trainer stops (`mirror.CONFLICT_EXIT`).
-
-The trainer waits while the machine is under heavy thermal pressure, swapping past its limit,
-short of disk, or, for a run on the T9, the T9 is gone. Swap already in use when the run first
-starts, beyond the 4 GB limit, raises the limit to that plus `SWAP_SLACK_MB` for the run.
+It resumes, keeps its laptop copy and waits for the machine as `train_2026` describes.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
-import time
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from uuid import uuid4
 
-import mlx.core as mx
 import numpy as np
 
 from . import arena_policy as ap
@@ -53,13 +35,7 @@ from . import mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds
 from .arena_train import (
-    SWAP_LIMIT_MB,
     Frozen,
-    Learner,
-    critic_features,
-    read_state,
-    swap_used_mb,
-    widen_to_casts,
 )
 from .config import seeds_for
 from .env import DEFAULT_THREADS
@@ -70,8 +46,8 @@ from .human_train import DEFENDERS, REST
 from .human_train import pick as pick_v3
 from .shield import LIGHT
 from .shield_eval import make
-from .train import SELECTION_OFFSET, STD_FLOOR
-from .train_2026 import DRIVE, troubles
+from .train import SELECTION_OFFSET
+from .train_2026 import resume_option
 from .train_v5 import LAPTOP as V5_LAPTOP
 from .train_v5 import (
     PARTNER_HARD_MPS,
@@ -86,11 +62,9 @@ from .train_v5 import (
 
 V6 = REPO_ROOT / "runs" / "learned_driving" / "v6"
 LAPTOP = V5_LAPTOP.with_name("pwrdrive-v6")
-NEW_INPUTS = ap.EGO_SIZE - ap.V5_EGO_SIZE
 LANE_LOITER = 0.35  # of worlds whose route runs through a passage: about a quarter of 2026's
 NEAR_START = 0.12
 DEFENDED = 0.7
-SWAP_SLACK_MB = 512
 # Per decision of 0.08 s. Waiting out the clock (15 s at 1.5/s, then the timeout's 8) still costs
 # less than a crash.
 V6_REWARD = replace(
@@ -164,169 +138,11 @@ def score(stats: dict[str, dict[str, float]]) -> float:
     return float(np.mean([np.mean(g) for g in groups]))
 
 
-def calibrate_new(learner: Learner, obs: np.ndarray, priv: np.ndarray) -> None:
-    ego = np.array(critic_features(mx.array(obs), mx.array(priv))[0])
-    mean, std = np.array(learner.norm[0]), np.array(learner.norm[1])
-    new = slice(ap.V5_EGO_SIZE, ap.EGO_SIZE)
-    mean[new] = ego.mean(0)[new]
-    std[new] = np.sqrt(ego.var(0)[new] + STD_FLOOR**2)
-    learner.norm = (mx.array(mean), mx.array(std))
-
-
 class TrainerV6(TrainerV5):
+    version = "v6"
     parts = PARTS
     laptop = LAPTOP
-
-    def __init__(self, args: argparse.Namespace):
-        self.args = args
-        self.dir = mirror.run_folder(args.out, args.run)
-        self.resumed = None
-        last, spare = self.dir / "last.npz", mirror.run_folder(self.laptop, args.run)
-        if not args.resume:
-            found = [p for p in (last, spare / mirror.MANIFEST, spare / "last.npz") if p.exists()]
-            if found:
-                mirror.refuse(mirror.STALE_EXIT, (
-                    f"run {args.run!r} already has a checkpoint: {', '.join(map(str, found))}. "
-                    "Pass --resume to continue it, or start under another --run."
-                ))  # fmt: skip
-        self.dir.mkdir(parents=True, exist_ok=True)
-        tree = self.resume(spare) if args.resume else None
-        fresh = tree is None
-        if fresh:
-            if args.resume:
-                print(f"nothing to resume in {self.dir} or {spare}; starting fresh", flush=True)
-            self.meta = {
-                "iteration": 0, "steps": 0, "seconds": 0.0, "pool": {"driver": []},
-                "best": {"driver": None}, "frozen": self.hash_frozen(), "run_id": uuid4().hex,
-                "swap_limit_mb": max(SWAP_LIMIT_MB, swap_used_mb() + SWAP_SLACK_MB),
-            }  # fmt: skip
-            self.meta["sessions"] = [mirror.session(self.meta)]
-            learner = widen_to_casts(args.init, args.driver, args.lr, args.start_std,
-                                     at=ap.V5_EGO_SIZE, count=NEW_INPUTS)  # fmt: skip
-            self.learners = {"driver": learner}
-        else:
-            self.learners = {
-                "driver": Learner.restore(tree["driver"], **self.meta["optimizer"]["driver"])
-            }
-        self.start_env()
-        if fresh:
-            mine = (self.env.brain >= 0) & (self.env.role == 0)
-            calibrate_new(self.learners["driver"], self.env._obs[mine], self.env.privileged()[mine])
-        self.draw_pool()
-
-    def frozen(self) -> dict[str, Path]:
-        return {"driver": self.args.driver} | {
-            f"defender{k}": d for k, d in enumerate(self.defenders)
-        }
-
-    def hash_frozen(self) -> dict[str, str]:
-        return {k: mirror.sha256(f) for k, f in self.frozen().items()}
-
-    def resume(self, spare: Path) -> dict | None:
-        """The state to go on from, and its meta in `self.meta`; None if there is none."""
-        last = self.dir / "last.npz"
-        with self.refusing("resume"), mirror.locked(spare):
-            meta = self.recover(spare)
-            if meta is None:
-                return None
-            digest = mirror.sha256(last)
-            tree, _ = read_state(last)
-        self.meta = meta
-        self.resumed = {"file": str(last), "sha256": digest} | {
-            k: meta[k] for k in ("iteration", "steps", "seconds")
-        }
-        print(
-            f"resuming {last} (sha256 {digest}) at iteration {meta['iteration']}, "
-            f"{meta['seconds'] / 60:.1f} min",
-            flush=True,
-        )
-        meta["sessions"].append(mirror.session(meta))
-        return tree
-
-    @contextmanager
-    def refusing(self, what: str) -> Iterator[None]:
-        try:
-            yield
-        except mirror.ConflictError as e:
-            mirror.refuse(mirror.CONFLICT_EXIT, (
-                f"cannot {what} {self.dir}: {e}. Neither is overwritten: move the one to give up "
-                "elsewhere, then start again with --resume."
-            ))  # fmt: skip
-        except mirror.MirrorError as e:
-            mirror.refuse(mirror.UNVERIFIED_EXIT, f"cannot {what} {self.dir}: {e}")
-
-    def recover(self, spare: Path) -> dict | None:
-        """Put the newer of the run folder's state and the laptop copy's in the run folder, and
-        make sure that a resume finds all it loads as it was saved: the snapshot it drives beside,
-        version 5's driver and the defenders, each from the laptop copy where the original is gone
-        or changed. Returns the state's meta, or None if there is nothing to resume."""
-        last, old = self.dir / "last.npz", spare / "last.npz"
-        manifest = mirror.read_manifest(spare) if (spare / mirror.MANIFEST).exists() else None
-        meta = mirror.read_meta(last) if last.exists() else None
-        if manifest is None and old.exists():
-            self.check_old_copy(old, last, meta)
-        ahead = manifest is not None and (
-            meta is None or not mirror.continues(meta, manifest["meta"])
-        )
-        if ahead:
-            if meta is not None:
-                mirror.check_replaces(manifest["meta"], meta, last)
-            manifest, files = mirror.check(spare)
-            meta = manifest["meta"]
-        if meta is None:
-            return None
-        kept = manifest["files"] if manifest else {}
-        self.recover_mate(spare, meta, kept.get("mate"))
-        frozen = meta.get("frozen") or (manifest["meta"]["frozen"] if manifest else None)
-        meta["frozen"] = self.recover_frozen(spare, frozen, kept)
-        if ahead:
-            mirror.restore(files["state"], kept["state"]["sha256"], last)
-            print(f"recovered {last} from {spare}, at iteration {meta['iteration']}", flush=True)
-        return meta
-
-    def check_old_copy(self, old: Path, last: Path, meta: dict | None) -> None:
-        if meta is None:
-            raise mirror.MirrorError(
-                f"{old} has no {mirror.MANIFEST} to check it against; copy it into the run folder "
-                "by hand if it is the state to resume"
-            )
-        copy = mirror.read_meta(old)
-        if mirror.progress(copy) > mirror.progress(meta):
-            raise mirror.ConflictError(
-                f"{old}, from before laptop copies had a {mirror.MANIFEST}, is at iteration "
-                f"{copy['iteration']}, ahead of {last} at {meta['iteration']}"
-            )
-
-    def recover_mate(self, spare: Path, meta: dict, kept: dict | None) -> None:
-        if not (names := meta["pool"]["driver"]):
-            return
-        mate = self.dir / "snapshots" / names[-1]
-        if kept and Path(kept["source"]).name == mate.name:
-            if not mirror.matches(mate, kept["sha256"]):
-                mirror.restore(spare / kept["file"], kept["sha256"], mate)
-        elif not mate.is_file():
-            raise mirror.MirrorError(f"{mate}, which the state drives beside, is missing")
-
-    def recover_frozen(self, spare: Path, frozen: dict | None, kept: dict) -> dict[str, str]:
-        if frozen is None:
-            try:
-                return self.hash_frozen()
-            except OSError as e:
-                raise mirror.MirrorError(f"the driver or a defender cannot be read: {e}") from e
-        found = {}
-        for role, named in self.frozen().items():
-            sources = [named]
-            if role in kept:
-                sources.append(Path(kept[role]["source"]))
-            found[role] = mirror.find(spare, role, sources, frozen[role])
-        self.args.driver = found.pop("driver")
-        self.defenders = tuple(found.values())
-        return frozen
-
-    def run(self) -> None:
-        if self.resumed:
-            self.log({"resumed": self.resumed})
-        super().run()
+    known_inputs = ap.V5_EGO_SIZE
 
     def config(self) -> ArenaConfig:
         a = self.args
@@ -348,39 +164,6 @@ class TrainerV6(TrainerV5):
             self.meta["best"]["driver"] = {"score": result["score"], "file": path.name}
         return result
 
-    def on_drive(self) -> bool:
-        return self.dir.resolve().is_relative_to(DRIVE)
-
-    def machine_troubles(self) -> list[str]:
-        gone = f"{DRIVE} is missing"
-        found = [
-            t for t in troubles(self.args.free_disk_gb)
-            if "swap" not in t and (t != gone or self.on_drive())
-        ]  # fmt: skip
-        if (used := swap_used_mb()) > self.meta.get("swap_limit_mb", SWAP_LIMIT_MB):
-            found.append(f"{used:.0f} MB of swap in use")
-        return found
-
-    def wait_for_machine(self) -> None:
-        while found := self.machine_troubles():
-            print(f"{time.strftime('%T')} paused: {', '.join(found)}", flush=True)
-            if os.path.ismount(DRIVE) or not self.on_drive():
-                self.save()
-            time.sleep(20)
-
-    def save(self) -> None:
-        last = self.dir / "last.npz"
-        with self.refusing("save"), mirror.locked(mirror.run_folder(self.laptop, self.args.run)):
-            if last.exists():
-                mirror.check_replaces(self.meta, mirror.read_meta(last), last)
-            super().save()
-
-    def mirror(self) -> None:
-        files = {"state": self.dir / "last.npz"} | self.frozen()
-        if names := self.meta["pool"]["driver"]:
-            files["mate"] = self.dir / "snapshots" / names[-1]
-        mirror.publish(mirror.run_folder(self.laptop, self.args.run), files)
-
 
 def pick(args: argparse.Namespace) -> None:
     """`human_train.pick` among the checkpoints validated behind the light filter."""
@@ -401,9 +184,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     c.add_argument("--to", type=Path, required=True)
     c.add_argument("--candidates", type=int, default=5)
     c.add_argument("--episodes", type=int, default=1000, help="per condition")
-    t.add_argument("--resume", action="store_true",
-                   help="continue the run's checkpoint, or its laptop copy; without it a run "
-                   "that has one refuses to start")  # fmt: skip
+    resume_option(t)
     t.add_argument("--driver", type=Path, default=V5 / "driver.npz", help="policy to start from")
     t.add_argument("--init", type=Path, default=V5 / "train" / "main" / "last.npz",
                    help="trainer state whose critic and input scales to take")  # fmt: skip

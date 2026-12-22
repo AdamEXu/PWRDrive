@@ -25,11 +25,6 @@ while pgrep -f "$TRAINERS|MacOS/Blender (-b|--background)" >/dev/null; do
 done
 export TMPDIR=/Volumes/T9/pwrdrive-work/tmp
 say "training $run for $minutes minutes"
-tries=0
-until nice -n 15 caffeinate -i uv run python -m pwrdrive.learned_driving.defense_train train --run "$run" --minutes "$minutes" --threads 6 "$@"; do
-    tries=$((tries + 1))
-    [ $tries -ge 5 ] && exit 1
-    say "trainer stopped; resuming from its checkpoint in 20 s"
-    sleep 20
-done
+RESUME_OPTION=
+train_with_retries nice -n 15 caffeinate -i uv run python -m pwrdrive.learned_driving.defense_train train --run "$run" --minutes "$minutes" --threads 6 "$@" || exit $?
 say "done"
