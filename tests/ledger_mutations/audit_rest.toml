@@ -1,0 +1,1868 @@
+[[mutation]]
+row = "APP-01"
+tests = [
+  "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    config = load_config(args.config)
+'''
+new = '''
+    config = load_config(args.config or _REPO_ROOT / "configs" / "battleroom.toml")
+'''
+breaks = "without --config the six robot battleroom opens in place of one blue human robot"
+
+[[mutation]]
+row = "APP-01"
+tests = [
+  "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    sources = _build_sources(config, keyboard=flightstick or keyboard, manager=manager)
+'''
+new = '''
+    sources = _build_sources(config, keyboard=flightstick, manager=manager)
+'''
+breaks = "the keyboard is not bound to the default robot, so the human robot stands idle"
+
+[[mutation]]
+row = "APP-01"
+tests = [
+  "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    pool_size: int = 504  #'''
+new = '''
+    pool_size: int = 400  #'''
+breaks = "the default match has 400 balls in place of 504"
+why_elsewhere = "the row's behaviour is a default value, and the config model is where it is declared"
+
+[[mutation]]
+row = "APP-01"
+tests = [
+  "tests/test_app_e2e.py::test_starting_line_autofire_scores_in_sim_and_pixels",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+RobotEntry(name="robot0", alliance=Alliance.BLUE, control=ControlSource.HUMAN),'''
+new = '''
+RobotEntry(name="robot0", alliance=Alliance.RED, control=ControlSource.HUMAN),'''
+breaks = "the default robot is red"
+why_elsewhere = "the row's behaviour is a default value, and the config model is where it is declared"
+
+[[mutation]]
+row = "APP-01"
+tests = [
+  "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+            pygame.display.flip()
+            clock.tick(TICK_HZ)
+'''
+new = '''
+            if td_surf is None:
+                pygame.display.flip()
+            clock.tick(TICK_HZ)
+'''
+breaks = "the window stops being updated once the first worker frame has arrived: a frozen picture"
+
+[[mutation]]
+row = "KEY-10"
+tests = [
+  "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+toggle_help=key in (pygame.K_h, pygame.K_QUESTION, pygame.K_SLASH),'''
+new = '''
+toggle_help=key in (pygame.K_h, pygame.K_QUESTION),'''
+breaks = "the / key no longer toggles help"
+
+[[mutation]]
+row = "KEY-10"
+tests = [
+  "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+toggle_help=key in (pygame.K_h, pygame.K_QUESTION, pygame.K_SLASH),'''
+new = '''
+toggle_help=key in (pygame.K_h, pygame.K_SLASH),'''
+breaks = "the ? key no longer toggles help"
+
+[[mutation]]
+row = "KEY-10"
+tests = [
+  "tests/test_ux_app.py::test_help_key_toggles_and_dismisses_autoshow",
+  "tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel",
+  "tests/test_audit_rest.py::test_any_other_key_dismisses_the_first_launch_help_at_once",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        else:
+            # A non-help keypress dismisses the (auto-shown) help immediately.
+'''
+new = '''
+        elif now >= self._first_run_secs:
+            # A non-help keypress dismisses the (auto-shown) help immediately.
+'''
+breaks = "in the first five seconds another key does not dismiss the first launch help"
+
+[[mutation]]
+row = "KEY-10"
+tests = [
+  "tests/test_ux_app.py::test_help_key_toggles_and_dismisses_autoshow",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+            self.help_visible = not self.help_visible
+'''
+new = '''
+            self.help_visible = True
+'''
+breaks = "H opens the help but never closes it"
+
+[[mutation]]
+row = "KEY-10"
+tests = [
+  "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        self._help_forced_off = True
+'''
+new = '''
+        self._help_forced_off = not toggle_help
+'''
+breaks = "help the driver opened with H is closed by the first launch timer"
+
+[[mutation]]
+row = "LOOP-04"
+tests = [
+  "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+            screen.fill((6, 7, 10), (td_w, 0, win_w - td_w, screen.get_size()[1]))
+        pygame.display.flip()
+'''
+new = '''
+            screen.fill((6, 7, 10), (td_w, 0, win_w - td_w, screen.get_size()[1]))
+'''
+breaks = "the first frame is drawn but never shown (no flip), so the window still opens black"
+
+[[mutation]]
+row = "LOOP-04"
+tests = [
+  "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        renderer = _make_view_renderer(sim, config, view)
+        try:
+'''
+new = '''
+        renderer = _make_view_renderer(sim, config, "topdown")
+        try:
+'''
+breaks = "with --view driver the first frame is the top down view"
+
+[[mutation]]
+row = "LOOP-04"
+tests = [
+  "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    _paint_first_frame(sim, config, screen, alliance_names=sim.robot_alliance_names,
+                       labels=labels, toasts=toasts, ux=ux, td_w=td_w, view=view)
+'''
+new = '''
+    if not auto_start:
+        _paint_first_frame(sim, config, screen, alliance_names=sim.robot_alliance_names,
+                           labels=labels, toasts=toasts, ux=ux, td_w=td_w, view=view)
+'''
+breaks = "with --auto-start the window opens black"
+
+[[mutation]]
+row = "LOOP-07"
+tests = [
+  "tests/test_audit_rest.py::test_strict_lockout_holds_for_every_robot_to_the_last_tick_of_auto",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        return [False] * len(sources)
+'''
+new = '''
+        return [False] + [e.control == ControlSourceKind.HUMAN for e in config.robots[1:]]
+'''
+breaks = "strict lockout holds for robot 0 only; the second driver drives through AUTO"
+
+[[mutation]]
+row = "LOOP-07"
+tests = [
+  "tests/test_audit_rest.py::test_strict_lockout_holds_for_every_robot_to_the_last_tick_of_auto",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    in_auto = auton_sources is not None and int(state.match.match_state) == _MATCH_STATE_AUTO
+'''
+new = '''
+    in_auto = auton_sources is not None and int(state.match.match_state) == _MATCH_STATE_AUTO
+    in_auto = in_auto and float(state.match.elapsed) < 15.0
+'''
+breaks = "the drivers get control after 15 s of the 20 s AUTO period"
+
+[[mutation]]
+row = "LOOP-07"
+tests = [
+  "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+                mask = self._auton_is_idle
+            else:
+'''
+new = '''
+                mask = self._auton_is_idle & ~self._is_human
+            else:
+'''
+breaks = "with strict lockout a human robot whose auton is idle can be driven through AUTO"
+
+[[mutation]]
+row = "LOOP-07"
+tests = [
+  "tests/test_audit_rest.py::test_strict_auto_runs_the_auton_of_every_robot_whatever_drives_it_later",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if routine is None:
+            out.append(None)  # idle auton'''
+new = '''
+        if routine is None or entry.control == ControlSourceKind.IDLE:
+            out.append(None)  # idle auton'''
+breaks = "a robot that is idle in TELEOP does not run its auton either"
+
+[[mutation]]
+row = "LOOP-13"
+tests = [
+  "tests/test_audit_rest.py::test_a_toast_lasts_four_seconds_and_a_repeat_is_not_stacked",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    _TOAST_SECS = 4.0
+'''
+new = '''
+    _TOAST_SECS = 3.0
+'''
+breaks = "toasts last 3 s in place of 4"
+
+[[mutation]]
+row = "LOOP-13"
+tests = [
+  "tests/test_ux_app.py::test_toast_expires_and_dedups",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if not self._toasts or self._toasts[-1][0] != msg:
+'''
+new = '''
+        if msg:
+'''
+breaks = "a repeated toast is stacked again"
+
+[[mutation]]
+row = "LOOP-13"
+tests = [
+  "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+                *(m for (m, _) in self._toasts[-4:]),
+'''
+new = '''
+                *(m for (m, _) in self._toasts[:4]),
+'''
+breaks = "the oldest four toasts are shown, not the newest"
+
+[[mutation]]
+row = "LOOP-13"
+tests = [
+  "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+        shown = [msg[:64] for msg in toasts[-4:]]
+'''
+new = '''
+        shown = [msg[:64] for msg in toasts[-3:]]
+'''
+breaks = "the panel draws three toasts in place of four"
+
+[[mutation]]
+row = "LOOP-13"
+tests = [
+  "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+        shown = [msg[:64] for msg in toasts[-4:]]
+'''
+new = '''
+        shown = [msg[:64] for msg in toasts[:4]]
+'''
+breaks = "the panel draws the oldest four toasts"
+
+[[mutation]]
+row = "LOOP-14"
+tests = [
+  "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    return all(
+        (DEFAULT_BUILD_DIR / asset'''
+new = '''
+    return any(
+        (DEFAULT_BUILD_DIR / asset'''
+breaks = "a cache with only one of robot and field counts as complete"
+
+[[mutation]]
+row = "LOOP-14"
+tests = [
+  "tests/test_ux_app.py::test_explicit_config_always_wins_over_autodetect",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if meshes_explicit:
+'''
+new = '''
+    if meshes_explicit and config.render.meshes:
+'''
+breaks = "an explicit meshes = false is overruled by the auto detect"
+
+[[mutation]]
+row = "LOOP-14"
+tests = [
+  "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+_resolve_meshes(config, render_meshes_explicit(args.config))'''
+new = '''
+_resolve_meshes(config, args.config is not None)'''
+breaks = "any --config file switches the auto detect off, also one that never mentions meshes"
+
+[[mutation]]
+row = "LOOP-14"
+tests = [
+  "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    # No cache: keep primitives, but tell the user how to get feeds.
+    return config, _MESH_FALLBACK_TOAST
+'''
+new = '''
+    # No cache: keep primitives, but tell the user how to get feeds.
+    return config, None
+'''
+breaks = "without a cache the primitives come without the notice"
+
+[[mutation]]
+row = "LOOP-14"
+tests = [
+  "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+update={"render": config.render.model_copy(update={"meshes": True})}'''
+new = '''
+update={"render": config.render.model_copy(update={"meshes": True, "feeds_on": False})}'''
+breaks = "the auto detect turns the meshes on but leaves the feed panel closed"
+
+[[mutation]]
+row = "LOOP-17"
+tests = [
+  "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        side = "LEFT" if a == "blue" else "RIGHT"
+'''
+new = '''
+        side = "LEFT" if a == "red" else "RIGHT"
+'''
+breaks = "the G407 text sends the driver to the wrong end of the field"
+
+[[mutation]]
+row = "LOOP-17"
+tests = [
+  "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+            elif kind == "FOUL_G407":
+                if mine:
+'''
+new = '''
+            elif kind == "FOUL_G407":
+                if ev.robot >= 0:
+'''
+breaks = "the driver is told that somebody else's shot did not count"
+
+[[mutation]]
+row = "LOOP-17"
+tests = [
+  "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+                    self._msg = self._zone_msg(int(ev.robot))
+                    self._msg_until = now + self._MSG_SECS
+'''
+new = '''
+                    self._msg = self._zone_msg(int(ev.robot))
+                    self._msg_until = now + self._FLASH_SECS
+'''
+breaks = "the G407 text is gone after a third of a second"
+
+[[mutation]]
+row = "CTL-02"
+tests = [
+  "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+                        expo=expo,
+                        stick_layout=stick_layout,
+'''
+new = '''
+                        expo=expo,
+'''
+breaks = "the controller manager drops the layout, so 4765 in the config does nothing"
+
+[[mutation]]
+row = "CTL-02"
+tests = [
+  "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    stick_layout: StickLayout = StickLayout.STANDARD
+'''
+new = '''
+    stick_layout: StickLayout = StickLayout.FRC4765
+'''
+breaks = "the default layout is 4765: the right stick translates"
+
+[[mutation]]
+row = "CTL-02"
+tests = [
+  "tests/test_hid.py::test_hidsource_4765_layout_right_stick_translates",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+            tx_axis, ty_axis, rot_axis = m.axis_rx, m.axis_ry, m.axis_lx
+'''
+new = '''
+            tx_axis, ty_axis, rot_axis = m.axis_rx, m.axis_ly, m.axis_lx
+'''
+breaks = "in the 4765 layout forward and back stay on the left stick"
+
+[[mutation]]
+row = "CTL-02"
+tests = [
+  "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+            tx_axis, ty_axis, rot_axis = m.axis_lx, m.axis_ly, m.axis_rx
+'''
+new = '''
+            tx_axis, ty_axis, rot_axis = m.axis_lx, m.axis_ly, m.axis_ry
+'''
+breaks = "in the standard layout the robot rotates with the right stick's vertical axis"
+
+[[mutation]]
+row = "CTL-06"
+tests = [
+  "tests/test_hid.py::test_default_config_gives_the_human_robot_a_pad_slot",
+  "tests/test_audit_rest.py::test_without_auto_bind_only_the_explicit_slot_gets_a_pad",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        auto_bind = config.controls.auto_bind_pads
+'''
+new = '''
+        auto_bind = True
+'''
+breaks = "controls.auto_bind_pads = false is ignored"
+
+[[mutation]]
+row = "CTL-06"
+tests = [
+  "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        while free in slots:
+            free += 1
+'''
+new = '''
+        free = len(slots)
+'''
+breaks = "an unbound robot takes the slot numbered by the count of slots, also when that one is bound explicitly"
+
+[[mutation]]
+row = "CTL-06"
+tests = [
+  "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if free >= _MAX_PADS:
+'''
+new = '''
+        if free >= _MAX_PADS - 1:
+'''
+breaks = "the fifth human robot gets no pad slot"
+
+[[mutation]]
+row = "CTL-06"
+tests = [
+  "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        max_slots: int = 5,
+'''
+new = '''
+        max_slots: int = 4,
+'''
+breaks = "the manager serves four pads in place of five"
+
+[[mutation]]
+row = "CTL-06"
+tests = [
+  "tests/test_hid.py::test_explicit_pad_bindings_keep_their_slots",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if entry.control != ControlSourceKind.HUMAN or i in slots.values():
+'''
+new = '''
+        if i in slots.values():
+'''
+breaks = "scripted and idle robots use up pad slots"
+
+[[mutation]]
+row = "CTL-12"
+tests = [
+  "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.chassis[mask] = 0.0
+'''
+new = '''
+        gated.chassis[mask, :2] = 0.0
+'''
+breaks = "an idle auton robot still turns through AUTO"
+
+[[mutation]]
+row = "CTL-12"
+tests = [
+  "tests/test_shooting.py::test_idle_auton_opt_out_scores_nothing",
+  "tests/test_audit_rest.py::test_a_human_with_an_idle_auton_keeps_the_preloads_through_a_sandbox_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            enabled = enabled & ~self._auton_is_idle
+'''
+new = '''
+            enabled = enabled & ~(self._auton_is_idle & ~self._is_human)
+'''
+breaks = "a human robot with an idle auton fires its preloads in AUTO"
+
+[[mutation]]
+row = "CTL-12"
+tests = [
+  "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.intake_active[mask] = False
+'''
+new = '''
+        gated.intake_active[mask] = np.asarray(controls.intake_active, dtype=bool)[mask]
+'''
+breaks = "an idle auton robot runs its intake through AUTO"
+
+[[mutation]]
+row = "RND-01"
+tests = [
+  "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    fovy = 2.0 * max(half_wid, half_len / aspect)
+'''
+new = '''
+    fovy = 2.0 * half_len / aspect
+'''
+breaks = "in a window wider than about 2:1 the long sides of the field are cut off"
+
+[[mutation]]
+row = "RND-01"
+tests = [
+  "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry",
+  "tests/test_app_e2e.py::test_framing_field_walls_visible_in_composited_window",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    fovy = 2.0 * max(half_wid, half_len / aspect)
+'''
+new = '''
+    fovy = 2.0 * half_wid
+'''
+breaks = "in a 16:9 window both alliance ends are cut off"
+
+[[mutation]]
+row = "RND-01"
+tests = [
+  "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry",
+  "tests/test_app_e2e.py::test_framing_field_walls_visible_in_composited_window",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    half_len = fd.length / 2.0 + m  # x half-extent needed
+'''
+new = '''
+    half_len = fd.length / 2.0  # x half-extent needed
+'''
+breaks = "the margin outside the alliance walls is gone"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_auto_banner_counts_down_to_the_moment_teleop_starts",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+_AUTO_DURATION = 20.0
+'''
+new = '''
+_AUTO_DURATION = 15.0
+'''
+breaks = "the AUTO countdown reaches zero 5 s too early"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+            if not ov.strict_auto and ov.auto_human:
+'''
+new = '''
+            if not ov.strict_auto:
+'''
+breaks = "sandbox AUTO says YOU DRIVE for a robot that no human drives"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+        elif state_code == 2 and ov.teleop_flash:'''
+new = '''
+        elif state_code == 2:'''
+breaks = "the GO banner stays up for the whole of TELEOP"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_auto_banner_counts_down_to_the_moment_teleop_starts",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+            countdown = self._fmt_clock(math.ceil(remaining))
+'''
+new = '''
+            countdown = self._fmt_clock(math.floor(remaining))
+'''
+breaks = "the countdown shows 0:00 for the whole last second of AUTO"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+                    ("MATCH OVER", self._font_med, (g, g, 90)),
+'''
+new = '''
+                    ("TELEOP  —  GO!", self._font_med, (g, g, 90)),
+'''
+breaks = "after the match the banner says GO in place of MATCH OVER"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_ux_app.py::test_teleop_flash_arms_on_auto_to_teleop_edge",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    _FLASH_SECS = 2.0
+'''
+new = '''
+    _FLASH_SECS = 0.2
+'''
+breaks = "the GO flash lasts a fifth of a second"
+
+[[mutation]]
+row = "RND-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_app_tells_the_banner_whether_the_human_drives_in_auto",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        strict_auto=config.match.strict_auto_lockout,
+'''
+new = '''
+        strict_auto=True,
+'''
+breaks = "in the sandbox the banner says AUTONOMOUS RUNNING while the human drives"
+
+[[mutation]]
+row = "RND-06"
+tests = [
+  "tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+                if help_up:
+                    screen.fill((6, 7, 10), (td_w, 0, panel_w, td_h))
+'''
+new = '''
+                if help_up and panel_surf is None:
+                    screen.fill((6, 7, 10), (td_w, 0, panel_w, td_h))
+'''
+breaks = "the camera feeds stay visible beside the help overlay"
+
+[[mutation]]
+row = "RND-06"
+tests = [
+  "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+        dim = pg.Surface((w, h), pg.SRCALPHA)
+        dim.fill((6, 7, 10, 225))
+'''
+new = '''
+        dim = pg.Surface((w, h // 2), pg.SRCALPHA)
+        dim.fill((6, 7, 10, 225))
+'''
+breaks = "only the upper half of the field is dimmed behind the help"
+
+[[mutation]]
+row = "RND-06"
+tests = [
+  "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+        desc_w = x + panel_w - pad_x - desc_x  #'''
+new = '''
+        desc_w = panel_w - 2 * pad_x  #'''
+breaks = "help text wraps to the whole panel and runs out of its right side"
+
+[[mutation]]
+row = "RND-06"
+tests = [
+  "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel",
+]
+file = "pwrdrive/render/hud.py"
+old = '''
+        if all_toasts:
+            self._toast_panel(surf, w - 8, h - 12, all_toasts)
+
+        # --- help / keybinding overlay (drawn last: on top of everything) --------------
+        if ov.help_visible:
+            self._help_overlay(surf, w, h, ov)
+'''
+new = '''
+        if ov.help_visible:
+            self._help_overlay(surf, w, h, ov)
+        if all_toasts:
+            self._toast_panel(surf, w - 8, h - 12, all_toasts)
+'''
+breaks = "toasts are drawn on top of the help overlay"
+
+[[mutation]]
+row = "RND-09"
+tests = [
+  "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would",
+]
+file = "pwrdrive/render/cameras.py"
+old = '''
+def fovy_degrees(camera: str, image_height: int = CAMERA_RES[1]) -> float:'''
+new = '''
+def fovy_degrees(camera: str, image_height: int = CAMERA_RES[0]) -> float:'''
+breaks = "the vertical field of view is computed from the image width: 82.6 deg in place of 66.8"
+
+[[mutation]]
+row = "RND-09"
+tests = [
+  "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would",
+]
+file = "pwrdrive/render/cameras.py"
+old = '''
+    "front_right": (0.136, -0.324, math.radians(-52.904)),
+'''
+new = '''
+    "front_right": (0.136, -0.324, math.radians(-45.0)),
+'''
+breaks = "the front right camera is aimed as the mirror of the front left one, 8 deg off its real mount"
+
+[[mutation]]
+row = "RND-09"
+tests = [
+  "tests/test_cameras.py::test_mount_z_heights_from_cad_plates",
+]
+file = "pwrdrive/render/cameras.py"
+old = '''
+    "front_left": "A",
+'''
+new = '''
+    "front_left": "C",
+'''
+breaks = "the front left camera sits 2 cm too high, on the other front plate"
+
+[[mutation]]
+row = "RND-09"
+tests = [
+  "tests/test_audit_rest.py::test_only_robot_0_carries_cameras_unless_a_robot_asks",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+            return (0,)
+'''
+new = '''
+            return tuple(range(len(self.robots)))
+'''
+breaks = "every robot gets four cameras by default"
+
+[[mutation]]
+row = "RND-09"
+tests = [
+  "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+                "pos": f"{m.pos[0]:.6f} {m.pos[1]:.6f} {m.pos[2]:.6f}",
+'''
+new = '''
+                "pos": f"{m.pos[0]:.6f} {-m.pos[1]:.6f} {m.pos[2]:.6f}",
+'''
+breaks = "left and right camera positions are swapped while they keep looking the same way"
+
+[[mutation]]
+row = "RND-09"
+tests = [
+  "tests/test_visual_scene.py::test_feeds_render_nonblank_and_distinct",
+]
+file = "pwrdrive/render/cameras.py"
+old = '''
+        w, h = CAMERA_RES
+        self._w, self._h = w, h
+'''
+new = '''
+        w, h = CAMERA_RES[0] // 2, CAMERA_RES[1] // 2
+        self._w, self._h = w, h
+'''
+breaks = "the feeds are rendered at 400x300"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+f"{math.cos(tp.yaw / 2):.9f} 0 0 {math.sin(tp.yaw / 2):.9f}"'''
+new = '''
+f"{math.cos(tp.yaw / 2):.9f} 0 0 {-math.sin(tp.yaw / 2):.9f}"'''
+breaks = "tags facing the long sides of the field are turned around, into their structure"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+"pos": f"{tp.pos[0]:.6f} {tp.pos[1]:.6f} {tp.pos[2]:.6f}",
+                "quat": f"{math.cos'''
+new = '''
+"pos": f"{tp.pos[0]:.6f} {tp.pos[1]:.6f} {tp.pos[2] + 0.03:.6f}",
+                "quat": f"{math.cos'''
+breaks = "all tags hang 3 cm too high"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+file = "pwrdrive/assets/apriltags.py"
+old = '''
+0x0683BB6C4C'''
+new = '''
+0x0683BB6C5C'''
+breaks = "tag 17 has one wrong module"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+file = "pwrdrive/assets/apriltags.py"
+old = '''
+            shift = 35 - (r * 6 + c)
+'''
+new = '''
+            shift = 35 - (r * 6 + 5 - c)
+'''
+breaks = "every tag is mirrored left to right"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_apriltags.py::test_embedded_table_matches_canonical",
+]
+file = "pwrdrive/assets/apriltags.py"
+old = '''
+    return _TAG36H11_CODES[tag_id]
+'''
+new = '''
+    return _TAG36H11_CODES[tag_id - 1]
+'''
+breaks = "every panel carries the pattern of the tag before it"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_lighting.py::test_apriltags_are_not_self_luminous",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+_TAG_EMISSION = 0.0
+'''
+new = '''
+_TAG_EMISSION = 0.2
+'''
+breaks = "the tags glow a little by themselves"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    for tp in visual.tag_panels:
+        body = ET.SubElement(
+'''
+new = '''
+    for tp in visual.tag_panels[:-1]:
+        body = ET.SubElement(
+'''
+breaks = "31 of the 32 tags are on the field"
+
+[[mutation]]
+row = "RND-12"
+tests = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+                "mesh": "tag_panel_quad",
+'''
+new = '''
+                "mesh": "tag_panel_quad",
+                "pos": "0.03 0 0",
+'''
+breaks = "the panels float 3 cm in front of the faces they are mounted on"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    diffuse: float = 0.12
+'''
+new = '''
+    diffuse: float = 0.15
+'''
+breaks = "the overhead lights are 25 percent brighter"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    height: float = 9.0  #'''
+new = '''
+    height: float = 6.0  #'''
+breaks = "the lights hang at 6 m, so the carpet is lit unevenly"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_lighting.py::test_default_scene_has_fixed_lights_and_no_headlight",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        {"diffuse": "0 0 0", "specular": "0 0 0", "ambient": f"{amb} {amb} {amb}"},
+'''
+new = '''
+        {"diffuse": "0.1 0.1 0.1", "specular": "0 0 0", "ambient": f"{amb} {amb} {amb}"},
+'''
+breaks = "a dim lamp stays on the lens beside the overhead lights"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_lighting.py::test_shadows_are_off_by_default",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    shadows: bool = False
+'''
+new = '''
+    shadows: bool = True
+'''
+breaks = "shadows are on by default"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_lighting.py::test_headlight_mode_still_reproduces_the_old_scene",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+{"diffuse": "0.7 0.7 0.7", "ambient": "0.4 0.4 0.4"}'''
+new = '''
+{"diffuse": "0.5 0.5 0.5", "ambient": "0.4 0.4 0.4"}'''
+breaks = "headlight mode is darker than the old scene it is kept for"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_audit_rest.py::test_shadows_darken_the_carpet_beside_a_robot_only_when_asked_for",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    casters = set(order[: lt.shadow_casters]) if lt.shadows else set()
+'''
+new = '''
+    casters = set()
+'''
+breaks = "shadows = true casts no shadow"
+
+[[mutation]]
+row = "RND-13"
+tests = [
+  "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+                "cutoff": "120",
+                "exponent": "0",
+'''
+new = '''
+                "cutoff": "45",
+                "exponent": "0",
+'''
+breaks = "each light is a 45 degree spot: pools of light with dark carpet between"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest",
+]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+                    self._feeds_setup(feed_robot, cams, self._feed_store),
+                    target_fps=cfg.feed_fps,
+'''
+new = '''
+                    self._feeds_setup(feed_robot, cams, self._feed_store),
+                    target_fps=cfg.fps,
+'''
+breaks = "the camera feeds are rendered at 60 fps in place of 24 and starve the main view"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_a_snapshot_keeps_its_own_tick_while_the_physics_moves_on",
+]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+        qpos=np.array(sim._data.qpos, copy=True),'''
+new = '''
+        qpos=np.asarray(sim._data.qpos),'''
+breaks = "a snapshot is a view of the live state: a worker draws a half stepped scene"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_hiding_the_tags_in_the_exported_frames_does_not_touch_the_live_model",
+]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+        self._model = copy.deepcopy(sim.model)
+'''
+new = '''
+        self._model = sim.model
+'''
+breaks = "the workers draw from the live model, so hiding the tags on the export changes the simulator's own model"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    fps: int = 60
+'''
+new = '''
+    fps: int = 30
+'''
+breaks = "the main view is rendered at 30 fps"
+why_elsewhere = "the row's behaviour is a default value, and the config model is where it is declared"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest",
+]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+                    if fresher is not None:
+                        snap = fresher
+'''
+new = '''
+                    if fresher is None:
+                        snap = fresher
+'''
+breaks = "a paced worker draws the stale snapshot it was woken with"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_drawing_an_old_snapshot_leaves_the_live_physics_alone",
+]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+            data = mujoco.MjData(model)
+            td = TopDownRenderer(sim, model=model)
+'''
+new = '''
+            data = sim._data
+            td = TopDownRenderer(sim, model=model)
+'''
+breaks = "the top down worker writes its snapshot into the live physics state"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest",
+]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+                next_allowed = max(next_allowed + self._period, t_done)
+'''
+new = '''
+                next_allowed = t_done + self._period
+'''
+breaks = "the render time is added to the frame period, so the target rate is never reached"
+
+[[mutation]]
+row = "RND-16"
+tests = [
+  "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    feed_fps: int = 24  #'''
+new = '''
+    feed_fps: int = 12  #'''
+breaks = "the feeds are rendered at 12 fps"
+why_elsewhere = "the row's behaviour is a default value, and the config model is where it is declared"
+
+[[mutation]]
+row = "RND-17"
+tests = [
+  "tests/test_cameras.py::test_camera_centers_stay_clear_of_walls_by_near_plane",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+{"znear": "0.001"}'''
+new = '''
+{"znear": "0.01"}'''
+breaks = "MuJoCo's own near plane: a scraped wall is cut away"
+
+[[mutation]]
+row = "RND-17"
+tests = [
+  "tests/test_cameras.py::test_camera_centers_stay_clear_of_walls_by_near_plane",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+{"znear": "0.001"}'''
+new = '''
+{"znear": "0.006"}'''
+breaks = "the near plane is six times farther than it was set"
+
+[[mutation]]
+row = "IO-08"
+tests = [
+  "tests/test_fakerobot.py::test_global_pose_absent_without_external_source",
+]
+file = "pwrdrive/fakerobot/external_pose.py"
+old = '''
+    def poll(self, robot_index: int, now_us: int) -> ExternalPose | None:  # noqa: ARG002
+        return None
+'''
+new = '''
+    def poll(self, robot_index: int, now_us: int) -> ExternalPose | None:  # noqa: ARG002
+        return ExternalPose(0.0, 0.0, 0.0)
+'''
+breaks = "without an estimator Global/pose is published as the field corner"
+
+[[mutation]]
+row = "IO-08"
+tests = [
+  "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one",
+]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+                ts = ext.timestamp_us if ext.timestamp_us is not None else now_us
+'''
+new = '''
+                ts = now_us
+'''
+breaks = "a pose is stamped with the time of publication, so a stale one looks fresh"
+
+[[mutation]]
+row = "IO-08"
+tests = [
+  "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one",
+]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            ext = self._external_pose.poll(i, now_us)
+'''
+new = '''
+            ext = self._external_pose.poll(i, now_us) or type("True", (), dict(x=x, y=y, yaw=yaw, timestamp_us=None))
+'''
+breaks = "without an estimator the true pose is published as the estimate"
+
+[[mutation]]
+row = "IO-08"
+tests = [
+  "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one",
+]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            ext = self._external_pose.poll(i, now_us)
+'''
+new = '''
+            ext = self._external_pose.poll(0, now_us)
+'''
+breaks = "every robot gets the estimate of robot 0"
+
+[[mutation]]
+row = "IO-08"
+tests = [
+  "tests/test_fakerobot.py::test_global_pose_present_with_external_source",
+]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+                pubs[f"{p}/Global/pose_arr"].set([ext.x, ext.y, ext.yaw], ts)
+'''
+new = '''
+                pubs[f"{p}/Global/pose_arr"].set([x, y, yaw], ts)
+'''
+breaks = "the array form of Global/pose carries the true pose"
+
+[[mutation]]
+row = "IO-08"
+tests = [
+  "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one",
+]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+                    Pose2d(ext.x, ext.y, Rotation2d(ext.yaw)), ts
+'''
+new = '''
+                    Pose2d(ext.x, ext.y, Rotation2d(yaw)), ts
+'''
+breaks = "the heading of Global/pose is the true one"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+    p = cv2.undistortPoints(q, K, dist, P=K).reshape(h, w, 2)
+'''
+new = '''
+    p = cv2.undistortPoints(q, K, dist * [1, 1, 0, 0, 1], P=K).reshape(h, w, 2)
+'''
+breaks = "the tangential part of the lens is left out"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+    return np.ascontiguousarray(rgb[:, :, ::-1])
+'''
+new = '''
+    return np.ascontiguousarray(rgb)
+'''
+breaks = "red and blue are swapped in the exported frames"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+        t = time.time()
+'''
+new = '''
+        t = time.monotonic()
+'''
+breaks = "frames carry the time since boot, not the wall clock"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_the_export_runs_at_30_fps_whatever_the_display_feeds_do",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+    rate_hz: float = 30.0
+'''
+new = '''
+    rate_hz: float = 24.0
+'''
+breaks = "24 fps in place of 30 by default"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+{c: Distorter(CAMERA_CALIB[c]) for c in self._cameras}'''
+new = '''
+{c: Distorter(CAMERA_CALIB["front_left"]) for c in self._cameras}'''
+breaks = "every camera gets the lens of the front left one"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+                    self._emit(cam, fr.render_from(data, cam))
+'''
+new = '''
+                    self._emit(cam, fr.render_from(data, self._cameras[0]))
+'''
+breaks = "all four streams show the front left camera"
+
+[[mutation]]
+row = "PER-01"
+tests = [
+  "tests/test_audit_rest.py::test_the_export_runs_at_30_fps_whatever_the_display_feeds_do",
+]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+            target_fps=self.config.rate_hz,
+'''
+new = '''
+            target_fps=pipeline._sim.config.render.feed_fps,
+'''
+breaks = "the export runs at the rate of the display feeds"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_record.py::test_roundtrip_state_bit_exact",
+]
+file = "pwrdrive/record/schema.py"
+old = '''
+np.asarray(state.robot_last_controls, dtype=np.float64).reshape(-1)'''
+new = '''
+np.asarray(controls.chassis, dtype=np.float64).reshape(-1)'''
+breaks = "the effective command is overwritten with the requested one"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what",
+]
+file = "pwrdrive/record/schema.py"
+old = '''
+np.asarray(state.robot_turret_err, dtype=np.float64).reshape(-1)'''
+new = '''
+np.abs(np.asarray(state.robot_turret_err, dtype=np.float64)).reshape(-1)'''
+breaks = "the turret error loses its sign"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_record.py::test_roundtrip_state_bit_exact",
+]
+file = "pwrdrive/record/writer.py"
+old = '''
+            if item is _SENTINEL:
+                self._flush_pending()
+'''
+new = '''
+            if item is _SENTINEL:
+'''
+breaks = "the last up to 199 ticks of a session are lost at close"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_record.py::test_controls_roundtrip_exact",
+]
+file = "pwrdrive/record/schema.py"
+old = '''
+    ("ctrl_chassis", 3, "float64"),'''
+new = '''
+    ("ctrl_chassis", 3, "float32"),'''
+breaks = "the recorded commands are rounded to single precision"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what",
+]
+file = "pwrdrive/record/schema.py"
+old = '''
+    row["ctrl_wrist_cmd"] = wrist_cmd
+'''
+new = '''
+    row["ctrl_wrist_cmd"] = np.full(n_robots, -1, dtype=np.int8)
+'''
+breaks = "wrist commands are always recorded as AUTO"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_audit_rest.py::test_the_header_spells_out_the_settings_that_were_left_at_their_defaults",
+]
+file = "pwrdrive/record/writer.py"
+old = '''
+        "config": config.model_dump(mode="json"),
+'''
+new = '''
+        "config": config.model_dump(mode="json", exclude_defaults=True),
+'''
+breaks = "the header leaves out every default, so a later change of a default changes what an old session means"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what",
+]
+file = "pwrdrive/record/writer.py"
+old = '''
+                    robot=int(ev.robot),
+'''
+new = '''
+                    robot=-1,
+'''
+breaks = "shots are recorded without the robot that fired"
+
+[[mutation]]
+row = "REC-01"
+tests = [
+  "tests/test_record.py::test_events_recorded_and_aligned",
+  "tests/test_shooting.py::test_recording_round_trip_v7",
+]
+file = "pwrdrive/record/writer.py"
+old = '''
+            if ev_rows:
+'''
+new = '''
+            if ev_rows and not self._events:
+'''
+breaks = "only the first tick with events is kept"
+
+[[mutation]]
+row = "REC-04"
+tests = [
+  "tests/test_audit_rest.py::test_the_header_and_the_controls_alone_play_the_same_match_again",
+]
+file = "pwrdrive/record/reader.py"
+old = '''
+shoot=np.asarray(r["ctrl_shoot"], dtype=np.bool_)'''
+new = '''
+shoot=np.asarray(r["ctrl_extake"], dtype=np.bool_)'''
+breaks = "the shoot button of a recording is read from the unclog column"
+
+[[mutation]]
+row = "REC-04"
+tests = [
+  "tests/test_audit_rest.py::test_the_header_and_the_controls_alone_play_the_same_match_again",
+]
+file = "pwrdrive/record/reader.py"
+old = '''
+            wrist_cmd=np.asarray(r["ctrl_wrist_cmd"], dtype=np.int8).reshape(n),
+'''
+new = '''
+            wrist_cmd=np.full(n, -1, dtype=np.int8),
+'''
+breaks = "wrist commands are not replayed"
+
+[[mutation]]
+row = "REC-04"
+tests = [
+  "tests/test_record_resim.py::test_practice_mode_resimulation_bit_identical",
+]
+file = "pwrdrive/record/reader.py"
+old = '''
+            match_start_tick=int(data.get("match_start_tick", 0)),
+'''
+new = '''
+            match_start_tick=min(int(data.get("match_start_tick", 0)), 0),
+'''
+breaks = "a match that was started late is said to have started at reset"
+
+[[mutation]]
+row = "REC-04"
+tests = [
+  "tests/test_record_resim.py::test_resimulation_bit_identical",
+]
+file = "pwrdrive/record/reader.py"
+old = '''
+        return Config.model_validate(self.header.config)
+'''
+new = '''
+        return Config.model_validate(self.header.config | {"seed": 0})
+'''
+breaks = "the rebuilt config forgets the seed"
+
+[[mutation]]
+row = "REC-04"
+tests = [
+  "tests/test_record_resim.py::test_resimulation_bit_identical",
+  "tests/test_record_resim.py::test_resimulation_matches_recorded_events",
+  "tests/test_record_resim.py::test_practice_mode_resimulation_bit_identical",
+]
+file = "pwrdrive/record/reader.py"
+old = '''
+        if gi == self._cache_rg:
+'''
+new = '''
+        if self._cache_rg >= 0:
+'''
+breaks = "after the first 200 ticks the reader repeats them"
+
+[[mutation]]
+row = "REC-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud",
+]
+file = "pwrdrive/app/replay.py"
+old = '''
+            qpos_full[a + 3 : a + 7] = state.robot_quat[i]
+'''
+new = '''
+            qpos_full[a + 3 : a + 7] = _QUAT_IDENTITY
+'''
+breaks = "replayed robots always face the red wall"
+
+[[mutation]]
+row = "REC-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud",
+]
+file = "pwrdrive/app/replay.py"
+old = '''
+        for b in range(self._pool):
+'''
+new = '''
+        for b in range(self._pool - self._n):
+'''
+breaks = "the last balls of the pool stay where the reset put them"
+
+[[mutation]]
+row = "REC-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud",
+]
+file = "pwrdrive/app/replay.py"
+old = '''
+        rgb = hud.render(rgb, state, alliance_names)
+        return rgb
+'''
+new = '''
+        return rgb
+'''
+breaks = "the replay has no HUD"
+
+[[mutation]]
+row = "REC-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud",
+]
+file = "pwrdrive/app/replay.py"
+old = '''
+        state = reader.state_at(tick)
+        scene.apply(state)
+'''
+new = '''
+        state = reader.state_at(tick)
+        scene.apply(reader.state_at(max(tick - 1, 0)))
+'''
+breaks = "the picture is one tick behind the HUD"
+
+[[mutation]]
+row = "REC-05"
+tests = [
+  "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud",
+]
+file = "pwrdrive/app/replay.py"
+old = '''
+        rgb = hud.render(rgb, state, alliance_names)
+'''
+new = '''
+        rgb = hud.render(rgb, state, alliance_names[::-1])
+'''
+breaks = "the HUD of a replay gives every robot the other end's alliance colour"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_shared_dynamics.py::test_golden_trace_is_reproduced_at_both_hosts_step_sizes",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    lat_cap = np.sqrt(np.maximum(grip_cap**2 - f_long_c**2, 0.0))
+'''
+new = '''
+    lat_cap = grip_cap
+'''
+breaks = "a wheel at full drive keeps its full side grip: a friction square in both sims"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_shared_dynamics.py::test_golden_trace_is_reproduced_at_both_hosts_step_sizes",
+  "tests/test_shared_dynamics.py::test_the_tracker_surrogate_tracks_the_torque_law",
+  "tests/test_shared_dynamics.py::test_the_core_defaults_match_robot_params",
+]
+file = "pwrdrive/dynamics/params.py"
+old = '''
+    "drive_supply_limit": "drive_supply_limit",
+'''
+new = '''
+    "drive_supply_limit": "drive_stator_limit",
+'''
+breaks = "the supply limit of both sims is read from the stator limit"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_audit_rest.py::test_every_wrist_number_of_the_config_reaches_the_shared_wrist",
+]
+file = "pwrdrive/dynamics/params.py"
+old = '''
+    "a_brake": "wrist_a_brake",
+'''
+new = '''
+    "a_brake": "wrist_a_up",
+'''
+breaks = "the arm brakes with half its measured authority in both sims"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_shared_dynamics.py::test_the_tracker_surrogate_tracks_the_torque_law",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+        _e(p.accel_a0, nd) - _e(p.accel_droop, nd) * sf * v_roll, 0.0
+'''
+new = '''
+        _e(p.accel_a0, nd) - 0.8 * _e(p.accel_droop, nd) * sf * v_roll, 0.0
+'''
+breaks = "the 2D motor ceiling droops 20 percent less with speed than the 3D motor"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_audit_rest.py::test_the_arm_of_the_3d_sim_follows_the_configured_wrist",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._wrist_p = from_mechanism_config(config.mechanism)
+'''
+new = '''
+        self._wrist_p = from_mechanism_config(type(config.mechanism)())
+'''
+breaks = "the 3D sim integrates a wrist with fixed constants, whatever the config says"
+why_elsewhere = "the row is about the hosts using the shared model; a private copy can only appear in a host"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_wrist.py::test_both_hosts_integrate_the_same_wrist",
+]
+file = "pwrdrive/sim2d/mechanism2d.py"
+old = '''
+        state.wrist.advance(dt, self.p)
+'''
+new = '''
+        state.wrist.sp[...] = state.wrist.sp_cmd
+        state.wrist.advance(dt, self.p)
+'''
+breaks = "the 2D wrist skips the 50 ms dead time that the 3D wrist has"
+why_elsewhere = "the row is about the hosts using the shared model; a private copy can only appear in a host"
+
+[[mutation]]
+row = "LIB-09"
+tests = [
+  "tests/test_audit_rest.py::test_the_2d_sim_drives_on_the_robot_params_of_the_3d_sim",
+]
+file = "pwrdrive/sim2d/params.py"
+old = '''
+    return from_robot_params(_RP, drive_law="tracker", **overrides)
+'''
+new = '''
+    return from_robot_params(_RP, drive_law="tracker", **({"wheel_cof": 1.0} | overrides))
+'''
+breaks = "the 2D sim has its own tire grip"
+why_elsewhere = "the row is about the hosts using the shared model; a private copy can only appear in a host"
+
+[[mutation]]
+row = "AST-03"
+tests = [
+  "tests/test_audit_rest.py::test_check_fails_for_one_edited_digit_and_for_a_missing_file",
+]
+file = "scripts/gen_field_from_cad.py"
+old = '''
+                file=sys.stderr,
+            )
+            return 1
+'''
+new = '''
+                file=sys.stderr,
+            )
+            return 0
+'''
+breaks = "--check says STALE but exits 0"
+
+[[mutation]]
+row = "AST-03"
+tests = [
+  "tests/test_audit_rest.py::test_check_fails_for_one_edited_digit_and_for_a_missing_file",
+]
+file = "scripts/gen_field_from_cad.py"
+old = '''
+        if current != text:
+'''
+new = '''
+        if len(current) != len(text):
+'''
+breaks = "--check misses an edited digit"
+
+[[mutation]]
+row = "AST-03"
+tests = [
+  "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad",
+]
+file = "scripts/gen_field_from_cad.py"
+old = '''
+BASE_Z = 0.5
+'''
+new = '''
+BASE_Z = 0.8
+'''
+breaks = "the footprints are read from a thicker slice, so upper trim widens the colliders"
+
+[[mutation]]
+row = "AST-03"
+tests = [
+  "tests/test_audit_rest.py::test_make_field_rewrites_the_file_the_sim_reads_from_the_cad",
+]
+file = "scripts/gen_field_from_cad.py"
+old = '''
+    _OUT_TOML.write_text(text)
+'''
+new = '''
+    _OUT_TOML.with_suffix(".new").write_text(text)
+'''
+breaks = "make field writes the TOML beside the one the sim reads"
+
+[[mutation]]
+row = "AST-03"
+tests = [
+  "tests/test_audit_rest.py::test_make_field_rewrites_the_file_the_sim_reads_from_the_cad",
+]
+file = "Makefile"
+old = '''
+	uv run python -m scripts.gen_field_from_cad
+'''
+new = '''
+	uv run python -m scripts.gen_field_from_cad --check
+'''
+breaks = "make field only checks and never writes"
+why_elsewhere = "`make field` itself is a target of the Makefile"
+
+[[mutation]]
+row = "PRF-02"
+tests = [
+  "tests/test_perf_step5.py::test_meshed_physics_holds_realtime",
+  "tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        if controls.chassis.shape != (self._n, 3):
+'''
+new = '''
+        import time; time.sleep(0.020)
+        if controls.chassis.shape != (self._n, 3):
+'''
+breaks = "every tick takes 20 ms longer: physics is at best at real time"

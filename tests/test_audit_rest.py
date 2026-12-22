@@ -204,34 +204,40 @@ def ticks_of(n: int):
 DRIVERS = {
     "robot": {"start_pose": (2.4, 7.0, 0.0)},
     "others": (
-        entry("human without a pad", "human", (2.4, 4.9, 0.0)),
+        entry("on the pad", "human", (2.4, 4.9, 0.0), pad="pad0"),
         entry("idle in teleop", "idle", (2.4, 1.0, 0.0)),
     ),
     "solver": FAST,
 }
 
 
-def _through_auto(strict: bool, *held: int) -> App:
+def _through_auto(held: bool) -> App:
+    pad = Pad()
+
     def script(app):
         yield 2
         key(pygame.K_m)
         yield 3
-        for k in held:
-            app.down(k)
+        if held:
+            for k in (pygame.K_w, pygame.K_q, pygame.K_z, pygame.K_x):
+                app.down(k)
+            pad.axes[0] = -1.0
         yield 1150
 
-    config = box_config(match={"strict_auto_lockout": strict}, **DRIVERS)
-    return App().run(config, script)
+    config = box_config(match={"strict_auto_lockout": True}, **DRIVERS)
+    with pytest.MonkeyPatch.context() as mp:
+        Usb(mp, pad)
+        return App().run(config, script)
 
 
 @pytest.fixture(scope="module")
 def strict_hands_off() -> App:
-    return _through_auto(True)
+    return _through_auto(False)
 
 
 @pytest.fixture(scope="module")
-def strict_keys_held() -> App:
-    return _through_auto(True, pygame.K_w, pygame.K_q, pygame.K_z, pygame.K_x)
+def strict_controls_held() -> App:
+    return _through_auto(True)
 
 
 def _auto(app: App) -> tuple[int, int]:
@@ -243,30 +249,32 @@ def _auto(app: App) -> tuple[int, int]:
 
 @box
 def test_strict_lockout_holds_for_every_robot_to_the_last_tick_of_auto(
-    strict_hands_off, strict_keys_held
+    strict_hands_off, strict_controls_held
 ):
-    start, stop = _auto(strict_keys_held)
+    start, stop = _auto(strict_controls_held)
     assert _auto(strict_hands_off) == (start, stop)
     for at in range(start + 1, stop):
-        a, b = strict_hands_off.ticks[at].controls, strict_keys_held.ticks[at].controls
+        a, b = strict_hands_off.ticks[at].controls, strict_controls_held.ticks[at].controls
         for name in ("chassis", "intake_active", "extake", "shoot", "wrist_cmd"):
             assert np.array_equal(getattr(a, name), getattr(b, name)), (
-                f"the keys changed {name} {(at - start) * 0.02:.2f} s into AUTO"
+                f"the drivers changed {name} {(at - start) * 0.02:.2f} s into AUTO"
             )
-    held = commands(strict_keys_held, 0, stop + 1)
-    assert np.allclose(held, [3.5, 0.0, 7.605], atol=0.001), "the keys were live again in TELEOP"
-    assert not commands(strict_hands_off, 0, stop + 1).any()
+    for robot, asked in ((0, [3.5, 0.0, 7.605]), (1, LEFT)):
+        held = commands(strict_controls_held, robot, stop + 1)
+        assert np.allclose(held, asked, atol=0.001), f"robot {robot} is not driven in TELEOP"
+        assert not commands(strict_hands_off, robot, stop + 1).any()
 
 
 @box
-def test_strict_auto_runs_the_auton_of_every_robot_whatever_drives_it_later(strict_keys_held):
-    start, stop = _auto(strict_keys_held)
+def test_strict_auto_runs_the_auton_of_every_robot_whatever_drives_it_later(strict_controls_held):
+    start, stop = _auto(strict_controls_held)
     for robot in range(3):
-        auton = commands(strict_keys_held, robot, start + 1, stop)
+        auton = commands(strict_controls_held, robot, start + 1, stop)
         assert np.allclose(auton[:20], FORWARD, atol=0.001), f"robot {robot} ran no auton"
-        assert all(t.controls.intake_active[robot] for t in strict_keys_held.ticks[start + 1:][:20])
-    for robot in (1, 2):
-        assert not commands(strict_keys_held, robot, stop + 1).any()
+        assert all(
+            t.controls.intake_active[robot] for t in strict_controls_held.ticks[start + 1 :][:20]
+        )
+    assert not commands(strict_controls_held, 2, stop + 1).any()
 
 
 def _idle_auton(*, strict: bool, control: str = "human", auton: str = "idle") -> Sim:
@@ -328,8 +336,8 @@ def test_a_toast_lasts_four_seconds_and_a_repeat_is_not_stacked():
     shown = [t.overlay.toasts for t in app.ticks]
     first = next(i for i, t in enumerate(shown) if t)
     assert "feed" in shown[first][0]
-    assert {len(t) for t in shown[first:first + 199]} == {1}, "a repeated toast was stacked"
-    assert not any(shown[first + 201:]), "the toast outlived its four seconds"
+    assert {len(t) for t in shown[first : first + 199]} == {1}, "gone early, or stacked"
+    assert not any(shown[first + 201 :]), "the toast outlived its four seconds"
 
 
 def test_the_newest_four_toasts_are_the_ones_on_screen():
@@ -534,9 +542,7 @@ def _banner(monkeypatch, code: int, elapsed: float = 0.0, **overlay) -> str:
 def test_the_auto_banner_counts_down_to_the_moment_teleop_starts(monkeypatch, sandbox):
     left = {0.0: "0:20", 0.5: "0:20", 7.3: "0:13", 15.5: "0:05", 19.0: "0:01", 19.9: "0:01"}
     for elapsed, clock in left.items():
-        words = _banner(
-            monkeypatch, AUTO, elapsed, strict_auto=not sandbox, auto_human=sandbox
-        )
+        words = _banner(monkeypatch, AUTO, elapsed, strict_auto=not sandbox, auto_human=sandbox)
         assert words.endswith(f"at {clock}"), f"{elapsed} s into AUTO: {words}"
 
 
@@ -578,15 +584,14 @@ def test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel(mon
         w, h = size
         lit = _hud(hud, pre, down, size=size, level=200)
         dim = _hud(hud, pre, up, size=size, level=200)
-        assert (lit[h // 2 :, :30].mean(axis=(1, 2)) > 60).any()
-        assert dim[:, :30].max() < 60 and dim[:, -30:].max() < 60, "part of the field is not dimmed"
-
         texts = _texts(monkeypatch, pre, up, size=size)
         first = next(i for i, (text, _) in enumerate(texts) if "KEYS & RULES" in text)
         words = [rect for _, rect in texts[first:]]
         assert len(words) > 20
         left, right = min(r.left for r in words), max(r.right for r in words)
         assert left >= 40 and right <= w - left, f"help text from {left} to {right} of {w} px"
+        assert (lit[h // 2 :, :30].mean(axis=(1, 2)) > 60).any()
+        assert dim[:, :30].max() < 60 and dim[:, -30:].max() < 60, "part of the field is not dimmed"
 
         shown = [
             np.abs(
