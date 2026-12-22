@@ -15,7 +15,6 @@ from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry, 
 from pwrdrive.core.sim import Controls, Sim
 
 TICK = 0.02
-SUBSTEPS = 5
 OPEN_LANE = (6.4, 1.0, 0.0)
 _MINIMAL_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 
@@ -105,7 +104,7 @@ def test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does():
     sim = _sim()
     _drive(sim, [0.0, 3.5, 0.0], 80)
     theta0 = sim.module_state()[0][0].copy()
-    turn = _drive(sim, [3.5, 0.0, 0.0], 60)
+    turn = _drive(sim, [3.5, 0.0, 0.0], 40)
     travel_turn = max(
         float(np.abs((th - theta0 + np.pi) % (2 * np.pi) - np.pi).max()) for _, th, _, _ in turn
     )
@@ -115,26 +114,35 @@ def test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does():
 
 
 def test_azimuth_rate_never_exceeds_the_identified_ceiling():
-    """theta_dot = clamp(steer_k * error, +-steer_rate_max), integrated at the 4 ms substep.
-    The bound below is per TICK, i.e. 5 substeps."""
-    rp = RobotParams()
-    sim = _sim(start_pose=(8.3, 4.0, 0.0))
-    c = Controls.zeros(1)
-    rng = np.random.default_rng(1)
-    prev = sim.module_state()[0][0].copy()
-    worst = 0.0
-    for k in range(300):
-        if k % 7 == 0:
-            c.chassis[0] = [rng.uniform(-3.5, 3.5), rng.uniform(-3.5, 3.5), rng.uniform(-7.6, 7.6)]
-        _step_on_carpet(sim, c)
-        th = sim.module_state()[0][0]
-        worst = max(worst, float(np.abs((th - prev + np.pi) % (2 * np.pi) - np.pi).max()))
-        prev = th.copy()
-    limit = rp.steer_rate_max * SUBSTEPS * (TICK / SUBSTEPS)
-    assert worst <= limit + 1e-9, (
-        f"azimuth moved {np.degrees(worst):.1f} deg in one tick, ceiling is "
-        f"{np.degrees(limit):.1f} deg"
-    )
+    """350 deg/s is 7.0 deg a tick. The identified gain of 4 1/s on an error of at most 90 deg
+    peaks at 6.9 deg a tick, below the ceiling, so a tenfold gain is what makes it bind."""
+    worst = {}
+    for steer_k in (4.0, 40.0):
+        sim = _sim(start_pose=(8.3, 4.0, 0.0), steer_k=steer_k)
+        c = Controls.zeros(1)
+        rng = np.random.default_rng(1)
+        prev = sim.module_state()[0][0].copy()
+        worst[steer_k] = 0.0
+        for k in range(300):
+            if k % 7 == 0:
+                c.chassis[0] = [
+                    rng.uniform(-3.5, 3.5), rng.uniform(-3.5, 3.5), rng.uniform(-7.6, 7.6)
+                ]  # fmt: skip
+            _step_on_carpet(sim, c)
+            th = sim.module_state()[0][0]
+            moved = np.degrees(np.abs((th - prev + np.pi) % (2 * np.pi) - np.pi).max())
+            worst[steer_k] = max(worst[steer_k], float(moved))
+            prev = th.copy()
+    assert 6.5 < worst[4.0] < 7.0
+    assert worst[40.0] == pytest.approx(7.0, abs=0.01)
+
+
+def test_azimuth_closes_on_its_command_at_4_per_second():
+    """One tick of latency, then a 90 deg step has 90 exp(-4 t) left."""
+    hist = _drive(_sim(), [0.0, 3.5, 0.0], 31)
+    turned = [np.degrees(theta).mean() for _, theta, _, _ in hist]
+    assert turned[0] == 0.0
+    assert [turned[10], turned[20], turned[30]] == pytest.approx([49.6, 71.8, 81.8], abs=0.3)
 
 
 def test_force_follows_the_wheel_not_the_command():
