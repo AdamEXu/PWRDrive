@@ -724,10 +724,9 @@ def test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited(tmp_pat
     Project(tmp_path, {"tests/ledger.toml": TRANCHES,
                        "tests/ledger_mutations/demo.toml": "".join(entries)})  # fmt: skip
     mutate = tool("ledger_mutate")
-    assert mutate.tranches(mutate.load_ledger(tmp_path)) == {
-        1: ["EDITED", "INHERITED", "NEW-AT-P0", "FEATURE"],
-        2: ["LATE", "NEVER"],
-    }
+    rows, counted = mutate.membership(mutate.load_ledger(tmp_path))
+    assert rows == {1: ["EDITED", "INHERITED", "NEW-AT-P0", "FEATURE"], 2: ["LATE", "NEVER"]}
+    assert counted == mutate.load_ledger(tmp_path)["meta"]["mutation_tranches"]
     chosen, missing = mutate.select_for_tranche(tmp_path, 1)
     assert [m.row for m in chosen] == ["EDITED", "INHERITED"]
     assert missing == [
@@ -748,7 +747,9 @@ def test_a_tranche_whose_size_differs_from_the_ledger_is_refused(tmp_path, name)
 
 def test_the_committed_ledger_has_the_tranches_of_the_design():
     mutate = tool("ledger_mutate")
-    first, second = mutate.tranches(mutate.load_ledger(ROOT)).values()
+    rows, counted = mutate.membership(mutate.load_ledger(ROOT))
+    assert counted == mutate.load_ledger(ROOT)["meta"]["mutation_tranches"]
+    first, second = rows.values()
     assert (len(first), len(second)) == (160, 28)
     assert {"PRF-02", "PRF-03", "PRF-09", "PHY-14", "SIM-07", "SIM-08", "PHY-28"} <= set(first)
     assert {"PHY-07", "PHY-10", "PHY-16", "GAME-18", "GAME-20", "GAME-21", "GAME-22"} <= set(second)

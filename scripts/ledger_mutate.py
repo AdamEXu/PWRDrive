@@ -652,8 +652,8 @@ def target_problems(rows: dict[str, dict], mutations: list[Mutation]) -> list[st
     ]  # fmt: skip
 
 
-def tranches(ledger: dict) -> dict[int, list[str]]:
-    """The rows of each tranche by SPEC section 9 rule 2, held to the ledger's own counts."""
+def membership(ledger: dict) -> tuple[dict[int, list[str]], dict[str, int]]:
+    """The rows of each tranche by SPEC section 9 rule 2, and their counts."""
     exposed = set(ledger["first_edit"]) | set(ledger["inherited"])
     out: dict[int, list[str]] = {1: [], 2: []}
     waiting = []
@@ -670,9 +670,14 @@ def tranches(ledger: dict) -> dict[int, list[str]]:
     counted = {"tranche_1": len(out[1]), "tranche_2": len(out[2]),
                "tranche_2_files_never_edited": len(out[2]) - len(waiting),
                "tranche_2_baseline_test_due_P1": len(waiting)}  # fmt: skip
+    return out, counted
+
+
+def tranches(ledger: dict) -> dict[int, list[str]]:
+    rows, counted = membership(ledger)
     if counted != (stated := ledger["meta"]["mutation_tranches"]):
         raise ToolError(f"[meta.mutation_tranches] says {stated}, the rows give {counted}")
-    return out
+    return rows
 
 
 def unaudited(rows: Iterable[dict], mutations: list[Mutation]) -> list[str]:
