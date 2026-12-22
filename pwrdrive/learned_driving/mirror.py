@@ -1,7 +1,8 @@
 """A laptop copy of everything a training run needs to resume, each file checked by SHA-256.
 
-`write` stores each file under its hash and then replaces `manifest.json`, so a save cut short
-leaves the previous manifest and the files it names intact. `read` checks every file the
+`write` stores each file as blobs/SHA256.npz, whatever its source is called, so a file recovered
+from here keeps its place when it is saved again. It then replaces `manifest.json`, so a save cut
+short leaves the previous manifest and the files it names intact. `read` checks every file the
 manifest names before handing any of them out.
 """
 
@@ -17,7 +18,7 @@ import time
 from pathlib import Path
 
 MANIFEST = "manifest.json"
-STORE = "files"
+STORE = "blobs"
 # Exit codes of a trainer that refused to start; scripts/learned_driving/lib.sh does not retry them.
 STALE_EXIT = 3
 UNVERIFIED_EXIT = 4
@@ -62,7 +63,7 @@ def write(folder: Path, files: dict[str, Path], **info) -> dict:
     for name, source in files.items():
         source = Path(source)
         digest = sha256(source)
-        kept = store / f"{digest[:16]}_{source.name}"
+        kept = store / f"{digest}.npz"
         if not kept.exists():
             tmp = kept.with_name(kept.name + ".tmp")
             shutil.copyfile(source, tmp)
