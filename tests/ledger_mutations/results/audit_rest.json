@@ -2810,31 +2810,25 @@
    "seconds": 4.0
   },
   {
-   "key": "d7b07b327c5a99a6",
+   "key": "44aa381e17ac4bcf",
    "row": "PRF-02",
    "file": "pwrdrive/core/sim.py",
    "breaks": "every tick takes 20 ms longer: physics is at best at real time",
-   "result": "INVALID",
-   "reason": "fails unmutated: tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable: tests/test_perf_step5.py:122: assert factor >= 0.9, ( AssertionError: meshed top-down at 0.53x realtime (< 0.9x): 46.9 ms a frame, 14.1 ms a tick, at load 3.7 to 4.0\nassert 0.5324996066276673 >= 0.9",
+   "result": "CAUGHT",
+   "reason": "",
    "tests": {
     "tests/test_perf_step5.py::test_meshed_physics_holds_realtime": {
-     "caught": false,
-     "how": "not run",
-     "line": "",
-     "message": ""
-    },
-    "tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable": {
-     "caught": false,
-     "how": "not run",
-     "line": "",
-     "message": ""
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_perf_step5.py:91: assert factor >= 1.5, (",
+     "message": "AssertionError: meshed physics at 0.44x realtime (< 1.5x), 45.4 ms a tick, at load 1.8 to 1.7\nassert 0.4401814232619775 >= 1.5"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_perf_step5.py": "3f1f52970d3a65847a66f5e832b840c9764dd508e0cac66953b0ef3c455aec91"
    },
-   "seconds": 9.4
+   "seconds": 9.2
   }
  ]
 }

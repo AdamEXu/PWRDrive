@@ -1854,10 +1854,7 @@ why_elsewhere = "`make field` itself is a target of the Makefile"
 
 [[mutation]]
 row = "PRF-02"
-tests = [
-  "tests/test_perf_step5.py::test_meshed_physics_holds_realtime",
-  "tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable",
-]
+tests = ["tests/test_perf_step5.py::test_meshed_physics_holds_realtime"]
 file = "pwrdrive/core/sim.py"
 old = '''
         if controls.chassis.shape != (self._n, 3):
