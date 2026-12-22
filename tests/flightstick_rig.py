@@ -15,6 +15,7 @@ from pwrdrive.control.stick import (
     USAGE_JOYSTICK,
     USAGE_PAGE,
     VID,
+    Darwin,
     HidApi,
     StickReader,
 )
@@ -52,10 +53,14 @@ class FakeDevice:
         self._bus = bus
 
     def open_path(self, path):
-        assert self._bus.darwin.shared, "opened exclusively"
-        if not self._bus.plugged or path != self._bus.path:
+        self._bus.lib.hid_init()
+        if self._bus.during_open is not None:
+            self._bus.during_open()
+        if path not in [d["path"] for d in self._bus.enumerate(VID, PID)]:
             raise OSError("open failed")
+        self._bus.exclusive.append(self._bus.lib.seizes)
         self._bus.opened += 1
+        self._bus.opened_path = path
 
     def read(self, size, timeout_ms):
         if not self._bus.plugged or self._bus.broken:
@@ -67,71 +72,98 @@ class FakeDevice:
 
     def close(self):
         self._bus.closed += 1
+        if self._bus.close_error is not None:
+            raise self._bus.close_error
 
     def __getattr__(self, name):
         self._bus.forbidden.append(name)
         raise AssertionError(f"the flightstick is read only, but {name} was used")
 
 
-class FakeDarwin:
-    """macOS's side of hidapi: a restart puts it back in exclusive mode."""
+class FakeLib:
+    """hidapi 0.16.0's mac/hid.c: `hid_init` sets exclusive mode, but only when it is not running
+    yet, and `hid_enumerate` and `hid_open_path` both call it. Importing hid starts it."""
 
     def __init__(self):
-        self.shared = False
+        self.running = self.seizes = True
         self.restarts = 0
         self.can_share = True
+        self.hid_init = lambda: self._init()
+        self.hid_exit = lambda: self._exit()
+        self.hid_darwin_set_open_exclusive = lambda on: self._set(on)
+        self.hid_darwin_get_open_exclusive = lambda: int(self.seizes)
 
-    def restart(self):
-        self.shared = False
+    def _init(self):
+        if not self.running:
+            self.running = self.seizes = True
+        return 0
+
+    def _exit(self):
+        self.running = False
         self.restarts += 1
+        return 0
 
-    def share(self):
-        self.shared = self.can_share
-        return self.shared
+    def _set(self, on):
+        self.seizes = bool(on) or not self.can_share
+
+
+def joystick(path: bytes, serial: str = "", interface: int = 0) -> dict:
+    return {
+        "vendor_id": VID,
+        "product_id": PID,
+        "usage_page": USAGE_PAGE,
+        "usage": USAGE_JOYSTICK,
+        "interface_number": interface,
+        "path": path,
+        "product_string": "Flightstick",
+        "serial_number": serial,
+    }
 
 
 class FakeHid:
     def __init__(self):
-        self.darwin = FakeDarwin()
+        self.lib = FakeLib()
         self.reports: queue.Queue = queue.Queue()
         self.plugged = True
         self.broken = False
         self.error: Exception = OSError("read error")
+        self.close_error: Exception | None = None
         self.path = b"DevSrvsID:1"
+        self.serial = ""
+        self.others: list[dict] = []
         self.opened = self.closed = 0
+        self.opened_path: bytes | None = None
+        self.exclusive: list[bool] = []
+        self.during_open = None
         self.forbidden: list[str] = []
 
     def enumerate(self, vid, pid):
+        self.lib.hid_init()
         if not self.plugged:
-            return []
-        joystick = {
-            "vendor_id": VID,
-            "product_id": PID,
-            "usage_page": USAGE_PAGE,
-            "usage": USAGE_JOYSTICK,
-            "interface_number": 0,
-            "path": self.path,
-            "product_string": "Flightstick",
-        }
-        return [{**joystick, "usage": 0x06, "path": b"keyboard"}, joystick]
+            return list(self.others)
+        ours = joystick(self.path, self.serial)
+        return [{**ours, "usage": 0x06, "path": b"keyboard"}, *self.others, ours]
 
     def device(self):
         return FakeDevice(self)
 
-    def replug(self):
-        self.path = b"DevSrvsID:%d" % (int(self.path.split(b":")[1]) + 1)
+    def api(self) -> HidApi:
+        return HidApi(self, Darwin(self.lib))
+
+    def replug(self, path: bytes | None = None):
+        self.path = path or b"DevSrvsID:%d" % (int(self.path.split(b":")[1]) + 1)
         self.broken, self.plugged = False, True
 
 
 class Rig:
     """The real reader thread and source on the fake stick, on a clock the test moves."""
 
-    def __init__(self, **source):
+    def __init__(self, bus: FakeHid | None = None, **source):
         self.now = 1_000_000 * MS
-        self.bus = FakeHid()
+        self.bus = bus or FakeHid()
         self.said: list[str] = []
         self.reader = StickReader(
-            HidApi(self.bus, self.bus.darwin),
+            self.bus.api(),
             clock=lambda: self.now,
             report=self.said.append,
             reopen_s=0.005,
@@ -145,7 +177,7 @@ class Rig:
 
     def __exit__(self, *_) -> None:
         self.reader.close()
-        assert self.bus.forbidden == []
+        assert self.bus.forbidden == [] and not any(self.bus.exclusive)
 
     def put(self, axes=None, buttons=(), after_ms=5) -> None:
         """One report, `after_ms` later, read by the reader's thread before this returns."""
@@ -153,6 +185,9 @@ class Rig:
         n = self.reader.reports
         self.bus.reports.put(report(axes, buttons))
         assert wait_for(lambda: self.reader.reports == n + 1)
+
+    def advance(self, ms) -> None:
+        self.now += ms * MS
 
     def poll(self, axes=None, buttons=()):
         self.put(axes, buttons)

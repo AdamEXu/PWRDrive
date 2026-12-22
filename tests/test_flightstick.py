@@ -1,15 +1,44 @@
 from __future__ import annotations
 
+import importlib
+import random
 import re
+import subprocess
+import threading
 from pathlib import Path
 
 import pytest
-from flightstick_rig import MS, TWIST, FakeDevice, FakeHid, Rig, X, Y, report, wait_for
+from flightstick_rig import (
+    MS,
+    TWIST,
+    FakeDevice,
+    FakeHid,
+    Rig,
+    X,
+    Y,
+    joystick,
+    report,
+    wait_for,
+)
 
+from pwrdrive.config.models import RobotParams
 from pwrdrive.control import flightstick, stick
-from pwrdrive.control.flightstick import EXTAKE, INTAKE, SHOOT, STOW
+from pwrdrive.control.flightstick import (
+    EXTAKE,
+    INTAKE,
+    SHOOT,
+    STOW,
+    FlightstickSource,
+)
 from pwrdrive.control.source import ControlSource, RobotCommand
-from pwrdrive.control.stick import Binding, HidApi, ReadOnly, StickReader, deadband, decode
+from pwrdrive.control.stick import (
+    Binding,
+    HidApi,
+    ReadOnly,
+    StickReader,
+    deadband,
+    decode,
+)
 
 ALL = dict(axes={X: 1.0, Y: -1.0, TWIST: -1.0}, buttons=(INTAKE, EXTAKE, STOW, SHOOT))
 
@@ -156,8 +185,8 @@ def test_a_read_error_stops_the_robot_says_so_and_the_stick_comes_back(unplug, e
         rig.lose()
         assert rig.source.poll() == RobotCommand()
         assert rig.source.lost and rig.source.label == "FLIGHTSTICK LOST"
-        searches = rig.bus.darwin.restarts
-        assert wait_for(lambda: rig.bus.darwin.restarts > searches + 5)
+        searches = rig.bus.lib.restarts
+        assert wait_for(lambda: rig.bus.lib.restarts > searches + 5)
         assert rig.source.poll() == RobotCommand()
         assert len(rig.said) == 2 and "LOST" in rig.said[1] and "zero motion" in rig.said[1]
 
@@ -180,7 +209,20 @@ def test_the_stick_can_come_and_go_many_times():
         assert rig.bus.opened == 11 and rig.bus.closed == 10
 
 
-def test_a_stick_that_opens_but_never_reports_is_reopened():
+def test_a_stick_that_opens_but_never_reports_is_reopened_and_leaves_the_keyboard_driving():
+    with Rig(fallback=Keyboard()) as rig:
+        assert wait_for(lambda: rig.bus.opened == 1)
+        for opened in (1, 2):
+            assert wait_for(lambda opened=opened: rig.bus.opened > opened or rig.advance(1001))
+            assert rig.source.poll() == Keyboard.COMMAND and not rig.source.lost
+        assert rig.bus.closed >= 2 and rig.reader.reports == 0
+        assert len(rig.said) == 1 and "no input report for 1.0 s" in rig.said[0]
+        assert "zero motion" not in rig.said[0] and "keyboard fallback still" in rig.said[0]
+        assert rig.poll({Y: -1.0}).vx == rig.params.max_vel
+        assert rig.said[1].startswith("opened")
+
+
+def test_a_stick_that_goes_silent_is_reopened():
     with Rig() as rig:
         rig.poll()
         opened = rig.bus.opened
@@ -201,34 +243,248 @@ def test_the_keyboard_drives_until_the_first_report_and_never_after_it():
         assert rig.source.poll() == RobotCommand()
 
 
-def test_the_stick_is_opened_shared_after_a_fresh_start_of_hidapi():
+@pytest.mark.parametrize(
+    "before",
+    [
+        lambda bus, api: None,
+        lambda bus, api: api.find(),
+        lambda bus, api: api.darwin.share(),
+        lambda bus, api: (api.find(), api.darwin.share(), api.darwin.restart()),
+        lambda bus, api: (api.find(), bus.api()),
+        lambda bus, api: (api.find(), bus.api().find()),
+    ],
+    ids=["nothing", "find", "share", "restart", "another api", "another search"],
+)
+def test_the_stick_is_opened_shared_whatever_came_before(before):
     bus = FakeHid()
-    api = HidApi(bus, bus.darwin)
-    assert bus.darwin.restarts == 1
-    found = api.find()
-    assert bus.darwin.restarts == 2 and found["usage"] == 0x04
-    api.open(found)
-    assert bus.darwin.shared and bus.opened == 1
-    api.find()
-    bus.darwin.can_share = False
+    api = bus.api()
+    before(bus, api)
+    api.open(joystick(bus.path))
+    assert bus.exclusive == [False]
+
+
+def test_every_search_starts_hidapi_afresh():
+    bus = FakeHid()
+    api = bus.api()
+    assert bus.lib.restarts == 1
+    assert api.find()["usage"] == 0x04 and bus.lib.restarts == 2
+
+
+def test_hidapi_that_cannot_share_opens_nothing():
+    bus = FakeHid()
+    api = bus.api()
+    bus.lib.can_share = False
     with pytest.raises(OSError, match="exclusively"):
-        api.open(found)
-    assert bus.opened == 1
+        api.open(api.find())
+    bus.lib.can_share, bus.lib.hid_init = True, lambda: -1
+    api = bus.api()
+    with pytest.raises(OSError, match="exclusively"):
+        api.open(joystick(bus.path))
+    assert bus.opened == 0
 
 
-def test_the_real_hidapi_restarts_and_shares():
-    hid = pytest.importorskip("hid")
-    api = HidApi(hid)
-    if api.darwin is not None:
-        api.darwin.restart()
-        api.hid.enumerate(1, 1)
-        assert api.darwin._get() == 1
-        assert api.darwin.share() and api.darwin._get() == 0
+def test_a_stick_that_opened_exclusively_is_closed_at_once():
+    bus = FakeHid()
+    api = bus.api()
+    bus.during_open = lambda: bus.lib.hid_darwin_set_open_exclusive(1)
+    with pytest.raises(OSError, match="closed it again"):
+        api.open(api.find())
+    assert bus.exclusive == [True] and bus.closed == 1
+
+
+def test_a_search_on_another_thread_cannot_turn_an_open_exclusive():
+    bus = FakeHid()
+    api, other = bus.api(), bus.api()
+    found = api.find()
+    searches = []
+
+    def search():
+        bus.during_open = None
+        searches.append(threading.Thread(target=other.find))
+        searches[0].start()
+        searches[0].join(0.1)
+
+    bus.during_open = search
+    api.open(found)
+    searches[0].join(3.0)
+    assert bus.exclusive == [False] and not searches[0].is_alive()
+
+
+def test_the_real_hidapi_searches_afresh_and_keeps_shared_mode_through_an_open():
+    api = HidApi(pytest.importorskip("hid"))
+    nowhere = joystick(b"no such device")
+    if api.darwin is None:
+        pytest.skip("only macOS has an exclusive mode")
+    assert api.darwin.share()
+    api.find()
+    assert not api.darwin.shared(), "find did not restart hidapi"
+    for restarted in (False, True):
+        if restarted:
+            api.darwin.restart()
+        with pytest.raises(OSError, match="open failed"):
+            api.open(nowhere)
+        assert api.darwin.shared()
+
+
+def test_the_lowest_interface_and_then_the_lowest_path_is_found():
+    bus = FakeHid()
+    bus.plugged = False
+    bus.others = [
+        joystick(b"a", interface=-1),
+        joystick(b"b", interface=2),
+        joystick(b"d", interface=1),
+        joystick(b"c", interface=1),
+        {**joystick(b"0", interface=0), "usage_page": 0xFF00},
+        {**joystick(b"0", interface=0), "usage": 0x06},
+    ]
+    order = []
+    while (found := bus.api().find()) is not None:
+        order.append(found["path"])
+        bus.others.remove(found)
+    assert order == [b"c", b"d", b"b", b"a"]
+
+
+@pytest.mark.parametrize("serials", [("L", "R"), ("", ""), ("same", "same")])
+def test_the_stick_chosen_first_is_kept_with_a_second_one_plugged_in(serials):
+    bus = FakeHid()
+    bus.serial = serials[0]
+    bus.others = [joystick(b"DevSrvsID:2", serials[1])]
+    with Rig(bus) as rig:
+        rig.poll()
+        chosen = rig.bus.opened_path
+        assert chosen == b"DevSrvsID:1" and "DevSrvsID:1" in rig.said[0]
+
+        rig.bus.plugged = False
+        rig.lose()
+        opened, searches = rig.bus.opened, rig.bus.lib.restarts
+        assert wait_for(lambda: rig.bus.lib.restarts > searches + 5)
+        assert rig.bus.opened == opened and rig.source.poll() == RobotCommand()
+
+        rig.bus.replug(b"DevSrvsID:9")
+        assert rig.poll({Y: -1.0}).vx == rig.params.max_vel
+        assert rig.bus.opened_path == b"DevSrvsID:9"
+
+
+def test_the_chosen_stick_is_kept_when_a_lower_path_appears_beside_it():
+    bus = FakeHid()
+    bus.path = b"DevSrvsID:5"
+    api = bus.api()
+    api.open(api.find())
+    bus.others = [joystick(b"DevSrvsID:2")]
+    assert api.find()["path"] == b"DevSrvsID:5"
+
+
+def test_a_stick_with_another_serial_number_never_takes_the_chosen_ones_place():
+    bus = FakeHid()
+    bus.serial = "L"
+    api = bus.api()
+    api.open(api.find())
+    bus.plugged = False
+    bus.others = [joystick(b"DevSrvsID:7", "R")]
+    assert api.find() is None
+    bus.others.append(joystick(b"DevSrvsID:8", "L"))
+    assert api.find()["path"] == b"DevSrvsID:8"
+
+
+def test_the_start_up_line_says_which_stick():
+    bus = FakeHid()
+    bus.serial = "F2-0042"
+    with Rig(bus) as rig:
+        rig.poll()
+        assert "serial F2-0042, path DevSrvsID:1" in rig.said[0]
+
+
+def test_the_reader_ends_quietly_when_the_stick_will_not_close(monkeypatch):
+    crashes = []
+    monkeypatch.setattr(threading, "excepthook", crashes.append)
+    with Rig() as rig:
+        rig.poll()
+        rig.bus.close_error = OSError("close failed")
+    assert rig.bus.closed == 1 and crashes == [] and not rig.reader._thread.is_alive()
+
+
+def test_the_report_count_is_read_under_the_readers_lock():
+    reader, got = StickReader(FakeHid().api()), []
+    with reader._lock:
+        t = threading.Thread(target=lambda: got.append(reader.reports), daemon=True)
+        t.start()
+        t.join(0.05)
+        assert got == []
+    t.join(3.0)
+    assert got == [0]
+
+
+DASH_SIM = "8e3ade5"
+
+
+@pytest.fixture
+def dash_sim(tmp_path, monkeypatch):
+    """`pwrdrive/dash_sim/stick.py` of feat/dash-sim-stick, from this repository's history."""
+    package = tmp_path / "dash_sim_reference"
+    package.mkdir()
+    for name in ("__init__", "stick", "fsd", "contract", "commands"):
+        try:
+            source = subprocess.run(
+                ["git", "show", f"{DASH_SIM}:pwrdrive/dash_sim/{name}.py"],
+                cwd=Path(__file__).parent,
+                capture_output=True,
+                check=True,
+            ).stdout
+        except (OSError, subprocess.CalledProcessError):
+            pytest.skip(f"commit {DASH_SIM} (dash_sim's stick code) is not in this checkout")
+        (package / f"{name}.py").write_bytes(source)
+    monkeypatch.syspath_prepend(tmp_path)
+    return importlib.import_module("dash_sim_reference.stick")
+
+
+class Feed:
+    """A `StickReader` without the thread, for both programs' sources."""
+
+    def __init__(self, decode):
+        self.now, self.decode, self.reports, self.new = 10**12, decode, 1, []
+
+    def clock(self):
+        return self.now
+
+    def put(self, data):
+        self.new.append(None if data is None else self.decode(data, self.now))
+
+    def take(self):
+        out, self.new = self.new, []
+        return out
+
+
+def test_the_drive_commands_are_dash_sims_bit_for_bit(dash_sim):
+    rng, params = random.Random(8), RobotParams()
+    ours, theirs = Feed(decode), Feed(dash_sim.decode)
+    source = FlightstickSource(params, ours)
+    live = dash_sim.LiveStick(theirs, dash_sim.Binding(), theirs.clock)
+    scale = (params.max_vel, params.max_vel, params.max_omega)
+    moving = 0
+    for _ in range(20_000):
+        for _ in range(rng.choice((0, 1, 4, 4, 4, 5))):
+            values = [rng.choice((-1.0, 1.0, 0.0, rng.uniform(-0.06, 0.06), rng.uniform(-1, 1)))
+                      for _ in range(8)]  # fmt: skip
+            data = report(dict(enumerate(values)), [b for b in range(32) if rng.random() < 0.1])
+            data = None if rng.random() < 0.005 else data
+            step = rng.choice((1, 5, 5, 5, 50)) * MS
+            for feed in (ours, theirs):
+                feed.now += step
+                feed.put(data)
+        wait = rng.choice((0, 0, 1, 100 * MS, 100 * MS + 1))
+        ours.now += wait
+        theirs.now += wait
+        cmd, k = source.poll(), live()
+        want = [dash_sim.deadband(v, live.deadband) * s
+                for v, s in zip((k.x, k.y, k.r), scale, strict=True)]  # fmt: skip
+        assert [cmd.vx, cmd.vy, cmd.omega] == want
+        moving += any(want)
+    assert 5_000 < moving < 19_000
 
 
 def test_an_opened_stick_offers_nothing_but_read_and_close():
     bus = FakeHid()
-    api = HidApi(bus, bus.darwin)
+    api = bus.api()
     device = api.open(api.find())
     assert isinstance(device, ReadOnly) and not hasattr(device, "__dict__")
     assert {n for n in dir(device) if not n.startswith("_")} == {"read", "close"}
@@ -251,7 +507,7 @@ def test_the_live_check_prints_axes_commands_and_buttons(capsys, monkeypatch):
     for _ in range(3):
         bus.reports.put(report({Y: -1.0}, buttons=(INTAKE,)))
     monkeypatch.setattr(flightstick, "SHOW_S", 0.0)
-    flightstick.watch(HidApi(bus, bus.darwin), 0.3)
+    flightstick.watch(bus.api(), 0.3)
     out = capsys.readouterr().out
     assert "forward +3.50 m/s" in out and "axes +0.00 -1.00" in out
     assert re.search(r"button 17 TRIGGER +PRESSED +intake while held", out)
@@ -261,7 +517,7 @@ def test_the_live_check_prints_axes_commands_and_buttons(capsys, monkeypatch):
 def test_a_reader_that_never_finds_a_stick_says_so_once():
     bus, said = FakeHid(), []
     bus.plugged = False
-    reader = StickReader(HidApi(bus, bus.darwin), report=said.append, reopen_s=0.002).start()
-    assert wait_for(lambda: bus.darwin.restarts > 10)
+    reader = StickReader(bus.api(), report=said.append, reopen_s=0.002).start()
+    assert wait_for(lambda: bus.lib.restarts > 10)
     reader.close()
     assert len(said) == 1 and said[0].startswith("not found")
