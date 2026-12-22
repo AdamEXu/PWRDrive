@@ -130,6 +130,36 @@
    "evidence": "/Volumes/T9/pwrdrive-work/sim-restoration/evidence/G-P0/20261222T181910Z-f9a091d-m3max",
    "run_json_sha256": "846f2d1c98291a985807441633a116e054549f64e921d214a1924a7aff6c6766",
    "previous": "047815966f66eab47e6151b358400c79b85b9cb132ee6273d19bb65ab6269744"
+  },
+  {
+   "run_id": "20261222T215733Z-c9da347-m3max",
+   "result": "fail",
+   "why": [
+    "A-BASE-0b: fail",
+    "A-BASE-1 did not run",
+    "A-BASE-3 did not run",
+    "A-BASE-6 did not run",
+    "A-BASE-7 did not run",
+    "A-COL-1 did not run",
+    "A-BUMP-1 did not run",
+    "A-COL-V did not run",
+    "A-COL-2 did not run",
+    "A-RT-0 did not run"
+   ],
+   "commit": "c9da347464b4c582f5cead4d1fd7d5986de85ab4",
+   "machine": "m3max",
+   "closed": "2026-12-22T21:57:58Z",
+   "reviewer": "none yet, run by the P0 lead",
+   "checks": [
+    "A-FIX-1: pass",
+    "A-BASE-0: pass",
+    "A-BASE-0b: fail"
+   ],
+   "measured": {},
+   "unclosed_runs": [],
+   "evidence": "/Volumes/T9/pwrdrive-work/sim-restoration/evidence/G-P0/20261222T215733Z-c9da347-m3max",
+   "run_json_sha256": "4f2aa147f51c0c138cb7346dfecd619e020a2b147eabd1950bb66eed109a4f98",
+   "previous": "57b380251ed7b5ff62b01a6e7e0b936b849dc80a60067804291d67b5b22d41ca"
   }
  ]
 }
