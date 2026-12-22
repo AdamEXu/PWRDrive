@@ -294,11 +294,13 @@ def test_domain_randomization_leaves_the_identified_envelope_reachable():
 
 
 def test_two_simulators_agree_within_their_own_error():
-    """Both driven with the same command windows in free space. The bound is loose on
-    purpose — this is a divergence alarm, not an accuracy claim. The accuracy claim is
-    scripts/sim2d_vs_3d.py against the real logs.
+    """Both driven with the same command windows in free space. This is a divergence alarm,
+    not an accuracy claim. The accuracy claim is scripts/sim2d_vs_3d.py against the real logs.
+
+    Measured worst window: 0.55 m/s and 0.41 rad/s RMS. The bounds stay under what the slowest
+    windows themselves do (0.95 m/s, 0.73 rad/s), so a 2D robot that does not move or does
+    not turn cannot pass.
     """
-    mujoco = pytest.importorskip("mujoco")  # noqa: F841
     import sys
     from pathlib import Path
 
@@ -312,8 +314,11 @@ def test_two_simulators_agree_within_their_own_error():
         cvx = np.repeat(rng.uniform(-3.5, 3.5, n // 20), 20)
         cvy = np.repeat(rng.uniform(-3.5, 3.5, n // 20), 20)
         cw = np.repeat(rng.uniform(-3.0, 3.0, n // 20), 20)
-        out3, _, _ = run_sim_window(cvx, cvy, cw, 0.0)
+        out3, truncated_at, _ = run_sim_window(cvx, cvy, cw, 0.0)
+        assert truncated_at is None, f"left the open box at tick {truncated_at}"
         k = len(out3["vx"])
+        assert np.sqrt(np.mean(out3["vx"] ** 2 + out3["vy"] ** 2)) > 0.9
+        assert np.sqrt(np.mean(out3["omega"] ** 2)) > 0.7
         sim = Sim2D(worlds=1, robots=1, seed=0, randomizer=None,
                     sim_params=Sim2DParams(collisions=False))
         v2 = np.empty((k, 3))
@@ -323,5 +328,5 @@ def test_two_simulators_agree_within_their_own_error():
         dv = np.hypot(v2[:, 0] - out3["vx"][:k], v2[:, 1] - out3["vy"][:k])
         worst_v = max(worst_v, float(np.sqrt((dv**2).mean())))
         worst_w = max(worst_w, float(np.sqrt(((v2[:, 2] - out3["omega"][:k]) ** 2).mean())))
-    assert worst_v < 1.5, worst_v
-    assert worst_w < 1.5, worst_w
+    assert worst_v < 0.8, worst_v
+    assert worst_w < 0.6, worst_w
