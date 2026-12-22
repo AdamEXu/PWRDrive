@@ -4,6 +4,8 @@
 # for the evaluation that follows. Options after the minutes go to the trainer: after a stop, run it
 # again with --resume. A trainer that refuses to start ends the script; one that crashes is started
 # again with --resume.
+# To reserve the GPU by hand, see try_gpu_lock in lib.sh: any file at GPU_LOCK_DRIVING that no script
+# wrote, an empty one too, is waited for until someone deletes it.
 #   nohup sh scripts/learned_driving/train_v5.sh 240 > runs/learned_driving/v5/train/main.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
 . scripts/learned_driving/lib.sh

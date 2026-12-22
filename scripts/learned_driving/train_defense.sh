@@ -2,6 +2,8 @@
 # Train the learned defense skill (pwrdrive.learned_driving.defense_train), holding the GPU lock
 # that the bumper queue and the driver runs wait on. Waits while another job holds the lock.
 # Resumable: run it again after a stop. While the hold file exists the lock outlives this script.
+# To reserve the GPU by hand, see try_gpu_lock in lib.sh: any file at GPU_LOCK_DRIVING that no script
+# wrote, an empty one too, is waited for until someone deletes it.
 #   nohup sh scripts/learned_driving/train_defense.sh 180 main [trainer options] > train.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
 . scripts/learned_driving/lib.sh

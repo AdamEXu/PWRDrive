@@ -5,6 +5,8 @@
 # trainer: after a stop, run it again with --resume. The run is always main in the default folder,
 # because the picker reads it there: --run and --out are refused. A trainer that refuses to start
 # ends the script; one that crashes is started again with --resume.
+# To reserve the GPU by hand, see try_gpu_lock in lib.sh: any file at GPU_LOCK_DRIVING that no script
+# wrote, an empty one too, is waited for until someone deletes it.
 #   nohup sh scripts/learned_driving/train_v6.sh 240 > runs/learned_driving/v6/train/main.out 2>&1 &
 #   nohup sh scripts/learned_driving/train_v6.sh 240 --resume >> runs/learned_driving/v6/train/main.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
@@ -36,7 +38,7 @@ if [ ! -e runs/learned_driving/v6/driver.npz ]; then
 fi
 if ! touch "$lock.hold" || [ ! -f "$lock.hold" ]; then
     say "could not touch the evaluation hold at $lock.hold"
-    if [ ! -e "$lock.hold" ] && [ "$(cat "$lock")" = "$claim" ]; then
+    if [ ! -e "$lock.hold" ] && owns_gpu_lock; then
         ln "$lock" "$lock.hold" || say "evaluation lock could not be reserved"
     fi
     trap 'release_gpu_lock 0' EXIT

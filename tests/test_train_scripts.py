@@ -4,6 +4,7 @@ wait for other GPU jobs sees every trainer."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,8 +19,16 @@ from pwrdrive.learned_driving.field import REPO_ROOT
 
 SCRIPTS = REPO_ROOT / "scripts" / "learned_driving"
 LIB = SCRIPTS / "lib.sh"
+SHELL = os.environ.get("LAUNCHER_SHELL", "/bin/sh")
 TIMEOUT = 15
 DRIVERS = ["train_v4.sh", "train_v5.sh", "train_v6.sh"]
+LAUNCHERS = sorted(p.name for p in SCRIPTS.glob("train_*.sh"))
+LABELS = {
+    "train_v4.sh": ("feat/driver-2026 train_v4.sh",),
+    "train_v5.sh": ("feat/driver-v5 train_v5.sh",),
+    "train_v6.sh": ("feat/driver-v6 train_v6.sh",),
+    "train_defense.sh": ("feat/defense-stage3 train_defense.sh", "defense"),
+}
 REFUSALS = [2, mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT, mirror.CONFLICT_EXIT]
 STUB = """#!/bin/sh
 echo "$*" >> "$CALLS"
@@ -36,7 +45,7 @@ def retries(tmp_path: Path, codes: list[int]) -> tuple[int, list[str]]:
     env = {"PATH": "/usr/bin:/bin", "RETRY_WAIT": "0"}
     env |= {"CALLS": str(tmp_path / "calls"), "CODES": str(tmp_path / "codes")}
     done = subprocess.run(
-        ["/bin/sh", "-c", f'. "{LIB}"; train_with_retries "{stub}" train --run main'],
+        [SHELL, "-c", f'. "{LIB}"; train_with_retries "{stub}" train --run main'],
         env=env, capture_output=True, text=True, timeout=30,
     )  # fmt: skip
     calls = (tmp_path / "calls").read_text().splitlines()
@@ -71,7 +80,7 @@ def test_five_crashes_in_a_row_give_up(tmp_path):
 
 @pytest.mark.parametrize("script", sorted(SCRIPTS.glob("train_*.sh")), ids=lambda p: p.name)
 def test_every_training_script_parses_and_waits_on_every_trainer(script):
-    assert subprocess.run(["/bin/sh", "-n", str(script)]).returncode == 0
+    assert subprocess.run([SHELL, "-n", str(script)]).returncode == 0
     text = script.read_text()
     assert ". scripts/learned_driving/lib.sh" in text
     assert 'pgrep -f "$TRAINERS' in text
@@ -79,7 +88,7 @@ def test_every_training_script_parses_and_waits_on_every_trainer(script):
 
 def matches(command: str) -> bool:
     done = subprocess.run(
-        ["/bin/sh", "-c", f'. "{LIB}"; printf "%s\\n" "$1" | grep -Eq "$TRAINERS"', "sh", command]
+        [SHELL, "-c", f'. "{LIB}"; printf "%s\\n" "$1" | grep -Eq "$TRAINERS"', "sh", command]
     )
     return done.returncode == 0
 
@@ -152,7 +161,7 @@ def test_pgrep_finds_a_running_trainer(tmp_path, script):
     try:
         assert dummy.stdout.readline() == "up\n"
         found = subprocess.run(
-            ["/bin/sh", "-c", f'. "{LIB}"; pgrep -f "$TRAINERS"'], capture_output=True, text=True
+            [SHELL, "-c", f'. "{LIB}"; pgrep -f "$TRAINERS"'], capture_output=True, text=True
         ).stdout.split()
         assert str(dummy.pid) in found
     finally:
@@ -163,9 +172,12 @@ def test_pgrep_finds_a_running_trainer(tmp_path, script):
 class Sandbox:
     """The training scripts with their lock folder in tmp_path and every program they start stubbed.
     `uv` ends with `codes` in turn and then 0, and `on_uv` and `on_sleep` are what else the stubs
-    do, with the lock's path in $LOCK."""
+    do, with the lock's path in $LOCK. `on_lock` is what `uv` does when it is to take the lock."""
 
-    def __init__(self, tmp_path: Path, codes=(0,), on_uv: str = ":", on_sleep: str = ":"):
+    def __init__(
+        self, tmp_path: Path, codes=(0,), on_uv: str = ":", on_sleep: str = ":",
+        on_lock: str = 'exec "$REAL_UV" "$@"',
+    ):  # fmt: skip
         self.scripts = tmp_path / "repo" / "scripts" / "learned_driving"
         self.work, stubs = tmp_path / "work", tmp_path / "stubs"
         for d in (self.scripts, self.work, stubs):
@@ -182,13 +194,14 @@ class Sandbox:
             else:
                 assert "/Volumes" not in text
             (self.scripts / source.name).write_text(text)
-        uv = """
+        uv = f"""
             if [ "$1 $2 $3 $4 $5 $6" = "run --no-sync python -I -S -" ]; then
-                exec "$REAL_UV" "$@"
+                {on_lock}
+                exit
             fi
             echo "$*" >> "$CALLS"
             n=$(wc -l < "$CALLS" | tr -d " ")
-            c=$(sed -n "${n}p" "$CODES")
+            c=$(sed -n "${{n}}p" "$CODES")
         """
         bodies = {
             "mount": 'echo "disk on /Volumes/T9 (apfs)"', "pgrep": "exit 1", "sleep": on_sleep,
@@ -208,7 +221,7 @@ class Sandbox:
 
     def start(self, script: str, *options: str) -> subprocess.Popen:
         return subprocess.Popen(
-            ["/bin/sh", str(self.scripts / script), *options], env=self.env, text=True,
+            [SHELL, str(self.scripts / script), *options], env=self.env, text=True,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )  # fmt: skip
 
@@ -334,11 +347,14 @@ n=$(wc -l < "$SEEN" | tr -d " ")
 FOREIGN = {
     "another job": lambda script, dead: "bumpers: queue.sh pid 1, today\n",
     "another job that names no pid": lambda script, dead: "someone\n",
-    "a claim being written": lambda script, dead: "",
+    "an empty file": lambda script, dead: "",
     "another version's dead run": lambda script, dead: claim_of(
         next(s for s in DRIVERS if s != script), dead
     ),
     "a live run of the same version": lambda script, dead: claim_of(script, os.getpid()),
+    "a live run that recorded no start time": lambda script, dead: claim_of(
+        script, os.getpid()
+    ).replace("\n", " [flock]\n"),
 }
 
 
@@ -433,7 +449,7 @@ def test_a_dead_lock_is_cleared_by_one_script_at_a_time(tmp_path, script, dead_p
 
 
 @contextmanager
-def lock_process(box, name):
+def lock_process(box, name, label=("feat/driver-v5 train_v5.sh",)):
     commands = """
         . "$1"
         lock=$LOCK
@@ -452,12 +468,13 @@ def lock_process(box, name):
             fi
         }
         name=$2
-        take_gpu_lock "feat/driver-v5 train_v5.sh"
+        shift 2
+        take_gpu_lock "$@"
         touch "$SEEN.$name.owner"
         read -r finish
     """
     job = subprocess.Popen(
-        ["/bin/sh", "-c", commands, "sh", box.scripts / "lib.sh", name],
+        [SHELL, "-c", commands, "sh", box.scripts / "lib.sh", name, *label],
         env=box.env,
         cwd=box.work,
         stdin=subprocess.PIPE,
@@ -500,25 +517,101 @@ def test_a_reused_pid_does_not_protect_a_killed_owner(tmp_path):
     box = Sandbox(tmp_path, [4], on_sleep='touch "$SEEN"; rm "$LOCK"')
     with lock_process(box, "A") as first:
         wait_for_marker(box, first, "A.owner")
-    claim = box.lock.read_text()
-    box.lock.write_text(claim.replace(f"pid {first.pid},", f"pid {os.getpid()},"))
+    claim = box.lock.read_text().replace(f"pid {first.pid},", f"pid {os.getpid()},")
+    box.lock.write_text(re.sub(r"started .+? (.+) \[", r"started 1 \1 [", claim))
     assert box.run("train_v5.sh", "5")[0] == 4
     assert not box.seen.exists()
 
 
-@pytest.mark.parametrize("remnant", ["empty", "clearing"])
-def test_a_crash_during_lock_maintenance_does_not_block_recovery(tmp_path, dead_pid, remnant):
+def test_a_crash_during_lock_maintenance_does_not_block_recovery(tmp_path, dead_pid):
     box = Sandbox(tmp_path, [4], on_sleep='touch "$SEEN"; rm "$LOCK"')
-    if remnant == "empty":
-        box.lock.touch()
-        leftover = box.lock
-    else:
-        box.lock.write_text(claim_of("train_v5.sh", dead_pid))
-        leftover = Path(f"{box.lock}.clearing")
-        leftover.mkdir()
+    box.lock.write_text(claim_of("train_v5.sh", dead_pid))
+    leftover = Path(f"{box.lock}.clearing")
+    leftover.mkdir()
     os.utime(leftover, (1, 1))
     assert box.run("train_v5.sh", "5")[0] == 4
     assert not box.seen.exists() and not any(box.work.iterdir())
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+def test_an_empty_lock_file_is_a_reservation_however_old_it_is(tmp_path, script):
+    box = Sandbox(tmp_path, [0], on_sleep='wc -l < "$CALLS" >> "$SEEN"; rm "$LOCK"')
+    box.lock.touch()
+    os.utime(box.lock, (1, 1))
+    code, output, _ = box.run(script, "5")
+    assert code == 0 and "reserved by hand" in output
+    assert box.seen.read_text().split() == ["0"]
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+def test_a_live_owner_keeps_its_claim_when_the_disk_drops_out_and_comes_back(tmp_path, script):
+    """A second folder at the same path stands for the new mount: its flock is free, and the owner
+    still holds the flock of the old one."""
+    box = Sandbox(tmp_path, on_sleep='wc -l < "$CALLS" >> "$SEEN"; kill -9 "$OWNER"')
+    with lock_process(box, "A", LABELS[script]) as owner:
+        wait_for_marker(box, owner, "A.owner")
+        box.work.rename(tmp_path / "old mount")
+        box.work.mkdir()
+        shutil.copy2(tmp_path / "old mount" / box.lock.name, box.lock)
+        box.env["OWNER"] = str(owner.pid)
+        code, output, calls = box.run(script, "5")
+    assert box.seen.exists(), "the claim of a live owner was replaced"
+    assert box.seen.read_text().split() == ["0"]
+    assert code == 0 and calls and f"pid {owner.pid}," in output
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+@pytest.mark.parametrize("held", [False, True], ids=["", "with a hold file"])
+def test_any_script_clears_a_dead_claim_that_has_no_hold(tmp_path, script, held):
+    box = Sandbox(tmp_path, [0], on_sleep='cat "$LOCK" >> "$SEEN"; rm "$LOCK" "$LOCK.hold"')
+    with lock_process(box, "A", ("feat/driver-v7 train_v7.sh",)) as owner:
+        wait_for_marker(box, owner, "A.owner")
+    claim = box.lock.read_text()
+    if held:
+        box.hold.touch()
+    assert box.run(script, "5")[0] == 0
+    assert (box.seen.read_text() if box.seen.exists() else "") == (claim if held else "")
+
+
+@pytest.mark.parametrize("vanishing", ["claim", "clearing"])
+def test_a_lock_that_vanishes_during_the_look_at_it_is_free(tmp_path, vanishing, dead_pid):
+    look, remove = ("lstat", "unlink") if vanishing == "claim" else ("is_dir", "rmdir")
+    (tmp_path / "vanish.py").write_text(f"""
+import os, pathlib
+look = pathlib.Path.{look}
+def look_then_vanish(self, **options):
+    found = look(self, **options)
+    os.{remove}(self)
+    return found
+pathlib.Path.{look} = look_then_vanish
+""")
+    vanish = f'"{tmp_path}/vanish.py"'
+    box = Sandbox(tmp_path, [4], on_lock=f'/bin/cat {vanish} - | "$REAL_UV" "$@"')
+    if vanishing == "claim":
+        box.lock.write_text(claim_of("train_v5.sh", dead_pid))
+    else:
+        Path(f"{box.lock}.clearing").mkdir()
+    code, output, calls = box.run("train_v5.sh", "5")
+    assert code == 4 and len(calls) == 1, output
+
+
+@pytest.mark.parametrize("killed", ["before the link"])
+def test_what_a_kill_leaves_while_a_claim_is_published_is_cleaned_up(tmp_path, killed):
+    """The next script must not write through a leftover that is still linked to a claim."""
+    when = "die()" if killed == "before the link" else "link(*names); die()"
+    (tmp_path / "kill.py").write_text(f"""
+import os
+link, die = os.link, lambda: os.kill(os.getpid(), 9)
+def killed_link(*names): {when}
+os.link = killed_link
+""")
+    box = Sandbox(tmp_path, [4], on_lock=f'/bin/cat "{tmp_path}/kill.py" - | "$REAL_UV" "$@"')
+    code, _, calls = box.run("train_v5.sh", "5")
+    assert code == 137 and calls == [] and not box.lock.exists()
+    uv = tmp_path / "stubs" / "uv"
+    uv.write_text(uv.read_text().replace(f'/bin/cat "{tmp_path}/kill.py" - |', "exec"))
+    assert box.run("train_v5.sh", "5")[0] == 4
+    assert not any(box.work.iterdir())
 
 
 def test_v6_reports_a_failed_evaluation_hold(tmp_path):
