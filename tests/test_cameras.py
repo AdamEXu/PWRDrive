@@ -85,3 +85,60 @@ def test_mount_quat_is_level_and_forward():
         assert forward[2] == pytest.approx(0.0, abs=1e-6), f"{name} not level"
         assert forward[0] == pytest.approx(math.cos(m.yaw), abs=1e-6)
         assert forward[1] == pytest.approx(math.sin(m.yaw), abs=1e-6)
+
+
+def test_camera_centers_stay_clear_of_walls_by_near_plane():
+    """Camera see-through regression (the <map znear="0.001"> fix). During head-on rams
+    and a yawing scrape along the walls, every camera center must stay farther inside
+    the wall inner face than the effective near plane (+5 cm margin) at every tick —
+    otherwise the feed near-clips the wall and renders the space beyond it (the bug).
+    Camera world positions are computed analytically from the reconciled mounts (the
+    camroot body is an unrotated child of the robot body at z = -box_hz), so this needs
+    no meshes and no rendering."""
+    import mujoco
+    import numpy as np
+
+    from pwrdrive.config.models import Config, FuelConfig, RobotEntry
+    from pwrdrive.core.sim import Controls, Sim
+    from pwrdrive.render.cameras import reconciled_mounts
+
+    mounts = list(reconciled_mounts().values())
+    scenarios = [
+        # (start pose, chassis cmd (vx, vy, omega), ticks, signed distance to inner face)
+        ("ram_low_guardrail", (8.2705, 1.5, 0.0), (0.0, -3.5, 0.0), 150,
+         lambda c: c[1] - 0.05),
+        ("yaw_scrape_low_guardrail", (7.0, 1.5, 0.0), (1.0, -3.5, 1.2), 200,
+         lambda c: c[1] - 0.05),
+        ("ram_alliance_wall_red", (13.0, 5.5, 0.0), (3.5, 0.0, 0.0), 150,
+         lambda c: 16.491 - c[0]),
+    ]
+    for name, start, cmd, ticks, dist in scenarios:
+        cfg = Config(
+            fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
+            robots=(RobotEntry(name="r0", start_pose=start),),
+        )
+        sim = Sim(cfg)
+        sim.reset(0)
+        m = sim.model
+        eff_znear = float(m.vis.map.znear) * float(m.stat.extent)
+        # pins the znear fix itself: the MuJoCo default fraction (0.01) would put the
+        # near plane at ~0.25 m here and fail this bound.
+        assert 0.005 <= eff_znear <= 0.04, f"effective znear {eff_znear:.3f} m"
+        bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "robot0")
+        # Mount z is measured from the carpet; the body frame sits robot_height/2 above it
+        # (model.py's `camroot`). NOT the box half-height, which no longer equals it: the
+        # box is lifted clear of the carpet so the wheel colliders carry the robot.
+        box_hz = cfg.robot_params.robot_height / 2.0
+        offsets = [np.array([mnt.x, mnt.y, mnt.z - box_hz]) for mnt in mounts]
+        c = Controls.zeros(1)
+        c.chassis[0] = cmd
+        for t in range(ticks):
+            sim.step(c)
+            pos = sim._data.xpos[bid]
+            rot = sim._data.xmat[bid].reshape(3, 3)
+            for mnt, off in zip(mounts, offsets, strict=True):
+                d = dist(pos + rot @ off)
+                assert d >= eff_znear + 0.05, (
+                    f"{name} tick {t}: camera {mnt.name} only {d:.3f} m inside the wall "
+                    f"face (near plane {eff_znear:.3f} m) — feed would clip through"
+                )

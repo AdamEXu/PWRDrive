@@ -43,6 +43,7 @@ _OUT_TOML = _REPO / "assets" / "field" / "rebuilt_2026.toml"
 # Height below which a group's XY footprint is read as its structural (contact) footprint,
 # so upper trim/backboard/rails on the HUB etc. do not inflate the collision box.
 BASE_Z = 0.5
+BUMP_CREST_DZ = 0.005  # m below the bump's top that still counts as its crest
 
 
 def _load_manifest() -> dict:
@@ -60,7 +61,10 @@ def _read_obj_verts(path: Path) -> np.ndarray:
 
 
 def _group_verts(man: dict, key: str) -> np.ndarray:
-    return _read_obj_verts(_BUILD_FIELD / man["groups"][key]["file"])
+    """All vertices of a group — the pipeline splits each group into per-material parts."""
+    parts = [_read_obj_verts(_BUILD_FIELD / p["file"]) for p in man["groups"][key]["parts"]]
+    parts = [p for p in parts if len(p)]
+    return np.concatenate(parts) if parts else np.zeros((0, 3))
 
 
 def _bbox(man: dict, key: str) -> tuple[np.ndarray, np.ndarray]:
@@ -99,21 +103,32 @@ def build_toml(man: dict) -> str:
         _, mx = _bbox(man, key)
         hub[side] = {"cx": cx, "cy": cy, "sx": sx, "sy": sy, "h": float(mx[2])}
 
-    # BUMP: full bbox (short structure, no trim); ramp construction retained downstream.
+    # BUMP: x footprint and height from the bbox; the y span is the drivable crest only. The
+    # group's end pieces reach under the HUB and the TRENCH legs (bbox 2.23 m vs 1.86 m crest),
+    # and the crest itself runs ~3 mm into the HUB base, so it is clipped at the HUB face.
     bump = {}
-    for name, key in (
-        ("bump_blue_low", "GE-26100_Bump_1"),
-        ("bump_blue_high", "GE-26100_Bump_2"),
-        ("bump_red_low", "GE-26100_Bump_3"),
-        ("bump_red_high", "GE-26100_Bump_4"),
+    for name, key, side in (
+        ("bump_blue_low", "GE-26100_Bump_1", "blue"),
+        ("bump_blue_high", "GE-26100_Bump_2", "blue"),
+        ("bump_red_low", "GE-26100_Bump_3", "red"),
+        ("bump_red_high", "GE-26100_Bump_4", "red"),
     ):
         mn, mx = _bbox(man, key)
+        v = _group_verts(man, key)
+        crest = v[v[:, 2] > mx[2] - BUMP_CREST_DZ]
+        y_lo, y_hi = float(crest[:, 1].min()), float(crest[:, 1].max())
+        h = hub[side]
+        hub_lo, hub_hi = h["cy"] - h["sy"] / 2, h["cy"] + h["sy"] / 2
+        if y_hi <= h["cy"]:
+            y_hi = min(y_hi, hub_lo)
+        else:
+            y_lo = max(y_lo, hub_hi)
         bump[name] = {
             "cx": float((mn[0] + mx[0]) / 2),
-            "cy": float((mn[1] + mx[1]) / 2),
+            "cy": (y_lo + y_hi) / 2,
             "height": float(mx[2] - mn[2]),
             "depth_x": float(mx[0] - mn[0]),
-            "width_y": float(mx[1] - mn[1]),
+            "width_y": y_hi - y_lo,
         }
 
     # TRENCH: split the single per-side group into its two arms by the y-gap, per arm
@@ -149,13 +164,41 @@ def build_toml(man: dict) -> str:
                 if col_zmin > 0.2:
                     ceil_candidates.append(col_zmin)
             ceil_z = min(ceil_candidates) if ceil_candidates else 0.565
+            # Drive-through opening, MEASURED: the longest contiguous run of leg-free
+            # columns, clamped to the carpet. This used to be fabricated as 76% of the arm
+            # span centred on the arm, which is both narrower than the CAD opening and
+            # off-centre from it — the collider then put a full-height leg across carpet
+            # the mesh shows as open, and a robot hit an invisible wall driving the trench.
+            step = 0.02
+            legs = []
+            ys_fine = np.arange(ay_lo, ay_hi, step)
+            for y0 in ys_fine:
+                col = a[(a[:, 1] >= y0) & (a[:, 1] < y0 + step)]
+                legs.append(len(col) >= 3 and float(col[:, 2].min()) <= 0.20)
+            best = cur = best_start = cur_start = 0
+            for i, is_leg in enumerate(legs):
+                if is_leg:
+                    cur = 0
+                    continue
+                cur_start = cur_start if cur else i
+                cur += 1
+                if cur > best:
+                    best, best_start = cur, cur_start
+            clear_lo = max(0.0, float(ys_fine[best_start])) if best else ay_lo
+            clear_hi = min(W, float(ys_fine[best_start]) + best * step) if best else ay_hi
+            # `center` is the OPENING centre, not the arm centre: every consumer treats
+            # (center, clear_span) as the drive-through gate, so anchoring it here makes
+            # them all correct without each having to know the arm is asymmetric.
             trench[f"trench_{side}_{arm}"] = {
                 "cx": cx,
-                "cy": (ay_lo + ay_hi) / 2.0,
+                "cy": (clear_lo + clear_hi) / 2.0,
                 "span_y": ay_hi - ay_lo,
+                "arm_lo": round(ay_lo, 4),
+                "arm_hi": round(ay_hi, 4),
                 "depth_x": depth_x,
                 "structure_height": struct_h,
                 "ceiling_z": round(ceil_z, 4),
+                "clear_span": round(clear_hi - clear_lo, 4),
             }
 
     # TOWER / OUTPOST: base-slice footprint; full-bbox height.
@@ -287,15 +330,15 @@ def build_toml(man: dict) -> str:
         A("")
 
     A("# --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----")
-    A("# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder")
-    A("# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.")
+    A("# depth_x/height from CAD bbox, width_y/center y from the CAD crest clipped at the HUB")
+    A("# face; ramp angle is the physics overlay. The builder fits two 15deg ramps + a crest.")
     for nm in ("bump_blue_low", "bump_blue_high", "bump_red_low", "bump_red_high"):
         b = bump[nm]
         A("[[bumps]]")
         A(f'name = "{nm}"')
         A('kind = "ramp_bump"')
         A(f"center = [{_f(b['cx'])}, {_f(b['cy'])}]")
-        A(f"width_y = {_f(b['width_y'])}              # CAD y-span (incl. beveled toe)")
+        A(f"width_y = {_f(b['width_y'])}              # CAD crest y-span (drivable skin)")
         A(f"depth_x = {_f(b['depth_x'])}              # CAD x-footprint")
         A(f"height = {b['height']:.5f}              # CAD crest height")
         A("ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)")
@@ -307,17 +350,17 @@ def build_toml(man: dict) -> str:
     A("# (`ceiling_z`) are read from the CAD; the builder frames the clear opening with legs.")
     for nm in ("trench_blue_low", "trench_blue_high", "trench_red_low", "trench_red_high"):
         t = trench[nm]
-        # clear_span: the leg-free opening; keep a fraction of the arm span (opening ~76%).
-        clear = round(min(t["span_y"] * 0.76, t["span_y"] - 0.2), 4)
         A("[[trenches]]")
         A(f'name = "{nm}"')
         A('kind = "trench"')
-        A(f"center = [{_f(t['cx'])}, {_f(t['cy'])}]")
+        A(f"center = [{_f(t['cx'])}, {_f(t['cy'])}]   # x line, y centre of the OPENING")
         A(f"span_y = {_f(t['span_y'])}               # CAD arm length along y")
+        A(f"arm_lo = {_f(t['arm_lo'])}                # CAD arm y extent, low edge")
+        A(f"arm_hi = {_f(t['arm_hi'])}                # CAD arm y extent, high edge")
         A(f"depth_x = {_f(t['depth_x'])}              # CAD arm depth along x")
         A(f"structure_height = {_f(t['structure_height'])}     # CAD top of structure")
         A(f"ceiling_z = {_f(t['ceiling_z'])}             # CAD clearance (ceiling underside)")
-        A(f"clear_span = {_f(clear)}            # clear opening width along y")
+        A(f"clear_span = {_f(t['clear_span'])}            # CAD drive-through opening width")
         A("cost = 0.0")
         A("")
 

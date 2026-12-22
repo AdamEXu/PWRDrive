@@ -7,11 +7,16 @@ speed).
 `pwrdrive run --frames N --headless [--out DIR]` — dry-run: same loop with a scripted
 command, no window, saves 3 top-down PNG frames to DIR. Lets CI / non-GUI hosts verify
 the app path end-to-end.
+
+`pwrdrive run --view driver` — same loop, but the main view is the fixed driver-station
+perspective from the centre of the driven robot's alliance wall instead of the top-down
+field (render/driver_view.py). Works headless too.
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import tempfile
 from pathlib import Path
@@ -28,13 +33,19 @@ from pwrdrive.control.scripted import (
     observe_from_state,
 )
 from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
 # source during this window, then hands off to its teleop source (DESIGN §4).
 _MATCH_STATE_AUTO = 1
 
 TICK_HZ = 50
+
+# DESIGN §4: up to 5 simultaneous pads (+ the keyboard for a 6th driver).
+_MAX_PADS = 5
+
+# Wall-clock cadence (s) of the --perception status line (frames/s, tags/s, poses/s, ...).
+_PERCEPTION_STATUS_SECS = 5.0
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -43,6 +54,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 # build cache isn't present. Kept short so it fits the bottom-right toast panel; the
 # console note (below) carries the fuller phrasing.
 _MESH_FALLBACK_TOAST = "no camera feeds: run `make assets` to build CAD meshes"
+# The driver view has no feed panel at all — a driver sees the field, not the robot's
+# cameras. Say that rather than the mesh remedy, which is not the reason here.
+_DRIVER_NO_FEEDS_TOAST = "no feed panel in the driver view (run with --view topdown)"
 # Fuller console line (not width-constrained like the on-screen toast).
 _MESH_FALLBACK_CONSOLE = (
     "meshes not built — running primitives (no camera feeds). "
@@ -120,7 +134,7 @@ def _fit_window_to_display(config: Config, panel_w: int) -> tuple[Config, str | 
     """Scale ``render.width/height`` (aspect preserved) so the window — top-down view plus
     the ``panel_w`` feed column — fits the desktop. The first real session opened a
     1920x900 window on a smaller laptop display and macOS cropped the field's left/right
-    edges. Called AFTER ``pygame.init()`` and BEFORE the Sim is built (the render size is
+    edges. Called AFTER ``pygame.display.init()`` and BEFORE the Sim is built (the render size is
     compiled into the MJCF offscreen buffer). Returns ``(config, notice)``; never raises —
     if the desktop size is unavailable the config is returned unchanged."""
     import pygame
@@ -149,16 +163,87 @@ def _fit_window_to_display(config: Config, panel_w: int) -> tuple[Config, str | 
     return config, notice
 
 
-def _pad_slot_map(config: Config) -> dict[int, int]:
-    """robot_index -> pad slot for every human robot bound to a `human:pad<n>` controller.
+def _pad_slot_map(config: Config, *, auto_bind: bool | None = None) -> dict[int, int]:
+    """{pad slot: robot_index} — which robot each `human:pad<n>` slot drives.
 
-    Returns {slot: robot_index}. Human robots without a `pad` (keyboard-driven) are not
-    included."""
+    Explicit `pad = "pad<n>"` bindings always win. Unless `controls.auto_bind_pads` is off,
+    every remaining human robot also gets a slot (the lowest free one), so a plugged-in
+    controller drives the robot with no config edit; a slot with no controller behind it
+    costs nothing (:func:`_build_sources` falls that robot back to the keyboard)."""
     slots: dict[int, int] = {}
     for i, entry in enumerate(config.robots):
         if entry.control == ControlSourceKind.HUMAN and entry.pad_slot is not None:
             slots[entry.pad_slot] = i
+    if auto_bind is None:
+        auto_bind = config.controls.auto_bind_pads
+    if not auto_bind:
+        return slots
+    free = 0
+    for i, entry in enumerate(config.robots):
+        if entry.control != ControlSourceKind.HUMAN or i in slots.values():
+            continue
+        while free in slots:
+            free += 1
+        if free >= _MAX_PADS:
+            break
+        slots[free] = i
     return slots
+
+
+def _print_control_map(manager: ControllerManager) -> None:
+    """Print the pad's control map once at startup, for the pad that is actually connected
+    (falling back to the generic labels when none is) — the buttons should never require
+    reading control/hid.py."""
+    from pwrdrive.control.hid import PadType, control_map_lines
+
+    pad_type = next(
+        (s.source.pad_type for s in manager.slots if s.instance_id is not None), PadType.GENERIC
+    )
+    for line in control_map_lines(pad_type, manager.stick_layout):
+        print(line)
+
+
+def _print_control_summary(
+    config: Config,
+    sources: list[ControlSource],
+    manager: ControllerManager | None,
+) -> None:
+    """State plainly, once, which source is driving each robot — the thing that used to be
+    guessable only from the HUD."""
+    labels = _source_labels(config, sources, manager)
+    names = {
+        s.robot_index: s.source.pad_name
+        for s in (manager.slots if manager is not None else [])
+        if s.instance_id is not None and s.source.pad_name
+    }
+    print("control sources:")
+    for i, entry in enumerate(config.robots):
+        detail = f"  '{names[i]}'" if i in names else ""
+        print(f"  R{i} {entry.name} [{entry.alliance.value}] <- {labels[i]}{detail}")
+    if manager is not None and not manager.any_pad_connected():
+        print("  (no controller detected — plug one in and it takes over live)")
+
+
+def _driver_alliance(config: Config) -> str:
+    """Whose driver station ``--view driver`` stands in: the first human-driven robot's
+    alliance (that is the robot being driven), else robot 0's."""
+    for entry in config.robots:
+        if entry.control == ControlSourceKind.HUMAN:
+            return str(entry.alliance.value)
+    return str(config.robots[0].alliance.value) if config.robots else "blue"
+
+
+def _make_view_renderer(sim, config: Config, view: str):
+    """The main-view renderer for ``view`` — the top-down ortho camera or the fixed
+    driver-station perspective. Constructed on the calling thread (GL contexts are
+    thread-bound), so headless and the first-paint path share it."""
+    if view == "driver":
+        from pwrdrive.render.driver_view import DriverViewRenderer
+
+        return DriverViewRenderer(sim, _driver_alliance(config))
+    from pwrdrive.render.topdown import TopDownRenderer
+
+    return TopDownRenderer(sim)
 
 
 def _build_sources(
@@ -169,43 +254,23 @@ def _build_sources(
     """One control source per robot (DESIGN §4).
 
     Resolution per robot:
-      * ``human`` + a bound ``pad`` slot -> that slot's HidSource from the ControllerManager
-        (an unplugged pad makes the source emit a zero command, so the robot idles until it
-        returns). If no manager (headless), the robot idles.
-      * ``human`` without a pad -> the keyboard (dev/fallback source), first one only.
-      * ``human`` with a pad but NO controllers present at all -> the keyboard falls back so
-        a pad-configured robot is still drivable at a desk (DESIGN §4 / task deliverable 2).
+      * ``human`` whose pad slot has a controller CONNECTED -> that slot's HidSource.
+      * any other ``human`` -> the keyboard, first such robot only (so the sim is drivable
+        at a desk whether or not hardware is plugged in); the rest idle.
       * ``scripted`` -> the placeholder policy.
       * else -> idle.
+
+    Called again whenever the manager's connection set changes, so a pad appearing takes the
+    robot over and a pad disappearing hands it back to the keyboard.
     """
     sources: list[ControlSource] = []
     keyboard_assigned = False
-    pad_bound_no_hw = (
-        manager is not None
-        and not manager.any_pad_connected()
-        and any(
-            e.control == ControlSourceKind.HUMAN and e.pad_slot is not None
-            for e in config.robots
-        )
-    )
     for i, entry in enumerate(config.robots):
-        if entry.control == ControlSourceKind.HUMAN and entry.pad_slot is not None:
+        if entry.control == ControlSourceKind.HUMAN:
             hid = manager.source_for_robot(i) if manager is not None else None
-            # If no pads at all are plugged in, let the FIRST pad robot use the keyboard so
-            # the sim is drivable without hardware; other pad robots idle until pads appear.
-            if (
-                pad_bound_no_hw
-                and keyboard is not None
-                and not keyboard_assigned
-            ):
-                sources.append(keyboard)
-                keyboard_assigned = True
-            elif hid is not None:
+            if hid is not None and hid.connected:
                 sources.append(hid)
-            else:
-                sources.append(IdleSource())
-        elif entry.control == ControlSourceKind.HUMAN:
-            if keyboard is not None and not keyboard_assigned:
+            elif keyboard is not None and not keyboard_assigned:
                 sources.append(keyboard)
                 keyboard_assigned = True
             else:
@@ -253,14 +318,17 @@ def _source_labels(
     sources: list[ControlSource],
     manager: ControllerManager | None,
 ) -> list[str]:
-    """Per-robot control-source + connection status for the HUD (DESIGN §4)."""
+    """Per-robot control-source + connection status for the HUD (DESIGN §4). Labels the
+    source that is ACTUALLY bound, not what the config asked for."""
+    from pwrdrive.control.keyboard import KeyboardSource
+
     status = manager.connection_status() if manager is not None else {}
     labels: list[str] = []
-    for i, entry in enumerate(config.robots):
+    for i in range(len(config.robots)):
         src = sources[i]
         if isinstance(src, HidSource):
             labels.append(status.get(i, "pad ?"))
-        elif entry.control == ControlSourceKind.HUMAN:
+        elif isinstance(src, KeyboardSource):
             labels.append("keyboard")
         elif isinstance(src, ScriptedSource):
             labels.append("scripted")
@@ -323,6 +391,8 @@ def _controls_from_sources(
         controls.intake_active[i] = cmd.intake_active
         controls.extake[i] = cmd.extake
         controls.shoot[i] = cmd.shoot
+        if cmd.stow:
+            controls.wrist_cmd[i] = WRIST_CMD_TOP
     return controls
 
 
@@ -353,18 +423,23 @@ def run_headless(
     record_path: Path | None = None,
     nt: bool = False,
     nt_port: int | None = None,
+    view: str = "topdown",
 ) -> list[Path]:
-    """Run the app loop without a window; save HUD-composited top-down PNG frames to
-    out_dir. Returns the saved paths. `auto_start` begins the match at tick 0 (headless has
-    no keyboard); `save_ticks` overrides the default first/middle/last frames. `nt` starts
-    the fake-robot NT4 server (headless-friendly observability, deliverable 2)."""
+    """Run the app loop without a window; save HUD-composited PNG frames of ``view``
+    (top-down or driver-station) to out_dir. Returns the saved paths. `auto_start` begins
+    the match at tick 0 (headless has no keyboard); `save_ticks` overrides the default
+    first/middle/last frames. `nt` starts the fake-robot NT4 server (headless-friendly
+    observability, deliverable 2)."""
     from pwrdrive.render.hud import HudRenderer
-    from pwrdrive.render.topdown import TopDownRenderer
 
-    sim = Sim(config)
+    # Headless used to build the Sim with no visual bundle, so it always rendered the
+    # primitive path — which meant no --headless frame could ever show a mesh-only defect
+    # (the turret hood, for one). Same resolution the windowed path uses.
+    config, _ = _resolve_meshes(config, meshes_explicit=False)
+    sim = Sim(config, visual=_try_build_visual(config))
     state = sim.reset(config.seed)
-    renderer = TopDownRenderer(sim)
-    hud_renderer = HudRenderer() if hud else None
+    renderer = _make_view_renderer(sim, config, view)
+    hud_renderer = HudRenderer(world_marks=view != "driver") if hud else None
     alliance_names = sim.robot_alliance_names
 
     sources = _build_sources(config, keyboard=None)
@@ -418,19 +493,18 @@ class ShotFeedback:
     """Per-tick consumer of the sim's shot events -> HUD shot-feedback overlay state.
 
     The first real session's core UX failure was a SILENT shot: nothing on screen told the
-    driver why a ball didn't score. The mechanism rebuild (core/shooting.py) removed the
-    shoot button — a ball that transits the flow-through path AUTO-FIRES when the robot is in
-    a legal firing position, and DRIBBLE-EJECTS low+slow out the turret when it isn't (or
-    HELDs at the path end when ``mechanism.eject_invalid=false``). This class keys off that
-    EVENT STREAM (not a shoot-button result) so the feedback survives both firing models:
+    driver why a ball didn't score. There is no shoot button: a ball that transits the
+    flow-through path leaves the muzzle as soon as
+    the indexer feeds. This class keys off that EVENT STREAM (not a shoot-button result):
 
-      * FIRED    -> muzzle flash at the robot + a tracer dot that travels to the hub over the
-        shot's actual flight window (the sim reports the arrival tick).
-      * DRIBBLE / HELD (for human-driven robots) -> a reason line near the robot status area
-        ("can't score from here — drive into YOUR zone", "no line of sight", "out of range").
-        A DRIBBLE means a ball just auto-fired out of position; HELD means one is waiting at
-        the path end for a legal shot — both mean "you can't score standing here, and why".
-      * ARRIVAL   -> a hub pulse (color ring) and, when it scored, a score-pulse flag the HUD
+      * FIRED    -> a muzzle flash at the robot. No tracer: the ball itself is now a real
+        object flying a real arc, and the top-down view draws it.
+      * HELD     -> the indexer didn't feed; the two real reasons are the two mechanism
+        gates in ContinuousShooter.java (wheels not spun up, turret not there yet).
+      * MISSED   -> the ball came down without going in, with WHERE it crossed the opening
+        plane relative to the opening ("0.6 m short", "0.4 m left").
+      * FOUL_G407-> the ball went in from outside the alliance zone, so it doesn't count.
+      * ARRIVAL  -> a hub pulse (color ring) and, when it scored, a score-pulse flag the HUD
         uses to flash the alliance score.
 
     App-space and display-free (unit-testable headless); world coordinates go into the
@@ -462,24 +536,43 @@ class ShotFeedback:
 
     @staticmethod
     def _inactive_hub_msg() -> str:
-        """The miss reason for a legal shot that arrived at your OWN INACTIVE hub: the shot
-        was fine, the hub just isn't scoring this shift. Phrased as an action ("your shift is
-        next") so the driver keeps shooting rather than thinking the shot was refused."""
+        """The miss reason for a shot that went in your OWN INACTIVE hub: the shot was fine,
+        the hub just isn't scoring this shift (manual p44). Phrased as an action ("your shift
+        is next") so the driver keeps shooting rather than thinking the shot was refused."""
         return "hub inactive — your shift is next (shots don't score until it's active)"
 
     def _reason_msg(self, robot: int, reason: str) -> str:
-        """Why a ball couldn't score from here (auto-fire dribbled it, or it's held at the
-        path end). Phrased for the mechanism rebuild: there is no trigger to "refuse" — the
-        ball tried to score and the position was wrong, so the fix is always "go somewhere"."""
+        """Why the INDEXER didn't feed. There are exactly two of these on the real robot
+        (ContinuousShooter.java:115-120) plus the sim-only manual-fire seam; anything else
+        arriving here is a bug, and says so rather than borrowing another reason's copy."""
+        if reason == "spinup":
+            return "holding fire — shooter still spinning up; give it a moment"
+        if reason == "aim":
+            return "holding fire — turret still slewing; stop whipping the chassis to let it settle"
+        if reason == "manual":
+            return "ball ready at the shooter — press the trigger (manual_fire is on)"
+        return f"holding fire — {reason}"
+
+    def _miss_msg(self, long_m: float, left_m: float) -> str:
+        """Where the ball actually crossed the hub opening's plane, in plain words.
+
+        These report the MEASUREMENT and nothing else: the numbers come off the ball's own
+        trajectory, so the driver is told what the shot did rather than a cause someone
+        guessed at afterwards. The only one that names a cause is the ball that never
+        climbed to the opening at all, where low exit speed is the only thing that can do
+        it."""
+        if not math.isfinite(long_m):
+            return "the ball never got up to the hub opening — the wheels were short of speed"
+        if abs(long_m) >= abs(left_m):
+            return f"missed {abs(long_m):.1f} m {'long' if long_m > 0 else 'short'} of the hub"
+        return f"missed {abs(left_m):.1f} m {'left' if left_m > 0 else 'right'} of the hub"
+
+    def _zone_msg(self, robot: int) -> str:
+        """G407 (manual p65): the ball went in, but the bumpers weren't in the alliance zone,
+        so it doesn't count. The robot did NOT refuse the shot — the real one never does."""
         a = self._alliance_names[robot] if robot < len(self._alliance_names) else "blue"
-        if reason == "zone":
-            side = "LEFT" if a == "blue" else "RIGHT"
-            return (
-                f"can't score from here — drive {side} into YOUR {a.upper()} alliance zone"
-            )
-        if reason == "los":
-            return "can't score from here — no line of sight; another robot blocks your hub"
-        return "can't score from here — out of range; drive closer to your hub"
+        side = "LEFT" if a == "blue" else "RIGHT"
+        return f"that one doesn't count (G407) — shoot from inside YOUR {a.upper()} zone, {side}"
 
     @staticmethod
     def _hub_inactive(state, alliance_idx: int) -> bool:
@@ -498,29 +591,32 @@ class ShotFeedback:
         """Digest this tick's sim events (call once per tick, after ``sim.step``)."""
         for ev in events:
             kind = getattr(ev, "kind", None)
-            # Mechanism rebuild event stream: a DRIBBLE (ball auto-fired out of position) or
-            # a HELD (ball waiting at the path end) both mean "you can't score standing here".
-            # DRIBBLE data is (ball, reason); HELD data is (reason,) — read the reason by kind.
-            if kind in ("DRIBBLE", "HELD"):
-                if int(ev.robot) in self._feedback_robots:
-                    if kind == "DRIBBLE":
-                        reason = str(ev.data[1]) if len(ev.data) >= 2 else "zone"
-                    else:
-                        reason = str(ev.data[0]) if ev.data else "zone"
-                    self._msg = self._reason_msg(int(ev.robot), reason)
+            mine = int(getattr(ev, "robot", -1)) in self._feedback_robots
+            # HELD: the indexer didn't feed this tick. data is (reason,).
+            if kind == "HELD":
+                if mine and ev.data:
+                    self._msg = self._reason_msg(int(ev.robot), str(ev.data[0]))
+                    self._msg_until = now + self._MSG_SECS
+            elif kind == "MISSED":
+                # The ball came down without going in. data is (ball, long_m, left_m).
+                self._tracers.pop(int(ev.data[0]), None)
+                self._fired_by.pop(int(ev.data[0]), None)
+                if mine and len(ev.data) >= 3:
+                    self._msg = self._miss_msg(float(ev.data[1]), float(ev.data[2]))
+                    self._msg_until = now + self._MSG_SECS
+            elif kind == "FOUL_G407":
+                if mine:
+                    self._msg = self._zone_msg(int(ev.robot))
                     self._msg_until = now + self._MSG_SECS
             elif kind == "FIRED":
                 x = float(state.robot_pose[ev.robot, 0])
                 y = float(state.robot_pose[ev.robot, 1])
                 self._flashes.append((x, y, now + self._FLASH_SECS))
-                if len(ev.data) >= 2:  # (ball, arrival_tick)
-                    ball = int(ev.data[0])
-                    hx, hy = self._hub_xy[self._alliance_names[ev.robot]]
-                    self._tracers[ball] = (
-                        x, y, float(hx), float(hy), int(state.tick), int(ev.data[1])
-                    )
-                    if int(ev.robot) in self._feedback_robots:
-                        self._fired_by[ball] = int(ev.robot)
+                # No tracer: the ball is a real object on a real arc now, and the top-down
+                # view draws it. A synthetic dot sliding robot->hub in a straight line was
+                # the thing that made shots look like they floated.
+                if ev.data and int(ev.robot) in self._feedback_robots:
+                    self._fired_by[int(ev.data[0])] = int(ev.robot)
             elif kind == "ARRIVAL" and len(ev.data) >= 3:  # (ball, "R"/"B", scored)
                 ball = int(ev.data[0])
                 self._tracers.pop(ball, None)
@@ -529,11 +625,9 @@ class ShotFeedback:
                 if bool(ev.data[2]):
                     self._score_until[idx] = now + self._SCORE_SECS
                 else:
-                    # A LEGAL shot (it fired) that did NOT score. For a human driver this used
-                    # to be silent (fix item 14): the usual cause mid-match is that their own
-                    # hub is inactive/warning this shift. Surface a reason toast — but only
-                    # when the hub is actually inactive (a post-match/grace miss isn't the
-                    # driver's fault to act on).
+                    # The ball WENT IN and still didn't score. Only two things do that: the
+                    # hub isn't active this shift (manual p44), or G407 — and G407 already
+                    # gets its own message off the foul event, so this is the hub case.
                     robot = self._fired_by.pop(ball, None)
                     if robot is not None and self._hub_inactive(state, idx):
                         self._msg = self._inactive_hub_msg()
@@ -652,8 +746,10 @@ class AppUxState:
         )
 
 
-def _paint_first_frame(sim, config, screen, *, alliance_names, labels, toasts, ux, td_w) -> None:
-    """Render one top-down + HUD frame synchronously and blit+flip it, so the window shows
+def _paint_first_frame(
+    sim, config, screen, *, alliance_names, labels, toasts, ux, td_w, view="topdown"
+) -> None:
+    """Render one main-view + HUD frame synchronously and blit+flip it, so the window shows
     the field immediately instead of a black hole while the render pipeline warms up (fix
     item 13). Uses the same renderers as the headless path, constructed + used + closed on
     THIS (main) thread. Never raises — a first-paint failure must not crash the app; the
@@ -663,13 +759,12 @@ def _paint_first_frame(sim, config, screen, *, alliance_names, labels, toasts, u
     try:
         from pwrdrive.core.model import load_field
         from pwrdrive.render.hud import HudRenderer
-        from pwrdrive.render.topdown import TopDownRenderer
 
-        renderer = TopDownRenderer(sim)
+        renderer = _make_view_renderer(sim, config, view)
         try:
             fd = load_field(config.field_file)
             hud = HudRenderer(field_length=fd.length, field_width=fd.width,
-                              margin=config.render.margin)
+                              margin=config.render.margin, world_marks=view != "driver")
             rgb = renderer.render()
             overlay = ux.overlay(0.0)
             surf = hud.render_surface(
@@ -716,6 +811,30 @@ def _make_frame_export(sim, config: Config, *, out_dir, feed_robot: int | None):
         return None, None
 
 
+def _make_perception_stack(sim, *, nt_port: int | None):
+    """Build + start the full perception-in-the-loop stack for ``--perception`` (plan §5).
+
+    Wires the frame bridge (FrameExport → TCP → in-VM receivers → the REAL april-server),
+    the ~50 Hz ``robot/odometry`` publisher (the DRIFTING fake-robot estimate, never sim
+    truth), the ``pos-extrapolator/robot-position`` subscriber, and the fake-robot NT4
+    server with ``Global/pose`` fed by the real EKF. Returns the started stack, or None
+    with a note when the emulated Pi network is unreachable — perception is optional and
+    must never take down the sandbox."""
+    try:
+        from pwrdrive.perception.orchestrator import PerceptionStack, PerceptionStackConfig
+
+        stack = PerceptionStack(sim, PerceptionStackConfig(nt_port=nt_port))
+        stack.start()
+        print(
+            "note: perception loop up — frames → emulated Pis (april-server), odometry → "
+            "pi-main EKF, Global/pose ← pos-extrapolator (watch it in AdvantageScope)"
+        )
+        return stack
+    except Exception as exc:  # noqa: BLE001 (perception is optional; never crash the app)
+        print(f"note: perception stack failed to start ({exc}); continuing without it")
+        return None
+
+
 def run_windowed(
     config: Config,
     *,
@@ -725,6 +844,9 @@ def run_windowed(
     nt: bool = False,
     nt_port: int | None = None,
     cameras_export: str | None = None,
+    perception: bool = False,
+    view: str = "topdown",
+    pads: bool = True,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -742,8 +864,9 @@ def run_windowed(
     ESC quits. HID game controllers hot-plug live (DESIGN §4): the app owns pygame video;
     the ControllerManager owns the joystick subsystem and assigns pads to `human:pad<n>`
     robot slots, falling a robot back to idle while its pad is unplugged and back to the
-    pad when it returns. Full-field top-down view is the default framing. If `auto_start`,
-    the match begins immediately."""
+    pad when it returns. Full-field top-down view is the default framing; ``view="driver"``
+    swaps it for the fixed driver-station perspective (and drops the camera-feed panel — a
+    driver has no such panel). If `auto_start`, the match begins immediately."""
     import pygame
 
     from pwrdrive.control.hid import PygameJoystickBackend
@@ -754,13 +877,21 @@ def run_windowed(
     visual = _try_build_visual(config)
 
     # Camera feeds (build step 5): rendered by the pipeline's feed workers for the first
-    # camera-configured robot. Only available when meshes/cameras are present.
+    # camera-configured robot. Only available when meshes/cameras are present. The driver
+    # view has no feed panel (a driver sees the field, not the robot's cameras), but
+    # `feed_robot` still drives the perception export, which is independent of the panel.
     feed_robots = list(config.camera_robots) if visual is not None else []
     feed_robot = feed_robots[0] if feed_robots else None
-    panel_w = config.render.feed_panel_width if feed_robot is not None else 0
-    show_feeds = feed_robot is not None and config.render.feeds_on
+    panel_robot = None if view == "driver" else feed_robot
+    panel_w = config.render.feed_panel_width if panel_robot is not None else 0
+    show_feeds = panel_robot is not None and config.render.feeds_on
 
-    pygame.init()  # app owns video/display init (DESIGN §3.0)
+    # Video + fonts ONLY. pygame.init() also brings up SDL's joystick subsystem, whose
+    # macOS HIDAPI driver enumerates devices through IOKit and blocks indefinitely when
+    # nothing is pumping the Cocoa run loop — which at this point nothing is. Pads come up
+    # in PygameJoystickBackend.init() below, once set_mode has given SDL a real window.
+    pygame.display.init()  # app owns video/display init (DESIGN §3.0)
+    pygame.font.init()
     # Fit the window to the ACTUAL display BEFORE the model is compiled (the render size
     # feeds the MJCF offscreen buffer + ortho camera). The default 1600x900 + 320 feed
     # panel = 1920 px wide — wider than a MacBook display, so macOS cropped the field's
@@ -775,9 +906,15 @@ def run_windowed(
     pygame.display.set_caption("PWRDrive")
     clock = pygame.time.Clock()
 
+    # Turn the run loop once before ANY joystick call. Constructing the ControllerManager
+    # below calls backend.init() -> pygame.joystick.init(), which is this process's first
+    # IOKit HID enumeration; on macOS that blocks forever unless the Cocoa run loop is
+    # turning. The window exists now, so this pump is a real run-loop turn.
+    pygame.event.pump()
+
     # HID controller manager (joystick subsystem only). Built even with no pads present:
     # it services hot-plug so pads plugged in mid-session get picked up.
-    slot_map = _pad_slot_map(config)
+    slot_map = _pad_slot_map(config) if pads else {}
     backend = PygameJoystickBackend()
     manager = (
         ControllerManager(
@@ -789,6 +926,16 @@ def run_windowed(
         if slot_map
         else None
     )
+    if manager is not None:
+        # Bind the pads that were already plugged in at launch. SDL posts their
+        # JOYDEVICEADDED during joystick init, so pump once more to let those reach us;
+        # bind_present_pads() (inside process_events) covers the case where they do not,
+        # which is the case that used to leave a plugged-in pad unbound.
+        pygame.event.pump()
+        backend.ingest_pygame_events(
+            pygame.event.get([pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED])
+        )
+        manager.process_events()
 
     keyboard = KeyboardSource(config.robot_params)
     sources = _build_sources(config, keyboard=keyboard, manager=manager)
@@ -804,7 +951,7 @@ def run_windowed(
     # App-side UX view-state (phase banners, help overlay, toasts). All HUD text is drawn
     # by the HUD worker under FONT_LOCK; the main thread renders none itself.
     ux = AppUxState(
-        feeds_available=feed_robot is not None,
+        feeds_available=panel_robot is not None,
         auton_name=_primary_auton_name(config),
         strict_auto=config.match.strict_auto_lockout,
         auto_human=bool(auto_human and auto_human[0]),
@@ -824,6 +971,11 @@ def run_windowed(
         human_robots,
     )
     t_start = pygame.time.get_ticks() / 1000.0
+    _print_control_summary(config, sources, manager)
+    if manager is not None:
+        _print_control_map(manager)
+    elif not pads:
+        print("note: controllers disabled (--no-pad); the keyboard drives")
     if mesh_notice is not None:
         print(f"note: {_MESH_FALLBACK_CONSOLE}")
         ux.toast(mesh_notice, 0.0)
@@ -840,16 +992,37 @@ def run_windowed(
     labels = _source_labels(config, sources, manager)
     # Decoupled render pipeline: top-down + HUD worker, 2 feed workers, panel compositor.
     # Started before the first step; the model copy it takes predates any fuel parking.
-    pipeline = RenderPipeline(sim, feed_robot=feed_robot, labels=labels)
+    pipeline = RenderPipeline(
+        sim,
+        feed_robot=panel_robot,
+        labels=labels,
+        view=view,
+        driver_alliance=_driver_alliance(config),
+    )
     pipeline.set_feeds_enabled(show_feeds)
+
+    # Perception-in-the-loop (plan §5, `--perception`): the FULL stack — frame bridge to
+    # the emulated Pis' REAL april-servers, odometry publisher, extrapolator pose
+    # subscriber, NT server with Global/pose live. Its export worker rides this pipeline's
+    # snapshot bus exactly like --cameras-export; observation-only either way.
+    perception_stack = (
+        _make_perception_stack(sim, nt_port=nt_port)
+        if (perception and feed_robot is not None)
+        else None
+    )
+    if perception and feed_robot is None:
+        print("note: --perception needs camera meshes (run `make assets`); skipping")
 
     # Perception frame export (Wave C): a paced worker on the pipeline's snapshot bus that
     # renders robot0's 4 cameras at the REAL distortion and hands them to a FrameSink.
     # Attached BEFORE start() so it comes up with the other workers; observation-only.
-    frame_export, _cams_dir = _make_frame_export(
-        sim, config, out_dir=cameras_export, feed_robot=feed_robot
-    )
-    export_worker = frame_export.attach(pipeline) if frame_export is not None else None
+    if perception_stack is not None:
+        export_worker = perception_stack.attach(pipeline)
+    else:
+        frame_export, _cams_dir = _make_frame_export(
+            sim, config, out_dir=cameras_export, feed_robot=feed_robot
+        )
+        export_worker = frame_export.attach(pipeline) if frame_export is not None else None
 
     pipeline.start()
     if export_worker is not None:
@@ -857,8 +1030,12 @@ def run_windowed(
 
     recorder = _make_recorder(config, record_path)
     # Fake-robot NT4 server (observability half): publishes Sim state as a fake 4765 robot
-    # for AdvantageScope / the dashboard. Off the hot path; determinism-neutral.
-    nt_server = _make_nt_server(sim, enabled=nt, port=nt_port)
+    # for AdvantageScope / the dashboard. Off the hot path; determinism-neutral. When the
+    # perception stack is up IT owns the NT server (so Global/pose is fed by the real EKF).
+    nt_server = _make_nt_server(
+        sim, enabled=nt and perception_stack is None, port=nt_port
+    )
+    next_status = _PERCEPTION_STATUS_SECS  # wall-clock status-line cadence (--perception)
 
     # Immediate first paint (fix item 13): the window is black for the ~1-2 s the render
     # pipeline takes to spin up its worker threads + GL contexts and land the first frame.
@@ -868,7 +1045,7 @@ def run_windowed(
     # driver sees the field (with the auto-shown help overlay) from frame 0, never a black
     # hole. Best-effort: any failure just leaves the pre-loop black frame (never crashes).
     _paint_first_frame(sim, config, screen, alliance_names=sim.robot_alliance_names,
-                       labels=labels, toasts=toasts, ux=ux, td_w=td_w)
+                       labels=labels, toasts=toasts, ux=ux, td_w=td_w, view=view)
 
     td_surf = None  # last blitted frames, kept while renderers catch up
     panel_surf = None
@@ -905,7 +1082,7 @@ def run_windowed(
                         _reset_auton(auton_sources)
                         shots.reset()
                     elif key == pygame.K_c:
-                        if feed_robot is not None:
+                        if panel_robot is not None:
                             # Toggle the camera-feed side panel (step 5 deliverable 5); the
                             # window shrinks/grows to fit and the idle feed workers return
                             # their GL budget to the top-down view.
@@ -913,9 +1090,14 @@ def run_windowed(
                             pipeline.set_feeds_enabled(show_feeds)
                             screen = _resize_window()
                         else:
-                            # Feeds unavailable (no meshes) — explain WHY + the remedy
-                            # instead of a silent no-op (UX deliverable 2b).
-                            ux.toast(_MESH_FALLBACK_TOAST, now)
+                            # Feeds unavailable — explain WHY + the remedy instead of a
+                            # silent no-op (UX deliverable 2b). In the driver view that
+                            # reason is the view itself, not missing meshes.
+                            ux.toast(
+                                _DRIVER_NO_FEEDS_TOAST if view == "driver"
+                                else _MESH_FALLBACK_TOAST,
+                                now,
+                            )
 
             # Hot-plug: hand joystick add/remove events to the manager, then rebuild the
             # source list if the connection set changed (a pad appearing/disappearing swaps
@@ -940,6 +1122,11 @@ def run_windowed(
             recorder.record(frame_i, state, controls, sim.last_events)
             if nt_server is not None:
                 nt_server.publish(state)
+            if perception_stack is not None:
+                perception_stack.on_tick(state)  # odometry publish + NT (O(1), never blocks)
+                if now >= next_status:
+                    print(perception_stack.status_line(), flush=True)
+                    next_status = now + _PERCEPTION_STATUS_SECS
 
             # Advance the UX view-state (TELEOP-flash edge, help auto-hide) + digest this
             # tick's shot events, then build the overlay for this frame.
@@ -993,6 +1180,8 @@ def run_windowed(
             nt_server.close()
         if export_worker is not None:
             export_worker.stop()
+        if perception_stack is not None:
+            perception_stack.close()
         pipeline.close()
         pygame.quit()
 
@@ -1012,6 +1201,19 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="output dir for headless frames (default: a temp dir)",
+    )
+    run_p.add_argument(
+        "--view",
+        choices=("topdown", "driver"),
+        default="topdown",
+        help="main view: full-field top-down (default), or the fixed driver-station "
+        "perspective from the centre of your alliance wall (no feed panel)",
+    )
+    run_p.add_argument(
+        "--no-pad",
+        action="store_true",
+        help="ignore game controllers; drive from the keyboard (PWRDRIVE_NO_JOYSTICK=1 "
+        "goes further and skips SDL joystick init entirely)",
     )
     run_p.add_argument(
         "--auto-start",
@@ -1058,6 +1260,18 @@ def main(argv: list[str] | None = None) -> int:
         help="export robot0's 4 cameras (real distortion, 30 fps) to DIR as JPEGs for the "
         "perception feeder; optional DIR, else a temp dir",
     )
+    # --perception: the FULL perception-in-the-loop stack (perception_plan.md §5): --nt +
+    # camera export bridged to the emulated Pis' REAL april-servers + robot/odometry
+    # publisher (drifting estimate) + pos-extrapolator pose subscriber -> Global/pose.
+    # Requires the emulated Pi network (infra/pis) to be up. With --headless --frames N it
+    # runs the scripted real-time session instead (tests / CI).
+    run_p.add_argument(
+        "--perception",
+        action="store_true",
+        help="close the perception loop against the emulated Pi network: stream the 4 "
+        "cameras to the REAL april-servers, publish robot/odometry (drifting estimate), "
+        "subscribe the real pos-extrapolator pose onto NT Global/pose (implies --nt)",
+    )
 
     # `pwrdrive replay <file>` — scrub a recorded session (DESIGN §6 deliverable 4).
     replay_p = sub.add_parser("replay", help="scrub a recorded session (top-down + HUD)")
@@ -1084,6 +1298,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.headless:
         if args.frames is None:
             parser.error("--headless requires --frames")
+        if args.perception:
+            # Headless perception session (tests / CI): scripted weave, real-time paced
+            # (the Pis' detectors + EKF run on wall clock), full loop, status lines.
+            from pwrdrive.fakerobot.odometry import TICK_DT as _DT
+            from pwrdrive.perception.orchestrator import (
+                PerceptionStackConfig,
+                run_perception_headless,
+            )
+
+            run_perception_headless(
+                config,
+                duration_s=args.frames * _DT,
+                stack_config=PerceptionStackConfig(nt_port=args.nt_port),
+            )
+            return 0
         out = args.out or Path(tempfile.mkdtemp(prefix="pwrdrive_frames_"))
         # Headless has no keyboard, so it auto-starts by default (the flag is redundant but
         # honored for symmetry). Headless keeps whatever meshes the config asks for (no
@@ -1096,6 +1325,7 @@ def main(argv: list[str] | None = None) -> int:
             record_path=record_path,
             nt=args.nt,
             nt_port=args.nt_port,
+            view=args.view,
         )
         return 0
 
@@ -1107,9 +1337,12 @@ def main(argv: list[str] | None = None) -> int:
         auto_start=args.auto_start,
         record_path=record_path,
         mesh_notice=mesh_notice,
-        nt=args.nt,
+        nt=args.nt or args.perception,
         nt_port=args.nt_port,
         cameras_export=args.cameras_export,
+        perception=args.perception,
+        view=args.view,
+        pads=not args.no_pad,
     )
     return 0
 

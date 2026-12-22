@@ -15,6 +15,7 @@ Prints a PASS/FAIL summary and machine-parseable RESULT= line.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 
@@ -49,7 +50,15 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=20.0)
     args = ap.parse_args()
 
-    cap = cv2.VideoCapture(args.device, cv2.CAP_V4L2)
+    # OpenCV 5's V4L2 backend can refuse to open a v4l2loopback node by PATH
+    # ("can't be used to capture by name"); opening by device INDEX works.
+    # Try index first (parsed from /dev/videoN), then fall back to the path.
+    cap = None
+    m = re.search(r"(\d+)$", args.device)
+    if m:
+        cap = cv2.VideoCapture(int(m.group(1)), cv2.CAP_V4L2)
+    if cap is None or not cap.isOpened():
+        cap = cv2.VideoCapture(args.device, cv2.CAP_V4L2)
     if not cap.isOpened():
         print(f"RESULT=FAIL reason=cannot_open_{args.device}")
         return 1

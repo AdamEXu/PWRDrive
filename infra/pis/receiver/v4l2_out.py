@@ -61,12 +61,22 @@ class v4l2_pix_format(ctypes.Structure):
 
 
 class _fmt_union(ctypes.Union):
-    # v4l2_format.fmt is a big union; we only need the pix member plus padding
+    # v4l2_format.fmt is a big union; we only need the pix member plus padding.
+    # The kernel union is 200 bytes (raw_data[200]).
     _fields_ = [("pix", v4l2_pix_format), ("raw", ctypes.c_ubyte * 200)]
 
 
 class v4l2_format(ctypes.Structure):
-    _fields_ = [("type", ctypes.c_uint32), ("fmt", _fmt_union)]
+    # The kernel struct is 208 bytes on 64-bit: u32 type, then 4 bytes of
+    # padding to 8-byte-align the union, then the 200-byte union. ctypes won't
+    # insert that padding for a u32-aligned union, so add it explicitly -- the
+    # ioctl request number encodes sizeof(struct), so it MUST be exactly 208 or
+    # the driver returns ENOTTY (Errno 25).
+    _fields_ = [
+        ("type", ctypes.c_uint32),
+        ("_pad", ctypes.c_uint32),
+        ("fmt", _fmt_union),
+    ]
 
 
 # ioctl direction bits (asm-generic): _IOWR('V', 4/5, struct v4l2_format)
@@ -104,7 +114,12 @@ class V4L2Output:
         self.width = width
         self.height = height
         self.pixfmt = pixfmt
-        self.fd = os.open(device, os.O_RDWR)
+        # Open write-only. With exclusive_caps=1, opening O_RDWR makes
+        # v4l2loopback treat this opener as wanting the CAPTURE side too, which
+        # then collides with a real capture consumer (cscore): its REQBUFS/S_FMT
+        # return EBUSY. O_WRONLY keeps us purely on the OUTPUT side so the
+        # capture consumer owns the capture side independently.
+        self.fd = os.open(device, os.O_WRONLY)
         self._set_format()
 
     def _set_format(self) -> None:

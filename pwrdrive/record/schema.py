@@ -53,22 +53,22 @@ class EventKind:
     GAME_DATA_LATCH = EventType.GAME_DATA_LATCH.value
     G403_FOUL = EventType.G403_FOUL.value
     MATCH_END = EventType.MATCH_END.value
-    # From ShootingSystem (ShotEvent.kind — ShotResult values + scheduled/side tags):
+    # From ShootingSystem (ShotEvent.kind — ShotResult values + what became of the ball):
     SHOT_FIRED = "FIRED"
-    SHOT_REFUSED = "REFUSED"
-    SHOT_MISS_EJECT = "MISS_EJECT"
+    HELD = "HELD"
     ARRIVAL = "ARRIVAL"
+    MISSED = "MISSED"
     RECIRC = "RECIRC"
     FOUL_G407 = "FOUL_G407"
     # From the intake system (captures/extakes), synthesized by the recorder:
     CAPTURE = "CAPTURE"
     EXTAKE = "EXTAKE"
-    # From the shooting system (mechanism rebuild): invalid auto-fire dribble-eject.
-    DRIBBLE = "DRIBBLE"
-    HELD = "HELD"
-    # Intake-impact signal (mechanism rebuild deliverable 7): another robot slamming a
-    # deployed intake. Payload (victim, aggressor, impulse_newtons).
+    # Intake-impact signal: something hit a robot's intake collider above the free closing
+    # speed. Payload (victim, aggressor, impulse_newton_seconds); aggressor is -1 when the
+    # other party is field geometry. One event per contact episode, at onset.
     INTAKE_IMPACT = "INTAKE_IMPACT"
+    # A raised intake meeting a TRENCH ceiling. Payload (robot, slab_name, u_milli_rot).
+    TRENCH_STRIKE = "TRENCH_STRIKE"
 
 
 # --------------------------------------------------------------------------------------
@@ -85,6 +85,18 @@ _ROBOT_FIELDS: tuple[tuple[str, int, str], ...] = (
     ("robot_hopper", 1, "int16"),  # flow-through-path ball count (STATE_SCHEMA_V4: no hopper)
     ("robot_intake_impacts", 1, "int32"),  # cumulative INTAKE_IMPACT count (STATE_SCHEMA_V4)
     ("robot_intake_down", 1, "bool"),  # intake deployed (wrist down) this tick (STATE_SCHEMA_V4)
+    ("robot_intake_damage", 1, "float32"),  # cumulative impact severity (STATE_SCHEMA_V5)
+    ("robot_intake_destroyed", 1, "bool"),  # intake written off (STATE_SCHEMA_V5)
+    ("robot_flywheel_rpm", 2, "float64"),  # leader, follower wheel speed (STATE_SCHEMA_V6)
+    ("robot_flywheel_sp", 1, "float64"),  # commanded RPM
+    ("robot_spun_up", 1, "bool"),  # both wheels inside the 60 RPM band
+    ("robot_turret", 1, "float64"),  # robot-frame turret azimuth, rad
+    ("robot_turret_err", 1, "float64"),  # signed shortest-path aim error, rad
+    # STATE_SCHEMA_V7 flow-through path. jammed is PRIVILEGED (unmeasurable on hardware,
+    # like robot_hopper); shot_exit and feed_dry are reconstructible on the real robot.
+    ("robot_path_jammed", 1, "uint8"),  # jammed balls in the path (STATE_SCHEMA_V7)
+    ("robot_shot_exit", 1, "bool"),  # a ball left the turret this tick (STATE_SCHEMA_V7)
+    ("robot_feed_dry", 1, "int32"),  # ticks intaking with no turret exit (STATE_SCHEMA_V7)
 )
 
 # Applied-controls block (the re-simulation inputs). Per-robot, fixed_size_list of N*K.
@@ -93,6 +105,7 @@ _CONTROL_FIELDS: tuple[tuple[str, int, str], ...] = (
     ("ctrl_intake_active", 1, "bool"),  # (N,) intake deployed+running
     ("ctrl_extake", 1, "bool"),  # (N,) extake
     ("ctrl_shoot", 1, "bool"),  # (N,) shot request
+    ("ctrl_wrist_cmd", 1, "int8"),  # (N,) wrist setpoint code (CONTROL_SCHEMA_V3)
 )
 
 # Fuel block: (name, trailing_width, dtype). Flattened row-major to fixed_size_list of P*K.
@@ -237,11 +250,32 @@ def state_to_row(state, controls) -> dict[str, np.ndarray]:
         state.robot_intake_impacts, dtype=np.int32
     ).reshape(-1)
     row["robot_intake_down"] = np.asarray(state.robot_intake_down, dtype=np.bool_).reshape(-1)
+    row["robot_intake_damage"] = np.asarray(
+        state.robot_intake_damage, dtype=np.float32
+    ).reshape(-1)
+    row["robot_intake_destroyed"] = np.asarray(
+        state.robot_intake_destroyed, dtype=np.bool_
+    ).reshape(-1)
+    row["robot_flywheel_rpm"] = np.asarray(state.robot_flywheel_rpm, dtype=np.float64).reshape(-1)
+    row["robot_flywheel_sp"] = np.asarray(state.robot_flywheel_sp, dtype=np.float64).reshape(-1)
+    row["robot_spun_up"] = np.asarray(state.robot_spun_up, dtype=np.bool_).reshape(-1)
+    row["robot_turret"] = np.asarray(state.robot_turret, dtype=np.float64).reshape(-1)
+    row["robot_turret_err"] = np.asarray(state.robot_turret_err, dtype=np.float64).reshape(-1)
+    row["robot_path_jammed"] = np.asarray(state.robot_path_jammed, dtype=np.uint8).reshape(-1)
+    row["robot_shot_exit"] = np.asarray(state.robot_shot_exit, dtype=np.bool_).reshape(-1)
+    row["robot_feed_dry"] = np.asarray(state.robot_feed_dry, dtype=np.int32).reshape(-1)
     # Applied controls (the re-simulation inputs).
     row["ctrl_chassis"] = np.asarray(controls.chassis, dtype=np.float64).reshape(-1)
     row["ctrl_intake_active"] = np.asarray(controls.intake_active, dtype=np.bool_).reshape(-1)
     row["ctrl_extake"] = np.asarray(controls.extake, dtype=np.bool_).reshape(-1)
     row["ctrl_shoot"] = np.asarray(controls.shoot, dtype=np.bool_).reshape(-1)
+    # Pre-V3 callers build Controls without a wrist command; -1 (AUTO) is what the Sim
+    # applied for them, so that is what the re-simulation substrate has to record.
+    wrist_cmd = np.asarray(getattr(controls, "wrist_cmd", ()), dtype=np.int8).reshape(-1)
+    n_robots = np.asarray(state.robot_hopper).size
+    if wrist_cmd.size != n_robots:
+        wrist_cmd = np.full(n_robots, -1, dtype=np.int8)
+    row["ctrl_wrist_cmd"] = wrist_cmd
     # Fuel[POOL] (row-major flatten).
     row["fuel_pos"] = np.asarray(state.fuel_pos, dtype=np.float32).reshape(-1)
     row["fuel_vel"] = np.asarray(state.fuel_vel, dtype=np.float32).reshape(-1)

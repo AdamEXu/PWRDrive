@@ -1,0 +1,46 @@
+# How 2026 REBUILT might be played, for the simulator's own field. No recording backs this file:
+# the places follow the field (hub, depot, outpost, tower, neutral zone) and the robots are like
+# those of 2023 and 2024. Written for the dashboard simulator (pwrdrive/dash_sim).
+name = "2026"
+field = "../../../assets/field/rebuilt_2026_plan.toml"
+mirrored = false
+teleop = [20.0, 160.0]
+route_radius = 0.70
+profiles = [2023, 2024]
+places = [
+  { kind = "score", box = [2.4, 3.0, 3.5, 5.0], weight = 40, local = 40 },
+  { kind = "score", box = [2.0, 1.8, 3.4, 2.8], weight = 30, local = 30 },
+  { kind = "score", box = [2.0, 5.3, 3.4, 6.3], weight = 30, local = 30 },
+  { kind = "pickup", box = [0.7, 5.5, 1.3, 6.4], weight = 20, local = 35 },
+  { kind = "pickup", box = [0.5, 0.4, 1.2, 1.0], weight = 20, local = 35 },
+  { kind = "pickup", box = [6.0, 0.8, 8.1, 3.6], weight = 25, local = 5 },
+  { kind = "pickup", box = [6.0, 4.4, 8.1, 7.3], weight = 25, local = 5 },
+  { kind = "pickup", box = [8.4, 1.0, 10.4, 7.0], weight = 10, local = 0 },
+  { kind = "climb", box = [1.3, 3.2, 1.7, 4.3], weight = 1, local = 1 },
+  { kind = "start", box = [3.2, 0.8, 3.8, 7.2], weight = 1, local = 1 },
+]
+
+[rules]  # 2026 Game Manual: pins as in 2025 (G418); no protected zones are modelled
+pin_seconds = 3.0
+pin_distance = 1.829
+pin_wait = 3.0
+
+# No 2026 data: 2025's tuned values.
+[habits]
+dwell_gain = 0.75
+errand = [0.074, 0.487]
+direct = 0.302
+detours = [0.534, 1.774]
+detour_spread = [1.046, 2.282]
+hesitate = [0.184, 0.62]
+short_stop = 0.588
+pickup_stop = 0.817
+again = [0.29, 0.498]
+pass_through = 0.215
+loyalty = [0.658, 0.982]
+near = 36.988
+lane = [0.246, 0.974]
+defenders = [0.102, 0.054, 0.061]
+keen = [0.204, 0.514]
+casual = 0.003
+shuffle = [0.125, 0.616]

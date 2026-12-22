@@ -1,0 +1,39 @@
+# 2024 CRESCENDO, plan view. WPILib blue origin: x toward the red wall, y left.
+# Nominal manual sizes. The stage is three legs; low robots drive between them.
+name = "2024"
+units = "m"
+mirrored = true       # red's half is blue's reflected in x
+teleop = [18.0, 153.0]  # s after the match starts
+recording_end = [153.4]  # s after the match starts, usually
+min_spread = 9.5  # m in x holding the middle 80% of all positions of a sound recording
+boundary = [[1.8, 0.0], [14.742, 0.0], [16.542, 1.05], [16.542, 8.211], [0.0, 8.211], [0.0, 1.05]]
+
+[[obstacles]]
+name = "subwoofer, blue"
+vertices = [[0.0, 4.45], [0.92, 5.02], [0.92, 6.08], [0.0, 6.65]]
+[[obstacles]]
+name = "subwoofer, red"
+vertices = [[16.542, 4.45], [15.622, 5.02], [15.622, 6.08], [16.542, 6.65]]
+[[obstacles]]
+name = "stage leg near, blue"
+vertices = [[3.05, 4.105], [3.45, 3.875], [3.45, 4.335]]
+[[obstacles]]
+name = "stage leg near, red"
+vertices = [[13.492, 4.105], [13.092, 3.875], [13.092, 4.335]]
+[[obstacles]]
+name = "stage leg low, blue"
+vertices = [[5.40, 2.80], [5.60, 2.46], [5.80, 2.80]]
+[[obstacles]]
+name = "stage leg low, red"
+vertices = [[11.142, 2.80], [10.942, 2.46], [10.742, 2.80]]
+[[obstacles]]
+name = "stage leg high, blue"
+vertices = [[5.40, 5.41], [5.80, 5.41], [5.60, 5.75]]
+[[obstacles]]
+name = "stage leg high, red"
+vertices = [[11.142, 5.41], [10.742, 5.41], [10.942, 5.75]]
+
+[zones]  # blue's: x0, y0, x1, y1
+score = [0.0, 2.9, 3.2, 8.211]
+pickup = [12.9, 0.0, 16.542, 2.7]
+climb = [3.05, 2.46, 5.80, 5.75]

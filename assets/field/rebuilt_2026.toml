@@ -109,13 +109,13 @@ half = [0.5969, 0.5969, 1.5286]  # CAD base, height
 cost = 1.0
 
 # --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----
-# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder
-# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.
+# depth_x/height from CAD bbox, width_y/center y from the CAD crest clipped at the HUB
+# face; ramp angle is the physics overlay. The builder fits two 15deg ramps + a crest.
 [[bumps]]
 name = "bump_blue_low"
 kind = "ramp_bump"
-center = [4.6256, 2.4000]
-width_y = 2.2333              # CAD y-span (incl. beveled toe)
+center = [4.6256, 2.5109]
+width_y = 1.8534              # CAD crest y-span (drivable skin)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -124,8 +124,8 @@ cost = 0.0
 [[bumps]]
 name = "bump_blue_high"
 kind = "ramp_bump"
-center = [4.6256, 5.6690]
-width_y = 2.2333              # CAD y-span (incl. beveled toe)
+center = [4.6256, 5.5581]
+width_y = 1.8534              # CAD crest y-span (drivable skin)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -134,8 +134,8 @@ cost = 0.0
 [[bumps]]
 name = "bump_red_low"
 kind = "ramp_bump"
-center = [11.9154, 2.4000]
-width_y = 2.2333              # CAD y-span (incl. beveled toe)
+center = [11.9154, 2.5109]
+width_y = 1.8534              # CAD crest y-span (drivable skin)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -144,8 +144,8 @@ cost = 0.0
 [[bumps]]
 name = "bump_red_high"
 kind = "ramp_bump"
-center = [11.9154, 5.6690]
-width_y = 2.2333              # CAD y-span (incl. beveled toe)
+center = [11.9154, 5.5581]
+width_y = 1.8534              # CAD crest y-span (drivable skin)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -157,45 +157,53 @@ cost = 0.0
 [[trenches]]
 name = "trench_blue_low"
 kind = "trench"
-center = [4.6256, 0.7504]
+center = [4.6256, 0.6387]   # x line, y centre of the OPENING
 span_y = 1.6661               # CAD arm length along y
+arm_lo = -0.0827                # CAD arm y extent, low edge
+arm_hi = 1.5834                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.2662            # clear opening width along y
+clear_span = 1.2773            # CAD drive-through opening width
 cost = 0.0
 
 [[trenches]]
 name = "trench_blue_high"
 kind = "trench"
-center = [4.6256, 7.3873]
+center = [4.6256, 7.4373]   # x line, y centre of the OPENING
 span_y = 1.8034               # CAD arm length along y
+arm_lo = 6.4856                # CAD arm y extent, low edge
+arm_hi = 8.2890                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.3706            # clear opening width along y
+clear_span = 1.2634            # CAD drive-through opening width
 cost = 0.0
 
 [[trenches]]
 name = "trench_red_low"
 kind = "trench"
-center = [11.9154, 0.7504]
+center = [11.9154, 0.6387]   # x line, y centre of the OPENING
 span_y = 1.6661               # CAD arm length along y
+arm_lo = -0.0827                # CAD arm y extent, low edge
+arm_hi = 1.5834                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.2662            # clear opening width along y
+clear_span = 1.2773            # CAD drive-through opening width
 cost = 0.0
 
 [[trenches]]
 name = "trench_red_high"
 kind = "trench"
-center = [11.9154, 7.3873]
+center = [11.9154, 7.4373]   # x line, y centre of the OPENING
 span_y = 1.8034               # CAD arm length along y
+arm_lo = 6.4856                # CAD arm y extent, low edge
+arm_hi = 8.2890                # CAD arm y extent, high edge
 depth_x = 1.1938              # CAD arm depth along x
 structure_height = 1.0224     # CAD top of structure
 ceiling_z = 0.5652             # CAD clearance (ceiling underside)
-clear_span = 1.3706            # clear opening width along y
+clear_span = 1.2634            # CAD drive-through opening width
 cost = 0.0
 
 # --- DEPOT x2: CAD tray footprint against the alliance wall, inside the zone --------

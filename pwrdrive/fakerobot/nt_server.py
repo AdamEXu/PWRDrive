@@ -303,6 +303,14 @@ class FakeRobotNTServer:
             int_pub(f"{p}/Mechanism/PathOccupancy")
             bool_pub(f"{p}/IntakeSubsystem/Deployed")
             int_pub(f"{p}/Mechanism/IntakeImpacts")
+            dbl_pub(f"{p}/Mechanism/IntakeDamage")
+            # Shooter telemetry, matching the real ShooterSubsystem topic names. VelocityRPM
+            # is the two wheels' MEAN, as on the robot — which is why IsSpunUp is published
+            # separately rather than derived from it (they diverge by up to 435 RPM).
+            dbl_pub(f"{p}/Shooter/VelocityRPM")
+            dbl_pub(f"{p}/Shooter/TargetRPM")
+            bool_pub(f"{p}/Shooter/IsSpunUp")
+            dbl_pub(f"{p}/Turret/ErrorRot")
 
         # Match block (shared) under a sensible MatchStatus tree (deliverable 1).
         m = f"{AK_ROOT}/MatchStatus"
@@ -413,6 +421,17 @@ class FakeRobotNTServer:
             pubs[f"{p}/Mechanism/PathOccupancy"].set(hopper, now_us)
             pubs[f"{p}/IntakeSubsystem/Deployed"].set(deployed, now_us)
             pubs[f"{p}/Mechanism/IntakeImpacts"].set(int(state.robot_intake_impacts[i]), now_us)
+            pubs[f"{p}/Mechanism/IntakeDamage"].set(
+                float(state.robot_intake_damage[i]), now_us
+            )
+            rpm = getattr(state, "robot_flywheel_rpm", None)
+            if rpm is not None and i < len(rpm):
+                pubs[f"{p}/Shooter/VelocityRPM"].set(float(np.mean(rpm[i])), now_us)
+                pubs[f"{p}/Shooter/TargetRPM"].set(float(state.robot_flywheel_sp[i]), now_us)
+                pubs[f"{p}/Shooter/IsSpunUp"].set(bool(state.robot_spun_up[i]), now_us)
+                pubs[f"{p}/Turret/ErrorRot"].set(
+                    float(state.robot_turret_err[i]) / _TWO_PI, now_us
+                )
 
         self._publish_match(state, now_us)
         self._publish_hud(state, now_us)
@@ -420,10 +439,14 @@ class FakeRobotNTServer:
     def _turret_rot(self, state: Any, i: int, x: float, y: float, yaw: float, hopper: int) -> float:
         """Turret angle as a fraction of a turn (rotations) for the dashboard rig.
 
-        Mirrors core's visual-joint logic (sim.py ``_update_visual_joints``): the turret
-        yaw-tracks the robot's OWN hub while it holds fuel, else points forward (0). The
-        dashboard reads PositionRot as rotations (dashboard_assets.md §1), so we emit the
-        robot-frame bearing / 2pi, signed-unit-wrapped to [-0.5, 0.5)."""
+        The SIMULATED turret azimuth (core/shooter.py) — the same quantity the real
+        `Turret/PositionRot` reports, so the dashboard shows the tracking lag rather than a
+        recomputed bearing. Pre-V5 states fall back to the bearing they used to carry. The
+        dashboard reads rotations (dashboard_assets.md §1), signed-unit-wrapped."""
+        turret = getattr(state, "robot_turret", None)
+        if turret is not None and i < len(turret):
+            rot = float(turret[i]) / _TWO_PI
+            return rot - np.floor(rot + 0.5)
         if hopper <= 0:
             return 0.0
         alliance = self._alliance_names[i] if i < len(self._alliance_names) else "blue"

@@ -86,7 +86,7 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("SPACE", "intake (pull fuel into the flow-through path via the front mouth)"),
     ("X", "unclog (spit path fuel back out the mouth)"),
     ("", "shooting is AUTOMATIC: intaked fuel fires from YOUR alliance zone;"),
-    ("", "out of position it dribbles out and the HUD says why (no shoot button)"),
+    ("", "no shoot button: a ball leaves as soon as the wheels and turret are ready"),
     ("M", "start / restart the match (free-drive until you press it)"),
     ("R", "full reset — reseed back to PRE-MATCH (re-arms M for a fresh match)"),
     ("C", "toggle the camera-feed side panel (needs meshes built)"),
@@ -179,11 +179,17 @@ class HudRenderer:
         field_length: float = 16.541,
         field_width: float = 8.069,
         margin: float = 0.5,
+        *,
+        world_marks: bool = True,
     ) -> None:
         """``field_length``/``field_width``/``margin`` describe the top-down camera's
         framing (mirroring the MJCF ortho fovy math in core.model.build_mjcf) so the HUD
         can map world coordinates to frame pixels for the shot-feedback marks. The
-        defaults are the 2026 REBUILT field with the default render margin."""
+        defaults are the 2026 REBUILT field with the default render margin.
+
+        ``world_marks=False`` drops the field-space marks (muzzle flashes, tracers, hub
+        pulses, YOU chevrons) and keeps the panels/banners — for the driver-station view,
+        whose perspective frame that ortho mapping does not describe."""
         import pygame
 
         if not pygame.font.get_init():
@@ -192,6 +198,7 @@ class HudRenderer:
         self._field_len = field_length
         self._field_wid = field_width
         self._margin = margin
+        self._world_marks = world_marks
         self._font_big = pygame.font.SysFont("monospace", 48, bold=True)
         self._font_med = pygame.font.SysFont("monospace", 26, bold=True)
         self._font_small = pygame.font.SysFont("monospace", 18)
@@ -320,11 +327,11 @@ class HudRenderer:
         # --- world-space shot feedback marks (under the HUD panels) --------------------
         # Muzzle flashes / tracers / hub pulses in field coordinates, mapped through the
         # same ortho framing the top-down camera uses. Drawn first so panels sit on top.
-        self._shot_marks(surf, w, h, ov)
-
-        # "YOU" chevron over each human-driven robot (find-your-robot marker). Under the
-        # panels (like the shot marks) but over the field, so it sits with the robot.
-        self._you_markers(surf, w, h, ov)
+        if self._world_marks:
+            self._shot_marks(surf, w, h, ov)
+            # "YOU" chevron over each human-driven robot (find-your-robot marker). Under the
+            # panels (like the shot marks) but over the field, so it sits with the robot.
+            self._you_markers(surf, w, h, ov)
 
         # --- top center: clock + period ------------------------------------------------
         self._panel(surf, (w // 2 - 170, 8, 340, 96))
@@ -670,13 +677,20 @@ class HudRenderer:
         n = len(state.robot_hopper)
         rows = n
         # Wider panel when source labels are shown (per-robot control source + status).
-        width = 440 if source_labels else 300
+        width = 600 if source_labels else 460
         self._panel(surf, (x, y - 20 - 18 * rows, width, 24 + 18 * rows))
         header = "ROBOTS (path / source)" if source_labels else "PATH"
         self._blit_text(surf, header, self._font_tiny, _DIM, (x + 10, y - 16 - 18 * rows))
         # V4 mechanism state: per-robot intake-deployed flag (wrist down). Defensive getattr
         # so pre-V4 replay states and test fakes without the field still render.
         intake_down = getattr(state, "robot_intake_down", None)
+        intake_damage = getattr(state, "robot_intake_damage", None)
+        intake_dead = getattr(state, "robot_intake_destroyed", None)
+        # V6 shooter state. Same defensive getattr: pre-V6 replays and test fakes render
+        # without it.
+        rpm = getattr(state, "robot_flywheel_rpm", None)
+        spun_up = getattr(state, "robot_spun_up", None)
+        path_jam = getattr(state, "robot_path_jammed", None)  # V7
         for i in range(n):
             aname = alliance_names[i] if i < len(alliance_names) else "?"
             color = _ALLIANCE_COLOR[0] if aname == "red" else _ALLIANCE_COLOR[1]
@@ -691,16 +705,43 @@ class HudRenderer:
             # Flow-through path occupancy dots (mechanism rebuild): one filled dot per ball
             # riding the robot's path — the at-a-glance "how loaded am I" the number alone
             # doesn't give at speed. Capped at 8 dots (the preload/manual cap).
+            # Jammed balls sit at the front of the path and block everything behind them, so
+            # the leading dots go warn-coloured: a jam only clears by intaking another ball
+            # into it or hitting Unclog, and the driver has to be told which.
+            jam = int(path_jam[i]) if path_jam is not None and i < len(path_jam) else 0
             dot_x = x + (300 if source_labels else 160)
             cy = row_y + 8
             for k in range(min(cnt, 8)):
-                pg.draw.circle(surf, color, (dot_x + k * 11, cy), 4)
+                pg.draw.circle(
+                    surf, _ACCENT_WARN if k < jam else color, (dot_x + k * 11, cy), 4
+                )
             # Intake-deployed indicator: a green down-wedge while the wrist is down, so the
             # driver sees the intake state without looking at the robot mesh.
+            dead = intake_dead is not None and i < len(intake_dead) and bool(intake_dead[i])
             if intake_down is not None and i < len(intake_down) and bool(intake_down[i]):
                 tx = dot_x - 16
                 pg.draw.polygon(
-                    surf, _ACCENT_GO, [(tx - 5, cy - 4), (tx + 5, cy - 4), (tx, cy + 4)]
+                    surf,
+                    _ACCENT_WARN if dead else _ACCENT_GO,
+                    [(tx - 5, cy - 4), (tx + 5, cy - 4), (tx, cy + 4)],
+                )
+            # Accumulated intake damage: silent while the intake is intact, so the driver
+            # only ever sees it when something has actually cost them.
+            if intake_damage is not None and i < len(intake_damage) and intake_damage[i] > 0.0:
+                label = "INTAKE X" if dead else f"INTAKE {float(intake_damage[i]):.2f}"
+                self._blit_text(
+                    surf, label, self._font_tiny, _ACCENT_WARN, (dot_x + 172, row_y + 2)
+                )
+            # Flywheel readout: mean wheel RPM, green once BOTH wheels are inside the
+            # spun-up band. This is the gate that decides whether the next ball feeds.
+            if rpm is not None and i < len(rpm):
+                ready = spun_up is not None and i < len(spun_up) and bool(spun_up[i])
+                self._blit_text(
+                    surf,
+                    f"{float(np.mean(rpm[i])):.0f} rpm",
+                    self._font_tiny,
+                    _ACCENT_GO if ready else _DIM,
+                    (dot_x + 96, row_y + 2),
                 )
 
     def _toast_panel(self, surf, x, y, toasts):

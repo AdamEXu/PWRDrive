@@ -1,0 +1,557 @@
+<title>PWRDrive — What the Robot Thinks It Sees</title>
+
+<style>
+  :root {
+    --bg: #0a0f13;
+    --panel: #111a21;
+    --panel-2: #0d151b;
+    --line: #1d2b36;
+    --line-soft: #16222b;
+    --ink: #dce6ec;
+    --ink-dim: #7c8f9d;
+    --ink-faint: #55666f;
+    --truth: #e0a92e;
+    --belief: #3fc9b6;
+    --ghost: #ef6480;
+    --wedge: #5b8bd0;
+    --ego: #f4f8fa;
+    --opp: #8b96a8;
+    --blind: #ef6480;
+    --font-ui: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --r: 3px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #eceff1; --panel: #ffffff; --panel-2: #f5f7f8;
+      --line: #ccd6dc; --line-soft: #dfe6ea;
+      --ink: #14202a; --ink-dim: #56666f; --ink-faint: #83949e;
+      --truth: #a97910; --belief: #0f8579; --ghost: #c62f4c;
+      --wedge: #3f6cb0; --ego: #101a22; --opp: #7d8896; --blind: #c62f4c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a0f13; --panel: #111a21; --panel-2: #0d151b;
+    --line: #1d2b36; --line-soft: #16222b;
+    --ink: #dce6ec; --ink-dim: #7c8f9d; --ink-faint: #55666f;
+    --truth: #e0a92e; --belief: #3fc9b6; --ghost: #ef6480;
+    --wedge: #5b8bd0; --ego: #f4f8fa; --opp: #8b96a8; --blind: #ef6480;
+  }
+  :root[data-theme="light"] {
+    --bg: #eceff1; --panel: #ffffff; --panel-2: #f5f7f8;
+    --line: #ccd6dc; --line-soft: #dfe6ea;
+    --ink: #14202a; --ink-dim: #56666f; --ink-faint: #83949e;
+    --truth: #a97910; --belief: #0f8579; --ghost: #c62f4c;
+    --wedge: #3f6cb0; --ego: #101a22; --opp: #7d8896; --blind: #c62f4c;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--font-ui); font-size: 15px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+
+  .eyebrow {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-faint);
+  }
+  h1 { font-size: clamp(24px, 3.4vw, 34px); line-height: 1.12; margin: 6px 0 0; font-weight: 620; letter-spacing: -.02em; text-wrap: balance; }
+  .lede { margin: 10px 0 0; color: var(--ink-dim); max-width: 66ch; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  .chip {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+    padding: 9px 13px; display: flex; flex-direction: column; gap: 1px; min-width: 116px;
+  }
+  .chip .k { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+  .chip .v { font-family: var(--font-mono); font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  .stage { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  canvas#field { display: block; width: 100%; height: auto; background: var(--panel-2); }
+
+  .transport { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+  button.play {
+    background: var(--ink); color: var(--bg); border: 0; border-radius: var(--r);
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 8px 16px; cursor: pointer; min-width: 86px;
+  }
+  button.play:hover { opacity: .85; }
+  input[type=range] { flex: 1 1 220px; min-width: 160px; accent-color: var(--belief); height: 22px; }
+  .tcode { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-dim); white-space: nowrap; }
+  .speeds { display: flex; gap: 4px; }
+  .speeds button {
+    background: transparent; color: var(--ink-dim); border: 1px solid var(--line);
+    border-radius: var(--r); font-family: var(--font-mono); font-size: 11px;
+    padding: 5px 9px; cursor: pointer;
+  }
+  .speeds button[aria-pressed="true"] { background: var(--belief); border-color: var(--belief); color: var(--bg); }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 15px 16px; }
+  .card h2 {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--ink-faint); margin: 0 0 12px; font-weight: 500;
+  }
+
+  .layers { display: flex; flex-direction: column; gap: 2px; }
+  .layer { display: flex; align-items: center; gap: 10px; padding: 6px 6px; border-radius: var(--r); cursor: pointer; }
+  .layer:hover { background: var(--panel-2); }
+  .layer input { accent-color: var(--belief); width: 15px; height: 15px; margin: 0; cursor: pointer; }
+  .layer .sw { width: 13px; height: 13px; border-radius: 2px; flex: none; }
+  .layer .nm { flex: 1; font-size: 13.5px; }
+  .layer .note { font-size: 11.5px; color: var(--ink-faint); font-family: var(--font-mono); }
+
+  table.read { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; }
+  table.read td { padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+  table.read tr:last-child td { border-bottom: 0; }
+  table.read td.k { color: var(--ink-dim); font-size: 12px; }
+  table.read td.v { text-align: right; font-variant-numeric: tabular-nums; }
+  .bad { color: var(--ghost); }
+  .good { color: var(--belief); }
+
+  .picker { display: flex; gap: 6px; flex-wrap: wrap; }
+  .picker button {
+    background: var(--panel); color: var(--ink-dim); border: 1px solid var(--line);
+    border-radius: var(--r); padding: 9px 15px; cursor: pointer;
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em;
+  }
+  .picker button[aria-pressed="true"] { background: var(--belief); border-color: var(--belief); color: var(--bg); }
+  table.cmp { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; }
+  table.cmp th {
+    font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint);
+    font-weight: 500; text-align: right; padding: 0 0 8px;
+  }
+  table.cmp th:first-child { text-align: left; }
+  table.cmp td { padding: 7px 0; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  table.cmp td:first-child { text-align: left; color: var(--ink-dim); font-size: 12px; }
+  .delta { font-size: 11px; }
+  .up { color: var(--belief); } .down { color: var(--ghost); }
+  canvas#spark { display: block; width: 100%; height: 46px; margin-top: 10px; }
+
+  .foot { color: var(--ink-faint); font-size: 12.5px; max-width: 72ch; }
+  .foot code { font-family: var(--font-mono); font-size: 12px; color: var(--ink-dim); }
+  a { color: var(--belief); }
+  :focus-visible { outline: 2px solid var(--belief); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">PWRDrive · belief layer · 4765</div>
+    <h1>What the robot thinks it sees</h1>
+    <p class="lede">
+      Ground truth in <strong style="color:var(--truth)">amber</strong>, the tracker's belief in
+      <strong style="color:var(--belief)">teal</strong>. Every teal marker is a guess assembled from
+      intermittent, noisy, out-of-date camera detections — the same input a policy would train on.
+      Switch layouts to watch the forward blind wedge close.
+    </p>
+  </header>
+
+  <div class="card">
+    <h2>Both layouts, same 45 s, same seed</h2>
+    <table class="cmp"><thead id="cmphead"></thead><tbody id="cmp"></tbody></table>
+  </div>
+
+  <div class="picker" id="picker" role="group" aria-label="Camera layout"></div>
+
+  <div class="stage">
+    <canvas id="field"></canvas>
+    <div class="transport">
+      <button class="play" id="play">Pause</button>
+      <input type="range" id="scrub" min="0" max="0" value="0" step="1" aria-label="Timeline" />
+      <span class="tcode" id="tcode">0.0 s</span>
+      <span class="speeds">
+        <button data-s="0.25">¼×</button>
+        <button data-s="1" aria-pressed="true">1×</button>
+        <button data-s="3">3×</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Layers</h2>
+      <div class="layers" id="layers"></div>
+    </div>
+    <div class="card">
+      <h2>This instant</h2>
+      <table class="read"><tbody id="readout"></tbody></table>
+      <canvas id="spark"></canvas>
+      <div class="eyebrow" style="margin-top:6px">Fuel tracks held, whole replay</div>
+    </div>
+  </div>
+
+  <p class="foot">
+    45 s of a 6-robot field, 504 fuel on the carpet, replayed at 10 Hz from
+    <code>scripts/belief_diag/export_replay.py</code>. The belief runs at the full 50 Hz tick;
+    this is decimated for file size. A track is called a ghost when no real fuel sits within
+    0.5 m of it.
+  </p>
+</div>
+
+<script id="replay" type="application/json">__REPLAY_JSON__</script>
+<script>
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("replay").textContent);
+  const [FL, FW] = D.field, HZ = D.hz, MAXR = D.max_range;
+  const LAYOUTS = D.layouts;
+  let li = 0, FR, N, TRUTH, NT, MOUNTS, nTracks;
+  function useLayout(i) {
+    li = i;
+    const L = LAYOUTS[i];
+    FR = L.frames; N = FR.length; TRUTH = L.fuel; NT = TRUTH.length / 2; MOUNTS = L.mounts;
+    nTracks = FR.map((f) => f.tb.length / 5);
+    idx = Math.min(idx, N - 1);
+    document.getElementById("scrub").max = N - 1;
+    document.querySelectorAll("#picker button").forEach((b, k) =>
+      b.setAttribute("aria-pressed", k === i));
+    draw();
+  }
+
+  const cv = document.getElementById("field"), cx = cv.getContext("2d");
+  const sp = document.getElementById("spark"), sx = sp.getContext("2d");
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  // -- layers -----------------------------------------------------------------------------
+  const LAYERS = [
+    ["wedge",  "Camera coverage",  "4 × 83°",       "--wedge",  true],
+    ["blind",  "Blind sectors",    "uncovered",     "--blind",  true],
+    ["truth",  "Real fuel",        "ground truth",  "--truth",  true],
+    ["track",  "Believed fuel",    "α = confidence","--belief", true],
+    ["err",    "Error vectors",    "belief → real", "--ink-dim",true],
+    ["ghost",  "Ghosts",           "no real fuel",  "--ghost",  true],
+    ["rob",    "Robots",           "real / believed","--opp",   true],
+  ];
+  const on = {};
+  const host = document.getElementById("layers");
+  LAYERS.forEach(([id, name, note, colvar, def]) => {
+    on[id] = def;
+    const l = document.createElement("label");
+    l.className = "layer";
+    l.innerHTML =
+      '<input type="checkbox" ' + (def ? "checked" : "") + '>' +
+      '<span class="sw" style="background:var(' + colvar + ')"></span>' +
+      '<span class="nm"></span><span class="note"></span>';
+    l.querySelector(".nm").textContent = name;
+    l.querySelector(".note").textContent = note;
+    l.querySelector("input").addEventListener("change", (e) => { on[id] = e.target.checked; draw(); });
+    host.appendChild(l);
+  });
+
+  // -- geometry ---------------------------------------------------------------------------
+  let S = 1, W = 0, H = 0, PAD = 14;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = cv.parentElement.clientWidth;
+    S = (cssW - PAD * 2) / FL;
+    const cssH = FW * S + PAD * 2;
+    cv.style.height = cssH + "px";
+    cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = cssW; H = cssH;
+    sp.width = Math.round(sp.clientWidth * dpr); sp.height = Math.round(46 * dpr);
+    sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(); drawSpark();
+  }
+  const PX = (x) => PAD + x * S;
+  const PY = (y) => PAD + (FW - y) * S;
+
+  // -- per-frame derived stats -------------------------------------------------------------
+  function stats(f) {
+    const tb = f.tb, n = tb.length / 5;
+    let ghosts = 0, errs = [], ages = [];
+    for (let i = 0; i < n; i++) {
+      const gx = tb[i * 5], gy = tb[i * 5 + 1];
+      if (tb[i * 5 + 4]) ghosts++;
+      ages.push(tb[i * 5 + 3] / 10);
+      let best = 1e18;
+      for (let j = 0; j < NT; j++) {
+        const dx = TRUTH[j * 2] - gx, dy = TRUTH[j * 2 + 1] - gy;
+        const d = dx * dx + dy * dy;
+        if (d < best) best = d;
+      }
+      const e = Math.sqrt(best) / 100;
+      if (e <= 0.5) errs.push(e);
+    }
+    const med = (a) => { if (!a.length) return NaN; a.sort((x, y) => x - y); return a[a.length >> 1]; };
+    return { n: n, ghosts: ghosts, err: med(errs), age: med(ages), nr: f.tr.length / 5 };
+  }
+
+  // nearest real fuel to a believed position, for the error vectors
+  function nearest(gx, gy) {
+    let best = 1e18, bi = -1;
+    for (let j = 0; j < NT; j++) {
+      const dx = TRUTH[j * 2] - gx, dy = TRUTH[j * 2 + 1] - gy;
+      const d = dx * dx + dy * dy;
+      if (d < best) { best = d; bi = j; }
+    }
+    return [TRUTH[bi * 2] / 100, TRUTH[bi * 2 + 1] / 100, Math.sqrt(best) / 100];
+  }
+
+  // is azimuth `a` (world rad) covered by any camera, at radius r from ego?
+  function coveredAz(ex, ey, eyaw, a, r) {
+    const tx = ex + r * Math.cos(a), ty = ey + r * Math.sin(a);
+    for (const m of MOUNTS) {
+      const c = Math.cos(eyaw), s = Math.sin(eyaw);
+      const mx = ex + c * m.x - s * m.y, my = ey + s * m.x + c * m.y;
+      const cy = eyaw + m.yaw * Math.PI / 180;
+      const dx = tx - mx, dy = ty - my;
+      const fwd = dx * Math.cos(cy) + dy * Math.sin(cy);
+      const lat = -dx * Math.sin(cy) + dy * Math.cos(cy);
+      if (fwd <= 0) continue;
+      if (Math.hypot(fwd, lat) > MAXR) continue;
+      if (Math.abs(Math.atan2(lat, fwd)) < (m.hfov * Math.PI / 180) / 2) return true;
+    }
+    return false;
+  }
+
+  // -- drawing ------------------------------------------------------------------------------
+  let idx = 0;
+  function boxAt(x, y, yaw, col, lw) {
+    cx.save(); cx.translate(PX(x), PY(y)); cx.rotate(-yaw);
+    const hw = 0.4572 * S;
+    cx.strokeStyle = col; cx.lineWidth = lw;
+    cx.strokeRect(-hw, -hw, hw * 2, hw * 2);
+    cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(hw * 1.5, 0); cx.stroke();
+    cx.restore();
+  }
+  function draw() {
+    if (!FR) return;
+    const f = FR[idx];
+    const ex = f.e[0] / 100, ey = f.e[1] / 100, eyaw = f.e[2] * Math.PI / 180;
+    cx.clearRect(0, 0, W, H);
+
+    // carpet + 1 m grid
+    cx.fillStyle = css("--panel-2"); cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = css("--line-soft"); cx.lineWidth = 1;
+    cx.beginPath();
+    for (let x = 1; x < FL; x++) { cx.moveTo(PX(x), PY(0)); cx.lineTo(PX(x), PY(FW)); }
+    for (let y = 1; y < FW; y++) { cx.moveTo(PX(0), PY(y)); cx.lineTo(PX(FL), PY(y)); }
+    cx.stroke();
+    cx.strokeStyle = css("--line"); cx.lineWidth = 1.5;
+    cx.strokeRect(PX(0), PY(FW), FL * S, FW * S);
+
+    // camera wedges
+    if (on.wedge) {
+      cx.fillStyle = css("--wedge"); cx.globalAlpha = 0.09;
+      for (const m of MOUNTS) {
+        const c = Math.cos(eyaw), s = Math.sin(eyaw);
+        const mx = ex + c * m.x - s * m.y, my = ey + s * m.x + c * m.y;
+        const cy = eyaw + m.yaw * Math.PI / 180, h = (m.hfov * Math.PI / 180) / 2;
+        cx.beginPath(); cx.moveTo(PX(mx), PY(my));
+        cx.arc(PX(mx), PY(my), MAXR * S, -(cy - h), -(cy + h), true);
+        cx.closePath(); cx.fill();
+      }
+      cx.globalAlpha = 1;
+    }
+
+    // blind sectors — the gaps no camera covers
+    if (on.blind) {
+      cx.fillStyle = css("--blind"); cx.globalAlpha = 0.16;
+      const STEP = 1.0 * Math.PI / 180;
+      for (let a = -Math.PI; a < Math.PI; a += STEP) {
+        if (coveredAz(ex, ey, eyaw, a + STEP / 2, 1.5)) continue;
+        cx.beginPath(); cx.moveTo(PX(ex), PY(ey));
+        cx.arc(PX(ex), PY(ey), 2.4 * S, -a, -(a + STEP), true);
+        cx.closePath(); cx.fill();
+      }
+      cx.globalAlpha = 1;
+    }
+
+    // real fuel
+    if (on.truth) {
+      cx.fillStyle = css("--truth"); cx.globalAlpha = 0.55;
+      for (let j = 0; j < NT; j++) {
+        cx.beginPath();
+        cx.arc(PX(TRUTH[j * 2] / 100), PY(TRUTH[j * 2 + 1] / 100), Math.max(1.4, 0.075 * S), 0, 6.2832);
+        cx.fill();
+      }
+      cx.globalAlpha = 1;
+    }
+
+    // believed fuel
+    const tb = f.tb, nb = tb.length / 5;
+    for (let i = 0; i < nb; i++) {
+      const gx = tb[i * 5] / 100, gy = tb[i * 5 + 1] / 100;
+      const conf = tb[i * 5 + 2] / 100, age = tb[i * 5 + 3] / 10, gh = tb[i * 5 + 4];
+      if (gh && !on.ghost) continue;
+      if (!gh && !on.track) continue;
+      if (on.err && !gh) {
+        const [nx, ny, d] = nearest(tb[i * 5], tb[i * 5 + 1]);
+        if (d < 0.6) {
+          cx.strokeStyle = css("--ink-dim"); cx.globalAlpha = 0.5; cx.lineWidth = 1;
+          cx.beginPath(); cx.moveTo(PX(gx), PY(gy)); cx.lineTo(PX(nx), PY(ny)); cx.stroke();
+          cx.globalAlpha = 1;
+        }
+      }
+      const r = Math.max(2.6, 0.11 * S);
+      cx.globalAlpha = 0.25 + 0.75 * conf;
+      cx.strokeStyle = gh ? css("--ghost") : css("--belief");
+      cx.lineWidth = 1.6;
+      cx.beginPath(); cx.arc(PX(gx), PY(gy), r, 0, 6.2832); cx.stroke();
+      // staleness: a filled core that hollows out as the track goes unmeasured
+      if (age < 2.0) {
+        cx.fillStyle = gh ? css("--ghost") : css("--belief");
+        cx.globalAlpha *= (1 - age / 2.0) * 0.8;
+        cx.beginPath(); cx.arc(PX(gx), PY(gy), r * 0.55, 0, 6.2832); cx.fill();
+      }
+      cx.globalAlpha = 1;
+    }
+
+    // robots
+    if (on.rob) {
+      for (let i = 0; i < f.r.length / 3; i++) {
+        cx.globalAlpha = 0.75;
+        boxAt(f.r[i * 3] / 100, f.r[i * 3 + 1] / 100, f.r[i * 3 + 2] * Math.PI / 180, css("--opp"), 1.4);
+      }
+      cx.globalAlpha = 1;
+      // Believed opponents carry no heading, so they are circles — drawing a box with a
+      // nose tick would imply an orientation the tracker never estimates.
+      const tr = f.tr;
+      cx.setLineDash([4, 3]);
+      for (let i = 0; i < tr.length / 5; i++) {
+        cx.globalAlpha = 0.3 + 0.7 * (tr[i * 5 + 2] / 100);
+        cx.strokeStyle = tr[i * 5 + 4] ? css("--ghost") : css("--belief");
+        cx.lineWidth = 1.8;
+        cx.beginPath();
+        cx.arc(PX(tr[i * 5] / 100), PY(tr[i * 5 + 1] / 100), 0.4572 * S, 0, 6.2832);
+        cx.stroke();
+      }
+      cx.setLineDash([]);
+      cx.globalAlpha = 1;
+    }
+    boxAt(ex, ey, eyaw, css("--ego"), 2.2);
+
+    // readout
+    const s = stats(f);
+    document.getElementById("readout").innerHTML =
+      row("Fuel tracks held", s.n) +
+      row("of which ghosts", s.ghosts, s.ghosts > 0 ? "bad" : "") +
+      row("Median error", isNaN(s.err) ? "—" : s.err.toFixed(2) + " m") +
+      row("Median staleness", isNaN(s.age) ? "—" : s.age.toFixed(1) + " s") +
+      row("Opponents tracked", s.nr + " / 5", s.nr >= 3 ? "good" : "bad");
+    document.getElementById("tcode").textContent = (idx / HZ).toFixed(1) + " s";
+    document.getElementById("scrub").value = idx;
+    drawSpark();
+  }
+  const row = (k, v, cls) =>
+    '<tr><td class="k">' + k + '</td><td class="v ' + (cls || "") + '">' + v + "</td></tr>";
+
+  function drawSpark() {
+    const w = sp.clientWidth, h = 46;
+    sx.clearRect(0, 0, w, h);
+    const mx = Math.max.apply(null, nTracks) || 1;
+    sx.strokeStyle = css("--belief"); sx.lineWidth = 1.4; sx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const x = (i / (N - 1)) * w, y = h - 4 - (nTracks[i] / mx) * (h - 10);
+      i ? sx.lineTo(x, y) : sx.moveTo(x, y);
+    }
+    sx.stroke();
+    sx.fillStyle = css("--ink-faint");
+    sx.fillRect((idx / (N - 1)) * w - 0.5, 0, 1.5, h);
+  }
+
+  // -- layout comparison ------------------------------------------------------------------
+  function summarise(L) {
+    const F = L.frames;
+    let tot = 0, gh = 0, rob = 0, errs = [], ages = [];
+    for (const f of F) {
+      const n = f.tb.length / 5; tot += n; rob += f.tr.length / 5;
+      for (let i = 0; i < n; i++) {
+        if (f.tb[i * 5 + 4]) gh++;
+        ages.push(f.tb[i * 5 + 3] / 10);
+        let best = 1e18;
+        for (let j = 0; j < L.fuel.length / 2; j++) {
+          const dx = L.fuel[j * 2] - f.tb[i * 5], dy = L.fuel[j * 2 + 1] - f.tb[i * 5 + 1];
+          const d = dx * dx + dy * dy; if (d < best) best = d;
+        }
+        const e = Math.sqrt(best) / 100; if (e <= 0.5) errs.push(e);
+      }
+    }
+    const med = (a) => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
+    return {
+      cams: L.cams, cov: L.coverage, recall: L.recall, oppRecall: L.opp_recall,
+      tracks: tot / F.length, rob: rob / F.length,
+      ghost: (gh / tot) * 100, err: med(errs), age: med(ages),
+    };
+  }
+  (function () {
+    const A = summarise(LAYOUTS[0]), B = summarise(LAYOUTS[1]);
+    document.getElementById("cmphead").innerHTML =
+      "<tr><th>Metric</th><th>" + LAYOUTS[0].label + "</th><th>" + LAYOUTS[1].label + "</th></tr>";
+    // higher-is-better flag per row, so the delta colour means "this got better"
+    const rows = [
+      ["Cameras", A.cams, B.cams, 0, (v) => v],
+      ["Azimuth coverage @1.5 m", A.cov, B.cov, +1, (v) => v.toFixed(1) + "%"],
+      ["Fuel seen within 1.5 m", A.recall, B.recall, +1, (v) => v.toFixed(1) + "%"],
+      ["Opponents seen", A.oppRecall, B.oppRecall, +1, (v) => v.toFixed(1) + "%"],
+      ["Fuel tracks held", A.tracks, B.tracks, 0, (v) => v.toFixed(1)],
+      ["Ghost rate", A.ghost, B.ghost, -1, (v) => v.toFixed(1) + "%"],
+      ["Median error", A.err, B.err, -1, (v) => v.toFixed(3) + " m"],
+      ["Median staleness", A.age, B.age, -1, (v) => v.toFixed(2) + " s"],
+    ];
+    document.getElementById("cmp").innerHTML = rows.map(function (r) {
+      const nm = r[0], a = r[1], b = r[2], dir = r[3], fmt = r[4];
+      let d = "";
+      if (dir !== 0 && a !== 0) {
+        const pct = ((b - a) / Math.abs(a)) * 100;
+        const good = dir > 0 ? pct > 0 : pct < 0;
+        if (Math.abs(pct) >= 0.5) {
+          d = ' <span class="delta ' + (good ? "up" : "down") + '">' +
+              (pct > 0 ? "+" : "") + pct.toFixed(0) + "%</span>";
+        }
+      }
+      return "<tr><td>" + nm + "</td><td>" + fmt(a) + "</td><td>" + fmt(b) + d + "</td></tr>";
+    }).join("");
+  })();
+
+  // -- layout picker ----------------------------------------------------------------------
+  document.getElementById("picker").innerHTML = LAYOUTS
+    .map((L, i) => '<button aria-pressed="' + (i === 0) + '">' + L.label + "</button>")
+    .join("");
+  document.querySelectorAll("#picker button").forEach((b, i) =>
+    b.addEventListener("click", () => useLayout(i)));
+
+  // -- transport ------------------------------------------------------------------------------
+  let playing = true, speed = 1, acc = 0, last = 0;
+  const btn = document.getElementById("play");
+  btn.addEventListener("click", () => {
+    playing = !playing; btn.textContent = playing ? "Pause" : "Play"; last = 0;
+  });
+  document.getElementById("scrub").max = N - 1;
+  document.getElementById("scrub").addEventListener("input", (e) => {
+    idx = +e.target.value; playing = false; btn.textContent = "Play"; draw();
+  });
+  document.querySelectorAll(".speeds button").forEach((b) => {
+    b.addEventListener("click", () => {
+      speed = +b.dataset.s;
+      document.querySelectorAll(".speeds button").forEach((o) => o.setAttribute("aria-pressed", o === b));
+    });
+  });
+  function loop(ts) {
+    if (playing) {
+      if (last) { acc += ((ts - last) / 1000) * HZ * speed; }
+      last = ts;
+      acc = Math.min(acc, 4);  // a backgrounded tab must not replay its whole backlog
+      let stepped = false;
+      while (acc >= 1) { idx = (idx + 1) % N; acc -= 1; stepped = true; }
+      if (stepped) draw();
+    } else { last = 0; }
+    requestAnimationFrame(loop);
+  }
+  window.addEventListener("resize", resize);
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener && mq.addEventListener("change", () => { draw(); drawSpark(); });
+  new MutationObserver(() => { draw(); drawSpark(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  useLayout(0);
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>

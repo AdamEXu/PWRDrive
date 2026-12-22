@@ -1,0 +1,39 @@
+# 2023 CHARGED UP, plan view. WPILib blue origin: x toward the red wall, y left.
+# Nominal manual sizes. Some robots drive over a charge station along x.
+name = "2023"
+units = "m"
+mirrored = true       # red's half is blue's reflected in x
+teleop = [18.0, 153.0]  # s after the match starts
+# Driven over, but not across its two long ledges (x0, y0, x1, y1).
+crossable = ["charge station, blue", "charge station, red"]
+ledges = [
+    [2.95, 1.35, 4.88, 1.67], [2.95, 3.82, 4.88, 4.14],
+    [11.662, 1.35, 13.592, 1.67], [11.662, 3.82, 13.592, 4.14],
+]
+recording_end = [153.4]  # s after the match starts, usually
+min_spread = 9.5  # m in x holding the middle 80% of all positions of a sound recording
+boundary = [[0.0, 0.0], [16.542, 0.0], [16.542, 8.014], [0.0, 8.014]]
+
+[[obstacles]]
+name = "grid, blue"
+vertices = [[0.0, 0.0], [1.38, 0.0], [1.38, 5.50], [0.0, 5.50]]
+[[obstacles]]
+name = "grid, red"
+vertices = [[16.542, 0.0], [15.162, 0.0], [15.162, 5.50], [16.542, 5.50]]
+[[obstacles]]
+name = "barrier, blue"
+vertices = [[1.38, 5.42], [3.36, 5.42], [3.36, 5.58], [1.38, 5.58]]
+[[obstacles]]
+name = "barrier, red"
+vertices = [[15.162, 5.42], [13.182, 5.42], [13.182, 5.58], [15.162, 5.58]]
+[[obstacles]]
+name = "charge station, blue"
+vertices = [[2.95, 1.51], [4.88, 1.51], [4.88, 3.98], [2.95, 3.98]]
+[[obstacles]]
+name = "charge station, red"
+vertices = [[13.592, 1.51], [11.662, 1.51], [11.662, 3.98], [13.592, 3.98]]
+
+[zones]  # blue's: x0, y0, x1, y1
+score = [1.38, 0.0, 2.75, 5.45]
+pickup = [13.2, 5.55, 16.542, 8.014]
+climb = [2.95, 1.51, 4.88, 3.98]

@@ -71,12 +71,20 @@ def test_manifest_integrity(build, asset):
     src = ROBOT_GLB if asset == "robot" else FIELD_GLB
     assert manifest["source"]["sha1"] == hashlib.sha1(src.read_bytes()).hexdigest()
     assert manifest["source"]["bytes"] == src.stat().st_size
-    # every group file exists, is non-empty, and has sane counts
+    # every group's per-material part files exist, are non-empty, and have sane counts
     totals_tris = 0
     for group in manifest["groups"].values():
-        path = out / asset / group["file"]
-        assert path.exists() and path.stat().st_size > 0
-        assert group["triangles"] > 0
+        assert group["parts"], "a group must emit at least one color part"
+        part_tris = 0
+        for part in group["parts"]:
+            path = out / asset / part["file"]
+            assert path.exists() and path.stat().st_size > 0
+            assert part["triangles"] > 0
+            assert part["vertices"] > 0
+            assert len(part["rgba"]) == 4
+            assert all(0.0 <= c <= 1.0 for c in part["rgba"])
+            part_tris += part["triangles"]
+        assert group["triangles"] == part_tris
         assert group["vertices"] > 0
         assert group["node_count"] == len(group["nodes"])
         assert len(group["bbox_min"]) == 3 and len(group["bbox_max"]) == 3

@@ -28,6 +28,26 @@ Schema history:
                         unchanged. ``robot_hopper`` is unchanged in shape/dtype but now means
                         "balls in the flow-through path" (there is no hopper — the enum value
                         HOPPERED is retained for wire stability; see fuel.py / intake.py).
+    CONTROL_SCHEMA_V3 — adds `wrist_cmd` (N,) int8: -1 AUTO (the legacy derived pose),
+                        0 BOTTOM / 1 MIDDLE / 2 TOP. AUTO is the default, so a V2 caller
+                        that never touches it gets the pre-existing trajectory exactly.
+    STATE_SCHEMA_V5   — articulated intake: adds `robot_intake_damage` (N,) float32
+                        cumulative [0,1]-per-collision damage severity and
+                        `robot_intake_destroyed` (N,) bool. Robot/fuel/match blocks are
+                        otherwise unchanged.
+    STATE_SCHEMA_V6   — shooter: adds the per-robot mechanism state a shot is taken from —
+                        ``robot_flywheel_rpm`` (N,2) leader/follower, ``robot_flywheel_sp``
+                        (N,) commanded RPM, ``robot_spun_up`` (N,) bool, ``robot_turret``
+                        (N,) robot-frame azimuth rad, ``robot_turret_err`` (N,) signed
+                        shortest-path aim error rad. Fixed width; nothing else changes.
+    STATE_SCHEMA_V7   — flow-through path visibility: adds `robot_path_jammed` (N,) uint8
+                        (PRIVILEGED — unmeasurable on hardware, like `robot_hopper`),
+                        `robot_shot_exit` (N,) bool and `robot_feed_dry` (N,) int32 (both
+                        reconstructible on hardware; see intake.py "What a policy is allowed
+                        to see"). The FUEL block is unchanged in shape but changes meaning:
+                        a HOPPERED ball now reports its real position INSIDE the robot at
+                        its place in the intestine queue, not an off-field parking slot.
+                        IN_FLIGHT and CHUTE_QUEUED balls still park.
 
 RNG stream split (DESIGN §3.1 determinism contract). The Sim seeds ONE root
 ``numpy.Generator`` from the seed, then derives independent child streams via
@@ -39,6 +59,12 @@ bit-identical to the pre-step-3 behavior. Documented spawn order (index -> consu
     child[0] = "match"      -> MatchFSM game-data tiebreak coin flip
     child[1] = "shooting"   -> ShootingSystem recirculation exit pick + exit-velocity jitter
     child[2] = "chute"      -> scripted human-player chute-release velocity jitter
+    child[3] = "domain"     -> domain randomization; itself spawns three grandchildren
+                               (episode parameter draw, per-tick loop overruns, sensor
+                               noise). It is LAST on purpose: SeedSequence derives child i
+                               from spawn_key + (i,), so appending it leaves children 0-2
+                               bit-identical to a build without it, and a config with
+                               dr.enabled = False reproduces the pre-DR trajectory exactly.
 
 Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer, no GL.
 """
@@ -56,7 +82,7 @@ from pwrdrive.config.models import Config, ConfigError, EventTierName
 from pwrdrive.config.models import ControlSource as ControlSourceKind
 from pwrdrive.core.drivetrain import SwerveDrivetrain
 from pwrdrive.core.fuel import FuelSystem
-from pwrdrive.core.intake import IntakeSystem
+from pwrdrive.core.intake import IntakeSystem, PathState
 from pwrdrive.core.match import (
     FULL_MATCH_DURATION,
     TICK_DT,
@@ -66,9 +92,28 @@ from pwrdrive.core.match import (
     MatchFSM,
     MatchState,
 )
-from pwrdrive.core.model import build_model, load_field
+from pwrdrive.core.model import (
+    INTAKE_HALF_LEN,
+    INTAKE_RADIUS,
+    build_model,
+    intake_collider_pose,
+    load_field,
+    trench_legs,
+)
+from pwrdrive.core.observe import Observation, ObservationModel
+from pwrdrive.core.randomize import DomainSample
+from pwrdrive.core.randomize import nominal as nominal_domain
+from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
-from pwrdrive.core.shooting import ShootingSystem
+from pwrdrive.core.shooting import ShootingSystem, ShotResult
+from pwrdrive.dynamics import (
+    FlywheelState,
+    PowerParams,
+    WristState,
+    accessory_current,
+    from_mechanism_config,
+    step_flywheel,
+)
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -81,7 +126,24 @@ STATE_SCHEMA_V1 = "STATE_SCHEMA_V1"  # historical (step 1)
 CONTROL_SCHEMA_V2 = "CONTROL_SCHEMA_V2"
 STATE_SCHEMA_V2 = "STATE_SCHEMA_V2"  # historical (step 2)
 STATE_SCHEMA_V3 = "STATE_SCHEMA_V3"  # historical (step 3)
-STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # mechanism rebuild: + robot_intake_impacts
+STATE_SCHEMA_V4 = "STATE_SCHEMA_V4"  # historical (mechanism rebuild)
+CONTROL_SCHEMA_V3 = "CONTROL_SCHEMA_V3"  # + wrist_cmd
+STATE_SCHEMA_V5 = "STATE_SCHEMA_V5"  # historical (+ robot_intake_damage / _destroyed)
+STATE_SCHEMA_V6 = "STATE_SCHEMA_V6"  # historical (shooter: flywheel/turret state)
+STATE_SCHEMA_V7 = "STATE_SCHEMA_V7"  # + robot_path_jammed / robot_shot_exit / robot_feed_dry
+
+# `Controls.wrist_cmd` values. AUTO keeps the derived pose (BOTTOM while intaking or
+# holding fuel, MIDDLE otherwise); the three explicit values are the only setpoints the
+# real robot code commands (IntakeConstants.WristRaiseLocation).
+WRIST_CMD_AUTO = -1
+WRIST_CMD_BOTTOM = 0
+WRIST_CMD_MIDDLE = 1
+WRIST_CMD_TOP = 2
+
+# Contact-normal |z| above which static field geometry bearing on a deployed intake is
+# JACKING it rather than hitting it (`_jack_severity`). A 15 deg BUMP ramp reads 0.966 and a
+# wall reads ~0; the same 45 deg split `drivetrain._MIN_GROUND_NZ` uses for ground vs wall.
+_JACK_NZ = 0.5
 
 # Config event-tier name -> core EventTier.
 _EVENT_TIER_MAP = {
@@ -133,6 +195,25 @@ class _IntakeEvent:
     data: tuple = ()
 
 
+@dataclass(slots=True)
+class _ImpactEpisode:
+    """One run of consecutive ticks in which the same geom pair is in contact on a robot's
+    intake collider (docs/intake_damage_and_trench.md §3.2).
+
+    Severity is a function of the closing speed at ONSET — solver-independent, unlike the
+    peak constraint force the old force gate used — scaled by the normal impulse the
+    episode has accumulated, which is what separates a glancing tap from a full-body slam.
+
+    A JACKED episode is the exception and runs on impulse alone: see `Sim._jack_severity`.
+    """
+
+    v_n: float  # closing speed along the contact normal on the episode's first tick, m/s
+    j: float  # accumulated normal impulse, N.s
+    credited: float  # severity already added to robot_intake_damage
+    tick: int  # last tick this pair was seen in contact
+    jacked: bool = False  # field geometry bearing UP on the arm — graded on impulse instead
+
+
 @dataclass
 class Controls:
     """Per-tick control input (DESIGN §3.2, CONTROL_SCHEMA_V2).
@@ -141,7 +222,7 @@ class Controls:
     fixed by config — no dt here.
     """
 
-    schema: str = CONTROL_SCHEMA_V2
+    schema: str = CONTROL_SCHEMA_V3
     # (N, 3) field-relative chassis command (vx, vy, omega).
     chassis: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))
     # (N,) intake deployed+running (captures fuel in the mouth — DESIGN §3.6).
@@ -152,6 +233,10 @@ class Controls:
     # (N,) abstracted shot request — wired in build step 3, carried for schema
     # stability.
     shoot: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=bool))
+    # (N,) commanded wrist setpoint: WRIST_CMD_AUTO / _BOTTOM / _MIDDLE / _TOP. The wrist
+    # is a real second-order state, so this is a setpoint, not a pose — MIDDLE -> TOP is
+    # 2.1 s of committed travel and the trench constraint lives entirely in that travel.
+    wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -160,6 +245,7 @@ class Controls:
             intake_active=np.zeros(num_robots, dtype=bool),
             extake=np.zeros(num_robots, dtype=bool),
             shoot=np.zeros(num_robots, dtype=bool),
+            wrist_cmd=np.full(num_robots, WRIST_CMD_AUTO, dtype=np.int8),
         )
 
 
@@ -240,6 +326,22 @@ class State:
     robot_hopper: np.ndarray  # (N,) int16 flow-through-path ball count (no hopper; see V4 note)
     robot_intake_impacts: np.ndarray  # (N,) int32 cumulative INTAKE_IMPACT count (V4)
     robot_intake_down: np.ndarray  # (N,) bool intake deployed (wrist down) this tick (V4)
+    robot_intake_damage: np.ndarray  # (N,) float32 cumulative impact severity (V5)
+    robot_intake_destroyed: np.ndarray  # (N,) bool intake written off (V5)
+    # shooter[N] (V6) — the mechanism state a shot is released from (core/shooter.py):
+    robot_flywheel_rpm: np.ndarray  # (N, 2) leader, follower actual wheel speed
+    robot_flywheel_sp: np.ndarray  # (N,) commanded RPM (distance model, or idle base speed)
+    robot_spun_up: np.ndarray  # (N,) bool both wheels inside the 60 RPM band
+    robot_turret: np.ndarray  # (N,) robot-frame turret azimuth, rad
+    robot_turret_err: np.ndarray  # (N,) signed shortest-path aim error, rad
+    # Flow-through path (V7). ``robot_hopper`` (occupancy) and ``robot_path_jammed`` are
+    # PRIVILEGED: the real robot has no ball sensor, roller encoder or limit switch anywhere
+    # in the path and no fault bit that ever fires on a jam, so neither is measurable on
+    # hardware (docs/mechanism_parameters.md §2). Use them for reward shaping or a critic,
+    # never as policy input. The two that follow ARE measurable — see intake.py.
+    robot_path_jammed: np.ndarray  # (N,) uint8 jammed balls in the path (V7, PRIVILEGED)
+    robot_shot_exit: np.ndarray  # (N,) bool a ball left the turret this tick (V7)
+    robot_feed_dry: np.ndarray  # (N,) int32 ticks intaking with no turret exit (V7)
     # fuel[pool]:
     fuel_pos: np.ndarray  # (P, 3) float32 world position (parking pose when parked)
     fuel_vel: np.ndarray  # (P, 3) float32 linear velocity (zeros when parked)
@@ -260,6 +362,16 @@ class State:
             robot_hopper=self.robot_hopper.copy(),
             robot_intake_impacts=self.robot_intake_impacts.copy(),
             robot_intake_down=self.robot_intake_down.copy(),
+            robot_intake_damage=self.robot_intake_damage.copy(),
+            robot_intake_destroyed=self.robot_intake_destroyed.copy(),
+            robot_flywheel_rpm=self.robot_flywheel_rpm.copy(),
+            robot_flywheel_sp=self.robot_flywheel_sp.copy(),
+            robot_spun_up=self.robot_spun_up.copy(),
+            robot_turret=self.robot_turret.copy(),
+            robot_turret_err=self.robot_turret_err.copy(),
+            robot_path_jammed=self.robot_path_jammed.copy(),
+            robot_shot_exit=self.robot_shot_exit.copy(),
+            robot_feed_dry=self.robot_feed_dry.copy(),
             fuel_pos=self.fuel_pos.copy(),
             fuel_vel=self.fuel_vel.copy(),
             fuel_state=self.fuel_state.copy(),
@@ -312,9 +424,7 @@ class Sim:
         self._is_human = np.array(
             [e.control == ControlSourceKind.HUMAN for e in config.robots], dtype=bool
         )
-        self._auton_is_idle = np.array(
-            [e.auton_is_idle for e in config.robots], dtype=bool
-        )
+        self._auton_is_idle = np.array([e.auton_is_idle for e in config.robots], dtype=bool)
 
         # Cached per-robot free-joint qpos/qvel addresses.
         self._qpos_adr: list[int] = []
@@ -328,12 +438,10 @@ class Sim:
                 mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_BODY, f"robot{i}")
             )
 
-        # Give the shooter the model + robot body ids for LOS raycasts.
         self._shooting.bind_model(self._model, self._body_ids)
-        # Bind the intake's path-cleanup callback so a fired/dribbled front ball is dropped
-        # from the flow-through bookkeeping (mechanism rebuild), plus the dribble callback that
-        # arms the per-ball recapture cooldown (washing-machine fix).
-        self._shooting.bind_intake(self._intake.on_fired, self._intake.on_dribbled)
+        # Bind the intake's path-cleanup callback so a launched front ball is dropped from
+        # the flow-through bookkeeping.
+        self._shooting.bind_intake(self._intake.on_fired)
 
         # Per-robot COLLISION-BOX geom ids (robot<i>_box) for intake-impact detection.
         self._robot_box_geom = np.array(
@@ -351,12 +459,54 @@ class Sim:
             int(g): i for i, g in enumerate(self._robot_box_geom) if g >= 0
         }
         self._robot_box_set = self._robot_box_geom[self._robot_box_geom >= 0]
+
+        # Articulated intake collider (docs/intake_damage_and_trench.md §2). One massless
+        # OBB per robot on the robot's own body; its geom_pos/geom_quat are rewritten from
+        # the wrist state before every substep block.
+        self._intake_geom = np.array(
+            [
+                mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_intake")
+                for i in range(self._n)
+            ],
+            dtype=np.int32,
+        )
+        self._intake_to_robot: dict[int, int] = {
+            int(g): i for i, g in enumerate(self._intake_geom) if g >= 0
+        }
+        self._intake_geom_set = self._intake_geom[self._intake_geom >= 0]
+        self._box_hz = config.robot_params.robot_height / 2.0
+        # Cumulative damage severity in [0, 1] per collision, and the write-off latch
+        # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
+        # them, so a reward function or the HUD can use them without feedback.
+        self._intake_damage = np.zeros(self._n, dtype=np.float64)
+        self._intake_destroyed = np.zeros(self._n, dtype=bool)
+        # Open contact episodes, keyed (victim robot, other geom id) -> _ImpactEpisode.
+        self._impact_episodes: dict[tuple[int, int], _ImpactEpisode] = {}
+        # Planar velocity at the START of the current tick — the closing speed at contact
+        # onset, before the substeps that resolve the impact have bled it off.
+        self._pre_planar_vel = np.zeros((self._n, 2))
+        self._pre_vel3 = np.zeros((self._n, 3))
+        self._pre_omega3 = np.zeros((self._n, 3))
+        self._pre_xpos = np.zeros((self._n, 3))
+        # Pre-tick robot free-joint pose, restored on a trench strike (_check_trench_strike).
+        self._pre_free_qpos = np.zeros((self._n, 7))
+        # Trench ceiling slab footprints (name, x_min, y_min, x_max, y_max), read back off
+        # the compiled colliders rather than re-derived from the field TOML so the analytic
+        # trench test can never drift from the geometry the solver sees.
+        self._ceiling_slabs: list[tuple[str, float, float, float, float]] = []
+        for gid in range(self._model.ngeom):
+            name = mujoco.mj_id2name(self._model, mujoco.mjtObj.mjOBJ_GEOM, gid)
+            if not name or not name.endswith("_ceiling"):
+                continue
+            px, py = self._model.geom_pos[gid][:2]
+            hx, hy = self._model.geom_size[gid][:2]
+            self._ceiling_slabs.append((name, px - hx, py - hy, px + hx, py + hy))
         # Per-tick disabled-robot mask (set by _gate_controls); a disabled robot's
         # flow-through mechanism halts (no transit advance, no auto-fire).
         self._gate_mask = np.zeros(self._n, dtype=bool)
 
         # Visual rig joints (build step 5, DESIGN §3.4): position-driven each tick from
-        # core mechanism state (turret yaw-tracks own hub while hopper>0; wrist mirrors
+        # core mechanism state (turret takes the simulated slew angle; wrist mirrors
         # intake). qpos addresses cached per robot; -1 when the model has no visual meshes
         # (primitive path). This is a KINEMATIC display update — no dynamics — written in
         # core (display-free): the joint TARGET is derived from core state, the qpos write
@@ -366,11 +516,6 @@ class Sim:
         for i in range(self._n):
             self._turret_qadr.append(self._joint_qadr(f"robot{i}_turret_joint"))
             self._wrist_qadr.append(self._joint_qadr(f"robot{i}_index_wrist_joint"))
-        # Own-hub center per robot (world x, y) for turret yaw tracking.
-        self._own_hub_xy: list[tuple[float, float]] = []
-        for name in self._robot_alliance_name:
-            hub = self._field.hub(name)
-            self._own_hub_xy.append((float(hub["center"][0]), float(hub["center"][1])))
 
         # Home qpos (staging) captured from the compiled model.
         self._home_qpos = self._model.qpos0.copy()
@@ -382,8 +527,25 @@ class Sim:
         self._last_events: list = []  # this tick's recording events (DESIGN §6).
         self._rng: np.random.Generator = np.random.default_rng(config.seed)
         self._last_controls = np.zeros((self._n, 3))
-        # Last applied intake-deploy flag per robot (drives the visual wrist joint).
+        # Last applied intake-deploy COMMAND per robot. What the wrist actually did with
+        # that command is `self._wrist`, below.
         self._last_intake_active = np.zeros(self._n, dtype=bool)
+        # Intake wrist: a real, commanded, second-order state on the shared model, not a
+        # boolean mirrored into a display joint. It rests ON its hard stop at u_bottom
+        # whenever it is unpowered, which is where a match starts.
+        self._wrist_p = from_mechanism_config(config.mechanism)
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
+        self._wrist_down = self._wrist.deployed(self._wrist_p)
+
+        # Pack load above the drivetrain. The shooter is abstracted (there is no flywheel
+        # anywhere in core/shooting.py and this does not add one to the shot path) but it is
+        # the biggest single mechanism draw on the robot, so its SPEED is carried here for
+        # the sole purpose of spending amps: spin-up at the current limit, a measured 12.7%
+        # dip per ball out the turret, and a current-limited recovery from each dip.
+        self._power_p = PowerParams()
+        self._flywheel = FlywheelState.idle((self._n,), self._power_p)
+        self._accessory_a = np.zeros(self._n)
+        self._shots_this_tick = np.zeros(self._n)
 
         # Match lifecycle (DESIGN §3.7, §4). `_match_running` gates whether FSM ticks
         # advance. In practice_mode the match is idle until start_match(); otherwise it
@@ -396,6 +558,18 @@ class Sim:
         self._rng_match: np.random.Generator | None = None
         self._rng_shooting: np.random.Generator | None = None
         self._rng_chute: np.random.Generator | None = None
+        self._rng_domain: np.random.Generator | None = None
+        # Domain randomization + the sensor model (DESIGN §3.5). Both are resampled at
+        # every reset; the nominal draw reproduces the checked-in config exactly.
+        self._domain: DomainSample = nominal_domain(
+            config.robot_params, config.observation, self._n
+        )
+        self._observe = ObservationModel(self._n, TICK_DT)
+        # Compiled mass properties, so a randomized episode is a write over the NOMINAL
+        # values rather than over the previous episode's draw.
+        self._nominal_mass = self._model.body_mass.copy()
+        self._nominal_inertia = self._model.body_inertia.copy()
+        self._const_stale = False
         # Chute-release cooldown per outpost (0 = blue end, 1 = red end).
         self._chute_cd = np.zeros(2, dtype=np.int32)
 
@@ -448,6 +622,36 @@ class Sim:
         indicator: ``intake.path_occupancy(i)`` gives the live front-to-back jam state)."""
         return self._intake
 
+    def module_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per-module (azimuth, commanded speed, commanded azimuth), each (N, 4), body
+        frame. Debug/validation only — deliberately NOT in ``State``: exposing azimuth to a
+        policy also obliges modelling the encoder's 1/4096-rotation quantization, which is
+        a separate decision from simulating the dynamics."""
+        return self._drivetrain.module_state()
+
+    def observation(self) -> Observation:
+        """What each robot's own estimator believes this tick — the surface a POLICY reads.
+
+        Ground truth stays in ``State``; this is the same instant seen through a gyro whose
+        bias drifts, odometry that scrubs, and a transport delay. Identity (a copy of truth)
+        unless ``ObservationConfig`` or ``DomainRandomization`` turns the sensor model on.
+        Advanced once per ``step``, so reading it twice cannot change it."""
+        return self._observe.observation()
+
+    @property
+    def domain(self) -> DomainSample:
+        """This episode's sampled plant + sensor parameters (nominal when DR is off).
+
+        Recordings do NOT yet carry this, so a session recorded with ``dr.enabled`` is not
+        re-simulable from its header alone — read it here and store it alongside."""
+        return self._domain
+
+    def module_drive_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per-module (rolling speed, stator current, bus voltage) from the last substep —
+        (N, 4), (N, 4), (N,). Debug/validation only; it is what lets an acceptance gate say
+        which of the two current limits or the pack was binding."""
+        return self._drivetrain.module_drive_state()
+
     @property
     def robot_alliance_names(self) -> list[str]:
         """Per-robot config-alliance name ("blue"/"red"), for HUD grouping."""
@@ -458,7 +662,18 @@ class Sim:
         RNG (DESIGN §3.1), stages the fuel pool (manual layout + seeded jitter), then
         pre-settles the scene with a fixed number of physics steps so t=0 starts from
         rest (no staging pop). The settle run is plain mj_step — fully deterministic —
-        and the clock is rewound to 0 afterwards."""
+        and the clock is rewound to 0 afterwards.
+
+        Domain randomization (DESIGN §3.5) is drawn here, before any physics: mass and MOI
+        are model constants, so they are written into the compiled model and the derived
+        constants recomputed BEFORE the data is reset and the fuel pre-settle runs."""
+        self._rng = np.random.default_rng(seed)
+        # Spawn independent child streams BEFORE any root draw (see the module RNG-split
+        # doc). Spawning does not perturb the root's own draw sequence, so fuel/intake
+        # stay bit-identical to step 2. Order is fixed: match, shooting, chute, domain.
+        self._rng_match, self._rng_shooting, self._rng_chute, self._rng_domain = self._rng.spawn(4)
+        self._draw_domain()
+
         mujoco.mj_resetData(self._model, self._data)
         self._data.qpos[:] = self._home_qpos
         self._data.qvel[:] = 0.0
@@ -470,13 +685,13 @@ class Sim:
         self._validate_start_poses()
 
         self._tick = 0
-        self._rng = np.random.default_rng(seed)
-        # Spawn independent child streams BEFORE any root draw (see the module RNG-split
-        # doc). Spawning does not perturb the root's own draw sequence, so fuel/intake
-        # stay bit-identical to step 2. Order is fixed: match, shooting, chute.
-        self._rng_match, self._rng_shooting, self._rng_chute = self._rng.spawn(3)
         self._last_controls[:] = 0.0
         self._last_intake_active[:] = False
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
+        self._wrist_down = self._wrist.deployed(self._wrist_p)
+        self._flywheel.reset_where(np.ones(self._n, bool), self._power_p)
+        self._accessory_a[:] = 0.0
+        self._shots_this_tick[:] = 0.0
         self._drivetrain.reset()
         self._intake.reset()
         self._shooting.reset()
@@ -505,15 +720,82 @@ class Sim:
         if self._match_running:
             self._intake.release_staged(0)
 
-        # Reset the per-robot cumulative intake-impact counter (schema V4).
+        # Reset the per-robot cumulative intake-impact counter (schema V4) and the
+        # articulated intake's damage state (V5); park the collider at the rest pose.
         self._intake_impacts[:] = 0
+        self._intake_damage[:] = 0.0
+        self._intake_destroyed[:] = False
+        self._impact_episodes.clear()
+        self._pre_planar_vel[:] = 0.0
+        self._pre_vel3[:] = 0.0
+        self._pre_omega3[:] = 0.0
+        self._update_intake_collider()
 
         for _ in range(self._settle_steps):
             mujoco.mj_step(self._model, self._data)
         self._data.time = 0.0
+        self._intake.place_carried(self._data, self._robot_pose4(), self._robot_planar_vel())
 
         mujoco.mj_forward(self._model, self._data)
-        return self.state()
+        # Flywheel + turret start from the SETTLED pose, not the pre-settle one.
+        self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
+        self._update_visual_joints()
+        st = self.state()
+        # The estimator starts on truth: odometry is zeroed at the start of a match, so its
+        # error is zero at t=0 by construction and everything after that is accumulation.
+        self._observe.reset(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
+        return st
+
+    def _draw_domain(self) -> None:
+        """Draw this episode's plant + sensor parameters and hand each to its owner.
+
+        The three grandchildren of the domain stream are separated by CONSUMPTION RATE, not
+        by taste: the episode draw is one shot at reset, the overrun model draws every
+        control tick, and the sensor model draws every tick per robot. Sharing one stream
+        would make the plant depend on how long the previous episode ran."""
+        cfg = self._config
+        if cfg.dr.enabled:
+            if self._rng_domain is None:
+                raise RuntimeError("domain stream not spawned")
+            rng_param, rng_tick, rng_obs = self._rng_domain.spawn(3)
+            self._domain = sample_domain(
+                cfg.robot_params, cfg.dr, cfg.observation, rng_param, self._n
+            )
+        else:
+            self._domain = nominal_domain(cfg.robot_params, cfg.observation, self._n)
+            rng_tick = None
+            rng_obs = self._rng_domain.spawn(1)[0] if self._rng_domain is not None else None
+        self._apply_mass_properties(self._domain)
+        self._drivetrain.set_domain(self._domain, rng_tick)
+        self._observe.set_domain(self._domain, rng_obs)
+
+    def _apply_mass_properties(self, domain: DomainSample) -> None:
+        """Write the sampled mass and yaw MOI into the compiled model.
+
+        ixx/iyy are SCALED from the compiled values rather than recomputed from
+        RobotParams: the MJCF carries them to six decimals, so recomputing would perturb
+        them in the eighth digit even for a nominal draw and the "randomization off is bit
+        identical" contract would hold only by luck. Scaling by mass/nominal_mass is exactly
+        the same box (model._add_robot's inertia is linear in mass) and is the identity at
+        ratio 1.0. mj_setConst then recomputes every derived constant that depends on them
+        -- body_subtreemass and the invweight0 terms the contact solver's reference scaling
+        reads -- so a robot whose mass changed does not keep the old contact stiffness."""
+        for i, bid in enumerate(self._body_ids):
+            m = float(domain.mass[i])
+            ratio = m / float(self._nominal_mass[bid])
+            self._model.body_mass[bid] = m
+            self._model.body_inertia[bid, 0] = self._nominal_inertia[bid, 0] * ratio
+            self._model.body_inertia[bid, 1] = self._nominal_inertia[bid, 1] * ratio
+            self._model.body_inertia[bid, 2] = float(domain.moi[i])
+        off_nominal = not (
+            np.array_equal(self._model.body_mass, self._nominal_mass)
+            and np.array_equal(self._model.body_inertia, self._nominal_inertia)
+        )
+        # Recompute only when the model is (or was) off its compiled values: mj_setConst is
+        # not free, and a non-randomized run must not pay for a feature it does not use.
+        if off_nominal or self._const_stale:
+            mujoco.mj_setConst(self._model, self._data)
+        self._const_stale = off_nominal
 
     def start_match(self) -> None:
         """Begin the match from the current Sim tick (DESIGN §4). No-op if already running
@@ -603,20 +885,42 @@ class Sim:
         # drive AND no auto-fire, so its preloads stay put; this is the "sit out AUTO"
         # semantics). Outside AUTO, an idle-auton robot's mechanism runs normally (TELEOP).
         enabled = ~self._gate_mask
-        if (
-            self._fsm is not None
-            and self._match_running
-            and self._fsm.state is MatchState.AUTO
-        ):
+        if self._fsm is not None and self._match_running and self._fsm.state is MatchState.AUTO:
             enabled = enabled & ~self._auton_is_idle
+        # AUTO wrist pose, exactly the two branches of IntakeCommand.execute (lines 62-84):
+        # button held -> BOTTOM and the roller runs; button released -> the alternate raise
+        # location and the roller stops. Nothing anywhere consults what is in the path — the
+        # arm comes up the moment the button is released whether or not the robot is carrying
+        # a ball, because the index that moves the ball on is a different motor on a different
+        # command. The old `| holding fuel` term kept the intake deployed for the whole
+        # transit, which is a pose the hardware never adopts and which fouls the BUMP.
+        # Idle is MID (the default alternateRaiseLocation), not TOP: TOP is the deliberate
+        # stow, and it is the one pose that fouls the trench (u_trench_safe = 0.175 < u_top).
+        # Capture is gated on where the arm ACTUALLY is, and the MID -> BOTTOM transit is
+        # committed travel.
+        wp = self._wrist_p
+        auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_mid)
+        cmd = self._wrist_cmd(gated)
+        self._wrist.command(
+            np.select(
+                [cmd == WRIST_CMD_BOTTOM, cmd == WRIST_CMD_MIDDLE, cmd == WRIST_CMD_TOP],
+                [wp.u_bottom, wp.u_mid, wp.u_top],
+                default=auto_sp,
+            ),
+            wp,
+        )
+        self._wrist.advance(TICK_DT, wp)
+        self._wrist_down = self._wrist.deployed(wp)
         fire_requests = self._intake.tick(
             self._data,
             self._tick,
             pose4_pre,
-            intake_flags,
+            intake_flags & self._wrist_down,
             np.asarray(gated.extake, dtype=bool),
             enabled,
             self._rng,
+            self._robot_planar_vel(),
+            self._wrist.u,
         )
         self._last_intake_active = intake_flags.copy()
 
@@ -632,21 +936,33 @@ class Sim:
                     self._rng_shooting,
                     match_running=self._match_running,
                     match_start_tick=self._match_start_tick,
+                    yaw_rate=self._yaw_rates(),
+                    vel=self._robot_planar_vel(),
                 )
             )
             # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
             # from register_fuel_arrival) -> same-tick recording batch.
             self._last_events.extend(self._fsm.events[fsm_events_before:])
 
-        # 3b) Intake-impact detection (mechanism rebuild deliverable 7): while a robot's
-        # intake is deployed, another robot impinging on the intake region emits an
-        # INTAKE_IMPACT event + bumps the victim's cumulative counter. Read from the CURRENT
-        # (pre-physics) contact set; no dynamics touched.
-        self._detect_intake_impacts(intake_flags)
+        # 3b) The intake collider follows the wrist. Written into mjModel BEFORE the
+        # substeps, so a dumped XML no longer reflects the live model (the XML carries the
+        # BOTTOM pose, which is where reset() leaves the arm).
+        self._update_intake_collider()
+
+        # 3c) The pack. Everything commanded above draws from the same battery the four
+        # drive modules do, so the accessory total is assembled AFTER the mechanisms have
+        # been commanded and BEFORE the substeps that spend it. Without this the drivetrain
+        # is the only load on the bus and no combination of commands can brown the robot out.
+        self._update_accessory_current(gated, intake_flags, enabled)
 
         # 4) Latency queue advances once per control tick; physics substeps.
         effective = self._drivetrain.begin_tick(gated.chassis)
         self._last_controls = effective.copy()
+        self._pre_planar_vel = self._robot_planar_vel()
+        self._pre_vel3, self._pre_omega3, self._pre_xpos = self._robot_twist()
+        for i in range(self._n):
+            qa = self._qpos_adr[i]
+            self._pre_free_qpos[i] = self._data.qpos[qa : qa + 7]
 
         for _ in range(self._substeps):
             self._drivetrain.apply_substep(self._data, effective, self._dt)
@@ -655,9 +971,19 @@ class Sim:
         # Clear applied forces so a subsequent forward() doesn't double-count.
         self._data.xfrc_applied[:] = 0.0
 
+        # 5a) Intake damage + trench strike, both read off the post-physics state. Damage
+        # accrues from the contacts the intake collider actually made; the trench is the
+        # one interaction deliberately kept OUT of the solver (see _check_trench_strike).
+        self._accumulate_intake_damage()
+        self._check_trench_strike()
+
         # 5b) Synthesize capture/extake/dribble events from the fuel-state diff (DESIGN §6).
         # Purely a read-side derivation of transitions the mechanism already performed.
         self._collect_intake_events(fuel_state_before, fuel_owner_before)
+
+        # 5c) Balls that left the field go back to the human player. Before the chute
+        # policy, so one can be fed back the same tick it is recovered.
+        self._fuel.recover_out_of_bounds(self._data)
 
         # 6) Scripted human-player chute policy.
         self._chute_policy()
@@ -666,13 +992,21 @@ class Sim:
         # pose so it reflects where the robot actually ended this tick.
         self._check_g403()
 
+        # 6c) Held balls are drawn at their place in the intestine queue, on the pose the
+        # robot actually ended the tick at. After the chute policy so a ball fed this tick
+        # and captured next one is never placed twice.
+        self._intake.place_carried(self._data, self._robot_pose4(), self._robot_planar_vel())
+
         # 7) Kinematic visual-joint articulation (build step 5, DESIGN §3.4). No-op when
         # the model has no visual meshes; otherwise position-sets the turret + wrist
         # display joints from core mechanism state (display-free — writes qpos only).
         self._update_visual_joints()
 
         self._tick += 1
-        return self.state()
+        st = self.state()
+        # 8) Sensor model, on the post-physics truth (DESIGN §3.5). Physics never reads it.
+        self._observe.tick(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
+        return st
 
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
@@ -701,17 +1035,9 @@ class Sim:
         this tick (and was not a recirculation/shot, which the shooting events already cover)
         is an EXTAKE. Shot-driven HOPPERED->IN_FLIGHT is covered by the shooting stream."""
         from pwrdrive.core.fuel import FuelState
-        from pwrdrive.core.shooting import ShotResult
 
         after = self._fuel.state
         owner_after = self._fuel.owner
-        # Balls the shooter DRIBBLE-ejected this tick (invalid auto-fire) also transitioned
-        # HOPPERED->IN_PLAY; the shooting stream already recorded them as DRIBBLE, so exclude
-        # them from the EXTAKE synthesis (an EXTAKE is the driver's Unclog, a distinct event).
-        dribbled: set[int] = set()
-        for ev in self._last_events:
-            if getattr(ev, "kind", None) == ShotResult.DRIBBLE.value and ev.data:
-                dribbled.add(int(ev.data[0]))
         captured = (state_before == FuelState.IN_PLAY) & (after == FuelState.HOPPERED)
         extaked = (state_before == FuelState.HOPPERED) & (after == FuelState.IN_PLAY)
         if captured.any():
@@ -721,8 +1047,6 @@ class Sim:
                 )
         if extaked.any():
             for b in np.nonzero(extaked)[0]:
-                if int(b) in dribbled:
-                    continue
                 self._last_events.append(
                     _IntakeEvent(int(self._tick), int(owner_before[b]), "EXTAKE", (int(b),))
                 )
@@ -761,9 +1085,7 @@ class Sim:
         if self._fsm is None:
             return controls
         state = self._fsm.state
-        post_match = state is MatchState.POST_MATCH and (
-            self._match_running or self._fsm.tick >= 0
-        )
+        post_match = state is MatchState.POST_MATCH and (self._match_running or self._fsm.tick >= 0)
         in_auto = self._match_running and state is MatchState.AUTO
 
         # Build the per-robot zero mask for this period.
@@ -789,11 +1111,13 @@ class Sim:
             intake_active=np.asarray(controls.intake_active, dtype=bool).copy(),
             extake=np.asarray(controls.extake, dtype=bool).copy(),
             shoot=np.asarray(controls.shoot, dtype=bool).copy(),
+            wrist_cmd=self._wrist_cmd(controls).copy(),
         )
         gated.chassis[mask] = 0.0
         gated.intake_active[mask] = False
         gated.extake[mask] = False
         gated.shoot[mask] = False
+        gated.wrist_cmd[mask] = WRIST_CMD_AUTO
         return gated
 
     def _chute_policy(self) -> None:
@@ -851,9 +1175,7 @@ class Sim:
             # Half-extent of the rotated bumper box along world x.
             ax = self._bumper_hx * c + self._bumper_hy * s
             fully_past = (
-                (rx - ax) > cx
-                if self._robot_alliance[i] is Alliance.BLUE
-                else (rx + ax) < cx
+                (rx - ax) > cx if self._robot_alliance[i] is Alliance.BLUE else (rx + ax) < cx
             )
             if not fully_past:
                 continue
@@ -870,85 +1192,271 @@ class Sim:
                 )
             )
 
-    def _detect_intake_impacts(self, intake_flags: np.ndarray) -> None:
-        """Intake-impact detection (mechanism rebuild deliverable 7). Emit INTAKE_IMPACT for
-        each robot-on-robot contact that lands on a DEPLOYED intake with normal force above
-        ``mechanism.impact_min_force``. The victim is the robot whose intake is deployed and
-        in whose front intake-region band the contact point sits; the aggressor is the other
-        robot. Read-only over ``data.contact`` — no dynamics, no RNG. This is the honest
-        training signal (no damage modeling) so a future RL policy can learn to penalize
-        leaving the intake down as a defensive target.
+    def _wrist_cmd(self, controls: Controls) -> np.ndarray:
+        """The per-robot wrist setpoint code, defaulting every robot to AUTO when a caller
+        built a pre-V3 ``Controls`` without the field."""
+        cmd = np.asarray(getattr(controls, "wrist_cmd", ()), dtype=np.int8)
+        if cmd.shape != (self._n,):
+            return np.full(self._n, WRIST_CMD_AUTO, dtype=np.int8)
+        return cmd
 
-        Contact-force sign: ``mj_contactForce`` returns the force in the contact frame; index
-        0 is the normal component. We use its magnitude as the impulse surrogate (a per-tick
-        force reading; the recorded value is the integer newton magnitude for a compact
-        payload)."""
-        if self._n < 2 or not bool(intake_flags.any()):
-            return
-        ncon = self._data.ncon
-        if ncon == 0:
-            return
-        mc = self._config.mechanism
-        box_to_robot = self._box_to_robot  # cached geom-id -> robot-index map.
-        box_set = self._robot_box_set  # cached set of robot-box geom ids.
-        # Vectorized pre-filter: only contacts where BOTH geoms are robot boxes can be an
-        # intake impact. This avoids per-contact Python-object access on the common case
-        # (fuel/carpet/field contacts), keeping the plow-scene hot path cheap.
-        g1 = self._data.contact.geom1[:ncon]
-        g2 = self._data.contact.geom2[:ncon]
-        candidates = np.flatnonzero(
-            np.isin(g1, box_set) & np.isin(g2, box_set) & (g1 != g2)
+    def _update_accessory_current(
+        self, gated: Controls, intake_flags: np.ndarray, enabled: np.ndarray
+    ) -> None:
+        """Sum this tick's non-drivetrain pack load and hand it to the drivetrain.
+
+        Roller and wrist are hard-coupled on hardware (IntakeCommand.execute sets BOTTOM and
+        spins the roller in the same branch), so the roller flag is the intake/extake command
+        itself and not the wrist pose.
+
+        The flywheel is commanded up whenever the robot is enabled, which is what the logs
+        show: Shooter/VelocityRPM never reaches zero while enabled, and its per-log median
+        (1503 vs 2355 RPM) is most of the 0.38 V that separates the two logs' idle buses.
+
+        The climber has no command anywhere in this sim and is not going to get one. It is
+        active on 14.1% of all logged samples at a 15.6 A median, so it enters as that
+        duty-weighted mean over ENDGAME — a standing load, deterministic, no RNG.
+        """
+        fired = {ShotResult.FIRED.value}
+        self._shots_this_tick[:] = 0.0
+        for ev in self._last_events:
+            if getattr(ev, "kind", None) in fired:
+                self._shots_this_tick[ev.robot] += 1.0
+
+        period = self._fsm.period if self._fsm is not None else None
+        flywheel_i = step_flywheel(
+            self._flywheel, enabled, self._shots_this_tick, self._power_p, TICK_DT
         )
-        if candidates.size == 0:
-            return
-        pose4 = self._robot_pose4()
-        forcebuf = np.zeros(6, dtype=np.float64)
-        for ci in candidates:
-            ci = int(ci)
-            con = self._data.contact[ci]
-            r1 = box_to_robot[int(con.geom1)]
-            r2 = box_to_robot[int(con.geom2)]
-            if r1 == r2:
+        indexing = np.array(
+            [
+                any(s is PathState.MOVING for s in self._intake.path_occupancy(i))
+                for i in range(self._n)
+            ],
+            dtype=bool,
+        )
+        self._accessory_a[:] = accessory_current(
+            wrist_u=self._wrist.u,
+            wrist_w=self._wrist.w,
+            wrist_p=self._wrist_p,
+            roller_on=enabled & (intake_flags | np.asarray(gated.extake, dtype=bool)),
+            indexing=enabled & indexing,
+            flywheel_i=flywheel_i,
+            climbing=np.full(self._n, period is Period.ENDGAME) & enabled,
+            state=self._flywheel,
+            p=self._power_p,
+            dt=TICK_DT,
+        )
+        self._drivetrain.set_accessory_current(self._accessory_a)
+
+    def power_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """(accessory amps, flywheel RPM, bus V, browned-out) as (N,) arrays.
+
+        Debug + validation accessor for the pack, alongside ``module_drive_state``. Not part
+        of ``State``: nothing in the recording schema carries a bus channel yet."""
+        vbus, browned, _ = self._drivetrain.power_state()
+        return self._accessory_a.copy(), self._flywheel.rpm.copy(), vbus, browned
+
+    def brownout_count(self) -> np.ndarray:
+        """(N,) brownout trips since ``reset``."""
+        return self._drivetrain.power_state()[2]
+
+    def _update_intake_collider(self) -> None:
+        """Rewrite each robot's intake collider pose in ``mjModel`` from its wrist angle.
+
+        The collider is a massless OBB on the robot's own body, so this is a kinematic
+        write, not an actuator: no joint, no mass, no servo fighting a contact. The wrist
+        tip moves at most ~2.2 mm per 4 ms substep at the measured peak rate (0.23 rot/s),
+        so per-CONTROL-tick placement cannot tunnel through anything."""
+        for i in range(self._n):
+            gid = int(self._intake_geom[i])
+            if gid < 0:
                 continue
-            mujoco.mj_contactForce(self._model, self._data, ci, forcebuf)
-            normal = abs(float(forcebuf[0]))
-            if normal < mc.impact_min_force:
-                continue
-            cpt = np.asarray(con.pos, dtype=np.float64)  # world contact point.
-            # A robot is the VICTIM if its intake is deployed AND the contact point lies in
-            # its front intake-region band (ahead of the bumper face, within the bumper
-            # width). Both robots can be checked; if both qualify, both get an event.
-            for victim, aggressor in ((r1, r2), (r2, r1)):
-                if not bool(intake_flags[victim]):
-                    continue
-                if not self._in_intake_region(cpt, pose4[victim], mc.impact_front_band):
-                    continue
+            pos, quat = intake_collider_pose(float(self._wrist.u[i]), self._box_hz)
+            self._model.geom_pos[gid] = pos
+            self._model.geom_quat[gid] = quat
+
+    def _accumulate_intake_damage(self) -> None:
+        """Grade every contact the intake collider is making and accrue damage severity.
+
+        Per contact EPISODE (a run of consecutive ticks on the same geom pair), severity is
+        the closing speed at onset — squared, because energy breaks aluminium, not momentum
+        — gated by the normal impulse the episode has accumulated::
+
+            severity(J) = clip(((v_n - v_free) / (v_ref - v_free))^2, 0, 1) * min(1, J/J_ref)
+                          for v_n > v_free and J > J_min, else 0
+
+        Closing speed is read from the PRE-tick velocity: by the time a contact appears in
+        ``data.contact`` the substeps that resolve it have already bled the approach speed
+        off. The impulse is the solver's normal force integrated over the tick, and it is
+        what separates a glancing tap from a full-body slam.
+
+        This is the design's formula (docs/intake_damage_and_trench.md §3.2) accrued
+        INCREMENTALLY rather than emitted at episode close: severity(J) is monotone in J, so
+        crediting the delta each tick totals to the same number while keeping the signal
+        live for a reward function that never sees the robot back off.
+
+        Intaking against a wall is free by construction — ``impact_v_free`` = 1.2 m/s sits
+        just above ``IntakeConfig.capture_v_good`` = 1.1 m/s, the top of the full-rate
+        capture band — and it is free without an impulse threshold doing the work, which is
+        why leaning on a wall forever costs nothing however long the lean lasts."""
+        ncon = int(self._data.ncon)
+        if ncon and self._intake_geom_set.size:
+            g1 = self._data.contact.geom1[:ncon]
+            g2 = self._data.contact.geom2[:ncon]
+            # Vectorised pre-filter: almost every contact in a plow scene is fuel-on-carpet,
+            # and this keeps those off the per-contact Python path entirely.
+            in_intake = np.isin(g1, self._intake_geom_set) | np.isin(g2, self._intake_geom_set)
+            for ci in np.flatnonzero(in_intake):
+                ci = int(ci)
+                con = self._data.contact[ci]
+                pair = (int(con.geom1), int(con.geom2))
+                for own, other in (pair, pair[::-1]):
+                    victim = self._intake_to_robot.get(own, -1)
+                    if victim >= 0:
+                        self._grade_contact((victim, other), victim, other, ci, con)
+        for key in [k for k, ep in self._impact_episodes.items() if ep.tick != self._tick]:
+            del self._impact_episodes[key]
+        np.logical_or(
+            self._intake_destroyed, self._intake_damage >= 1.0, out=self._intake_destroyed
+        )
+
+    def _grade_contact(
+        self, key: tuple[int, int], victim: int, other: int, ci: int, con
+    ) -> None:
+        mc = self._config.mechanism
+        aggressor = self._box_to_robot.get(other, self._intake_to_robot.get(other, -1))
+        ep = self._impact_episodes.get(key)
+        if ep is None:
+            # Contact normal in the contact frame's first row; the field is static, so the
+            # relative velocity against a wall is just the robot's own. Read in 3D: the
+            # projection onto the renormalised IN-PLANE normal reads a 15 deg BUMP ramp as a
+            # head-on hit at full ground speed and a flat landing as no hit at all. Against
+            # another robot the normal is horizontal and the two agree.
+            n = np.asarray(con.frame[:3], dtype=np.float64)
+            norm = float(np.linalg.norm(n))
+            cpos = np.asarray(con.pos, dtype=np.float64)
+            rel = self._point_vel(victim, cpos)
+            if aggressor >= 0:
+                rel = rel - self._point_vel(aggressor, cpos)
+            v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.linalg.norm(rel))
+            # JACKED: static field geometry bearing on the intake through a near-vertical
+            # normal, i.e. the arm levered against its own travel by something it should have
+            # been above — the BUMP, and nothing else on this field. A wall or another robot
+            # loads it horizontally and stays on the closing-speed path, which is what keeps
+            # leaning on a wall free however long it lasts.
+            jacked = aggressor < 0 and abs(float(n[2]) / norm) >= _JACK_NZ if norm > 1e-9 else False
+            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked)
+            self._impact_episodes[key] = ep
+            if v_n > mc.impact_v_free:
                 self._intake_impacts[victim] += 1
                 self._last_events.append(
                     _IntakeEvent(
                         int(self._tick),
                         int(victim),
                         "INTAKE_IMPACT",
-                        (int(victim), int(aggressor), int(round(normal))),
+                        (
+                            int(victim),
+                            int(aggressor),
+                            int(round(self._config.robot_params.mass * v_n)),
+                        ),
                     )
                 )
+        ep.tick = self._tick
+        force = np.zeros(6)
+        mujoco.mj_contactForce(self._model, self._data, ci, force)
+        ep.j += abs(float(force[0])) * TICK_DT
+        if ep.jacked:
+            severity = self._jack_severity(ep.j)
+        elif ep.v_n <= mc.impact_v_free:
+            return
+        else:
+            # Effective mass: the whole robot against static field geometry, half of it when
+            # the other party is a robot free to be shoved. Both scale with RobotParams.mass,
+            # which has never been weighed (docs/intake_damage_and_trench.md §3.3).
+            m_eff = self._config.robot_params.mass * (0.5 if aggressor >= 0 else 1.0)
+            if ep.j <= m_eff * mc.impact_v_free:
+                return
+            span = max(mc.impact_v_ref - mc.impact_v_free, 1e-6)
+            speed = min(((ep.v_n - mc.impact_v_free) / span) ** 2, 1.0)
+            severity = speed * min(1.0, ep.j / mc.impact_j_ref)
+        delta = severity - ep.credited
+        if delta > 0.0:
+            self._intake_damage[victim] += delta
+            ep.credited = severity
 
-    def _in_intake_region(
-        self, cpt: np.ndarray, pose4: np.ndarray, front_band: float
-    ) -> bool:
-        """Is the world contact point ``cpt`` in the robot's front intake region — ahead of
-        its forward bumper face (local +x) by up to ``front_band``, and within the bumper
-        half-width in local y? ``front_band <= 0`` disables the gate (any robot-on-robot
-        contact on a deployed robot counts)."""
-        if front_band <= 0.0:
-            return True
-        rx, ry, _, yaw = pose4
-        c, s = np.cos(-yaw), np.sin(-yaw)
-        dx, dy = cpt[0] - rx, cpt[1] - ry
-        lx = c * dx - s * dy  # local forward
-        ly = s * dx + c * dy  # local lateral
-        face_x = self._bumper_hx
-        return (face_x - 0.05) <= lx <= (face_x + front_band) and abs(ly) <= self._bumper_hy + 0.05
+    def _jack_severity(self, j: float) -> float:
+        """Damage from one JACKING episode — field geometry bearing up on the underside of a
+        deployed intake, which is the BUMP and nothing else on this field.
+
+        Graded on IMPULSE, not on closing speed, because it is not an impact: the arm meets a
+        15 deg ramp at 0.34-0.68 m/s however fast the robot is going, so the speed formula
+        reads every crossing as free. It is a plow — a polycarbonate roller on a
+        back-drivable 80:1 arm levered up by a 57 kg robot, which is what puts 74-125 A
+        back-drive transients through the wrist (docs/intake_damage_and_trench.md §3.4).
+
+        The LEVEL is calibrated to a RATE. See MechanismConfig.bump_strikes_to_destroy."""
+        mc = self._config.mechanism
+        n = max(mc.bump_strikes_to_destroy, 1e-6)
+        return min(1.0, j / max(mc.bump_strike_j_ref, 1e-6)) / n
+
+    def _check_trench_strike(self) -> None:
+        """Raised-intake-vs-trench-ceiling, resolved analytically instead of as a contact.
+
+        A wrist above ``wrist_u_trench_safe`` = 0.175 rot puts the CAD wrist envelope's top
+        above the 0.5652 m ceiling — by 29 mm at TOP and 49 mm at the worst point of the
+        sweep, which is at u = 0.282, BEFORE top: interference is not monotone in u, so a
+        model that only checks the TOP pose is wrong. Below 0.175 the arm clears at every
+        angle, so the single threshold is exact rather than conservative.
+
+        The ceiling slabs are deliberately off the intake collision layer. A 29 mm rigid
+        interference wedges a free body between two nearly-rigid unilateral constraints —
+        carpet below, slab above — and MuJoCo's soft-constraint solver resolves that by
+        squirting the body sideways or chattering. There is also no interesting trajectory
+        to simulate: an intake that meets the trench structure at speed is destroyed. So the
+        strike latches the damage flag and ARRESTS the robot at its pre-tick pose, which is
+        what an intake catching on a steel arm does, and it costs one AABB overlap per robot
+        per slab with zero solver risk.
+
+        Not modelled, on purpose: the frame's own 0.568 m vs 0.5652 m: 2.8 mm is inside
+        build tolerance, the real robot passes, and a 2.8 mm rigid interference is precisely
+        where a contact solver produces garbage. ``robot_height`` stays 0.5 m."""
+        if not self._ceiling_slabs:
+            return
+        u_safe = self._wrist_p.u_trench_safe
+        struck = False
+        for i in range(self._n):
+            if float(self._wrist.u[i]) <= u_safe:
+                continue
+            x0, y0, x1, y1 = self._intake_plan_aabb(i)
+            for slab, sx0, sy0, sx1, sy1 in self._ceiling_slabs:
+                if x1 <= sx0 or x0 >= sx1 or y1 <= sy0 or y0 >= sy1:
+                    continue
+                qa, va = self._qpos_adr[i], self._qvel_adr[i]
+                self._data.qpos[qa : qa + 7] = self._pre_free_qpos[i]
+                self._data.qvel[va : va + 6] = 0.0
+                self._intake_damage[i] = max(float(self._intake_damage[i]), 1.0)
+                self._intake_destroyed[i] = True
+                struck = True
+                self._last_events.append(
+                    _IntakeEvent(
+                        int(self._tick),
+                        int(i),
+                        "TRENCH_STRIKE",
+                        (int(i), slab, int(round(float(self._wrist.u[i]) * 1000))),
+                    )
+                )
+                break
+        if struck:
+            mujoco.mj_kinematics(self._model, self._data)
+
+    def _intake_plan_aabb(self, i: int) -> tuple[float, float, float, float]:
+        """World plan-view AABB of robot ``i``'s intake collider (x0, y0, x1, y1). The
+        capsule's axis is the third column of its world rotation."""
+        gid = int(self._intake_geom[i])
+        cx, cy, _ = self._data.geom_xpos[gid]
+        axis = self._data.geom_xmat[gid].reshape(3, 3)[:2, 2]
+        ext = np.abs(axis) * INTAKE_HALF_LEN + INTAKE_RADIUS
+        return (cx - ext[0], cy - ext[1], cx + ext[0], cy + ext[1])
 
     def _build_spawn_obstacles(self) -> list[tuple[str, float, float, float, float]]:
         """Solid-obstacle world AABBs for spawn validation (M5), derived from the field data.
@@ -970,18 +1478,10 @@ class Sim:
             cx, cy = e["center"]
             half = e["half"]
             _add_center_half(e["name"], float(cx), float(cy), float(half[0]), float(half[1]))
-        # Trench leg columns (mirror _build_trenches leg geometry).
+        # Trench leg columns (shared with _build_trenches so the two cannot drift).
         for t in raw.get("trenches", []):
-            cx, cy = t["center"]
-            span_y = float(t["span_y"])
-            hx = float(t["depth_x"]) / 2.0
-            clear = float(t["clear_span"])
-            leg_hy = max((span_y - clear) / 4.0, 0.03)
-            leg_off = clear / 2.0 + leg_hy
-            for sign, tag in ((-1.0, "leg_lo"), (1.0, "leg_hi")):
-                _add_center_half(
-                    f"{t['name']}_{tag}", float(cx), float(cy) + sign * leg_off, hx, leg_hy
-                )
+            for name, lx, ly, lhx, lhy in trench_legs(t):
+                _add_center_half(name, lx, ly, lhx, lhy)
         return out
 
     def _validate_start_poses(self) -> None:
@@ -995,9 +1495,23 @@ class Sim:
         robot) without pretending to be a perfect collision query. A small penetration
         tolerance (``_SPAWN_PENETRATION_TOL``) means a mere edge-graze is allowed — only a
         pose that sinks meaningfully into an element is a typo — so borderline legal spawns
-        hugging an obstacle are not falsely rejected."""
-        # Robot bumper AABBs from the home qpos (reflects each robot's start pose).
+        hugging an obstacle are not falsely rejected.
+
+        The intake collider is checked against field geometry alongside the bumper. It is
+        collision geometry that reaches 0.636 m from the robot centre against the bumper's
+        0.457 m, so a pose clearing the bumper by 0.1 m can still bury the deployed roller
+        in a wall or trench leg — which validation passed and the reset settle then fixed by
+        shoving the robot ~0.3 m off its authored pose."""
+        # Bumper AABBs from the home qpos (reflects each robot's start pose), and the
+        # matching intake-collider AABBs. geom_xpos is not usable here: validation runs
+        # before the first mj_forward, so the collider pose is rebuilt from the wrist's
+        # reset angle (u_bottom, the deployed extreme) instead.
         boxes: list[tuple[float, float, float, float]] = []
+        intakes: list[tuple[float, float, float, float]] = []
+        ipos, iquat = intake_collider_pose(self._wrist_p.u_bottom, self._box_hz)
+        imat = np.zeros(9)
+        mujoco.mju_quat2Mat(imat, np.asarray(iquat, dtype=np.float64))
+        iaxis = imat.reshape(3, 3)[:2, 2] * INTAKE_HALF_LEN
         for i in range(self._n):
             qa = self._qpos_adr[i]
             rx, ry = float(self._home_qpos[qa]), float(self._home_qpos[qa + 1])
@@ -1006,6 +1520,14 @@ class Sim:
             ax = self._bumper_hx * c + self._bumper_hy * s
             ay = self._bumper_hx * s + self._bumper_hy * c
             boxes.append((rx - ax, ry - ay, rx + ax, ry + ay))
+            # Capsule endpoints yawed into the world; its plan projection is exactly that
+            # segment's AABB grown by the capsule radius.
+            rot = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
+            mid = rot @ np.asarray(ipos[:2]) + (rx, ry)
+            half = rot @ iaxis
+            lo = np.minimum(mid - half, mid + half) - INTAKE_RADIUS
+            hi = np.maximum(mid - half, mid + half) + INTAKE_RADIUS
+            intakes.append((float(lo[0]), float(lo[1]), float(hi[0]), float(hi[1])))
 
         tol = _SPAWN_PENETRATION_TOL
 
@@ -1025,12 +1547,13 @@ class Sim:
         # vs field collision geometry.
         for i in range(self._n):
             for name, *obb in self._spawn_obstacles:
-                if _overlap(boxes[i], tuple(obb)):
-                    raise ConfigError(
-                        f"robot {self._config.robots[i].name!r} start pose {pose_str[i]} "
-                        f"overlaps field collision geometry {name!r}; move the start_pose "
-                        "clear of that element"
-                    )
+                for part, aabb in (("", boxes[i]), (" deployed intake", intakes[i])):
+                    if _overlap(aabb, tuple(obb)):
+                        raise ConfigError(
+                            f"robot {self._config.robots[i].name!r} start pose "
+                            f"{pose_str[i]}{part} overlaps field collision geometry "
+                            f"{name!r}; move the start_pose clear of that element"
+                        )
         # vs another robot's spawn box.
         for i in range(self._n):
             for j in range(i + 1, self._n):
@@ -1071,9 +1594,11 @@ class Sim:
         """Kinematic articulation of the visual rig joints (build step 5, DESIGN §3.4).
 
         Position-set (no dynamics) each control tick from core mechanism state:
-          * turret group yaw-tracks the robot's OWN hub while the robot holds fuel
-            (hopper > 0), else points forward (0). The turret rig axis maps to world -Z
-            (glb_inventory.md), so a +hub-relative bearing needs a sign flip.
+          * the turret group takes the SIMULATED turret azimuth (core/shooter.py) — a
+            rate-limited slew toward the own-hub bearing, not a teleport to it, so the rig
+            shows the tracking lag and the wind-up of a chassis that out-spins it. The
+            turret rig axis maps to world -Z (glb_inventory.md), so a + robot-frame azimuth
+            needs a sign flip.
           * intake wrist mirrors intake deployed/stowed (hopper-holding OR actively
             intaking -> deployed).
 
@@ -1082,33 +1607,31 @@ class Sim:
         core display-free: it derives targets from core state and writes qpos — no GL."""
         if not self._has_visual:
             return
-        from pwrdrive.core.model import MESH_YAW, WRIST_DEPLOYED, WRIST_STOWED
+        from pwrdrive.core.model import wrist_qpos
 
-        hoppers = self._fuel.hopper_counts()
-        pose4 = self._robot_pose4()
+        turret = self._shooting.shooter.turret
         for i in range(self._n):
             tq = self._turret_qadr[i]
             if tq >= 0:
-                if hoppers[i] > 0:
-                    hx, hy = self._own_hub_xy[i]
-                    world_bearing = np.arctan2(hy - pose4[i, 1], hx - pose4[i, 0])
-                    # Turret angle in the robot frame; rig axis maps to world -Z, flip
-                    # sign. The mesh root carries a MESH_YAW rotation (the orientation-
-                    # coherence fix, model.py) which rotates the turret's zero direction
-                    # with it; compensate by the same yaw so the tracked pointing is
-                    # preserved: dir = MESH_YAW + zero - q  =>  q gains +MESH_YAW.
-                    ang = -(world_bearing - pose4[i, 3]) + MESH_YAW
-                    ang = (ang + np.pi) % (2 * np.pi) - np.pi
-                    self._data.qpos[tq] = float(np.clip(ang, -3.14, 3.14))
-                else:
-                    self._data.qpos[tq] = 0.0
+                # Rig axis maps to world -Z, so the joint runs backwards: hood azimuth is
+                # robot_yaw - q, hence q = -turret. There is NO MESH_YAW term. The turret
+                # body is nested INSIDE robot{i}_meshroot, which already carries the +90 deg
+                # quat, so the joint frame is rotated with the mesh and its zero already
+                # points at robot +X. Compensating again aimed the hood 90 deg clockwise of
+                # wherever the logical turret said it was pointing, at every pose.
+                ang = (-float(turret[i]) + np.pi) % (2 * np.pi) - np.pi
+                self._data.qpos[tq] = float(np.clip(ang, -3.14, 3.14))
             wq = self._wrist_qadr[i]
             if wq >= 0:
-                # Wrist deploys while the robot is actively intaking OR holding fuel
-                # (mirrors the real "deployed to intake/index" pose); stowed otherwise.
-                deployed = bool(self._last_intake_active[i]) or hoppers[i] > 0
-                self._data.qpos[wq] = WRIST_DEPLOYED if deployed else WRIST_STOWED
+                # The rig joint IS the encoder: q = -2*pi*u. No display-only pose left.
+                self._data.qpos[wq] = wrist_qpos(float(self._wrist.u[i]))
         mujoco.mj_forward(self._model, self._data)
+
+    def _yaw_rates(self) -> np.ndarray:
+        """(N,) chassis yaw rate from qvel — the turret's disturbance input."""
+        return np.array(
+            [self._data.qvel[self._qvel_adr[i] + 5] for i in range(self._n)], dtype=float
+        )
 
     def _robot_pose4(self) -> np.ndarray:
         """(N, 4) x, y, z, yaw straight from qpos (used by the intake geometry)."""
@@ -1118,6 +1641,35 @@ class Sim:
             out[i, 0:3] = self._data.qpos[qa : qa + 3]
             out[i, 3] = _quat_to_yaw(self._data.qpos[qa + 3 : qa + 7])
         return out
+
+    def _robot_planar_vel(self) -> np.ndarray:
+        """(N, 2) world-frame vx, vy from qvel (the intake's speed dependence needs it)."""
+        out = np.zeros((self._n, 2))
+        for i in range(self._n):
+            va = self._qvel_adr[i]
+            out[i] = self._data.qvel[va : va + 2]
+        return out
+
+    def _robot_twist(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """((N,3) linear velocity, (N,3) angular velocity, (N,3) body origin), world frame.
+
+        The impact grader needs all three: the z because a BUMP landing is a horizontal
+        normal where a planar closing speed is zero by construction, and the angular part
+        because the intake sits 0.64 m ahead of the body, where pitching over a crest whips
+        its tip down at more than a metre per second the body centre never sees."""
+        vel = np.zeros((self._n, 3))
+        omega = np.zeros((self._n, 3))
+        pos = np.zeros((self._n, 3))
+        for i in range(self._n):
+            va = self._qvel_adr[i]
+            vel[i] = self._data.qvel[va : va + 3]
+            omega[i] = self._data.qvel[va + 3 : va + 6]
+            pos[i] = self._data.xpos[self._body_ids[i]]
+        return vel, omega, pos
+
+    def _point_vel(self, robot: int, point: np.ndarray) -> np.ndarray:
+        """Pre-tick world velocity of the material point of ``robot`` now at ``point``."""
+        return self._pre_vel3[robot] + np.cross(self._pre_omega3[robot], point - self._pre_xpos[robot])
 
     def state(self) -> State:
         """Current state without advancing."""
@@ -1137,8 +1689,9 @@ class Sim:
             z[i] = pz
             quat[i] = q
             vel[i] = self._data.qvel[va : va + 6]
+        shooter = self._shooting.shooter
         return State(
-            schema=STATE_SCHEMA_V4,
+            schema=STATE_SCHEMA_V7,
             tick=self._tick,
             sim_time=self._tick * self._substeps * self._dt,
             match=self._build_match_block(),
@@ -1149,7 +1702,17 @@ class Sim:
             robot_last_controls=self._last_controls.copy(),
             robot_hopper=self._fuel.hopper_counts(),
             robot_intake_impacts=self._intake_impacts.copy(),
-            robot_intake_down=self._last_intake_active.copy(),
+            robot_intake_down=self._wrist_down.copy(),
+            robot_intake_damage=self._intake_damage.astype(np.float32),
+            robot_intake_destroyed=self._intake_destroyed.copy(),
+            robot_flywheel_rpm=shooter.rpm.copy(),
+            robot_flywheel_sp=shooter.setpoint.copy(),
+            robot_spun_up=shooter.spun_up(),
+            robot_turret=shooter.turret.copy(),
+            robot_turret_err=shooter.turret_error(),
+            robot_path_jammed=self._intake.jammed_counts(),
+            robot_shot_exit=self._intake.shot_exits().copy(),
+            robot_feed_dry=self._intake.feed_dry_ticks().copy(),
             fuel_pos=self._fuel.positions(self._data).astype(np.float32),
             fuel_vel=self._fuel.velocities(self._data).astype(np.float32),
             fuel_state=self._fuel.state.copy(),

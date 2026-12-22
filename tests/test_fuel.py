@@ -15,6 +15,7 @@ from pwrdrive.core.sim import Controls, Sim
 BALL_R = 0.075
 FIELD_L = 16.541
 FIELD_W = 8.069
+WALL_H = 0.508  # 20 in guardrails (assets field toml `wall_height`); alliance walls are taller
 CENTER_X = FIELD_L / 2.0
 
 
@@ -182,11 +183,8 @@ def test_capture_roll_determinism():
 
 def test_path_capacity_enforced():
     """The flow-through path holds at most ``mechanism.path_capacity`` balls at once. With a
-    robot parked ON the pile (not in its own zone, so nothing auto-fires — G407 refuses and
-    eject_invalid dribbles are gated by transit) the path fills to capacity and stops. We use
-    a large transit_time so balls dwell in the path long enough to observe the cap, and place
-    the robot in the neutral zone (out of any alliance zone) so a ready ball dribbles rather
-    than flying away — but capacity is about how many can be HELD mid-transit."""
+    robot parked ON the pile and shooting disabled, so nothing ever leaves the path, the
+    queue fills forward from the muzzle and refuses the next ball at the cap."""
     from pwrdrive.config.models import ShootingConfig
 
     cfg = Config(
@@ -196,9 +194,7 @@ def test_path_capacity_enforced():
         # alliance zone, so nothing auto-fires) while clearing the hub collider.
         robots=(RobotEntry(name="r0", start_pose=(6.5, 4.0345, 0.0)),),
         fuel=FuelConfig(preload=0),
-        # Big transit so captured balls stay in the path; disable shooting so nothing leaves
-        # the path via auto-fire — the capacity cap is what we are testing.
-        mechanism=MechanismConfig(path_capacity=3, transit_time=30.0),
+        mechanism=MechanismConfig(path_capacity=3),
         shooting=ShootingConfig(enabled=False),
     )
     sm = Sim(cfg)
@@ -356,6 +352,7 @@ def test_sustained_plow_no_qacc_blowup():
     max_tilt_cos = 1.0  # min body-up z-component (1 = upright)
     max_robot_z = 0.0
     mass = sm.config.fuel.mass
+    prev_inside = prev_ip = prev_z = None
     for t in range(1000):  # 20 s at 50 Hz
         c = Controls.zeros(n)
         vx = 3.0 if (t // 40) % 2 == 0 else -3.0  # reversal period shortened (see spawn note)
@@ -377,12 +374,45 @@ def test_sustained_plow_no_qacc_blowup():
             max_tilt_cos = min(max_tilt_cos, float(up_z))
             max_robot_z = max(max_robot_z, float(data.qpos[qa + 2]))
 
-        # Fuel stays in bounds throughout (no tunneling / ejection).
+        # Fuel does not TUNNEL: no ball passes through the carpet or through a guardrail.
+        #
+        # Balls at or below guardrail height must stay inside the footprint. Balls above it
+        # are exempt, because a ball squeezed out of a 504-ball pile by three robots closing
+        # at 3 m/s can legitimately be lobbed over a 0.508 m guardrail, and that is contact
+        # physics rather than the solver failure this test exists to catch. Measured on the
+        # one that escapes here: it leaves the pile before t = 88 and flies a clean parabola
+        # (z 1.198 -> 1.784 at t = 105 -> 1.547 at t = 116) at ~5.1 m/s, crossing y = 8.069
+        # at z = 1.78 m -- 3.5x the guardrail. Its arc is ballistic, qacc never exceeds 84,
+        # and no BADQACC is raised.
+        #
+        # Whether it happens at all is a knife edge in the pile and has nothing to do with
+        # any drivetrain constant: perturbing battery_v_oc by 1 part in 10^4 flips it either
+        # way, and the pre-battery-increment constants eject on the same 20 s script at
+        # v_oc * 1.0006 (1 of 12 perturbations, exactly the rate the current constants show).
+        # Before this was scoped, the assertion passed on the committed constants by luck.
+        # The gap it pointed at -- no out-of-bounds recovery, so an escaped ball stayed
+        # IN_PLAY forever outside the field -- is now closed
+        # (FuelSystem.recover_out_of_bounds, with its own tests below); this stays a
+        # CROSSING test rather than a footprint test because the recovery only fires once
+        # the ball is fully out, so an instantaneous footprint check would still flag the
+        # descending arc as tunneling.
         ip = s.fuel_state == FuelState.IN_PLAY
         p = s.fuel_pos[ip]
         assert p[:, 2].min() > BALL_R - 0.02, f"tick {t}: ball under carpet z={p[:, 2].min():.4f}"
-        assert p[:, 0].min() > 0.0 and p[:, 0].max() < field_l, f"tick {t}: ball out x"
-        assert p[:, 1].min() > 0.0 and p[:, 1].max() < field_w, f"tick {t}: ball out y"
+        pos = s.fuel_pos
+        inside = (
+            (pos[:, 0] > 0.0) & (pos[:, 0] < field_l) & (pos[:, 1] > 0.0) & (pos[:, 1] < field_w)
+        )
+        if prev_inside is not None:
+            crossed_out = prev_inside & ~inside & ip & prev_ip
+            # A legal exit clears the guardrail; anything that leaves at guardrail height
+            # went THROUGH the wall, which is the tunneling this test is here to catch.
+            tunneled = crossed_out & (np.maximum(pos[:, 2], prev_z) <= WALL_H)
+            assert not tunneled.any(), (
+                f"tick {t}: ball {int(np.argmax(tunneled))} left the field through a "
+                f"guardrail at z={pos[tunneled][0, 2]:.3f} (wall height {WALL_H})"
+            )
+        prev_inside, prev_ip, prev_z = inside, ip, pos[:, 2].copy()
 
     # No BADQACC warning was ever raised.
     assert int(data.warning[mujoco.mjtWarning.mjWARN_BADQACC].number) == 0, "BADQACC raised"
@@ -419,3 +449,72 @@ def test_scatter_displaces_pile(sim: Sim):
     disp = np.linalg.norm(s.fuel_pos[still][:, :2] - pos0[still][:, :2], axis=1)
     assert (disp > 0.15).sum() > 80, "plow should move a broad swath of the pile"
     assert (disp > 1.0).sum() > 30, "plow should carry/wedge many balls a full meter"
+
+
+# --- out-of-bounds recovery ----------------------------------------------------------
+
+
+def test_ball_that_leaves_the_field_returns_through_the_human_player():
+    """A ball outside the field goes CHUTE_QUEUED and comes back IN_PLAY.
+
+    Before this existed an escaped ball stayed IN_PLAY forever at wherever it landed, so a
+    match slowly lost game pieces -- the plow test's own comment records one leaving on a
+    ballistic arc over the 0.508 m guardrail at z = 1.78 m. A match that runs out of fuel is
+    not the game, and a policy trained in one learns a scoring economy the real field does
+    not have.
+    """
+    cfg = Config(
+        robots=(RobotEntry(name="r0", start_pose=(6.5, 4.0345, 0.0)),),
+        fuel=FuelConfig(pool_size=40, depot_count=0, chute_count=0, preload=0),
+    )
+    sm = Sim(cfg)
+    s = sm.reset(7)
+    fs = sm._fuel  # noqa: SLF001
+    assert not fs.chutes[0] and not fs.chutes[1], "chutes must start empty for this test"
+
+    # One ball over the blue-end guardrail, one over the red-end one, both well clear of
+    # the margin and of every other ball.
+    for ball, xy in ((0, (-1.0, 4.0)), (1, (FIELD_L + 1.0, 4.0))):
+        q = fs.qpos_slice(ball)
+        sm._data.qpos[q.start : q.start + 3] = (xy[0], xy[1], 0.3)  # noqa: SLF001
+        sm._data.qvel[fs.dof_slice(ball)] = 0.0  # noqa: SLF001
+    assert fs.state[0] == FuelState.IN_PLAY and fs.state[1] == FuelState.IN_PLAY
+
+    s = sm.step(Controls.zeros(1))
+    assert fs.state[0] == FuelState.CHUTE_QUEUED, "ball off the blue end was not recovered"
+    assert fs.state[1] == FuelState.CHUTE_QUEUED, "ball off the red end was not recovered"
+    # Returned to the human player at the end it left from.
+    assert 0 in fs.chutes[0] and 1 in fs.chutes[1], "recovered to the wrong outpost"
+    # Parked balls are inert: the recovered ball is not still sitting outside the field.
+    assert abs(float(s.fuel_pos[0, 0]) + 1.0) > 0.5, "recovered ball was left where it landed"
+
+    # The existing chute policy feeds it back: the robot is far from both outposts, so
+    # drive it to the blue one and wait for a release. Down the low-y lane and then along
+    # it, not diagonally: the diagonal runs over `bump_blue_low`, and since the drivetrain
+    # started reading real wheel-ground contact a robot that crosses it at part throttle
+    # can high-centre on the crest — a fuel test should not be a bump-crossing test.
+    c = Controls.zeros(1)
+    for _ in range(300):
+        c.chassis[0] = [0.0, -3.5, 0.0] if float(s.robot_pose[0, 1]) > 1.2 else [-3.5, 0.0, 0.0]
+        s = sm.step(c)
+        if fs.state[0] == FuelState.IN_PLAY:
+            break
+    assert fs.state[0] == FuelState.IN_PLAY, "recovered ball never re-entered play"
+    assert 0.0 < float(s.fuel_pos[0, 0]) < FIELD_L, "re-entered outside the field"
+
+
+def test_out_of_bounds_recovery_is_off_when_the_margin_is_negative():
+    """The escape hatch is real, so a scenario that wants the old behaviour has one."""
+    cfg = Config(
+        robots=(RobotEntry(name="r0", start_pose=(6.5, 4.0345, 0.0)),),
+        fuel=FuelConfig(
+            pool_size=40, depot_count=0, chute_count=0, preload=0, out_of_bounds_margin=-1.0
+        ),
+    )
+    sm = Sim(cfg)
+    sm.reset(7)
+    fs = sm._fuel  # noqa: SLF001
+    q = fs.qpos_slice(0)
+    sm._data.qpos[q.start : q.start + 3] = (-1.0, 4.0, 0.3)  # noqa: SLF001
+    sm.step(Controls.zeros(1))
+    assert fs.state[0] == FuelState.IN_PLAY

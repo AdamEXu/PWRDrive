@@ -1,0 +1,30 @@
+# How people drive, the same in every game. Tuned by `human_fit tune`, written by
+# `human_fit apply`; `HumanConfig` explains the names.
+# The tuner drew effort, late_brake, room_team, notice_team and care together to almost one value,
+# because a match's numbers hardly change with their spread. They were widened by hand afterwards
+# so that robots differ; the distance to real matches stayed the same within its noise of 0.02.
+speed_gain = 1.095
+accel_gain = 0.971
+brake_gain = 1.855
+side_gain = 1.156
+effort = [0.4, 0.6]
+flat_out = 5.491
+wobble = [0.11, 0.206]
+wobble_s = 1.557
+late_brake = [0.52, 0.68]
+berth = [0.059, 0.509]
+room_team = [1.45, 1.75]
+room_opponent = [0.972, 1.623]
+headway = 0.179
+notice_team = [0.82, 0.98]
+notice_opponent = [0.521, 0.915]
+care = [3.2, 5.0]
+bend_cost = 0.348
+wait_cost = 0.257
+horizon = [1.314, 2.257]
+push_on = [0.177, 0.66]
+defend_s = 10.0
+defend_spread = 0.7
+defend_gap = [0.868, 1.153]
+defend_angle = [0.389, 0.974]
+creep = 0.651

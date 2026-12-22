@@ -138,10 +138,16 @@ def test_wedge_single_ball_pinch_is_stalemate():
     stats = _run_boring(sim, cmd, TICKS_15S, window_ticks=400)
     # While the ball is pinned (the first 8 s, before the slick pair slowly slips
     # apart and legitimately drives off), the duel is a STALEMATE: the wedge must
-    # transmit no launching energy. The 1.65 m approach itself peaks at 1.62 m/s just
-    # before impact; anything meaningfully above that inside the window is injection
-    # (pre-fix: 116 m/s).
-    assert stats["window_max_speed"] < 2.0, (
+    # transmit no launching energy. Anything meaningfully above the free-approach peak
+    # inside the window is injection (pre-fix: 116 m/s).
+    #
+    # Bound 2.0 -> 2.6 m/s. The free-approach ceiling is not sqrt(2*a*d) at any constant
+    # a: under the torque law acceleration droops, a(v) = 7.06 - 1.75 v, and integrating
+    # v dv/dx = a(v) over each robot's 0.368 m of the 0.736 m bumper gap gives 1.872 m/s.
+    # Measured window peak 1.755 m/s -- below the ceiling, so it is the approach and not
+    # the wedge injecting energy. (max_accel has no reader under drive_model="module";
+    # the earlier 6.2 in this comment was an outcome statistic, not a constant in play.)
+    assert stats["window_max_speed"] < 2.6, (
         f"wedge contact phase not a stalemate ({stats['window_max_speed']:.2f} m/s)"
     )
     # Dead level while wedged. (After disengagement the free-driving robots go ram
@@ -232,39 +238,76 @@ def test_bump_crossing_full_speed_center():
 
 def test_bump_crossing_full_speed_partial_edge():
     """Crossing with only partial footprint overlap on the bump edge (the pre-fix
-    10 m/s launch case, y0=2.0 on bump_blue_low)."""
-    _bump_crossing(y0=2.0, hop_limit=0.16)
+    10 m/s launch case, y0=2.0 on bump_blue_low).
+
+    ``settles_on_carpet=False`` since the BUMP started costing real speed (drivetrain
+    wheel-ground support + belly drag): this lane now coasts to rest at x=5.54 with its
+    rear still on the far ramp and one corner unloaded (z=0.3044), where it used to carry
+    3.5 m/s clear to x=6.87. It still crosses, lands controlled and stays upright; the
+    ride height it stops at is the scenario's, not an invariant."""
+    _bump_crossing(y0=2.0, hop_limit=0.16, settles_on_carpet=False)
 
 
 def test_bump_crossing_full_speed_hub_side_edge():
-    """Partial-edge crossing that clips the hub-side corner (the pre-fix 99 m/s launch
-    case, y0=3.0)."""
-    _bump_crossing(y0=3.0, hop_limit=0.16)
+    """Partial-edge clip of the hub-side corner (the pre-fix 99 m/s launch case, y0=3.0).
+
+    Runs from x0 = 2.0, not the 1.0 the other two lanes use, because at x0 = 1.0 this lane
+    was never the scenario its name claims: the bumper box (y 2.54-3.46) overlaps
+    ``tower_blue`` (x -0.06..1.14, y 3.13..4.36, rebuilt_2026.toml), and MuJoCo resolves
+    that penetration by throwing the robot 2.53 m in -y AT RESET, before the first step.
+    Everything downstream then happened at y ~= 0.5, nowhere near the bump. That is why
+    the crossing assertion had to be dropped here and why the outcome looked bistable in
+    start x: it was measuring a tower ejection, not a corner clip. ``_bump_crossing`` now
+    asserts the reset pose is the requested one, so no lane can silently do this again.
+
+    From a start pose the robot actually occupies, the lane engages the bump (max_z 0.4478
+    against a 0.41537 crest) and crosses, under the current model AND under the pre-circle
+    moi = 4.0 one (final x 7.888 and 6.124) -- so the coverage is restored, not conceded.
+    """
+    _bump_crossing(y0=3.0, hop_limit=0.16, x0=2.0)
 
 
-def _bump_crossing(y0: float, hop_limit: float) -> None:
+def _bump_crossing(
+    y0: float, hop_limit: float, x0: float = 1.0, settles_on_carpet: bool = True
+) -> None:
     crest_top_z = 0.16537 + 0.25  # crest height + body-center rest height
     cfg = Config(
         seed=0,
         match=MatchConfig(practice_mode=True),
         fuel=_MINIMAL_FUEL,
-        robots=(RobotEntry(name="a", start_pose=(1.0, y0, 0.0)),),
+        robots=(RobotEntry(name="a", start_pose=(x0, y0, 0.0)),),
     )
     sim = Sim(cfg)
     sim.reset(0)
+    # A start pose that overlaps field geometry is resolved by ejecting the robot, and the
+    # scenario then runs somewhere else entirely (see the hub-side-edge lane).
+    assert np.allclose(sim.state().robot_pose[0], (x0, y0, 0.0), atol=0.02), (
+        f"start pose {sim.state().robot_pose[0]} is not the requested ({x0}, {y0}, 0) -- "
+        "the robot spawned inside field geometry and was ejected"
+    )
 
     # Full run-up to the 3.5 m/s command cap, cross, then commanded stop (a driver
     # crossing the bump, not an endless ram into the far field wall).
     def cmd(t, c):
         c.chassis[0] = [3.5, 0.0, 0.0] if t < 150 else [0.0, 0.0, 0.0]
 
-    stats = _run_boring(sim, cmd, 400, max_speed=4.5, min_up=0.9, momentary_ticks=25)
+    # 400 -> 500 ticks: the torque law's launch (0 -> 3.4 m/s in 0.98 s) puts the robot at
+    # the crest near full speed, so it hops a little higher — it is still
+    # settling onto the carpet at tick 400 (z=0.279) and is down by ~tick 500 (z=0.266).
+    # Do NOT extend past ~550: this lane's coast-to-rest lands near x=10.8, where a
+    # pre-existing contact bug ejects a STATIONARY robot to z=2.76 (reproduces with the
+    # old parameters too — spawn at rest at x=10.80, y=2.51 and command nothing).
+    stats = _run_boring(sim, cmd, 500, max_speed=4.5, min_up=0.9, momentary_ticks=25)
     hop = stats["max_z"] - crest_top_z
     assert hop <= hop_limit, f"bump hop {hop:.3f} m exceeds {hop_limit} m"
     s = stats["final"]
     assert float(np.linalg.norm(s.robot_vel[0, :3])) < 0.2, "did not land/stop controlled"
     assert _upright(s.robot_quat[0]) > 0.95, "not upright after crossing"
-    assert abs(float(s.robot_z[0]) - 0.25) < 0.02, "not resting on the carpet after crossing"
+    assert stats["max_z"] - 0.25 >= 0.02, "never got a wheel onto the bump (scenario missed)"
+    if settles_on_carpet:
+        assert abs(float(s.robot_z[0]) - 0.25) < 0.02, "not resting on the carpet after crossing"
+    else:
+        assert float(s.robot_z[0]) < crest_top_z - 0.05, "ended perched on the crest"
     assert s.robot_pose[0, 0] > 5.0, "never actually crossed the bump"
 
 

@@ -1,0 +1,28 @@
+# 2022 RAPID REACT, plan view. WPILib blue origin: x toward the red wall, y left.
+# Nominal manual sizes. The hub is the square through the tips of its four arms.
+name = "2022"
+units = "m"
+mirrored = false      # red's half is blue's turned by 180 degrees
+teleop = [16.0, 151.0]  # s after the match starts, as robots move
+recording_end = [160.3, 150.7]  # s after the match starts, usually
+min_spread = 6.5  # m in x holding the middle 80% of all positions of a sound recording
+boundary = [[1.75, 0.0], [16.459, 0.0], [16.459, 6.48], [14.709, 8.230], [0.0, 8.230], [0.0, 1.75]]
+
+[[obstacles]]
+name = "hub"
+vertices = [[9.371, 4.623], [7.721, 5.257], [7.088, 3.607], [8.738, 2.973]]
+[[obstacles]]
+name = "hangar post, blue"
+vertices = [[3.05, 5.25], [3.35, 5.25], [3.35, 5.55], [3.05, 5.55]]
+[[obstacles]]
+name = "hangar post, red"
+vertices = [[13.409, 2.98], [13.109, 2.98], [13.109, 2.68], [13.409, 2.68]]
+[[obstacles]]
+name = "hangar wall post, blue"
+vertices = [[0.0, 5.25], [0.25, 5.25], [0.25, 5.55], [0.0, 5.55]]
+[[obstacles]]
+name = "hangar wall post, red"
+vertices = [[16.459, 2.98], [16.209, 2.98], [16.209, 2.68], [16.459, 2.68]]
+
+[zones]  # blue's: x0, y0, x1, y1
+climb = [0.0, 5.3, 3.3, 8.230]

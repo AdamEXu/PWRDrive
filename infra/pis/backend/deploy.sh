@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# FALLBACK deploy (pairs with infra/pis/shim). The PRIMARY path is deploy_blitz.sh
+# (real B.L.I.T.Z watchdog). This script builds a standalone backend + venv that
+# the pi-shim units launch directly, for when the watchdog path is unavailable.
+# It writes to the same /opt/blitz/B.L.I.T.Z/backend path, so run only ONE of the
+# two deploy scripts against a given VM at a time.
+#
 # Deploy the team's REAL backend (april-server + pos-extrapolator + shared
 # common + generated proto/thrift) into every VM at the real path
 # /opt/blitz/B.L.I.T.Z/backend, and build a uv-managed Python 3.12 venv from

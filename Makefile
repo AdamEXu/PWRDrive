@@ -52,24 +52,23 @@ format: ## ruff format + autofix
 	uv run ruff format .
 	uv run ruff check --fix .
 
-# --- emulated-Pi backend (Wave B: autobahn + real backend + shim + config) ----
-.PHONY: pis-autobahn pis-backend pis-config pis-shim pis-deploy pis-status
+# --- emulated-Pi backend (Wave B: real B.L.I.T.Z + watchdog + autobahn) --------
+.PHONY: pis-autobahn pis-blitz pis-config pis-shim pis-deploy pis-status
 
 pis-autobahn: ## build+deploy the autobahn node (binary + systemd unit) to all VMs
 	bash infra/pis/autobahn/deploy.sh
 
-pis-backend: ## rsync real backend + build py3.12 venvs in all VMs
-	bash infra/pis/backend/deploy.sh
+pis-blitz: ## install real B.L.I.T.Z + watchdog + real backend + udev rules in all VMs
+	bash infra/pis/backend/deploy_blitz.sh
 
-pis-config: ## regenerate the sim Thrift config blob + push config files to all VMs
-	bash infra/pis/config/push.sh
+pis-config: ## regen byte-identical config blob + POST /set/config + /set/processes (REAL path)
+	bash infra/pis/config/set_config_and_start.sh
 
-pis-shim: ## install the pi-shim systemd units (pos-extrapolator / april-server)
+pis-shim: ## FALLBACK ONLY: install the pi-shim launcher units (real path is the watchdog)
 	bash infra/pis/shim/deploy.sh
 
-pis-deploy: pis-autobahn pis-backend pis-config pis-shim ## full Wave-B deploy to all VMs
+pis-deploy: pis-autobahn pis-blitz ## full Wave-B deploy; then `make pis-config` to start
+	@echo "Now run: make pis-config   (POSTs config + starts processes via watchdog)"
 
-pis-status: ## show autobahn + backend service state across all VMs
-	@for vm in pi-main pi-cam1 pi-cam2; do echo "--- $$vm ---"; \
-	  multipass exec $$vm -- bash -c 'for s in autobahn pos-extrapolator april-server; do \
-	    systemctl is-enabled $$s.service >/dev/null 2>&1 && printf "%-18s %s (restarts=%s)\n" $$s "$$(systemctl is-active $$s.service)" "$$(systemctl show $$s.service -p NRestarts --value)"; done'; done
+pis-status: ## show autobahn + watchdog + spawned backend process state across all VMs
+	@bash infra/pis/status.sh

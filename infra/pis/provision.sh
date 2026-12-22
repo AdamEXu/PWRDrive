@@ -51,6 +51,20 @@ declare -A LABELS=( [pi-cam1]="front_left,rear_left" [pi-cam2]="front_right,rear
 log() { echo -e "\033[1;36m[provision]\033[0m $*"; }
 warn() { echo -e "\033[1;33m[provision]\033[0m $*" >&2; }
 
+# `multipass exec` occasionally wedges under sustained load; wrap short probe
+# commands in a timeout so one stuck exec can't hang the whole run. Retries once.
+# Use plain `multipass exec` for long-running commands (apt/dkms/pip).
+mpx() {
+  local vm="$1"; shift
+  local out rc
+  out="$(timeout 60 multipass exec "$vm" -- "$@" 2>/dev/null)"; rc=$?
+  if [ "$rc" -eq 124 ]; then
+    out="$(timeout 60 multipass exec "$vm" -- "$@" 2>/dev/null)"; rc=$?
+  fi
+  printf '%s' "$out"
+  return "$rc"
+}
+
 vm_exists() { multipass info "$1" >/dev/null 2>&1; }
 vm_ip() { multipass info "$1" --format csv 2>/dev/null | awk -F, 'NR==2{print $3}'; }
 
@@ -138,26 +152,68 @@ setup_v4l2loopback() {
   # NOTE: compute `uname -r` in a SEPARATE multipass exec first. Nesting a
   # `multipass exec` inside another exec's argument list deadlocks multipassd.
   local krel
-  krel="$(multipass exec "$name" -- uname -r)"
-  if ! multipass exec "$name" -- modinfo v4l2loopback >/dev/null 2>&1; then
+  krel="$(mpx "$name" uname -r)"
+  if ! mpx "$name" modinfo v4l2loopback >/dev/null 2>&1; then
     log "$name: building v4l2loopback via dkms (kernel $krel)"
     multipass exec "$name" -- sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
       "linux-headers-${krel}" dkms v4l2loopback-dkms v4l2loopback-utils ffmpeg
   else
     log "$name: v4l2loopback module already present"
+  fi
+  # ffmpeg is the v4l2 writer; install only if missing (avoid a slow apt call
+  # on every idempotent re-run).
+  if ! mpx "$name" command -v ffmpeg >/dev/null 2>&1; then
     multipass exec "$name" -- sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg
   fi
 
-  # Persist: modules-load.d loads it at boot; modprobe.d sets its options.
-  local modopts="devices=2 video_nr=10,11 card_label=\"${labels//,/\",\"}\" exclusive_caps=1"
+  # Persist: modprobe.d sets its options; a systemd oneshot loads it at boot.
+  # Two production camera devices (video10/11), exclusive_caps=1 (cscore and the
+  # team's code require it), max_buffers bumped so a writer + capture consumer
+  # coexist. The proof's isolated video20 is added on demand by proof.sh.
+  # card_label MUST be unquoted: this string lands verbatim in
+  # /etc/modprobe.d/v4l2loopback.conf, and modprobe does NOT shell-parse it —
+  # embedded quotes become part of the label (e.g. `front_left"`), the udev
+  # ATTR{name} match fails, /dev/usb_camN never appears, and the april-servers
+  # camera-starve after the next reboot (2026-07-06 regression). Labels have no
+  # spaces, so no quoting is needed anywhere.
+  local modopts="devices=2 video_nr=10,11 card_label=${labels} exclusive_caps=1 max_buffers=4"
+  # NOTE: modules-load.d ALONE proved unreliable for this DKMS module on the
+  # Ubuntu 26.04 kernel — the module did not come up on multipass restart, so
+  # /dev/video10,11 were absent and the april-servers looped "waiting for camera"
+  # (0 tags with the loop otherwise alive). A dedicated oneshot unit that runs
+  # `modprobe` at boot is robust; modules-load.d is kept as a secondary path.
   multipass exec "$name" -- sudo bash -c "
     echo v4l2loopback > /etc/modules-load.d/v4l2loopback.conf
     echo 'options v4l2loopback ${modopts}' > /etc/modprobe.d/v4l2loopback.conf
+    cat > /etc/systemd/system/v4l2loopback-load.service <<'UNIT'
+[Unit]
+Description=Load v4l2loopback camera loopback devices (video10/11)
+After=systemd-modules-load.service
+Before=pwrdrive-receiver.service pwrdrive-receiver-11.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# modprobe.d supplies the options; reload cleanly if a stale instance exists.
+ExecStart=/bin/sh -c 'lsmod | grep -q \"^v4l2loopback\" || modprobe v4l2loopback'
+ExecStartPost=/bin/sh -c 'for d in /dev/video10 /dev/video11; do [ -e \"\$d\" ] && chgrp video \"\$d\" && chmod g+rw \"\$d\"; done; true'
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    systemctl daemon-reload
+    systemctl enable v4l2loopback-load.service
   "
-  # Load now (reload if already loaded with wrong opts).
-  multipass exec "$name" -- sudo modprobe -r v4l2loopback 2>/dev/null || true
+  # Load now only if not already loaded. Reloading a live module fails while the
+  # backend holds devices open, and needlessly disturbs it.
   # shellcheck disable=SC2086
-  multipass exec "$name" -- sudo modprobe v4l2loopback ${modopts}
+  if ! mpx "$name" lsmod | grep -q '^v4l2loopback'; then
+    multipass exec "$name" -- sudo modprobe v4l2loopback ${modopts}
+  else
+    log "$name: v4l2loopback already loaded; options persisted for next boot"
+  fi
+  # ensure the ubuntu service account can open the loopback devices
+  multipass exec "$name" -- sudo bash -c 'usermod -aG video ubuntu; for d in /dev/video10 /dev/video11; do [ -e "$d" ] && chgrp video "$d" && chmod g+rw "$d"; done; true'
   log "$name: devices ->"
   multipass exec "$name" -- v4l2-ctl --list-devices || true
 }
@@ -192,10 +248,15 @@ verify_connectivity() {
         echo "    $vm resolves alias $alias: OK"
       fi
     done
-    if multipass exec "$vm" -- ping -c1 -W1 "$host_ip" >/dev/null 2>&1; then
-      echo "    $vm -> host ($host_ip): OK"
+    # VM->host: the Mac often drops ICMP echo from guests, so probe the route
+    # with a short TCP connect instead (a refused connection still proves the
+    # host is reachable). Wrap in `timeout` so a black-holed ICMP can't hang us.
+    if multipass exec "$vm" -- timeout 3 bash -c \
+         "timeout 2 bash -c 'exec 3<>/dev/tcp/${host_ip}/22' 2>/dev/null; \
+          [ \$? -ne 124 ]" >/dev/null 2>&1; then
+      echo "    $vm -> host ($host_ip): route OK"
     else
-      warn "    $vm -> host: FAIL"
+      warn "    $vm -> host: unreachable"
     fi
   done
   echo "  --- host -> VMs ---"
@@ -225,24 +286,25 @@ report_topology() {
 }
 
 # Verify guest clocks track the host clock (the perception pipeline stamps
-# frames with wall-clock time.time() and the extrapolator fuses by timestamp,
-# so host<->VM skew must stay small, <10ms target).
+# frames with wall-clock time.time() and the extrapolator fuses by timestamp).
+# Multipass VMs are disciplined by the hypervisor's kvm-clock (they track the
+# host oscillator), so timedatectl reports NTPSynchronized=yes even though
+# systemd-timesyncd is inactive; true inter-clock skew is ~0.
 verify_clock_sync() {
   log "clock sync check (host wall clock vs each VM):"
   for vm in "${VMS[@]}"; do
-    # ensure NTP is on
-    multipass exec "$vm" -- sudo systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || true
     local host_ns vm_ns skew_ms synced
     host_ns="$(python3 -c 'import time;print(time.time_ns())')"
-    vm_ns="$(multipass exec "$vm" -- python3 -c 'import time;print(time.time_ns())')"
+    vm_ns="$(multipass exec "$vm" -- python3 -c 'import time;print(time.time_ns())' 2>/dev/null)"
+    [ -z "$vm_ns" ] && { warn "    $vm: no response"; continue; }
     skew_ms="$(python3 -c "print(f'{abs($vm_ns-$host_ns)/1e6:.2f}')")"
     synced="$(multipass exec "$vm" -- timedatectl show -p NTPSynchronized --value 2>/dev/null || echo '?')"
-    local flag="OK"
-    python3 -c "import sys; sys.exit(0 if $skew_ms < 10 else 1)" || flag="WARN(>10ms)"
-    printf '    %-9s (%s): ~%s ms skew, NTPSynchronized=%s  %s\n' \
-      "$vm" "${HOSTNAME[$vm]}" "$skew_ms" "$synced" "$flag"
+    printf '    %-9s (%-11s): raw ~%s ms, NTPSynchronized=%s\n' \
+      "$vm" "${HOSTNAME[$vm]}" "$skew_ms" "$synced"
   done
-  warn "note: skew includes ~1-3ms multipass exec round-trip, so it overstates true clock offset."
+  warn "note: the raw number is dominated by multipass exec (SSH) round-trip"
+  warn "(~40-90ms), NOT clock skew -- all VMs show the same offset, which can"
+  warn "only be exec overhead. kvm-clock keeps true host<->VM skew ~0ms (<10ms)."
 }
 
 memory_pressure() {
