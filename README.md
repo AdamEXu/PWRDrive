@@ -384,6 +384,30 @@ fails the plan's pass rule on those two counts (arrival with the filter at least
 timeouts) and passes the rest. On 2025 it arrives as often as version 4 (99.6% against 99.1%) but
 takes longer (median ratio 1.79 against 1.65). Results: `runs/learned_driving/v5/eval/results.md`.
 
+Version 5 now gets its own filter (`shield.LIGHT`, chosen by `shield.config_for` in `shield_eval`
+and the dashboard). Of the trips the old filter turned into timeouts on validation seeds, half
+were the planner driving: handed the robot after 4 s without progress, it was slower than
+version 5 in traffic and could not hand back inside a trench. Restarting stalled trips from their
+saved state shows the planner turns more of version 5's would-be arrivals into timeouts than it
+rescues, at every trigger tried. Turning version 5 square near a passage also doubled its trench
+touches. The light filter keeps margins of 0.03 m plus 0.02 m a second with no headway, leaves
+the driver's turning alone until it steps in, gives the planner the robot only when the driver
+keeps driving into structures or stands idle, and takes it back after 0.5 s of the driver's own
+command passing or 1.5 s without the planner gaining 0.3 m. Versions 3 and 4 keep the default
+filter, which they need (with the light one they hit structures twice as often). On 2000 trips
+of seeds no run had used (`eval_v5 --at 100000 --guards "" +shield +before`):
+
+| 2026 | arrived (reachable) | timed out | structure crash | trench-leg touch per trench trip | median time / best | filter timeouts +/- | filter adds s (median) |
+|---|---|---|---|---|---|---|---|
+| version 5 | 95.2% [94.2, 96.1] | 4.5% | 0.2% [0.1, 0.5] | 4.3% [3.4, 5.5] | 1.95 [1.92, 1.98] | | |
+| version 5 + light filter | 95.3% [94.3, 96.1] | 4.5% | 0.2% [0.1, 0.5] | 1.2% [0.8, 1.9] | 1.95 [1.92, 1.98] | +18 / -19 | 0.00 [0.00, 0.00] |
+| version 5 + old filter | 93.8% [92.7, 94.8] | 5.9% | 0.3% [0.1, 0.7] | 4.2% [3.2, 5.3] | 2.07 [2.03, 2.11] | +66 / -39 | 0.06 [0.04, 0.08] |
+
+On 2025 the light filter arrives at 98.9% [98.3, 99.2] (old 99.0%, version 5 alone 99.2%).
+`handoff_audit` sorts the trips a filter turns into timeouts by what held them up, and
+`shield_latency` times single-row calls on replayed trips: p99 0.08 ms for the light filter, 0.13
+to 0.19 ms for the old one. Results: `runs/learned_driving/shield_handoff/`.
+
 The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
 repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
 then `pick`), and point `--driver` at it if it lives elsewhere.
