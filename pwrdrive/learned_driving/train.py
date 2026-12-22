@@ -22,10 +22,10 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from . import gpu_lock, mirror
-from .config import MAX_OTHERS, EnvConfig, Outcome, Scenario, seeds_for
+from .config import MAX_OTHERS, TRAIN_RUNS, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv
 from .evaluate import run_episodes, summarize
-from .field import DEFAULT_FIELD, REPO_ROOT
+from .field import DEFAULT_FIELD
 from .policy import (
     EGO_SIZE,
     OTHER_SIZE,
@@ -37,7 +37,7 @@ from .policy import (
     normalize,
 )
 
-RUNS = REPO_ROOT / "runs" / "learned_driving" / "train"
+RUNS = TRAIN_RUNS
 OPEN_FIELD = DEFAULT_FIELD.with_name("open.toml")
 REWARD_SCALE = 0.1
 # Inputs that never vary in an early stage, such as obstacle vectors on the open field, must

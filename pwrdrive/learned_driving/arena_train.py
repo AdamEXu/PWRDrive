@@ -28,7 +28,15 @@ from . import arena_policy as ap
 from . import gpu_lock, mirror
 from . import policy as v1
 from .arena import ArenaEnv
-from .arena_config import MAX_ROBOTS, ArenaConfig, ArenaReward, Lineup, Role
+from .arena_config import (
+    ARENA_RUNS,
+    DRIVER_LINEUPS,
+    MAX_ROBOTS,
+    ArenaConfig,
+    ArenaReward,
+    Lineup,
+    Role,
+)
 from .arena_eval import BUILT_IN, run_worlds, summarize
 from .arena_kernel import (
     ARENA_OBS_SIZE,
@@ -42,11 +50,10 @@ from .arena_kernel import (
 )
 from .config import Outcome, seeds_for
 from .env import DEFAULT_THREADS
-from .field import REPO_ROOT
 from .kernel import TARGET_SCALE, VEL_SCALE
 from .train import REWARD_SCALE, SELECTION_OFFSET, STD_FLOOR, log_prob
 
-RUNS = REPO_ROOT / "runs" / "learned_driving" / "v2" / "train"
+RUNS = ARENA_RUNS
 ROLES = {"driver": int(Role.DRIVER), "defender": int(Role.DEFENDER)}
 FOUL_COUNTS = 2
 CRITIC_EGO = ap.EGO_SIZE + PRIV_SELF + FOUL_COUNTS
@@ -55,7 +62,6 @@ POOL = 3  # frozen checkpoints in play at a time
 BUCKET = 512
 SWAP_LIMIT_MB = 4096
 REWARD_LIMIT = 100.0  # well above any real step; guards the critic against a broken route
-DRIVER_LINEUPS = [k for k in Lineup if k != Lineup.UNSEEN]
 
 
 def critic_features(obs, priv):

@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
-from .field import _RP, DEFAULT_FIELD, OUR_HALF
+from .field import _RP, DEFAULT_FIELD, OUR_HALF, REPO_ROOT
 from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
@@ -352,3 +352,7 @@ def arena_kernel_config(
         humans = NO_HUMANS
     values |= {f"human_{name}": value for name, value in humans._asdict().items()}
     return ArenaKernelConfig(**values)
+
+
+ARENA_RUNS = REPO_ROOT / "runs" / "learned_driving" / "v2" / "train"
+DRIVER_LINEUPS = [k for k in Lineup if k != Lineup.UNSEEN]

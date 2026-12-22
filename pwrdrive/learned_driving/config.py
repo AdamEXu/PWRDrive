@@ -64,6 +64,7 @@ SEED_RANGES: dict[str, tuple[int, int]] = {
 }
 _SCENARIO_STRIDE = 2**20
 LEDGER = REPO_ROOT / "runs" / "learned_driving" / "held_out_v2_uses.jsonl"
+TRAIN_RUNS = REPO_ROOT / "runs" / "learned_driving" / "train"
 
 
 def seeds_for(split: str, scenario: Scenario, count: int) -> np.ndarray:
