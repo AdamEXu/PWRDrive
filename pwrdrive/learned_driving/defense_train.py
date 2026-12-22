@@ -39,7 +39,6 @@ from . import arena_kernel as ak
 from . import defense_skill as ds
 from . import defense_spells as sp
 from .arena_config import MAX_ROBOTS
-from .arena_train import write_npz
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
 from .defense import (
@@ -528,7 +527,10 @@ class Model:
         flat |= {f"norm/{k}": np.array(v) for k, v in self.norm.items()}
         flat |= {f"opt/{k}": np.array(v) for k, v in tree_flatten(self.opt.state)}
         flat["meta"] = np.array(json.dumps(extra))
-        write_npz(path, flat)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp.npz")
+        np.savez(tmp, **flat)
+        tmp.replace(path)
 
     @classmethod
     def load(cls, path: Path) -> tuple[Model, dict]:
