@@ -195,7 +195,8 @@ def measure(
             lips.append(max(face[:, 1].max(), 0.0))
             undersides.append(max(near[:, 1].min(), 0.0))
         crest = points[points[:, 1] > height - FLAT_M]
-        ridges.append((crest[:, 0].min(), crest[:, 0].max()))
+        if len(crest):
+            ridges.append((crest[:, 0].min(), crest[:, 0].max()))
     toe_lo, toe_hi = float(np.median(toes[0::2])), float(np.median(toes[1::2]))
     ridge_lo = float(np.median([r[0] for r in ridges]))
     ridge_hi = float(np.median([r[1] for r in ridges]))
@@ -353,16 +354,18 @@ def make_profile(glb: Path, obj_dir: Path) -> dict:
     length, width = layout["field"]["length"], layout["field"]["width"]
     solids = read_glb(glb, [*GROUPS, *LANDMARKS.values()], length, width)
     marks = {name: solids[node] for name, node in LANDMARKS.items()}
-    bumps, agree = {}, {}
+    bumps = {}
     for node, name in GROUPS.items():
-        found = measure(solids[node])
         reach = clear_width(marks, name, width)
-        bumps[name] = {"cad_group": node, "reachable_y_m": list(reach)} | found
-        agree[name] = agreement(node, solids[node], read_obj_group(obj_dir, node), found)
+        bumps[name] = {"cad_group": node, "reachable_y_m": list(reach)} | measure(solids[node])
     checks = frame_checks(bumps, marks, layout)
     for check in checks:
         if abs(check["difference_mm"]) > FRAME_LIMIT_MM:
             raise ValueError(f"the CAD is not in the field frame: {check}")
+    agree = {
+        name: agreement(node, solids[node], read_obj_group(obj_dir, node), bumps[name])
+        for node, name in GROUPS.items()
+    }
     return {
         "schema": 1,
         "source": {
