@@ -1,0 +1,2459 @@
+{
+ "package": "audit_phy",
+ "mutations": [
+  {
+   "key": "64f8980cb8292eec",
+   "row": "PHY-01",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the speed command is limited to a 3.5 m/s disc, so diagonals lose 1.45 m/s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:612: assert 1.25 * rp.max_vel < diag_peak <= rp.max_vel * np.sqrt(2.0) + 0.05, (",
+     "message": "AssertionError: diagonal reached 3.523; must exceed the disc (4.375) and stay inside the square's corner (4.950)\nassert (1.25 * 3.5) < 3.523060026061842\n +  where 3.5 = RobotParams(mass=57.0, moi=6.4, frame=0.5842, bumper_length=0.9144, bumper_width=0.9144, bumper_z_lo=0.0635, bumper_z_...0.25, steer_quantum=0.0015339807878856412, steer_ratio=25.9, gains=DrivetrainGains(kp_linear=1600.0, kp_angular=400.0)).max_vel"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "09bd5aeb6063bcc7",
+   "row": "PHY-01",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the yaw command is limited to 6.1 rad/s in place of 7.6",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:620: assert yaw_peak == pytest.approx(rp.max_omega, abs=0.05), (",
+     "message": "AssertionError: full yaw command should reach max_omega CCW, reached 6.119\nassert 6.119207718542968 == 7.605071787330307 \u00b1 0.05\n  \n  comparison failed\n  Obtained: 6.119207718542968\n  Expected: 7.605071787330307 \u00b1 0.05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "e18e2266f5d2f136",
+   "row": "PHY-01",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "a 6.2 m/s^2 slew limiter sits on the vx command",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:612: assert 1.25 * rp.max_vel < diag_peak <= rp.max_vel * np.sqrt(2.0) + 0.05, (",
+     "message": "AssertionError: diagonal reached 3.532; must exceed the disc (4.375) and stay inside the square's corner (4.950)\nassert (1.25 * 3.5) < 3.5324435834839605\n +  where 3.5 = RobotParams(mass=57.0, moi=6.4, frame=0.5842, bumper_length=0.9144, bumper_width=0.9144, bumper_z_lo=0.0635, bumper_z_...0.25, steer_quantum=0.0015339807878856412, steer_ratio=25.9, gains=DrivetrainGains(kp_linear=1600.0, kp_angular=400.0)).max_vel"
+    },
+    "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:120: assert wheels == pytest.approx([0.0] * latency + [asked] * (4 - latency), abs=1e-3)",
+     "message": "AssertionError: assert [0.0248000000...9999999999993] == approx([3.0 \u00b1... 3.0 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 4 / 4:\n  Max absolute difference: 2.9752\n  Max relative difference: 119.96774193548386\n  Index | Obtained             | Expected   \n  0     | 0.024800000000000003 | 3.0 \u00b1 0.001\n  1     | 0.14880000000000002  | 3.0 \u00b1 0.001\n  2     | 0.2728               | 3.0 \u00b1 0.001\n  3     | 0.39679999999999993  | 3.0 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "4e9a0968030081c0",
+   "row": "PHY-01",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "toward the blue wall the command stops at 2.8 m/s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_speed_limit_is_the_same_in_every_direction": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:103: assert lap[\"speed\"][74] == pytest.approx(3.52, abs=0.03), f\"top speed toward {name}\"",
+     "message": "AssertionError: top speed toward -x\nassert np.float64(2.8184479184869162) == 3.52 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 2.8184479184869162\n  Expected: 3.52 \u00b1 0.03"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "4a0c7847714a5800",
+   "row": "PHY-02",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "every command arrives one tick later than configured",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:120: assert wheels == pytest.approx([0.0] * latency + [asked] * (4 - latency), abs=1e-3)",
+     "message": "AssertionError: assert [0.0, 3.0, 3.0, 3.0] == approx([3.0 \u00b1... 3.0 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 1 / 4:\n  Max absolute difference: 3.0\n  Max relative difference: inf\n  Index | Obtained | Expected   \n  0     | 0.0      | 3.0 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "79a4199301c8eac7",
+   "row": "PHY-02",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the queue starts empty, so the first command after a reset acts at once",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_domain_randomization.py::test_latency_ticks_delay_the_response_by_whole_ticks": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_domain_randomization.py:242: assert moved(slow) - moved(fast) == 2",
+     "message": "AssertionError: assert (0 - 0) == 2\n +  where 0 = <function test_latency_ticks_delay_the_response_by_whole_ticks.<locals>.<lambda> at 0x7f24e8d79940>(array([0.1791062 , 0.33631966, 0.47747516, 0.60649937, 0.72604876,\\n       0.83795439, 0.9435142 , 1.04367895, 1.139168...29, 1.40269864, 1.48415631, 1.56290494, 1.63917344,\\n       1.71316101, 1.78504243, 1.8549721 , 1.92308725, 1.98951042]))\n +  and   0 = <function test_latency_ticks_delay_the_response_by_whole_ticks.<locals>.<lambda> at 0x7f24e8d79940>(array([0.1791062 , 0.33631966, 0.47747516, 0.60649937, 0.72604876,\\n       0.83795439, 0.943"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_domain_randomization.py": "a9377dbd44b804c5473a8752fb5303d00979c1da2203601ed8d29a186767ff21"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "d1e62c4bd77a3972",
+   "row": "PHY-02",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the yaw command skips the latency queue",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:120: assert wheels == pytest.approx([0.0] * latency + [asked] * (4 - latency), abs=1e-3)",
+     "message": "AssertionError: assert [2.8916424709...6424709842676] == approx([0.0 \u00b1...9163 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 1 / 4:\n  Max absolute difference: 2.8916424709842676\n  Max relative difference: 1.0\n  Index | Obtained           | Expected   \n  0     | 2.8916424709842676 | 0.0 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "95090a522423b106",
+   "row": "PHY-05",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the stator limit is 56 A in place of 70 A",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_torque.py::test_braking_beats_acceleration_at_the_same_speed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:205: assert peak_i[\"brake\"] > 0.98 * rp.drive_stator_limit, (",
+     "message": "AssertionError: braking peaked at 56.0 A \u2014 regen should reach the stator limit\nassert 56.0 > (0.98 * 70.0)\n +  where 70.0 = RobotParams(mass=57.0, moi=6.4, frame=0.5842, bumper_length=0.9144, bumper_width=0.9144, bumper_z_lo=0.0635, bumper_z_...0.25, steer_quantum=0.0015339807878856412, steer_ratio=25.9, gains=DrivetrainGains(kp_linear=1600.0, kp_angular=400.0)).drive_stator_limit"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "ed8fd1ae1a19140f",
+   "row": "PHY-05",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the supply limit is 11.2 A in place of 14 A",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_launch_has_the_speed_and_the_battery_draw_of_four_14_amp_modules": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:126: assert got == pytest.approx([0.607, 1.139, 2.240], rel=0.02), f\"launch toward {name}\"",
+     "message": "AssertionError: launch toward +x\nassert array([0.5515..., 2.06298689]) == approx([0.607....24 \u00b1 0.0448])\n  \n  comparison failed. Mismatched elements: 3 / 3:\n  Max absolute difference: 0.17701310622431077\n  Max relative difference: 0.10061935443083359\n  Index | Obtained           | Expected       \n  0     | 0.5515076557179931 | 0.607 \u00b1 0.01214\n  1     | 1.043983941403294  | 1.139 \u00b1 0.02278\n  2     | 2.0629868937756894 | 2.24 \u00b1 0.0448"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "257e77e60f39a215",
+   "row": "PHY-05",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the back EMF is 20 percent low, so the torque speed line is too long",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_torque.py::test_emergent_response_matches_the_hardware_identification": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:238: assert 6.0 <= a0 <= 9.0, f\"emergent a0 = {a0:.2f} m/s^2, identified 7.34 (range 6-9)\"",
+     "message": "AssertionError: emergent a0 = 9.02 m/s^2, identified 7.34 (range 6-9)\nassert 9.016146330664965 <= 9.0"
+    },
+    "tests/test_drive_torque.py::test_terminal_velocity_exists_and_is_the_back_emf_limit": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:88: assert peak <= ceiling + 0.05, (",
+     "message": "AssertionError: reached 6.348 m/s against a back-EMF ceiling of 5.386 \u2014 the bus cannot push a wheel past its own free speed\nassert 6.347860614449745 <= (5.386389914398776 + 0.05)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "07289957e9e4a039",
+   "row": "PHY-05",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "negative stator current stops at 56 A, so forward braking is 20 percent weaker",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_torque.py::test_braking_beats_acceleration_at_the_same_speed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:205: assert peak_i[\"brake\"] > 0.98 * rp.drive_stator_limit, (",
+     "message": "AssertionError: braking peaked at 56.0 A \u2014 regen should reach the stator limit\nassert 56.0 > (0.98 * 70.0)\n +  where 70.0 = RobotParams(mass=57.0, moi=6.4, frame=0.5842, bumper_length=0.9144, bumper_width=0.9144, bumper_z_lo=0.0635, bumper_z_...0.25, steer_quantum=0.0015339807878856412, steer_ratio=25.9, gains=DrivetrainGains(kp_linear=1600.0, kp_angular=400.0)).drive_stator_limit"
+    },
+    "tests/test_drive_torque.py::test_force_authority_is_symmetric_in_wheel_direction": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:114: assert hi / lo < 1.03, f\"reversed modules get {hi / lo:.3f}x the authority: {peaks}\"",
+     "message": "AssertionError: reversed modules get 1.033x the authority: {'flip': 6.379356246188028, 'no flip': 6.588425474948247}\nassert (6.588425474948247 / 6.379356246188028) < 1.03"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "160341b3d13f1048",
+   "row": "PHY-06",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "drive and side force are limited one by one: a friction square, not a circle",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_traction.py::test_no_module_transmits_more_than_its_share_of_the_friction_budget": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_traction.py:152: assert worst_module <= 1.0 + 1e-9, (",
+     "message": "AssertionError: a module transmitted 1.285 x mu*N/4 of ground force - the friction circle is not bounding it\nassert 1.2854002589526599 <= (1.0 + 1e-09)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_traction.py": "317cf1c9de1e15581f8c6c85d4e10710f6e98e94d2f933c67b68c52543d786a2"
+   },
+   "seconds": 6.6
+  },
+  {
+   "key": "198c873d737c1d7a",
+   "row": "PHY-06",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "each module may use 20 percent more grip than mu times its load",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_domain_randomization.py::test_wheel_cof_binds_at_the_bottom_of_its_range_and_not_at_the_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_domain_randomization.py:234: assert slippery[5] < nominal[5], \"the cap did not bind at mu = 0.85\"",
+     "message": "AssertionError: the cap did not bind at mu = 0.85\nassert np.float64(0.7260495521746642) < np.float64(0.7260495521746642)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_domain_randomization.py": "a9377dbd44b804c5473a8752fb5303d00979c1da2203601ed8d29a186767ff21"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "b223540854f0407e",
+   "row": "PHY-06",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the core lets each module go 20 percent past mu times its load",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_traction.py::test_no_module_transmits_more_than_its_share_of_the_friction_budget": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_traction.py:152: assert worst_module <= 1.0 + 1e-9, (",
+     "message": "AssertionError: a module transmitted 1.200 x mu*N/4 of ground force - the friction circle is not bounding it\nassert 1.2000000000000004 <= (1.0 + 1e-09)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_traction.py": "317cf1c9de1e15581f8c6c85d4e10710f6e98e94d2f933c67b68c52543d786a2"
+   },
+   "seconds": 7.1
+  },
+  {
+   "key": "9975ae9d38039592",
+   "row": "PHY-08",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the drive force acts 0.20 m below the CoM in place of 0.25 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:171: assert r[\"roll\"].min() < -0.2, f\"the corner did not roll the robot ({r['roll'].min():.4f} deg)\"",
+     "message": "AssertionError: the corner did not roll the robot (-0.1996 deg)\nassert np.float64(-0.1996085024687811) < -0.2\n +  where np.float64(-0.1996085024687811) = <built-in method min of numpy.ndarray object at 0x7f874759d470>()\n +    where <built-in method min of numpy.ndarray object at 0x7f874759d470> = array([ 0.00000000e+00,  2.66706279e-26,  1.26155922e-25, -5.85810892e-25,\\n       -3.36043139e-23, -1.47177719e-22, -4...3728e-03, -1.60252870e-03, -1.41396900e-03,\\n       -1.24697674e-03, -1.09921289e-03, -9.68565331e-04, -8.53132586e-04]).min"
+    },
+    "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:250: assert abs(tx - h * fy) < 1e-3 * abs(h * fy) + 1e-6, f\"roll moment {tx:.3f} != {h * fy:.3f}\"",
+     "message": "AssertionError: roll moment 15.313 != 19.141\nassert np.float64(3.828137058901074) < ((0.001 * np.float64(19.14067823249012)) + 1e-06)\n +  where np.float64(3.828137058901074) = abs((np.float64(15.312541173589047) - (0.25 * np.float64(76.56271292996048))))\n +  and   np.float64(19.14067823249012) = abs((0.25 * np.float64(76.56271292996048)))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "dbde005f186de892",
+   "row": "PHY-08",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the roll moment has the wrong sign, so the robot leans into a corner",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:171: assert r[\"roll\"].min() < -0.2, f\"the corner did not roll the robot ({r['roll'].min():.4f} deg)\"",
+     "message": "AssertionError: the corner did not roll the robot (-0.0000 deg)\nassert np.float64(-9.346828625921114e-17) < -0.2\n +  where np.float64(-9.346828625921114e-17) = <built-in method min of numpy.ndarray object at 0x7f7cf248ebb0>()\n +    where <built-in method min of numpy.ndarray object at 0x7f7cf248ebb0> = array([ 0.00000000e+00, -6.81914777e-26, -1.26929868e-24,  8.99632115e-24,\\n        7.58419769e-23,  3.34463999e-22,  1...5131e-03,  1.32778054e-03,  1.17342578e-03,\\n        1.03633653e-03,  9.14722650e-04,  8.06949583e-04,  7.11531559e-04]).min"
+    },
+    "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:250: assert abs(tx - h * fy) < 1e-3 * abs(h * fy) + 1e-6, f\"roll moment {tx:.3f} != {h * fy:.3f}\"",
+     "message": "AssertionError: roll moment -19.141 != 19.141\nassert np.float64(38.28179671594097) < ((0.001 * np.float64(19.14089819219367)) + 1e-06)\n +  where np.float64(38.28179671594097) = abs((np.float64(-19.140898523747296) - (0.25 * np.float64(76.56359276877468))))\n +  and   np.float64(19.14089819219367) = abs((0.25 * np.float64(76.56359276877468)))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "ed32c608953c9090",
+   "row": "PHY-08",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the measured wheel loads are credited to the wheel on the other side",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:176: assert outside > 2.0 * inside, (",
+     "message": "AssertionError: the outside pair did not take the load (+y 82.2 N, -y 196.0 N)\nassert np.float64(82.1944896708748) > (2.0 * np.float64(196.04914314018484))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "0f3cb2fac5958995",
+   "row": "PHY-09",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the friction circle reads load transfer by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:331: assert RobotParams().load_transfer_grip is False",
+     "message": "AssertionError: assert True is False\n +  where True = RobotParams(mass=57.0, moi=6.4, frame=0.5842, bumper_length=0.9144, bumper_width=0.9144, bumper_z_lo=0.0635, bumper_z_...0.25, steer_quantum=0.0015339807878856412, steer_ratio=25.9, gains=DrivetrainGains(kp_linear=1600.0, kp_angular=400.0)).load_transfer_grip\n +    where RobotParams(mass=57.0, moi=6.4, frame=0.5842, bumper_length=0.9144, bumper_width=0.9144, bumper_z_lo=0.0635, bumper_z_...0.25, steer_quantum=0.0015339807878856412, steer_ratio=25.9, gains=DrivetrainGains(kp_linear=1600.0, kp_angular=400.0)) = RobotParams()"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "57308da92c895ddb",
+   "row": "PHY-09",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the friction circle reads load transfer whatever the flag says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:335: assert np.allclose(off, off[0]), f\"the friction circle read the transfer with it off: {off}\"",
+     "message": "AssertionError: the friction circle read the transfer with it off: [ 73.88222879  73.88222879 261.61976822 261.61976822]\nassert False\n +  where False = <function allclose at 0x7f24ba1ed7b0>(array([ 73.88222879,  73.88222879, 261.61976822, 261.61976822]), np.float64(73.88222879334415))\n +    where <function allclose at 0x7f24ba1ed7b0> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "867b004202962dea",
+   "row": "PHY-09",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the flag does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_load_transfer.py:338: assert on[2:].min() > 1.4 * on[:2].max(), (",
+     "message": "AssertionError: with the flag on the caps should follow the load, front [167.75099991 167.75099991] rear [167.75099991 167.75099991]\nassert np.float64(167.7509999121984) > (1.4 * np.float64(167.7509999121984))\n +  where np.float64(167.7509999121984) = <built-in method min of numpy.ndarray object at 0x7f8156580ed0>()\n +    where <built-in method min of numpy.ndarray object at 0x7f8156580ed0> = array([167.75099991, 167.75099991]).min\n +  and   np.float64(167.7509999121984) = <built-in method max of numpy.ndarray object at 0x7f8156581230>()\n +    where <built-in method max of numpy.ndarray object"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "9468d87b5b9d067b",
+   "row": "PHY-11",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "one supported wheel is enough for the full weight floor",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wheel_support.py:300: assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001",
+     "message": "AssertionError: grip 641.7 N at x=4.388 exceeds mu*N = 560.1 N on 466.8 N of measured wheel load\nassert 641.68595550425 <= (((np.float64(1.2) * 466.7792567195205) * 1.02) + 1.0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "4fad5a4782d15a39",
+   "row": "PHY-11",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "corners with nothing in reach push too, as long as one corner is down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wheel_support.py:300: assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001",
+     "message": "AssertionError: grip 1182.7 N at x=4.388 exceeds mu*N = 591.3 N on 492.8 N of measured wheel load\nassert 1182.689621654152 <= (((np.float64(1.2) * 492.7873423558967) * 1.02) + 1.0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "74690b2266566924",
+   "row": "PHY-11",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "a wheel 2 cm above the ground still counts as down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wheel_support.py:300: assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001",
+     "message": "AssertionError: grip 641.7 N at x=4.388 exceeds mu*N = 591.3 N on 492.8 N of measured wheel load\nassert 641.6746767973041 <= (((np.float64(1.2) * 492.7873423558967) * 1.02) + 1.0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "c654b3c3dfd49c5e",
+   "row": "PHY-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the frame drags over the BUMP with the carpet coefficient 0.35",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wheel_support.py::test_high_centred_robot_can_still_back_off_the_way_it_came": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wheel_support.py:105: assert pose[0] < 3.5, f\"beached robot could not reverse off the bump (x = {pose[0]:.3f})\"",
+     "message": "AssertionError: beached robot could not reverse off the bump (x = 4.555)\nassert np.float64(4.555274115135202) < 3.5"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "2f2ca119396fbc85",
+   "row": "PHY-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the frame drags over carpet with the BUMP coefficient 0.15",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_robot_sliding_on_its_frame_brakes_with_the_drag_of_what_it_lies_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:279: assert braking == pytest.approx(mu * 9.81, rel=0.05)",
+     "message": "AssertionError: assert np.float64(1.4715000000807699) == 3.4335 \u00b1 0.171675\n  \n  comparison failed\n  Obtained: 1.4715000000807699\n  Expected: 3.4335 \u00b1 0.171675"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "dd839d582b01acc0",
+   "row": "PHY-12",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the wheels keep the grip of the load that the frame carries",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wheel_support.py::test_slow_bump_approach_high_centres_and_cannot_drive_across": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wheel_support.py:82: assert 4.2 < pose[0] < _CREST_X, f\"robot did not beach on the bump (x = {pose[0]:.3f})\"",
+     "message": "AssertionError: robot did not beach on the bump (x = 7.304)\nassert np.float64(7.304480548526267) < 4.63"
+    },
+    "tests/test_wheel_support.py::test_high_centred_robot_can_still_back_off_the_way_it_came": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wheel_support.py:102: assert float(_support(sim).min()) < 0.05",
+     "message": "AssertionError: assert 1.0 < 0.05\n +  where 1.0 = float(np.float64(1.0))\n +    where np.float64(1.0) = <built-in method min of numpy.ndarray object at 0x7f2b7d016910>()\n +      where <built-in method min of numpy.ndarray object at 0x7f2b7d016910> = array([1., 1., 1., 1.]).min\n +        where array([1., 1., 1., 1.]) = _support(<pwrdrive.core.sim.Sim object at 0x7f2b7d28d580>)"
+    },
+    "tests/test_bump_terrain.py::test_a_crawling_approach_strands_the_robot_on_the_crest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_terrain.py:189: assert len(stranded) >= len(rows) // 2, (",
+     "message": "AssertionError: only 0/12 crawling approaches stranded\nassert 0 >= (12 // 2)\n +  where 0 = len([])\n +  and   12 = len([{'x': 8.135688314224103, 'crossed': True, 'dt': 6.12, 'v_min': 0.11682445706341382, ...}, {'x': 8.248512053582449, 'c...0.2873710500177171, ...}, {'x': 9.431940443908337, 'crossed': True, 'dt': 4.34, 'v_min': 0.2895007924970535, ...}, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca",
+    "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
+   },
+   "seconds": 22.6
+  },
+  {
+   "key": "b9f0bbdbe74dfdae",
+   "row": "PHY-13",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the pack resistance is 0.040 ohm in place of 0.050",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_torque.py::test_pack_sag_removes_authority": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:298: assert abs(v_sag.min() - expect) < 0.05, (",
+     "message": "AssertionError: launch bus bottomed at 9.180 V; the pack's own resistance against a supply-limited launch says 8.620\nassert np.float64(0.5601204339957491) < 0.05\n +  where np.float64(0.5601204339957491) = abs((np.float64(9.180120433995748) - 8.62))\n +    where np.float64(9.180120433995748) = <built-in method min of numpy.ndarray object at 0x7f7bb1324b10>()\n +      where <built-in method min of numpy.ndarray object at 0x7f7bb1324b10> = array([11.42004142, 10.64973778, 10.04791478,  9.69254432,  9.48270161,\\n        9.35879159,  9.28562397,  9.24241922, ...012043,  9.18012043,  9.18012043,  9.18"
+    },
+    "tests/test_drive_torque.py::test_launch_bus_reaches_the_measured_depth": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:325: assert abs(sag - measured) < 0.5, (",
+     "message": "AssertionError: launch sags 2.24 V below idle; 2026-08-08_16-55-54 sags 3.13 V\nassert 0.8921204669353386 < 0.5\n +  where 0.8921204669353386 = abs((2.239879533064661 - 3.1319999999999997))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "5b7845c8b206cd1a",
+   "row": "PHY-13",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the bus follows its load with 80 ms in place of 40 ms",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_bus_covers_63_percent_of_a_load_step_in_40_ms": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:171: assert drop[2] == pytest.approx(0.63, abs=0.04)",
+     "message": "AssertionError: assert np.float64(0.4012615368186509) == 0.63 \u00b1 0.04\n  \n  comparison failed\n  Obtained: 0.4012615368186509\n  Expected: 0.63 \u00b1 0.04"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "a3c0320ea882ec30",
+   "row": "PHY-13",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "braking gives nothing back to the pack",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_braking_charges_the_battery_above_its_idle_voltage": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:155: assert 14.2 < lap[\"bus\"][75:].max() <= 14.6, f\"braking from a run toward {name}\"",
+     "message": "AssertionError: braking from a run toward +x\nassert 14.2 < np.float64(11.4201499460386)\n +  where np.float64(11.4201499460386) = <built-in method max of numpy.ndarray object at 0x7fe717a49830>()\n +    where <built-in method max of numpy.ndarray object at 0x7fe717a49830> = array([11.4196096 , 11.41981863, 11.41995455, 11.42003481, 11.4200822 ,\\n       11.42011019, 11.42012671, 11.42013647, ...854882, 11.41919109, 11.41957701, 11.4198083 ,\\n       11.41994662, 11.42002919, 11.42007841, 11.4201077 , 11.42012512]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "57f36e17cedcf5c3",
+   "row": "PHY-14",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the brownout trips at 6.40 V in place of 6.75 V",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_brownout_trips_at_6_75_volts": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:191: assert (int(sim.brownout_count()[0]) > 0) is trips and any(out) is trips",
+     "message": "AssertionError: assert ((0 > 0) is True)\n +  where 0 = int(np.int64(0))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "5c1652478fd731b1",
+   "row": "PHY-14",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the brownout ends above 6.75 V in place of 7.5 V",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:216: assert float(st.vbus[0]) < p.battery_v_recover",
+     "message": "AssertionError: assert 7.864262695510577 < 7.5\n +  where 7.864262695510577 = float(np.float64(7.864262695510577))\n +  and   7.5 = SwerveParams(module_xy=array([[ 0.2921,  0.2921],\\n       [ 0.2921, -0.2921],\\n       [-0.2921,  0.2921],\\n       [-0.292...=0.04, battery_v_floor=6.75, battery_v_recover=7.5, battery_recover_s=0.1, battery_v_ceiling=14.6, module_lat_kp=400.0).battery_v_recover"
+    },
+    "tests/test_audit_phy.py::test_a_browned_out_robot_comes_back_above_7_5_volts_only": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:200: assert (False in out[out.index(True) :]) is returns",
+     "message": "AssertionError: assert (False in [True, True, True, True, True, False, ...]) is False"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "c133ace76e1a6c20",
+   "row": "PHY-14",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the brownout ends after 0.05 s in place of 0.10 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:216: assert float(st.vbus[0]) < p.battery_v_recover",
+     "message": "AssertionError: assert 10.203650120536588 < 7.5\n +  where 10.203650120536588 = float(np.float64(10.203650120536588))\n +  and   7.5 = SwerveParams(module_xy=array([[ 0.2921,  0.2921],\\n       [ 0.2921, -0.2921],\\n       [-0.2921,  0.2921],\\n       [-0.292...=0.04, battery_v_floor=6.75, battery_v_recover=7.5, battery_recover_s=0.1, battery_v_ceiling=14.6, module_lat_kp=400.0).battery_v_recover"
+    },
+    "tests/test_power.py::test_recovery_waits_out_the_dwell_from_a_healthy_pack": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:251: assert held * SUBSTEP == pytest.approx(p.battery_recover_s, abs=0.5 * SUBSTEP)",
+     "message": "AssertionError: assert 0.052000000000000005 == 0.1 \u00b1 0.002\n  \n  comparison failed\n  Obtained: 0.052000000000000005\n  Expected: 0.1 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "78d02809b410f4e7",
+   "row": "PHY-14",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "a browned out robot keeps a fifth of its drive",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:217: assert substep(200.0) == pytest.approx(0.0), \"a browned-out robot still had drive force\"",
+     "message": "AssertionError: a browned-out robot still had drive force\nassert 82.98013084328849 == 0.0 \u00b1 1.0e-12\n  \n  comparison failed\n  Obtained: 82.98013084328849\n  Expected: 0.0 \u00b1 1.0e-12"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "38db5f6c94bb31c9",
+   "row": "PHY-15",
+   "file": "pwrdrive/dynamics/power.py",
+   "breaks": "the roller has no 61 A inrush",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_power.py::test_the_three_d_sim_bus_moves_when_a_mechanism_runs": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:295: assert busy_a.mean() > quiet_a.mean() + 5.0, (quiet_a.mean(), busy_a.mean())",
+     "message": "AssertionError: (np.float64(14.339475937310551), np.float64(18.49698915010828))\nassert np.float64(18.49698915010828) > (np.float64(14.339475937310551) + 5.0)\n +  where np.float64(18.49698915010828) = <built-in method mean of numpy.ndarray object at 0x7f320d2cd6b0>()\n +    where <built-in method mean of numpy.ndarray object at 0x7f320d2cd6b0> = array([18.49698915, 18.49698915, 18.49698915, 18.49698915, 18.49698915,\\n       18.49698915, 18.49698915, 18.49698915, ...698915, 18.49698915, 18.49698915, 18.49698915,\\n       18.49698915, 18.49698915, 18.49698915, 18.49698915, 18.49698915]).mean\n +  an"
+    },
+    "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:219: assert roller[:7] == pytest.approx(61.0, abs=0.3), f\"inrush, {direction}\"",
+     "message": "AssertionError: inrush, {'intake': True}\nassert array([18.496... 18.49698915]) == 61.0 \u00b1 0.3\n  \n  comparison failed\n  Obtained: [18.49698915 18.49698915 18.49698915 18.49698915 18.49698915 18.49698915\\n 18.49698915]\n  Expected: 61.0 \u00b1 0.3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "9fca79c3a06b5fd8",
+   "row": "PHY-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the climber load runs in AUTO, not in ENDGAME",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_climber_draws_2_2_amps_from_the_start_of_endgame": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:243: assert draw[clock < 29.95] == pytest.approx(2.2, abs=0.05)",
+     "message": "AssertionError: assert array([-0.003... -0.00301085]) == 2.2 \u00b1 0.05\n  \n  comparison failed\n  Obtained: [-0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "9e48c54138c25d6c",
+   "row": "PHY-15",
+   "file": "pwrdrive/dynamics/power.py",
+   "breaks": "the index draws its 12 A when no ball moves",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_power.py::test_every_mechanism_reaches_the_accessory_total": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:148: assert _draw(wp.u_mid, pp, indexing=on) == pytest.approx(base + pp.index_i_a)",
+     "message": "AssertionError: assert 9.5 == 33.5 \u00b1 3.4e-05\n  \n  comparison failed\n  Obtained: 9.5\n  Expected: 33.5 \u00b1 3.4e-05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
+    "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "0a679507c4f646c2",
+   "row": "PHY-15",
+   "file": "pwrdrive/dynamics/power.py",
+   "breaks": "the flywheel draws at most 48 A in place of 60 A",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_power.py::test_the_flywheel_spends_the_current_limit_to_spin_up_and_to_recover_a_shot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_power.py:159: assert i0 == pytest.approx(pp.flywheel_i_limit_a)",
+     "message": "AssertionError: assert 48.0 == 60.0 \u00b1 6.0e-05\n  \n  comparison failed\n  Obtained: 48.0\n  Expected: 60.0 \u00b1 6.0e-05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
+    "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "73961c1a29773518",
+   "row": "PHY-15",
+   "file": "pwrdrive/dynamics/power.py",
+   "breaks": "the wrist draws half its current",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:225: assert rising[3:] == pytest.approx(19.7, abs=0.05)",
+     "message": "AssertionError: assert array([9.6969..., 9.69698915]) == 19.7 \u00b1 0.05\n  \n  comparison failed\n  Obtained: [9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915 9.69698915\\n 9.69698915 9.696989"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "ea3aad1e64b6f18c",
+   "row": "PHY-15",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the roller draws nothing while it runs backwards",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:219: assert roller[:7] == pytest.approx(61.0, abs=0.3), f\"inrush, {direction}\"",
+     "message": "AssertionError: inrush, {'extake': True}\nassert array([-0.003... -0.00301085]) == 61.0 \u00b1 0.3\n  \n  comparison failed\n  Obtained: [-0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085 -0.00301085\\n -0.00301085]\n  Expected: 61.0 \u00b1 0.3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "8c0e586d94d97144",
+   "row": "PHY-17",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the speed command goes through a 60 ms smoothing filter",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_wall_release_goes_dead": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:197: assert force < 30.0, f\"residual wall push {force:.0f} N 0.3 s after release\"",
+     "message": "AssertionError: residual wall push 58 N 0.3 s after release\nassert 57.8467545048529 < 30.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "46724aab6d7b349e",
+   "row": "PHY-17",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the yaw moment is 20 percent weak",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_released_spin_coasts_49_degrees": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:148: assert math.degrees(sum(rate) * TICK) == pytest.approx(48.8, abs=2.0)",
+     "message": "AssertionError: assert 59.24413710789862 == 48.8 \u00b1 2\n  \n  comparison failed\n  Obtained: 59.24413710789862\n  Expected: 48.8 \u00b1 2"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "0e61eb0f46e17577",
+   "row": "PHY-17",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the force along the field is 20 percent weak",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_release_at_full_speed_stops_in_the_same_length_along_both_field_axes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:135: assert (stopped - 74) * TICK == pytest.approx(0.48, abs=0.03), f\"stop time toward {name}\"",
+     "message": "AssertionError: stop time toward +x\nassert 0.6 == 0.48 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 0.6\n  Expected: 0.48 \u00b1 0.03"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "19685b9034ef84ef",
+   "row": "PHY-18",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "an idle robot resists with 70 percent of its brakes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_pushed_idle_robot_creeps_at_0_41_metres_per_second": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:293: assert float(s.robot_vel[1, 1]) == pytest.approx(0.407, abs=0.03)",
+     "message": "AssertionError: assert 0.5420809387651447 == 0.407 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 0.5420809387651447\n  Expected: 0.407 \u00b1 0.03"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "9c3d644a249cc3a6",
+   "row": "PHY-18",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the bumpers are soft and sink into each other",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_pushed_idle_robot_creeps_at_0_41_metres_per_second": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:296: assert min(gaps) > 0.900",
+     "message": "AssertionError: assert 0.8646332729865684 > 0.9\n +  where 0.8646332729865684 = min([1.2999999999999998, 1.2978211791334098, 1.2923527801865289, 1.283958264902974, 1.2729083888782275, 1.259411448677267, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "04792379e30c338e",
+   "row": "PHY-19",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the supply limit is not applied to a stalled motor",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_wall_push_held_saturates_the_motor_not_the_traction_cap": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:242: assert min(forces) > 0.95 * stall, (",
+     "message": "AssertionError: held wall shove sagged to 0 N against a 470 N motor stall\nassert 1.719619601164707e-07 > (0.95 * 469.68009901357567)\n +  where 1.719619601164707e-07 = min([1.3521777125636403e-06, 7.595470964063808e-07, 3.894093012412517e-07, 1.9137069258287891e-07, 541.9168164895424, 541.9168170034293, ...])"
+    },
+    "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:168: assert abs(float(v_bus[0]) - expect_v) < 0.05, (",
+     "message": "AssertionError: stalled bus 9.789 V, expected 8.620\nassert 1.1687062857843156 < 0.05\n +  where 1.1687062857843156 = abs((9.788706285784315 - 8.62))\n +    where 9.788706285784315 = float(np.float64(9.788706285784315))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414",
+    "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "e6af1d8d295e23c7",
+   "row": "PHY-19",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the power limit uses the idle bus, so a sagging battery takes no push away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_wall_push_held_saturates_the_motor_not_the_traction_cap": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:242: assert min(forces) > 0.95 * stall, (",
+     "message": "AssertionError: held wall shove sagged to 0 N against a 470 N motor stall\nassert 1.324685149724704e-07 > (0.95 * 469.68009901357567)\n +  where 1.324685149724704e-07 = min([532.0397499295246, 532.7260613032031, 533.3939359594633, 2.9508560638436117e-06, 1.7876723276402459e-06, 9.899535765874072e-07, ...])"
+    },
+    "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_torque.py:168: assert abs(float(v_bus[0]) - expect_v) < 0.05, (",
+     "message": "AssertionError: stalled bus 9.610 V, expected 8.620\nassert 0.9895574269081244 < 0.05\n +  where 0.9895574269081244 = abs((9.609557426908124 - 8.62))\n +    where 9.609557426908124 = float(np.float64(9.609557426908124))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414",
+    "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "8d79716ebcdd2006",
+   "row": "PHY-20",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the robot shell is back to a nearly frictionless pyramid, the known launch cause",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_contact_stability.py::test_three_robot_wall_squeeze": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_contact_stability.py:85: assert speed < max_speed, f\"tick {t}: robot speed {speed:.1f} m/s (launch)\"",
+     "message": "AssertionError: tick 47: robot speed 27.9 m/s (launch)\nassert 27.888615184149987 < 5.0"
+    },
+    "tests/test_contact_stability.py::test_slow_sumo_near_fuel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_contact_stability.py:86: assert z < max_z, f\"tick {t}: robot z {z:.2f} m (airborne)\"",
+     "message": "AssertionError: tick 130: robot z 0.60 m (airborne)\nassert 0.604113636674602 < 0.6"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_contact_stability.py": "db956f65660f53ca595a0e9cf12dda4c194b95beceddf677af532a518fa33094"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "9d7d64372067fcc6",
+   "row": "PHY-20",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "a ball between two robots is rigid in place of foam",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_ball_pinched_on_a_wall_gives_way_and_does_not_hold_the_robot_off": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:328: assert float(s.robot_pose[0, 0]) - BUMPER - 0.05 < 0.01",
+     "message": "AssertionError: assert ((0.6127815766533081 - 0.4572) - 0.05) < 0.01\n +  where 0.6127815766533081 = float(np.float64(0.6127815766533081))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "91d019021d78a56d",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the capsule jumps to the commanded pose in place of following the arm",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_intake_capsule_moves_with_the_arm_not_with_the_command": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:342: assert path[50] == pytest.approx([0.475, 0.001, 0.110], abs=0.02), \"on the way up\"",
+     "message": "AssertionError: on the way up\nassert array([0.1725..., 0.23419912]) == approx([0.475... 0.11 \u00b1 0.02])\n  \n  comparison failed. Mismatched elements: 2 / 3:\n  Max absolute difference: 0.30246963617825867\n  Max relative difference: 1.7531385750207475\n  Index | Obtained            | Expected    \n  0     | 0.1725303638217413  | 0.475 \u00b1 0.02\n  2     | 0.23419912243575847 | 0.11 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "a9d6099a552ec160",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake passes through hub, tower and outpost",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_collision.py::test_deployed_intake_stops_the_robot_short_of_the_wall": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:81: assert x_up == pytest.approx(_WALL_X - _BUMPER_HALF_LEN, abs=0.03)",
+     "message": "AssertionError: assert 14.93928322428223 == 16.0338 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 14.93928322428223\n  Expected: 16.0338 \u00b1 0.03"
+    },
+    "tests/test_intake_collision.py::test_intake_collider_never_touches_fuel_or_the_carpet": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:179: assert (ct & oca) or (oct_ & ca), f\"intake must collide with {other}\"",
+     "message": "AssertionError: intake must collide with hub_blue\nassert ((2 & 1) or (1 & 2))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "118c044587701b52",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake passes through the trench legs",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_trench_leg_stops_the_roller_before_the_bumper": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:353: assert (\"robot0_intake\", \"trench_blue_low_leg_hi\") in _touching(sim)",
+     "message": "AssertionError: assert ('robot0_intake', 'trench_blue_low_leg_hi') in {('robot0_intake', 'bump_blue_low_crest'), ('robot0_intake', 'bump_blue_low_ramp_hi'), ('robot0_intake', 'bump_blue_low_ramp_lo'), ('robot0_wheel0', 'carpet'), ('robot0_wheel1', 'carpet'), ('robot0_wheel2', 'carpet'), ...}\n +  where {('robot0_intake', 'bump_blue_low_crest'), ('robot0_intake', 'bump_blue_low_ramp_hi'), ('robot0_intake', 'bump_blue_low_ramp_lo'), ('robot0_wheel0', 'carpet'), ('robot0_wheel1', 'carpet'), ('robot0_wheel2', 'carpet'), ...} = _touching(<pwrdrive.core.sim.Sim object at 0x7f1348a22e10>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "390bd30dfca0082c",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the trench ceiling is solid for the intake",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_collision.py::test_intake_collider_never_touches_fuel_or_the_carpet": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:175: assert not ((ct & oca) or (oct_ & ca)), f\"intake must not collide with {other}\"",
+     "message": "AssertionError: intake must not collide with trench_blue_low_ceiling\nassert not ((2 & 3))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "8962cdc0d6c47720",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake passes through other robots",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_roller_meets_another_robot_before_the_bumper_does": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:372: assert met == (part, \"robot1_box\")",
+     "message": "AssertionError: assert ('robot0_box', 'robot1_box') == ('robot0_inta... 'robot1_box')\n  \n  At index 0 diff: 'robot0_box' != 'robot0_intake'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "df9461a3ac0cdbc1",
+   "row": "PHY-23",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "damage grows with speed, not with its square",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_damage_of_a_hit_grows_with_the_square_of_the_speed_above_1_2": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:398: assert got == pytest.approx(damage, abs=0.012), f\"a {closing:.2f} m/s hit\"",
+     "message": "AssertionError: a 1.51 m/s hit\nassert 0.17215706408023834 == 0.03 \u00b1 0.012\n  \n  comparison failed\n  Obtained: 0.17215706408023834\n  Expected: 0.03 \u00b1 0.012"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "876e962af276ada6",
+   "row": "PHY-23",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "hits from 0.96 m/s do damage",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_collision.py::test_intaking_against_a_wall_is_free": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:110: assert float(s.robot_intake_damage[0]) == 0.0",
+     "message": "AssertionError: assert 0.01597515679895878 == 0.0\n +  where 0.01597515679895878 = float(np.float32(0.015975157))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "266fe6c74a14a39b",
+   "row": "PHY-23",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the intake is written off at 0.8 damage",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_intake_is_destroyed_at_1_0_and_not_before": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:406: assert not s.robot_intake_destroyed[0], \"written off early\"",
+     "message": "AssertionError: written off early\nassert not np.True_"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "9f94821a4157e53b",
+   "row": "PHY-23",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a destroyed intake stops picking up balls",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_destroyed_intake_still_picks_up_a_ball": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:432: assert max(carried) == 1, \"the ball was not picked up\"",
+     "message": "AssertionError: the ball was not picked up\nassert 0 == 1\n +  where 0 = max([0, 0, 0, 0, 0, 0, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "8a5f9a4c6bae1e4a",
+   "row": "PHY-23",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the speed of the robot that hits the intake is not counted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_hit_counts_the_speed_of_the_robot_that_comes_in": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:449: assert impulse is not None, \"a 2.4 m/s hit on a standing intake was not noticed\"",
+     "message": "AssertionError: a 2.4 m/s hit on a standing intake was not noticed\nassert None is not None"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "5627b28c9bae5330",
+   "row": "PHY-24",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "one long drag may do more than one strike of damage",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_one_long_drag_on_the_ramp_is_one_strike_of_a_sixth": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:468: assert damage == pytest.approx(1 / 6, abs=0.002)",
+     "message": "AssertionError: assert 1.5240839719772339 == 0.16666666666666666 \u00b1 0.002\n  \n  comparison failed\n  Obtained: 1.5240839719772339\n  Expected: 0.16666666666666666 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "f37ce6b8de394078",
+   "row": "PHY-24",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "nine strikes destroy the intake in place of six",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_terrain.py:296: assert seen[6][1], f\"six bump crossings left the intake alive ({seen[6][0]:.3f})\"",
+     "message": "AssertionError: six bump crossings left the intake alive (0.855)\nassert False"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "668f30b977a487b4",
+   "row": "PHY-24",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a 15 degree ramp no longer counts as lifting the arm",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_terrain.py::test_a_deployed_intake_fouls_the_bump_and_a_raised_one_does_not": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_terrain.py:262: assert dmg_down > 0.05, f\"cmd {cmd}: fouling the bump was free ({dmg_down:.4f})\"",
+     "message": "AssertionError: cmd 1.6: fouling the bump was free (0.0000)\nassert 0.0 > 0.05"
+    },
+    "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_terrain.py:296: assert seen[6][1], f\"six bump crossings left the intake alive ({seen[6][0]:.3f})\"",
+     "message": "AssertionError: six bump crossings left the intake alive (0.000)\nassert False"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "ee493ed6268f9794",
+   "row": "PHY-25",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the robot is put back but keeps its speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_trench_strike_leaves_the_robot_standing_where_it_was": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:488: assert after.robot_vel[0] == pytest.approx(np.zeros(6), abs=1e-9)",
+     "message": "AssertionError: assert array([ 2.616...85432616e-20]) == approx([0.0 \u00b1....0 \u00b1 1.0e-09])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 2.6162858685414014\n  Max relative difference: 1.0\n  Index | Obtained              | Expected     \n  (0,)  | 2.6162858685414014    | 0.0 \u00b1 1.0e-09\n  (2,)  | 4.458161479482141e-07 | 0.0 \u00b1 1.0e-09\n  (4,)  | 0.001573804771552887  | 0.0 \u00b1 1.0e-09"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "270271701592f13f",
+   "row": "PHY-25",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "only the full TOP pose is caught, not the poses below it that also hit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_an_arm_on_its_way_up_strikes_the_trench_from_0_175": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:499: assert u == pytest.approx(height, abs=tol), f\"raised for {raise_ticks} ticks\"",
+     "message": "AssertionError: raised for 20 ticks\nassert 0.332 == 0.177 \u00b1 0.003\n  \n  comparison failed\n  Obtained: 0.332\n  Expected: 0.177 \u00b1 0.003"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "21983723b1173c72",
+   "row": "PHY-25",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the strike test sees only the middle of the roller",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_sideways_robot_strikes_with_the_end_of_its_roller": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:508: assert 4.029 - float(after.robot_pose[0, 0]) == pytest.approx(0.337, abs=0.06)",
+     "message": "AssertionError: assert 0.1277170978962383 == 0.337 \u00b1 0.06\n  \n  comparison failed\n  Obtained: 0.1277170978962383\n  Expected: 0.337 \u00b1 0.06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "5dab51d470205180",
+   "row": "PHY-25",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a trench strike stops the robot but costs nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_collision.py::test_intake_at_top_cannot_pass_the_trench": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:135: assert bool(sim.state().robot_intake_destroyed[0])",
+     "message": "AssertionError: assert False\n +  where False = bool(np.False_)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "ffd9aaa5a47327fe",
+   "row": "PHY-26",
+   "file": "pwrdrive/dynamics/wrist.py",
+   "breaks": "the wrist has no dead time",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wrist.py::test_the_command_dead_time_delays_motion_onset": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wrist.py:168: assert wp.deadtime <= t < wp.deadtime + 0.02",
+     "message": "AssertionError: assert 0.05 <= 0.018000000000000002\n +  where 0.05 = WristParams(u_bottom=0.005, u_mid=0.1, u_top=0.338, u_ceiling=0.3385, u_trench_safe=0.175, tolerance=0.0139, deadband=..., a_brake=2.4, tau=0.043, deadtime=0.05, current_limit_a=20.0, hold_i_bottom_a=0.3, hold_i_mid_a=9.5, hold_i_top_a=2.6).deadtime"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
+    "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "09607f8e2edf9c53",
+   "row": "PHY-26",
+   "file": "pwrdrive/dynamics/wrist.py",
+   "breaks": "gravity does not slow the arm on its way up",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wrist.py::test_the_ten_measured_transits_are_reproduced": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wrist.py:52: assert abs(w - peak) < 0.05, (u0, sp, w, peak)",
+     "message": "AssertionError: (0.005, 0.15, 0.21776589412126582, 0.145)\nassert 0.07276589412126583 < 0.05\n +  where 0.07276589412126583 = abs((0.21776589412126582 - 0.145))"
+    },
+    "tests/test_wrist.py::test_the_four_routine_moves_land_on_their_measured_times": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wrist.py:71: assert abs(d - measured) / measured < 0.10, (u0, sp, d, measured)",
+     "message": "AssertionError: (0.0974, 0.338, 1.8260000000000014, 2.13)\nassert (0.3039999999999985 / 2.13) < 0.1\n +  where 0.3039999999999985 = abs((1.8260000000000014 - 2.13))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
+    "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "b1487f3ad9be5d81",
+   "row": "PHY-26",
+   "file": "pwrdrive/dynamics/wrist.py",
+   "breaks": "raising the arm draws 30 A in place of the 20 A limit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:225: assert rising[3:] == pytest.approx(19.7, abs=0.05)",
+     "message": "AssertionError: assert array([29.696... 29.69698915]) == 19.7 \u00b1 0.05\n  \n  comparison failed\n  Obtained: [29.69698915 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915\\n 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915\\n 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915\\n 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915\\n 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915\\n 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915 29.69698915\\n 29.69698915 29.69698915 29.69698915 29.69698915 29."
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "803ec756fa756159",
+   "row": "PHY-26",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the wrist idles at TOP",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_collision.py::test_wrist_cmd_defaults_to_the_legacy_derived_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:202: assert float(sim._wrist.u[0]) == pytest.approx(sim._wrist_p.u_mid, abs=0.02)  # noqa: SLF001",
+     "message": "AssertionError: assert 0.33165203830111845 == 0.1 \u00b1 0.02\n  \n  comparison failed\n  Obtained: 0.33165203830111845\n  Expected: 0.1 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "e173f2cb0111d75e",
+   "row": "PHY-26",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the wrist starts at MIDDLE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_collision.py::test_wrist_cmd_defaults_to_the_legacy_derived_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_collision.py:199: assert float(sim._wrist.u[0]) == pytest.approx(sim._wrist_p.u_bottom)  # noqa: SLF001",
+     "message": "AssertionError: assert 0.1 == 0.005 \u00b1 5.0e-09\n  \n  comparison failed\n  Obtained: 0.1\n  Expected: 0.005 \u00b1 5.0e-09"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "9839a6d34dcedcb9",
+   "row": "PHY-27",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the ramps are 12 degrees in place of 15",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:532: assert height(cx + side * 0.68, y) == pytest.approx(0.0, abs=5e-4), \"past the toe\"",
+     "message": "AssertionError: past the toe\nassert 0.0315093772534506 == 0.0 \u00b1 5.0e-04\n  \n  comparison failed\n  Obtained: 0.0315093772534506\n  Expected: 0.0 \u00b1 5.0e-04"
+    },
+    "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:549: assert nose_up == pytest.approx(16.3, abs=1.0)",
+     "message": "AssertionError: assert 13.540060736956715 == 16.3 \u00b1 1\n  \n  comparison failed\n  Obtained: 13.540060736956715\n  Expected: 16.3 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "275432896bbefb59",
+   "row": "PHY-27",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the BUMP is 0.132 m high in place of 0.165 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:531: assert height(cx + side * 0.03, y) == pytest.approx(0.1654, abs=5e-4), \"crest\"",
+     "message": "AssertionError: crest\nassert 0.132336 == 0.1654 \u00b1 5.0e-04\n  \n  comparison failed\n  Obtained: 0.132336\n  Expected: 0.1654 \u00b1 5.0e-04"
+    },
+    "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:550: assert height == pytest.approx(0.109, abs=0.01)",
+     "message": "AssertionError: assert 0.08390783427807269 == 0.109 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.08390783427807269\n  Expected: 0.109 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "f9e6573bdd408324",
+   "row": "PHY-27",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the low ramp sits 1 cm high: a step at its toe and at the crest",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:536: assert slope == pytest.approx(ideal, abs=1e-3), f\"ramp at side {side:+.0f}, y={y:.2f}\"",
+     "message": "AssertionError: ramp at side -1, y=1.30\nassert [0.1727401473...35966667, ...] == approx([0.162...1182 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 13 / 13:\n  Max absolute difference: 0.010019639518834805\n  Max relative difference: 0.8370184134911104\n  Index | Obtained             | Expected                     \n  0     | 0.17274014737667853  | 0.16272050807568877 \u00b1 0.001  \n  1     | 0.15934268777327598  | 0.14932304845413263 \u00b1 0.001  ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "f93b7f0209487b22",
+   "row": "PHY-28",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the trench ceiling is 5 cm low",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_trench_ceiling_at_exact_clearance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:69: assert abs(underside - TRENCH_CEILING_Z) < TRENCH_CEILING_TOL, (",
+     "message": "AssertionError: trench_blue_low: CAD ceiling underside 0.5152 m deviates > 0.01 m from the manual reference 0.565 m \u2014 CAD may have changed\nassert np.float64(0.049799999999999844) < 0.01\n +  where np.float64(0.049799999999999844) = abs((np.float64(0.5152000000000001) - 0.565))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "1cfd6b64282065fb",
+   "row": "PHY-28",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the trench legs stand 13 cm into the opening on each side",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:569: assert float(s.robot_pose[0, 1]) == pytest.approx(stop, abs=0.01), f\"side {push:+.0f}\"",
+     "message": "AssertionError: side +1\nassert 0.6923963730893506 == 0.8202 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.6923963730893506\n  Expected: 0.8202 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "df6df0ff7a94eeb9",
+   "row": "PHY-28",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the ceiling covers half of the opening",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:576: assert above == f\"{name}_ceiling\", f\"y={y:.2f}\"",
+     "message": "AssertionError: y=0.07\nassert 'nothing' == 'trench_blue_low_ceiling'\n  \n  - trench_blue_low_ceiling\n  + nothing"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "c401ebbce9d3c13c",
+   "row": "PHY-29",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the outward pad is 5 cm in place of 50 cm",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_walls_contain_fast_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:292: assert p[2] > top, (",
+     "message": "AssertionError: guardrail_low_y 45deg |v|=100 tick 0: ball tunneled THROUGH a wall to [ 8.30365076 -0.87865076  0.40981242] (z below the 0.508 m top)\nassert np.float64(0.4098124178255342) > 0.508"
+    },
+    "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:317: assert size[1] >= 0.55 - 1e-9",
+     "message": "AssertionError: assert np.float64(0.1) >= (0.55 - 1e-09)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "c2108401ff102c4a",
+   "row": "PHY-29",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the alliance walls are as low as the guardrails",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:329: assert abs(pos[2] + size[2] - 2.0) < tol",
+     "message": "AssertionError: assert np.float64(1.492) < 1e-06\n +  where np.float64(1.492) = abs(((np.float64(0.254) + np.float64(0.254)) - 2.0))"
+    },
+    "tests/test_contact_stability.py::test_alliance_walls_are_full_height": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_contact_stability.py:383: assert abs(top - expected) < 1e-6, f\"{name} top at {top:.3f}, expected {expected}\"",
+     "message": "AssertionError: alliance_wall_blue top at 0.508, expected 2.0\nassert 1.492 < 1e-06\n +  where 1.492 = abs((0.508 - 2.0))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_contact_stability.py": "db956f65660f53ca595a0e9cf12dda4c194b95beceddf677af532a518fa33094",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "e70bab5c5d4b400e",
+   "row": "PHY-29",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the guardrails are 0.41 m high in place of 0.508 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:318: assert abs(pos[2] + size[2] - 0.508) < tol  # top height",
+     "message": "AssertionError: assert np.float64(0.10160000000000002) < 1e-06\n +  where np.float64(0.10160000000000002) = abs(((np.float64(0.2032) + np.float64(0.2032)) - 0.508))"
+    },
+    "tests/test_contact_stability.py::test_alliance_walls_are_full_height": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_contact_stability.py:383: assert abs(top - expected) < 1e-6, f\"{name} top at {top:.3f}, expected {expected}\"",
+     "message": "AssertionError: guardrail_low_y top at 0.406, expected 0.508\nassert 0.10160000000000002 < 1e-06\n +  where 0.10160000000000002 = abs((0.4064 - 0.508))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_contact_stability.py": "db956f65660f53ca595a0e9cf12dda4c194b95beceddf677af532a518fa33094",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "bd7e7cac21d83895",
+   "row": "PHY-29",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the guardrails stand 5 cm into the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:316: assert abs(pos[1] + size[1] - 0.05) < tol  # inner face",
+     "message": "AssertionError: assert np.float64(0.05000000000000003) < 1e-06\n +  where np.float64(0.05000000000000003) = abs(((np.float64(-0.45) + np.float64(0.55)) - 0.05))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "c2831bb8d16c8fac",
+   "row": "PHY-31",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the red depot curbs stop robots",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_depot_curb_excluded_from_robot_contact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:174: assert model.nexclude >= cfg.num_robots * 2, (",
+     "message": "AssertionError: expected robot\u00d7depot-curb <exclude> pairs, got nexclude=1\nassert 1 >= (1 * 2)\n +  where 1 = <mujoco._structs.MjModel object at 0x7f415de53bb0>.nexclude\n +  and   1 = Config(seed=0, solver=SolverConfig(solver='Newton', iterations=20, integrator='implicitfast', cone='pyramidal', jacobi...wrist_deadband_rot=(0.004, 0.008), wrist_deadtime_s=(0.02, 0.1), wrist_u_bottom=(0.0, 0.008), wrist_u_mid=(0.1, 0.15))).num_robots"
+    },
+    "tests/test_audit_phy.py::test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:602: assert len(heights[robot]) > 60 and np.ptp(heights[robot]) < 0.0015, f\"robot {robot}\"",
+     "message": "AssertionError: robot 1\nassert (78 > 60 and np.float64(0.014339015820426043) < 0.0015)\n +  where 78 = len([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +  and   np.float64(0.014339015820426043) = <function ptp at 0x7f41975106f0>([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +    where <function ptp at 0x7f41975106f0> = np.ptp"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "242c587b00ffac40",
+   "row": "PHY-31",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "only robot 0 passes over the curbs",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:602: assert len(heights[robot]) > 60 and np.ptp(heights[robot]) < 0.0015, f\"robot {robot}\"",
+     "message": "AssertionError: robot 1\nassert (78 > 60 and np.float64(0.014339015820426043) < 0.0015)\n +  where 78 = len([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +  and   np.float64(0.014339015820426043) = <function ptp at 0x7f97751ca2b0>([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +    where <function ptp at 0x7f97751ca2b0> = np.ptp"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "6d70d7b8fe1873aa",
+   "row": "PHY-31",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the tray has no curb at its high y side",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_depot_curb_excluded_from_robot_contact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:168: assert gid >= 0, f\"missing depot_{side}_curb_{tag}\"",
+     "message": "AssertionError: missing depot_blue_curb_yhi\nassert -1 >= 0"
+    },
+    "tests/test_audit_phy.py::test_the_curb_holds_a_slow_ball_on_all_open_sides": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:623: assert (far < reach + 0.01) is held, f\"{side} {heading} {speed} m/s: {far:.3f}\"",
+     "message": "AssertionError: blue (0, 1) 0.5 m/s: 0.737\nassert (0.7367112819005133 < (0.533 + 0.01)) is True"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "7a9b546eef42373c",
+   "row": "PHY-31",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the curbs are 12.7 mm high in place of 25.4 mm",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_field.py::test_depot_retains_staged_fuel_at_rest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_field.py:246: assert drift.max() < 0.15, (",
+     "message": "AssertionError: staged depot fuel drifted (max 0.753 m) \u2014 curb not retaining balls\nassert np.float32(0.75325346) < 0.15\n +  where np.float32(0.75325346) = <built-in method max of numpy.ndarray object at 0x7f9ea699a130>()\n +    where <built-in method max of numpy.ndarray object at 0x7f9ea699a130> = array([0.1160026 , 0.09794839, 0.09968927, 0.75325346, 0.01860291,\\n       0.05061105, 0.06642897, 0.00541384, 0.055059... 0.03903165, 0.01741511, 0.07724693, 0.06763532,\\n       0.0446394 , 0.03693199, 0.0902068 , 0.0479136 ], dtype=float32).max"
+    },
+    "tests/test_audit_phy.py::test_the_curb_holds_a_slow_ball_on_all_open_sides": {
+     "caught": false,
+     "how": "passed",
+     "line": "",
+     "message": ""
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "fa663b20f94c5c58",
+   "row": "PHY-32",
+   "file": "assets/field/rebuilt_2026.toml",
+   "breaks": "one trench opening is 5 cm off in the field file",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
+     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/audit_phy/tree/.venv/bin/python', '-m', 'scripts.gen_field_from_cad',...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
+    }
+   },
+   "sha256": {
+    "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
+    "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "ce5125bfc3d85f55",
+   "row": "PHY-32",
+   "file": "assets/field/rebuilt_2026.toml",
+   "breaks": "the red tower is 20 cm narrower than the CAD",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
+     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/audit_phy/tree/.venv/bin/python', '-m', 'scripts.gen_field_from_cad',...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
+    }
+   },
+   "sha256": {
+    "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
+    "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "1ce1c87891ea9ee3",
+   "row": "PHY-32",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the field length is a second copy in the code",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_field_file_is_the_only_source_of_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:644: assert carpet.pos[:2] == pytest.approx([17.5410 / 2, 9.0690 / 2], abs=1e-3)",
+     "message": "AssertionError: assert array([8.27  , 4.5345]) == approx([8.770...5345 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.5005000000000006\n  Max relative difference: 0.060519951632406366\n  Index | Obtained | Expected      \n  0     | 8.27     | 8.7705 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "be03f799f3afc4f4",
+   "row": "PHY-34",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the lone robot ignores the trench legs and faces one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_drive_feel.py::test_default_lone_spawn_has_open_runway": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_drive_feel.py:646: assert travelled > 3.0, (",
+     "message": "AssertionError: lone default spawn (np.float64(2.4), np.float64(6.35)) drove only 1.033 m downfield in 2 s -- it is aimed at field geometry, not open carpet\nassert 1.0325158965614998 > 3.0"
+    },
+    "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:660: assert s.robot_pose[0, :2] == pytest.approx([x, 5.5585], abs=0.002)",
+     "message": "AssertionError: assert array([2.4   , 6.3502]) == approx([2.4 \u00b1...5585 \u00b1 0.002])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.7916999999999996\n  Max relative difference: 0.12467323863815306\n  Index | Obtained | Expected      \n  1     | 6.3502   | 5.5585 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
+    "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "abf1c6e0e007aeea",
+   "row": "PHY-34",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "red robots face their own wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:661: assert math.cos(float(s.robot_pose[0, 2])) == pytest.approx(way, abs=1e-6)",
+     "message": "AssertionError: assert 1.0 == -1.0 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 1.0\n  Expected: -1.0 \u00b1 1.0e-06"
+    },
+    "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:678: assert np.cos(blue[:, 2]) == pytest.approx(1.0) and np.cos(red[:, 2]) == pytest.approx(-1.0)",
+     "message": "AssertionError: assert (array([1., 1., 1.]) == 1.0 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: [1. 1. 1.]\n  Expected: 1.0 \u00b1 1.0e-06 and array([1., 1.]) == -1.0 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: [1. 1.]\n  Expected: -1.0 \u00b1 1.0e-06)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "6e717fec932a08ee",
+   "row": "PHY-34",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "an alliance stands 2.19 m apart in place of 2.73 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:674: assert blue[:, :2] == pytest.approx(",
+     "message": "AssertionError: assert array([[2.4  ...   , 6.2221]]) == approx([[2.4 ...769 \u00b1 0.002]])\n  \n  comparison failed. Mismatched elements: 2 / 6:\n  Max absolute difference: 0.5468999999999999\n  Max relative difference: 0.29611781904813467\n  Index  | Obtained | Expected     \n  (0, 1) | 1.8469   | 1.3 \u00b1 0.002  \n  (2, 1) | 6.2221   | 6.769 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "c0db8393f119ddb3",
+   "row": "PHY-34",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the start line is half a metre too near the wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:660: assert s.robot_pose[0, :2] == pytest.approx([x, 5.5585], abs=0.002)",
+     "message": "AssertionError: assert array([1.9   , 5.5585]) == approx([2.4 \u00b1...5585 \u00b1 0.002])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.5\n  Max relative difference: 0.2631578947368421\n  Index | Obtained | Expected   \n  0     | 1.9      | 2.4 \u00b1 0.002"
+    },
+    "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:674: assert blue[:, :2] == pytest.approx(",
+     "message": "AssertionError: assert array([[1.9  ...   , 6.769 ]]) == approx([[2.4 ...769 \u00b1 0.002]])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 0.5\n  Max relative difference: 0.2631578947368421\n  Index  | Obtained | Expected   \n  (0, 0) | 1.9      | 2.4 \u00b1 0.002\n  (1, 0) | 1.9      | 2.4 \u00b1 0.002\n  (2, 0) | 1.9      | 2.4 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "9b547cacf349969b",
+   "row": "PHY-34",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "a robot with a pose of its own shifts the auto placed ones",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:682: assert s.robot_pose[1:, 1] == pytest.approx([2.6673, 5.4018], abs=0.002)",
+     "message": "AssertionError: assert array([5.40175, 8.13625]) == approx([2.667...4018 \u00b1 0.002])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 2.7344500000000007\n  Max relative difference: 0.5062155782848151\n  Index | Obtained | Expected      \n  0     | 5.40175  | 2.6673 \u00b1 0.002\n  1     | 8.13625  | 5.4018 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "f9f9993b9eabba30",
+   "row": "PHY-35",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "two solver threads are accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_polish.py::test_solver_threads_must_be_one_at_model_build": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_polish.py:134: with pytest.raises(ValueError, match=\"solver.threads must be 1\"):",
+     "message": "Failed: DID NOT RAISE ValueError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_polish.py": "3b4d2186dc3aba727dd9f8ad877ace6054b3990297462c85f1ea37b8914ada23"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "8804f1a1334ab0af",
+   "row": "PHY-35",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the solver stops after 15 iterations",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...CITFAST', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'iterations': 15} != {'iterations': 20}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "ab427b07f17b61de",
+   "row": "PHY-35",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the solver is CG, whatever the config says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...CITFAST', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'solver': 'mjSOL_CG'} != {'solver': 'mjSOL_NEWTON'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "19a5c795d3a9b19d",
+   "row": "PHY-35",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the friction cone is elliptic",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...CITFAST', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'cone': 'mjCONE_ELLIPTIC'} != {'cone': 'mjCONE_PYRAMIDAL'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "f938201bc5781532",
+   "row": "PHY-35",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the physics step is 5 ms",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...CITFAST', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'timestep': 0.005} != {'timestep': 0.004}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "d7444e71e523d935",
+   "row": "PHY-35",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the integrator is Euler, whatever the config says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...T_EULER', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'integrator': 'mjINT_EULER'} != {'integrator': 'mjINT_IMPLICITFAST'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "d7d129ef41e1dbf7",
+   "row": "PHY-36",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the robot weighs 62 kg",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:717: assert sim.model.body_mass[bodies] == pytest.approx(57.0)",
+     "message": "AssertionError: assert array([62., 6...2., 62., 62.]) == 57.0 \u00b1 5.7e-05\n  \n  comparison failed\n  Obtained: [62. 62. 62. 62. 62. 62.]\n  Expected: 57.0 \u00b1 5.7e-05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "0e511b2726720fdb",
+   "row": "PHY-36",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the yaw inertia is back to the old 4.0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:718: assert sim.model.body_inertia[bodies, 2] == pytest.approx(6.4)",
+     "message": "AssertionError: assert array([4., 4...., 4., 4., 4.]) == 6.4 \u00b1 6.4e-06\n  \n  comparison failed\n  Obtained: [4. 4. 4. 4. 4. 4.]\n  Expected: 6.4 \u00b1 6.4e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "71905a0ec68320d4",
+   "row": "PHY-36",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the CoM is 0.30 m high",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:720: assert sim._data.xipos[bodies, 2] == pytest.approx(0.25, abs=0.004)",
+     "message": "AssertionError: assert array([0.2979...  0.29797583]) == 0.25 \u00b1 0.004\n  \n  comparison failed\n  Obtained: [0.29797583 0.29797583 0.29797583 0.29797583 0.29797583 0.29797583]\n  Expected: 0.25 \u00b1 0.004"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "57a6189b70dc4bc2",
+   "row": "PHY-36",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "each robot is 5 percent heavier than the one before it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:717: assert sim.model.body_mass[bodies] == pytest.approx(57.0)",
+     "message": "AssertionError: assert array([57.  ,...68.4 , 71.25]) == 57.0 \u00b1 5.7e-05\n  \n  comparison failed\n  Obtained: [57.   59.85 62.7  65.55 68.4  71.25]\n  Expected: 57.0 \u00b1 5.7e-05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "ac67d92206793269",
+   "row": "PHY-18",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "every robot is driven with the measured speed of robot 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_each_robot_is_driven_with_its_own_measured_speed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:308: assert np.abs(moved[1]).max() < 0.001",
+     "message": "AssertionError: assert np.float64(3.5233967909319177) < 0.001\n +  where np.float64(3.5233967909319177) = <built-in method max of numpy.ndarray object at 0x7f6c3923c090>()\n +    where <built-in method max of numpy.ndarray object at 0x7f6c3923c090> = array([0.00000000e+00, 3.52339679e+00, 6.66133815e-16]).max\n +      where array([0.00000000e+00, 3.52339679e+00, 6.66133815e-16]) = <ufunc 'absolute'>(array([ 0.00000000e+00, -3.52339679e+00,  6.66133815e-16]))\n +        where <ufunc 'absolute'> = np.abs"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "b6562cdf7886bdcf",
+   "row": "PHY-25",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "an arm from 0.14 strikes the trench, though it clears it up to 0.175",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_an_arm_on_its_way_up_strikes_the_trench_from_0_175": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:499: assert u == pytest.approx(height, abs=tol), f\"raised for {raise_ticks} ticks\"",
+     "message": "AssertionError: raised for 20 ticks\nassert 0.142 == 0.177 \u00b1 0.003\n  \n  comparison failed\n  Obtained: 0.142\n  Expected: 0.177 \u00b1 0.003"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "7577fe1f88ba7f46",
+   "row": "PHY-26",
+   "file": "pwrdrive/dynamics/wrist.py",
+   "breaks": "the arm follows its rate command with twice the lag",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wrist.py::test_the_ten_measured_transits_are_reproduced": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wrist.py:52: assert abs(w - peak) < 0.05, (u0, sp, w, peak)",
+     "message": "AssertionError: (0.3376, 0.15, -0.48562376274926866, -0.542)\nassert 0.056376237250731376 < 0.05\n +  where 0.056376237250731376 = abs((-0.48562376274926866 - -0.542))"
+    },
+    "tests/test_wrist.py::test_the_four_routine_moves_land_on_their_measured_times": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wrist.py:71: assert abs(d - measured) / measured < 0.10, (u0, sp, d, measured)",
+     "message": "AssertionError: (0.3376, 0.1, 0.8480000000000006, 0.97)\nassert (0.12199999999999933 / 0.97) < 0.1\n +  where 0.12199999999999933 = abs((0.8480000000000006 - 0.97))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
+    "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "2516bbfbd586f32a",
+   "row": "PHY-27",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the wheels are rigid, so a crossing is hard on the robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_terrain.py::test_crossing_costs_real_time_against_matched_flat_carpet": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_terrain.py:168: assert bump_t - flat_t > floor, (",
+     "message": "AssertionError: cmd 2.8: the bump cost only 0.070 s over matched carpet (bump 0.770 s, flat 0.700 s)\nassert (0.77 - 0.7) > 0.08"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
+   },
+   "seconds": 38.0
+  },
+  {
+   "key": "f5be998fe18f6fa8",
+   "row": "PHY-35",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the solver starts every step from zero",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...CITFAST', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'warmstart': False} != {'warmstart': True}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "5e747204e5c872ba",
+   "row": "PHY-35",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the solver uses the dense Jacobian",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_phy.py:697: assert got == {",
+     "message": "AssertionError: assert {'solver': 'm...CITFAST', ...} == {'solver': 'm...CITFAST', ...}\n  \n  Omitting 6 identical items, use -vv to show\n  Differing items:\n  {'jacobian': 'mjJAC_DENSE'} != {'jacobian': 'mjJAC_SPARSE'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+   },
+   "seconds": 0.8
+  }
+ ]
+}
