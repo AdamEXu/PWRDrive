@@ -247,6 +247,11 @@ class ArenaConfig:
     bump_max_mps: float = _RP.bump_max_mps
     passages: bool = True
     field_zones: bool = True
+    # Whether a human-like robot fits under the trenches and drives through their lanes: robot 0
+    # where it is one (the match simulators), and every other robot. `World.trench` holds it per
+    # robot, for a caller to change.
+    trench_capable: bool = _RP.trench_capable
+    other_trench_capable: bool = True
     moving_start: float = 0.0  # share of worlds whose primary is handed over while under way
 
     @property

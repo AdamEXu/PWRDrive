@@ -164,6 +164,9 @@ class RobotParams(BaseModel):
     bump_crossable: bool = False
     # ASSUMPTION, not measured: the speed it would hold over a bump if it could cross one.
     bump_max_mps: float = 1.5
+    # Whether it fits under a 2026 TRENCH (robot_height against the 0.565 m clearance), so
+    # routing may take it through the trench lanes.
+    trench_capable: bool = True
 
     # Command envelope. Velocity caps are the robot-code command clamps (SwerveConstants,
     # robot_code.md §1); the four acceleration terms are MEASURED off the real robot —

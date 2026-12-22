@@ -18,10 +18,12 @@ import math
 import numpy as np
 
 from .config import TICK
-from .field import NAV_MAX, FieldArrays
+from .field import LANE_CLEARANCE, NAV_MAX, FieldArrays
 from .geometry import (
     clip,
     closest_on_obstacle,
+    in_lane_box,
+    in_passage,
     line_free,
     njit,
     push_to_free,
@@ -47,7 +49,7 @@ MEMORY = (
     "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score_x",
     "fav_score_y", "fav_pickup_x", "fav_pickup_y", "node", "back_x", "back_y", "final",
     "lane", "length", "obeys", "apart", "ways", "redraw", "kept", "off", "load", "banked",
-    "paused", "pressed", "scores",
+    "paused", "pressed", "scores", "trench", "trench_wait", "no_trench",
 )  # fmt: skip
 T = {name: i for i, name in enumerate(TRAITS)}
 M = {name: i for i, name in enumerate(MEMORY)}
@@ -65,7 +67,7 @@ N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 10
  M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE_X,
  M_FAV_SCORE_Y, M_FAV_PICKUP_X, M_FAV_PICKUP_Y, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL,
  M_LANE, M_LENGTH, M_OBEYS, M_APART, M_WAYS, M_REDRAW, M_KEPT, M_OFF, M_LOAD, M_BANKED,
- M_PAUSED, M_PRESSED, M_SCORES) = range(N_MEMORY)  # fmt: skip
+ M_PAUSED, M_PRESSED, M_SCORES, M_TRENCH, M_TRENCH_WAIT, M_NO_TRENCH) = range(N_MEMORY)  # fmt: skip
 
 DRIVE, STAND, DEFEND, RETREAT, DEAD = 0.0, 1.0, 2.0, 3.0, 4.0
 SCORE, PICKUP, CLIMB, START = 0, 1, 2, 3
@@ -98,6 +100,21 @@ PIN_OFF = 1.0  # m between centres on top of the gap that ends a pin, which is b
 OWN_SPOT = 2.2  # m between the favourite spots of teammates, if there is room
 MOST_POSTS = 24  # structures looked at
 MIND_S = 1.5  # s that a robot stays noticed or overlooked
+# Trench lanes (`field.FieldArrays.lane`), for robots whose ways run through them: how far short of
+# a lane's box a robot heading into it squares up, how far ahead on the lane's middle it steers
+# for, how far off square it may be at the faces, the bumper gap it keeps to a robot ahead, the
+# speed along the lane that counts as going its way, and how fast it backs out for one coming.
+LANE_SQUARE_M = 2.0
+LANE_AHEAD_M = 0.6
+LANE_LINE_UP_M = 0.8
+LANE_SQUARE_TOL = 0.3  # rad
+LANE_GAP_M = 0.15
+LANE_MOVING = 0.3  # m/s
+LANE_BACK_MPS = 1.0
+LANE_SLOW_MPS = 1.2  # the slowest it lines up at
+LANE_TURN_LEAD = 0.3  # s on top of the command delay that it allows for its robot's response
+SQUARE = 0.5 * math.pi
+TRENCH_WAYS = 5  # `human_config.Ways` variants through the lanes follow the first five
 
 
 @njit
@@ -364,6 +381,7 @@ def _set_goal(w, F, j, x, y):
     w.tx[j], w.ty[j] = push_to_free(F, x, y, F.route_radius)
     route_table(F, w.tx[j], w.ty[j], w.table[j])
     w.hm[j, M_KEPT] = 0.0
+    w.hm[j, M_NO_TRENCH] = w.hm[j, M_TRENCH_WAIT] = 0.0
     w.hm[j, M_LANE] = w.ht[j, T_LANE] * _normal(w)
     w.hm[j, M_LENGTH] = max(math.hypot(w.tx[j] - w.x[j], w.ty[j] - w.y[j]), 1.0)
 
@@ -587,7 +605,7 @@ def _lean(w, F, K, j, ux, uy, leg, pace, mark, barred):
         return
     horizon = t[T_HORIZON]
     best, bent, slow = 1e18, 0.0, 1.0
-    for k in range(_OFFSETS.shape[0]):
+    for k in range(1 if m[M_TRENCH] > 0.0 else _OFFSETS.shape[0]):
         a = _OFFSETS[k]
         c, s = math.cos(a), math.sin(a)
         dx, dy = c * ux - s * uy, s * ux + c * uy
@@ -719,26 +737,164 @@ def _route_on(w, F, j):
 
 
 @njit
+def _on_x(F, k):
+    return F.lane[k, 2] - F.lane[k, 0] >= F.lane[k, 3] - F.lane[k, 1]
+
+
+@njit
+def _lane_frame(F, k, x, y):
+    """(along, across) lane `k`'s axis."""
+    return (x, y) if _on_x(F, k) else (y, x)
+
+
+@njit
+def _lane_ends(F, k):
+    """Along lane `k`'s axis: its box's ends, then its passage's faces' ends."""
+    b = F.lane[k]
+    lo, hi = (b[4], b[6]) if _on_x(F, k) else (b[5], b[7])
+    return lo, hi, lo + b[8], hi - b[8]
+
+
+@njit
+def _through(F, k, x0, y0, x1, y1):
+    """Whether the leg from (x0, y0) to (x1, y1) runs along lane `k` between its faces."""
+    b = F.lane[k]
+    a0, c0 = _lane_frame(F, k, x0, y0)
+    a1, c1 = _lane_frame(F, k, x1, y1)
+    clo, chi = (b[5], b[7]) if _on_x(F, k) else (b[4], b[6])
+    _, _, plo, phi = _lane_ends(F, k)
+    if not (clo <= c0 <= chi and clo <= c1 <= chi):
+        return False
+    return min(a0, a1) < phi and max(a0, a1) > plo
+
+
+@njit
+def _lane_middle_across(F, k):
+    b = F.lane[k]
+    return 0.5 * (b[1] + b[3]) if _on_x(F, k) else 0.5 * (b[0] + b[2])
+
+
+@njit
+def _lane_mouth(F, k, d, x, y):
+    """Where a robot at (x, y) lines up on lane `k`'s middle, driving along it the way `d`:
+    LANE_LINE_UP_M short of its box, or at the box once it is closer."""
+    lo, hi, _, _ = _lane_ends(F, k)
+    entry, c = lo if d > 0.0 else hi, _lane_middle_across(F, k)
+    a = entry - d * LANE_LINE_UP_M
+    if d * (_lane_frame(F, k, x, y)[0] - a) > 0.0:
+        a = entry
+    return (a, c) if _on_x(F, k) else (c, a)
+
+
+@njit
+def _box_gap(F, k, x, y):
+    b = F.lane[k]
+    return math.hypot(max(b[4] - x, 0.0, x - b[6]), max(b[5] - y, 0.0, y - b[7]))
+
+
+@njit
+def _lane_bound(w, F, j, gx, gy, ax, ay):
+    """(lane, +1 or -1 along its axis, whether robot `j` is on its box) of the trench lane that the
+    robot drives through or is about to, with waypoint (gx, gy) and the one after it (ax, ay);
+    lane -1 if none."""
+    x, y = w.x[j], w.y[j]
+    for k in range(F.lane.shape[0]):
+        on = in_lane_box(F, k, x, y)
+        if not on and _box_gap(F, k, x, y) > LANE_SQUARE_M:
+            continue
+        if in_passage(F, k, x, y):
+            fx, fy, tx, ty = x, y, gx, gy
+            here = abs(_lane_frame(F, k, gx, gy)[0] - _lane_frame(F, k, x, y)[0]) < 0.05
+            if here or not in_lane_box(F, k, gx, gy):
+                tx, ty = ax, ay
+        elif _through(F, k, x, y, gx, gy):
+            fx, fy, tx, ty = x, y, gx, gy
+        elif in_lane_box(F, k, gx, gy) and _through(F, k, gx, gy, ax, ay):
+            fx, fy, tx, ty = gx, gy, ax, ay
+        elif in_lane_box(F, k, ax, ay) and (ax != w.tx[j] or ay != w.ty[j]):
+            # Round the end of a trench's leg into its lane: the lane comes a waypoint later.
+            _, bx, by = route(F, w.table[j], ax, ay, w.tx[j], w.ty[j])
+            if not _through(F, k, ax, ay, bx, by):
+                continue
+            fx, fy, tx, ty = ax, ay, bx, by
+        else:
+            continue
+        d = 1.0 if _lane_frame(F, k, tx, ty)[0] >= _lane_frame(F, k, fx, fy)[0] else -1.0
+        return k, d, on
+    return -1, 0.0, False
+
+
+@njit
+def _lane_traffic(w, F, j, k, d, on):
+    """(the most speed along lane `k` that keeps robot `j` clear of the robots in it, whether to
+    back out). A robot going its way is followed; one coming or standing there is waited for short
+    of the lane, and of two meeting between the faces the one less far in backs out."""
+    x, y = w.x[j], w.y[j]
+    a, _ = _lane_frame(F, k, x, y)
+    lo, hi, plo, phi = _lane_ends(F, k)
+    entry, face, far_face = (lo, plo, phi) if d > 0.0 else (hi, phi, plo)
+    between = in_passage(F, k, x, y)
+    short = d * (entry - a) - w.half[j] - 0.1
+    cap, back = 1e9, False
+    for i in range(w.n):
+        o = w.hseen[j, i]
+        if i == j or not in_lane_box(F, k, o[0], o[1]):
+            continue
+        ai, _ = _lane_frame(F, k, o[0], o[1])
+        ahead = d * (ai - a)
+        if ahead <= 0.0:
+            continue
+        room = ahead - w.half[j] - w.half[i] - LANE_GAP_M
+        coming = d * (o[2] if _on_x(F, k) else o[3])
+        if coming > LANE_MOVING:
+            cap = min(cap, max(coming + 1.5 * room, 0.0))
+        elif between:
+            mine, its = d * (a - face), d * (far_face - ai)
+            if coming < -LANE_MOVING and (mine < its or (mine == its and j < i)):
+                back = True
+            cap = min(cap, max(1.5 * room, 0.0))
+        elif on and short < 0.0:
+            back = True
+        else:
+            b = w.ht[j, T_BRAKE]
+            cap = min(cap, math.sqrt(2.0 * b * max(short, 0.0)))
+    if back and short >= 0.0:
+        back, cap = False, 0.0
+    return cap, back
+
+
+@njit
 def _way(w, F, K, j, dt):
     """(unit vector, distance to the next corner or the goal, speed) that it would drive at with
-    nobody around."""
+    nobody around, but for the robots in a trench lane that it drives through."""
     t, m = w.ht[j], w.hm[j]
     top, late = w.speed[j], TICK * w.delay[j] + 0.15
     length, gx, gy = _route_on(w, F, j)
     w.path[j], w.wx[j], w.wy[j] = length, gx, gy
-    if gx != w.tx[j] or gy != w.ty[j]:
-        # Near a corner it already looks at what comes after it.
+    corner = gx != w.tx[j] or gy != w.ty[j]
+    ax, ay = w.tx[j], w.ty[j]
+    if corner:
         _, ax, ay = route(F, w.table[j], gx, gy, w.tx[j], w.ty[j])
-        gx, gy = _give_berth(F, gx, gy, t[T_BERTH])
+    k, lane_d, on = _lane_bound(w, F, j, gx, gy, ax, ay)
+    if corner and not on:
+        # Near a corner it already looks at what comes after it.
+        if k < 0:
+            gx, gy = _give_berth(F, gx, gy, t[T_BERTH])
+        else:
+            gx, gy = _lane_mouth(F, k, lane_d, w.x[j], w.y[j])
         reach = 0.6 + 0.35 * math.hypot(w.vx[j], w.vy[j])
         f = clip(1.3 - math.hypot(gx - w.x[j], gy - w.y[j]) / reach, 0.0, 1.0)
         gx, gy = gx + f * (ax - gx), gy + f * (ay - gy)
     ex, ey = gx - w.x[j] - late * w.vx[j], gy - w.y[j] - late * w.vy[j]
+    if on:
+        side = _lane_middle_across(F, k) - _across_ahead(w, F, k, j)
+        ex, ey = (lane_d * LANE_AHEAD_M, side) if _on_x(F, k) else (side, lane_d * LANE_AHEAD_M)
     d = max(math.hypot(ex, ey), 1e-6)
     # Aim beside the way at first and at the goal in the end, which makes a shallow bow.
-    aside = m[M_LANE] * clip(length / m[M_LENGTH] - 0.35, 0.0, 0.5) * clip(d - 1.0, 0.0, 1.0)
-    ex, ey = ex - aside * ey / d, ey + aside * ex / d
-    d = max(math.hypot(ex, ey), 1e-6)
+    if k < 0:
+        aside = m[M_LANE] * clip(length / m[M_LENGTH] - 0.35, 0.0, 0.5) * clip(d - 1.0, 0.0, 1.0)
+        ex, ey = ex - aside * ey / d, ey + aside * ex / d
+        d = max(math.hypot(ex, ey), 1e-6)
     ux, uy = ex / d, ey / d
     pace = top * max(m[M_EFFORT], clip(m[M_LENGTH] / K.human_habits[H_FLAT_OUT], 0.0, 1.0))
     if m[M_STOPS] == 1.0:
@@ -759,7 +915,45 @@ def _way(w, F, K, j, dt):
                 m[M_WAIT] += dt
                 pace = min(pace, max(1.5 * (length - 1.5), 0.0))
                 break
+    m[M_TRENCH] = k + 1.0
+    if k >= 0:
+        ux, uy, pace = _in_lane(w, F, j, k, lane_d, on, ux, uy, pace, dt)
     return ux, uy, d, pace
+
+
+@njit
+def _in_lane(w, F, j, k, d, on, ux, uy, pace, dt):
+    """The way and speed of `_way` for robot `j` in or heading into lane `k`: slower while not
+    square to it, kept clear of the robots in it, and when it has waited longer than its patience,
+    backing off the lane and taking its ways around the trenches until its next goal."""
+    m = w.hm[j]
+    if m[M_NO_TRENCH] == 1.0 and on:
+        return (-d, 0.0, LANE_BACK_MPS) if _on_x(F, k) else (0.0, -d, LANE_BACK_MPS)
+    a, _ = _lane_frame(F, k, w.x[j], w.y[j])
+    _, _, plo, phi = _lane_ends(F, k)
+    if not in_passage(F, k, w.x[j], w.y[j]):
+        off = abs(wrap(SQUARE * round(w.yaw[j] / SQUARE) - w.yaw[j]))
+        reach = w.half[j] * (math.cos(off) + math.sin(off))
+        b = F.lane[k]
+        room = 0.5 * ((b[7] - b[5]) if _on_x(F, k) else (b[6] - b[4])) - reach - LANE_CLEARANCE
+        wide = abs(_across_ahead(w, F, k, j) - _lane_middle_across(F, k)) > room
+        if off > LANE_SQUARE_TOL or wide:
+            to_face = d * ((plo if d > 0.0 else phi) - a) - reach
+            pace = min(pace, max(LANE_SLOW_MPS, 2.0 * to_face))
+    cap, back = _lane_traffic(w, F, j, k, d, on)
+    if back:
+        ux, uy = (-d, 0.0) if _on_x(F, k) else (0.0, -d)
+        pace = LANE_BACK_MPS
+    else:
+        pace = min(pace, cap)
+    if back or pace < LANE_MOVING:
+        m[M_TRENCH_WAIT] += dt
+        m[M_STUCK_T] = 0.0
+        if m[M_TRENCH_WAIT] > w.ht[j, T_PATIENCE]:
+            m[M_NO_TRENCH], m[M_TRENCH_WAIT] = 1.0, 0.0
+    else:
+        m[M_TRENCH_WAIT] = 0.0
+    return ux, uy, pace
 
 
 @njit
@@ -797,7 +991,7 @@ def _stick(w, F, K, j, dt, fresh, since):
     if fresh:
         barred = _barred(w, F, K, j)
         _lean(w, F, K, j, ux, uy, leg, pace, mark, barred)
-    a = m[M_BENT] + m[M_WOBBLE]
+    a = 0.0 if m[M_TRENCH] > 0.0 else m[M_BENT] + m[M_WOBBLE]
     c, s, v = math.cos(a), math.sin(a), pace * m[M_SLOW]
     return v * (c * ux - s * uy), v * (s * ux + c * uy)
 
@@ -1048,7 +1242,9 @@ OUR_WAYS = 9.0
 @njit
 def ways_of(w, F, K, j):
     """The field as robot `j` plans its ways on it: around the opponents' zones, unless it does
-    not care or is in one, when the shortest way out may lead through it."""
+    not care or is in one, when the shortest way out may lead through it; through the trench
+    lanes if it fits under the trenches and has not given up on them for this goal, or is still
+    on one."""
     m, margin = w.hm[j], K.human_habits[H_MARGIN]
     if j == 0 and F.bump_mps != F.other_mps:
         # Our own robot on a field routed for it, which only the dashboard simulator gives a
@@ -1063,11 +1259,14 @@ def ways_of(w, F, K, j):
         k = 2
     elif w.ends > 0 and (w.ends - w.tick) * TICK < K.human_late:
         k += 3
+    lanes = K.human_lane
+    if w.trench[j] == 1 and lanes.shape[0] and (m[M_NO_TRENCH] == 0.0 or _in_a_box(lanes, w, j)):
+        k += TRENCH_WAYS
     G = FieldArrays(
         F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         K.human_radius, K.human_grown_h[k], K.human_grown_n[k], K.human_nav[k], K.human_nav_d[k],
-        F.zone_v, F.zone_h, F.zone_n, np.zeros((0, 9)), F.other_mps, F.other_mps, F.route_mps,
-        F.route_accel,
+        F.zone_v, F.zone_h, F.zone_n, K.human_lane if k >= TRENCH_WAYS else np.zeros((0, 9)),
+        F.other_mps, F.other_mps, F.route_mps, F.route_accel,
     )  # fmt: skip
     if m[M_WAYS] != k:
         m[M_WAYS] = k
@@ -1083,6 +1282,7 @@ def human_decide(w, field, K, j, dt):
         m[M_REDRAW] = 0.0
         m[M_OBEYS] = 1.0 if _rnd(w) < t[T_OBEY] else 0.0
     F = ways_of(w, field, K, j)
+    m[M_TRENCH] = 0.0
     now = TICK * w.tick
     if now > t[T_DIES_AT] or m[M_MODE] == DEAD:
         m[M_MODE] = DEAD
@@ -1131,5 +1331,39 @@ def human_decide(w, field, K, j, dt):
         ex, ey = ex * min(most, 1.0), ey * min(most, 1.0)
     w.prev[j, 0] += ex
     w.prev[j, 1] += ey
-    turn = clip(2.5 * wrap(m[M_YAW] - w.yaw[j]), -t[T_TURN_SPEED], t[T_TURN_SPEED])
+    yaw = w.yaw[j]
+    if m[M_TRENCH] > 0.0 or _in_a_passage(F, w.x[j], w.y[j]):
+        yaw = _yaw_ahead(w, j)
+        m[M_YAW] = SQUARE * round(yaw / SQUARE)
+    turn = clip(2.5 * wrap(m[M_YAW] - yaw), -t[T_TURN_SPEED], t[T_TURN_SPEED])
     return w.prev[j, 0], w.prev[j, 1], turn
+
+
+@njit
+def _across_ahead(w, F, k, j):
+    """Where robot `j` will be across lane `k` by the time a command it gives now takes hold."""
+    _, across = _lane_frame(F, k, w.x[j], w.y[j])
+    return across + (TICK * w.delay[j] + LANE_TURN_LEAD) * (w.vy[j] if _on_x(F, k) else w.vx[j])
+
+
+@njit
+def _yaw_ahead(w, j):
+    """Where robot `j` will be turned to by the time a turn it asks for now takes hold."""
+    return w.yaw[j] + (TICK * w.delay[j] + LANE_TURN_LEAD) * w.w[j]
+
+
+@njit
+def _in_a_passage(F, x, y):
+    for k in range(F.lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if in_passage(F, k, x, y):
+            return True
+    return False
+
+
+@njit
+def _in_a_box(lane, w, j):
+    x, y = w.x[j], w.y[j]
+    for k in range(lane.shape[0]):  # noqa: SIM110  numba has no any()
+        if lane[k, 4] <= x <= lane[k, 6] and lane[k, 5] <= y <= lane[k, 7]:
+            return True
+    return False

@@ -28,7 +28,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from .config import Pair
+from .config import EnvConfig, Pair
 from .field import OTHER_BUMP_MPS, FieldMap, _ccw, _half_planes, _intersect, load_field
 
 PLAY = Path(__file__).with_name("human_play")
@@ -174,17 +174,27 @@ def _widened(field: FieldMap, shape: np.ndarray, margin: float) -> np.ndarray:
     return np.array([_intersect(sides[i - 1], sides[i]) for i in range(len(sides))])
 
 
-# Human-like robots cross bumps and keep out of trenches, whatever their size.
-HUMAN_ROUTING = {"half": None, "bump_mps": OTHER_BUMP_MPS}
+# Human-like robots cross bumps. Those that fit under the trenches drive through them on lanes
+# that the largest of them fits; the others keep out of them.
+OTHER_HALF = EnvConfig().other_half_size[1]
+HUMAN_ROUTING = {"half": OTHER_HALF, "bump_mps": OTHER_BUMP_MPS}
+NO_TRENCH = {"half": None, "bump_mps": OTHER_BUMP_MPS}
 
 
 def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rules: Rules,
           margin: float) -> Ways:  # fmt: skip
-    """Blue's ways go around red's zones and the other way round."""
+    """Blue's ways go around red's zones and the other way round; on a field with trenches, the
+    same again through their lanes."""
     barred = [_widened(field, shape, margin) for shape in rules.barred]
     size = np.array([field.arrays.length, field.arrays.width])
+    lane = field.arrays.lane
+    routings = (NO_TRENCH, HUMAN_ROUTING) if lane.shape[0] else (NO_TRENCH,)
     out = []
-    for team, count in ((0, rules.always), (1, rules.always), (0, 0), (0, None), (1, None)):
+    for routing, team, count in (
+        (r, team, count)
+        for r in routings
+        for team, count in ((0, rules.always), (1, rules.always), (0, 0), (0, None), (1, None))
+    ):
         shapes = []
         for shape in barred[:count]:
             if team == 0:
@@ -194,7 +204,7 @@ def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rule
             shapes.append(shape)
         # Every variant needs the same number of obstacles; a far away one blocks nothing.
         shapes += [shape - 99.0 for shape in barred[len(shapes) :]]
-        a = load_field(field_path, route_radius=radius, extra=shapes, **HUMAN_ROUTING).arrays
+        a = load_field(field_path, route_radius=radius, extra=shapes, **routing).arrays
         out.append((a.grown_h, a.grown_n, a.nav, a.nav_d))
     most = max(len(nav) for _, _, nav, _ in out)
     nodes, between = np.zeros((len(out), most, 2)), np.full((len(out), most, most), 1e9)
@@ -203,13 +213,14 @@ def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rule
         pick = np.minimum(np.arange(most), len(nav) - 1)
         nodes[k], between[k] = nav[pick], apart[np.ix_(pick, pick)]
     grown_h, grown_n = (np.stack([o[k] for o in out]) for k in (0, 1))
-    return Ways(grown_h, grown_n, nodes, between, radius, rules.late)
+    return Ways(grown_h, grown_n, nodes, between, radius, rules.late, lane)
 
 
 class Ways(NamedTuple):
     """`FieldArrays`' routing members for a robot that keeps out of the opponents' zones: blue,
-    red, one that does not care, and blue and red again in the `late` last seconds. The zones are
-    lines on the carpet: nothing stops a robot from crossing them."""
+    red, one that does not care, and blue and red again in the `late` last seconds; then, if the
+    field has trench lanes, those five through them. The zones are lines on the carpet: nothing
+    stops a robot from crossing them."""
 
     grown_h: np.ndarray
     grown_n: np.ndarray
@@ -217,6 +228,7 @@ class Ways(NamedTuple):
     nav_d: np.ndarray
     radius: float
     late: float
+    lane: np.ndarray  # (L, 9) `FieldArrays.lane` for robots of OTHER_HALF
 
 
 class Scoring(NamedTuple):
@@ -329,6 +341,7 @@ class HumanArrays(NamedTuple):
     nav_d: np.ndarray
     radius: float
     late: float
+    lane: np.ndarray
     scoring: np.ndarray
     place_points: np.ndarray
 
@@ -369,5 +382,5 @@ NO_HUMANS = HumanArrays(
     flat(HumanConfig()), np.zeros((0, 7)), np.zeros((3, 1, 6)), NO_ITINERARIES, 1.0,
     np.zeros(5), np.zeros((0, 4 + 3 * ZONE_SIDES)), np.zeros((3, 0, 1, 3)),
     np.zeros((3, 0), np.int64), np.zeros((3, 0, 2)), np.zeros((3, 0, 0)), 0.5, 0.0,
-    np.zeros(SCORING_SIZE), np.zeros(0),
+    np.zeros((0, 9)), np.zeros(SCORING_SIZE), np.zeros(0),
 )  # fmt: skip
