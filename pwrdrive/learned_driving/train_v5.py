@@ -33,6 +33,7 @@ import mlx.core as mx
 import numpy as np
 
 from . import arena_policy as ap
+from . import mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds
 from .arena_train import Frozen, Learner, critic_features, read_state, widen_to_casts
@@ -205,9 +206,10 @@ class TrainerV5(Trainer2026):
 
     def __init__(self, args: argparse.Namespace):
         self.args = args
-        self.dir = args.out / args.run
+        self.dir = mirror.run_folder(args.out, args.run)
+        spare = mirror.run_folder(self.laptop, args.run) / "last.npz"
         self.dir.mkdir(parents=True, exist_ok=True)
-        last, spare = self.dir / "last.npz", self.laptop / args.run / "last.npz"
+        last = self.dir / "last.npz"
         if not last.exists() and spare.exists():
             shutil.copy(spare, last)
         fresh = not last.exists()
@@ -281,7 +283,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub = p.add_subparsers(dest="command", required=True)
     t, c = sub.add_parser("train"), sub.add_parser("pick")
     for q in (t, c):
-        q.add_argument("--run", default="main", help="folder name; an existing run resumes")
+        q.add_argument(
+            "--run",
+            type=mirror.run_name,
+            default="main",
+            help="folder name; an existing run resumes",
+        )
         q.add_argument("--out", type=Path, default=V5 / "train")
         q.add_argument("--threads", type=int, default=DEFAULT_THREADS)
     c.add_argument("--to", type=Path, required=True)

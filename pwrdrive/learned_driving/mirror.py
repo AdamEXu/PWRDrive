@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -20,6 +21,7 @@ STORE = "files"
 # Exit codes of a trainer that refused to start; scripts/learned_driving/lib.sh does not retry them.
 STALE_EXIT = 3
 UNVERIFIED_EXIT = 4
+RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 class MirrorError(Exception):
@@ -29,6 +31,20 @@ class MirrorError(Exception):
 def refuse(code: int, message: str) -> None:
     print(message, file=sys.stderr, flush=True)
     raise SystemExit(code)
+
+
+def run_name(name: str) -> str:
+    """An argparse type: the name of one folder, never a path."""
+    if not RUN_NAME.fullmatch(name):
+        raise ValueError(f"run name {name!r} is not a simple folder name")
+    return name
+
+
+def run_folder(root: Path, name: str) -> Path:
+    folder = root / run_name(name)
+    if folder.resolve().parent != root.resolve():
+        raise ValueError(f"{folder} leads outside {root}")
+    return folder
 
 
 def sha256(path: Path) -> str:

@@ -222,3 +222,31 @@ def test_a_run_off_the_t9_does_not_wait_for_the_t9(tmp_path, monkeypatch):
     assert t.machine_troubles() == []
     monkeypatch.setattr(TrainerV6, "on_drive", lambda self: True)
     assert t.machine_troubles() == [f"{train_v6.DRIVE} is missing"]
+
+
+TRAINERS = [(train_2026, Trainer2026), (train_v5, TrainerV5), (train_v6, TrainerV6)]
+ESCAPES = ["../pwrdrive-v4/main", "a/b", "..", ".", "", ".hidden", "/tmp/elsewhere", "a\n"]
+
+
+@pytest.mark.parametrize("module", [m for m, _ in TRAINERS], ids=lambda m: m.__name__[-5:])
+@pytest.mark.parametrize("command", [["train"], ["pick", "--to", "x.npz"]], ids=lambda c: c[0])
+@pytest.mark.parametrize("name", ESCAPES)
+def test_a_run_name_that_is_not_a_simple_name_is_refused(module, command, name):
+    with pytest.raises(SystemExit) as e:
+        module.parse_args([*command, "--run", name])
+    assert e.value.code == 2
+
+
+@pytest.mark.parametrize(("module", "trainer"), TRAINERS, ids=lambda x: x.__name__[-5:])
+def test_a_trainer_stays_in_its_own_folders(module, trainer, laptops, tmp_path):
+    a = module.parse_args(["train", "--out", str(tmp_path / "out"), "--run", "main"])
+    a.run = "../elsewhere/main"
+    with pytest.raises(ValueError, match="run name"):
+        trainer(a)
+    trainer.laptop.mkdir(parents=True)
+    (tmp_path / "other").mkdir()
+    (trainer.laptop / "main").symlink_to(tmp_path / "other")
+    a.run = "main"
+    with pytest.raises(ValueError, match="outside"):
+        trainer(a)
+    assert not (tmp_path / "out").exists() and not any((tmp_path / "other").iterdir())
