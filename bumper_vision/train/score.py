@@ -35,8 +35,12 @@ def load_truth(root, ignore_file, split):
 
 def load_detections(path, nms=NMS):
     """Detections from predict.py, with overlaps of the same class above nms removed."""
+    return suppress(json.loads(Path(path).read_text()), nms)
+
+
+def suppress(found, nms=NMS):
     out = {}
-    for name, dets in json.loads(Path(path).read_text()).items():
+    for name, dets in found.items():
         kept = []
         rows = np.array(dets, float).reshape(-1, 6)
         ious = overlap(rows[:, 2:], rows[:, 2:])
