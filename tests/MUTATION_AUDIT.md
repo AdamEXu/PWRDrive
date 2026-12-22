@@ -982,6 +982,8 @@ older than its test or its product file.
 | `tests/test_a_base_6.py::test_a_second_capture_agrees_with_the_first_or_fails_and_never_rewrites_it` | - | every capture replaces the baseline | yes | `tests/test_a_base_6.py:512: assert path.read_bytes() == first` |
 | `tests/test_a_base_6.py::test_a_second_capture_agrees_with_the_first_or_fails_and_never_rewrites_it` | - | at G-P0 the committed baseline may be 5 percent away from what a22e8e9 does | yes | `tests/test_a_base_6.py:107: assert code == 1, f"exit code {code}, and it should have failed for: {why}\n{out}"` |
 | `tests/test_a_base_6.py::test_capture_writes_what_a22e8e9_and_the_branch_agree_on` | - | the baseline names the branch as the commit it was captured from | yes | `tests/test_a_base_6.py:492: assert made["captured_from"] == repo.git("rev-parse", "refs/heads/a22e8e9")` |
+| `tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels` | PRF-06 | the baseline of the log replay was captured again from the branch | yes | `tests/test_a_base_6.py:139: assert baseline["captured_from"] == "a22e8e98de27ff79005f8f5b8d4996546c975f4e"` |
+| `tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels` | PRF-06 | the baseline was captured with other labels than the frozen ones | yes | `tests/test_a_base_6.py:141: assert baseline["inputs"] == {` |
 
 ## loop
 
@@ -1801,6 +1803,8 @@ older than its test or its product file.
 | KEY-11 | `pwrdrive/render/pipeline.py` | the loop asks the pipeline to stop; the waiting is done there |
 | PRF-06 | `pwrdrive/dynamics/swerve.py` | the row replays the log through this simulator, and the check is there to see it get worse |
 | PRF-06 | `pwrdrive/config/models.py` | the row replays the log through this simulator, and the check is there to see it get worse |
+| PRF-06 | `tests/golden/replay_metrics_v1.json` | the baseline's own origin is what the test guards; no product file holds it |
+| PRF-06 | `tests/golden/replay_metrics_v1.json` | the baseline's own origin is what the test guards; no product file holds it |
 | LOOP-05 | `pwrdrive/app/cli.py` | the row's other two promises, the driver and the idle robot, are kept where the loop polls the sources |
 | LOOP-05 | `pwrdrive/app/cli.py` | the row's other two promises, the driver and the idle robot, are kept where the loop polls the sources |
 | RND-02 | `pwrdrive/config/models.py` | the view takes its eye height from the config; the constant in driver_view.py is only the fallback |

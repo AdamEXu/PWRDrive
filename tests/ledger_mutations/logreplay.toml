@@ -399,3 +399,25 @@ file = "scripts/gates/a_base_6.py"
 old = '''        "captured_from": sha,'''
 new = '''        "captured_from": git("rev-parse", "HEAD").decode().strip(),'''
 breaks = "the baseline names the branch as the commit it was captured from"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels"]
+file = "tests/golden/replay_metrics_v1.json"
+old = '''
+ "captured_from": "a22e8e98de27ff79005f8f5b8d4996546c975f4e",'''
+new = '''
+ "captured_from": "e583e1a00648f42e9048f945632c242cadba2b34",'''
+breaks = "the baseline of the log replay was captured again from the branch"
+why_elsewhere = "the baseline's own origin is what the test guards; no product file holds it"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels"]
+file = "tests/golden/replay_metrics_v1.json"
+old = '''
+  "LOG-REAL-1-LABELS": "0684b311'''
+new = '''
+  "LOG-REAL-1-LABELS": "0684b312'''
+breaks = "the baseline was captured with other labels than the frozen ones"
+why_elsewhere = "the baseline's own origin is what the test guards; no product file holds it"

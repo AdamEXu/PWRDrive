@@ -20,7 +20,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.1
+   "seconds": 10.3
   },
   {
    "key": "80f42005cb55d02a",
@@ -41,7 +41,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.1
+   "seconds": 10.3
   },
   {
    "key": "2e99918d79da3c3b",
@@ -62,7 +62,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.1
+   "seconds": 10.3
   },
   {
    "key": "ee78277844359558",
@@ -89,7 +89,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.0
+   "seconds": 10.1
   },
   {
    "key": "4d016947fd5947a7",
@@ -110,7 +110,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.1
+   "seconds": 10.3
   },
   {
    "key": "bc339b993720e3fb",
@@ -131,7 +131,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.2
+   "seconds": 11.3
   },
   {
    "key": "414669715a5e55c3",
@@ -152,7 +152,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.2
+   "seconds": 10.3
   },
   {
    "key": "e2c913c973076da6",
@@ -173,7 +173,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 10.1
+   "seconds": 10.3
   },
   {
    "key": "d206d4ae978798c0",
@@ -215,7 +215,7 @@
     "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 0.3
+   "seconds": 0.4
   },
   {
    "key": "50f833ecec1349cb",
@@ -236,7 +236,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
-   "seconds": 9.9
+   "seconds": 10.2
   },
   {
    "key": "7ed148d00aecbe78",
@@ -1017,6 +1017,48 @@
     "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
    },
    "seconds": 0.7
+  },
+  {
+   "key": "9e56ae9750d8f769",
+   "row": "PRF-06",
+   "file": "tests/golden/replay_metrics_v1.json",
+   "breaks": "the baseline of the log replay was captured again from the branch",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:139: assert baseline[\"captured_from\"] == \"a22e8e98de27ff79005f8f5b8d4996546c975f4e\"",
+     "message": "AssertionError: assert 'e583e1a00648...c242cadba2b34' == 'a22e8e98de27...996546c975f4e'\n  \n  - a22e8e98de27ff79005f8f5b8d4996546c975f4e\n  + e583e1a00648f42e9048f945632c242cadba2b34"
+    }
+   },
+   "sha256": {
+    "tests/golden/replay_metrics_v1.json": "5e73e574f3e3695260c960b41a8b17dfd6288f7695ae238c8317aa0bebb40133",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.3
+  },
+  {
+   "key": "e8e82db47b82a318",
+   "row": "PRF-06",
+   "file": "tests/golden/replay_metrics_v1.json",
+   "breaks": "the baseline was captured with other labels than the frozen ones",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:141: assert baseline[\"inputs\"] == {",
+     "message": "AssertionError: assert {'LOG-REAL-1'...891c0f456cb8'} == {'LOG-REAL-1'...891c0f456cb8'}\n  \n  Omitting 1 identical items, use -vv to show\n  Differing items:\n  {'LOG-REAL-1-LABELS': '0684b312331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8'} != {'LOG-REAL-1-LABELS': '0684b311331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden/replay_metrics_v1.json": "5e73e574f3e3695260c960b41a8b17dfd6288f7695ae238c8317aa0bebb40133",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.4
   }
  ]
 }
