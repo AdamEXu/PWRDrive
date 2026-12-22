@@ -2009,25 +2009,25 @@
    "seconds": 0.7
   },
   {
-   "key": "6a254c34e3e52fcf",
+   "key": "f5fafedf83f7b16e",
    "row": "-",
    "file": "scripts/ledger_check.py",
-   "breaks": "a gate on a busy machine waits for hours",
-   "result": "INVALID",
-   "reason": "old text found 0 times, not once",
+   "breaks": "a gate on a busy machine waits ten times as long as allowed",
+   "result": "CAUGHT",
+   "reason": "",
    "tests": {
     "tests/test_p0_tooling.py::test_settling_gives_up_so_that_the_timing_test_can_say_the_machine_is_busy": {
-     "caught": false,
-     "how": "not run",
-     "line": "",
-     "message": ""
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1081: assert 60 <= now[0] <= 70",
+     "message": "AssertionError: assert 600.0 <= 70"
     }
    },
    "sha256": {
     "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.0
+   "seconds": 1.0
   },
   {
    "key": "1b862b176f38563d",

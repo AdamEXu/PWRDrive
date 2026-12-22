@@ -986,13 +986,13 @@ breaks = "the timing tests start while the machine is still busy with the tests 
 row = "-"
 tests = ["tests/test_p0_tooling.py::test_settling_gives_up_so_that_the_timing_test_can_say_the_machine_is_busy"]
 file = "scripts/ledger_check.py"
-old = """limit: float = 900.0) -> None:
+old = """limit: float = 3600.0) -> None:
     \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
     end = time.monotonic() + limit"""
-new = """limit: float = 900.0) -> None:
+new = """limit: float = 3600.0) -> None:
     \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
     end = time.monotonic() + 10 * limit"""
-breaks = "a gate on a busy machine waits for hours"
+breaks = "a gate on a busy machine waits ten times as long as allowed"
 
 [[mutation]]
 row = "-"
