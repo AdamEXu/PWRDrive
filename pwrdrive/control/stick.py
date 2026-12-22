@@ -116,8 +116,8 @@ class Hid(Protocol):
 
 
 class ReadOnly:
-    """A HID device that can only be read and closed: it keeps those two methods and drops the
-    device, so there is no write, output or feature report to reach."""
+    """A HID device that can only be read and closed: it holds those two bound methods and offers
+    nothing else, so no caller can reach a write, output or feature report through it."""
 
     __slots__ = ("_read", "_close")
 
@@ -134,28 +134,49 @@ class ReadOnly:
 class Darwin:
     """The macOS calls that hidapi's library exports and its Python module does not."""
 
-    def __init__(self, module: Any):
-        lib = ctypes.CDLL(module.__file__)
+    def __init__(self, lib: Any):
         try:
-            self.restart = lib.hid_exit
+            self._init, self._exit = lib.hid_init, lib.hid_exit
             self._set = lib.hid_darwin_set_open_exclusive
             self._get = lib.hid_darwin_get_open_exclusive
         except AttributeError as e:
             raise RuntimeError("this hidapi cannot open devices shared on macOS") from e
-        self.restart.argtypes, self.restart.restype = [], ctypes.c_int
+        self._init.argtypes, self._init.restype = [], ctypes.c_int
+        self._exit.argtypes, self._exit.restype = [], ctypes.c_int
         self._set.argtypes, self._set.restype = [ctypes.c_int], None
         self._get.argtypes, self._get.restype = [], ctypes.c_int
 
+    def restart(self) -> None:
+        self._exit()
+
     def share(self) -> bool:
+        """`hid_open_path` calls `hid_init`, which sets exclusive mode if hidapi is not running
+        yet, so shared mode holds only when it is set after hidapi has started."""
+        if self._init() != 0:
+            return False
         self._set(0)
+        return self.shared()
+
+    def shared(self) -> bool:
         return self._get() == 0
+
+
+# hidapi's device manager and its exclusive mode are one per process, without a lock of their own.
+HIDAPI = threading.Lock()
+
+
+def serial(found: dict) -> str:
+    return found.get("serial_number") or ""
 
 
 class HidApi:
     """The `hidapi` package. `find` starts hidapi afresh on the calling thread: on macOS its
     device list is updated by the run loop of the thread that initialised it, and `import hid`
     initialises it on the main thread, so a replugged stick could stay invisible to the reader.
-    hidapi's start also sets macOS's exclusive mode, so every open sets it off and checks."""
+    Every open sets macOS's exclusive mode off and checks it before and after.
+
+    The first stick opened is the only one it finds from then on. Without serial numbers a stick
+    that comes back at a new path is taken for it unless it was already there beside it."""
 
     def __init__(self, module: Any = None, darwin: Any = None):
         if module is None:
@@ -163,32 +184,52 @@ class HidApi:
         self.hid = module
         self.darwin = darwin
         if darwin is None and sys.platform == "darwin":
-            self.darwin = Darwin(module)
-        if self.darwin is not None:
-            self.darwin.restart()
+            self.darwin = Darwin(ctypes.CDLL(module.__file__))
+        self._chosen: dict | None = None
+        self._seen: set[bytes] = set()
+        self._others: set[bytes] = set()
+        with HIDAPI:
+            if self.darwin is not None:
+                self.darwin.restart()
 
     def find(self) -> dict | None:
-        if self.darwin is not None:
-            self.darwin.restart()
-        found = [
-            d
-            for d in self.hid.enumerate(VID, PID)
-            if d["usage_page"] == USAGE_PAGE and d["usage"] == USAGE_JOYSTICK
-        ]
+        with HIDAPI:
+            if self.darwin is not None:
+                self.darwin.restart()
+            listed = self.hid.enumerate(VID, PID)
+        joystick = (USAGE_PAGE, USAGE_JOYSTICK)
+        found = [d for d in listed if (d["usage_page"], d["usage"]) == joystick]
         found.sort(key=lambda d: (d["interface_number"] < 0, d["interface_number"], d["path"]))
+        self._seen = {d["path"] for d in found}
+        if self._chosen is not None:
+            found = self._mine(found, self._chosen)
         return found[0] if found else None
 
+    def _mine(self, found: list[dict], chosen: dict) -> list[dict]:
+        same = [d for d in found if serial(d) == serial(chosen)]
+        return [d for d in same if d["path"] == chosen["path"]] or [
+            d for d in same if d["path"] not in self._others
+        ]
+
     def open(self, found: dict) -> Device:
-        if self.darwin is not None and not self.darwin.share():
-            raise OSError("hidapi would open the stick exclusively")
-        device = self.hid.device()
-        device.open_path(found["path"])
+        with HIDAPI:
+            if self.darwin is not None and not self.darwin.share():
+                raise OSError("hidapi would open the stick exclusively")
+            device = self.hid.device()
+            device.open_path(found["path"])
+            if self.darwin is not None and not self.darwin.shared():
+                device.close()
+                raise OSError("hidapi opened the stick exclusively, closed it again")
+        self._chosen, self._others = found, self._seen - {found["path"]}
         return ReadOnly(device)
 
 
 def describe(found: Any) -> str:
     name = found.get("product_string") or "flightstick"
-    return f"{name} {VID:04x}:{PID:04x}, interface {found.get('interface_number')}"
+    return (
+        f"{name} {VID:04x}:{PID:04x}, interface {found.get('interface_number')}, "
+        f"serial {serial(found) or 'none'}, path {found['path'].decode(errors='replace')}"
+    )
 
 
 def say(text: str) -> None:
@@ -216,7 +257,12 @@ class StickReader:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._trouble_said = False
-        self.reports = 0
+        self._reports = 0
+
+    @property
+    def reports(self) -> int:
+        with self._lock:
+            return self._reports
 
     def start(self) -> StickReader:
         self._thread = threading.Thread(target=self._run, name="flightstick", daemon=True)
@@ -261,7 +307,11 @@ class StickReader:
             self._new.append(None)
         with contextlib.suppress(*DEVICE_ERRORS):
             device.close()
-        self._trouble(f"LOST: {why}, commanding zero motion")
+        if self.reports:
+            self._trouble(f"LOST: {why}, commanding zero motion")
+        else:
+            self._trouble(f"opened but it has not reported ({why}); it is not in control yet and "
+                          "a keyboard fallback still drives")  # fmt: skip
         self._stop.wait(self._reopen_s)
 
     def _heard(self, sample: Sample, found: Any, first: bool) -> None:
@@ -272,7 +322,7 @@ class StickReader:
         with self._lock:
             self._latest = sample
             self._new.append(sample)
-            self.reports += 1
+            self._reports += 1
 
     def _run(self) -> None:
         device: Device | None = None
@@ -300,4 +350,5 @@ class StickReader:
                 self._lost(device, f"no input report for {self._silent_s:.1f} s")
                 device = None
         if device is not None:
-            device.close()
+            with contextlib.suppress(*DEVICE_ERRORS):
+                device.close()

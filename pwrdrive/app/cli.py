@@ -700,6 +700,7 @@ class AppUxState:
         self._prev_match_state = 0
         self._teleop_flash_until = 0.0
         self._toasts: list[tuple[str, float]] = []  # (msg, expiry_wall_time)
+        self.standing: str | None = None  # shown under the toasts for as long as it is set
 
     def toast(self, msg: str, now: float) -> None:
         """Push a transient UX toast (deduped against the current tail)."""
@@ -742,7 +743,10 @@ class AppUxState:
             teleop_flash=now < self._teleop_flash_until,
             help_visible=self.help_visible,
             feeds_available=self.feeds_available,
-            toasts=tuple(m for (m, _) in self._toasts[-4:]),
+            toasts=(
+                *(m for (m, _) in self._toasts[-4:]),
+                *([self.standing] if self.standing else []),
+            ),
             auton_name=self._auton_name,
             strict_auto=self._strict_auto,
             auto_human=self._auto_human,
@@ -945,10 +949,9 @@ def run_windowed(
         manager.process_events()
 
     keyboard = KeyboardSource(config.robot_params)
+    red = _driver_alliance(config) == "red"
     flightstick = (
-        FlightstickSource(
-            config.robot_params, stick, red=_driver_alliance(config) == "red", fallback=keyboard
-        )
+        FlightstickSource(config.robot_params, stick, red=red, fallback=keyboard)
         if stick is not None
         else None
     )
@@ -989,7 +992,7 @@ def run_windowed(
     if manager is not None:
         _print_control_map(manager)
     elif flightstick is not None:
-        print("\n".join(control_map_lines()))
+        print("\n".join(control_map_lines(red)))
     elif not pads:
         print("note: controllers disabled (--no-pad); the keyboard drives")
     if mesh_notice is not None:
@@ -1130,8 +1133,8 @@ def run_windowed(
                         sources = _build_sources(config, keyboard=keyboard, manager=manager)
                         auto_human = _auto_human_drive_mask(config, sources)
             labels = _source_labels(config, sources, manager)
-            if flightstick is not None and flightstick.lost:
-                ux.toast(_STICK_LOST_TOAST, now)
+            if flightstick is not None:
+                ux.standing = _STICK_LOST_TOAST if flightstick.lost else None
 
             controls = _controls_from_sources(
                 sources, state, config.num_robots, auton_sources, auto_human
