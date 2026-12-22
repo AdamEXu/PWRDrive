@@ -27,19 +27,92 @@ refuse_another_run() {
     done
 }
 
-# Wait for the GPU lock and take it for the script named $1 ("BRANCH SCRIPT"). It goes with this
-# shell, except that a run that succeeds leaves it in place while $lock.hold exists, for an
-# evaluation; delete both after that. A lock whose script was killed is taken over by the next run
-# of the same script; any other is waited for.
+# The shell keeps fd 9 open through the EXIT trap. Its directory inode stays the same
+# when the claim is removed, and the kernel drops the flock even after SIGKILL.
+try_gpu_lock() {
+    uv run --no-sync python -I -S - "$lock" "$1" "$claim" <<'PYTHON'
+import fcntl
+import os
+import sys
+
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit(75)
+
+import re
+import stat
+import tempfile
+import time
+from pathlib import Path
+
+path, label, claim = sys.argv[1:]
+lock = Path(path)
+
+
+def reclaimable(info):
+    if not stat.S_ISREG(info.st_mode) or os.path.lexists(path + ".hold"):
+        return False
+    if not info.st_size:
+        return time.time() - info.st_mtime >= 60
+    previous = lock.read_bytes()
+    match = re.fullmatch(re.escape(label.encode()) + rb" pid ([1-9][0-9]*), [^\n]+\n", previous)
+    if not match:
+        return False
+    # Only legacy claims can have a live owner without the directory flock.
+    if previous.endswith(b" [flock]\n"):
+        return True
+    try:
+        os.kill(int(match[1]), 0)
+    except ProcessLookupError:
+        return True
+    except (PermissionError, OverflowError, ValueError):
+        pass
+    return False
+
+
+# Give a pre-flock launcher one polling interval to finish writing or clearing.
+clearing = Path(path + ".clearing")
+if clearing.is_dir():
+    if time.time() - clearing.stat().st_mtime < 60:
+        print(f"waiting for {clearing}")
+        sys.exit(75)
+    clearing.rmdir()
+
+try:
+    info = lock.lstat()
+except FileNotFoundError:
+    pass
+else:
+    if not reclaimable(info):
+        sys.exit(75)
+    lock.unlink()
+
+with tempfile.NamedTemporaryFile(dir=lock.parent) as pending:
+    pending.write((claim + "\n").encode())
+    pending.flush()
+    try:
+        os.link(pending.name, lock)
+    except FileExistsError:
+        sys.exit(75)
+PYTHON
+}
+
 take_gpu_lock() {
-    claim="driving: $1 pid $$, $(date)"
-    trap 'release_gpu_lock $?' EXIT
+    label="driving: $1"
+    claim="$label pid $$, $(date) [flock]"
     trap 'exit 1' INT TERM HUP
-    # noclobber creates the file with O_EXCL: of several scripts only one can.
-    until (set -C; echo "$claim" > "$lock") 2>/dev/null; do
-        clear_dead_lock "$1" && continue
+    while :; do
+        exec 9<"${lock%/*}" || exit 1
+        if try_gpu_lock "$label"; then
+            trap 'release_gpu_lock $?' EXIT
+            return
+        else
+            status=$?
+        fi
+        exec 9<&-
+        [ "$status" -eq 75 ] || exit "$status"
         say "waiting for the GPU lock: $(cat "$lock" 2>/dev/null)"
-        [ ! -d "$lock.clearing" ] || say "$lock.clearing is there; delete it if no script is starting"
         sleep 60
     done
 }
@@ -52,22 +125,6 @@ release_gpu_lock() {
         rm -f "$lock.hold" "$lock"
         say "lock released"
     fi
-}
-
-# One script at a time, or a second one could delete the lock that the first took meanwhile.
-clear_dead_lock() (
-    trap '' INT TERM HUP
-    mkdir "$lock.clearing" 2>/dev/null || exit 1
-    lock_is_dead "$1" && rm "$lock"
-    cleared=$?
-    rmdir "$lock.clearing"
-    exit $cleared
-)
-
-# The hold is looked at last: a script that succeeds makes it before it ends.
-lock_is_dead() {
-    pid=$(sed -n "s|^driving: $1 pid \([0-9][0-9]*\),.*|\1|p" "$lock" 2>/dev/null)
-    [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && [ ! -e "$lock.hold" ]
 }
 
 # Run a trainer; after a crash run it again with --resume, up to 5 runs in all.

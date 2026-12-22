@@ -34,5 +34,12 @@ if [ ! -e runs/learned_driving/v6/driver.npz ]; then
     say "picking"
     nice -n 15 caffeinate -i uv run python -m $P pick --run main --to runs/learned_driving/v6/driver.npz --threads 6 || exit 1
 fi
-touch "$lock.hold"
+if ! touch "$lock.hold" || [ ! -f "$lock.hold" ]; then
+    say "could not touch the evaluation hold at $lock.hold"
+    if [ ! -e "$lock.hold" ] && [ "$(cat "$lock")" = "$claim" ]; then
+        ln "$lock" "$lock.hold" || say "evaluation lock could not be reserved"
+    fi
+    trap 'release_gpu_lock 0' EXIT
+    exit 1
+fi
 say "done"

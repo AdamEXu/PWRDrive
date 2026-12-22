@@ -4,9 +4,11 @@ wait for other GPU jobs sees every trainer."""
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -181,6 +183,9 @@ class Sandbox:
                 assert "/Volumes" not in text
             (self.scripts / source.name).write_text(text)
         uv = """
+            if [ "$1 $2 $3 $4 $5 $6" = "run --no-sync python -I -S -" ]; then
+                exec "$REAL_UV" "$@"
+            fi
             echo "$*" >> "$CALLS"
             n=$(wc -l < "$CALLS" | tr -d " ")
             c=$(sed -n "${n}p" "$CODES")
@@ -194,6 +199,8 @@ class Sandbox:
             (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
             (stubs / name).chmod(0o755)
         self.env = {
+            "HOME": str(tmp_path), "REAL_UV": shutil.which("uv"), "UV_PYTHON": sys.executable,
+            "UV_OFFLINE": "1", "TMPDIR": str(tmp_path),
             "PATH": f"{stubs}:/usr/bin:/bin", "CALLS": str(self.calls), "LOCK": str(self.lock),
             "CODES": str(tmp_path / "codes"), "SEEN": str(tmp_path / "seen"),
         }  # fmt: skip
@@ -423,3 +430,103 @@ def test_a_dead_lock_is_cleared_by_one_script_at_a_time(tmp_path, script, dead_p
     code, output, _ = box.run(script, "5")
     assert code == 4 and f"{box.lock}.clearing" in output
     assert box.seen.read_text() == claim_of(script, dead_pid)
+
+
+@contextmanager
+def lock_process(box, name):
+    commands = """
+        . "$1"
+        lock=$LOCK
+        sed() {
+            result=$(command sed "$@")
+            if [ "$name" = B ]; then touch "$SEEN.paused"; read -r resume; fi
+            echo "$result"
+        }
+        sleep() {
+            if [ "$name" = B ] && [ ! -e "$SEEN.paused" ]; then
+                touch "$SEEN.paused"
+                read -r resume
+            else
+                touch "$SEEN.$name.waiting"
+                exit 75
+            fi
+        }
+        name=$2
+        take_gpu_lock "feat/driver-v5 train_v5.sh"
+        touch "$SEEN.$name.owner"
+        read -r finish
+    """
+    job = subprocess.Popen(
+        ["/bin/sh", "-c", commands, "sh", box.scripts / "lib.sh", name],
+        env=box.env,
+        cwd=box.work,
+        stdin=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        yield job
+    finally:
+        job.kill()
+        job.wait()
+        job.stdin.close()
+
+
+def wait_for_marker(box, job, *names):
+    deadline = time.monotonic() + TIMEOUT
+    while not any(box.seen.with_suffix("." + name).exists() for name in names):
+        assert time.monotonic() < deadline, (names, job.poll())
+        time.sleep(0.01)
+
+
+def test_a_stale_check_cannot_evict_a_new_owner(tmp_path):
+    box = Sandbox(tmp_path)
+    with lock_process(box, "A") as first:
+        wait_for_marker(box, first, "A.owner")
+        with lock_process(box, "B") as contender:
+            wait_for_marker(box, contender, "paused")
+            first.communicate("release\n", timeout=TIMEOUT)
+            assert first.returncode == 0 and not box.lock.exists()
+            with lock_process(box, "C") as successor:
+                wait_for_marker(box, successor, "C.owner")
+                claim = box.lock.read_text()
+                contender.stdin.write("resume\n")
+                contender.stdin.flush()
+                wait_for_marker(box, contender, "B.owner", "B.waiting")
+                assert successor.poll() is None and box.lock.read_text() == claim
+                assert not (tmp_path / "seen.B.owner").exists()
+
+
+def test_a_reused_pid_does_not_protect_a_killed_owner(tmp_path):
+    box = Sandbox(tmp_path, [4], on_sleep='touch "$SEEN"; rm "$LOCK"')
+    with lock_process(box, "A") as first:
+        wait_for_marker(box, first, "A.owner")
+    claim = box.lock.read_text()
+    box.lock.write_text(claim.replace(f"pid {first.pid},", f"pid {os.getpid()},"))
+    assert box.run("train_v5.sh", "5")[0] == 4
+    assert not box.seen.exists()
+
+
+@pytest.mark.parametrize("remnant", ["empty", "clearing"])
+def test_a_crash_during_lock_maintenance_does_not_block_recovery(tmp_path, dead_pid, remnant):
+    box = Sandbox(tmp_path, [4], on_sleep='touch "$SEEN"; rm "$LOCK"')
+    if remnant == "empty":
+        box.lock.touch()
+        leftover = box.lock
+    else:
+        box.lock.write_text(claim_of("train_v5.sh", dead_pid))
+        leftover = Path(f"{box.lock}.clearing")
+        leftover.mkdir()
+    os.utime(leftover, (1, 1))
+    assert box.run("train_v5.sh", "5")[0] == 4
+    assert not box.seen.exists() and not any(box.work.iterdir())
+
+
+def test_v6_reports_a_failed_evaluation_hold(tmp_path):
+    box = Sandbox(tmp_path)
+    touch = tmp_path / "stubs" / "touch"
+    touch.write_text("#!/bin/sh\nexit 1\n")
+    touch.chmod(0o755)
+    code, output, calls = box.run("train_v6.sh", "5")
+    assert len(calls) == 2
+    assert code != 0 and "done" not in output and "evaluation" in output
+    assert box.lock.exists() and box.hold.exists()
