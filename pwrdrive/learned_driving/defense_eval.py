@@ -26,6 +26,7 @@ import numpy as np
 
 from . import arena_kernel as ak
 from . import strategist as sg
+from . import targets as tg
 from .arena_config import MAX_ROBOTS, ArenaConfig, arena_kernel_config
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
@@ -45,12 +46,23 @@ from .geometry import njit
 from .human_config import SCORING_AT, game, human_arrays
 from .human_kernel import (
     DEFEND,
+    DRIVE,
     M_BANKED,
+    M_FINAL,
+    M_KIND,
+    M_MAIN_X,
+    M_MAIN_Y,
     M_MODE,
+    M_OBEYS,
     M_SCORES,
+    PICKUP,
+    SCORE,
     T_DEFEND,
     T_DIES_AT,
     T_FULL_TIME,
+    T_LOCAL,
+    _keep_out,
+    _set_goal,
     go_climb,
     hub_active,
     must_not_touch,
@@ -70,8 +82,8 @@ N_REASONS = len(sg.REASONS)
 # Per match: points and scores by robot, then the defender's fouls and contact, then what the
 # strategist did: switches, defending with our hub on and off, holding a post, seconds with more
 # of our alliance across the 2025 line than the cap allows, whether our hub was the first off,
-# defending and switches by 5 s of the match, and evaluations by reason. A switch is between
-# offense or an errand and defense or a post.
+# defending and switches by 5 s of the match, evaluations by reason, and offense targets changed
+# by reason (`targets`). A switch is between offense or an errand and defense or a post.
 O_POINTS, O_SCORES = 0, MAX_ROBOTS
 (
     O_MINOR,
@@ -91,8 +103,10 @@ O_POINTS, O_SCORES = 0, MAX_ROBOTS
 O_BINS = O_OURS_FIRST_OFF + 1
 O_SWITCH_BINS = O_BINS + N_BINS
 O_REASONS = O_SWITCH_BINS + N_BINS
-O_SIZE = O_REASONS + N_REASONS
+O_TARGETS = O_REASONS + N_REASONS
+O_SIZE = O_TARGETS + len(tg.REASONS)
 NEW_TOUCH_S = 0.5
+N_SPOTS = 6
 
 
 @njit
@@ -124,7 +138,45 @@ def _over_cap(w, F, K):
 
 
 @njit
-def _our_move(w, F, K, P, passages, C, offense, mem, o):
+def _aim(w, F, K, R, aim, o):
+    """The strategist's say in our robot's offense target: a new leg's spot is checked against
+    occupied trench lanes, and a spot covered for long enough is given up (`targets`)."""
+    D, T, places, mirrored = R
+    tst, cand, cost, waits, rng = aim
+    m = w.hm[0]
+    kind = int(m[M_KIND])
+    if T[tg.T_ON] == 0.0 or m[M_MODE] != DRIVE or (kind != SCORE and kind != PICKUP):
+        return
+    local, team = w.ht[0, T_LOCAL] == 1.0, int(w.team[0])
+    x, y = m[M_MAIN_X], m[M_MAIN_Y]
+    reason, at = tg.KEPT, 0
+    new = not (tst[tg.S_X] == x and tst[tg.S_Y] == y)
+    if new or tg.cover_timer(T, tst, w.tick * TICK, w, x, y):
+        cand[0, 0], cand[0, 1], cand[0, 2] = x, y, 0.0
+        cand[0, 3] = tg.place_value(F, places, kind, local, team, mirrored, x, y)
+        n = 1 + tg.spots(F, T, places, kind, local, team, mirrored, w, rng, cand[1:],
+                         cand.shape[0] - 1, 1.0)  # fmt: skip
+        if m[M_OBEYS] == 1.0:
+            for i in range(1, n):
+                cand[i, 0], cand[i, 1] = _keep_out(w, F, K, 0, cand[i, 0], cand[i, 1], 0.0)
+        if new:
+            at, reason = tg.choose(F, D, T, w, cand, n, waits, cost)
+        else:
+            at, reason = tg.instead(F, D, T, w, cand, n, waits, cost)
+            at = max(at, 0)
+    if reason != tg.KEPT:
+        x, y = cand[at, 0], cand[at, 1]
+        m[M_MAIN_X], m[M_MAIN_Y] = x, y
+        if m[M_FINAL] == 1.0:
+            _set_goal(w, F, 0, x, y)
+        o[O_TARGETS + reason] += 1.0
+    if new or reason != tg.KEPT:
+        tst[tg.S_X], tst[tg.S_Y], tst[tg.S_SINCE] = x, y, -1.0
+        tg.cover_timer(T, tst, w.tick * TICK, w, x, y)
+
+
+@njit
+def _our_move(w, F, K, P, passages, C, offense, mem, R, aim, o):
     """Our robot's command under the strategist; `held` is its mode, mark and errand."""
     st, seen, sst, sout, me, opp, held = mem
     first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
@@ -148,11 +200,13 @@ def _our_move(w, F, K, P, passages, C, offense, mem, o):
         return shadow_follow(w, F, K, 0, P, st, seen, passages, mark)
     if now == sg.POST:
         return hold_post(w, F, K, 0, P, st, seen, sout[sg.O_POST_X], sout[sg.O_POST_Y])
+    if now == sg.OFFENSE:
+        _aim(w, F, K, R, aim, o)
     return human_decide(w, F, K, 0)
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offense, out):
+def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offense, R, out):
     for q in nb.prange(S.shape[0]):
         w = S[q]
         S[q] = ak._BLANK[0]
@@ -177,6 +231,10 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
         first_off = float((w.seed >> np.uint64(11)) & np.uint64(1))
         held = np.array([sg.OFFENSE, -1.0, 0.0])
         mem = (st, seen, sst, sout, me, opp, held)
+        tst = np.empty(tg.STATE)
+        tg.reset(tst)
+        rng = np.array([np.uint64(seeds[q]) ^ np.uint64(0x5BD1E995) | np.uint64(1)])
+        aim = (tst, np.zeros((N_SPOTS, 4)), np.zeros(N_SPOTS), np.zeros(F.lane.shape[0]), rng)
         cs = np.empty(MAX_CONTACTS, CONTACT)
         V, H = np.empty((MAX_ROBOTS, 4, 2)), np.empty((MAX_ROBOTS, 4, 3))
         work = np.empty((5, 4))
@@ -201,7 +259,8 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
                         if j == 0 and arm == STRATEGIST:
                             if tick > quits[0]:
                                 quits[0], held[2] = 1e18, 1.0
-                            cx, cy, cw = _our_move(w, F, K, P, passages, C, offense, mem, o)
+                            cx, cy, cw = _our_move(w, F, K, P, passages, C, offense, mem, R,
+                                                   aim, o)  # fmt: skip
                             ak._send(w, K, j, cx, cy, cw)
                             continue
                         if tick > quits[j]:
@@ -211,6 +270,8 @@ def _matches(S, F, K, seeds, levels, leave, arm, P, passages, samples, C, offens
                             cx, cy, cw = shadow_decide(w, F, K, 0, P, st, seen, passages)
                             w.mark[0] = int(st[0])
                         else:
+                            if j == 0 and arm == NONE and quits[0] < 1e18:
+                                _aim(w, F, K, R, aim, o)
                             cx, cy, cw = human_decide(w, F, K, j)
                     ak._send(w, K, j, cx, cy, cw)
             for i in range(w.n):
@@ -278,11 +339,14 @@ def play_arm(
     offense: float = 0.0,
     scale: dict[str, float] | None = None,
     strategy: dict | None = None,
+    targets: dict | None = None,
     **shadow,
 ) -> np.ndarray:
     """(match, O_SIZE) for one arm. The same seed gives the same robots in every arm. `scale`
     multiplies the game's capacity, fire rate or accuracy ("accuracy" is the points per FUEL or
-    per visit) for every robot; the strategist keeps its own guesses, changed by `strategy`."""
+    per visit) for every robot; the strategist keeps its own guesses, changed by `strategy`,
+    and picks our robot's offense targets, in `none` too, as `targets` says
+    (`targets.TargetConfig`; {"on": 0} leaves them to its own play, as stage 2 did)."""
     g = game(name)
     K = _kernel_config(g, scale)
     rng = np.random.default_rng([seed, 7])
@@ -294,9 +358,11 @@ def play_arm(
     samples = round((g.teleop[1] - g.teleop[0]) / DT) + SETTLE_TICKS // 5
     out = np.zeros((matches, O_SIZE))
     S = np.zeros(matches, ak.WORLD)
+    F = g.field.arrays
+    R = (tg.lane_tables(F), tg.params(**(targets or {})), g.places, bool(g.mirrored))
     with thread_limit(threads):
-        _matches(S, g.field.arrays, K, seeds, levels, leave, ARMS[arm], P, passage_table(g),
-                 samples, C, float(offense), out)  # fmt: skip
+        _matches(S, F, K, seeds, levels, leave, ARMS[arm], P, passage_table(g), samples, C,
+                 float(offense), R, out)  # fmt: skip
     return out
 
 
@@ -498,6 +564,48 @@ def strategy(name: str, matches: int, seed: int, threads: int) -> dict:
     return result
 
 
+def targets(name: str, matches: int, seed: int, threads: int) -> dict:
+    """Offense alone and the strategist at 0, each leaving our robot's offense targets to its
+    own play (stage 2) or choosing them (`targets`), paired on the same seeds; every arm against
+    stage 2's offense alone, and the strategist against offense alike."""
+    off = {"on": 0.0}
+    arms = {
+        "offense, stage 2": play_arm(name, "none", matches, seed, threads, targets=off),
+        "offense, targets": play_arm(name, "none", matches, seed, threads),
+        "strategist +0, stage 2": play_arm(name, "strategist", matches, seed, threads,
+                                           targets=off),
+        "strategist +0, targets": play_arm(name, "strategist", matches, seed, threads),
+    }  # fmt: skip
+    base, stage2 = arms["offense, stage 2"], arms["strategist +0, stage 2"]
+    result = {}
+    for arm, o in arms.items():
+        changed = o[:, O_TARGETS : O_TARGETS + len(tg.REASONS)].mean(0)
+        result[arm] = {
+            "net margin": interval(net(name, o)),
+            "vs offense": interval(net(name, o) - net(name, base)),
+            "vs offense alike": interval(net(name, o) - net(name, arms[arm.replace(
+                "strategist +0", "offense")])),
+            "vs stage 2": interval(net(name, o) - net(name, stage2)),
+            "ours": interval(ours(o)),
+            "fouls": interval(fouls(o)),
+            "defending s": interval(o[:, O_DEFENDING]),
+            "switches": interval(o[:, O_SWITCHES]),
+            "targets changed": {tg.REASONS[k]: round(float(changed[k]), 3)
+                                for k in range(1, len(tg.REASONS)) if changed[k]},
+        }  # fmt: skip
+    return result
+
+
+def show_targets(name: str, result: dict) -> None:
+    print(f"== {name}")
+    for arm, rows in result.items():
+        print(f"  {arm:24} net {rows['net margin']}  vs offense {rows['vs offense']}  "
+              f"vs offense alike {rows['vs offense alike']}  "
+              f"vs stage 2 {rows['vs stage 2']}  fouls {rows['fouls'].mean:.2f}  "
+              f"defending {rows['defending s'].mean:5.1f} s  "
+              f"{rows['targets changed']}")  # fmt: skip
+
+
 def show_strategy(name: str, result: dict) -> None:
     print(f"== {name}")
     for arm, rows in result["arms"].items():
@@ -572,7 +680,7 @@ def realism(matches: int, seed: int, jobs: int, habits: dict | None = None) -> d
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("action", choices=("baseline", "realism", "calibrate", "strategy"))
+    p.add_argument("action", choices=("baseline", "realism", "calibrate", "strategy", "targets"))
     p.add_argument("--game", action="append", help="2025, 2026, ...; repeatable")
     p.add_argument("--matches", type=int, default=600)
     p.add_argument("--seed", type=int, default=20261221)
@@ -596,6 +704,9 @@ def main() -> None:
         elif args.action == "strategy":
             results[name] = strategy(name, args.matches, args.seed, args.threads)
             show_strategy(name, results[name])
+        elif args.action == "targets":
+            results[name] = targets(name, args.matches, args.seed, args.threads)
+            show_targets(name, results[name])
         else:
             results[name] = baseline(
                 name, args.matches, args.seed, tuple(args.ratios), args.threads

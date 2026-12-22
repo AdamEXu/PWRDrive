@@ -11,7 +11,11 @@ auto routine, without the filter.
 
 FSD either plays on its own, to pickup and scoring spots in turn, or drives a trip to a target
 (`trip_to`); near a trip's target a docking controller brings the robot to rest on it, and
-`hold` stops it where it is. Every one of these goes through the filter too.
+`hold` stops it where it is. Every one of these goes through the filter too. While a robot
+covers a trip's target ours waits beside it. `target_reason` says so, or, shown but not driven
+as the strategist's stance is, what `learned_driving.targets` would make of own play's spot: give
+it up for one of similar value when its quick route waits behind a robot in a trench, or for
+another or the spot beside it when it has been covered for a second.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from pwrdrive.learned_driving import arena_kernel as ak
+from pwrdrive.learned_driving import targets as tg
 from pwrdrive.learned_driving.arena_config import (
     HUMAN_MATCH,
     MAX_ROBOTS,
@@ -35,7 +40,14 @@ from pwrdrive.learned_driving.arena_config import (
 from pwrdrive.learned_driving.arena_policy import ArenaPolicy
 from pwrdrive.learned_driving.config import TICK
 from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, REPO_ROOT, load_field
-from pwrdrive.learned_driving.geometry import keepout_gap, push_to_free, route, route_table, wrap
+from pwrdrive.learned_driving.geometry import (
+    keepout_gap,
+    njit,
+    push_to_free,
+    route,
+    route_table,
+    wrap,
+)
 from pwrdrive.learned_driving.human_config import KINDS, game
 from pwrdrive.learned_driving.shield import (
     PARTNER_HARD_MPS,
@@ -89,6 +101,29 @@ MEASURED = {
     "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%); "
     "behind the safety filter 0.0%, arriving on 99.1%",
 }
+
+
+N_SPOTS = 6
+
+
+@njit
+def _choose(S, F, D, T, cand, n, waits, cost):
+    return tg.choose(F, D, T, S[0], cand, n, waits, cost)
+
+
+@njit
+def _instead(S, F, D, T, cand, n, waits, cost):
+    return tg.instead(F, D, T, S[0], cand, n, waits, cost)
+
+
+@njit
+def _covered_long(S, T, st, t, x, y):
+    return tg.cover_timer(T, st, t, S[0], x, y)
+
+
+@njit
+def _spots(S, F, T, places, kind, team, mirrored, rng, cand, n, travel):
+    return tg.spots(F, T, places, kind, False, team, mirrored, S[0], rng, cand, n, travel)
 
 
 class Mode(StrEnum):
@@ -220,6 +255,12 @@ class SimWorld:
         self.play: tuple[float, float, float] | None = None
         self.last: Prediction | None = None
         self.next_kind = PICKUP
+        self.lanes = tg.lane_tables(self.F)
+        self.T = tg.params(clearance=self.config.target_clearance)
+        self.spot_rng = np.array([(seed * 0x9E3779B97F4A7C15) % 2**64 | 1], np.uint64)
+        self.cover = np.empty(tg.STATE)
+        tg.reset(self.cover)
+        self.target_reason: tuple[int, float] = (tg.KEPT, 0.0)
         self.dwell_until = -1.0
         self.events: list[Event] = []
         self.counts: Counter[tuple[Mode, str]] = Counter()
@@ -295,12 +336,14 @@ class SimWorld:
         if yaw is None:
             yaw = float(self.w["yaw"][0])
         self.trip = (float(x), float(y), wrap(float(yaw)))
+        self.target_reason = (tg.KEPT, 0.0)
         self._drive_to(self.trip)
 
     def own_play(self) -> None:
         """In FSD, leave any trip and go back to pickup and scoring spots in turn."""
         if self.trip is not None:
             self.trip = None
+            self.target_reason = (tg.KEPT, 0.0)
             self._drive_to(self._next_play())
 
     def plan(self) -> Plan:
@@ -410,6 +453,7 @@ class SimWorld:
         twin.state, twin.obs, twin.action = self.state.copy(), self.obs.copy(), self.action.copy()
         twin.own, twin.scratch = self.own.copy(), kernel.scratch()
         twin.mask = self.mask.copy()
+        twin.spot_rng, twin.cover = self.spot_rng.copy(), self.cover.copy()
         twin.rng = np.random.default_rng(0)
         twin.events, twin.counts = [], Counter()
         twin.interventions, twin.steps_in = Counter(), []
@@ -428,6 +472,11 @@ class SimWorld:
         twin.set_mode(Mode.FSD)
         twin.engage_check((self.F.length / 2, self.F.width / 2, None), True)
         x, y, *_ = twin.pose()
+        cand, n = twin._candidates(SCORE, (x, y, 0.0), 1.0)
+        waits, cost = np.zeros(self.F.lane.shape[0]), np.zeros(N_SPOTS)
+        _choose(twin.state, self.F, self.lanes, self.T, cand, n, waits, cost)
+        _instead(twin.state, self.F, self.lanes, self.T, cand, n, waits, cost)
+        _covered_long(twin.state, self.T, twin.cover, 0.0, x, y)
         twin.trip_to(x + 0.05, y, None)
         for _ in range(2 * self.dt_ticks):
             twin.step()
@@ -442,6 +491,8 @@ class SimWorld:
         if int(self.w["tick"]) % self.dt_ticks == 0:
             if self.mode == Mode.FSD and self.trip is not None:
                 self._wait_if_covered()
+            elif self.mode == Mode.FSD and self.dwell_until < 0.0:
+                self._judge_cover()
             if self.mode in DRIVEN:
                 plan = self.plan()
                 states = None if self.shield is None or not plan.shield else self.shield.states
@@ -465,8 +516,45 @@ class SimWorld:
         covered = self.covered(self.trip[0], self.trip[1])
         if covered and self.target == self.trip:
             self._drive_to(self.staging(*self.trip))
+            moved = math.hypot(self.target[0] - self.trip[0], self.target[1] - self.trip[1])
+            self.target_reason = (tg.TAP, moved)
         elif not covered and self.target != self.trip:
             self._drive_to(self.trip)
+            self.target_reason = (tg.KEPT, 0.0)
+
+    def _candidates(self, kind: int, first: tuple[float, float, float], value: float):
+        cand = np.zeros((N_SPOTS, 4))
+        cand[0] = (*first, value)
+        team = int(self.w["team"][0])
+        n = 1 + _spots(self.state, self.F, self.T, self.game.places, kind, team,
+                       self.game.mirrored, self.spot_rng, cand[1:], N_SPOTS - 1,
+                       MIN_TRAVEL)  # fmt: skip
+        return cand, n
+
+    def _judge_spot(self, kind: int, first: tuple[float, float, float], value: float):
+        cand, n = self._candidates(kind, first, value)
+        waits, cost = np.zeros(self.F.lane.shape[0]), np.zeros(N_SPOTS)
+        _, reason = _choose(self.state, self.F, self.lanes, self.T, cand, n, waits, cost)
+        self.target_reason = (int(reason), 0.0)
+        return first
+
+    def _judge_cover(self) -> None:
+        x, y, _ = self.target
+        judged = self.target_reason[0] in (tg.OTHER, tg.BESIDE)
+        if not _covered_long(self.state, self.T, self.cover, self.now, x, y):
+            if judged:
+                self.target_reason = (tg.KEPT, 0.0)
+            return
+        if judged:
+            return
+        kind = PICKUP if self.next_kind == SCORE else SCORE
+        value = tg.place_value(self.F, self.game.places, kind, False, int(self.w["team"][0]),
+                               self.game.mirrored, x, y)  # fmt: skip
+        cand, n = self._candidates(kind, self.target, value)
+        waits, cost = np.zeros(self.F.lane.shape[0]), np.zeros(N_SPOTS)
+        at, reason = _instead(self.state, self.F, self.lanes, self.T, cand, n, waits, cost)
+        if at >= 0:
+            self.target_reason = (int(reason), 0.0)
 
     def pose(self) -> tuple[float, float, float, float, float, float]:
         w = self.w
@@ -671,7 +759,7 @@ class SimWorld:
                 yaw = math.atan2(y - y0, x - x0)
             far = math.hypot(x - x0, y - y0) >= MIN_TRAVEL
             if far and keepout_gap(F, x, y, yaw, half) >= self.config.target_clearance:
-                return x, y, yaw
+                return self._judge_spot(kind, (x, y, yaw), float(p[5]))
         raise RuntimeError(f"no free {KINDS[kind]} spot found")
 
     def _nearest_structure(self, x: float, y: float) -> tuple[float, float]:

@@ -536,6 +536,70 @@ every robot's hopper size, firing rate or accuracy 30% lower or higher than the 
 guesses, while the strategist keeps its own, it gains 6.9 to 14.1 points a match over offense
 in 2026 (each interval above 5), and nothing changes in 2025.
 
+### Offense targets
+
+`pwrdrive/learned_driving/targets.py` gives the strategist its say in where offense goes, after
+`miss_audit` found version 5 behind the light filter arriving at 97.5% of 2026 targets with the
+route's trench lane free and 83.0% with a robot in it for most of the trip, and missing targets
+other robots stand on. A target a robot has covered (centres within the two half sizes) for 1 s
+is given up for another spot of its kind worth at least 75% of it (by the places' weights), or
+for the nearest safe spot beside it (1.4, 1.8 or 2.4 m out, clear of structures and robots),
+whichever route is quicker. A new target's quick route, the one the driver is given, is priced
+with the wait at every occupied trench lane on it: a robot moving along the lane clears it at
+its speed, one standing in it is guessed to stay 4 s. A spot of similar value whose route waits
+less replaces the first choice if it saves 1 s. The router's costs are reused with each lane
+closed in turn (`targets.lane_tables`). A tap (`fsd.goto`) is never replaced: while a robot
+stands on it our robot waits beside it, as before, and the reason says so. The dashboard
+simulator drives neither the stance nor these choices yet, but shows them, appending the reason
+to the strategist's in `debug/strategy`: "offense: worth more
+(defending 3 denies 0.3 in 9 s, scoring 2.4); another target: its trench is busy", "...; another
+target: a robot on it", "...; beside the target: a robot on it", "on an errand; tap moved 1.8 m:
+a robot on it". Every number is in `TargetConfig`.
+
+```sh
+uv run python -m pwrdrive.learned_driving.reroute_eval --episodes 8000
+uv run python -m pwrdrive.learned_driving.defense_eval targets --matches 1000 --seed 20261222
+```
+
+`reroute_eval` plays version 5 behind the light filter on `eval_v5`'s 2026 worlds, seeds of the
+validation block from 800000 on, which nothing else uses. Our robot drives to a spot of a scoring
+or pickup place of our alliance drawn as the dashboard simulator's own play draws it (`plain`),
+or to what the strategist makes of it (`targets`), within 15 s; 95% intervals, the paired ones
+over the same 8000 seeds:
+
+| trips | arm | n | arrived % | crashed % | median s | lane busy over half the trip % |
+|---|---|---|---|---|---|---|
+| all | plain | 8000 | 96.26 [95.82, 96.66] | 2.85 [2.51, 3.24] | 5.94 [5.86, 6.02] | 3.14 |
+| all | targets | 8000 | 97.25 [96.87, 97.59] | 1.86 [1.59, 2.18] | 5.58 [5.52, 5.66] | 1.88 |
+| changed for a busy trench | plain | 625 | 90.72 [88.19, 92.75] | 4.00 [2.72, 5.84] | 8.08 [7.88, 8.50] | 18.08 |
+| changed for a busy trench | targets | 625 | 96.00 [94.16, 97.28] | 1.76 [0.99, 3.12] | 6.14 [5.92, 6.40] | 3.20 |
+| changed when covered | plain | 2349 | 92.00 [90.83, 93.03] | 6.26 [5.35, 7.31] | 7.94 [7.74, 8.12] | 3.41 |
+| changed when covered | targets | 2349 | 94.00 [92.96, 94.89] | 3.19 [2.55, 3.98] | 7.16 [7.00, 7.38] | 2.34 |
+
+| trips | arrived, points | crashed, points | s on trips both arrived | s, a miss as 15 s |
+|---|---|---|---|---|
+| all | +0.99 [+0.59, +1.39] | -0.99 [-1.29, -0.69] | -0.36 [-0.40, -0.32] | -0.42 [-0.47, -0.38] |
+| changed for a busy trench | +5.28 [+2.82, +7.74] | -2.24 [-4.11, -0.37] | -2.02 [-2.29, -1.75] | -2.21 [-2.49, -1.93] |
+| changed when covered | +2.00 [+0.75, +3.25] | -3.07 [-4.00, -2.13] | -0.81 [-0.92, -0.70] | -0.88 [-1.01, -0.76] |
+
+A trip that ends beside a covered target counts as arrived. `defense_eval targets` pairs 1000
+matches per arm as `strategy` does, our robot choosing its offense targets this way in offense
+alone too, so that +100 still plays exactly as offense alone. The match simulators route
+human-like robots, ours included, around the trenches, so there only the covered rule acts:
+
+| game | arm | net margin | against stage 2's offense | against offense alike | fouls | defending s |
+|---|---|---|---|---|---|---|
+| 2026 | offense, stage 2 | 1.4 | | | 0.07 | |
+| 2026 | offense, targets | 3.8 | +2.4 [0.4, 4.4] | | 0.07 | |
+| 2026 | strategist 0, stage 2 | 9.1 | +7.7 [5.3, 10.1] | +7.7 [5.3, 10.1] | 0.21 | 24.7 |
+| 2026 | strategist 0, targets | 9.3 | +8.0 [5.5, 10.5] | +5.6 [3.2, 7.9] | 0.20 | 23.7 |
+| 2025 | offense and strategist 0, stage 2 | -1.5 | 0.0, the same matches | | 0.21 | 0 |
+| 2025 | offense and strategist 0, targets | -1.5 | +0.1 [-0.7, 0.8] | 0.0, the same matches | 0.19 | 0 |
+
+These are on the 2026 field with bumps as terrain and trench passages (`analysis/v5-misses`),
+where stage 2 gains 7.7 over offense, not the 10.9 of the table above, which was played before
+that field: on its own commit the same command still gives 10.9.
+
 ## Controls
 
 ### Keyboard (dev / fallback / 6th driver)
