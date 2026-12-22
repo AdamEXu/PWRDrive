@@ -18,4 +18,3 @@ tests/test_dash_sim_scenarios.py::test_tap_goto | feat/others-use-trench | seede
 tests/test_dash_sim_scenarios.py::test_the_robot_stays_put_after_a_hand_back_it_did_not_start | feat/others-use-trench | seeded scenario plays out differently with other robots in the trenches
 tests/test_dash_sim_scenarios.py::test_refusals | feat/others-use-trench | seeded scenario plays out differently with other robots in the trenches
 tests/test_dash_sim_scenarios.py::test_no_route | feat/others-use-trench | seeded scenario plays out differently with other robots in the trenches
-tests/test_dash_sim_scenarios.py::test_a_covered_target_is_waited_for_not_given_up | feat/others-use-trench | seeded scenario plays out differently with other robots in the trenches
