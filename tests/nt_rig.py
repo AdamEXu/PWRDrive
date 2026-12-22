@@ -94,7 +94,9 @@ class Client:
         return list(raw) if type_string.endswith("[]") else raw
 
     def owns(self, stamp: float) -> bool:
-        return until(lambda: stamp in (self.read(ELAPSED, "double"), self.read(CLOCK, "double")))
+        return until(
+            lambda: stamp in (self.read(ELAPSED, "double"), self.read(CLOCK, "double")), 60.0
+        )
 
     def close(self) -> None:
         self.inst.stopClient()
