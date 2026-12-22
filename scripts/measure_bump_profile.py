@@ -436,8 +436,8 @@ def make_comparison(profile: dict, model, wheel_radius: float) -> dict:
         for a, b in ((cad["toe_lo_x_m"], box["ridge_lo_x_m"]),
                      (box["ridge_hi_x_m"], cad["toe_hi_x_m"])):  # fmt: skip
             ramp |= (x > a + 0.005) & (x < b - 0.005)
-        seam = (x > cad["ridge_lo_x_m"]) & (x < cad["ridge_hi_x_m"])
-        solid = np.where(seam, 0.0, off)
+        at = np.concatenate([x, [cad["toe_lo_x_m"] - 1e-6, cad["toe_hi_x_m"] + 1e-6]])
+        ground = np.subtract(*(outline_height(m["outline_xz_m"], at) * 1e3 for m in (box, cad)))
         out[name] = {
             "F-BUMP-X": {
                 "depth_x_mm": _delta(box, cad, "depth_x_m"),
@@ -450,9 +450,9 @@ def make_comparison(profile: dict, model, wheel_radius: float) -> dict:
                 ),
                 "toe_lip_top_mm": round(box["toe_lip_top_lo_mm"] - cad["toe_lip_top_lo_mm"], 3),
                 "surface_over_the_ramps_mm": round(float(np.median(off[ramp])), 3),
-                "surface_highest_above_cad_mm": round(float(solid.max()), 3),
-                "surface_highest_above_cad_at_x_m": float(x[int(np.argmax(solid))]),
-                "surface_deepest_below_cad_mm": round(float(solid.min()), 3),
+                "surface_highest_above_cad_mm": round(float(ground.max()), 3),
+                "surface_highest_above_cad_at_x_m": round(float(at[ground.argmax()]), 6),
+                "surface_deepest_below_cad_mm": round(float(ground.min()), 3),
                 "wheel_ride_highest_above_cad_mm": round(float((lifts[0] - lifts[1]).max()), 3),
                 "wheel_ride_deepest_below_cad_mm": round(float((lifts[0] - lifts[1]).min()), 3),
             },
@@ -476,7 +476,8 @@ def make_comparison(profile: dict, model, wheel_radius: float) -> dict:
     return {
         "schema": 1,
         "meaning": "Collider minus CAD: positive is higher, wider or farther along x or y. The "
-        "surface numbers leave out the seam between the two ramp plates; the difference has it.",
+        "surface and wheel numbers are taken between the two outlines, so without the seam between "
+        "the ramp plates; the difference has it.",
         "wheel_radius_m": wheel_radius,
         "bumps": out,
     }
