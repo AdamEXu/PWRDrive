@@ -23,8 +23,9 @@ drives beside, the driver it started from and version 2's two defenders, with th
 hashes and resumes from them. Every resume checks the driver, the defenders and the snapshot, and
 takes the laptop's where the original is gone or changed. Of the run folder's state and the laptop
 copy it resumes the one trained on from the other; if neither was, or a save would replace such a
-state, the trainer stops (`mirror.CONFLICT_EXIT`). It refuses the state of another version or with
-other inputs (`mirror.UNVERIFIED_EXIT`). All refusals come before anything is written.
+state, the trainer stops (`mirror.CONFLICT_EXIT`). It refuses a damaged state, and one of another
+version or with other inputs (`mirror.UNVERIFIED_EXIT`). All refusals come before anything is
+written.
 
 The trainer waits while the machine is under heavy thermal pressure, swapping past its limit,
 short of disk, or, for a run on the T9, the T9 is gone; that time does not count. Swap already in
@@ -271,16 +272,32 @@ class Trainer2026(HumanTrainer):
             meta = manifest["meta"]
         if meta is None:
             return None
+        if not ahead:
+            self.check_state(last, meta, manifest)
         self.check_fits(files["state"] if ahead else last, meta)
         kept = manifest["files"] if manifest else {}
         frozen = meta.get("frozen") or (manifest["meta"]["frozen"] if manifest else None)
         meta["frozen"] = self.recover_frozen(spare, frozen, kept)
         meta["version"] = self.version
-        self.recover_mate(spare, meta, kept.get("mate"))
+        if "mate" not in meta and "mate" in kept:
+            source, digest = Path(kept["mate"]["source"]), kept["mate"]["sha256"]
+            if [source.name] == meta["pool"]["driver"][-1:]:
+                meta["mate"] = {"file": source.name, "sha256": digest}
+        self.recover_mate(spare, meta)
         if ahead:
             mirror.restore(files["state"], kept["state"]["sha256"], last)
             print(f"recovered {last} from {spare}, at iteration {meta['iteration']}", flush=True)
         return meta
+
+    def check_state(self, last: Path, meta: dict, manifest: dict | None) -> None:
+        if manifest and manifest["meta"] == meta:
+            digest = manifest["files"]["state"]["sha256"]
+            mirror.need(mirror.matches(last, digest), (
+                f"{last} is not the state saved with sha256 {digest}; move it elsewhere to resume "
+                "from the laptop copy"
+            ))  # fmt: skip
+        else:
+            mirror.check_whole(last)
 
     def check_fits(self, state: Path, meta: dict) -> None:
         made = meta.get("version", self.version)
@@ -303,15 +320,19 @@ class Trainer2026(HumanTrainer):
                 f"{copy['iteration']}, ahead of {last} at {meta['iteration']}"
             )
 
-    def recover_mate(self, spare: Path, meta: dict, kept: dict | None) -> None:
+    def recover_mate(self, spare: Path, meta: dict) -> dict[str, Path]:
+        """Make sure the snapshot the state drives beside is the one its meta names, putting it back
+        from the laptop copy if need be."""
         if not (names := meta["pool"]["driver"]):
-            return
+            return {}
         mate = self.dir / "snapshots" / names[-1]
-        if kept and Path(kept["source"]).name == mate.name:
-            if not mirror.matches(mate, kept["sha256"]):
-                mirror.restore(spare / kept["file"], kept["sha256"], mate)
-        elif not mate.is_file():
-            raise mirror.MirrorError(f"{mate}, which the state drives beside, is missing")
+        if meta.get("mate", {}).get("file") != mate.name:
+            mirror.check_whole(mate)
+            meta["mate"] = {"file": mate.name, "sha256": mirror.sha256(mate)}
+        digest = meta["mate"]["sha256"]
+        if (found := mirror.find(spare, "mate", [mate], digest)) != mate:
+            mirror.restore(found, digest, mate)
+        return {"mate": mate}
 
     def recover_frozen(self, spare: Path, frozen: dict | None, kept: dict) -> dict[str, str]:
         if frozen is None:
@@ -441,18 +462,25 @@ class Trainer2026(HumanTrainer):
     def save(self) -> None:
         last, spare = self.dir / "last.npz", mirror.run_folder(self.laptop, self.args.run)
         with self.refusing("save"), mirror.locked(spare):
-            # Check both copies before writing either: a refused save must change nothing.
+            # Check all that the save needs before writing any of it: a refused save must leave
+            # both copies as they were.
             if last.exists():
                 mirror.check_replaces(self.meta, mirror.read_meta(last), last)
             mirror.check_save(spare, self.meta)
+            frozen = self.meta["frozen"]
+            files = {
+                role: mirror.find(spare, role, [f], frozen[role])
+                for role, f in self.frozen().items()
+            }
+            files |= self.recover_mate(spare, self.meta)
             super().save()
-            self.mirror()
+            mirror.publish(spare, {"state": last} | files)
 
-    def mirror(self) -> None:
-        files = {"state": self.dir / "last.npz"} | self.frozen()
-        if names := self.meta["pool"]["driver"]:
-            files["mate"] = self.dir / "snapshots" / names[-1]
-        mirror.publish(mirror.run_folder(self.laptop, self.args.run), files)
+    def snapshot(self) -> dict[str, Path]:
+        made = super().snapshot()
+        path = made["driver"]
+        self.meta["mate"] = {"file": path.name, "sha256": mirror.sha256(path)}
+        return made
 
     def show(self, recent: list[dict], result: dict) -> None:
         line = f"{self.meta['seconds'] / 60:6.1f} min {self.meta['steps'] / 1e6:6.1f}M"
