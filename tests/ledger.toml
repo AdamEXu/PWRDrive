@@ -3992,3 +3992,7 @@ AST-03 = [
   "tests/test_audit_rest.py::test_check_fails_for_one_edited_digit_and_for_a_missing_file",
   "tests/test_audit_rest.py::test_make_field_rewrites_the_file_the_sim_reads_from_the_cad",
 ]
+PRF-06 = [
+  "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline",
+  "tests/test_a_base_6.py::test_the_replay_scores_root_mean_square_differences",
+]
