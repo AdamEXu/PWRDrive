@@ -175,7 +175,7 @@ class Sandbox:
         self.calls = tmp_path / "calls"
         self.calls.touch()
         (tmp_path / "codes").write_text("".join(f"{c}\n" for c in codes))
-        for source in (LIB, *(SCRIPTS / s for s in DRIVERS)):
+        for source in (LIB, *SCRIPTS.glob("train_*.sh")):
             text = source.read_text().replace("/Volumes/T9/pwrdrive-work", str(self.work))
             if source != LIB:
                 assert text.count("/Volumes/T9") == 1 and 'grep -q " on /Volumes/T9 ("' in text
@@ -530,3 +530,33 @@ def test_v6_reports_a_failed_evaluation_hold(tmp_path):
     assert len(calls) == 2
     assert code != 0 and "done" not in output and "evaluation" in output
     assert box.lock.exists() and box.hold.exists()
+
+
+@pytest.mark.skipif(not (SCRIPTS / "train_defense.sh").exists(), reason="no Stage 3 launcher")
+class TestDefenseLock:
+    @pytest.mark.parametrize("owner", ["defense", "driver"])
+    def test_defense_waits_for_a_live_owner(self, tmp_path, owner):
+        box = Sandbox(tmp_path, on_sleep='cat "$LOCK" > "$SEEN"; rm "$LOCK"')
+        if owner == "defense":
+            claim = f"defense: feat/defense-stage3 train_defense.sh pid {os.getpid()}, now"
+            box.lock.write_text(claim + "\n")
+        else:
+            claim = claim_of("train_v5.sh", os.getpid()).strip()
+            date = tmp_path / "stubs" / "date"
+            date.write_text(f'#!/bin/sh\n[ "$#" -gt 0 ] || echo "{claim}" > "$LOCK"\n')
+            date.chmod(0o755)
+        code, _, calls = box.run("train_defense.sh", "5", "main")
+        assert code == 0 and len(calls) == 1
+        assert box.seen.exists() and box.seen.read_text().strip() == claim
+
+    def test_defense_leaves_a_replacement_claim_alone(self, tmp_path):
+        box = Sandbox(tmp_path, on_uv='echo "bumpers: queue.sh" > "$LOCK"')
+        assert box.run("train_defense.sh", "5", "main")[0] == 0
+        assert box.lock.exists() and box.lock.read_text() == "bumpers: queue.sh\n"
+
+    def test_defense_keeps_a_requested_hold_even_on_failure(self, tmp_path):
+        box = Sandbox(tmp_path, [1] * 5)
+        box.hold.touch()
+        code, _, calls = box.run("train_defense.sh", "5", "main")
+        assert code == 1 and len(calls) == 5
+        assert box.hold.exists() and box.lock.read_text().startswith("defense: ")

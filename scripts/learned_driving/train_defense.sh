@@ -9,16 +9,10 @@ minutes=${1:-180}
 run=${2:-main}
 [ $# -ge 2 ] && shift 2
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
-hold=$lock.hold
 
 until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
-while [ -e "$lock" ] && ! grep -q "^defense:" "$lock"; do
-    say "waiting for the GPU lock: $(cat "$lock")"
-    sleep 60
-done
-echo "defense: feat/defense-stage3 train_defense.sh pid $$, $(date)" > "$lock"
-trap '[ -e "$hold" ] || { rm -f "$lock"; say "lock released"; }' EXIT
-trap 'exit 1' INT TERM HUP
+take_gpu_lock "feat/defense-stage3 train_defense.sh" defense
+trap 'release_gpu_lock 0' EXIT
 while pgrep -f "$TRAINERS|MacOS/Blender (-b|--background)" >/dev/null; do
     say "waiting for another GPU job to finish"
     sleep 30

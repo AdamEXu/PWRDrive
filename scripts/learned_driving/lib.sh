@@ -99,7 +99,7 @@ PYTHON
 }
 
 take_gpu_lock() {
-    label="driving: $1"
+    label="${2:-driving}: $1"
     claim="$label pid $$, $(date) [flock]"
     trap 'exit 1' INT TERM HUP
     while :; do
