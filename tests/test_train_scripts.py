@@ -204,7 +204,7 @@ class Sandbox:
     are what else the stubs do, with the lock's path in $LOCK. `on_lock` is what the python that
     handles the lock does; `real "$@"` runs it, after the python code in $PRELUDE."""
 
-    timeout = TIMEOUT
+    timeout = 60
 
     def __init__(
         self, tmp_path: Path, codes=(0,), on_uv: str = ":", on_sleep: str = ":",
@@ -1272,8 +1272,6 @@ sys.exit(child.returncode)
 
 
 class TrainerBox(Sandbox):
-    timeout = 60
-
     def __init__(self, tmp_path: Path, *rest, module: str = "train_2026", **options):
         super().__init__(tmp_path, *rest, **options)
         (tmp_path / "trainer.py").write_text(TRAINER)

@@ -36,8 +36,8 @@ refuse_another_run() {
 # it needs no file.
 #
 # $lock, on the T9, does not decide which of these launchers trains. It tells people, the bumper queue
-# and launchers from before the flock that the GPU is taken, so nothing trains without a complete
-# claim there, and it is how they take it:
+# and launchers from before the flock that the GPU is taken, so no launcher trains without a complete
+# claim there, and it is how they take it. A trainer started by hand neither makes nor reads one.
 #   a claim, one line "launcher: ...": published while holding the flock and removed at the end. With
 #     the flock free it is a leftover, which the next launcher replaces.
 #   a claim with a second line "evaluation: ...": its run is over and an evaluation has the GPU.
