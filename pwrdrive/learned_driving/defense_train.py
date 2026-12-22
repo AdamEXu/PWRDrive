@@ -21,6 +21,11 @@ one kept as best scores highest on validation cases that the report does not use
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
 import json
 import math
@@ -38,7 +43,6 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from . import arena_kernel as ak
 from . import defense_skill as ds
 from . import defense_spells as sp
-from . import gpu_lock
 from .arena_config import MAX_ROBOTS
 from .config import TICK
 from .contact import CONTACT, MAX_CONTACTS
@@ -924,5 +928,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    gpu_lock.require()
     main()

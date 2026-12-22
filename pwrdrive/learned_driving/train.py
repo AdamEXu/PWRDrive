@@ -10,6 +10,11 @@ on validation seeds that start beyond those the evaluation command uses by defau
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
 import io
 import json
@@ -21,7 +26,7 @@ import mlx.core as mx
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
-from . import gpu_lock, mirror
+from . import mirror
 from .config import MAX_OTHERS, TRAIN_RUNS, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv
 from .evaluate import run_episodes, summarize
@@ -437,5 +442,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    gpu_lock.require()
     main()

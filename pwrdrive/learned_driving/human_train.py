@@ -17,6 +17,11 @@ battery, is hot, or renders with Blender; that time does not count.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
 import json
 import shutil
@@ -27,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import gpu_lock, mirror
+from . import mirror
 from .arena import ArenaEnv
 from .arena_config import HUMAN_MATCH, ArenaConfig, ArenaReward, Lineup
 from .arena_eval import run_worlds, summarize
@@ -347,5 +352,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    gpu_lock.require()
     main()

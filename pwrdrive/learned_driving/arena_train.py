@@ -12,6 +12,11 @@ The run pauses itself while the machine is swapping heavily.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
 import io
 import json
@@ -25,7 +30,7 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from . import arena_policy as ap
-from . import gpu_lock, mirror
+from . import mirror
 from . import policy as v1
 from .arena import ArenaEnv
 from .arena_config import (
@@ -741,5 +746,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    gpu_lock.require()
     main()

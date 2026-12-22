@@ -23,6 +23,11 @@ It resumes, keeps its laptop copy and waits for the machine as `train_2026` desc
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
 from dataclasses import replace
 from functools import partial
@@ -31,7 +36,7 @@ from pathlib import Path
 import numpy as np
 
 from . import arena_policy as ap
-from . import gpu_lock, mirror
+from . import mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds
 from .arena_train import (
@@ -233,5 +238,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    gpu_lock.require()
     main()

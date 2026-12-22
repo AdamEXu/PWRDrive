@@ -35,6 +35,11 @@ use when the run first starts, beyond the 4 GB limit, raises the limit to that p
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
 import os
 import shutil
@@ -51,7 +56,7 @@ import mlx.core as mx
 import numpy as np
 
 from . import arena_policy as ap
-from . import gpu_lock, mirror
+from . import mirror
 from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
 from .arena_eval import run_worlds, summarize
 from .arena_train import (
@@ -561,5 +566,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    gpu_lock.require()
     main()
