@@ -185,6 +185,27 @@ def test_with_the_t9_gone_the_laptop_copy_resumes_the_run_and_its_pool(
     assert set(files) == {"state", "driver", "defender0", "defender1", "mate"}
     assert Path(again["files"]["driver"]["source"]).is_relative_to(copy)
 
+    before = {name: f.name for name, f in files.items() if name != "state"}
+    for step in (1, 2):
+        t.draw_pool()
+        t.meta["iteration"] += step
+        t.save()
+        _, files = mirror.read(copy)
+        assert {name: f.name for name, f in files.items() if name != "state"} == before
+    t.draw_pool()
+    assert [float(np.array(f.net["w"])[0, 0]) for f in t.pool["driver"]] == [0.5, 3.0]
+
+
+def test_a_kept_file_is_named_by_its_hash_alone(tmp_path):
+    source = tmp_path / "driver.npz"
+    source.write_bytes(b"driver")
+    folder = tmp_path / "copy"
+    for _ in range(3):
+        mirror.write(folder, {"driver": source})
+        _, files = mirror.read(folder)
+        assert files["driver"] == folder / "blobs" / f"{mirror.sha256(source)}.npz"
+        source = files["driver"]
+
 
 def test_a_damaged_laptop_copy_is_refused(laptops, t9, tmp_path):
     args = args_for(t9["out"], t9["driver"])
