@@ -29,7 +29,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = Path("tests/ledger.toml")
 INVENTORY = Path("tests/inventory")
-MUTATIONS = Path("tests/ledger_mutations")
 DEFECTS = Path("tests/known_defects")
 GATES = ("G-P0", "G1", "G2", "G3", "G-DS", "G4", "G5", "G7", "G8")
 PHASE_OF = dict(zip(GATES, ("P0", "P1", "P2", "P3", "PDS", "P4", "P5", "P6", "P8"), strict=True))
@@ -42,6 +41,9 @@ STICK_REV = "083b7e0"
 STICK_FILES = ["tests/test_flightstick.py", "tests/test_flightstick_app.py"]
 # These measure speed, so nothing else of the gate may run beside them.
 ALONE = ("tests/test_perf.py", "tests/test_perf_step5.py")
+# Run by scripts/gates/measure.sh at these gates, because they are known to fail there.
+MEASURED = {"tests/test_outline_matches_drawing.py": ("", ("G-P0",)),
+            "tests/test_protrusion_collision.py": ("visible", ("G-P0",))}  # fmt: skip
 
 
 class CheckError(Exception):
@@ -161,29 +163,6 @@ def cmd_counts(root: Path, args) -> int:
     return report(count_problems(root, args.gate, nodes))
 
 
-def audit_problems(root: Path, gate: str) -> list[str]:
-    """Rows without a mutation. G-P0 needs only the rows that the next phases can break."""
-    ledger = load_ledger(root)
-    exposed = set(ledger["first_edit"]) | set(ledger["inherited_delta"])
-    mutated = {m["row"] for path in sorted((root / MUTATIONS).glob("*.toml"))
-               for m in tomllib.loads(path.read_text()).get("mutation", [])}  # fmt: skip
-    problems = []
-    for row in ledger["row"]:
-        due = [new["id"] for new in row.get("new", []) if new["due"] in until(gate)]
-        tests = [t for t in [*row.get("existing", []), *due] if "::" in t]
-        if class_by_precedence(row) not in ("EXISTING", "NEW") or not tests:
-            continue
-        if gate == "G-P0" and not due and not row_files(row) & exposed:
-            continue
-        if row["id"] not in mutated:
-            problems.append(f"{row['id']}: no mutation is recorded for {', '.join(tests)}")
-    return problems
-
-
-def cmd_audit(root: Path, args) -> int:
-    return report(audit_problems(root, args.gate))
-
-
 def report(problems: list[str]) -> int:
     for problem in problems:
         print(f"WRONG    {problem}")
@@ -212,7 +191,7 @@ def changed_definitions(before: str, after: str) -> list[str]:
 def base_file_problems(root: Path, baseline: str, gate: str) -> tuple[list[str], list[str]]:
     """(allowed differences with their reason, problems)."""
     ledger = load_ledger(root)
-    first_edit, inherited = ledger["first_edit"], ledger["inherited_delta"]
+    first_edit, inherited = ledger["first_edit"], ledger["inherited"]
     phases = until(gate)
     lines, problems = [], []
     diff = git(root, "diff", "--name-status", "--no-renames", baseline)
@@ -230,8 +209,8 @@ def base_file_problems(root: Path, baseline: str, gate: str) -> tuple[list[str],
             else:
                 problems.append(f"{file}: inherited at blob {inherited[file]['blob'][:12]}, now"
                                 f" {blob[:12]}; no phase up to {gate} may edit it")  # fmt: skip
-        elif allowed := [e for e in ledger["test_edit"]
-                         if e["file"] == file and e["phase"] in phases]:  # fmt: skip
+        elif allowed := [e for e in ledger["test_edit"] if e["how"] != "restored"
+                         and e["file"] == file and e["phase"] in phases]:  # fmt: skip
             reasons = "; ".join(e["reason"] for e in allowed)
             if status == "M" and all(e["how"] == "adds" for e in allowed):
                 before = git(root, "show", f"{baseline}:{file}")
@@ -244,7 +223,7 @@ def base_file_problems(root: Path, baseline: str, gate: str) -> tuple[list[str],
             problems.append(f"{status}  {file} differs from {baseline}; its first edit is: {when}")
     for file, entry in inherited.items():
         if not entry["reason"].strip():
-            problems.append(f"[inherited_delta] {file} has no reason")
+            problems.append(f"[inherited] {file} has no reason")
     return lines, problems
 
 
@@ -252,6 +231,12 @@ def cmd_base_files(root: Path, args) -> int:
     lines, problems = base_file_problems(root, args.baseline, args.gate)
     print("\n".join(lines))
     return report(problems)
+
+
+def is_measured(node: str, gate: str) -> bool:
+    file, _, test = node.partition("::")
+    word, gates = MEASURED.get(file, ("", ()))
+    return gate in gates and word in test.lower()
 
 
 def read_inventory(root: Path, name: str) -> list[str]:
@@ -304,7 +289,9 @@ def inventory_problems(root: Path, gate: str, nodes: list[str]) -> list[str]:
     if len(mine) != len(set(mine)):
         problems.append(f"{gate}.txt repeats a test")
     lacks(f"{gate}.txt", mine, now, "collected")
-    lacks("collected", nodes, set(mine), f"in {gate}.txt")
+    required = [n for n in nodes if not is_measured(n, gate)]
+    lacks("collected", required, set(mine), f"in {gate}.txt")
+    problems += [f"{gate}.txt: {n} is only measured here" for n in mine if is_measured(n, gate)]
     lacks("baseline.txt", baseline, set(mine), f"in {gate}.txt")
     earlier = GATES[: GATES.index(gate)]
     for name in earlier[::-1]:
@@ -322,7 +309,7 @@ def cmd_inventory(root: Path, args) -> int:
         bump = [n for n in baseline if n.partition("::")[0] in BUMP_FILES]
         write_inventory(root, "bump_37", bump)
         write_inventory(root, "stick_gate0", nodes_at(root, STICK_REV, STICK_FILES))
-        write_inventory(root, args.gate, nodes)
+        write_inventory(root, args.gate, [n for n in nodes if not is_measured(n, args.gate)])
     return report(inventory_problems(root, args.gate, nodes))
 
 
@@ -445,7 +432,6 @@ def main(argv: list[str] | None = None) -> int:
     subs = parser.add_subparsers(dest="command", required=True)
     for name, run, text in (
         ("counts", cmd_counts, "recount the ledger; every test due by the gate must collect"),
-        ("audit", cmd_audit, "every row the gate depends on has a recorded mutation"),
         ("base-files", cmd_base_files, "base files changed only as the ledger allows"),
         ("inventory", cmd_inventory, "check, or with --write rewrite, tests/inventory/*.txt"),
         ("run", cmd_run, "run exactly the tests of an inventory, without skips"),

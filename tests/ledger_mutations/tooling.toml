@@ -302,7 +302,7 @@ row = "-"
 tests = ["tests/test_p0_tooling.py::test_every_listed_test_must_catch_a_mutation_of_its_own"]
 file = "scripts/ledger_mutate.py"
 old = '''
-ok = counts[CAUGHT] == len(records) and not idle'''
+ok = ok and counts[CAUGHT] == len(records) and not idle'''
 new = '''
 ok = counts[CAUGHT] == len(records)'''
 breaks = "a listed test that never catches anything does not fail the audit"
@@ -749,7 +749,7 @@ row = "-"
 tests = ["tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted"]
 file = "scripts/ledger_check.py"
 old = '''
-    lacks("collected", nodes, set(mine), f"in {gate}.txt")
+    lacks("collected", required, set(mine), f"in {gate}.txt")
 '''
 new = '''
 '''
@@ -768,38 +768,6 @@ breaks = "a lost baseline test is not reported"
 
 [[mutation]]
 row = "-"
-tests = ["tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated"]
-file = "scripts/ledger_check.py"
-old = '''
-if row["id"] not in mutated:'''
-new = '''
-if not mutated:'''
-breaks = "one mutation anywhere is enough for every row"
-
-[[mutation]]
-row = "-"
-tests = ["tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated"]
-file = "scripts/ledger_check.py"
-old = '''
-if gate == "G-P0" and not due and'''
-new = '''
-if not due and'''
-breaks = "later gates also excuse the rows whose files nobody edits"
-
-[[mutation]]
-row = "-"
-tests = ["tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated"]
-file = "scripts/ledger_check.py"
-old = '''
-if new["due"] in until(gate)]
-        tests'''
-new = '''
-if new["due"] == "P0"]
-        tests'''
-breaks = "a row whose only test is due after P0 is never asked for"
-
-[[mutation]]
-row = "-"
 tests = ["tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted"]
 file = "scripts/ledger_check.py"
 old = '''
@@ -808,3 +776,173 @@ old = '''
 new = '''
 '''
 breaks = "a lost Gate 0 stick test is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_asks_for_a_mutation_of_each_edited_row_and_each_feature_test_due"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if n.get("kind") == "feature" and n["due"] == phase}'''
+new = '''
+if False}'''
+breaks = "a feature test that falls due at the gate is not asked for"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_asks_for_a_mutation_of_each_edited_row_and_each_feature_test_due"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        elif nodes and not got & nodes:'''
+new = '''
+        elif False:'''
+breaks = "a mutation caught by another row's test counts for the row"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        out[1 if in_first and not late else 2]'''
+new = '''
+        out[1 if in_first else 2]'''
+breaks = "a row with a baseline test due in P1 is asked for at G-P0"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        late = [n for n in new if n.get("kind", "baseline") == "baseline"
+                and n["due"]'''
+new = '''
+        late = [n for n in new if n["due"]'''
+breaks = "a later feature test moves its row to tranche 2"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+exposed = set(ledger["first_edit"]) | set(ledger["inherited"])'''
+new = '''
+exposed = set(ledger["first_edit"])'''
+breaks = "a row of an inherited file is not in tranche 1"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+            problems.append(f"no mutation: {row['id']}")
+'''
+new = '''
+            pass
+'''
+breaks = "a row that nobody has mutated is not named"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_whose_size_differs_from_the_ledger_is_refused"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if counted != (stated := ledger["meta"]["mutation_tranches"]):'''
+new = '''
+stated = ledger["meta"]["mutation_tranches"]
+    if False:'''
+breaks = "a tranche of the wrong size is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_committed_ledger_has_the_tranches_of_the_design"]
+file = "tests/ledger.toml"
+old = '''
+  "pwrdrive/core/sim.py:824",
+  "tests/test_perf_step5.py:71",
+'''
+new = '''
+  "tests/test_perf_step5.py:71",
+'''
+breaks = "PRF-02 names no product file, so nothing asks for its mutation before G-P0"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if not m.why_elsewhere.strip()'''
+new = '''
+if False'''
+breaks = "a mutation outside its row's impl needs no reason"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+m.why_elsewhere or "NOT JUSTIFIED"'''
+new = '''
+"NOT JUSTIFIED"'''
+breaks = "the audit table does not give the reason"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+    problems = target_problems(load_rows(root), every_mutation(root))
+'''
+new = '''
+    problems = []
+'''
+breaks = "the check of the audit accepts a mutation in any file"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_of_a_row_the_ledger_does_not_have_is_named"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if m.row != "-" and m.row not in rows]'''
+new = '''
+if False]'''
+breaks = "a misspelt row id passes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list"]
+file = "scripts/ledger_check.py"
+old = '''
+return gate in gates and word in test.lower()'''
+new = '''
+return gate in gates'''
+breaks = "every collision test is left out of G-P0, not only the visible ones"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list"]
+file = "scripts/ledger_check.py"
+old = '''
+return gate in gates and word in'''
+new = '''
+return bool(gates) and word in'''
+breaks = "a measured check never becomes a gate test"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list"]
+file = "scripts/ledger_check.py"
+old = '''
+for n in mine if is_measured(n, gate)]'''
+new = '''
+for n in mine if False]'''
+breaks = "a list may hold a check that is known to fail"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names"]
+file = "scripts/ledger_check.py"
+old = '''
+if e["how"] != "restored"
+                         and e["file"]'''
+new = '''
+if e["file"]'''
+breaks = "a file that was taken back to the baseline may differ again"

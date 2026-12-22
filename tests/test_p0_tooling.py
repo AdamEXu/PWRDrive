@@ -40,6 +40,16 @@ def tool(name: str):
     return module
 
 
+TOY_LEDGER = """
+[first_edit]
+[inherited]
+[[row]]
+id = "R-1"
+class = "EXISTING"
+impl = ["pwrdrive/calc.py:1", "pwrdrive/gains.py:1"]
+"""
+
+
 class Project:
     """A throwaway repo with this repo's conftest and tools."""
 
@@ -47,7 +57,7 @@ class Project:
         self.root = root.resolve()
         self.write({"pyproject.toml": '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
                     "pwrdrive/__init__.py": "", "pwrdrive/core/__init__.py": "",
-                    "pwrdrive/core/sim.py": FAKE_SIM})  # fmt: skip
+                    "pwrdrive/core/sim.py": FAKE_SIM, "tests/ledger.toml": TOY_LEDGER})  # fmt: skip
         self.write(files or {})
         for name in ("tests/conftest.py", "scripts/ledger_mutate.py", "scripts/ledger_check.py",
                      "scripts/fixtures.py"):  # fmt: skip
@@ -601,7 +611,7 @@ def test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others(tmp_path):
         file = "pwrdrive/a.py" if i < 5 else "pwrdrive/b.py"
         entries.append(mutation(["test_x"], "p", f"q{i}").replace("R-1", f"R-{i:02}").replace(
             "pwrdrive/calc.py", file))  # fmt: skip
-        rows.append(f'[[row]]\nid = "R-{i:02}"\nimpl = ["{file}:7"]\n')
+        rows.append(f'[[row]]\nid = "R-{i:02}"\nclass = "EXISTING"\nimpl = ["{file}:7"]\n')
     first = '[first_edit]\n"pwrdrive/a.py" = "P1"\n"pwrdrive/b.py" = "P2"\n'
     Project(tmp_path, {"tests/ledger_mutations/demo.toml": "".join(entries),
                        "tests/ledger.toml": first + "".join(rows)})  # fmt: skip
@@ -615,6 +625,160 @@ def test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others(tmp_path):
     assert len(g1) == 25
     assert chosen("G1") == g1
     assert set(chosen("G2")) > {f"R-{i:02}" for i in range(5, 40)}
+
+
+def test_a_gate_asks_for_a_mutation_of_each_edited_row_and_each_feature_test_due(tmp_path):
+    text = """
+        [first_edit]
+        "pwrdrive/a.py" = "P1"
+        [[row]]
+        id = "EDITED"
+        class = "EXISTING"
+        impl = ["pwrdrive/a.py:1"]
+        existing = ["tests/test_a.py::test_old"]
+        [[row]]
+        id = "UNTOUCHED"
+        class = "EXISTING"
+        impl = ["pwrdrive/z.py:1"]
+        [[row]]
+        id = "SURFACE"
+        class = "NEW"
+        impl = ["pwrdrive/calc.py:1"]
+        [[row.new]]
+        id = "tests/test_calc.py::test_feature"
+        due = "P1"
+        kind = "feature"
+    """
+    old = mutation(["test_old"], "a", "b").replace("R-1", "SURFACE")
+    project = Project(tmp_path, {"tests/ledger.toml": text, "tests/ledger_mutations/demo.toml": old})
+    mutate = tool("ledger_mutate")
+    chosen, _, missing = mutate.select_for_gate(tmp_path, "G1", None)
+    assert [m.row for m in chosen] == ["SURFACE"]
+    assert missing == [
+        "no mutation: EDITED",
+        "no mutation runs a test of the row: SURFACE",
+        "no mutation runs the feature test: SURFACE tests/test_calc.py::test_feature",
+    ]
+    assert project.run("scripts/ledger_mutate.py", "--gate", "G1", "--list").returncode == 1
+
+
+TRANCHES = """
+    [meta.mutation_tranches]
+    tranche_1 = 4
+    tranche_2 = 2
+    tranche_2_files_never_edited = 1
+    tranche_2_baseline_test_due_P1 = 1
+    [first_edit]
+    "pwrdrive/a.py" = "P1"
+    [inherited]
+    "pwrdrive/b.py" = { blob = "0", reason = "merged" }
+    [[row]]
+    id = "EDITED"
+    class = "EXISTING"
+    impl = ["pwrdrive/a.py:3"]
+    existing = ["tests/test_a.py::test_old"]
+    [[row]]
+    id = "INHERITED"
+    class = "EXISTING"
+    impl = ["pwrdrive/b.py:3"]
+    existing = ["tests/test_a.py::test_old"]
+    [[row]]
+    id = "NEW-AT-P0"
+    class = "NEW"
+    impl = ["pwrdrive/z.py:3"]
+    [[row.new]]
+    id = "tests/test_a.py::test_new"
+    due = "P0"
+    [[row]]
+    id = "FEATURE"
+    class = "NEW"
+    impl = ["pwrdrive/a.py:3"]
+    existing = ["tests/test_a.py::test_old"]
+    [[row.new]]
+    id = "tests/test_a.py::test_feature"
+    due = "P1"
+    kind = "feature"
+    [[row]]
+    id = "LATE"
+    class = "NEW"
+    impl = ["pwrdrive/a.py:3"]
+    existing = ["tests/test_a.py::test_old"]
+    [[row.new]]
+    id = "tests/test_a.py::test_late"
+    due = "P1"
+    [[row]]
+    id = "NEVER"
+    class = "EXISTING"
+    impl = ["pwrdrive/z.py:3"]
+    [[row]]
+    id = "SAME-BYTES"
+    class = "BYTE"
+    impl = ["pwrdrive/z.py:3"]
+"""
+
+
+def test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited(tmp_path):
+    entries = [mutation(["test_old"], "a", "b").replace("R-1", row).replace("test_calc", test)
+               for row, test in (("EDITED", "test_a"), ("INHERITED", "test_other"))]  # fmt: skip
+    Project(tmp_path, {"tests/ledger.toml": TRANCHES,
+                       "tests/ledger_mutations/demo.toml": "".join(entries)})  # fmt: skip
+    mutate = tool("ledger_mutate")
+    assert mutate.tranches(mutate.load_ledger(tmp_path)) == {
+        1: ["EDITED", "INHERITED", "NEW-AT-P0", "FEATURE"],
+        2: ["LATE", "NEVER"],
+    }
+    chosen, missing = mutate.select_for_tranche(tmp_path, 1)
+    assert [m.row for m in chosen] == ["EDITED", "INHERITED"]
+    assert missing == [
+        "no mutation runs a test of the row: INHERITED",
+        "no mutation: NEW-AT-P0",
+        "no mutation: FEATURE",
+    ]
+
+
+@pytest.mark.parametrize("name", ["tranche_1", "tranche_2", "tranche_2_files_never_edited"])
+def test_a_tranche_whose_size_differs_from_the_ledger_is_refused(tmp_path, name):
+    wrong = re.sub(rf"{name} = \d+", f"{name} = 9", TRANCHES)
+    project = Project(tmp_path, {"tests/ledger.toml": wrong})
+    done = project.run("scripts/ledger_mutate.py", "--tranche", "1", "--list")
+    assert done.returncode == 2
+    assert "[meta.mutation_tranches] says" in done.stderr
+
+
+def test_the_committed_ledger_has_the_tranches_of_the_design():
+    mutate = tool("ledger_mutate")
+    first, second = mutate.tranches(mutate.load_ledger(ROOT)).values()
+    assert (len(first), len(second)) == (160, 28)
+    assert {"PRF-02", "PRF-03", "PRF-09", "PHY-14", "SIM-07", "SIM-08", "PHY-28"} <= set(first)
+    assert {"PHY-07", "PHY-10", "PHY-16", "GAME-18", "GAME-20", "GAME-21", "GAME-22"} <= set(second)
+
+
+def test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it(tmp_path):
+    one = mutation(["test_clips_at_three"], "LIMIT = 3", "LIMIT = 4")
+    far = TOY_LEDGER.replace("calc.py", "other.py")
+    project = Project(tmp_path, {
+        "pwrdrive/calc.py": CALC, "tests/test_calc.py": CALC_TESTS, "tests/ledger.toml": far,
+        "tests/ledger_mutations/demo.toml": one})  # fmt: skip
+    bare = project.run("scripts/ledger_mutate.py", "--package", "demo", "--write-audit")
+    assert "1 CAUGHT" in bare.stdout and bare.returncode == 1
+    assert "no why_elsewhere: R-1 pwrdrive/calc.py" in bare.stdout
+    checked = project.run("scripts/ledger_mutate.py", "--check-audit")
+    assert "no why_elsewhere: R-1 pwrdrive/calc.py" in checked.stdout
+    assert checked.returncode == 1
+    one += 'why_elsewhere = "the value is here"\n'
+    project.write({"tests/ledger_mutations/demo.toml": one})
+    done = project.run("scripts/ledger_mutate.py", "--package", "demo", "--write-audit")
+    assert done.returncode == 0, done.stdout
+    table = (tmp_path / "tests/MUTATION_AUDIT.md").read_text()
+    assert "| R-1 | `pwrdrive/calc.py` | the value is here |" in table
+    assert project.run("scripts/ledger_mutate.py", "--check-audit").returncode == 0
+
+
+def test_a_mutation_of_a_row_the_ledger_does_not_have_is_named(tmp_path):
+    other = mutation(["test_x"], "a", "b").replace("R-1", "R-2")
+    project = Project(tmp_path, {"tests/ledger_mutations/demo.toml": other})
+    done = project.run("scripts/ledger_mutate.py", "--all", "--list")
+    assert done.returncode == 1 and "no such ledger row: R-2" in done.stdout
 
 
 def entry(fixture_id: str, path: str, content: bytes, **more: str) -> str:
@@ -779,7 +943,7 @@ P0 = 1
 unedited = 1
 [first_edit]
 "pwrdrive/a.py" = "P1"
-[inherited_delta]
+[inherited]
 [[row]]
 id = "OLD"
 class = "EXISTING"
@@ -856,37 +1020,6 @@ def test_counts_rejects_a_promised_or_existing_test_that_does_not_collect(tmp_pa
     ]
 
 
-def test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated(tmp_path):
-    row = """[[row]]
-id = "FAR"
-class = "EXISTING"
-classification = "PRESERVE"
-impl = ["pwrdrive/z.py:1"]
-existing = ["tests/test_a.py::test_old"]
-[[row]]
-id = "LATE"
-class = "NEW"
-classification = "PRESERVE"
-impl = ["pwrdrive/a.py:1"]
-[[row.new]]
-id = "tests/test_a.py::test_feature"
-due = "P1"
-kind = "feature"
-"""
-    Project(tmp_path, {"tests/ledger.toml": ledger(rows=row),
-                       "tests/ledger_mutations/demo.toml": mutation(["test_x"], "a", "b"),
-                       })  # fmt: skip
-
-    def missing(gate: str) -> list[str]:
-        return [p.partition(":")[0] for p in tool("ledger_check").audit_problems(tmp_path, gate)]
-
-    assert missing("G-P0") == ["OLD", "NEW"]
-    assert missing("G1") == ["OLD", "NEW", "FAR", "LATE"]
-    path = tmp_path / "tests/ledger_mutations/demo.toml"
-    path.write_text(path.read_text().replace("R-1", "OLD"))
-    assert missing("G-P0") == ["NEW"]
-
-
 def test_the_committed_ledger_is_consistent_with_itself():
     check = tool("ledger_check")
     rows = check.load_ledger(ROOT)["row"]
@@ -922,19 +1055,24 @@ def test_base_files_allows_only_what_the_ledger_names(tmp_path):
              "README.md": "one\n", "tests/test_a.py": "def test_old():\n    assert 1\n",
              "tests/test_b.py": "def test_b():\n    assert 1\n"}  # fmt: skip
     project = Project(tmp_path, files)
-
+    (tmp_path / "tests/ledger.toml").unlink()
     git(tmp_path, "init", "-q")
     git(tmp_path, "add", ".")
     git(tmp_path, "commit", "-qm", "base")
     (tmp_path / "README.md").write_text("two\n")
     blob = git(tmp_path, "hash-object", "README.md")
-    text = ledger().replace("[inherited_delta]", f"""[inherited_delta]
+    text = ledger().replace("[inherited]", f"""[inherited]
 "README.md" = {{ blob = "{blob}", reason = "the branch's text" }}
 [[test_edit]]
 file = "tests/test_a.py"
 phase = "P0"
 how = "adds"
 reason = "NEW"
+[[test_edit]]
+file = "tests/test_b.py"
+phase = "P0"
+how = "restored"
+reason = "taken back"
 """)  # fmt: skip
     (tmp_path / "tests/ledger.toml").write_text(text)
     check = tool("ledger_check")
@@ -1065,3 +1203,25 @@ def test_inventory_reports_tests_lost_and_tests_unlisted(tmp_path):
                                    [*GATE_NODES, *stick, "tests/test_z.py::test_z"])  # fmt: skip
     assert "collected: tests/test_z.py::test_z is not in G-P0.txt" in new
     assert not [p for p in new if "is not collected" in p]
+
+
+def test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list(tmp_path):
+    gate_project(tmp_path, GATE_NODES)
+    check = tool("ledger_check")
+    collide = "tests/test_protrusion_collision.py::"
+    measured = [f"{collide}test_no_visible_crossing[wall_top]",
+                f"{collide}test_a_visible_part_with_no_collider_is_reported_at_its_full_depth",
+                "tests/test_outline_matches_drawing.py::test_outline"]  # fmt: skip
+    kept = f"{collide}test_every_obstacle_stops_every_protrusion[wall_top]"
+    for name in ("baseline", "bump_37", "stick_gate0"):
+        (tmp_path / f"tests/inventory/{name}.txt").write_text("")
+
+    def problems(listed: list[str], gate: str = "G-P0") -> list[str]:
+        (tmp_path / f"tests/inventory/{gate}.txt").write_text("".join(f"{n}\n" for n in listed))
+        found = check.inventory_problems(tmp_path, gate, [kept, *measured])
+        return [p for p in found if "::" in p]
+
+    assert problems([kept]) == []
+    assert problems([]) == [f"collected: {kept} is not in G-P0.txt"]
+    assert problems([kept, *measured]) == [f"G-P0.txt: {n} is only measured here" for n in measured]
+    assert f"collected: {measured[2]} is not in G1.txt" in problems([kept], "G1")

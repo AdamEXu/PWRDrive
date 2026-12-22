@@ -6,6 +6,7 @@ edited; only the results and the audit table are written to it.
 
     uv run python scripts/ledger_mutate.py --package NAME [--jobs N]
     uv run python scripts/ledger_mutate.py --row GAME-28
+    uv run python scripts/ledger_mutate.py --tranche 1 [--list] [--jobs N]
     uv run python scripts/ledger_mutate.py --all --jobs 4 --write-audit
     uv run python scripts/ledger_mutate.py --check-audit
 
@@ -53,6 +54,7 @@ GATE_SEED = 4765
 
 NOT_COPIED = {".git", ".venv", ".specs", ".claude", ".pytest_cache", ".ruff_cache"}
 FIELDS = ("row", "tests", "file", "old", "new", "breaks")
+OPTIONAL = ("why_elsewhere",)
 
 REPORT_ENV = "LEDGER_MUTATE_REPORT"
 COPY_ENV = "LEDGER_MUTATE_COPY"
@@ -78,6 +80,7 @@ class Mutation:
     old: str
     new: str
     breaks: str
+    why_elsewhere: str = ""
 
     @property
     def key(self) -> str:
@@ -509,7 +512,7 @@ def load_package(root: Path, package: str) -> list[Mutation]:
     out: dict[str, Mutation] = {}
     for i, entry in enumerate(entries, 1):
         missing = [f for f in FIELDS if f not in entry]
-        extra = sorted(set(entry) - set(FIELDS))
+        extra = sorted(set(entry) - set(FIELDS) - set(OPTIONAL))
         if missing or extra:
             raise ToolError(f"{path} entry {i}: missing {missing}, unknown {extra}")
         if not entry["tests"] or any("::" not in t for t in entry["tests"]):
@@ -579,11 +582,17 @@ def audit_text(root: Path) -> str:
                 cells = [f"`{test}`", m.row, m.breaks, caught,
                          f"`{got['line']}`" if got["line"] else ""]  # fmt: skip
                 lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+    lines += ["", "## Mutations outside their row's `impl`", "", "| Row | File | Why there |",
+              "|---|---|---|"]  # fmt: skip
+    rows = load_rows(root)
+    for m in elsewhere(rows, every_mutation(root)):
+        cells = [m.row, f"`{m.file}`", m.why_elsewhere or "NOT JUSTIFIED"]
+        lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
     return "\n".join(lines) + "\n"
 
 
 def audit_problems(root: Path) -> list[str]:
-    problems = []
+    problems = target_problems(load_rows(root), every_mutation(root))
     now: dict[str, str | None] = {}
     for package in packages(root):
         records = load_results(root, package)
@@ -611,11 +620,91 @@ def audit_problems(root: Path) -> list[str]:
     return problems
 
 
-def select_for_gate(root: Path, gate: str, since: str | None) -> tuple[list[Mutation], str]:
+def load_ledger(root: Path) -> dict:
+    path = root / LEDGER
+    if not path.is_file():
+        raise ToolError(f"no ledger: {path}")
+    return tomllib.loads(path.read_text())
+
+
+def load_rows(root: Path) -> dict[str, dict]:
+    return {row["id"]: row for row in load_ledger(root)["row"]}
+
+
+def every_mutation(root: Path) -> list[Mutation]:
+    return [m for p in packages(root) for m in load_package(root, p)]
+
+
+def files_of(row: dict, *lists: str) -> set[str]:
+    return {f.partition(":")[0] for name in lists for f in row.get(name, [])}
+
+
+def elsewhere(rows: dict[str, dict], mutations: list[Mutation]) -> list[Mutation]:
+    return [m for m in mutations if m.row in rows and m.file not in files_of(rows[m.row], "impl")]
+
+
+def target_problems(rows: dict[str, dict], mutations: list[Mutation]) -> list[str]:
+    unknown = [f"no such ledger row: {m.row} ({m.package}: {m.breaks})" for m in mutations
+               if m.row != "-" and m.row not in rows]  # fmt: skip
+    return unknown + [
+        f"not in the row's impl, and no why_elsewhere: {m.row} {m.file} ({m.package}: {m.breaks})"
+        for m in elsewhere(rows, mutations) if not m.why_elsewhere.strip()
+    ]  # fmt: skip
+
+
+def tranches(ledger: dict) -> dict[int, list[str]]:
+    """The rows of each tranche by SPEC section 9 rule 2, held to the ledger's own counts."""
+    exposed = set(ledger["first_edit"]) | set(ledger["inherited"])
+    out: dict[int, list[str]] = {1: [], 2: []}
+    waiting = []
+    for row in ledger["row"]:
+        if row["class"] not in ("EXISTING", "NEW"):
+            continue
+        new = row.get("new", [])
+        late = [n for n in new if n.get("kind", "baseline") == "baseline"
+                and n["due"] not in ("P0", "unedited")]  # fmt: skip
+        if late:
+            waiting.append(row["id"])
+        in_first = files_of(row, "impl", "byte") & exposed or any(n["due"] == "P0" for n in new)
+        out[1 if in_first and not late else 2].append(row["id"])
+    counted = {"tranche_1": len(out[1]), "tranche_2": len(out[2]),
+               "tranche_2_files_never_edited": len(out[2]) - len(waiting),
+               "tranche_2_baseline_test_due_P1": len(waiting)}  # fmt: skip
+    if counted != (stated := ledger["meta"]["mutation_tranches"]):
+        raise ToolError(f"[meta.mutation_tranches] says {stated}, the rows give {counted}")
+    return out
+
+
+def unaudited(rows: Iterable[dict], mutations: list[Mutation]) -> list[str]:
+    """Rows for which no mutation runs a test of the row."""
+    tested: dict[str, set[str]] = {}
+    for m in mutations:
+        tested.setdefault(m.row, set()).update(t.partition("[")[0] for t in m.tests)
+    problems = []
+    for row in rows:
+        tests = [*row.get("existing", []), *(n["id"] for n in row.get("new", []))]
+        nodes = {t.partition("[")[0] for t in tests if "::" in t}
+        got = tested.get(row["id"])
+        if got is None:
+            problems.append(f"no mutation: {row['id']}")
+        elif nodes and not got & nodes:
+            problems.append(f"no mutation runs a test of the row: {row['id']}")
+    return problems
+
+
+def select_for_tranche(root: Path, number: int) -> tuple[list[Mutation], list[str]]:
+    ledger = load_ledger(root)
+    members = set(tranches(ledger)[number])
+    chosen = [m for m in every_mutation(root) if m.row in members]
+    rows = [r for r in ledger["row"] if r["id"] in members]
+    return chosen, unaudited(rows, chosen)
+
+
+def select_for_gate(root: Path, gate: str, since: str | None) -> tuple[list[Mutation], str, list]:
     phase = GATE_PHASE.get(gate)
     if phase is None:
         raise ToolError(f"unknown gate {gate}; one of {', '.join(GATE_PHASE)}")
-    ledger = tomllib.loads((root / LEDGER).read_text())
+    ledger = load_ledger(root)
     edited = {f for f, p in ledger["first_edit"].items() if p == phase}
     if since:
         diff = subprocess.run(
@@ -627,19 +716,24 @@ def select_for_gate(root: Path, gate: str, since: str | None) -> tuple[list[Muta
     touched = {
         row["id"]
         for row in ledger["row"]
-        if any(f.partition(":")[0] in edited for f in [*row.get("impl", []), *row.get("byte", [])])
+        if row["class"] in ("EXISTING", "NEW") and files_of(row, "impl", "byte") & edited
     }
-    every = [m for p in packages(root) for m in load_package(root, p)]
+    features = {n["id"]: row["id"] for row in ledger["row"] for n in row.get("new", [])
+                if n.get("kind") == "feature" and n["due"] == phase}  # fmt: skip
+    touched |= set(features.values())
+    every = every_mutation(root)
     rows = {m.row for m in every if m.row != "-"}
     chosen = (touched & rows) | {m.row for m in every if m.row != "-" and m.file in edited}
     rest = sorted(rows - chosen)
     drawn = random.Random(f"{GATE_SEED}:{gate}").sample(rest, min(GATE_SAMPLE, len(rest)))
     why = (f"{gate}: {len(chosen)} rows whose files phase {phase} edits, plus {len(drawn)} drawn"
            f" from the other {len(rest)}: {' '.join(sorted(drawn))}")  # fmt: skip
-    if missing := sorted(touched - rows):
-        why += f"\nno mutation is recorded for {len(missing)} edited rows: {' '.join(missing)}"
+    problems = unaudited([r for r in ledger["row"] if r["id"] in touched], every)
+    caught = {t.partition("[")[0] for m in every for t in m.tests}
+    problems += [f"no mutation runs the feature test: {row} {test}"
+                 for test, row in features.items() if test not in caught]  # fmt: skip
     wanted = chosen | set(drawn)
-    return [m for m in every if m.row in wanted], why
+    return [m for m in every if m.row in wanted], why, problems
 
 
 def _jobs(text: str) -> int:
@@ -655,6 +749,8 @@ def _parser() -> argparse.ArgumentParser:
     add("--package", help="run tests/ledger_mutations/NAME.toml")
     add("--all", action="store_true", help="run every package")
     add("--row", help="run only this ledger row (of --package, or of every package)")
+    add("--tranche", type=int, choices=(1, 2), help="rows due before G-P0 (1) or before G1 (2)")
+    add("--list", action="store_true", help="name what is missing or wrong, run nothing")
     add("--gate", help="rows whose files the gate's phase edits, plus 20 by a fixed seed")
     add("--since", help="with --gate: also rows whose files differ from this git revision")
     add("--jobs", type=_jobs, default=1, help="scratch copies at once, 1 to 4 (default 1)")
@@ -670,13 +766,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.root.resolve()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    if not (args.package or args.all or args.row or args.gate or args.write_audit
+    if not (args.package or args.all or args.row or args.gate or args.tranche or args.write_audit
             or args.check_audit):  # fmt: skip
         parser.error("nothing to do")
 
     mutations: list[Mutation] = []
-    if args.gate:
-        mutations, why = select_for_gate(root, args.gate, args.since)
+    problems: list[str] = []
+    if args.tranche:
+        mutations, problems = select_for_tranche(root, args.tranche)
+        members = tranches(load_ledger(root))[args.tranche]
+        print(f"tranche {args.tranche}: {len(members)} rows as the ledger says, {len(mutations)}"
+              f" mutations, {len(problems)} rows not audited")  # fmt: skip
+    elif args.gate:
+        mutations, why, problems = select_for_gate(root, args.gate, args.since)
         print(why)
     elif args.package or args.all or args.row:
         names = [args.package] if args.package else packages(root)
@@ -684,8 +786,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.row:
             mutations = [m for m in mutations if m.row == args.row]
 
-    ok = True
-    if args.package or args.all or args.row or args.gate:
+    if mutations:
+        problems += target_problems(load_rows(root), mutations)
+    print("".join(f"{p}\n" for p in problems), end="", flush=True)
+    ok = not problems
+    if args.list:
+        return 0 if ok else 1
+    if args.package or args.all or args.row or args.gate or args.tranche:
         if not mutations:
             print("no mutation selected")
             return 1
@@ -699,10 +806,10 @@ def main(argv: list[str] | None = None) -> int:
         for r in records.values():
             counts[r["result"]] += 1
         print(f"{len(records)} mutations: " + ", ".join(f"{n} {k}" for k, n in counts.items()))
-        idle = [] if args.row or args.gate else never_catch(mutations, records)
+        idle = [] if args.row or args.gate or args.tranche else never_catch(mutations, records)
         for test in idle:
             print(f"catches no mutation: {test}")
-        ok = counts[CAUGHT] == len(records) and not idle
+        ok = ok and counts[CAUGHT] == len(records) and not idle
 
     if args.write_audit:
         (root / AUDIT).write_text(audit_text(root))

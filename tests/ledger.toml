@@ -1,6 +1,6 @@
 # The parity ledger of the simulator restoration: one [[row]] per capability of the base sim at
-# a22e8e9. scripts/ledger_check.py reads and checks it; scripts/ledger_mutate.py --gate uses
-# [first_edit]. The mutations themselves are in tests/ledger_mutations/<package>.toml.
+# a22e8e9. scripts/ledger_check.py reads and checks it; scripts/ledger_mutate.py --tranche and
+# --gate choose rows by it. The mutations themselves are in tests/ledger_mutations/<package>.toml.
 #
 # class (one per row, by precedence ABSENT > NEW > BYTE > EXISTING):
 #   EXISTING  the tests in `existing` pass at the baseline and must pass at every gate
@@ -19,9 +19,16 @@
 #             code, and is due at the gate BEFORE the first edit of any file the row names
 #   feature   tests a surface that exists only after this build's edit (a sensor frame field, the
 #             split scene). Due with the phase that creates the surface; exempt from the rule above
+# mutation audit (SPEC section 9 rule 2): one deliberate regression per EXISTING and NEW row, made in
+#   a file of the row's `impl` that the row's tests execute. A file under `byte` is not a target.
+#   tranche 1 (gate G-P0): the row names a file in [first_edit] or [inherited], or has a test due P0,
+#             and has no baseline test due after P0
+#   tranche 2 (gate G1):   every other EXISTING or NEW row
+#   A feature test is audited at the gate of its own `due` phase.
 
 [meta]
 ledger_version = 3
+ledger_revision = 1
 baseline = "a22e8e9"
 rows = 202
 rows_in_v1 = 192
@@ -57,6 +64,14 @@ P2 = 2
 P4 = 1
 P5 = 1
 unedited = 8
+
+# Sizes of the two mutation-audit tranches by the rule in the header. scripts/ledger_mutate.py
+# computes membership from the rows and fails if its counts differ from these.
+[meta.mutation_tranches]
+tranche_1 = 160
+tranche_2 = 28
+tranche_2_files_never_edited = 21
+tranche_2_baseline_test_due_P1 = 7
 
 # The phase in which this build first edits a base file. Normative: a phase may not edit a base file
 # earlier than this table says. To change it, amend the table first; gap tests then fall due at the
@@ -108,8 +123,8 @@ unedited = 8
 # Base files that differ from a22e8e9 because of what the work branch inherited, not because a phase
 # edited them. Until a file's [first_edit] phase it must stay at the recorded blob. The three files of
 # delta D-2 are not here: P0 restored them, and they stay byte identical until F-BUMP-Y.
-[inherited_delta]
-"pwrdrive/app/cli.py" = { blob = "18ab3385898d061b1ba05d1186ea751c458ced3d", reason = "merge of the read-only flight stick source as staged for Gate 0 (083b7e0): --flightstick" }
+[inherited]
+"pwrdrive/app/cli.py" = { blob = "18ab3385898d061b1ba05d1186ea751c458ced3d", reason = "merge of the read-only flightstick source as staged for Gate 0 (083b7e0): --flightstick" }
 "pwrdrive/config/models.py" = { blob = "86e2254411f32ff415bd9587b1447dde9b49c9ff", reason = "delta D-1 (48d76b0): two routing keys" }
 "pyproject.toml" = { blob = "39890370ad61d4130b8986ebf8c2c425596e415b", reason = "hidapi for the stick, the dash branch's dependencies" }
 "uv.lock" = { blob = "e17e90bac517514c4569961d1acd6c2e7ecbde73", reason = "uv lock of that pyproject.toml" }
@@ -118,6 +133,7 @@ unedited = 8
 
 # Test files of a22e8e9 that this build changes, and from which phase. how = "adds": every test and
 # helper that was there is unchanged, new ones are added. how = "edits": existing ones change too.
+# how = "restored": the file is back at its a22e8e9 bytes, and any difference is refused.
 [[test_edit]]
 file = "tests/test_app_e2e.py"
 phase = "P0"
@@ -138,6 +154,12 @@ reason = "F-WALL moves the wall faces it hard-codes"
 
 [[test_edit]]
 file = "tests/test_depth_geometry.py"
+phase = "P0"
+how = "edits"
+reason = "03095b6: the occluding robot stands where a robot can stand; the case where the fit breaks is pinned"
+
+[[test_edit]]
+file = "tests/test_depth_geometry.py"
 phase = "P1"
 how = "edits"
 reason = "F-SPLIT: the harness poses the render data"
@@ -147,6 +169,24 @@ file = "tests/test_depth_truth.py"
 phase = "P1"
 how = "edits"
 reason = "F-SPLIT: the harness poses the render data"
+
+[[test_edit]]
+file = "tests/test_determinism.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of SIM-05"
+
+[[test_edit]]
+file = "tests/test_fakerobot.py"
+phase = "P0"
+how = "edits"
+reason = "test_nt_roundtrip_topic_tree_and_pose_provenance waits for x, y and yaw together before asserting: a race, not a changed expectation"
+
+[[test_edit]]
+file = "tests/test_field.py"
+phase = "P0"
+how = "restored"
+reason = "delta D-2 is taken back"
 
 [[test_edit]]
 file = "tests/test_field.py"
@@ -191,24 +231,6 @@ how = "adds"
 reason = "ledger tests of GAME-27"
 
 [[test_edit]]
-file = "tests/test_depth_geometry.py"
-phase = "P0"
-how = "edits"
-reason = "03095b6: the occluding robot stands where a robot can stand; the case where the fit breaks is pinned"
-
-[[test_edit]]
-file = "tests/test_perf_step5.py"
-phase = "P0"
-how = "edits"
-reason = "1da3c05: the CAD timing tests fail with the load average on a busy machine instead of timing it"
-
-[[test_edit]]
-file = "tests/test_sim2d_parity.py"
-phase = "P0"
-how = "edits"
-reason = "f62a714: tighter bounds, which a 2D robot that does not move or turn cannot meet"
-
-[[test_edit]]
 file = "tests/test_module_azimuth.py"
 phase = "P0"
 how = "edits"
@@ -225,6 +247,12 @@ file = "tests/test_perception_loop.py"
 phase = "P1"
 how = "edits"
 reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=)"
+
+[[test_edit]]
+file = "tests/test_perf_step5.py"
+phase = "P0"
+how = "edits"
+reason = "1da3c05: the CAD timing tests fail with the load average on a busy machine instead of timing it"
 
 [[test_edit]]
 file = "tests/test_perf_step5.py"
@@ -249,6 +277,12 @@ file = "tests/test_shooting.py"
 phase = "P0"
 how = "adds"
 reason = "ledger tests of PHY-33, GAME-19, GAME-23, GAME-28"
+
+[[test_edit]]
+file = "tests/test_sim2d_parity.py"
+phase = "P0"
+how = "edits"
+reason = "f62a714: tighter bounds, which a 2D robot that does not move or turn cannot meet"
 
 [[test_edit]]
 file = "tests/test_ux_app.py"
@@ -2549,7 +2583,7 @@ existing = [
 ]
 note = "Round 2: swapping the shooting and chute streams, and aliasing them, both survived the two existing tests."
 [[row.new]]
-id = "tests/test_gap_core.py::test_shooting_and_chute_draws_come_from_independent_streams"
+id = "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"
 due = "P0"
 asserts = "STRENGTHENED (survived a mutation): the five generators are distinct objects with distinct states after reset; drawing 1,000 values from the shooting stream alone leaves the next chute draws equal to an untouched run, and the other way round; a run with shots and chute feeds has the same chute draws as a run with the shots suppressed. Swapping or aliasing the two streams fails"
 
@@ -3034,7 +3068,7 @@ existing = [
 ]
 note = "Round 2: removing the State schema validation survived; the existing test corrupts the recording schema only."
 [[row.new]]
-id = "tests/test_record.py::test_reader_rejects_a_changed_state_schema"
+id = "tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema"
 due = "P0"
 asserts = "STRENGTHENED (survived a mutation): a file whose recording schema is right and whose state schema is wrong is refused, naming the state schema; and the reverse case is refused naming the recording schema"
 
@@ -3338,7 +3372,7 @@ byte = [
 ]
 note = "Was BYTE in version 2 with no test, although P1 edits orchestrator.py (it takes the visual scene)."
 [[row.new]]
-id = "tests/test_gap_perception.py::test_status_line_reports_every_field"
+id = "tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"
 due = "P0"
 asserts = "the status line of a short headless perception run holds every field the capability names, with values that move when frames are published and a pose age that grows when they stop"
 
@@ -3549,13 +3583,14 @@ class = "EXISTING"
 classification = "PRESERVE"
 capability = "With CAD meshes compiled, physics runs at 1.5x or better; physics plus 30 fps top down at 0.9x or better"
 impl = [
+  "pwrdrive/core/sim.py:824",
   "tests/test_perf_step5.py:71",
 ]
 existing = [
   "tests/test_perf_step5.py::test_meshed_physics_holds_realtime",
   "tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable",
 ]
-note = "Scoped to the development Mac. It is not a Side B gate (SPEC 5)."
+note = "Scoped to the development Mac. It is not a Side B gate (SPEC 5). Mutation target: Sim.step, with a timing regression (one added line that sleeps one tick period and changes no state), run at the load the tests state (SPEC section 9 rule 2). Version 3 named only the test file."
 
 [[row]]
 id = "PRF-03"
@@ -3567,7 +3602,7 @@ impl = [
 ]
 existing = []
 [[row.new]]
-id = "tests/test_scripts_smoke.py::test_step5_perf_runs_and_prints_its_report"
+id = "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"
 due = "P0"
 asserts = "on the unmodified code the script runs 200 ticks with the CAD scene and prints its report with every figure present and finite"
 [[row.new]]
@@ -3662,17 +3697,33 @@ class = "NEW"
 classification = "PRESERVE"
 capability = "Other demos and measurements: intake_watch, step5_shots, sim/ball_journey, sim/bump_census, sim/bump_probe, sim/steprate, export_camera_dataset, belief_diag/*, depth_exp/*, mechanism/*, perception/*"
 impl = [
-  "scripts/intake_watch.py:98",
-  "scripts/sim/bump_census.py:241",
+  "scripts/step5_shots.py:62",
+  "scripts/export_camera_dataset.py:78",
+  "scripts/sim/ball_journey.py:74",
+  "scripts/perception/render_rate.py:58",
+  "scripts/perception/robot_detect_eval.py:100",
+  "scripts/perception/robot_detect_diag.py:68",
+  "scripts/perception/lighting_ab.py:57",
+  "scripts/perception/measure_detectors.py:49",
+  "scripts/perception/forward_seam.py:99",
+  "scripts/perception/sim_band_calibration.py:42",
+  "scripts/depth_exp/e2_occlusion.py:77",
+  "scripts/depth_exp/e4_multicam.py:433",
+  "scripts/depth_exp/e5_occlusion.py:94",
+  "scripts/depth_smoke.py:75",
 ]
 existing = []
-note = "Fourteen of these scripts are edited in P1 (see [first_edit]); the rest are untouched and proven by A-BASE-0."
+byte = [
+  "scripts/intake_watch.py",
+  "scripts/sim/bump_census.py",
+]
+note = "impl lists the scripts the P0 smoke test runs: thirteen of the fourteen that P1 edits (see [first_edit]; the fourteenth, step5_perf, is PRF-03) and depth_smoke, which no phase edits. The other scripts of this row are untouched and proven by A-BASE-0; the two that version 3 named under impl are under byte, because no test of this row runs them and a mutation there could not be caught."
 [[row.new]]
-id = "tests/test_scripts_smoke.py::test_cad_scripts_run_a_short_pass"
+id = "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline"
 due = "P0"
 asserts = "on the unmodified code each of step5_shots, export_camera_dataset, sim/ball_journey, perception/{render_rate,robot_detect_eval,robot_detect_diag,lighting_ab,measure_detectors,forward_seam,sim_band_calibration}, depth_exp/{e2_occlusion,e4_multicam,e5_occlusion} and depth_smoke runs a short pass and writes its expected output; where a script places robots, the placement shows in its output"
 [[row.new]]
 id = "tests/test_scripts_smoke.py::test_scripts_that_built_a_cad_sim_still_run"
 due = "P1"
 kind = "feature"
-asserts = "the same scripts each run the same short pass on the split build; the scripts that place robots pose the render data and the placement still shows"
+asserts = "the same scripts each run the same short pass on the split build; the scripts that place robots pose the render data and the placement still shows; export_camera_dataset and perception/robot_detect_eval write to a private copy of the render model, and the checksum of the scene's shared model is unchanged after each (SPEC 3.2 rule 6)"
