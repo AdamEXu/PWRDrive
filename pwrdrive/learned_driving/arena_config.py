@@ -44,7 +44,7 @@ from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
 MAX_BRAINS = 16
-CMD_QUEUE = 8  # decisions in flight
+CMD_QUEUE = 16  # commands in flight; a live stick sends one every tick
 BRAIN_ROLES = ("primary", "driver", "defender")
 
 
@@ -314,8 +314,8 @@ def arena_kernel_config(
     if np.any(rand[:, 0] > rand[:, 1]):
         raise ValueError("randomization ranges must be (low, high)")
     worst = cfg.randomization.command_delay[1] + cfg.randomization.command_jitter[1]
-    if worst > (CMD_QUEUE - 2) * cfg.decision_ticks:
-        raise ValueError(f"delay plus jitter must fit {CMD_QUEUE - 2} decisions")
+    if worst > CMD_QUEUE - 2:
+        raise ValueError(f"delay plus jitter must be at most {CMD_QUEUE - 2} ticks")
     values = {"timeout_ticks": int(round(cfg.timeout_s / TICK)), "rand": rand}
     for name in _SHARED:
         v = getattr(cfg, name)

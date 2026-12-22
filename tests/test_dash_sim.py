@@ -33,7 +33,7 @@ def test_golden_bytes():
     assert c.pack_motion(1.0, 2.0, 0.5, 0, 0, 0, True) == motion
     assert c.unpack_motion(motion) == (1.0, 2.0, 0.5, 0.0, 0.0, 0.0, True)
     assert c.pack_path([(1.0, 2.0)]) == hexbytes("0000803F 00000040")
-    assert c.hello(123456789, c.CAP_FSD) == [1, 1, 2027, 0, 123456789, 1]
+    assert c.hello(123456789, c.CAP_FSD) == [1, 2, 2027, 0, 123456789, 1]
 
 
 def test_struct_types_and_sizes():
@@ -46,10 +46,11 @@ def test_struct_types_and_sizes():
         "struct:DashPathMeta": 9,
         "struct:DashRobot": 12,
         "struct:DashFsd": 9,
+        "struct:DashFsdRefusal": 3,
     }
     assert c.TOPICS[c.PATH].type_string == "struct:DashPathPoint[]"
     keep = {name for name, t in c.TOPICS.items() if t.keep_duplicates}
-    assert keep == {c.MOTION, c.PATH, c.PATH_META, c.ROBOTS, c.ACK}
+    assert keep == {c.MOTION, c.PATH, c.PATH_META, c.ROBOTS, c.ACK, c.FSD_REFUSAL}
 
 
 def test_non_finite_motion_is_never_sent():
@@ -241,7 +242,7 @@ def run():
 
 @needs_driver
 def test_hello(run):
-    assert run["hello"] == [1, 1, 2027, 0, run["boot"], 15]
+    assert run["hello"] == [1, 2, 2027, 0, run["boot"], 31]
     assert 0 <= run["boot"] < 2**31
 
 
@@ -440,6 +441,10 @@ world.set_mode(Mode.HUMAN)
 world.mask = np.array([0.0, 1.0, 0.0, 0.3, 0.0, 0.0])
 for k in range(20):
     world.step()
+world.live = True
+for k in range(20):
+    world.step()
+world.live = False
 world.engage_check((8.0, 4.0, None), True)
 world.engage_check(None, False)
 grown = {k: v for k, v in compiled().items() if v != before.get(k, 0)}
