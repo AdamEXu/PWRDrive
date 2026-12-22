@@ -450,7 +450,7 @@ def test_a_script_stopped_while_it_waits_leaves_the_lock_alone(tmp_path, script)
 
 
 @contextmanager
-def lock_process(box, name, label=("feat/driver-v5 train_v5.sh",), prelude="", **env):
+def lock_process(box, name, label=("feat/driver-v5 train_v5.sh",), prelude=""):
     """A shell that takes the GPU as launcher `name`, says so in seen.NAME.owner and keeps it until
     it reads a line. Every wait of its own is in seen.NAME.waiting."""
     commands = """
@@ -465,8 +465,7 @@ def lock_process(box, name, label=("feat/driver-v5 train_v5.sh",), prelude="", *
     """
     job = subprocess.Popen(
         [SHELL, "-c", commands, "sh", box.scripts / "lib.sh", name, *label],
-        env=box.env | {"PRELUDE": prelude, "NAME": name} | env,
-        cwd=box.work,
+        env=box.env | {"PRELUDE": prelude, "NAME": name},
         stdin=subprocess.PIPE,
         text=True,
     )
@@ -549,12 +548,17 @@ def leftover(box, label=("feat/driver-v5 train_v5.sh",)) -> str:
     return box.lock.read_text()
 
 
-def settle(box, *names):
-    """Until each of the launchers has the GPU or has waited twice from now on."""
-    counts = {name: waits(box, name) for name in names}
+def settle(box, **jobs):
+    """Until each of the launchers has the GPU, has ended or has waited twice from now on."""
+    counts = {name: waits(box, name) for name in jobs}
     deadline = time.monotonic() + TIMEOUT
-    while not all(seen_by(box, f"{n}.owner") or waits(box, n) > c + 1 for n, c in counts.items()):
-        assert time.monotonic() < deadline, names
+    while not all(
+        seen_by(box, f"{name}.owner")
+        or job.poll() is not None
+        or waits(box, name) > counts[name] + 1
+        for name, job in jobs.items()
+    ):
+        assert time.monotonic() < deadline, counts
         time.sleep(0.01)
 
 
@@ -570,9 +574,9 @@ def test_a_remount_while_a_leftover_is_taken_over_makes_no_second_owner(tmp_path
         wait_for_marker(box, "A.paused")
         box.remount()
         with lock_process(box, "B") as second:
-            settle(box, "B")
+            settle(box, B=second)
             resume(box, "A")
-            settle(box, "A", "B")
+            settle(box, A=first, B=second)
             assert [seen_by(box, "A.owner"), seen_by(box, "B.owner")].count(True) == 1
             owner, name = (first, "B") if seen_by(box, "A.owner") else (second, "A")
             assert f" pid {owner.pid}," in box.lock.read_text()
@@ -582,7 +586,7 @@ def test_a_remount_while_a_leftover_is_taken_over_makes_no_second_owner(tmp_path
 
 def test_a_remount_while_a_claim_is_made_leaves_no_empty_lock(tmp_path):
     box = Sandbox(tmp_path, [4], on_sleep='cat "$LOCK" >> "$SEEN"; touch "$SEEN"; rm "$LOCK"')
-    with lock_process(box, "A", prelude=BEFORE_THE_LINK):
+    with lock_process(box, "A", prelude=BEFORE_THE_LINK) as first:
         wait_for_marker(box, "A.paused")
         box.remount()
         with lock_process(box, "B", prelude=AFTER_THE_CREATION):
@@ -591,8 +595,8 @@ def test_a_remount_while_a_claim_is_made_leaves_no_empty_lock(tmp_path):
                 assert time.monotonic() < deadline
                 time.sleep(0.01)
             resume(box, "A")
-            settle(box, "A")
-            assert box.lock.stat().st_size
+            settle(box, A=first)
+            assert box.lock.read_text() != ""
     assert box.run("train_v5.sh", "5")[0] == 4
     assert not box.seen.exists() and not any(box.work.iterdir())
 
@@ -626,8 +630,8 @@ def test_an_owner_whose_process_cannot_be_seen_keeps_the_gpu(tmp_path):
     with lock_process(box, "A"):
         wait_for_marker(box, "A.owner")
         box.remount()
-        with lock_process(box, "B", prelude=NO_SUCH_PROCESS):
-            settle(box, "B")
+        with lock_process(box, "B", prelude=NO_SUCH_PROCESS) as other:
+            settle(box, B=other)
             assert not seen_by(box, "B.owner")
 
 
@@ -639,12 +643,17 @@ NAMESPACE = ["unshare", "--user", "--map-root-user", "--pid", "--fork", "--mount
     reason="no PID namespaces here",
 )
 def test_a_launcher_in_another_pid_namespace_waits(tmp_path):
-    box = Sandbox(tmp_path, on_sleep='touch "$SEEN"; kill -9 -1')
+    box = Sandbox(tmp_path, on_sleep='echo >> "$SEEN"; /bin/sleep 0.05')
     with lock_process(box, "A"):
         wait_for_marker(box, "A.owner")
         box.remount()
-        box.run("train_v6.sh", "5", shell=(*NAMESPACE, SHELL))
-    assert box.seen.exists() and box.calls.read_text() == ""
+        other = box.start("train_v6.sh", "5", shell=(*NAMESPACE, "--kill-child", SHELL))
+        while other.poll() is None and not (box.seen.exists() and len(box.seen.read_text()) > 2):
+            time.sleep(0.01)
+        waited = other.poll() is None
+        other.kill()
+        other.communicate(timeout=TIMEOUT)
+    assert waited and box.calls.read_text() == ""
 
 
 @pytest.mark.parametrize("script", LAUNCHERS)
