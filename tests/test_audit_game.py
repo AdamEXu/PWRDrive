@@ -526,17 +526,19 @@ def test_jams_at_the_mouth_and_at_the_end_are_counted_for_their_own_robot():
 
 @box
 def test_the_exit_flag_and_the_dry_feed_counter_belong_to_one_robot():
-    sim = _preloaded("blue", "red")
+    sim = _preloaded("blue", "red", shooting=ShootingConfig(manual_fire=True))
     sim.start_match()
     c = _controls(2)
     c.intake_active[1] = True
     dry, exits = 0, [0, 0]
-    for _ in range(150):
+    for t in range(170):
+        c.shoot[:] = (t >= 70, t >= 80)
         s = sim.step(c)
         fired = [_kinds(sim).count(("FIRED", i)) for i in (0, 1)]
         assert s.robot_shot_exit.tolist() == [bool(f) for f in fired]
         dry = 0 if fired[1] else dry + 1
         assert s.robot_feed_dry.tolist() == [0, dry]
+        assert fired != [1, 1], "both robots fire at once, so their flags cannot be told apart"
         exits = np.add(exits, fired)
     assert exits.tolist() == [3, 3]
 
@@ -781,8 +783,10 @@ def test_a_session_replays_bit_for_bit_in_a_fresh_sim_and_in_a_used_one():
     sim = Sim(cfg)
     first, seen = _session(sim, 3)
     assert min(seen.get(k, 0) for k in ("FIRED", "RECIRC", "CAPTURE", "FED")) > 0, seen
+    sim.reset(9)
     for _ in range(12):
         sim.step(_controls(2, wrist_cmd=WRIST_CMD_MIDDLE, chassis=(3.0, 3.0, 2.0)))
+    assert [len(chute) for chute in sim.fuel.chutes] == [3, 3], "no feed left half done"
     for name, other in {"used": sim, "fresh": Sim(cfg)}.items():
         again, _ = _session(other, 3)
         for t, (a, b) in enumerate(zip(first, again, strict=True)):
