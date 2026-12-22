@@ -9,13 +9,7 @@
 #   nohup sh scripts/learned_driving/train_v6.sh 240 --resume >> runs/learned_driving/v6/train/main.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
 . scripts/learned_driving/lib.sh
-for option; do
-    case $option in
-        --run|--run=*|--out|--out=*)
-            say "$option: this script always trains and picks the run main"
-            exit 2 ;;
-    esac
-done
+refuse_another_run "$@"
 minutes=${1:-240}
 [ $# -ge 1 ] && shift
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING

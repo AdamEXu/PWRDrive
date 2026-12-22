@@ -1,28 +1,56 @@
-"""Saving, resuming and recovering version 6's training runs: each trainer writes only its own
-laptop copy, a run never resumes without --resume, and the laptop copy alone resumes a run."""
+"""Saving, resuming and recovering the runs of versions 4, 5 and 6: each trainer writes only its own
+laptop copy, a run never resumes without --resume, the laptop copy alone resumes a run, and no
+state is written over before the checks that could refuse it."""
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from itertools import permutations
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from typing import NamedTuple
 
 import mlx.core as mx
 import numpy as np
 import pytest
 
-from pwrdrive.learned_driving import arena_train, mirror, train_2026, train_v5, train_v6
-from pwrdrive.learned_driving.arena_train import Frozen, Learner
+from pwrdrive.learned_driving import (
+    arena_train,
+    defense_train,
+    mirror,
+    train_2026,
+    train_v5,
+    train_v6,
+)
+from pwrdrive.learned_driving.arena_train import CRITIC_EGO, Frozen, Learner
 from pwrdrive.learned_driving.train_2026 import Trainer2026
 from pwrdrive.learned_driving.train_v5 import TrainerV5
 from pwrdrive.learned_driving.train_v6 import TrainerV6
 
 MATE = "driver_00040.npz"
+
+
+class Kind(NamedTuple):
+    name: str
+    module: ModuleType
+    trainer: type[Trainer2026]
+
+
+KINDS = [
+    Kind("v4", train_2026, Trainer2026), Kind("v5", train_v5, TrainerV5),
+    Kind("v6", train_v6, TrainerV6),
+]  # fmt: skip
+
+
+@pytest.fixture(params=KINDS, ids=lambda k: k.name)
+def kind(request) -> Kind:
+    return request.param
 
 
 def policy(path: Path, value: float) -> Path:
@@ -39,17 +67,15 @@ def learner() -> Learner:
     params = {
         "pi": {"w": mx.ones((3, 2))}, "vf": {"w": mx.ones((2,))}, "log_std": mx.zeros((3,)),
     }  # fmt: skip
-    return Learner(params, (mx.zeros((4,)), mx.ones((4,))), 5e-5)
+    return Learner(params, (mx.zeros((CRITIC_EGO,)), mx.ones((CRITIC_EGO,))), 5e-5)
 
 
 @pytest.fixture
 def laptops(tmp_path, monkeypatch):
     out = {v: tmp_path / "laptop" / f"pwrdrive-{v}" for v in ("v4", "v5", "v6")}
-    monkeypatch.setattr(train_2026, "LAPTOP", out["v4"])
-    monkeypatch.setattr(Trainer2026, "laptop", out["v4"])
-    monkeypatch.setattr(TrainerV5, "laptop", out["v5"])
-    monkeypatch.setattr(TrainerV6, "laptop", out["v6"])
-    monkeypatch.setattr(TrainerV6, "start_env", lambda self: None)
+    for k in KINDS:
+        monkeypatch.setattr(k.trainer, "laptop", out[k.name])
+    monkeypatch.setattr(Trainer2026, "start_env", lambda self: None)
     return out
 
 
@@ -88,15 +114,15 @@ def kit(root: Path, state: float = 1.0, mate: str | None = MATE, **meta) -> dict
     return files
 
 
-def args_for(out: Path, driver: Path, *extra: str):
-    a = train_v6.parse_args(["train", "--out", str(out), "--run", "main", *extra])
+def args_for(kind: Kind, out: Path, driver: Path, *extra: str):
+    a = kind.module.parse_args(["train", "--out", str(out), "--run", "main", *extra])
     a.driver = driver
     return a
 
 
-def saved(cls, args, defenders=None, pool=(MATE,)):
-    """A trainer of `cls` mid-run with a tiny driver, saved once."""
-    t = object.__new__(cls)
+def saved(kind, args, defenders=None, pool=(MATE,)):
+    """A trainer mid-run with a tiny driver, saved once."""
+    t = object.__new__(kind.trainer)
     t.args, t.dir = args, args.out / args.run
     t.dir.mkdir(parents=True, exist_ok=True)
     if defenders is not None:
@@ -107,10 +133,9 @@ def saved(cls, args, defenders=None, pool=(MATE,)):
         "iteration": 40, "steps": 123, "seconds": 600.0, "pool": {"driver": list(pool)},
         "best": {"driver": None},
     }  # fmt: skip
-    if cls is TrainerV6:
-        used = {"driver": args.driver, "defender0": t.defenders[0], "defender1": t.defenders[1]}
-        t.meta |= json.loads(json.dumps(LINEAGE))
-        t.meta["frozen"] = {k: mirror.sha256(f) for k, f in used.items()}
+    used = {"driver": args.driver, "defender0": t.defenders[0], "defender1": t.defenders[1]}
+    t.meta |= json.loads(json.dumps(LINEAGE)) | {"version": kind.name}
+    t.meta["frozen"] = {k: mirror.sha256(f) for k, f in used.items()}
     t.learners = {"driver": learner()}
     t.save()
     return t
@@ -121,62 +146,62 @@ def test_each_trainer_names_its_own_laptop_copy():
     assert names == ["pwrdrive-v4", "pwrdrive-v5", "pwrdrive-v6"]
 
 
-def test_saving_a_v6_run_writes_only_the_v6_laptop_copy(laptops, t9):
-    args = args_for(t9["out"], t9["driver"])
-    saved(TrainerV6, args, t9["defenders"])
-    assert not laptops["v4"].exists() and not laptops["v5"].exists()
-    manifest = json.loads((laptops["v6"] / "main" / mirror.MANIFEST).read_text())
-    assert set(manifest["files"]) == {"state", "driver", "defender0", "defender1", "mate"}
+def test_a_save_writes_only_its_own_laptop_copy_and_all_that_a_resume_loads(kind, laptops, t9):
+    old = {k.name: old_checkpoint(laptops[k.name] / "main" / "last.npz", 60) for k in KINDS}
+    before = contents(*laptops.values())
+    saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"])
+    assert {f: d for f, d in contents(*laptops.values()).items() if f in before} == before
+    for name, last in old.items():
+        assert (name == kind.name) == (last.parent / mirror.MANIFEST).exists()
+    manifest = json.loads((laptops[kind.name] / "main" / mirror.MANIFEST).read_text())
+    run = t9["out"] / "main"
+    sources = {
+        "state": run / "last.npz", "driver": t9["driver"], "mate": run / "snapshots" / MATE,
+        "defender0": t9["defenders"][0], "defender1": t9["defenders"][1],
+    }  # fmt: skip
     assert manifest["meta"]["iteration"] == 40
-    assert manifest["files"]["mate"]["source"] == str(t9["out"] / "main" / "snapshots" / MATE)
-    for name, source in [("state", t9["out"] / "main" / "last.npz"), ("driver", t9["driver"])]:
-        assert manifest["files"][name]["sha256"] == mirror.sha256(source)
+    assert {k: (e["source"], e["sha256"]) for k, e in manifest["files"].items()} == {
+        k: (str(f), mirror.sha256(f)) for k, f in sources.items()
+    }
 
 
-def test_saving_a_v5_run_writes_only_the_v5_laptop_copy(laptops, tmp_path):
-    a = train_v5.parse_args(["train", "--out", str(tmp_path / "v5"), "--run", "main"])
-    saved(TrainerV5, a)
-    assert (laptops["v5"] / "main" / "last.npz").exists()
-    assert not laptops["v4"].exists() and not laptops["v6"].exists()
-
-
-def test_a_fresh_start_refuses_a_run_with_a_checkpoint(laptops, t9):
-    args = args_for(t9["out"], t9["driver"])
-    saved(TrainerV6, args, t9["defenders"])
+def test_a_fresh_start_refuses_a_run_with_a_checkpoint(kind, laptops, t9):
+    args = args_for(kind, t9["out"], t9["driver"])
+    saved(kind, args, t9["defenders"])
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(t9["out"], t9["driver"]))
+        kind.trainer(args_for(kind, t9["out"], t9["driver"]))
     assert e.value.code == mirror.STALE_EXIT
 
 
-def test_a_fresh_start_refuses_when_only_the_laptop_has_the_run(laptops, t9, capsys):
-    args = args_for(t9["out"], t9["driver"])
-    saved(TrainerV6, args, t9["defenders"])
+def test_a_fresh_start_refuses_when_only_the_laptop_has_the_run(kind, laptops, t9, capsys):
+    args = args_for(kind, t9["out"], t9["driver"])
+    saved(kind, args, t9["defenders"])
     (t9["out"] / "main" / "last.npz").unlink()
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(t9["out"], t9["driver"]))
+        kind.trainer(args_for(kind, t9["out"], t9["driver"]))
     assert e.value.code == mirror.STALE_EXIT
-    assert str(laptops["v6"] / "main" / mirror.MANIFEST) in capsys.readouterr().err
+    assert str(laptops[kind.name] / "main" / mirror.MANIFEST) in capsys.readouterr().err
 
 
-def test_an_old_laptop_copy_without_a_manifest_is_neither_ignored_nor_trusted(laptops, t9):
-    old = laptops["v6"] / "main" / "last.npz"
+def test_an_old_laptop_copy_without_a_manifest_is_neither_ignored_nor_trusted(kind, laptops, t9):
+    old = laptops[kind.name] / "main" / "last.npz"
     old.parent.mkdir(parents=True)
     old.write_bytes(b"iteration 60")
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(t9["out"], t9["driver"]))
+        kind.trainer(args_for(kind, t9["out"], t9["driver"]))
     assert e.value.code == mirror.STALE_EXIT
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+        kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     assert e.value.code == mirror.UNVERIFIED_EXIT
     assert not (t9["out"] / "main" / "last.npz").exists()
 
 
-def test_resume_says_what_it_resumed(laptops, t9, capsys, monkeypatch):
-    args = args_for(t9["out"], t9["driver"])
-    saved(TrainerV6, args, t9["defenders"])
+def test_resume_says_what_it_resumed(kind, laptops, t9, capsys, monkeypatch):
+    args = args_for(kind, t9["out"], t9["driver"])
+    saved(kind, args, t9["defenders"])
     last = t9["out"] / "main" / "last.npz"
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
-    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    t = kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     assert t.meta["iteration"] == 40
     assert t.resumed == {
         "file": str(last), "sha256": mirror.sha256(last), "iteration": 40, "steps": 123,
@@ -187,10 +212,10 @@ def test_resume_says_what_it_resumed(laptops, t9, capsys, monkeypatch):
 
 
 def test_with_the_t9_gone_the_laptop_copy_resumes_the_run_and_its_pool(
-    laptops, t9, tmp_path, monkeypatch
+    kind, laptops, t9, tmp_path, monkeypatch
 ):
-    args = args_for(t9["out"], t9["driver"])
-    saved(TrainerV6, args, t9["defenders"])
+    args = args_for(kind, t9["out"], t9["driver"])
+    saved(kind, args, t9["defenders"])
     state = mirror.sha256(t9["out"] / "main" / "last.npz")
     shutil.rmtree(t9["root"])
     opened = []
@@ -198,9 +223,9 @@ def test_with_the_t9_gone_the_laptop_copy_resumes_the_run_and_its_pool(
     monkeypatch.setattr(np, "load", lambda f, *a, **k: opened.append(Path(f)) or load(f, *a, **k))
 
     laptop_out = tmp_path / "recovered"
-    t = TrainerV6(args_for(laptop_out, t9["driver"], "--resume"))
+    t = kind.trainer(args_for(kind, laptop_out, t9["driver"], "--resume"))
 
-    copy = laptops["v6"] / "main"
+    copy = laptops[kind.name] / "main"
     assert t.meta["iteration"] == 40 and t.resumed["sha256"] == state
     assert t.args.driver.is_relative_to(copy)
     assert all(d.is_relative_to(copy) for d in t.defenders) and len(t.defenders) == 2
@@ -236,16 +261,16 @@ def test_a_kept_file_is_named_by_its_hash_alone(tmp_path):
         files["mate"] = tmp_path / "run" / "snapshots" / MATE
 
 
-def test_a_damaged_laptop_copy_is_refused(laptops, t9, tmp_path):
-    args = args_for(t9["out"], t9["driver"])
-    saved(TrainerV6, args, t9["defenders"])
+def test_a_damaged_laptop_copy_is_refused(kind, laptops, t9, tmp_path):
+    args = args_for(kind, t9["out"], t9["driver"])
+    saved(kind, args, t9["defenders"])
     shutil.rmtree(t9["root"])
-    _, files = mirror.read(laptops["v6"] / "main")
+    _, files = mirror.read(laptops[kind.name] / "main")
     with files["mate"].open("r+b") as f:
         f.seek(-1, 2)
         f.write(b"\0" if f.read(1) != b"\0" else b"\1")
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume"))
+        kind.trainer(args_for(kind, tmp_path / "recovered", t9["driver"], "--resume"))
     assert e.value.code == mirror.UNVERIFIED_EXIT
     assert not (tmp_path / "recovered" / "main" / "last.npz").exists()
 
@@ -263,33 +288,32 @@ def test_a_newer_save_replaces_the_laptop_copy_and_drops_old_files(tmp_path):
     assert {p.name for p in (folder / mirror.STORE).iterdir()} == {p.name for p in kept.values()}
 
 
-def test_a_run_off_the_t9_does_not_wait_for_the_t9(tmp_path, monkeypatch):
-    monkeypatch.setattr(train_v6, "troubles", lambda _: [f"{train_v6.DRIVE} is missing"])
-    monkeypatch.setattr(train_v6, "swap_used_mb", lambda: 0.0)
-    t = object.__new__(TrainerV6)
-    t.args = args_for(tmp_path, tmp_path / "driver.npz")
+def test_a_run_off_the_t9_does_not_wait_for_the_t9(kind, tmp_path, monkeypatch):
+    monkeypatch.setattr(train_2026, "DRIVE", tmp_path / "T9")
+    monkeypatch.setattr(train_2026, "swap_used_mb", lambda: 0.0)
+    monkeypatch.setattr(train_2026, "HEAVY", 100)
+    t = object.__new__(kind.trainer)
+    t.args = args_for(kind, tmp_path, tmp_path / "driver.npz", "--free-disk-gb", "0")
     t.dir, t.meta = tmp_path / "main", {}
     assert t.machine_troubles() == []
-    monkeypatch.setattr(TrainerV6, "on_drive", lambda self: True)
-    assert t.machine_troubles() == [f"{train_v6.DRIVE} is missing"]
+    t.dir = tmp_path / "T9" / "main"
+    assert t.machine_troubles() == [f"{tmp_path / 'T9'} is missing"]
 
 
-TRAINERS = [(train_2026, Trainer2026), (train_v5, TrainerV5), (train_v6, TrainerV6)]
 ESCAPES = ["../pwrdrive-v4/main", "a/b", "..", ".", "", ".hidden", "/tmp/elsewhere", "a\n"]
 
 
-@pytest.mark.parametrize("module", [m for m, _ in TRAINERS], ids=lambda m: m.__name__[-5:])
 @pytest.mark.parametrize("command", [["train"], ["pick", "--to", "x.npz"]], ids=lambda c: c[0])
 @pytest.mark.parametrize("name", ESCAPES)
-def test_a_run_name_that_is_not_a_simple_name_is_refused(module, command, name):
+def test_a_run_name_that_is_not_a_simple_name_is_refused(kind, command, name):
     with pytest.raises(SystemExit) as e:
-        module.parse_args([*command, "--run", name])
+        kind.module.parse_args([*command, "--run", name])
     assert e.value.code == 2
 
 
-@pytest.mark.parametrize(("module", "trainer"), TRAINERS, ids=lambda x: x.__name__[-5:])
-def test_a_trainer_stays_in_its_own_folders(module, trainer, laptops, tmp_path):
-    a = module.parse_args(["train", "--out", str(tmp_path / "out"), "--run", "main"])
+def test_a_trainer_stays_in_its_own_folders(kind, laptops, tmp_path):
+    trainer = kind.trainer
+    a = kind.module.parse_args(["train", "--out", str(tmp_path / "out"), "--run", "main"])
     a.run = "../elsewhere/main"
     with pytest.raises(ValueError, match="run name"):
         trainer(a)
@@ -399,12 +423,12 @@ BAD_MANIFESTS = {
 
 
 @pytest.mark.parametrize("damage", BAD_MANIFESTS.values(), ids=BAD_MANIFESTS.keys())
-def test_a_manifest_that_does_not_hold_together_is_refused(laptops, t9, tmp_path, damage):
-    saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"])
+def test_a_manifest_that_does_not_hold_together_is_refused(kind, laptops, t9, tmp_path, damage):
+    saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"])
     shutil.rmtree(t9["root"])
-    damage(laptops["v6"] / "main" / mirror.MANIFEST)
+    damage(laptops[kind.name] / "main" / mirror.MANIFEST)
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume"))
+        kind.trainer(args_for(kind, tmp_path / "recovered", t9["driver"], "--resume"))
     assert e.value.code == mirror.UNVERIFIED_EXIT
     assert not (tmp_path / "recovered" / "main" / "last.npz").exists()
 
@@ -421,10 +445,10 @@ def test_an_incomplete_save_keeps_the_last_laptop_copy(tmp_path, role):
     mirror.read(folder)
 
 
-def test_a_run_saved_before_its_first_snapshot_has_no_mate(laptops, t9, tmp_path):
-    saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"], pool=())
+def test_a_run_saved_before_its_first_snapshot_has_no_mate(kind, laptops, t9, tmp_path):
+    saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"], pool=())
     shutil.rmtree(t9["root"])
-    t = TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume"))
+    t = kind.trainer(args_for(kind, tmp_path / "recovered", t9["driver"], "--resume"))
     assert [float(np.array(f.net["w"])[0, 0]) for f in t.pool["driver"]] == [0.5, 0.5]
 
 
@@ -433,17 +457,17 @@ def weights(pool: list[Frozen]) -> list[float]:
 
 
 @pytest.fixture
-def recovered(laptops, t9, tmp_path):
+def recovered(kind, laptops, t9, tmp_path):
     """Options that resume, in a laptop folder, a run whose T9 is gone; it was saved there once."""
-    saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"])
+    saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"])
     shutil.rmtree(t9["root"])
-    TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume")).save()
-    return lambda: args_for(tmp_path / "recovered", t9["driver"], "--resume")
+    kind.trainer(args_for(kind, tmp_path / "recovered", t9["driver"], "--resume")).save()
+    return lambda: args_for(kind, tmp_path / "recovered", t9["driver"], "--resume")
 
 
-def test_a_recovered_run_goes_on_and_restarts_again_and_again(recovered, laptops):
+def test_a_recovered_run_goes_on_and_restarts_again_and_again(kind, recovered, laptops):
     for iteration in (50, 60, 70):
-        t = TrainerV6(recovered())
+        t = kind.trainer(recovered())
         assert t.meta["iteration"] == iteration - 10
         for later in (5, 10):
             t.draw_pool()
@@ -451,72 +475,72 @@ def test_a_recovered_run_goes_on_and_restarts_again_and_again(recovered, laptops
             assert weights(t.pool["defender"]) == [1.0, 2.0]
             t.meta["iteration"] = iteration - 10 + later
             t.save()
-        mirror.read(laptops["v6"] / "main")
+        mirror.read(laptops[kind.name] / "main")
 
 
-def test_a_restart_brings_back_a_missing_snapshot(recovered, tmp_path):
+def test_a_restart_brings_back_a_missing_snapshot(kind, recovered, tmp_path):
     mate = tmp_path / "recovered" / "main" / "snapshots" / MATE
     for damage in (Path.unlink, lambda f: f.write_bytes(b"damaged")):
         damage(mate)
-        assert weights(TrainerV6(recovered()).pool["driver"]) == [0.5, 3.0]
+        assert weights(kind.trainer(recovered()).pool["driver"]) == [0.5, 3.0]
 
 
 @pytest.mark.parametrize("role", ["driver", "defender0", "defender1", "mate"])
-def test_a_restart_refuses_when_a_needed_file_is_nowhere(recovered, laptops, tmp_path, role):
-    _, files = mirror.read(laptops["v6"] / "main")
+def test_a_restart_refuses_when_a_needed_file_is_nowhere(kind, recovered, laptops, tmp_path, role):
+    _, files = mirror.read(laptops[kind.name] / "main")
     files[role].write_bytes(b"damaged")
     (tmp_path / "recovered" / "main" / "snapshots" / MATE).unlink()
     with pytest.raises(SystemExit) as e:
-        TrainerV6(recovered())
+        kind.trainer(recovered())
     assert e.value.code == mirror.UNVERIFIED_EXIT
 
 
-def test_a_resume_on_the_t9_uses_the_driver_it_was_trained_with(laptops, t9, monkeypatch):
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
-    saved(TrainerV6, args_for(t9["out"], t9["driver"]))
+def test_a_resume_on_the_t9_uses_the_driver_it_was_trained_with(kind, laptops, t9, monkeypatch):
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    saved(kind, args_for(kind, t9["out"], t9["driver"]))
     policy(t9["driver"], 9.0)
     policy(t9["defenders"][1], 9.0)
-    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    t = kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     assert weights(t.pool["driver"]) == [0.5, 3.0] and weights(t.pool["defender"]) == [1.0, 2.0]
 
 
-def test_a_resume_without_a_laptop_copy_still_checks_the_driver(laptops, t9, monkeypatch):
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
-    saved(TrainerV6, args_for(t9["out"], t9["driver"]))
-    shutil.rmtree(laptops["v6"])
-    TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+def test_a_resume_without_a_laptop_copy_still_checks_the_driver(kind, laptops, t9, monkeypatch):
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    saved(kind, args_for(kind, t9["out"], t9["driver"]))
+    shutil.rmtree(laptops[kind.name])
+    kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     policy(t9["driver"], 9.0)
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+        kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     assert e.value.code == mirror.UNVERIFIED_EXIT
 
 
-def test_a_save_uses_its_own_copy_of_a_driver_that_changed_since(laptops, t9):
-    t = saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"])
+def test_a_save_uses_its_own_copy_of_a_driver_that_changed_since(kind, laptops, t9):
+    t = saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"])
     before = mirror.sha256(t9["driver"])
     for change in (lambda f: policy(f, 9.0), Path.unlink):
         change(t9["driver"])
         t.save()
-        manifest, _ = mirror.read(laptops["v6"] / "main")
+        manifest, _ = mirror.read(laptops[kind.name] / "main")
         assert manifest["files"]["driver"]["sha256"] == before
 
 
 def test_a_checkpoint_from_before_the_hashes_resumes_with_the_files_it_finds(
-    laptops, t9, monkeypatch
+    kind, laptops, t9, monkeypatch
 ):
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
-    t = saved(TrainerV6, args_for(t9["out"], t9["driver"]))
-    shutil.rmtree(laptops["v6"])
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    t = saved(kind, args_for(kind, t9["out"], t9["driver"]))
+    shutil.rmtree(laptops[kind.name])
     for k in ("frozen", *LINEAGE):
         del t.meta[k]
     arena_train.Trainer.save(t)
-    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    t = kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     t.save()
-    manifest, _ = mirror.read(laptops["v6"] / "main")
+    manifest, _ = mirror.read(laptops[kind.name] / "main")
     assert manifest["meta"]["frozen"]["driver"] == mirror.sha256(t9["driver"])
 
 
-def advance(t: TrainerV6, iteration: int) -> None:
+def advance(t: Trainer2026, iteration: int) -> None:
     name = f"driver_{iteration:05d}.npz"
     policy(t.dir / "snapshots" / name, float(iteration))
     t.meta["pool"]["driver"].append(name)
@@ -525,13 +549,13 @@ def advance(t: TrainerV6, iteration: int) -> None:
 
 
 @pytest.fixture
-def places(laptops, t9, tmp_path, monkeypatch):
+def places(kind, laptops, t9, tmp_path, monkeypatch):
     """A run saved at iteration 40 on the T9 and in the laptop copy: resumes it on "t9", or on
     "laptop" with the T9's run folder out of reach."""
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
-    saved(TrainerV6, args_for(t9["out"], t9["driver"]))
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    saved(kind, args_for(kind, t9["out"], t9["driver"]))
     outs = {"t9": t9["out"], "laptop": tmp_path / "laptop_out"}
-    return lambda place: TrainerV6(args_for(outs[place], t9["driver"], "--resume"))
+    return lambda place: kind.trainer(args_for(kind, outs[place], t9["driver"], "--resume"))
 
 
 def contents(*folders: Path) -> dict[Path, bytes]:
@@ -541,18 +565,20 @@ def contents(*folders: Path) -> dict[Path, bytes]:
     }  # fmt: skip
 
 
-def test_newer_laptop_progress_beats_a_stale_checkpoint_on_the_t9(places, laptops, t9, capsys):
+def test_newer_laptop_progress_beats_a_stale_checkpoint_on_the_t9(
+    kind, places, laptops, t9, capsys
+):
     advance(places("laptop"), 60)
     t = places("t9")
     assert t.meta["iteration"] == 60 and weights(t.pool["driver"]) == [0.5, 60.0]
     assert "iteration 60" in capsys.readouterr().out
     assert mirror.read_meta(t9["out"] / "main" / "last.npz")["iteration"] == 60
     advance(t, 70)
-    assert mirror.read(laptops["v6"] / "main")[0]["meta"]["iteration"] == 70
+    assert mirror.read(laptops[kind.name] / "main")[0]["meta"]["iteration"] == 70
 
 
-def test_a_checkpoint_newer_than_the_laptop_copy_is_resumed(places, laptops, tmp_path):
-    copy = laptops["v6"] / "main"
+def test_a_checkpoint_newer_than_the_laptop_copy_is_resumed(kind, places, laptops, tmp_path):
+    copy = laptops[kind.name] / "main"
     shutil.copytree(copy, tmp_path / "old")
     advance(places("t9"), 60)
     shutil.rmtree(copy)
@@ -564,8 +590,10 @@ def test_a_checkpoint_newer_than_the_laptop_copy_is_resumed(places, laptops, tmp
 
 
 @pytest.mark.parametrize(("on_t9", "on_laptop"), [(50, 60), (60, 50), (50, 50)])
-def test_histories_that_went_apart_are_refused(places, laptops, t9, tmp_path, on_t9, on_laptop):
-    copy = laptops["v6"] / "main"
+def test_histories_that_went_apart_are_refused(
+    kind, places, laptops, t9, tmp_path, on_t9, on_laptop
+):
+    copy = laptops[kind.name] / "main"
     shutil.copytree(copy, tmp_path / "old")
     advance(places("t9"), on_t9)
     shutil.rmtree(copy)
@@ -578,8 +606,8 @@ def test_histories_that_went_apart_are_refused(places, laptops, t9, tmp_path, on
     assert contents(copy, t9["out"]) == before
 
 
-def test_another_run_of_the_same_name_is_refused(places, laptops, tmp_path):
-    copy = laptops["v6"] / "main"
+def test_another_run_of_the_same_name_is_refused(kind, places, laptops, tmp_path):
+    copy = laptops[kind.name] / "main"
     shutil.rmtree(copy)
     mirror.write(copy, kit(tmp_path / "other", run_id="another run", iteration=60))
     with pytest.raises(SystemExit) as e:
@@ -587,35 +615,49 @@ def test_another_run_of_the_same_name_is_refused(places, laptops, tmp_path):
     assert e.value.code == mirror.CONFLICT_EXIT
 
 
-def test_an_older_save_never_replaces_a_newer_laptop_copy(places, laptops, t9, tmp_path):
+def test_an_older_save_never_replaces_a_newer_laptop_copy(kind, places, laptops, t9, tmp_path):
     behind = places("t9")
     advance(places("laptop"), 60)
-    copy = laptops["v6"] / "main"
-    before = contents(copy)
+    copy = laptops[kind.name] / "main"
+    before = contents(copy, t9["out"])
+    behind.meta |= {"iteration": 50, "steps": 500}
     with pytest.raises(SystemExit) as e:
-        advance(behind, 50)
+        behind.save()
     assert e.value.code == mirror.CONFLICT_EXIT
     with pytest.raises(mirror.ConflictError):
         mirror.write(copy, kit(tmp_path / "older"))
-    assert contents(copy) == before
+    assert contents(copy, t9["out"]) == before
+    t = places("t9")
+    assert t.meta["iteration"] == 60 and weights(t.pool["driver"]) == [0.5, 60.0]
 
 
-def test_the_second_of_two_trainers_on_one_run_stops_at_its_first_save(places, laptops, t9):
+def test_a_save_beside_a_damaged_manifest_leaves_the_checkpoint_alone(kind, places, laptops, t9):
+    t = places("t9")
+    (laptops[kind.name] / "main" / mirror.MANIFEST).write_text("{}")
+    before = contents(laptops[kind.name], t9["out"])
+    t.meta |= {"iteration": 50, "steps": 500}
+    with pytest.raises(SystemExit) as e:
+        t.save()
+    assert e.value.code == mirror.UNVERIFIED_EXIT
+    assert contents(laptops[kind.name], t9["out"]) == before
+
+
+def test_the_second_of_two_trainers_on_one_run_stops_at_its_first_save(kind, places, laptops, t9):
     first, second = places("t9"), places("t9")
     advance(first, 50)
-    before = contents(laptops["v6"] / "main")
+    before = contents(laptops[kind.name] / "main")
     state = (t9["out"] / "main" / "last.npz").read_bytes()
     with pytest.raises(SystemExit) as e:
         advance(second, 60)
     assert e.value.code == mirror.CONFLICT_EXIT
     assert (t9["out"] / "main" / "last.npz").read_bytes() == state
-    assert contents(laptops["v6"] / "main") == before
+    assert contents(laptops[kind.name] / "main") == before
     advance(first, 60)
 
 
 def old_checkpoint(path: Path, iteration: int) -> Path:
-    """A checkpoint as version 6 saved them before runs had ids and hashes."""
-    t = object.__new__(TrainerV6)
+    """A checkpoint as the trainers saved them before runs had ids and hashes."""
+    t = object.__new__(Trainer2026)
     t.dir = path.parent
     t.dir.mkdir(parents=True, exist_ok=True)
     t.meta = {
@@ -628,44 +670,241 @@ def old_checkpoint(path: Path, iteration: int) -> Path:
 
 
 def test_an_old_run_with_its_old_laptop_copy_resumes_and_keeps_its_identity(
-    laptops, t9, monkeypatch
+    kind, laptops, t9, monkeypatch
 ):
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
     last = old_checkpoint(t9["out"] / "main" / "last.npz", 60)
-    spare = laptops["v6"] / "main" / "last.npz"
+    spare = laptops[kind.name] / "main" / "last.npz"
     spare.parent.mkdir(parents=True)
     shutil.copyfile(last, spare)
     old = last.read_bytes()
-    advance(TrainerV6(args_for(t9["out"], t9["driver"], "--resume")), 70)
+    advance(kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume")), 70)
     last.write_bytes(old)
-    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    t = kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     assert t.meta["iteration"] == 70
     assert spare.read_bytes() == old
 
 
-def test_an_old_laptop_copy_ahead_of_the_checkpoint_is_not_passed_over(laptops, t9, monkeypatch):
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+def test_an_old_laptop_copy_ahead_of_the_checkpoint_is_not_passed_over(
+    kind, laptops, t9, monkeypatch
+):
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
     old_checkpoint(t9["out"] / "main" / "last.npz", 40)
-    old_checkpoint(laptops["v6"] / "main" / "last.npz", 60)
+    old_checkpoint(laptops[kind.name] / "main" / "last.npz", 60)
     with pytest.raises(SystemExit) as e:
-        TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+        kind.trainer(args_for(kind, t9["out"], t9["driver"], "--resume"))
     assert e.value.code == mirror.CONFLICT_EXIT
 
 
-def test_a_fresh_run_gets_its_own_id(laptops, t9, monkeypatch):
-    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
-    monkeypatch.setattr(train_v6, "widen_to_casts", lambda *a, **k: learner())
-    monkeypatch.setattr(train_v6, "calibrate_new", lambda *a: None)
+def test_a_fresh_run_gets_its_own_id(kind, laptops, t9, monkeypatch):
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    monkeypatch.setattr(train_2026, "widen_to_casts", lambda *a, **k: learner())
+    monkeypatch.setattr(kind.trainer, "calibrate", lambda *a: None)
     env = SimpleNamespace(
         brain=np.zeros(1), role=np.zeros(1), _obs=np.zeros(1), privileged=lambda: np.zeros(1)
     )
-    monkeypatch.setattr(TrainerV6, "start_env", lambda self: setattr(self, "env", env))
+    monkeypatch.setattr(kind.trainer, "start_env", lambda self: setattr(self, "env", env))
     ids = set()
     for place in ("a", "b"):
-        t = TrainerV6(args_for(t9["out"] / place, t9["driver"]))
+        t = kind.trainer(args_for(kind, t9["out"] / place, t9["driver"]))
         t.save()
         ids.add(t.meta["run_id"])
-        t = TrainerV6(args_for(t9["out"] / place, t9["driver"], "--resume"))
+        t = kind.trainer(args_for(kind, t9["out"] / place, t9["driver"], "--resume"))
         assert t.meta["run_id"] in ids and len(t.meta["sessions"]) == 2
-        shutil.rmtree(laptops["v6"])
+        shutil.rmtree(laptops[kind.name])
     assert len(ids) == 2
+
+
+def refused(code: int, start) -> None:
+    with pytest.raises(SystemExit) as e:
+        start()
+    assert e.value.code == code
+
+
+def test_a_refused_start_writes_nothing(kind, laptops, t9, tmp_path):
+    saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"])
+    before = contents(tmp_path)
+    refused(mirror.STALE_EXIT, lambda: kind.trainer(args_for(kind, t9["out"], t9["driver"])))
+    assert contents(tmp_path) == before
+    (t9["out"] / "main" / "snapshots" / MATE).write_bytes(b"damaged")
+    t9["driver"].unlink()
+    _, files = mirror.read(laptops[kind.name] / "main")
+    files["driver"].write_bytes(b"damaged")
+    before = contents(tmp_path)
+    resume = args_for(kind, t9["out"], t9["driver"], "--resume")
+    refused(mirror.UNVERIFIED_EXIT, lambda: kind.trainer(resume))
+    assert contents(tmp_path) == before
+
+
+@pytest.mark.parametrize(("kind", "other"), permutations(KINDS, 2), ids=lambda k: k.name)
+def test_another_versions_run_is_refused_wherever_it_is(kind, other, laptops, t9, tmp_path, capsys):
+    saved(other, args_for(other, t9["out"], t9["driver"]), t9["defenders"])
+    before = contents(tmp_path)
+    resume = args_for(kind, t9["out"], t9["driver"], "--resume")
+    refused(mirror.UNVERIFIED_EXIT, lambda: kind.trainer(resume))
+    assert contents(tmp_path) == before
+    shutil.rmtree(laptops[kind.name])
+    shutil.copytree(laptops[other.name], laptops[kind.name])
+    elsewhere = args_for(kind, tmp_path / "recovered", t9["driver"], "--resume")
+    refused(mirror.UNVERIFIED_EXIT, lambda: kind.trainer(elsewhere))
+    why = capsys.readouterr().err
+    assert why.count(f"is a run of {other.name}, not of {kind.name}") == 2
+    assert not (tmp_path / "recovered" / "main" / "last.npz").exists()
+
+
+def test_a_checkpoint_with_another_observation_is_refused(kind, laptops, t9, monkeypatch):
+    monkeypatch.setattr(kind.trainer, "defenders", t9["defenders"])
+    last = old_checkpoint(t9["out"] / "main" / "last.npz", 60)
+    with np.load(last) as f:
+        arrays = dict(f)
+    arrays |= {f"driver/norm/{k}": arrays[f"driver/norm/{k}"][:-3] for k in ("mean", "std")}
+    np.savez(last, **arrays)
+    before = contents(t9["root"])
+    resume = args_for(kind, t9["out"], t9["driver"], "--resume")
+    refused(mirror.UNVERIFIED_EXIT, lambda: kind.trainer(resume))
+    assert contents(t9["root"]) == before
+
+
+def test_validation_plays_against_the_defenders_the_run_found(
+    kind, places, laptops, t9, monkeypatch
+):
+    t9["defenders"][0].unlink()
+    t = places("t9")
+    monkeypatch.setattr(t, "snapshot", lambda: {"driver": Path("x.npz")})
+    monkeypatch.setattr(kind.module, "score", lambda stats: 1.0)
+    seen = {}
+    monkeypatch.setattr(kind.module, "validation_scores", lambda *a, **k: seen.update(k) or {})
+    t.validate()
+    assert seen["defenders"] == t.defenders
+    assert seen["defenders"][0].is_relative_to(laptops[kind.name])
+
+
+def small_skill() -> defense_train.Model:
+    one = np.ones((2, 2), np.float32)
+    return defense_train.Model({"pi": {"w": one}, "vf": {"w": one}}, {"mean": one, "std": one})
+
+
+def restored(path: Path) -> None:
+    source = policy(path.parent.parent / "source.npz", 5.0)
+    mirror.restore(source, mirror.sha256(source), path)
+
+
+WRITERS = {
+    "trainer state": lambda path: arena_train.write_npz(path, {"w": np.ones(3)}),
+    "restored": restored,
+    "picked driver": lambda path: mirror.copy(policy(path.parent.parent / "s.npz", 5.0), path),
+    "defense skill": lambda path: small_skill().save(path, {"iteration": 1}),
+}
+
+
+@pytest.mark.parametrize("write", WRITERS.values(), ids=WRITERS.keys())
+def test_a_file_reaches_the_disk_whole_before_it_replaces_another(tmp_path, monkeypatch, write):
+    path = tmp_path / "run" / "last.npz"
+    path.parent.mkdir()
+    path.write_bytes(b"old")
+    steps = []
+    fsync, swap = os.fsync, os.replace
+
+    def failing_fsync(fd):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "fsync", failing_fsync)
+        with pytest.raises(OSError, match="disk full"):
+            write(path)
+    with monkeypatch.context() as m:
+        m.setattr(mirror, "sha256", lambda p: "not what was written")
+        with pytest.raises((OSError, mirror.MirrorError)):
+            write(path)
+    assert path.read_bytes() == b"old" and list(path.parent.iterdir()) == [path]
+    monkeypatch.setattr(os, "fsync", lambda fd: steps.append("fsync") or fsync(fd))
+    monkeypatch.setattr(os, "replace", lambda a, b: steps.append("replace") or swap(a, b))
+    write(path)
+    assert steps == ["fsync", "replace", "fsync"]
+    assert path.read_bytes() != b"old" and list(path.parent.iterdir()) == [path]
+
+
+def test_a_save_that_fails_midway_keeps_both_old_states(places, laptops, t9, tmp_path, monkeypatch):
+    t = places("t9")
+    before = contents(tmp_path)
+    t.meta |= {"iteration": 50, "steps": 500}
+
+    def failing(a, b):
+        raise OSError("the T9 went away")
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "replace", failing)
+        with pytest.raises(OSError, match="went away"):
+            t.save()
+    assert contents(tmp_path) == before
+    t.save()
+    assert places("t9").meta["iteration"] == 50
+
+
+HIDDEN_DRIVE = """
+import json, os, sys
+hidden = [os.path.realpath(p) for p in json.loads(sys.argv.pop(1))]
+home = sys.argv.pop(1)
+
+def hide(event, args):
+    if event in ("open", "os.listdir", "os.scandir", "os.mkdir") and isinstance(
+        args[0], (str, bytes, os.PathLike)
+    ):
+        path = os.path.realpath(os.fsdecode(args[0]))
+        if any(path == h or path.startswith(h + os.sep) for h in hidden):
+            raise FileNotFoundError(f"{path} is on the missing T9")
+
+sys.addaudithook(hide)
+import importlib
+import numpy as np
+from pathlib import Path
+from pwrdrive.learned_driving import train_2026
+
+module = importlib.import_module(sys.argv.pop(1))
+assert module.LAPTOP.is_relative_to(home)
+
+def report(self):
+    self.save()
+    self.draw_pool()
+    pool = {k: [float(np.array(f.net["w"])[0, 0]) for f in v] for k, v in self.pool.items()}
+    used = [str(self.args.driver), *map(str, self.defenders)]
+    print(json.dumps({"iteration": self.meta["iteration"], "pool": pool, "used": used,
+                      "worlds": sum(self.env.sizes), "sha256": self.resumed["sha256"]}))
+
+train_2026.Trainer2026.run = report
+module.main()
+"""
+
+
+def test_with_the_t9_unmounted_the_command_line_resumes_through_its_pool(
+    kind, laptops, t9, tmp_path
+):
+    """The real command, environment included, in a process that can open nothing on the T9 nor in
+    the folder that stands for it here."""
+    saved(kind, args_for(kind, t9["out"], t9["driver"]), t9["defenders"])
+    state = mirror.sha256(t9["out"] / "main" / "last.npz")
+    home = tmp_path / "home"
+    copy = home / "Library" / "Caches" / f"pwrdrive-{kind.name}"
+    shutil.copytree(laptops[kind.name], copy)
+    shutil.rmtree(t9["root"])
+    command = [
+        sys.executable, "-c", HIDDEN_DRIVE, json.dumps(["/Volumes/T9", str(t9["root"])]),
+        str(home), kind.module.__name__, "train", "--run", "main", "--resume",
+        "--out", str(tmp_path / "recovered"), "--driver", str(t9["driver"]),
+        "--worlds", "64", "--threads", "2",
+    ]  # fmt: skip
+    for _ in range(2):
+        done = subprocess.run(
+            command, env=os.environ | {"HOME": str(home)}, capture_output=True, text=True,
+            timeout=600,
+        )  # fmt: skip
+        assert done.returncode == 0, done.stderr
+        got = json.loads(done.stdout.splitlines()[-1])
+        assert got["pool"] == {"driver": [0.5, 3.0], "defender": [1.0, 2.0]}
+        assert got["iteration"] == 40 and got["worlds"] == 64
+        assert all(Path(f).is_relative_to(copy) for f in got["used"])
+        assert got["sha256"] == state
+        manifest, _ = mirror.read(copy / "main")
+        state = manifest["files"]["state"]["sha256"]
+        assert mirror.sha256(tmp_path / "recovered" / "main" / "last.npz") == state
+    assert not t9["root"].exists()

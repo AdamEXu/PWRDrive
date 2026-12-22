@@ -3,9 +3,10 @@
 `write` stores each file as blobs/SHA256.npz, whatever its source is called, so a file recovered
 from here keeps its place when it is saved again. It then replaces `manifest.json`, so a save cut
 short leaves the previous manifest and the files it names intact. `read` checks every file the
-manifest names before handing any of them out. A save holds the run's lock alone, from its first
-file to the last old one it deletes; readers share it. A save only ever replaces a state it was
-trained on from: every checkpoint carries its run's id and the sessions that led to it.
+manifest names before handing any of them out. Every file is written by `put`. A save holds the
+run's lock alone, from its first file to the last old one it deletes; readers share it. A save only
+ever replaces a state it was trained on from: every checkpoint carries its run's id and the
+sessions that led to it.
 """
 
 from __future__ import annotations
@@ -16,10 +17,9 @@ import json
 import math
 import os
 import re
-import shutil
 import sys
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -192,25 +192,39 @@ def locked(folder: Path, shared: bool = False) -> Iterator[None]:
         yield
 
 
-def replace(path: Path, tmp: Path, fill: Callable[[Path], object]) -> None:
+def put(path: Path, data: bytes, scratch: Path | None = None) -> str:
+    """Replace `path` by `data`, whole and on the disk or not at all, by way of a file in `scratch`
+    on the same volume. Returns its SHA-256."""
+    digest = hashlib.sha256(data).hexdigest()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = (scratch or path.parent) / f"{uuid4().hex}.tmp"
     try:
-        fill(tmp)
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if not matches(tmp, digest):
+            raise OSError(f"{path}: what was written does not read back")
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
+    folder = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+    return digest
+
+
+def copy(source: Path, to: Path) -> str:
+    return put(to, source.read_bytes())
 
 
 def keep(store: Path, source: Path) -> str:
-    digest = sha256(source)
-    kept = store / f"{digest}.npz"
-
-    def copy(tmp: Path) -> None:
-        shutil.copyfile(source, tmp)
-        if not matches(tmp, digest):
-            raise MirrorError(f"{source} changed while it was copied")
-
-    if not matches(kept, digest):
-        replace(kept, store / f"{uuid4().hex}.tmp", copy)
+    data = source.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if not matches(kept := store / f"{digest}.npz", digest):
+        put(kept, data)
     return digest
 
 
@@ -227,9 +241,18 @@ def find(folder: Path, role: str, sources: list[Path], digest: str) -> Path:
 
 
 def restore(kept: Path, digest: str, to: Path) -> None:
-    need(matches(kept, digest), f"{kept} is missing or damaged")
-    to.parent.mkdir(parents=True, exist_ok=True)
-    replace(to, to.with_name(f"{uuid4().hex}.tmp"), lambda tmp: shutil.copyfile(kept, tmp))
+    try:
+        data = kept.read_bytes()
+    except OSError as e:
+        raise MirrorError(f"{kept} cannot be read: {e}") from e
+    need(hashlib.sha256(data).hexdigest() == digest, f"{kept} is damaged")
+    put(to, data)
+
+
+def check_save(folder: Path, meta: dict) -> None:
+    """Refuse a state that did not come from the one the laptop copy holds."""
+    if (folder / MANIFEST).exists():
+        check_replaces(meta, read_manifest(folder)["meta"], folder / MANIFEST)
 
 
 def write(folder: Path, files: dict[str, Path]) -> dict:
@@ -243,8 +266,7 @@ def publish(folder: Path, files: dict[str, Path]) -> dict:
     store = folder / STORE
     store.mkdir(exist_ok=True)
     meta = read_meta(files["state"])
-    if (folder / MANIFEST).exists():
-        check_replaces(meta, read_manifest(folder)["meta"], folder / MANIFEST)
+    check_save(folder, meta)
     entries = {}
     for name, source in files.items():
         if name in FROZEN and (frozen := meta.get("frozen")):
@@ -260,7 +282,7 @@ def publish(folder: Path, files: dict[str, Path]) -> dict:
     }  # fmt: skip
     check_manifest(manifest, folder.name)
     text = json.dumps(manifest, indent=1) + "\n"
-    replace(folder / MANIFEST, store / f"{uuid4().hex}.tmp", lambda tmp: tmp.write_text(text))
+    put(folder / MANIFEST, text.encode(), scratch=store)
     named = {Path(e["file"]).name for e in entries.values()}
     for old in store.iterdir():
         if old.name not in named:

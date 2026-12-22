@@ -11,6 +11,7 @@ on validation seeds that start beyond those the evaluation command uses by defau
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import time
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ import mlx.core as mx
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
+from . import mirror
 from .config import MAX_OTHERS, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv
 from .evaluate import run_episodes, summarize
@@ -229,9 +231,9 @@ class Trainer:
         tree = {**self.params, "m": self.m, "v": self.v, "norm": {"mean": mean, "std": std}}
         flat = {k.replace(".", "/"): np.asarray(v) for k, v in tree_flatten(tree)}
         meta = json.dumps({**self.meta, "norm_count": self.norm.count})
-        tmp = self.dir / f"{name}.tmp.npz"
-        np.savez(tmp, meta=meta, **flat)
-        tmp.replace(self.dir / f"{name}.npz")
+        data = io.BytesIO()
+        np.savez(data, meta=meta, **flat)
+        mirror.put(self.dir / f"{name}.npz", data.getvalue())
 
     @property
     def stage(self) -> Stage:

@@ -13,6 +13,7 @@ The run pauses itself while the machine is swapping heavily.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import subprocess
 import time
@@ -24,6 +25,7 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from . import arena_policy as ap
+from . import mirror
 from . import policy as v1
 from .arena import ArenaEnv
 from .arena_config import MAX_ROBOTS, ArenaConfig, ArenaReward, Lineup, Role
@@ -220,10 +222,9 @@ class Learner:
 
 
 def write_npz(path: Path, arrays: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp.npz")
-    np.savez(tmp, **arrays)
-    tmp.replace(path)
+    data = io.BytesIO()
+    np.savez(data, **arrays)
+    mirror.put(path, data.getvalue())
 
 
 def read_state(path: Path) -> tuple[dict, dict]:

@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import mirror
 from .arena import ArenaEnv
 from .arena_config import HUMAN_MATCH, ArenaConfig, ArenaReward, Lineup
 from .arena_eval import run_worlds, summarize
@@ -292,9 +293,9 @@ def pick(args: argparse.Namespace, keep=None) -> None:
     args.to.parent.mkdir(parents=True, exist_ok=True)
     if args.to.exists():
         raise SystemExit(f"{args.to} exists already")
-    shutil.copy(folder / "snapshots" / chosen, args.to)
-    report = {"chosen": chosen, "candidates": table}
-    args.to.with_suffix(".pick.json").write_text(json.dumps(report, indent=1) + "\n")
+    report = json.dumps({"chosen": chosen, "candidates": table}, indent=1) + "\n"
+    mirror.put(args.to.with_suffix(".pick.json"), report.encode())
+    mirror.copy(folder / "snapshots" / chosen, args.to)
     print(f"{chosen} -> {args.to}")
 
 

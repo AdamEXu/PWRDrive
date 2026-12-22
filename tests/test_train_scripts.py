@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from pwrdrive.learned_driving import mirror, train_v6
+from pwrdrive.learned_driving import mirror, train_2026, train_v5, train_v6
 from pwrdrive.learned_driving.field import REPO_ROOT
 
 SCRIPTS = REPO_ROOT / "scripts" / "learned_driving"
@@ -60,13 +60,6 @@ def test_five_crashes_in_a_row_give_up(tmp_path):
     assert code == 1
     assert len(calls) == 5
     assert all(c.endswith("--resume") for c in calls[1:])
-
-
-def test_the_v6_script_trains_through_the_retry_loop():
-    text = (SCRIPTS / "train_v6.sh").read_text()
-    assert ". scripts/learned_driving/lib.sh" in text
-    assert "train_with_retries nice" in text
-    assert "--resume" not in text.split("train_with_retries", 1)[1].split("\n", 1)[0]
 
 
 @pytest.mark.parametrize("script", sorted(SCRIPTS.glob("train_*.sh")), ids=lambda p: p.name)
@@ -160,59 +153,88 @@ def test_pgrep_finds_a_running_trainer(tmp_path, script):
         dummy.wait()
 
 
-def sandboxed_v6_script(tmp_path: Path, *options: str) -> tuple[int, str, list[str]]:
-    """train_v6.sh with its lock folder in tmp_path and every program it starts stubbed: its exit
-    code, its output and the `uv` command lines."""
+def sandboxed(tmp_path: Path, script: str, *options: str, codes=(0,)) -> tuple[int, str, list[str]]:
+    """A training script with its lock folder in tmp_path and every program it starts stubbed, `uv`
+    ending with `codes` in turn and then 0: its exit code, its output and the `uv` command lines."""
     root, work, stubs = tmp_path / "repo", tmp_path / "work", tmp_path / "stubs"
     scripts = root / "scripts" / "learned_driving"
     for d in (scripts, work, stubs):
         d.mkdir(parents=True)
     (scripts / "lib.sh").write_text(LIB.read_text())
-    text = (SCRIPTS / "train_v6.sh").read_text().replace("/Volumes/T9/pwrdrive-work", str(work))
+    text = (SCRIPTS / script).read_text().replace("/Volumes/T9/pwrdrive-work", str(work))
     assert text.count("/Volumes/T9") == 1 and 'grep -q " on /Volumes/T9 ("' in text
-    (scripts / "train_v6.sh").write_text(text)
+    (scripts / script).write_text(text)
+    calls = tmp_path / "calls"
+    calls.touch()
+    (tmp_path / "codes").write_text("".join(f"{c}\n" for c in codes))
+    uv = 'echo "$*" >> "$CALLS"; n=$(wc -l < "$CALLS" | tr -d " "); c=$(sed -n "${n}p" "$CODES")'
     bodies = {
         "mount": 'echo "disk on /Volumes/T9 (apfs)"', "pgrep": "exit 1", "sleep": "exit 0",
-        "nice": 'shift 2; "$@"', "caffeinate": 'shift; "$@"', "uv": 'echo "$*" >> "$CALLS"',
+        "nice": 'shift 2; "$@"', "caffeinate": 'shift; "$@"', "uv": f"{uv}; exit ${{c:-0}}",
     }  # fmt: skip
     for name, body in bodies.items():
         (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
         (stubs / name).chmod(0o755)
-    calls = tmp_path / "calls"
-    calls.touch()
     done = subprocess.run(
-        ["/bin/sh", str(scripts / "train_v6.sh"), *options], capture_output=True, text=True,
-        env={"PATH": f"{stubs}:/usr/bin:/bin", "CALLS": str(calls)}, timeout=30,
+        ["/bin/sh", str(scripts / script), *options], capture_output=True, text=True, timeout=30,
+        env={
+            "PATH": f"{stubs}:/usr/bin:/bin", "CALLS": str(calls),
+            "CODES": str(tmp_path / "codes"),
+        },
     )  # fmt: skip
-    locked = any(work.iterdir())
-    assert locked == bool(calls.read_text())
     return done.returncode, done.stdout + done.stderr, calls.read_text().splitlines()
 
 
-def test_the_v6_script_picks_from_the_run_it_trained(tmp_path):
-    code, _, calls = sandboxed_v6_script(tmp_path, "5", "--resume", "--worlds", "64")
+ALL = ["train_v4.sh", "train_v5.sh", "train_v6.sh", "train_defense.sh"]
+DRIVERS = ALL[:3]
+
+
+@pytest.mark.parametrize("script", ALL)
+@pytest.mark.parametrize("before", [[], [1]], ids=["at once", "after a crash"])
+@pytest.mark.parametrize("refusal", [2, mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT,
+                                     mirror.CONFLICT_EXIT])  # fmt: skip
+def test_a_refusal_ends_every_script(tmp_path, script, before, refusal):
+    code, output, calls = sandboxed(tmp_path, script, "5", codes=[*before, refusal])
+    assert code == refusal and len(calls) == len(before) + 1
+    assert "--resume" not in calls[0] and "not retrying" in output
+
+
+@pytest.mark.parametrize("script", ALL)
+def test_only_a_retry_after_a_crash_resumes(tmp_path, script):
+    code, _, calls = sandboxed(tmp_path, script, "5", codes=[1, 138, 0])
+    assert code == 0
+    trains = [c for c in calls if " train --run main " in c]
+    resumes = [c.endswith("--resume") for c in trains]
+    assert resumes == ([False] * 3 if script == "train_defense.sh" else [False, True, True])
+
+
+@pytest.mark.parametrize("script", DRIVERS)
+def test_a_driver_script_picks_from_the_run_it_trained(tmp_path, script):
+    code, _, calls = sandboxed(tmp_path, script, "5", "--resume", "--worlds", "64")
     assert code == 0
     train, pick = calls
     assert " train --run main --minutes 5 " in train and train.endswith("--resume --worlds 64")
     assert " pick --run main " in pick and "--out" not in train + pick
 
 
+@pytest.mark.parametrize("script", DRIVERS)
 @pytest.mark.parametrize(
     "options",
     [["5", "--run", "other"], ["5", "--run=other"], ["5", "--resume", "--out=x"], ["--out", "x"]],
     ids=" ".join,
 )  # fmt: skip
-def test_the_v6_script_refuses_another_run_before_it_takes_the_lock(tmp_path, options):
-    code, output, calls = sandboxed_v6_script(tmp_path, *options)
-    assert code == 2 and calls == []
+def test_a_driver_script_refuses_another_run_before_it_takes_the_lock(tmp_path, script, options):
+    code, output, calls = sandboxed(tmp_path, script, *options)
+    assert code == 2 and calls == [] and not any((tmp_path / "work").iterdir())
     assert "always trains and picks the run main" in output
 
 
-def test_an_abbreviated_option_cannot_slip_another_run_past_the_script():
-    for option in ("--ru", "--ou"):
-        with pytest.raises(SystemExit) as e:
-            train_v6.parse_args(["train", option, "other"])
-        assert e.value.code == 2
+@pytest.mark.parametrize("module", [train_2026, train_v5, train_v6], ids=lambda m: m.__name__[-5:])
+@pytest.mark.parametrize("option", ["--ru", "--ou"])
+def test_an_abbreviated_option_cannot_slip_another_run_past_the_script(module, option):
+    with pytest.raises(SystemExit) as e:
+        module.parse_args(["train", option, "other"])
+    assert e.value.code == 2
 
 
 def test_a_usage_error_is_not_retried(tmp_path):

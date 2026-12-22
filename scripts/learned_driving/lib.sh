@@ -15,7 +15,21 @@ TRAINERS="^($_python|$_uv( $_python)?) $_job( |\$)"
 # the trainer refused, and starting it again would refuse again.
 REFUSED='2 3 4 5'
 
-# Run a trainer; after a crash run it again with --resume, up to 5 runs in all.
+# The scripts that train and then pick a driver always use the run main in the default folder, where
+# the picker reads it.
+refuse_another_run() {
+    for option; do
+        case $option in
+            --run|--run=*|--out|--out=*)
+                say "$option: this script always trains and picks the run main"
+                exit 2 ;;
+        esac
+    done
+}
+
+# Run a trainer; after a crash run it again with --resume, up to 5 runs in all. Set RESUME_OPTION
+# empty for a trainer that resumes by itself and has no such option.
+RESUME_OPTION=--resume
 train_with_retries() {
     "$@"
     code=$?
@@ -27,7 +41,7 @@ train_with_retries() {
         [ $tries -ge 5 ] && return 1
         say "trainer stopped (exit $code); resuming from its checkpoint in ${RETRY_WAIT:-20} s"
         sleep "${RETRY_WAIT:-20}"
-        "$@" --resume
+        "$@" $RESUME_OPTION
         code=$?
         tries=$((tries + 1))
     done
