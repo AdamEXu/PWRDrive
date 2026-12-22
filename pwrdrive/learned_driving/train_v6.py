@@ -318,7 +318,7 @@ def pick(args: argparse.Namespace) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
-    t, c = sub.add_parser("train"), sub.add_parser("pick")
+    t, c = (sub.add_parser(name, allow_abbrev=False) for name in ("train", "pick"))
     for q in (t, c):
         q.add_argument("--run", type=mirror.run_name, default="main", help="folder name")
         q.add_argument("--out", type=Path, default=V6 / "train")
