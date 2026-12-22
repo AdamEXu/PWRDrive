@@ -1272,6 +1272,7 @@ breaks = "a pose is stamped with the time of publication, so a stale one looks f
 [[mutation]]
 row = "IO-08"
 tests = [
+  "tests/test_fakerobot.py::test_global_pose_absent_without_external_source",
   "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one",
 ]
 file = "pwrdrive/fakerobot/nt_server.py"

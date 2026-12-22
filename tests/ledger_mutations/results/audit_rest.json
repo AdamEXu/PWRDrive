@@ -1,0 +1,2813 @@
+{
+ "package": "audit_rest",
+ "mutations": [
+  {
+   "key": "3813020a1908580e",
+   "row": "APP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "without --config the six robot battleroom opens in place of one blue human robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:113: assert app.sim.robot_alliance_names == [\"blue\"] and len(first.robot_pose) == 1",
+     "message": "AssertionError: assert (['red', 'red'...blue', 'blue'] == ['blue']\n  \n  At index 0 diff: 'red' != 'blue'\n  Left contains 5 more items, first extra item: 'red'\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 9.7
+  },
+  {
+   "key": "0a744b584ba3c3da",
+   "row": "APP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the keyboard is not bound to the default robot, so the human robot stands idle",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:116: assert (np.array([c.chassis[0] for c in app.controls[7:45]]) == FORWARD).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f5fb0312e50>()\n +    where <built-in method all of numpy.ndarray object at 0x7f5fb0312e50> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0.0, 0.0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "a9779151c5392a6b",
+   "row": "APP-01",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the default match has 400 balls in place of 504",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:114: assert len(first.fuel_pos) == 504",
+     "message": "AssertionError: assert 400 == 504\n +  where 400 = len(array([[0.17965513, 5.564459  , 0.07498909],\\n       [0.32803276, 5.5329537 , 0.07498909],\\n       [0.47407198, 5.569074...2.8300955 , 5.5585    , 0.07834931],\\n       [2.98      , 5.5585    , 0.07299559]],\\n      shape=(400, 3), dtype=float32))\n +    where array([[0.17965513, 5.564459  , 0.07498909],\\n       [0.32803276, 5.5329537 , 0.07498909],\\n       [0.47407198, 5.569074...2.8300955 , 5.5585    , 0.07834931],\\n       [2.98      , 5.5585    , 0.07299559]],\\n      shape=(400, 3), dtype=float32) = State(schema='STATE_SCHEMA_V7', tick=1, s"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "7f40adb342b21792",
+   "row": "APP-01",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the default robot is red",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_starting_line_autofire_scores_in_sim_and_pixels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:339: assert probes[\"points_post_fire\"] > 0 and probes[\"blue_fuel\"] > 0",
+     "message": "AssertionError: assert (0 > 0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 4.7
+  },
+  {
+   "key": "5c441786f469df92",
+   "row": "APP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the window stops being updated once the first worker frame has arrived: a frozen picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 30.0 s for a refresh of the window"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 32.3
+  },
+  {
+   "key": "caaae9dd88404097",
+   "row": "KEY-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the / key no longer toggles help",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:143: assert got == {\"closed\": False, \"opened\": True, \"closed again\": False,",
+     "message": "AssertionError: assert {'closed': Fa...': False, ...} == {'closed': Fa...n': True, ...}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'after the timer': False} != {'after the timer': True}\n  {'opened': False} != {'opened': True}\n  {'opened again': False} != {'opened again': True}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "bc3ee8bb07ab2329",
+   "row": "KEY-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the ? key no longer toggles help",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:143: assert got == {\"closed\": False, \"opened\": True, \"closed again\": False,",
+     "message": "AssertionError: assert {'closed': Fa...': False, ...} == {'closed': Fa...n': True, ...}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'opened': False} != {'opened': True}\n  {'opened again': False} != {'opened again': True}\n  {'after the timer': False} != {'after the timer': True}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "8166dfe1bf8ec415",
+   "row": "KEY-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "in the first five seconds another key does not dismiss the first launch help",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_help_key_toggles_and_dismisses_autoshow": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:164: assert not ux.overlay(now=1.0).help_visible",
+     "message": "AssertionError: assert not True\n +  where True = HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).help_visible\n +    where HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=1.0)\n +      where overlay = <"
+    },
+    "tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:713: assert float(feeds.mean()) - float(helped.mean()) > 10.0, (",
+     "message": "AssertionError: feed panel still visible over the help overlay (not topmost)\nassert (7.666666666666667 - 73.87596643518519) > 10.0\n +  where 7.666666666666667 = float(np.float64(7.666666666666667))\n +    where np.float64(7.666666666666667) = <built-in method mean of numpy.ndarray object at 0x7f9f876c4030>()\n +      where <built-in method mean of numpy.ndarray object at 0x7f9f876c4030> = array([[[ 6,  7, 10],\\n        [ 6,  7, 10],\\n        [ 6,  7, 10],\\n        ...,\\n        [ 6,  7, 10],\\n        [ 6,  7, ...10],\\n        ...,\\n        [ 6,  7, 10],\\n        [ 6,  7, 10],\\n        [ 6,  7, 1"
+    },
+    "tests/test_audit_rest.py::test_any_other_key_dismisses_the_first_launch_help_at_once": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:164: assert help_up[:10] == [True] * 10 and not any(help_up[11:])",
+     "message": "AssertionError: assert ([True, True, ...ue, True, ...] == [True, True, ...ue, True, ...]\n  \n  Use -v to get more diff and not True)\n +  where True = any([True, True, True, True, True, True, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 12.8
+  },
+  {
+   "key": "4c29d91aa927e52c",
+   "row": "KEY-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "H opens the help but never closes it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_help_key_toggles_and_dismisses_autoshow": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:170: assert not ux.overlay(now=8.0).help_visible",
+     "message": "AssertionError: assert not True\n +  where True = HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).help_visible\n +    where HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=8.0)\n +      where overlay = <"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "8987b3195a991697",
+   "row": "KEY-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "help the driver opened with H is closed by the first launch timer",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:143: assert got == {\"closed\": False, \"opened\": True, \"closed again\": False,",
+     "message": "AssertionError: assert {'closed': Fa...n': True, ...} == {'closed': Fa...n': True, ...}\n  \n  Omitting 4 identical items, use -vv to show\n  Differing items:\n  {'after the timer': False} != {'after the timer': True}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "8fb3bf8d28270986",
+   "row": "LOOP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the first frame is drawn but never shown (no flip), so the window still opens black",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:184: assert done == 0, f\"{done} ticks ran before the window showed anything ({how})\"",
+     "message": "AssertionError: 1 ticks ran before the window showed anything ({})\nassert 1 == 0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.9
+  },
+  {
+   "key": "85a4109c823de9a4",
+   "row": "LOOP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "with --view driver the first frame is the top down view",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:196: assert apart(driver, field) > 0.3, \"the driver view opened on the top down one\"",
+     "message": "AssertionError: the driver view opened on the top down one\nassert np.float64(0.0) > 0.3\n +  where np.float64(0.0) = <function test_the_window_shows_its_own_view_before_the_first_tick.<locals>.apart at 0x7f5143d69120>(array([[[10, 11, 15],\\n        [10, 11, 15],\\n        [10, 11, 15],\\n        ...,\\n        [10, 11, 14],\\n        [10, 11, ...    [10, 11, 15],\\n        ...,\\n        [10, 11, 15],\\n        [10, 11, 15],\\n        [10, 11, 15]]], shape=(360, 640, 3)), array([[[10, 11, 15],\\n        [10, 11, 15],\\n        [10, 11, 15],\\n        ...,\\n        [10, 11, 14],\\n        [10, 11, ...    [1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "77b89e34fe14a770",
+   "row": "LOOP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "with --auto-start the window opens black",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:184: assert done == 0, f\"{done} ticks ran before the window showed anything ({how})\"",
+     "message": "AssertionError: 1 ticks ran before the window showed anything ({'auto_start': True})\nassert 1 == 0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "cb26406ea97d32a7",
+   "row": "LOOP-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "strict lockout holds for robot 0 only; the second driver drives through AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_strict_lockout_holds_for_every_robot_to_the_last_tick_of_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:259: assert np.array_equal(getattr(a, name), getattr(b, name)), (",
+     "message": "AssertionError: the drivers changed chassis 0.06 s into AUTO\nassert False\n +  where False = <function array_equal at 0x7f9d74b69ff0>(array([[ 3.5,  0. ,  0. ],\\n       [-0. , -0. , -0. ],\\n       [ 3.5,  0. ,  0. ]]), array([[ 3.5,  0. ,  0. ],\\n       [-0. ,  3.5, -0. ],\\n       [ 3.5,  0. ,  0. ]]))\n +    where <function array_equal at 0x7f9d74b69ff0> = np.array_equal\n +    and   array([[ 3.5,  0. ,  0. ],\\n       [-0. , -0. , -0. ],\\n       [ 3.5,  0. ,  0. ]]) = getattr(Controls(schema='CONTROL_SCHEMA_V3', chassis=array([[ 3.5,  0. ,  0. ],\\n       [-0. , -0. , -0. ],\\n       [ 3.5,  0. ,."
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 22.2
+  },
+  {
+   "key": "6189bea78ea7a67a",
+   "row": "LOOP-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the drivers get control after 15 s of the 20 s AUTO period",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_strict_lockout_holds_for_every_robot_to_the_last_tick_of_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:259: assert np.array_equal(getattr(a, name), getattr(b, name)), (",
+     "message": "AssertionError: the drivers changed chassis 15.02 s into AUTO\nassert False\n +  where False = <function array_equal at 0x7fbbdc8b48b0>(array([[ 0.,  0.,  0.],\\n       [-0., -0., -0.],\\n       [ 0.,  0.,  0.]]), array([[ 3.5       ,  0.        ,  7.60507179],\\n       [-0.        ,  3.5       , -0.        ],\\n       [ 0.        ,  0.        ,  0.        ]]))\n +    where <function array_equal at 0x7fbbdc8b48b0> = np.array_equal\n +    and   array([[ 0.,  0.,  0.],\\n       [-0., -0., -0.],\\n       [ 0.,  0.,  0.]]) = getattr(Controls(schema='CONTROL_SCHEMA_V3', chassis=array([[ 0.,  0.,  0.],\\n     "
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "f2e88a71dfe4ce34",
+   "row": "LOOP-07",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "with strict lockout a human robot whose auton is idle can be driven through AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:314: assert held.moved.max() < 0.001, f\"moved (x, y, yaw) by {held.moved}\"",
+     "message": "AssertionError: moved (x, y, yaw) by [0.19490496 1.01215836 2.82938321]\nassert np.float64(2.8293832050978716) < 0.001\n +  where np.float64(2.8293832050978716) = <built-in method max of numpy.ndarray object at 0x7f03c0722070>()\n +    where <built-in method max of numpy.ndarray object at 0x7f03c0722070> = array([0.19490496, 1.01215836, 2.82938321]).max\n +      where array([0.19490496, 1.01215836, 2.82938321]) = namespace(moved=array([0.19490496, 1.01215836, 2.82938321]), fired=0, hopper=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2....005, 0.005, 0.005, 0.005, 0.005,\\n       0.005, 0.005, 0.005, 0.0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 5.6
+  },
+  {
+   "key": "de9b400dffc56545",
+   "row": "LOOP-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a robot that is idle in TELEOP does not run its auton either",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_strict_auto_runs_the_auton_of_every_robot_whatever_drives_it_later": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:273: assert np.allclose(auton[:20], FORWARD, atol=0.001), f\"robot {robot} ran no auton\"",
+     "message": "AssertionError: robot 2 ran no auton\nassert False\n +  where False = <function allclose at 0x7fada4abc570>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [3.5, 0.0, 0.0], atol=0.001)\n +    where <function allclose at 0x7fada4abc570> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 11.7
+  },
+  {
+   "key": "4691935cf661e475",
+   "row": "LOOP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "toasts last 3 s in place of 4",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_toast_lasts_four_seconds_and_a_repeat_is_not_stacked": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:339: assert {len(t) for t in shown[first : first + 199]} == {1}, \"gone early, or stacked\"",
+     "message": "AssertionError: gone early, or stacked\nassert {0, 1} == {1}\n  \n  Extra items in the left set:\n  0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "2af4814ab7ed4e4e",
+   "row": "LOOP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a repeated toast is stacked again",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_toast_expires_and_dedups": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:178: assert ux.overlay(now=1.0).toasts == (_MESH_FALLBACK_TOAST,)",
+     "message": "AssertionError: assert ('no camera f...d CAD meshes') == ('no camera f... CAD meshes',)\n  \n  Left contains one more item: 'no camera feeds: run `make assets` to build CAD meshes'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "ed3f853c24dd3e57",
+   "row": "LOOP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the oldest four toasts are shown, not the newest",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:348: assert ux.overlay(1.0).toasts == tuple(words[-4:])",
+     "message": "AssertionError: assert ('alpha one',... 'delta four') == ('charlie thr...'foxtrot six')\n  \n  At index 0 diff: 'alpha one' != 'charlie three'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "c10742a01ff60ff7",
+   "row": "LOOP-13",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the panel draws three toasts in place of four",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:357: assert not np.array_equal(five, drawn(words[2:5])), \"one of the newest four is missing\"",
+     "message": "AssertionError: one of the newest four is missing\nassert not True\n +  where True = <function array_equal at 0x7ff0d5fc47b0>(array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0...0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0]]], shape=(720, 1280, 3)), array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0...0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0,"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "2f6407274b3255fd",
+   "row": "LOOP-13",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the panel draws the oldest four toasts",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:356: assert np.array_equal(five, drawn(words[1:5])), \"not the newest four\"",
+     "message": "AssertionError: not the newest four\nassert False\n +  where False = <function array_equal at 0x7fd025e74b70>(array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0...0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0]]], shape=(720, 1280, 3)), array([[[0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0...0, 0],\\n        [0, 0, 0],\\n        ...,\\n        [0, 0, 0],\\n        [0, 0, 0],\\n        [0, 0, 0]]], shape=(72"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "ed748bd3adcdaadf",
+   "row": "LOOP-14",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a cache with only one of robot and field counts as complete",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:382: assert render.meshes is asked",
+     "message": "AssertionError: assert True is False\n +  where True = RenderConfig(width=640, height=900, fps=60, margin=0.5, meshes=True, driver_eye_height=2.2, driver_hfov_deg=100.0, fee...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)).meshes"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "49e61e9e62c316a4",
+   "row": "LOOP-14",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "an explicit meshes = false is overruled by the auto detect",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_explicit_config_always_wins_over_autodetect": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:53: assert resolved.render.meshes is False  # not flipped on by auto-detect",
+     "message": "AssertionError: assert True is False\n +  where True = RenderConfig(width=1600, height=900, fps=60, margin=0.5, meshes=True, driver_eye_height=2.2, driver_hfov_deg=100.0, fe...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)).meshes\n +    where RenderConfig(width=1600, height=900, fps=60, margin=0.5, meshes=True, driver_eye_height=2.2, driver_hfov_deg=100.0, fe...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)) = Config(seed=0, solver=SolverConfig(solver='"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "1ed35e7da6b4e208",
+   "row": "LOOP-14",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "any --config file switches the auto detect off, also one that never mentions meshes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:382: assert render.meshes is asked",
+     "message": "AssertionError: assert False is True\n +  where False = RenderConfig(width=640, height=900, fps=60, margin=0.5, meshes=False, driver_eye_height=2.2, driver_hfov_deg=100.0, fe...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)).meshes"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "fc828c0986361156",
+   "row": "LOOP-14",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "without a cache the primitives come without the notice",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:384: assert notice and \"make assets\" in notice, \"no notice about the missing meshes\"",
+     "message": "AssertionError: no notice about the missing meshes\nassert (None)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "43ed7575201c83e2",
+   "row": "LOOP-14",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the auto detect turns the meshes on but leaves the feed panel closed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:380: assert render.width == 640 and render.feeds_on",
+     "message": "AssertionError: assert (640 == 640 and False)\n +  where 640 = RenderConfig(width=640, height=900, fps=60, margin=0.5, meshes=True, driver_eye_height=2.2, driver_hfov_deg=100.0, fee...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)).width\n +  and   False = RenderConfig(width=640, height=900, fps=60, margin=0.5, meshes=True, driver_eye_height=2.2, driver_hfov_deg=100.0, fee...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)).feeds_on"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "11b85e3373f58064",
+   "row": "LOOP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the G407 text sends the driver to the wrong end of the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:429: assert all(zone in s and s.endswith(side) for s in texts), texts[0]",
+     "message": "AssertionError: that one doesn't count (G407) \u2014 shoot from inside YOUR BLUE zone, RIGHT\nassert False\n +  where False = all(<generator object test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from.<locals>.<genexpr> at 0x7f3bb8732dc0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 8.6
+  },
+  {
+   "key": "034fd413bbe95a6d",
+   "row": "LOOP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the driver is told that somebody else's shot did not count",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:423: assert not said[1 - shooter], f\"told about somebody else's shot: {said[1 - shooter][0]}\"",
+     "message": "AssertionError: told about somebody else's shot: (1.74, \"that one doesn't count (G407) \u2014 shoot from inside YOUR BLUE zone, LEFT\")\nassert not [(1.74, \"that one doesn't count (G407) \u2014 shoot from inside YOUR BLUE zone, LEFT\"), (1.76, \"that one doesn't count (G40...m inside YOUR BLUE zone, LEFT\"), (1.84, \"that one doesn't count (G407) \u2014 shoot from inside YOUR BLUE zone, LEFT\"), ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "5a3daf350773d49c",
+   "row": "LOOP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the G407 text is gone after a third of a second",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:427: assert lasts == [True, True, False], \"the text was gone before it could be read, or stayed\"",
+     "message": "AssertionError: the text was gone before it could be read, or stayed\nassert [True, False, False] == [True, True, False]\n  \n  At index 1 diff: False != True\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.7
+  },
+  {
+   "key": "d738125bd2883d12",
+   "row": "CTL-02",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the controller manager drops the layout, so 4765 in the config does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:463: assert got == pytest.approx(want[axis], abs=0.01), f\"{layout}: axis {axis} gave {got}\"",
+     "message": "AssertionError: 4765: axis 0 gave [-0.   3.5 -0. ]\nassert array([-0. ,  3.5, -0. ]) == approx([0.0 \u00b1...7.605 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 2 / 3:\n  Max absolute difference: 7.605\n  Max relative difference: inf\n  Index | Obtained | Expected    \n  1     | 3.5      | 0.0 \u00b1 0.01  \n  2     | -0.0     | 7.605 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "2c51669c45d8ec2d",
+   "row": "CTL-02",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the default layout is 4765: the right stick translates",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:463: assert got == pytest.approx(want[axis], abs=0.01), f\"{layout}: axis {axis} gave {got}\"",
+     "message": "AssertionError: default: axis 0 gave [-0.         -0.          7.60507179]\nassert array([-0.   ...  7.60507179]) == approx([0.0 \u00b1..., 0.0 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 2 / 3:\n  Max absolute difference: 7.605071787330307\n  Max relative difference: inf\n  Index | Obtained          | Expected  \n  1     | -0.0              | 3.5 \u00b1 0.01\n  2     | 7.605071787330307 | 0.0 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "0251fd279111b2c5",
+   "row": "CTL-02",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "in the 4765 layout forward and back stay on the left stick",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_hidsource_4765_layout_right_stick_translates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:302: assert cmd.vx == pytest.approx(RP.max_vel, rel=1e-6)",
+     "message": "AssertionError: assert -0.0 == 3.5 \u00b1 3.5e-06\n  \n  comparison failed\n  Obtained: -0.0\n  Expected: 3.5 \u00b1 3.5e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "605c7b532bd84606",
+   "row": "CTL-02",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "in the standard layout the robot rotates with the right stick's vertical axis",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:463: assert got == pytest.approx(want[axis], abs=0.01), f\"{layout}: axis {axis} gave {got}\"",
+     "message": "AssertionError: default: axis 3 gave [-0. -0. -0.]\nassert array([-0., -0., -0.]) == approx([0.0 \u00b1...7.605 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 7.605\n  Max relative difference: inf\n  Index | Obtained | Expected    \n  2     | -0.0     | 7.605 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "a4e15d410458bb24",
+   "row": "CTL-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "controls.auto_bind_pads = false is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_default_config_gives_the_human_robot_a_pad_slot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:497: assert _pad_slot_map(_human_config(auto_bind_pads=False)) == {}",
+     "message": "AssertionError: assert {0: 0} == {}\n  \n  Left contains 1 more item:\n  {0: 0}\n  Use -v to get more diff"
+    },
+    "tests/test_audit_rest.py::test_without_auto_bind_only_the_explicit_slot_gets_a_pad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:498: assert _five_pads(monkeypatch, False) == {2: 0}",
+     "message": "AssertionError: assert {0: 0, 2: 1, 3: 2, 4: 3, ...} == {2: 0}\n  \n  Differing items:\n  {2: 1} != {2: 0}\n  Left contains 4 more items:\n  {0: 0, 3: 2, 4: 3, 5: 4}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "14d60147567c9be5",
+   "row": "CTL-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "an unbound robot takes the slot numbered by the count of slots, also when that one is bound explicitly",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:493: assert _five_pads(monkeypatch, True) == {0: 0, 2: 1, 3: 2, 4: 3, 5: 4}",
+     "message": "AssertionError: assert {5: 0} == {0: 0, 2: 1, 3: 2, 4: 3, ...}\n  \n  Differing items:\n  {5: 0} != {5: 4}\n  Right contains 4 more items:\n  {0: 0, 2: 1, 3: 2, 4: 3}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "0860bc326a2ee3c5",
+   "row": "CTL-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the fifth human robot gets no pad slot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:493: assert _five_pads(monkeypatch, True) == {0: 0, 2: 1, 3: 2, 4: 3, 5: 4}",
+     "message": "AssertionError: assert {0: 0, 2: 1, 3: 2, 4: 3} == {0: 0, 2: 1, 3: 2, 4: 3, ...}\n  \n  Omitting 4 identical items, use -vv to show\n  Right contains 1 more item:\n  {5: 4}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "8ae84e19af1b0e3f",
+   "row": "CTL-06",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the manager serves four pads in place of five",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:493: assert _five_pads(monkeypatch, True) == {0: 0, 2: 1, 3: 2, 4: 3, 5: 4}",
+     "message": "AssertionError: assert {0: 0, 2: 1, 3: 2, 4: 3} == {0: 0, 2: 1, 3: 2, 4: 3, ...}\n  \n  Omitting 4 identical items, use -vv to show\n  Right contains 1 more item:\n  {5: 4}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "e12d9ff8741c2274",
+   "row": "CTL-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "scripted and idle robots use up pad slots",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_explicit_pad_bindings_keep_their_slots": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:512: assert _pad_slot_map(config) == {0: 1, 1: 0}",
+     "message": "AssertionError: assert {0: 1, 1: 0, 2: 2} == {0: 1, 1: 0}\n  \n  Omitting 2 identical items, use -vv to show\n  Left contains 1 more item:\n  {2: 2}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "d4de2efed5e1c23a",
+   "row": "CTL-12",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "an idle auton robot still turns through AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:314: assert held.moved.max() < 0.001, f\"moved (x, y, yaw) by {held.moved}\"",
+     "message": "AssertionError: moved (x, y, yaw) by [0.         0.         2.83184115]\nassert np.float64(2.831841154446855) < 0.001\n +  where np.float64(2.831841154446855) = <built-in method max of numpy.ndarray object at 0x7f40f2349710>()\n +    where <built-in method max of numpy.ndarray object at 0x7f40f2349710> = array([0.        , 0.        , 2.83184115]).max\n +      where array([0.        , 0.        , 2.83184115]) = namespace(moved=array([0.        , 0.        , 2.83184115]), fired=0, hopper=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2...2, 0.09375032, 0.09375032, 0.09375032, 0.09375032,\\n       0.0937503"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 6.0
+  },
+  {
+   "key": "c6cef1f773ee0e52",
+   "row": "CTL-12",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a human robot with an idle auton fires its preloads in AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_idle_auton_opt_out_scores_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1194: assert int(s.match.auto_fuel[1]) == 0",
+     "message": "AssertionError: assert 3 == 0\n +  where 3 = int(np.int32(3))"
+    },
+    "tests/test_audit_rest.py::test_a_human_with_an_idle_auton_keeps_the_preloads_through_a_sandbox_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:323: assert held.fired == 0 and held.hopper == [2] * 100",
+     "message": "AssertionError: assert (1 == 0)\n +  where 1 = namespace(moved=array([0.19182608, 0.98775273, 2.7091396 ]), fired=1, hopper=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2....005, 0.005, 0.005, 0.005, 0.005,\\n       0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005,\\n       0.005])).fired"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 34.7
+  },
+  {
+   "key": "e438e3211c670b26",
+   "row": "CTL-12",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "an idle auton robot runs its intake through AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:316: assert held.arm[-1] == pytest.approx(0.100, abs=0.01), \"the arm did not stay at MIDDLE\"",
+     "message": "AssertionError: the arm did not stay at MIDDLE\nassert np.float64(0.005) == 0.1 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.005\n  Expected: 0.1 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 6.6
+  },
+  {
+   "key": "c3ca2fc6da1f4b67",
+   "row": "RND-01",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "in a window wider than about 2:1 the long sides of the field are cut off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:257: assert frac > 0.3, f\"{where}: {name} not visible (contrast fraction {frac:.2f})\"",
+     "message": "AssertionError: 1600x700: blue wall not visible (contrast fraction 0.00)\nassert 0.0 > 0.3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "dfd6946816c77a0c",
+   "row": "RND-01",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "in a 16:9 window both alliance ends are cut off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:257: assert frac > 0.3, f\"{where}: {name} not visible (contrast fraction {frac:.2f})\"",
+     "message": "AssertionError: 1600x900: blue wall not visible (contrast fraction 0.12)\nassert 0.12111111111111111 > 0.3"
+    },
+    "tests/test_app_e2e.py::test_framing_field_walls_visible_in_composited_window": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:257: assert frac > 0.3, f\"{where}: {name} not visible (contrast fraction {frac:.2f})\"",
+     "message": "AssertionError: composited window: blue wall not visible (contrast fraction 0.27)\nassert 0.2667844522968198 > 0.3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 5.2
+  },
+  {
+   "key": "ec947a62deb7750c",
+   "row": "RND-01",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the margin outside the alliance walls is gone",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:257: assert frac > 0.3, f\"{where}: {name} not visible (contrast fraction {frac:.2f})\"",
+     "message": "AssertionError: 1600x900: blue wall not visible (contrast fraction 0.09)\nassert 0.09444444444444444 > 0.3"
+    },
+    "tests/test_app_e2e.py::test_framing_field_walls_visible_in_composited_window": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:257: assert frac > 0.3, f\"{where}: {name} not visible (contrast fraction {frac:.2f})\"",
+     "message": "AssertionError: composited window: blue wall not visible (contrast fraction 0.20)\nassert 0.1978798586572438 > 0.3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 5.2
+  },
+  {
+   "key": "890dc298bfb42ea1",
+   "row": "RND-05",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the AUTO countdown reaches zero 5 s too early",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_auto_banner_counts_down_to_the_moment_teleop_starts": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:546: assert words.endswith(f\"at {clock}\"), f\"{elapsed} s into AUTO: {words}\"",
+     "message": "AssertionError: 0.0 s into AUTO: AUTO  \u2014  AUTONOMOUS RUNNING | driver control at 0:15\nassert False\n +  where False = <built-in method endswith of str object at 0x7f0c03744190>('at 0:20')\n +    where <built-in method endswith of str object at 0x7f0c03744190> = 'AUTO  \u2014  AUTONOMOUS RUNNING | driver control at 0:15'.endswith"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "35a200e20ea6fe82",
+   "row": "RND-05",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "sandbox AUTO says YOU DRIVE for a robot that no human drives",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:552: assert \"AUTONOMOUS RUNNING\" in words and \"YOU DRIVE\" not in words",
+     "message": "AssertionError: assert ('AUTONOMOUS RUNNING' in 'AUTO  \u2014  YOU DRIVE (sandbox) | strict FMS lockout off \u00b7 TELEOP at 0:20')"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "ecba8fbad03da4b3",
+   "row": "RND-05",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the GO banner stays up for the whole of TELEOP",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:557: assert _banner(monkeypatch, TELEOP, 30.0) == \"\"",
+     "message": "AssertionError: assert 'TELEOP  \u2014  GO!' == ''\n  \n  + TELEOP  \u2014  GO!"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "9e848e5ba5701b46",
+   "row": "RND-05",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the countdown shows 0:00 for the whole last second of AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_auto_banner_counts_down_to_the_moment_teleop_starts": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:546: assert words.endswith(f\"at {clock}\"), f\"{elapsed} s into AUTO: {words}\"",
+     "message": "AssertionError: 0.5 s into AUTO: AUTO  \u2014  AUTONOMOUS RUNNING | driver control at 0:19\nassert False\n +  where False = <built-in method endswith of str object at 0x7f5b9e1042f0>('at 0:20')\n +    where <built-in method endswith of str object at 0x7f5b9e1042f0> = 'AUTO  \u2014  AUTONOMOUS RUNNING | driver control at 0:19'.endswith"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "56af938a07b69472",
+   "row": "RND-05",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "after the match the banner says GO in place of MATCH OVER",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:559: assert \"MATCH OVER\" in words and \"GO!\" not in words and \"restart\" in words",
+     "message": "AssertionError: assert ('MATCH OVER' in 'TELEOP  \u2014  GO! | press  M  to restart  \u00b7  R for a fresh reset')"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "7a7e3bf877544304",
+   "row": "RND-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the GO flash lasts a fifth of a second",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_teleop_flash_arms_on_auto_to_teleop_edge": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:145: assert ux.overlay(now=20.5).teleop_flash  # within the flash window",
+     "message": "AssertionError: assert False\n +  where False = HudOverlayState(pulse=0.0, teleop_flash=False, help_visible=False, feeds_available=True, toasts=(), auton_name=None, s...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).teleop_flash\n +    where HudOverlayState(pulse=0.0, teleop_flash=False, help_visible=False, feeds_available=True, toasts=(), auton_name=None, s...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=20.5)\n +      where overlay = <p"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "6cdb719f2bb6419c",
+   "row": "RND-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "in the sandbox the banner says AUTONOMOUS RUNNING while the human drives",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_app_tells_the_banner_whether_the_human_drives_in_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:575: assert (\"YOU DRIVE\" in words) is not strict",
+     "message": "AssertionError: assert ('YOU DRIVE' in 'YOU | 2:40 | AUTO | BLUE | 0 | FUEL 0 (A0/T0) | TOWER 0  FOUL 0  RP(proj) 1 | RED | 0 | FUEL 0 (A0/T0) | TOWER 0  FOU...HUB BOTH | PATH | R0 [B]  0 | 1500 rpm | AUTO  \u2014  AUTONOMOUS RUNNING (auton_shoot) | driver control at 0:20 | H = help') is not False"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "a3e7653d3846b776",
+   "row": "RND-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the camera feeds stay visible beside the help overlay",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:713: assert float(feeds.mean()) - float(helped.mean()) > 10.0, (",
+     "message": "AssertionError: feed panel still visible over the help overlay (not topmost)\nassert (73.87606597222222 - 73.87593402777777) > 10.0\n +  where 73.87606597222222 = float(np.float64(73.87606597222222))\n +    where np.float64(73.87606597222222) = <built-in method mean of numpy.ndarray object at 0x7f44cf392070>()\n +      where <built-in method mean of numpy.ndarray object at 0x7f44cf392070> = array([[[ 30,  34,  44],\\n        [ 30,  34,  44],\\n        [ 30,  34,  44],\\n        ...,\\n        [ 30,  34,  44],\\n     ...    ...,\\n        [ 94,  98, 105],\\n        [ 94,  97, 105],\\n        [ 94,  97, 105"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "12f5a909ace5f03a",
+   "row": "RND-06",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "only the upper half of the field is dimmed behind the help",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:594: assert dim[:, :30].max() < 60 and dim[:, -30:].max() < 60, \"part of the field is not dimmed\"",
+     "message": "AssertionError: part of the field is not dimmed\nassert (np.uint8(235) < 60)\n +  where np.uint8(235) = <built-in method max of numpy.ndarray object at 0x7f7759d6d290>()\n +    where <built-in method max of numpy.ndarray object at 0x7f7759d6d290> = array([[[ 29,  30,  33],\\n        [ 29,  30,  33],\\n        [ 29,  30,  33],\\n        ...,\\n        [ 29,  30,  33],\\n     ...     ...,\\n        [200, 200, 200],\\n        [200, 200, 200],\\n        [200, 200, 200]]], shape=(480, 30, 3), dtype=uint8).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "f144537fd60bd150",
+   "row": "RND-06",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "help text wraps to the whole panel and runs out of its right side",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:592: assert left >= 40 and right <= w - left, f\"help text from {left} to {right} of {w} px\"",
+     "message": "AssertionError: help text from 64 to 730 of 640 px\nassert (64 >= 40 and 730 <= (640 - 64))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "d929d53ae768d76c",
+   "row": "RND-06",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "toasts are drawn on top of the help overlay",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:603: assert shown[0] > 150 and shown[1] < 50, f\"a toast over the help: {shown}\"",
+     "message": "AssertionError: a toast over the help: [np.int64(240), np.int64(227)]\nassert (np.int64(240) > 150 and np.int64(227) < 50)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "eff84211ae70aea8",
+   "row": "RND-09",
+   "file": "pwrdrive/render/cameras.py",
+   "breaks": "the vertical field of view is computed from the image width: 82.6 deg in place of 66.8",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:696: assert not {k: v for k, v in off.items() if np.abs(v).max() > 6.0}",
+     "message": "AssertionError: assert not {('front_left', 15.0, 0.0): array([-30.40988411,  -0.5       ]), ('front_left', 0.0, 20.0): array([ 0.        , 40.596... -20.0, 10.0): array([40.59695022, 19.22417082]), ('front_right', 15.0, 0.0): array([-30.40988411,  -0.5       ]), ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/cameras.py": "41291e37d23c04b65318ab539e4977c97ad3eaa47a1f13cb80e98dd493cdc4af",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.4
+  },
+  {
+   "key": "b32cb916c66754de",
+   "row": "RND-09",
+   "file": "pwrdrive/render/cameras.py",
+   "breaks": "the front right camera is aimed as the mirror of the front left one, 8 deg off its real mount",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:696: assert not {k: v for k, v in off.items() if np.abs(v).max() > 6.0}",
+     "message": "AssertionError: assert not {('front_right', 0.0, 0.0): array([63.5, -1. ]), ('front_right', 15.0, 0.0): array([71.09011589, -1.        ]), ('front_right', 0.0, 20.0): array([63.5       , -3.40304978]), ('front_right', -20.0, 10.0): array([68.09695022,  2.22417082])}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/cameras.py": "41291e37d23c04b65318ab539e4977c97ad3eaa47a1f13cb80e98dd493cdc4af",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 8.2
+  },
+  {
+   "key": "a5c8dd345c6c3666",
+   "row": "RND-09",
+   "file": "pwrdrive/render/cameras.py",
+   "breaks": "the front left camera sits 2 cm too high, on the other front plate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cameras.py::test_mount_z_heights_from_cad_plates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cameras.py:51: assert mounts[\"front_left\"].z == pytest.approx(0.4747, abs=1e-3)",
+     "message": "AssertionError: assert 0.4937 == 0.4747 \u00b1 0.001\n  \n  comparison failed\n  Obtained: 0.4937\n  Expected: 0.4747 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/cameras.py": "41291e37d23c04b65318ab539e4977c97ad3eaa47a1f13cb80e98dd493cdc4af",
+    "tests/test_cameras.py": "bb3ab5a532823f2d4bff146054faba9e5d83bd85393f17815a095d553424bc6c"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "4a2daa241b24e732",
+   "row": "RND-09",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "every robot gets four cameras by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_only_robot_0_carries_cameras_unless_a_robot_asks": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:708: assert cameras() == {\"robot0\"}",
+     "message": "AssertionError: assert {'robot0', 'robot1'} == {'robot0'}\n  \n  Extra items in the left set:\n  'robot1'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.6
+  },
+  {
+   "key": "4dd853c65b02814f",
+   "row": "RND-09",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "left and right camera positions are swapped while they keep looking the same way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:696: assert not {k: v for k, v in off.items() if np.abs(v).max() > 6.0}",
+     "message": "AssertionError: assert not {('front_left', 0.0, 0.0): array([-126.,   -1.]), ('front_left', 15.0, 0.0): array([-159.90988411,   -1.        ]), ('...0, 20.0): array([-126.        ,   45.09695022]), ('front_left', -20.0, 10.0): array([-80.40304978,  21.22417082]), ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 10.1
+  },
+  {
+   "key": "2f2925a56f74f107",
+   "row": "RND-09",
+   "file": "pwrdrive/render/cameras.py",
+   "breaks": "the feeds are rendered at 400x300",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_visual_scene.py::test_feeds_render_nonblank_and_distinct": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_visual_scene.py:218: assert img.shape == (600, 800, 3)",
+     "message": "AssertionError: assert (300, 400, 3) == (600, 800, 3)\n  \n  At index 0 diff: 300 != 600\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/cameras.py": "41291e37d23c04b65318ab539e4977c97ad3eaa47a1f13cb80e98dd493cdc4af",
+    "tests/test_visual_scene.py": "e87238130a234a4dcc4935edda334f30b86ebcd67864ea0679c0a8d8daa89b29"
+   },
+   "seconds": 11.4
+  },
+  {
+   "key": "103df72e92f29036",
+   "row": "RND-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "tags facing the long sides of the field are turned around, into their structure",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:743: assert not wrong",
+     "message": "AssertionError: assert not {2: 'read as None', 5: 'read as None', 8: 'read as None', 11: 'read as None', ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 10.2
+  },
+  {
+   "key": "7a486bf074351488",
+   "row": "RND-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "all tags hang 3 cm too high",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:743: assert not wrong",
+     "message": "AssertionError: assert not {1: '[-0.0002638  -0.03014854] m off, 0.1651 m wide', 2: '[-0.00026366 -0.03014742] m off, 0.1651 m wide', 3: '[-0.0002655  -0.03014852] m off, 0.1651 m wide', 4: '[-0.0002655  -0.03014852] m off, 0.1651 m wide', ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 10.0
+  },
+  {
+   "key": "8a4dab84aaf354bc",
+   "row": "RND-12",
+   "file": "pwrdrive/assets/apriltags.py",
+   "breaks": "tag 17 has one wrong module",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:743: assert not wrong",
+     "message": "AssertionError: assert not {17: 'read as None'}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/assets/apriltags.py": "c29d7d8803c6256cbba8662b212ac35301f3d8bf47a5b5d4b20bd2ac72e2a47d",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "96ea5b687d631405",
+   "row": "RND-12",
+   "file": "pwrdrive/assets/apriltags.py",
+   "breaks": "every tag is mirrored left to right",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:743: assert not wrong",
+     "message": "AssertionError: assert not {1: 'read as None', 2: 'read as None', 3: 'read as None', 4: 'read as None', ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/assets/apriltags.py": "c29d7d8803c6256cbba8662b212ac35301f3d8bf47a5b5d4b20bd2ac72e2a47d",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 9.5
+  },
+  {
+   "key": "d8d1ec532658cbc6",
+   "row": "RND-12",
+   "file": "pwrdrive/assets/apriltags.py",
+   "breaks": "every panel carries the pattern of the tag before it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_apriltags.py::test_embedded_table_matches_canonical": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_apriltags.py:23: assert apriltags.code_for_id(1) == apriltags._TAG36H11_CODES[1]",
+     "message": "AssertionError: assert 57401312644 == 58383764297\n +  where 57401312644 = <function code_for_id at 0x7f2345ded940>(1)\n +    where <function code_for_id at 0x7f2345ded940> = apriltags.code_for_id"
+    }
+   },
+   "sha256": {
+    "pwrdrive/assets/apriltags.py": "c29d7d8803c6256cbba8662b212ac35301f3d8bf47a5b5d4b20bd2ac72e2a47d",
+    "tests/test_apriltags.py": "bea7c043c00cbfc922278976a8b41cfff938b548cc90c332ae8b401b7c727c5b"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "8960a1ffd4ba2fe8",
+   "row": "RND-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the tags glow a little by themselves",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_lighting.py::test_apriltags_are_not_self_luminous": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_lighting.py:97: assert float(m.get(\"emission\", \"0\")) == 0.0",
+     "message": "AssertionError: assert 0.2 == 0.0\n +  where 0.2 = float('0.2')\n +    where '0.2' = <built-in method get of xml.etree.ElementTree.Element object at 0x7fee98153010>('emission', '0')\n +      where <built-in method get of xml.etree.ElementTree.Element object at 0x7fee98153010> = <Element 'material' at 0x7fee98153010>.get"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_lighting.py": "37ab5ebe3d8b8743e066263dc755b7db3a0bc1014445867a88b8a0e2087863c0"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "9396ef33ea870758",
+   "row": "RND-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "31 of the 32 tags are on the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:743: assert not wrong",
+     "message": "AssertionError: assert not {32: 'read as None'}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.9
+  },
+  {
+   "key": "005713b762ef1088",
+   "row": "RND-12",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the panels float 3 cm in front of the faces they are mounted on",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:743: assert not wrong",
+     "message": "AssertionError: assert not {1: '[-0.00012309 -0.00011805] m off, 0.1715 m wide', 2: '[-0.00011772 -0.0001205 ] m off, 0.1715 m wide', 3: '[-0.00011838 -0.00012112] m off, 0.1715 m wide', 4: '[-0.00012151 -0.0001196 ] m off, 0.1715 m wide', ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 8.2
+  },
+  {
+   "key": "05ef66f6abefb446",
+   "row": "RND-13",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the overhead lights are 25 percent brighter",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:759: assert carpet[0] == pytest.approx(66.8, abs=3.0), \"brightness at the centre of the field\"",
+     "message": "AssertionError: brightness at the centre of the field\nassert np.float64(77.14333333333333) == 66.8 \u00b1 3\n  \n  comparison failed\n  Obtained: 77.14333333333333\n  Expected: 66.8 \u00b1 3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "f97459c09395d8a5",
+   "row": "RND-13",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the lights hang at 6 m, so the carpet is lit unevenly",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:759: assert carpet[0] == pytest.approx(66.8, abs=3.0), \"brightness at the centre of the field\"",
+     "message": "AssertionError: brightness at the centre of the field\nassert np.float64(56.83) == 66.8 \u00b1 3\n  \n  comparison failed\n  Obtained: 56.83\n  Expected: 66.8 \u00b1 3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.5
+  },
+  {
+   "key": "d004776baa9c76c1",
+   "row": "RND-13",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "a dim lamp stays on the lens beside the overhead lights",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_lighting.py::test_default_scene_has_fixed_lights_and_no_headlight": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_lighting.py:49: assert [float(v) for v in hl.get(\"diffuse\").split()] == [0.0, 0.0, 0.0], (",
+     "message": "AssertionError: a dim headlight is still glued to the lens; world-invariant fill is `ambient`\nassert [0.1, 0.1, 0.1] == [0.0, 0.0, 0.0]\n  \n  At index 0 diff: 0.1 != 0.0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_lighting.py": "37ab5ebe3d8b8743e066263dc755b7db3a0bc1014445867a88b8a0e2087863c0"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "bba45d7f6984db05",
+   "row": "RND-13",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "shadows are on by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_lighting.py::test_shadows_are_off_by_default": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_lighting.py:68: assert Lighting().shadows is False",
+     "message": "AssertionError: assert True is False\n +  where True = Lighting(mode='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=True, shadow_casters=8, shadowsize=2048).shadows\n +    where Lighting(mode='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=True, shadow_casters=8, shadowsize=2048) = Lighting()"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_lighting.py": "37ab5ebe3d8b8743e066263dc755b7db3a0bc1014445867a88b8a0e2087863c0"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "b887acdd732f35fd",
+   "row": "RND-13",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "headlight mode is darker than the old scene it is kept for",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_lighting.py::test_headlight_mode_still_reproduces_the_old_scene": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_lighting.py:57: assert root.find(\"visual/headlight\").get(\"diffuse\") == \"0.7 0.7 0.7\"",
+     "message": "AssertionError: assert '0.5 0.5 0.5' == '0.7 0.7 0.7'\n  \n  - 0.7 0.7 0.7\n  + 0.5 0.5 0.5"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_lighting.py": "37ab5ebe3d8b8743e066263dc755b7db3a0bc1014445867a88b8a0e2087863c0"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "a4d886b1a431c3e2",
+   "row": "RND-13",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "shadows = true casts no shadow",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_shadows_darken_the_carpet_beside_a_robot_only_when_asked_for": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:772: assert darker.mean() > 0.05, \"shadows = true casts no shadow\"",
+     "message": "AssertionError: shadows = true casts no shadow\nassert np.float64(0.0) > 0.05\n +  where np.float64(0.0) = <built-in method mean of numpy.ndarray object at 0x7f774d634f30>()\n +    where <built-in method mean of numpy.ndarray object at 0x7f774d634f30> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...se, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(240, 320)).mean"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "f0d932277ed76a2f",
+   "row": "RND-13",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "each light is a 45 degree spot: pools of light with dark carpet between",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:760: assert max(carpet) / min(carpet) < 1.5, f\"pools of light on the carpet: {carpet}\"",
+     "message": "AssertionError: pools of light on the carpet: [np.float64(66.69666666666667), np.float64(66.20666666666666), np.float64(65.03), np.float64(57.763333333333335), np.float64(58.36333333333334), np.float64(46.623333333333335), np.float64(34.60666666666667)]\nassert (np.float64(66.69666666666667) / np.float64(34.60666666666667)) < 1.5\n +  where np.float64(66.69666666666667) = max([np.float64(66.69666666666667), np.float64(66.20666666666666), np.float64(65.03), np.float64(57.763333333333335), np.float64(58.36333333333334), np.float64(46.623333333333335), ...])\n +  and   np.float64(34.60666666666667) "
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "237a9d1a32e63076",
+   "row": "RND-16",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the camera feeds are rendered at 60 fps in place of 24 and starve the main view",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:835: assert list(rates.values()) == pytest.approx([24.0] * 3, abs=1.0)",
+     "message": "AssertionError: assert [60.25, 60.25, 24.5] == approx([24.0 ... 1, 24.0 \u00b1 1])\n  \n  comparison failed. Mismatched elements: 2 / 3:\n  Max absolute difference: 36.25\n  Max relative difference: 0.6016597510373444\n  Index | Obtained | Expected\n  0     | 60.25    | 24.0 \u00b1 1\n  1     | 60.25    | 24.0 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "03f10b7558a6cd4d",
+   "row": "RND-16",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "a snapshot is a view of the live state: a worker draws a half stepped scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_snapshot_keeps_its_own_tick_while_the_physics_moves_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:849: assert np.array_equal(snap.qpos, then)",
+     "message": "AssertionError: assert False\n +  where False = <function array_equal at 0x7f9df52453b0>(array([ 3.28420367e+00,  5.55850000e+00,  2.48228339e-01,  9.99999644e-01,\\n        0.00000000e+00, -8.44037717e-04,  0...3724e+00,  4.59190524e+00,  7.49890874e-02,  1.00000000e+00,\\n        0.00000000e+00,  0.00000000e+00,  0.00000000e+00]), array([2.4       , 5.5585    , 0.24799559, 1.        , 0.        ,\\n       0.        , 0.        , 8.27159569, 3.952658...       ,\\n       0.        , 8.27233724, 4.59190524, 0.07498909, 1.        ,\\n       0.        , 0.        , 0.        ]))\n +    where <function a"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.1
+  },
+  {
+   "key": "59dc936b3c1dbeed",
+   "row": "RND-16",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the workers draw from the live model, so hiding the tags on the export changes the simulator's own model",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_hiding_the_tags_in_the_exported_frames_does_not_touch_the_live_model": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:893: assert np.array_equal(sim.model.geom_group, before)",
+     "message": "AssertionError: assert False\n +  where False = <function array_equal at 0x7f4a68769730>(array([0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,\\n       3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,...   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,\\n       1, 1, 1, 1, 1, 1, 1, 1, 1, 1], dtype=int32), array([0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,\\n       3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,...   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,\\n       1, 1, 1, 1, 1, 1, 1, 1, 1, 1], dtype=int32))\n +    where <function ar"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.7
+  },
+  {
+   "key": "cf48586350dd1b9e",
+   "row": "RND-16",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the main view is rendered at 30 fps",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:834: assert rates.pop(\"topdown\") == pytest.approx(60.0, abs=1.0)",
+     "message": "AssertionError: assert 30.5 == 60.0 \u00b1 1\n  \n  comparison failed\n  Obtained: 30.5\n  Expected: 60.0 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 6.9
+  },
+  {
+   "key": "cc150cb51e29f9f9",
+   "row": "RND-16",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "a paced worker draws the stale snapshot it was woken with",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:825: assert max(stale) == 0, f\"drew a snapshot that was {max(stale)} publications old\"",
+     "message": "AssertionError: drew a snapshot that was 2 publications old\nassert 2 == 0\n +  where 2 = max([0, 0, 1, 1, 1, 2, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 5.5
+  },
+  {
+   "key": "bbbbada883e4bbab",
+   "row": "RND-16",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the top down worker writes its snapshot into the live physics state",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_drawing_an_old_snapshot_leaves_the_live_physics_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:870: assert np.array_equal(sim._data.qpos, live[0]) and np.array_equal(sim._data.xpos, live[1])",
+     "message": "AssertionError: assert (False)\n +  where False = <function array_equal at 0x7fe88fc846b0>(array([2.4       , 5.5585    , 0.24799559, 1.        , 0.        ,\\n       0.        , 0.        , 8.27159569, 3.952658...       ,\\n       0.        , 8.27233724, 4.59190524, 0.07498909, 1.        ,\\n       0.        , 0.        , 0.        ]), array([ 3.28420367e+00,  5.55850000e+00,  2.48228339e-01,  9.99999644e-01,\\n        0.00000000e+00, -8.44037717e-04,  0...3724e+00,  4.59190524e+00,  7.49890874e-02,  1.00000000e+00,\\n        0.00000000e+00,  0.00000000e+00,  0.00000000e+00]))\n +    where <function"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "790da2e63e4365dc",
+   "row": "RND-16",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the render time is added to the frame period, so the target rate is never reached",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:834: assert rates.pop(\"topdown\") == pytest.approx(60.0, abs=1.0)",
+     "message": "AssertionError: assert 37.75 == 60.0 \u00b1 1\n  \n  comparison failed\n  Obtained: 37.75\n  Expected: 60.0 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 5.3
+  },
+  {
+   "key": "d11118e8a1581102",
+   "row": "RND-16",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the feeds are rendered at 12 fps",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:835: assert list(rates.values()) == pytest.approx([24.0] * 3, abs=1.0)",
+     "message": "AssertionError: assert [12.5, 12.5, 12.5] == approx([24.0 ... 1, 24.0 \u00b1 1])\n  \n  comparison failed. Mismatched elements: 3 / 3:\n  Max absolute difference: 11.5\n  Max relative difference: 0.92\n  Index | Obtained | Expected\n  0     | 12.5     | 24.0 \u00b1 1\n  1     | 12.5     | 24.0 \u00b1 1\n  2     | 12.5     | 24.0 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 6.0
+  },
+  {
+   "key": "1c31bd1e16065ffd",
+   "row": "RND-17",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "MuJoCo's own near plane: a scraped wall is cut away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cameras.py::test_camera_centers_stay_clear_of_walls_by_near_plane": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cameras.py:126: assert 0.005 <= eff_znear <= 0.04, f\"effective znear {eff_znear:.3f} m\"",
+     "message": "AssertionError: effective znear 0.259 m\nassert 0.25926627661717894 <= 0.04"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_cameras.py": "bb3ab5a532823f2d4bff146054faba9e5d83bd85393f17815a095d553424bc6c"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "35b17238ecc0d50d",
+   "row": "RND-17",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the near plane is six times farther than it was set",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cameras.py::test_camera_centers_stay_clear_of_walls_by_near_plane": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cameras.py:126: assert 0.005 <= eff_znear <= 0.04, f\"effective znear {eff_znear:.3f} m\"",
+     "message": "AssertionError: effective znear 0.156 m\nassert 0.15555977079951822 <= 0.04"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_cameras.py": "bb3ab5a532823f2d4bff146054faba9e5d83bd85393f17815a095d553424bc6c"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "6b10b20861254313",
+   "row": "IO-08",
+   "file": "pwrdrive/fakerobot/external_pose.py",
+   "breaks": "without an estimator Global/pose is published as the field corner",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_fakerobot.py::test_global_pose_absent_without_external_source": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_fakerobot.py:350: assert len(pose_sub.get()) == 0, \"Global/pose set without an external source\"",
+     "message": "AssertionError: Global/pose set without an external source\nassert 3 == 0\n +  where 3 = len([0.0, 0.0, 0.0])\n +    where [0.0, 0.0, 0.0] = get()\n +      where get = <DoubleArraySubscriber '/AdvantageKit/RealOutputs/Global/pose_arr'>.get"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/external_pose.py": "fb8e3ed5ba5bcd6376ed7f8b674d4dd2249eb0507a6d7059a85a82a07791d9a3",
+    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "c6f4310cd636e6b6",
+   "row": "IO-08",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "a pose is stamped with the time of publication, so a stale one looks fresh",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1014: assert sent and set(sent) <= set(stamps), \"not the estimator's own capture time\"",
+     "message": "AssertionError: not the estimator's own capture time\nassert ([1797956158468647] and {1797956158468647} <= {179795615831...58496466, ...}\n  \n  Extra items in the left set:\n  1797956158468647)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "69cb007b0d760c7d",
+   "row": "IO-08",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "without an estimator the true pose is published as the estimate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_fakerobot.py::test_global_pose_absent_without_external_source": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_fakerobot.py:350: assert len(pose_sub.get()) == 0, \"Global/pose set without an external source\"",
+     "message": "AssertionError: Global/pose set without an external source\nassert 3 == 0\n +  where 3 = len([8.0, 4.0, 0.0])\n +    where [8.0, 4.0, 0.0] = get()\n +      where get = <DoubleArraySubscriber '/AdvantageKit/RealOutputs/Global/pose_arr'>.get"
+    },
+    "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1016: assert client.read(f\"{roots[2]}/Global/{topic}\", kind) is None, \"an invented estimate\"",
+     "message": "AssertionError: an invented estimate\nassert [2.0, 6.5, 0.49999999936360395] is None\n +  where [2.0, 6.5, 0.49999999936360395] = read('/AdvantageKit/RealOutputs/Robot2/Global/pose_arr', 'double[]')\n +    where read = <nt_rig.Client object at 0x7f925a1b98b0>.read"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a",
+    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "c6149ab9b55abcb1",
+   "row": "IO-08",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "every robot gets the estimate of robot 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1011: assert client.read(f\"{roots[r]}/Global/pose_arr\", \"double[]\") == pytest.approx(pose)",
+     "message": "AssertionError: assert [3.25, 1.5, 0.75] == approx((11.0 ....0 \u00b1 2.0e-06))\n  \n  comparison failed. Mismatched elements: 3 / 3:\n  Max absolute difference: 7.75\n  Max relative difference: 3.6666666666666665\n  Index | Obtained | Expected      \n  0     | 3.25     | 11.0 \u00b1 1.1e-05\n  1     | 1.5      | 6.5 \u00b1 6.5e-06 \n  2     | 0.75     | -2.0 \u00b1 2.0e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "2018499d8f7bd271",
+   "row": "IO-08",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the array form of Global/pose carries the true pose",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_fakerobot.py::test_global_pose_present_with_external_source": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_fakerobot.py:376: assert val[0] == pytest.approx(12.94, abs=1e-6)",
+     "message": "AssertionError: assert 8.015490839880016 == 12.94 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 8.015490839880016\n  Expected: 12.94 \u00b1 1.0e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "9e96feccf16652ca",
+   "row": "IO-08",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the heading of Global/pose is the true one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1012: assert client.read(f\"{roots[r]}/Global/pose\", \"struct:Pose2d\") == pytest.approx(pose)",
+     "message": "AssertionError: assert [3.25, 1.5, 0.0] == approx((3.25 ...75 \u00b1 7.5e-07))\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 0.75\n  Max relative difference: inf\n  Index | Obtained | Expected      \n  2     | 0.0      | 0.75 \u00b1 7.5e-07"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "fdfe8625e78d2285",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "the tangential part of the lens is left out",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:958: assert off < 0.15, f\"{cam}: a dot is {off:.2f} px from where the lens puts it\"",
+     "message": "AssertionError: front_left: a dot is 0.34 px from where the lens puts it\nassert np.float64(0.34100111148912554) < 0.15"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "3135cf740bfb79db",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "red and blue are swapped in the exported frames",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:951: assert tuple(bgr[300, 340]) == PAINT[cam][::-1], f\"{cam}: colours or camera mixed up\"",
+     "message": "AssertionError: front_left: colours or camera mixed up\nassert (np.uint8(250... np.uint8(30)) == (30, 30, 250)\n  \n  At index 0 diff: np.uint8(250) != 30\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "5443b96565461252",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "frames carry the time since boot, not the wall clock",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:950: assert started <= stamp <= time.time(), \"not stamped with the wall clock\"",
+     "message": "AssertionError: not stamped with the wall clock\nassert 1797956009.976833 <= 27042.156205136"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "ca83299e3e6b19d3",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "24 fps in place of 30 by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_export_runs_at_30_fps_whatever_the_display_feeds_do": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:969: assert _paced(monkeypatch, export.attach(pipe)) == pytest.approx(30.0, abs=1.0)",
+     "message": "AssertionError: assert 24.5 == 30.0 \u00b1 1\n  \n  comparison failed\n  Obtained: 24.5\n  Expected: 30.0 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "7e4324ccd07f538b",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "every camera gets the lens of the front left one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:958: assert off < 0.15, f\"{cam}: a dot is {off:.2f} px from where the lens puts it\"",
+     "message": "AssertionError: front_right: a dot is 2.59 px from where the lens puts it\nassert np.float64(2.585569551933693) < 0.15"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "06d329321a182ded",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "all four streams show the front left camera",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:951: assert tuple(bgr[300, 340]) == PAINT[cam][::-1], f\"{cam}: colours or camera mixed up\"",
+     "message": "AssertionError: front_right: colours or camera mixed up\nassert (np.uint8(30)...np.uint8(250)) == (30, 140, 250)\n  \n  At index 1 diff: np.uint8(30) != 140\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "cdde7e739e0983e2",
+   "row": "PER-01",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "the export runs at the rate of the display feeds",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_export_runs_at_30_fps_whatever_the_display_feeds_do": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:969: assert _paced(monkeypatch, export.attach(pipe)) == pytest.approx(30.0, abs=1.0)",
+     "message": "AssertionError: assert 10.5 == 30.0 \u00b1 1\n  \n  comparison failed\n  Obtained: 10.5\n  Expected: 30.0 \u00b1 1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "5b712b87910a9b6a",
+   "row": "REC-01",
+   "file": "pwrdrive/record/schema.py",
+   "breaks": "the effective command is overwritten with the requested one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_roundtrip_state_bit_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record.py:94: assert got.robot_last_controls.tobytes() == want.robot_last_controls.tobytes()",
+     "message": "AssertionError: assert b'<d\\xff\\xa2\\...0\\x00\\x00\\x00' == b'\\x00\\x00\\x0...0\\x00\\x00\\x00'\n  \n  At index 0 diff: b'<' != b'\\x00'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/schema.py": "2024cd29ddc3702871fe10b4d61c2c80841b38321d13f6ec94204a1a5388ad2b",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "13ad6ce221d24521",
+   "row": "REC-01",
+   "file": "pwrdrive/record/schema.py",
+   "breaks": "the turret error loses its sign",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1080: assert _different(session.reader.state_at(t), state) == [], f\"tick {t}\"",
+     "message": "AssertionError: tick 2\nassert ['robot_turret_err'] == []\n  \n  Left contains one more item: 'robot_turret_err'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/schema.py": "2024cd29ddc3702871fe10b4d61c2c80841b38321d13f6ec94204a1a5388ad2b",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "b101b7713b470672",
+   "row": "REC-01",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the last up to 199 ticks of a session are lost at close",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_roundtrip_state_bit_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record.py:78: assert reader.num_ticks == 150",
+     "message": "AssertionError: assert 128 == 150\n +  where 128 = <pwrdrive.record.reader.SessionReader object at 0x7fd976abede0>.num_ticks"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "a0432203d521a755",
+   "row": "REC-01",
+   "file": "pwrdrive/record/schema.py",
+   "breaks": "the recorded commands are rounded to single precision",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_controls_roundtrip_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record.py:131: assert got.chassis.tobytes() == want.chassis.astype(np.float64).tobytes()",
+     "message": "AssertionError: assert b'\\x00\\x00\\x0...0\\x00\\x00\\x00' == b'\\x8bm,\\x9bz...0\\x00\\x00\\x00'\n  \n  At index 0 diff: b'\\x00' != b'\\x8b'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/schema.py": "2024cd29ddc3702871fe10b4d61c2c80841b38321d13f6ec94204a1a5388ad2b",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "badb102c1647d49f",
+   "row": "REC-01",
+   "file": "pwrdrive/record/schema.py",
+   "breaks": "wrist commands are always recorded as AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1082: assert _different(session.reader.controls_at(t), applied) == [], f\"tick {t}\"",
+     "message": "AssertionError: tick 0\nassert ['wrist_cmd'] == []\n  \n  Left contains one more item: 'wrist_cmd'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/schema.py": "2024cd29ddc3702871fe10b4d61c2c80841b38321d13f6ec94204a1a5388ad2b",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "01750244b5be33db",
+   "row": "REC-01",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the header leaves out every default, so a later change of a default changes what an old session means",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_header_spells_out_the_settings_that_were_left_at_their_defaults": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1095: assert not missing, f\"{len(missing)} settings are not in the header: {sorted(missing)[:5]}\"",
+     "message": "AssertionError: 279 settings are not in the header: ['.chute', '.chute.enabled', '.chute.release_interval', '.chute.trigger_radius', '.controls']\nassert not {'.chute', '.chute.enabled', '.chute.release_interval', '.chute.trigger_radius', '.controls', '.controls.auto_bind_pads', ...}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "2341e5a99de8da77",
+   "row": "REC-01",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "shots are recorded without the robot that fired",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1083: assert [(e.tick, e.kind, e.robot) for e in session.reader.events] == session.events",
+     "message": "AssertionError: assert [(0, 'MATCH_S...LD', -1), ...] == [(0, 'MATCH_S...ELD', 1), ...]\n  \n  At index 4 diff: (88, 'FIRED', -1) != (88, 'FIRED', 0)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.5
+  },
+  {
+   "key": "90752db4a420d55b",
+   "row": "REC-01",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "only the first tick with events is kept",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_events_recorded_and_aligned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record.py:233: assert \"FIRED\" in kinds",
+     "message": "AssertionError: assert 'FIRED' in {'HUB_STATE_CHANGE', 'MATCH_START', 'PERIOD_TRANSITION'}"
+    },
+    "tests/test_shooting.py::test_recording_round_trip_v7": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1293: assert \"INTAKE_IMPACT\" in kinds, \"INTAKE_IMPACT events must survive the round-trip\"",
+     "message": "AssertionError: INTAKE_IMPACT events must survive the round-trip\nassert 'INTAKE_IMPACT' in {'G403_FOUL', 'HUB_STATE_CHANGE', 'MATCH_START', 'PERIOD_TRANSITION'}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 4.8
+  },
+  {
+   "key": "aa9c6fa075d5125c",
+   "row": "REC-04",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the shoot button of a recording is read from the unclog column",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_header_and_the_controls_alone_play_the_same_match_again": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1107: assert _different(sim.step(c), session.states[t]) == [], f\"tick {t}\"",
+     "message": "AssertionError: tick 88\nassert ['robot_hoppe...uel_vel', ...] == []\n  \n  Left contains 7 more items, first extra item: 'robot_hopper'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "c1673dd989a50afa",
+   "row": "REC-04",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "wrist commands are not replayed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_header_and_the_controls_alone_play_the_same_match_again": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1107: assert _different(sim.step(c), session.states[t]) == [], f\"tick {t}\"",
+     "message": "AssertionError: tick 2\nassert ['robot_pose'...', 'fuel_vel'] == []\n  \n  Left contains 6 more items, first extra item: 'robot_pose'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "e408b0d1f97741f1",
+   "row": "REC-04",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "a match that was started late is said to have started at reset",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record_resim.py::test_practice_mode_resimulation_bit_identical": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record_resim.py:175: assert reader.header.match_start_tick == start_at",
+     "message": "AssertionError: assert 0 == 90\n +  where 0 = SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed... 'created_utc': '2026-12-22T16:13:41.772699+00:00', 'recorded_ticks': 250, 'dropped_ticks': 0, 'match_start_tick': 90}).match_start_tick\n +    where SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed... 'created_utc': '2026-12-22T16:13:41.772699+00:00', 'recorded_ticks': 250, 'dropped_ticks': 0, 'match_start_tick': 90}) = <pwrdrive.record.reader.SessionReader obje"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record_resim.py": "b52d98e26a9c7723828626001f52b167487fb5804a8cdcf99aef45777a874a65"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "9edd9f5cc4001ced",
+   "row": "REC-04",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the rebuilt config forgets the seed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record_resim.py::test_resimulation_bit_identical": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record_resim.py:83: assert resim_cfg == cfg  # header carries the full resolved config.",
+     "message": "AssertionError: assert Config(seed=0...=(0.1, 0.15))) == Config(seed=1...=(0.1, 0.15)))\n  \n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record_resim.py": "b52d98e26a9c7723828626001f52b167487fb5804a8cdcf99aef45777a874a65"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "12e904427961d08b",
+   "row": "REC-04",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "after the first 200 ticks the reader repeats them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record_resim.py::test_resimulation_bit_identical": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record_resim.py:96: assert resim_fp[t] == recorded_fp[t], f\"re-simulation diverged at tick {t}\"",
+     "message": "AssertionError: re-simulation diverged at tick 65\nassert b'\\xcf\\xd5\\xa...0\\x00\\x00\\x00' == b'\\xbf$\\x91 \\...0\\x00\\x00\\x00'\n  \n  At index 0 diff: b'\\xcf' != b'\\xbf'\n  Use -v to get more diff"
+    },
+    "tests/test_record_resim.py::test_resimulation_matches_recorded_events": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record_resim.py:137: assert sorted(resim_events) == sorted(recorded_events)",
+     "message": "AssertionError: assert [(0, 'HUB_STA...RED', 0), ...] == [(0, 'HUB_STA...RED', 0), ...]\n  \n  At index 9 diff: (131, 'ARRIVAL', 0) != (123, 'ARRIVAL', 0)\n  Right contains one more item: (198, 'RECIRC', 0)\n  Use -v to get more diff"
+    },
+    "tests/test_record_resim.py::test_practice_mode_resimulation_bit_identical": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record_resim.py:188: assert resim_fp[t] == recorded_fp[t], f\"practice re-simulation diverged at tick {t}\"",
+     "message": "AssertionError: practice re-simulation diverged at tick 65\nassert b'\\xcf\\xd5\\xa...0\\x00\\x00\\x00' == b'\\xbf$\\x91 \\...0\\x00\\x00\\x00'\n  \n  At index 0 diff: b'\\xcf' != b'\\xbf'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record_resim.py": "b52d98e26a9c7723828626001f52b167487fb5804a8cdcf99aef45777a874a65"
+   },
+   "seconds": 8.9
+  },
+  {
+   "key": "f136060f59f320d0",
+   "row": "REC-05",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "replayed robots always face the red wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1152: assert (np.abs(drawn[t].field - want).max(axis=2) > 25).sum() == 0, f\"tick {t}\"",
+     "message": "AssertionError: tick 60\nassert np.int64(984) == 0\n +  where np.int64(984) = <built-in method sum of numpy.ndarray object at 0x7f49f20e2f10>()\n +    where <built-in method sum of numpy.ndarray object at 0x7f49f20e2f10> = array([[0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       ...,\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0]], shape=(360, 640)) > 25.sum\n +      where array([[0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       ...,\\n       [0, 0, 0,"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "6ba72e8e8520303f",
+   "row": "REC-05",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the last balls of the pool stay where the reset put them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1152: assert (np.abs(drawn[t].field - want).max(axis=2) > 25).sum() == 0, f\"tick {t}\"",
+     "message": "AssertionError: tick 120\nassert np.int64(71) == 0\n +  where np.int64(71) = <built-in method sum of numpy.ndarray object at 0x7f4a2bddaf10>()\n +    where <built-in method sum of numpy.ndarray object at 0x7f4a2bddaf10> = array([[0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       ...,\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0]], shape=(360, 640)) > 25.sum\n +      where array([[0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       ...,\\n       [0, 0, 0, "
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "9e87c79f69ced523",
+   "row": "REC-05",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the replay has no HUD",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1130: assert len(drawn) == 200, \"the replay has no HUD\"",
+     "message": "AssertionError: the replay has no HUD\nassert 0 == 200\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "17d2e4d13269f9d9",
+   "row": "REC-05",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the picture is one tick behind the HUD",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1152: assert (np.abs(drawn[t].field - want).max(axis=2) > 25).sum() == 0, f\"tick {t}\"",
+     "message": "AssertionError: tick 60\nassert np.int64(246) == 0\n +  where np.int64(246) = <built-in method sum of numpy.ndarray object at 0x7fe22bbef030>()\n +    where <built-in method sum of numpy.ndarray object at 0x7fe22bbef030> = array([[0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       ...,\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0]], shape=(360, 640)) > 25.sum\n +      where array([[0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       [0, 0, 0, ..., 0, 0, 0],\\n       ...,\\n       [0, 0, 0,"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "ec1ca5f3879840b3",
+   "row": "REC-05",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the HUD of a replay gives every robot the other end's alliance colour",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1154: assert np.array_equal(drawn[t].picture, headed), f\"another HUD at tick {t}\"",
+     "message": "AssertionError: another HUD at tick 60\nassert False\n +  where False = <function array_equal at 0x7f65ccfd1e70>(array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...53],\\n        ...,\\n        [41, 45, 51],\\n        [41, 45, 51],\\n        [41, 45, 51]]], shape=(360, 640, 3), dtype=uint8), array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...53],\\n        ...,\\n        [41, 45, 51],\\n        [41, 45, 51],\\n        [41, 45, 51]]], shape=(360, 640, 3), d"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "ebb3e58c42a1b37c",
+   "row": "LIB-09",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "a wheel at full drive keeps its full side grip: a friction square in both sims",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shared_dynamics.py::test_golden_trace_is_reproduced_at_both_hosts_step_sizes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shared_dynamics.py:197: np.testing.assert_allclose(fine[key], ref, rtol=0, atol=1e-9, err_msg=key)",
+     "message": "AssertionError: \nNot equal to tolerance rtol=0, atol=1e-09\nvel\nMismatched elements: 2 / 2 (100%)\nMismatch at indices:\n [0]: -0.0010400320464007597 (ACTUAL), -0.0019118824775180847 (DESIRED)\n [1]: -0.0004647183920825722 (ACTUAL), -0.0010827649448589033 (DESIRED)\nMax absolute difference among violations: 0.00087185\nMax relative difference among violations: 0.57080399\n ACTUAL: array([-0.00104 , -0.000465])\n DESIRED: array([-0.001912, -0.001083])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_shared_dynamics.py": "636ebabdd84d59d8f83383259803b1cf8a0c81502e8402e801d94dcd9cda6102"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "41b9974c3606ffb8",
+   "row": "LIB-09",
+   "file": "pwrdrive/dynamics/params.py",
+   "breaks": "the supply limit of both sims is read from the stator limit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shared_dynamics.py::test_golden_trace_is_reproduced_at_both_hosts_step_sizes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shared_dynamics.py:197: np.testing.assert_allclose(fine[key], ref, rtol=0, atol=1e-9, err_msg=key)",
+     "message": "AssertionError: \nNot equal to tolerance rtol=0, atol=1e-09\nvel\nMismatched elements: 2 / 2 (100%)\nMismatch at indices:\n [0]: -0.006219683394662286 (ACTUAL), -0.0019118824775180847 (DESIRED)\n [1]: -0.002477128952289101 (ACTUAL), -0.0010827649448589033 (DESIRED)\nMax absolute difference among violations: 0.0043078\nMax relative difference among violations: 2.25317245\n ACTUAL: array([-0.00622 , -0.002477])\n DESIRED: array([-0.001912, -0.001083])"
+    },
+    "tests/test_shared_dynamics.py::test_the_tracker_surrogate_tracks_the_torque_law": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shared_dynamics.py:351: assert abs(t_ref - t_sur) < 0.25, (t_ref, t_sur)  # rise time",
+     "message": "AssertionError: (1.18, 0.66)\nassert 0.5199999999999999 < 0.25\n +  where 0.5199999999999999 = abs((1.18 - 0.66))"
+    },
+    "tests/test_shared_dynamics.py::test_the_core_defaults_match_robot_params": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shared_dynamics.py:107: assert not bad, f\"swerve.py defaults have drifted from RobotParams: {bad}\"",
+     "message": "AssertionError: swerve.py defaults have drifted from RobotParams: {'drive_supply_limit': (14.0, 70.0)}\nassert not {'drive_supply_limit': (14.0, 70.0)}"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/params.py": "c524354275b7bf0d1e2adf85e8b45ef4037085d34274f675be0bda130684d895",
+    "tests/test_shared_dynamics.py": "636ebabdd84d59d8f83383259803b1cf8a0c81502e8402e801d94dcd9cda6102"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "4cb75271a34dfc1e",
+   "row": "LIB-09",
+   "file": "pwrdrive/dynamics/params.py",
+   "breaks": "the arm brakes with half its measured authority in both sims",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_every_wrist_number_of_the_config_reaches_the_shared_wrist": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1170: assert changed == {name} and getattr(params, name) == moved",
+     "message": "AssertionError: assert ({'a_brake', 'a_up'} == {'a_up'}\n  \n  Extra items in the left set:\n  'a_brake'\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/params.py": "c524354275b7bf0d1e2adf85e8b45ef4037085d34274f675be0bda130684d895",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "97aef6dd9a8954d8",
+   "row": "LIB-09",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the 2D motor ceiling droops 20 percent less with speed than the 3D motor",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shared_dynamics.py::test_the_tracker_surrogate_tracks_the_torque_law": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shared_dynamics.py:351: assert abs(t_ref - t_sur) < 0.25, (t_ref, t_sur)  # rise time",
+     "message": "AssertionError: (0.86, 0.6)\nassert 0.26 < 0.25\n +  where 0.26 = abs((0.86 - 0.6))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_shared_dynamics.py": "636ebabdd84d59d8f83383259803b1cf8a0c81502e8402e801d94dcd9cda6102"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "d344ca22fc011d06",
+   "row": "LIB-09",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the 3D sim integrates a wrist with fixed constants, whatever the config says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_arm_of_the_3d_sim_follows_the_configured_wrist": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1188: assert sim._wrist.u[0] == pytest.approx(shared.u[0], abs=1e-6)",
+     "message": "AssertionError: assert np.float64(0.00644) == 0.006231509205642948 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 0.00644\n  Expected: 0.006231509205642948 \u00b1 1.0e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "456f0de3c6b0b609",
+   "row": "LIB-09",
+   "file": "pwrdrive/sim2d/mechanism2d.py",
+   "breaks": "the 2D wrist skips the 50 ms dead time that the 3D wrist has",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_wrist.py::test_both_hosts_integrate_the_same_wrist": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_wrist.py:190: assert float(st2.position[0, 0]) == pytest.approx(float(ref.u[0]), abs=1e-6)",
+     "message": "AssertionError: assert 0.0054799998882412914 == 0.005 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 0.0054799998882412914\n  Expected: 0.005 \u00b1 1.0e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/sim2d/mechanism2d.py": "6a5cdc8fda3dc58055413d947aa11f3bbdcced76b18c07f2806167b8f9809dac",
+    "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "06bc8df82fad04fc",
+   "row": "LIB-09",
+   "file": "pwrdrive/sim2d/params.py",
+   "breaks": "the 2D sim has its own tire grip",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_the_2d_sim_drives_on_the_robot_params_of_the_3d_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1203: assert different == []",
+     "message": "AssertionError: assert ['wheel_cof'] == []\n  \n  Left contains one more item: 'wheel_cof'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/sim2d/params.py": "bb80f3156a95fe349abf6e5bec59fb3d24553d56d0d2620148a6eaa52e8a78fb",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "abfded528936e078",
+   "row": "AST-03",
+   "file": "scripts/gen_field_from_cad.py",
+   "breaks": "--check says STALE but exits 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_check_fails_for_one_edited_digit_and_for_a_missing_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1228: assert _generator(monkeypatch, out, \"--check\") != 0, \"an edited digit went unnoticed\"",
+     "message": "AssertionError: an edited digit went unnoticed\nassert 0 != 0\n +  where 0 = _generator(<_pytest.monkeypatch.MonkeyPatch object at 0x7f1dec157680>, PosixPath('/home/ubuntu/pwrdrive-p0/audit_rest.tmp/pytest-of-ubuntu/pytest-116/test_check_fails_for_one_edite0/field.toml'), '--check')"
+    }
+   },
+   "sha256": {
+    "scripts/gen_field_from_cad.py": "8905b9687082952e4a3abb802b9478f6fe43cd08d5e4e2e34926c04ec516f633",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.0
+  },
+  {
+   "key": "4b69745b3d0e07a5",
+   "row": "AST-03",
+   "file": "scripts/gen_field_from_cad.py",
+   "breaks": "--check misses an edited digit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_check_fails_for_one_edited_digit_and_for_a_missing_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1228: assert _generator(monkeypatch, out, \"--check\") != 0, \"an edited digit went unnoticed\"",
+     "message": "AssertionError: an edited digit went unnoticed\nassert 0 != 0\n +  where 0 = _generator(<_pytest.monkeypatch.MonkeyPatch object at 0x7f1c1e1956a0>, PosixPath('/home/ubuntu/pwrdrive-p0/audit_rest.tmp/pytest-of-ubuntu/pytest-117/test_check_fails_for_one_edite0/field.toml'), '--check')"
+    }
+   },
+   "sha256": {
+    "scripts/gen_field_from_cad.py": "8905b9687082952e4a3abb802b9478f6fe43cd08d5e4e2e34926c04ec516f633",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 7.0
+  },
+  {
+   "key": "3f4d462f9bb77aa0",
+   "row": "AST-03",
+   "file": "scripts/gen_field_from_cad.py",
+   "breaks": "the footprints are read from a thicker slice, so upper trim widens the colliders",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
+     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/audit_rest/.venv/bin/python', '-m', 'scripts.gen_field_from_cad', '--...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gen_field_from_cad.py": "8905b9687082952e4a3abb802b9478f6fe43cd08d5e4e2e34926c04ec516f633",
+    "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "b135521070976ec9",
+   "row": "AST-03",
+   "file": "scripts/gen_field_from_cad.py",
+   "breaks": "make field writes the TOML beside the one the sim reads",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_make_field_rewrites_the_file_the_sim_reads_from_the_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1251: assert out.read_bytes() == FIELD.read_bytes()",
+     "message": "AssertionError: assert b'stale' == b'# PWRDrive ...ost = 1.0\\n\\n'\n  \n  At index 0 diff: b's' != b'#'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gen_field_from_cad.py": "8905b9687082952e4a3abb802b9478f6fe43cd08d5e4e2e34926c04ec516f633",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "e6a273b0073468ce",
+   "row": "AST-03",
+   "file": "Makefile",
+   "breaks": "make field only checks and never writes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_audit_rest.py::test_make_field_rewrites_the_file_the_sim_reads_from_the_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_audit_rest.py:1250: assert _generator(monkeypatch, out, *argv) == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = _generator(<_pytest.monkeypatch.MonkeyPatch object at 0x7efeb89e0380>, PosixPath('/home/ubuntu/pwrdrive-p0/audit_rest.tmp/pytest-of-ubuntu/pytest-119/test_make_field_rewrites_the_f0/field/field.toml'), *['--check'])"
+    }
+   },
+   "sha256": {
+    "Makefile": "d96022879735c5f5dc5890a97dc824828701145129a2a1d3110f718448e53ac8",
+    "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
+   },
+   "seconds": 4.0
+  }
+ ]
+}
