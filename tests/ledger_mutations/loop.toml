@@ -696,3 +696,15 @@ DriverViewRenderer(sim, _driver_alliance(config))'''
 new = '''
 DriverViewRenderer(sim, str(config.robots[0].alliance.value))'''
 breaks = "the first picture stands in robot 0's station"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            src.observe(observe_from_state(state, i))'''
+new = '''
+            current = observe_from_state(state, i)
+            src.observe(getattr(src, "held_back", current))
+            src.held_back = current'''
+breaks = "the phase is right and each source is shown its robot as it was one tick earlier"

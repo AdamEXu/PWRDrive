@@ -538,7 +538,6 @@ def test_event_pump_runs_before_first_hid_enumeration(monkeypatch):
 
     App().run(box_config(), script)
     assert "pygame.init" not in usb.calls, "pygame.init enumerates the pads with no window"
-    assert usb.calls.count("joystick.init") == 1
     window, started, counted, opened = (
         usb.calls.index(c)
         for c in ("pygame.display.set_mode", "joystick.init", "joystick.get_count", "joystick.open")
@@ -547,6 +546,7 @@ def test_event_pump_runs_before_first_hid_enumeration(monkeypatch):
     pumps = {"pygame.event.pump", "pygame.event.get"}
     assert pumps & set(usb.calls[window:started]), f"no pump before the pads: {usb.calls}"
     assert pumps & set(usb.calls[started:counted]), f"no pump before the count: {usb.calls}"
+    assert usb.calls.count("joystick.init") == 1
     assert screen.labels[0] == ("pad0:xbox",), "the pad that was plugged in was not found"
 
 
