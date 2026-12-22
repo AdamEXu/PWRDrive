@@ -34,8 +34,10 @@ STALE_EXIT = 3
 UNVERIFIED_EXIT = 4
 RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
-# Besides these, the snapshot the state drives beside is kept as "mate" once the run has one.
-ROLES = ("state", "driver", "defender0", "defender1")
+# The state's meta names the hashes of FROZEN, which never change in a run, under "frozen".
+# Besides ROLES, the snapshot the state drives beside is kept as "mate" once the run has one.
+FROZEN = ("driver", "defender0", "defender1")
+ROLES = ("state", *FROZEN)
 
 
 class MirrorError(Exception):
@@ -103,6 +105,10 @@ def check_meta(meta: object, where: str) -> None:
     need(isinstance(names, list), f"{where}: it lists no snapshots")
     need(all(isinstance(n, str) and RUN_NAME.fullmatch(n) for n in names),
          f"{where}: a snapshot's name is not a file name")  # fmt: skip
+    frozen = meta.get("frozen")
+    if frozen is not None:
+        need(isinstance(frozen, dict) and frozen.keys() == {*FROZEN},
+             f"{where}: it does not name the driver and defenders it needs")  # fmt: skip
 
 
 def check_manifest(manifest: object, run: str) -> None:
@@ -122,6 +128,8 @@ def check_manifest(manifest: object, run: str) -> None:
              f"the manifest's {name} has no SHA-256")  # fmt: skip
         need(e.get("file") == f"{STORE}/{digest}.npz", f"the manifest's {name} is misfiled")
         need(isinstance(source, str) and source != "", f"the manifest's {name} has no source")
+    need(meta.get("frozen") == {k: files[k]["sha256"] for k in FROZEN},
+         "the manifest's driver or defenders are not the state's")  # fmt: skip
     if snapshots:
         mate = Path(files["mate"]["source"]).name
         need(mate == snapshots[-1], f"the mate is {mate}, the state drives beside {snapshots[-1]}")
@@ -158,6 +166,24 @@ def keep(store: Path, source: Path) -> str:
     return digest
 
 
+def find(folder: Path, role: str, sources: list[Path], digest: str) -> Path:
+    """The first of `sources` that has this hash, else the laptop copy of it."""
+    for source in sources:
+        if matches(source, digest):
+            return source
+    kept = folder / STORE / f"{digest}.npz"
+    need(matches(kept, digest),
+         f"no {role} with sha256 {digest} at {', '.join(map(str, [*sources, kept]))}")  # fmt: skip
+    print(f"{sources[0]} is gone or changed; using its laptop copy {kept}", flush=True)
+    return kept
+
+
+def restore(kept: Path, digest: str, to: Path) -> None:
+    need(matches(kept, digest), f"{kept} is missing or damaged")
+    to.parent.mkdir(parents=True, exist_ok=True)
+    replace(to, to.with_name(f"{uuid4().hex}.tmp"), lambda tmp: shutil.copyfile(kept, tmp))
+
+
 def write(folder: Path, files: dict[str, Path]) -> dict:
     with locked(folder):
         return publish(folder, files)
@@ -168,16 +194,19 @@ def publish(folder: Path, files: dict[str, Path]) -> dict:
     need("state" in files, "a save needs its state")
     store = folder / STORE
     store.mkdir(exist_ok=True)
+    meta = read_meta(files["state"])
     entries = {}
     for name, source in files.items():
-        digest = keep(store, Path(source))
+        if name in FROZEN and (frozen := meta.get("frozen")):
+            source = find(folder, name, [source], frozen[name])
+        digest = keep(store, source)
         entries[name] = {
             "file": f"{STORE}/{digest}.npz", "sha256": digest,
-            "source": str(Path(source).absolute()),
+            "source": str(source.absolute()),
         }  # fmt: skip
     manifest = {
         "saved": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "run": folder.name,
-        "meta": read_meta(folder / entries["state"]["file"]), "files": entries,
+        "meta": meta, "files": entries,
     }  # fmt: skip
     check_manifest(manifest, folder.name)
     text = json.dumps(manifest, indent=1) + "\n"
