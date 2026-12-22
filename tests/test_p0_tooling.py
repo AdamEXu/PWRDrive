@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import tomllib
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -736,6 +737,20 @@ def test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited(tmp_pat
     ]
 
 
+def test_a_test_written_by_the_audit_covers_the_row_it_is_entered_for_and_no_other(tmp_path):
+    entries = [mutation(["test_old"], "a", "b").replace("R-1", row).replace("test_calc", "test_x")
+               for row in ("EDITED", "INHERITED")]  # fmt: skip
+    entered = TRANCHES + '[audit_tests]\nEDITED = ["tests/test_x.py::test_old"]\n'
+    Project(tmp_path, {"tests/ledger.toml": entered,
+                       "tests/ledger_mutations/demo.toml": "".join(entries)})  # fmt: skip
+    _, missing = tool("ledger_mutate").select_for_tranche(tmp_path, 1)
+    assert missing == [
+        "no mutation runs a test of the row: INHERITED",
+        "no mutation: NEW-AT-P0",
+        "no mutation: FEATURE",
+    ]
+
+
 @pytest.mark.parametrize("name", ["tranche_1", "tranche_2", "tranche_2_files_never_edited"])
 def test_a_tranche_whose_size_differs_from_the_ledger_is_refused(tmp_path, name):
     wrong = re.sub(rf"{name} = \d+", f"{name} = 9", TRANCHES)
@@ -1012,6 +1027,19 @@ def test_counts_rejects_a_wrong_number_class_or_date(tmp_path, old, new, says):
     assert text.count(old) >= 1
     problems = count_problems(tmp_path, text.replace(old, new), NODES)
     assert [p for p in problems if p.startswith(says)], problems
+
+
+def test_counts_rejects_an_audit_test_that_is_gone_or_entered_for_no_row(tmp_path):
+    good = NODES[0].partition("[")[0]
+    row = tomllib.loads(ledger())["row"][0]["id"]
+    text = ledger() + f'\n[audit_tests]\n{row} = ["{good}"]\n'
+    assert count_problems(tmp_path, text, NODES) == []
+    assert count_problems(tmp_path, text.replace(f"{row} = [", "NO-ROW = ["), NODES) == [
+        "[audit_tests] no such row: NO-ROW"
+    ]
+    assert count_problems(
+        tmp_path, text.replace(f'{row} = ["{good}"', f'{row} = ["tests/t.py::gone"'), NODES
+    ) == [f"[audit_tests] {row}: does not collect: tests/t.py::gone"]
 
 
 def test_counts_rejects_a_promised_or_existing_test_that_does_not_collect(tmp_path):

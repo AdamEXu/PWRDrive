@@ -45,6 +45,7 @@ new = '''
 
     model_config = ConfigDict(frozen=True, extra="ignore")'''
 breaks = "a misspelt key inside a section is silently ignored"
+why_elsewhere = "cli.py only calls the config loader; the refusal the row promises is made by the config models"
 
 [[mutation]]
 row = "APP-02"
@@ -59,6 +60,7 @@ new = '''
 
     model_config = ConfigDict(frozen=True, extra="ignore")'''
 breaks = "a misspelt key at the top of the file is silently ignored"
+why_elsewhere = "cli.py only calls the config loader; the refusal the row promises is made by the config models"
 
 [[mutation]]
 row = "APP-03"
@@ -276,6 +278,7 @@ new = '''
         if self._world_marks:
             self._phase_banner(surf, w, h, m, ov)'''
 breaks = "the driver view loses the match banner"
+why_elsewhere = "the banner the row promises for the driver view is drawn by the HUD module"
 
 [[mutation]]
 row = "APP-07"
@@ -364,6 +367,7 @@ old = '''
 new = '''
                     self.match_start_tick = int(tick) + 1'''
 breaks = "the match start is recorded one tick late, so a resimulation diverges"
+why_elsewhere = "the flag only creates the writer; that the file re-simulates depends on what the writer stores"
 
 [[mutation]]
 row = "APP-10"
@@ -386,6 +390,7 @@ return Path(sessions_dir) / f"{ts}_{config.seed}.parquet"'''
 new = '''
 return Path(sessions_dir) / f"{ts}.parquet"'''
 breaks = "the default session name loses the seed"
+why_elsewhere = "the default name the flag promises is made by the writer"
 
 [[mutation]]
 row = "APP-11"
@@ -484,6 +489,7 @@ old = '''
 new = '''
             target_fps=None,'''
 breaks = "the export is not paced at all"
+why_elsewhere = "the flag only starts the exporter; the cadence is kept there"
 
 [[mutation]]
 row = "APP-12"
@@ -496,6 +502,7 @@ new = '''
         distorted = bgr
         t = self'''
 breaks = "the JPEGs are the undistorted render"
+why_elsewhere = "the flag only starts the exporter; the distortion is applied there"
 
 [[mutation]]
 row = "APP-12"
@@ -584,6 +591,7 @@ old = '''
 new = '''
 '''
 breaks = "the Pis' pose never reaches Global/pose"
+why_elsewhere = "cli.py hands its one NT server to the orchestrator, which publishes the pose the row speaks of"
 
 [[mutation]]
 row = "APP-13"

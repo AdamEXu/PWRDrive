@@ -680,14 +680,15 @@ def tranches(ledger: dict) -> dict[int, list[str]]:
     return rows
 
 
-def unaudited(rows: Iterable[dict], mutations: list[Mutation]) -> list[str]:
+def unaudited(ledger: dict, rows: Iterable[dict], mutations: list[Mutation]) -> list[str]:
     """Rows for which no mutation runs a test of the row."""
     tested: dict[str, set[str]] = {}
     for m in mutations:
         tested.setdefault(m.row, set()).update(t.partition("[")[0] for t in m.tests)
     problems = []
     for row in rows:
-        tests = [*row.get("existing", []), *(n["id"] for n in row.get("new", []))]
+        tests = [*row.get("existing", []), *(n["id"] for n in row.get("new", [])),
+                 *ledger.get("audit_tests", {}).get(row["id"], [])]  # fmt: skip
         nodes = {t.partition("[")[0] for t in tests if "::" in t}
         got = tested.get(row["id"])
         if got is None:
@@ -702,7 +703,7 @@ def select_for_tranche(root: Path, number: int) -> tuple[list[Mutation], list[st
     members = set(tranches(ledger)[number])
     chosen = [m for m in every_mutation(root) if m.row in members]
     rows = [r for r in ledger["row"] if r["id"] in members]
-    return chosen, unaudited(rows, chosen)
+    return chosen, unaudited(ledger, rows, chosen)
 
 
 def select_for_gate(root: Path, gate: str, since: str | None) -> tuple[list[Mutation], str, list]:
@@ -733,7 +734,7 @@ def select_for_gate(root: Path, gate: str, since: str | None) -> tuple[list[Muta
     drawn = random.Random(f"{GATE_SEED}:{gate}").sample(rest, min(GATE_SAMPLE, len(rest)))
     why = (f"{gate}: {len(chosen)} rows whose files phase {phase} edits, plus {len(drawn)} drawn"
            f" from the other {len(rest)}: {' '.join(sorted(drawn))}")  # fmt: skip
-    problems = unaudited([r for r in ledger["row"] if r["id"] in touched], every)
+    problems = unaudited(ledger, [r for r in ledger["row"] if r["id"] in touched], every)
     caught = {t.partition("[")[0] for m in every for t in m.tests}
     problems += [f"no mutation runs the feature test: {row} {test}"
                  for test, row in features.items() if test not in caught]  # fmt: skip

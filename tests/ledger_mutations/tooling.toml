@@ -946,3 +946,29 @@ if e["how"] != "restored"
 new = '''
 if e["file"]'''
 breaks = "a file that was taken back to the baseline may differ again"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_test_written_by_the_audit_covers_the_row_it_is_entered_for_and_no_other"]
+file = "scripts/ledger_mutate.py"
+old = """*ledger.get("audit_tests", {}).get(row["id"], [])]"""
+new = """*sum(ledger.get("audit_tests", {}).values(), [])]"""
+breaks = "an audit test entered for one row covers every row"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_an_audit_test_that_is_gone_or_entered_for_no_row"]
+file = "scripts/ledger_check.py"
+old = """        if name not in ids:
+            problems.append(f"[audit_tests] no such row: {name}")
+"""
+new = ""
+breaks = "an audit test for a row that does not exist is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_an_audit_test_that_is_gone_or_entered_for_no_row"]
+file = "scripts/ledger_check.py"
+old = """{name}: does not collect: {t}" for t in tests if not exists(t)]"""
+new = """{name}: does not collect: {t}" for t in tests if not exists(t) and not t]"""
+breaks = "a strengthened test that was deleted is not missed"

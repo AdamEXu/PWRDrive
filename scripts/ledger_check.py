@@ -126,6 +126,10 @@ def count_problems(root: Path, gate: str, nodes: list[str]) -> list[str]:
     for new_id, n in Counter(new["id"] for _, new in news).items():
         if n > 1:
             problems.append(f"{new_id}: promised by {n} rows")
+    for name, tests in ledger.get("audit_tests", {}).items():
+        if name not in ids:
+            problems.append(f"[audit_tests] no such row: {name}")
+        problems += [f"[audit_tests] {name}: does not collect: {t}" for t in tests if not exists(t)]
     for row in rows:
         name, real = row["id"], class_by_precedence(row)
         if row["class"] != real:

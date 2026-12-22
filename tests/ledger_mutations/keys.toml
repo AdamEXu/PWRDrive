@@ -39,6 +39,7 @@ begin_tick(gated.chassis)'''
 new = '''
 begin_tick(gated.chassis * [1.0, -1.0, 1.0])'''
 breaks = "the command is right and the robot drives the other way"
+why_elsewhere = "the row is about the key moving the robot, not only about the command"
 
 [[mutation]]
 row = "KEY-01"
@@ -49,6 +50,7 @@ begin_tick(gated.chassis)'''
 new = '''
 begin_tick(gated.chassis / max(1.0, float(np.hypot(*gated.chassis[0, :2])) / 3.5))'''
 breaks = "the command is right and the sim caps the diagonal at 3.5 m/s in total"
+why_elsewhere = "the row promises full speed on both axes in motion, which the step could take away"
 
 [[mutation]]
 row = "KEY-02"
@@ -99,6 +101,7 @@ begin_tick(gated.chassis)'''
 new = '''
 begin_tick(gated.chassis * [1.0, 1.0, -1.0])'''
 breaks = "the command is right and the robot turns the other way"
+why_elsewhere = "the row is about the key turning the robot, not only about the command"
 
 [[mutation]]
 row = "KEY-03"
@@ -149,6 +152,7 @@ controls.extake[i] = cmd.extake'''
 new = '''
 controls.extake[i] = False'''
 breaks = "X never reaches the sim"
+why_elsewhere = "the loop carries the key's value to the sim, and the row is about balls leaving"
 
 [[mutation]]
 row = "KEY-04"
@@ -159,6 +163,7 @@ self._extake_cd[i] = ic.extake_interval_ticks'''
 new = '''
 self._extake_cd[i] = 1'''
 breaks = "extake empties the path at one ball per tick"
+why_elsewhere = "the row's effect, one ball after another, is timed in the intake"
 
 [[mutation]]
 row = "KEY-05"
@@ -189,6 +194,7 @@ np.where(intake_flags, wp.u_bottom, wp.u_mid)'''
 new = '''
 np.where(intake_flags, wp.u_bottom, wp.u_top)'''
 breaks = "the wrist idles at TOP instead of MIDDLE"
+why_elsewhere = "the release sends AUTO, and the step resolves it to MIDDLE"
 
 [[mutation]]
 row = "KEY-05"
@@ -199,6 +205,7 @@ old = '''
 new = '''
 [wp.u_bottom, wp.u_mid, wp.u_mid],'''
 breaks = "TOP is commanded and the wrist stops at MIDDLE"
+why_elsewhere = "the row is about the wrist reaching TOP, not only about the command"
 
 [[mutation]]
 row = "KEY-05"
@@ -209,6 +216,7 @@ np.where(intake_flags, wp.u_bottom, wp.u_mid)'''
 new = '''
 np.full(self._n, wp.u_bottom)'''
 breaks = "with no keys the wrist stays down"
+why_elsewhere = "the step resolves AUTO without intake to MIDDLE, which this pin describes"
 
 [[mutation]]
 row = "KEY-06"
@@ -219,6 +227,7 @@ if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):'''
 new = '''
 if not (i < len(shoot) and bool(shoot[i])):'''
 breaks = "auto fire waits for F too"
+why_elsewhere = "the difference manual_fire makes to F is decided where the ball is released"
 
 [[mutation]]
 row = "KEY-06"
@@ -229,6 +238,7 @@ if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):'''
 new = '''
 if False:'''
 breaks = "manual fire does not wait for F"
+why_elsewhere = "the difference manual_fire makes to F is decided where the ball is released"
 
 [[mutation]]
 row = "KEY-06"
@@ -610,6 +620,7 @@ old = '''
 new = '''
             pass'''
 breaks = "shutdown does not wait for the render workers"
+why_elsewhere = "the loop asks the pipeline to stop; the waiting is done there"
 
 [[mutation]]
 row = "KEY-11"

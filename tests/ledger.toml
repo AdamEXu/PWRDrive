@@ -3727,3 +3727,268 @@ id = "tests/test_scripts_smoke.py::test_scripts_that_built_a_cad_sim_still_run"
 due = "P1"
 kind = "feature"
 asserts = "the same scripts each run the same short pass on the split build; the scripts that place robots pose the render data and the placement still shows; export_camera_dataset and perception/robot_detect_eval write to a private copy of the render model, and the checksum of the scene's shared model is unchanged after each (SPEC 3.2 rule 6)"
+
+# Tests the mutation audit added where every test of a row missed a deliberate regression. They are
+# not in the rows, which stay equal to the design's ledger. ledger_mutate counts them as tests of the row.
+[audit_tests]
+APP-01 = [
+  "tests/test_audit_rest.py::test_run_without_a_config_is_one_blue_robot_on_the_keyboard_and_504_balls",
+]
+KEY-10 = [
+  "tests/test_audit_rest.py::test_each_help_key_opens_and_closes_the_help_and_the_timer_leaves_it_alone",
+  "tests/test_audit_rest.py::test_any_other_key_dismisses_the_first_launch_help_at_once",
+]
+LOOP-04 = [
+  "tests/test_audit_rest.py::test_the_window_shows_its_own_view_before_the_first_tick",
+]
+LOOP-07 = [
+  "tests/test_audit_rest.py::test_strict_lockout_holds_for_every_robot_to_the_last_tick_of_auto",
+  "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto",
+  "tests/test_audit_rest.py::test_strict_auto_runs_the_auton_of_every_robot_whatever_drives_it_later",
+]
+LOOP-13 = [
+  "tests/test_audit_rest.py::test_a_toast_lasts_four_seconds_and_a_repeat_is_not_stacked",
+  "tests/test_audit_rest.py::test_the_newest_four_toasts_are_the_ones_on_screen",
+]
+LOOP-14 = [
+  "tests/test_audit_rest.py::test_main_resolves_the_meshes_from_the_cache_unless_the_config_says",
+]
+LOOP-17 = [
+  "tests/test_audit_rest.py::test_a_shot_from_outside_the_zone_tells_its_own_driver_where_to_shoot_from",
+]
+CTL-02 = [
+  "tests/test_audit_rest.py::test_each_stick_axis_does_its_job_in_the_configured_layout",
+]
+CTL-06 = [
+  "tests/test_audit_rest.py::test_without_auto_bind_only_the_explicit_slot_gets_a_pad",
+  "tests/test_audit_rest.py::test_five_pads_drive_the_five_humans_and_an_explicit_slot_keeps_its_robot",
+]
+CTL-12 = [
+  "tests/test_audit_rest.py::test_an_idle_auton_robot_does_not_move_turn_shoot_or_lower_its_arm_in_strict_auto",
+  "tests/test_audit_rest.py::test_a_human_with_an_idle_auton_keeps_the_preloads_through_a_sandbox_auto",
+]
+PHY-01 = [
+  "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks",
+  "tests/test_audit_phy.py::test_the_speed_limit_is_the_same_in_every_direction",
+]
+PHY-02 = [
+  "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks",
+]
+PHY-05 = [
+  "tests/test_audit_phy.py::test_launch_has_the_speed_and_the_battery_draw_of_four_14_amp_modules",
+]
+PHY-12 = [
+  "tests/test_audit_phy.py::test_a_robot_sliding_on_its_frame_brakes_with_the_drag_of_what_it_lies_on",
+]
+PHY-13 = [
+  "tests/test_audit_phy.py::test_the_bus_covers_63_percent_of_a_load_step_in_40_ms",
+  "tests/test_audit_phy.py::test_braking_charges_the_battery_above_its_idle_voltage",
+]
+PHY-14 = [
+  "tests/test_audit_phy.py::test_the_brownout_trips_at_6_75_volts",
+  "tests/test_audit_phy.py::test_a_browned_out_robot_comes_back_above_7_5_volts_only",
+]
+PHY-15 = [
+  "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim",
+  "tests/test_audit_phy.py::test_the_climber_draws_2_2_amps_from_the_start_of_endgame",
+]
+PHY-17 = [
+  "tests/test_audit_phy.py::test_a_released_spin_coasts_49_degrees",
+  "tests/test_audit_phy.py::test_a_release_at_full_speed_stops_in_the_same_length_along_both_field_axes",
+]
+PHY-18 = [
+  "tests/test_audit_phy.py::test_a_pushed_idle_robot_creeps_at_0_41_metres_per_second",
+  "tests/test_audit_phy.py::test_each_robot_is_driven_with_its_own_measured_speed",
+]
+PHY-20 = [
+  "tests/test_audit_phy.py::test_a_ball_pinched_on_a_wall_gives_way_and_does_not_hold_the_robot_off",
+]
+PHY-22 = [
+  "tests/test_audit_phy.py::test_the_intake_capsule_moves_with_the_arm_not_with_the_command",
+  "tests/test_audit_phy.py::test_a_trench_leg_stops_the_roller_before_the_bumper",
+  "tests/test_audit_phy.py::test_the_roller_meets_another_robot_before_the_bumper_does",
+]
+PHY-23 = [
+  "tests/test_audit_phy.py::test_damage_of_a_hit_grows_with_the_square_of_the_speed_above_1_2",
+  "tests/test_audit_phy.py::test_the_intake_is_destroyed_at_1_0_and_not_before",
+  "tests/test_audit_phy.py::test_a_destroyed_intake_still_picks_up_a_ball",
+  "tests/test_audit_phy.py::test_a_hit_counts_the_speed_of_the_robot_that_comes_in",
+]
+PHY-24 = [
+  "tests/test_audit_phy.py::test_one_long_drag_on_the_ramp_is_one_strike_of_a_sixth",
+]
+PHY-25 = [
+  "tests/test_audit_phy.py::test_a_trench_strike_leaves_the_robot_standing_where_it_was",
+  "tests/test_audit_phy.py::test_an_arm_on_its_way_up_strikes_the_trench_from_0_175",
+  "tests/test_audit_phy.py::test_a_sideways_robot_strikes_with_the_end_of_its_roller",
+]
+PHY-26 = [
+  "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim",
+]
+PHY-27 = [
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
+  "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m",
+]
+PHY-28 = [
+  "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way",
+]
+PHY-31 = [
+  "tests/test_audit_phy.py::test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet",
+  "tests/test_audit_phy.py::test_the_curb_holds_a_slow_ball_on_all_open_sides",
+]
+PHY-32 = [
+  "tests/test_audit_phy.py::test_the_field_file_is_the_only_source_of_the_field",
+]
+PHY-34 = [
+  "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub",
+  "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines",
+]
+PHY-35 = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+PHY-36 = [
+  "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms",
+]
+GAME-01 = [
+  "tests/test_audit_game.py::test_504_balls_are_staged_24_per_depot_24_per_chute_3_per_robot_and_the_rest_midfield",
+  "tests/test_audit_game.py::test_the_seed_jitters_every_staged_ball_in_both_directions",
+  "tests/test_audit_game.py::test_the_neutral_pile_is_one_layer_over_the_whole_box",
+]
+GAME-03 = [
+  "tests/test_audit_game.py::test_the_session_starts_at_zero_after_0_4_seconds_of_settling",
+]
+GAME-08 = [
+  "tests/test_audit_game.py::test_the_roller_is_where_the_arm_is_not_on_the_carpet",
+  "tests/test_audit_game.py::test_a_ball_in_the_mouth_is_taken_on_the_third_tick_at_a_chance_of_0_35",
+  "tests/test_audit_game.py::test_dwell_starts_again_when_the_ball_leaves_the_roller",
+  "tests/test_audit_game.py::test_the_roller_takes_balls_up_to_its_ends_and_no_further",
+  "tests/test_audit_game.py::test_the_seed_decides_when_a_ball_is_taken",
+]
+GAME-10 = [
+  "tests/test_audit_game.py::test_an_overrun_ball_leaves_at_0_9_mps_over_the_end_of_the_roller_it_is_nearer",
+  "tests/test_audit_game.py::test_a_ball_is_thrown_from_1_1_mps_and_worked_on_below",
+  "tests/test_audit_game.py::test_a_thrown_ball_is_left_alone_for_0_12_seconds_and_then_met_afresh",
+]
+GAME-12 = [
+  "tests/test_audit_game.py::test_the_chance_of_a_jam_at_the_mouth",
+  "tests/test_audit_game.py::test_the_chance_of_a_jam_at_the_path_end_is_0_08",
+  "tests/test_audit_game.py::test_one_new_ball_clears_one_jam_only",
+  "tests/test_audit_game.py::test_the_ball_that_shoves_jams_itself_at_a_chance_of_0_08",
+  "tests/test_audit_game.py::test_unclog_empties_a_jammed_path",
+  "tests/test_audit_game.py::test_a_jammed_path_of_three_still_takes_the_ball_that_shoves_it",
+]
+GAME-13 = [
+  "tests/test_audit_game.py::test_manual_fire_waits_for_the_trigger_of_its_own_robot",
+  "tests/test_audit_game.py::test_a_ball_fires_when_it_is_at_the_muzzle_and_not_before",
+]
+GAME-14 = [
+  "tests/test_audit_game.py::test_the_auto_volley_leaves_1_3_seconds_after_the_start_of_the_match",
+  "tests/test_audit_game.py::test_only_the_intake_releases_the_preloads_before_the_match",
+]
+GAME-15 = [
+  "tests/test_audit_game.py::test_unclog_ejects_from_the_mouth_backwards_one_ball_per_5_ticks_for_each_robot",
+  "tests/test_audit_game.py::test_unclog_throws_the_ball_out_in_front_of_the_mouth",
+]
+GAME-16 = [
+  "tests/test_audit_game.py::test_jams_at_the_mouth_and_at_the_end_are_counted_for_their_own_robot",
+  "tests/test_audit_game.py::test_the_exit_flag_and_the_dry_feed_counter_belong_to_one_robot",
+]
+GAME-17 = [
+  "tests/test_audit_game.py::test_wheel_speed_commanded_at_a_distance",
+  "tests/test_audit_game.py::test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_when_empty",
+  "tests/test_audit_game.py::test_the_wheels_climb_5813_rpm_per_second_and_only_coast_down",
+  "tests/test_audit_game.py::test_a_ball_costs_the_leader_12_7_percent_and_the_follower_15",
+]
+GAME-24 = [
+  "tests/test_audit_game.py::test_g403_is_called_when_the_last_corner_is_over_the_line",
+  "tests/test_audit_game.py::test_g403_is_called_once_for_each_robot_and_never_after_auto",
+]
+SIM-01 = [
+  "tests/test_audit_game.py::test_one_step_is_20_ms_of_physics_in_substeps_of_4",
+  "tests/test_audit_game.py::test_the_seed_of_reset_decides_the_session_not_the_seed_of_the_config",
+  "tests/test_audit_game.py::test_the_drive_force_follows_the_wheels_within_a_step",
+]
+SIM-02 = [
+  "tests/test_audit_game.py::test_state_v7_and_controls_v3_have_these_columns_on_every_tick",
+  "tests/test_audit_game.py::test_a_state_keeps_its_values_and_its_copy_has_its_own",
+]
+SIM-04 = [
+  "tests/test_audit_game.py::test_a_session_replays_bit_for_bit_in_a_fresh_sim_and_in_a_used_one",
+  "tests/test_audit_game.py::test_the_seed_breaks_the_tie_after_auto",
+]
+SIM-06 = [
+  "tests/test_audit_game.py::test_every_robot_draws_its_own_plant_from_the_whole_of_these_ranges",
+  "tests/test_audit_game.py::test_a_shoved_robot_scrubs_off_its_speed_with_the_drawn_grip",
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+  "tests/test_audit_game.py::test_a_drawn_wheel_angle_error_pushes_the_robot_off_its_line",
+  "tests/test_audit_game.py::test_the_sampled_domain_is_the_one_the_physics_runs_on",
+  "tests/test_audit_game.py::test_control_loops_overrun_on_one_tick_in_830_when_randomized",
+]
+SIM-07 = [
+  "tests/test_audit_game.py::test_the_gyro_bias_walks_by_the_configured_drift_per_root_second",
+  "tests/test_audit_game.py::test_a_gyro_biased_to_the_left_walks_the_position_to_the_left",
+  "tests/test_audit_game.py::test_a_10_hz_gyro_reports_a_new_rate_every_fifth_tick",
+  "tests/test_audit_game.py::test_each_robot_sees_itself_as_late_as_its_own_draw",
+  "tests/test_audit_game.py::test_sensor_noise_has_the_configured_size_on_every_channel",
+  "tests/test_audit_game.py::test_without_a_sensor_model_every_robot_sees_the_truth_from_the_first_state",
+  "tests/test_audit_game.py::test_odometry_is_scaled_in_every_direction",
+]
+SIM-08 = [
+  "tests/test_audit_game.py::test_debug_readouts_show_the_modules_the_bus_and_the_weight_of_each_robot",
+  "tests/test_audit_game.py::test_the_brownout_count_stays_after_the_bus_has_recovered",
+  "tests/test_audit_game.py::test_the_sampled_domain_is_the_one_the_physics_runs_on",
+]
+SIM-09 = [
+  "tests/test_audit_game.py::test_a_headless_match_loads_nothing_of_the_simulator_but_its_core",
+]
+RND-05 = [
+  "tests/test_audit_rest.py::test_the_auto_banner_counts_down_to_the_moment_teleop_starts",
+  "tests/test_audit_rest.py::test_the_banner_says_who_drives_and_what_comes_next",
+  "tests/test_audit_rest.py::test_the_app_tells_the_banner_whether_the_human_drives_in_auto",
+]
+RND-06 = [
+  "tests/test_audit_rest.py::test_the_help_covers_everything_and_keeps_its_words_inside_its_own_panel",
+]
+RND-09 = [
+  "tests/test_audit_rest.py::test_each_robot_camera_sees_a_ball_where_its_real_mount_and_lens_would",
+  "tests/test_audit_rest.py::test_only_robot_0_carries_cameras_unless_a_robot_asks",
+]
+RND-12 = [
+  "tests/test_audit_rest.py::test_every_tag_reads_as_itself_at_its_wpilib_pose",
+]
+RND-13 = [
+  "tests/test_audit_rest.py::test_the_carpet_is_lit_evenly_and_as_brightly_as_the_detectors_were_tuned_for",
+  "tests/test_audit_rest.py::test_shadows_darken_the_carpet_beside_a_robot_only_when_asked_for",
+]
+RND-16 = [
+  "tests/test_audit_rest.py::test_the_main_view_reaches_60_fps_and_the_feeds_24_and_each_frame_is_the_newest",
+  "tests/test_audit_rest.py::test_a_snapshot_keeps_its_own_tick_while_the_physics_moves_on",
+  "tests/test_audit_rest.py::test_hiding_the_tags_in_the_exported_frames_does_not_touch_the_live_model",
+  "tests/test_audit_rest.py::test_drawing_an_old_snapshot_leaves_the_live_physics_alone",
+]
+REC-01 = [
+  "tests/test_audit_rest.py::test_a_recording_holds_every_field_of_every_tick_and_who_did_what",
+  "tests/test_audit_rest.py::test_the_header_spells_out_the_settings_that_were_left_at_their_defaults",
+]
+REC-04 = [
+  "tests/test_audit_rest.py::test_the_header_and_the_controls_alone_play_the_same_match_again",
+]
+REC-05 = [
+  "tests/test_audit_rest.py::test_the_replay_shows_the_recorded_scene_of_its_tick_under_the_hud",
+]
+IO-08 = [
+  "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one",
+]
+PER-01 = [
+  "tests/test_audit_rest.py::test_exported_frames_are_bgr_through_the_lens_of_their_own_camera_and_stamped",
+  "tests/test_audit_rest.py::test_the_export_runs_at_30_fps_whatever_the_display_feeds_do",
+]
+LIB-09 = [
+  "tests/test_audit_rest.py::test_every_wrist_number_of_the_config_reaches_the_shared_wrist",
+  "tests/test_audit_rest.py::test_the_arm_of_the_3d_sim_follows_the_configured_wrist",
+  "tests/test_audit_rest.py::test_the_2d_sim_drives_on_the_robot_params_of_the_3d_sim",
+]
+AST-03 = [
+  "tests/test_audit_rest.py::test_check_fails_for_one_edited_digit_and_for_a_missing_file",
+  "tests/test_audit_rest.py::test_make_field_rewrites_the_file_the_sim_reads_from_the_cad",
+]
