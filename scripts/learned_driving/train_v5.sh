@@ -1,7 +1,7 @@
 #!/bin/sh
 # Train version 5 (pwrdrive.learned_driving.train_v5) and pick its driver, holding the GPU lock
-# that the bumper queue waits on. While the hold file exists the lock outlives this script, for
-# the evaluation that follows. Options after the minutes go to the trainer: after a stop, run it
+# that the bumper queue waits on. If GPU_LOCK_DRIVING.hold exists when it succeeds, the lock stays
+# for the evaluation that follows. Options after the minutes go to the trainer: after a stop, run it
 # again with --resume. A trainer that refuses to start ends the script; one that crashes is started
 # again with --resume.
 #   nohup sh scripts/learned_driving/train_v5.sh 240 > runs/learned_driving/v5/train/main.out 2>&1 &
@@ -11,12 +11,9 @@ refuse_another_run "$@"
 minutes=${1:-240}
 [ $# -ge 1 ] && shift
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
-hold=$lock.hold
 
 until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
-echo "driving: feat/driver-v5 train_v5.sh pid $$, $(date)" > "$lock"
-trap '[ -e "$hold" ] || { rm -f "$lock"; say "lock released"; }' EXIT
-trap 'exit 1' INT TERM HUP
+take_gpu_lock "feat/driver-v5 train_v5.sh"
 while pgrep -f "$TRAINERS|MacOS/Blender (-b|--background)" >/dev/null; do
     say "waiting for another GPU job to finish"
     sleep 30

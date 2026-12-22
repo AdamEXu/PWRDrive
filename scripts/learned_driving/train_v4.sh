@@ -12,9 +12,7 @@ minutes=${1:-200}
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
 
 until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
-echo "driving: feat/driver-2026 train_v4.sh pid $$, $(date)" > "$lock"
-trap 'rm -f "$lock"; say "lock released"' EXIT
-trap 'exit 1' INT TERM HUP
+take_gpu_lock "feat/driver-2026 train_v4.sh"
 while pgrep -f "$TRAINERS|MacOS/Blender (-b|--background)" >/dev/null; do
     say "waiting for another GPU job to finish"
     sleep 30
