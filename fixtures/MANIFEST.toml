@@ -1,0 +1,221 @@
+# Inputs of the gates that are not ordinary source. Read and checked by scripts/fixtures.py; other
+# packages add their own entries in fixtures/manifest.d/<package>.toml.
+#
+# kept = "store": path is relative to ${PWRDRIVE_FIXTURES}, by default
+#   /Volumes/T9/pwrdrive-work/sim-restoration/fixtures/v1
+# kept = "committed": path is relative to the repo.  kept = "local": an absolute path on this machine.
+# A folder's sha256 is that of its "<file sha256>  <relative path>" lines sorted by path, .DS_Store
+# left out. needed_from is the first gate that requires the entry.
+fixture_version = 1
+
+# What SPEC section 8 demands whichever package adds it. An id with no entry fails its gate.
+[required]
+"G-P0" = [
+  "CAD-FIELD-GLB", "CAD-ROBOT-GLB", "CAD-ROBOT-RIG", "CAD-FIELD-META", "ASSET-BUILD", "DRIVER-V3",
+  "DRIVER-V3-PICK", "DEPTH-WEIGHTS", "LOG-REAL-1", "LOG-REAL-1-LABELS", "BUMP-PROFILE", "D-2-PATCH",
+]
+
+[[fixture]]
+id = "CAD-FIELD-GLB"
+what = "The 2026 field CAD: source of the field meshes and of assets/field/rebuilt_2026.toml"
+kept = "store"
+path = "cad/field-2026.glb"
+sha256 = "bad4af9f7b5ef951780001321549652c05dfcd61ce24b7efa12757a8afe533b1"
+bytes = 18182328
+source = "PWRUP-vibecoded-admin-panel: apps/comp/cad-assets/field-2026.glb"
+source_commit = "64efcb4a578b389e63adf141fe8b562b57b6b818"
+regenerate = "git -C ~/Developer/PWRUP-vibecoded-admin-panel show 64efcb4a578b389e63adf141fe8b562b57b6b818:apps/comp/cad-assets/field-2026.glb > {out}"
+used_by = ["ASSET-BUILD", "BUMP-PROFILE", "scripts/gen_field_from_cad.py"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "CAD-ROBOT-GLB"
+what = "The robot CAD of August 2026"
+kept = "store"
+path = "cad/Robot-Full.glb"
+sha256 = "f60b8be13459cacbfd00001b7968d05cbfaa4620e0e11b85f4f94367a719c5f0"
+bytes = 27890564
+source = "PWRUP-vibecoded-admin-panel: apps/comp/cad-assets/Robot-Full.glb"
+source_commit = "e827ab51248f5546050f91fdd85185b7147d67ed"
+regenerate = "git -C ~/Developer/PWRUP-vibecoded-admin-panel show e827ab51248f5546050f91fdd85185b7147d67ed:apps/comp/cad-assets/Robot-Full.glb > {out}"
+used_by = ["ASSET-BUILD"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "CAD-ROBOT-RIG"
+what = "Joint frames of Robot-Full.glb"
+kept = "store"
+path = "cad/robot-rig.json"
+sha256 = "99e67df16df82fe9f4db8bd2421b47def8929ae6214414f8105ccdb146392a87"
+bytes = 2227
+source = "PWRUP-vibecoded-admin-panel: apps/comp/public/cad/robot-rig.json"
+source_commit = "20d067a90218aa6e01db129f55d01dcf4bcc52ef"
+regenerate = "git -C ~/Developer/PWRUP-vibecoded-admin-panel show 20d067a90218aa6e01db129f55d01dcf4bcc52ef:apps/comp/public/cad/robot-rig.json > {out}"
+used_by = ["ASSET-BUILD"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "CAD-FIELD-META"
+what = "Frame and group metadata of field-2026.glb"
+kept = "store"
+path = "cad/field-meta.json"
+sha256 = "1973fb1b8f7f99d8ce6adf1b72007960267872c4f0530171207e27528137c5dd"
+bytes = 21238
+source = "PWRUP-vibecoded-admin-panel: apps/comp/public/cad/field-meta.json"
+source_commit = "af48fee21013e52395f9fdff29c81126981dceea"
+regenerate = "git -C ~/Developer/PWRUP-vibecoded-admin-panel show af48fee21013e52395f9fdff29c81126981dceea:apps/comp/public/cad/field-meta.json > {out}"
+used_by = ["ASSET-BUILD"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "ASSET-BUILD"
+what = "assets/build: the raw field and robot OBJ groups, the decimated cache, the tag textures and the manifests, 472 files"
+kept = "local"
+path = "~/Developer/FIR/src/PWRDrive/assets/build"
+else = ["{store}/assets-build", "{repo}/assets/build"]
+sha256 = "db1599a006df91439dbef9f222e6ceebe02772bb1bff5ff0a09571d8d44a8a25"
+bytes = 887284023
+source = "built 2026-08-10 by pwrdrive.assets.pipeline from the four CAD-* entries"
+regenerate = '''
+{python} -m pwrdrive.assets.pipeline --out {out} --robot {store}/cad/Robot-Full.glb \
+  --field {store}/cad/field-2026.glb --rig {store}/cad/robot-rig.json --field-meta {store}/cad/field-meta.json &&
+{python} -c 'from pathlib import Path; from pwrdrive.assets.scene import build_visual_assets as build
+build(tag_json="assets/field/2026-rebuilt-welded.json", build_dir=Path("{out}"))'
+'''
+used_by = ["every CAD test", "scripts/gen_field_from_cad.py"]
+needed_from = "G-P0"
+install_to = "assets/build"
+note = "Not copied to the store: the main checkout holds it on the APFS volume the worktrees clone from. On a machine without that checkout, put a copy at {store}/assets-build."
+
+[[fixture]]
+id = "DRIVER-V3"
+what = "Version 3 of the learned driver, the only checkpoint this build evaluates"
+kept = "store"
+path = "driver-v3/driver.npz"
+sha256 = "04229aaff66eb880973e05c23e9a529c549417de02db91937cfaab770124308b"
+bytes = 1436564
+source = "trained; runs/learned_driving/v3/driver.npz of the main checkout, untracked"
+regenerate = ""
+used_by = ["the dash_sim tests", "A-FSD-*"]
+needed_from = "G-P0"
+install_to = "runs/learned_driving/v3/driver.npz"
+
+[[fixture]]
+id = "DRIVER-V3-PICK"
+what = "How DRIVER-V3 was chosen among its checkpoints"
+kept = "store"
+path = "driver-v3/driver.pick.json"
+sha256 = "896695617924829ebae0322dd65b78b9633df5a9021c1fb89daa4fd0f7bd5b14"
+bytes = 48757
+source = "runs/learned_driving/v3/driver.pick.json of the main checkout, untracked"
+regenerate = ""
+used_by = ["the dash_sim tests", "A-FSD-*"]
+needed_from = "G-P0"
+install_to = "runs/learned_driving/v3/driver.pick.json"
+
+[[fixture]]
+id = "DEPTH-WEIGHTS"
+what = "Depth Anything V2 small, fp32 ONNX"
+kept = "store"
+path = "depth/model.onnx"
+sha256 = "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c"
+bytes = 99060839
+source = "Hugging Face onnx-community/depth-anything-v2-small, onnx/model.onnx"
+source_commit = "4472b7362082ad9968fee890ca0f1e5aca36b93d"
+regenerate = "{python} -c \"import shutil; from huggingface_hub import hf_hub_download as d; shutil.copy(d('onnx-community/depth-anything-v2-small', 'onnx/model.onnx', revision='4472b7362082ad9968fee890ca0f1e5aca36b93d'), '{out}')\""
+used_by = ["tests/test_depth_model.py"]
+needed_from = "G-P0"
+install_to = "assets/models/depth/model.onnx"
+
+[[fixture]]
+id = "LOG-REAL-1"
+what = "A real robot's log, 2026-08-08"
+kept = "store"
+path = "logs/2026-08-08_16-55-54.wpilog"
+sha256 = "ba720057bcedac4e5586b08217efddcf9d98623ec141343c20eee7ce75e8d818"
+bytes = 35800311
+source = "~/Downloads/2026-08-08_16-55-54.wpilog, from the robot"
+regenerate = ""
+used_by = ["A-BASE-6"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "D-2-PATCH"
+what = "The narrower bumps of the dash branch: rebuilt_2026.toml, its generator and test_field.py"
+kept = "committed"
+path = "fixtures/patches/D-2.patch"
+sha256 = "ec27b8a072d6f4d2cd4e02cc363c6c67bcea41200cc1378aac84757c75b6979e"
+bytes = 7884
+source = "git diff a22e8e9 8e3ade5 of those three files"
+source_commit = "8e3ade5"
+regenerate = "git diff --full-index --no-color --no-ext-diff a22e8e9 8e3ade5 -- assets/field/rebuilt_2026.toml scripts/gen_field_from_cad.py tests/test_field.py > {out}"
+used_by = ["F-BUMP-Y"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "BLEND-R1"
+what = "The CalGames R1 robot, Blender 5.3 file"
+kept = "store"
+path = "blend-r1/4765-2026-full-robot-calgames-r1.blend"
+sha256 = "356148d381e0f6940ebd944ce9a0a05a9a1f0927e9947473cd4617a5d74f9ddd"
+bytes = 74860236
+source = "~/Downloads/4765-2026-full-robot-calgames-r1.blend, from the team's Drive, 2026-12-22"
+regenerate = ""
+used_by = ["the group B fixes of SPEC section 7"]
+needed_from = "G5"
+
+[[fixture]]
+id = "BLEND-R1-REPORT"
+what = "Inventory of BLEND-R1 against the simulator's robot"
+kept = "store"
+path = "blend-r1/REPORT.md"
+sha256 = "d726dffc5ea167bcffebb825492fc95be2410e1c3a4e00abd8ac52ca91b8ac3f"
+bytes = 34367
+source = "/Volumes/T9/pwrdrive-work/blend-inventory/REPORT.md as of 2026-12-22 04:25"
+regenerate = ""
+used_by = ["the group B fixes of SPEC section 7"]
+needed_from = "G5"
+
+[[fixture]]
+id = "BLEND-R1-SPOTCHECK"
+what = "Independent check of BLEND-R1-REPORT"
+kept = "store"
+path = "blend-r1/SPOTCHECK.md"
+sha256 = "6d9283e7221a9bf80ae8544818ab8210c25642e2b3253c05c699725f82d67f63"
+bytes = 11121
+source = "/Volumes/T9/pwrdrive-work/blend-inventory/SPOTCHECK.md"
+regenerate = ""
+used_by = ["the group B fixes of SPEC section 7"]
+needed_from = "G5"
+
+[[fixture]]
+id = "MRCLIB"
+what = "WPILib's MrcLib for the Driver Station bridge, macOS universal"
+kept = "store"
+path = "mrclib/libMrcLib.dylib"
+sha256 = "857f0b7814dfea79364706d98ca18c454f129eaf87aab4b985d697b2d6a41c9b"
+bytes = 11434560
+source = "PyPI wheel robotpy-native-wpihal 2027.1.0b1: native/wpihal/lib/libMrcLib.dylib"
+regenerate = "uv pip install -q --no-deps --target {out}.wheel --python {python} robotpy-native-wpihal==2027.1.0b1 && cp {out}.wheel/native/wpihal/lib/libMrcLib.dylib {out}"
+used_by = ["A-DS-2"]
+needed_from = "G-DS"
+
+[[pending]]
+id = "G0-SESSIONS"
+reason = "Adam has not driven Gate 0 yet"
+needed_from = "G1"
+
+[[pending]]
+id = "FSD-TRIPS-V1"
+reason = "drawn in P4 with random.Random(4765), then frozen"
+needed_from = "G4"
+
+[[pending]]
+id = "FSD-STARTS-V1"
+reason = "drawn in P4 with random.Random(4765), then frozen"
+needed_from = "G4"
+
+[[pending]]
+id = "OBS-BOUNDS-V3"
+reason = "measured in P4 over the v3 training worlds"
+needed_from = "G4"
