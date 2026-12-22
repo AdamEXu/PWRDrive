@@ -650,7 +650,8 @@ def test_a_gate_asks_for_a_mutation_of_each_edited_row_and_each_feature_test_due
         kind = "feature"
     """
     old = mutation(["test_old"], "a", "b").replace("R-1", "SURFACE")
-    project = Project(tmp_path, {"tests/ledger.toml": text, "tests/ledger_mutations/demo.toml": old})
+    project = Project(tmp_path, {"tests/ledger.toml": text,
+                                 "tests/ledger_mutations/demo.toml": old})  # fmt: skip
     mutate = tool("ledger_mutate")
     chosen, _, missing = mutate.select_for_gate(tmp_path, "G1", None)
     assert [m.row for m in chosen] == ["SURFACE"]

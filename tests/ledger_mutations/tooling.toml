@@ -304,7 +304,7 @@ file = "scripts/ledger_mutate.py"
 old = '''
 ok = ok and counts[CAUGHT] == len(records) and not idle'''
 new = '''
-ok = counts[CAUGHT] == len(records)'''
+ok = ok and counts[CAUGHT] == len(records)'''
 breaks = "a listed test that never catches anything does not fail the audit"
 
 [[mutation]]
