@@ -71,7 +71,9 @@ class Surface:
     TILE = 25
     STEP_BACK = 0.10
 
-    def __init__(self, scene, axis: int, sign: float, lo, hi, reach: float, up=0.0, wrist=0.0):
+    def __init__(self, scene, geoms: list[int], axis: int, sign: float, lo, hi, reach: float,
+                 up=0.0, wrist=0.0):  # fmt: skip
+        self.geoms = geoms
         self.scene, self.axis, self.sign, self.reach = scene, axis, sign, reach
         self.face = hi[axis] if sign > 0 else lo[axis]
         self.across = [k for k in range(3) if k != axis]
@@ -101,17 +103,21 @@ class Surface:
         ray = np.zeros(3)
         ray[self.axis] = -self.sign
         start = self.face + self.sign * self.STEP_BACK
-        geom, group = np.zeros(1, np.int32), np.array([0, 1, 1, 0, 0, 0], np.uint8)
+        geom, only = np.zeros(1, np.int32), np.array([0, 0, 0, 0, 0, 1], np.uint8)
+        groups = self.scene.m.geom_group.copy()
+        self.scene.m.geom_group[:] = 0
+        self.scene.m.geom_group[self.geoms] = 5
         eye = np.zeros(3)
         eye[self.axis] = start
         for a in range(ta * self.TILE, min((ta + 1) * self.TILE, self.shape[0])):
             for b in range(tb * self.TILE, min((tb + 1) * self.TILE, self.shape[1])):
                 eye[self.across] = self.lo + (np.array([a, b]) + 0.5) * self.CELL
                 d = mujoco.mj_ray(
-                    self.scene.m, self.scene.d, eye + self.shift, ray, group, 1, -1, geom
+                    self.scene.m, self.scene.d, eye + self.shift, ray, only, 1, -1, geom
                 )
                 if 0.0 <= d <= self.reach + self.STEP_BACK:
                     self.at[a, b] = start - self.sign * d
+        self.scene.m.geom_group[:] = groups
 
 
 class Robot:
@@ -524,16 +530,23 @@ class Scene:
         if key not in self._field:
             v = lib.solids()[solid].verts
             lo, hi = v.min(axis=0), np.minimum(v.max(axis=0), [np.inf, np.inf, 0.8])
-            self._field[key] = Surface(self, axis, sign, lo, hi, reach=0.35)
+            drawing = next(d for start, d in DRAWN_AS.items() if solid.startswith(start))
+            geoms = [g for g in range(self.m.ngeom) if drawing in self.m.geom(g).name]
+            assert geoms, f"no drawing of {solid}"
+            self._field[key] = Surface(self, geoms, axis, sign, lo, hi, reach=0.35)
         return self._field[key]
 
     def robot_surface(self, u: float, axis: int, sign: float) -> Surface:
-        """Of a robot like ours at a wrist angle rounded to 0.01 rotations, 3 mm at the roller."""
+        """Of a robot like ours, the wrist rounded to 0.01 rotations, which is 3 mm at the roller.
+        Without its climber, which is followed as a part in its own right."""
         u = round(u, 2)
         key = (u, axis, sign)
         if key not in self._body:
+            parts = [p for p in self.robot.drawn if "climber" not in p]
+            geoms = [g for p in parts for g in self.robot.drawn[p]]
             self._body[key] = Surface(
-                self, axis, sign, np.array([-0.75, -0.55, 0.0]), np.array([0.75, 0.55, 0.75]),
+                self, geoms, axis, sign,
+                np.array([-0.75, -0.55, 0.0]), np.array([0.75, 0.55, 0.75]),
                 reach=1.5, up=self.HIGH - lib.FLOOR_TO_BODY, wrist=u,
             )  # fmt: skip
         return self._body[key]
@@ -551,6 +564,11 @@ def _behind(pts: np.ndarray, surfaces: list[Surface]) -> np.ndarray:
 
 
 NEAR_M = 0.12
+# Which field mesh draws which collider, by the start and by a part of their names.
+DRAWN_AS = {
+    "alliance_wall": "Perimeter", "guardrail": "Perimeter", "hub": "Hub", "tower": "Tower",
+    "outpost": "Outpost", "trench": "Trench", "bump": "Bump",
+}  # fmt: skip
 DRAWN_SAMPLE_M = 0.004
 # Holds everything drawn of a robot at every wrist angle.
 DRAWN_BOX = np.array([[-0.54, -0.45, -0.1], [0.66, 0.45, 0.8]])
