@@ -111,9 +111,19 @@ def main() -> None:
         metavar="LIST",
         help="drive buttons that take FSD back, 0-based; empty for none",
     )
+    g.add_argument(
+        "--stick-deadband",
+        type=float,
+        default=0.05,
+        metavar="F",
+        help="the robot's driving deadband, rescaled (default 0.05); FSD takeover still reads "
+        "the raw stick",
+    )
     args = p.parse_args()
     if args.stick and (args.scenario or args.takeover):
         p.error("--stick drives with the real stick: no --scenario or --takeover")
+    if not 0.0 <= args.stick_deadband < 1.0:
+        p.error("--stick-deadband must be at least 0 and below 1")
     args.takeover = args.takeover or "fast"
     args.cycle = args.cycle or (STICK_CYCLE if args.stick else CYCLE)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -141,8 +151,8 @@ def main() -> None:
             flip_twist=args.stick_flip_twist,
             buttons=tuple(int(b) for b in args.stick_buttons.split(",") if b.strip()),
         )
-        live = LiveStick(StickReader(HidApi()).start(), binding)
-        log.info("flightstick drives: %s", binding)
+        live = LiveStick(StickReader(HidApi()).start(), binding, deadband=args.stick_deadband)
+        log.info("flightstick drives: %s, driving deadband %.3f", binding, live.deadband)
     if script is not None:
         log.info("scenario %s: %s", script.name, script.about)
     options = Options(

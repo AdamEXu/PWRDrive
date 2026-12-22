@@ -7,9 +7,10 @@ import pytest
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
-from pwrdrive.dash_sim.fsd import CENTRED, TakeoverRule
+from pwrdrive.dash_sim.fsd import CENTRED, DEADBAND, TakeoverRule
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.stick import (
+    DRIVE_DEADBAND,
     REPORT_LEN,
     Binding,
     LiveStick,
@@ -109,11 +110,18 @@ def test_a_report_decodes_to_wpilib_axes_and_0_based_buttons():
     assert decode([0x03] + report()[1:], 0.0) is None
 
 
-def test_the_deadband_is_8_percent_and_rescaled_as_the_robot_does():
-    assert deadband(0.0) == deadband(0.08) == deadband(-0.08) == 0.0
-    assert deadband(0.09) == pytest.approx(0.01 / 0.92)
-    assert deadband(-0.5) == pytest.approx(-0.42 / 0.92)
+def test_the_driving_deadband_is_5_percent_and_rescaled_as_the_robot_does():
+    assert DRIVE_DEADBAND == 0.05 and DEADBAND == 0.08
+    assert deadband(0.0) == deadband(0.05) == deadband(-0.05) == 0.0
+    assert deadband(0.06) == pytest.approx(0.01 / 0.95)
+    assert deadband(-0.5) == pytest.approx(-0.45 / 0.95)
     assert deadband(1.0) == pytest.approx(1.0) and deadband(-1.0) == pytest.approx(-1.0)
+    assert deadband(0.09, 0.08) == pytest.approx(0.01 / 0.92)
+    assert LiveStick(StubReader(), Binding()).deadband == 0.05
+    assert LiveStick(StubReader(), Binding(), deadband=0.1).deadband == 0.1
+    for bad in (-0.01, 1.0):
+        with pytest.raises(ValueError):
+            LiveStick(StubReader(), Binding(), deadband=bad)
 
 
 def test_the_robots_bindings_by_default():
@@ -153,6 +161,14 @@ def test_takeover_from_real_deflection():
     assert loops(sample(z=-0.5), 1) == [True]
     assert loops(sample(buttons=1 << 5), 3) == [True, False, False]
     assert not any(loops(sample(buttons=1 << 17), 5))
+    assert not any(loops(sample(y=-0.06, x=0.06, z=-0.06), 100))
+
+
+def test_the_stick_reaches_fsd_raw_not_deadbanded():
+    reader, now = StubReader(), [10.0]
+    live = LiveStick(reader, Binding(), clock=lambda: now[0])
+    reader.s = sample(y=-0.06, x=-0.06, z=-0.06, t=10.0)
+    assert live() == type(CENTRED)(0.06, 0.06, 0.06)
 
 
 class StubReader:
@@ -268,10 +284,12 @@ def test_the_stick_drives_in_human_and_takes_fsd_back():
     x0 = world.pose()[0]
     loop(50, y=1.0, z=0.5)
     assert list(world.mask[:3]) == [0.0] * 3
-    assert world.mask[3:] == pytest.approx([-top, 0.0, -turn * 0.42 / 0.92])
-    assert world.pose()[0] < x0 - 0.5 and world.pose()[3] < -1.0 and world.pose()[5] < 0.0
-    loop(1, x=0.05, y=-0.07)
+    assert world.mask[3:] == pytest.approx([-top, 0.0, -turn * 0.45 / 0.95])
+    assert world.pose()[0] < x0 - 0.5 and world.pose()[3] < -0.9 and world.pose()[5] < 0.0
+    loop(1, x=0.04, y=-0.05)
     assert list(world.mask) == [0.0] * 6
+    loop(1, y=-0.06)
+    assert world.mask[3:] == pytest.approx([top * 0.01 / 0.95, 0.0, 0.0])
 
     loop(10, y=-0.3)
     x, y = world.pose()[:2]
@@ -285,6 +303,16 @@ def test_the_stick_drives_in_human_and_takes_fsd_back():
     assert robot.fsd.engaged and world.mode == Mode.FSD
     loop(3)
     loop(10, lost=True)
+    assert robot.fsd.engaged
+    loop(50, y=-0.06, x=0.06, z=0.06)
+    assert robot.fsd.engaged and world.mode == Mode.FSD
+    loop(4, y=-0.16)
+    assert robot.fsd.engaged
+    loop(1, y=-0.16)
+    assert not robot.fsd.engaged and robot.fsd.ended == Ended.DRIVER_TAKEOVER
+    loop(10)
+    robot.engage()
+    loop(1)
     assert robot.fsd.engaged
     loop(1, z=0.6)
     assert not robot.fsd.engaged and robot.fsd.ended == Ended.DRIVER_TAKEOVER

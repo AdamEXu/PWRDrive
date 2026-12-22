@@ -23,7 +23,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .fsd import CENTRED, DEADBAND, Stick
+from .fsd import CENTRED, Stick
 
 VID, PID = 0x10F5, 0x7055
 USAGE_PAGE, USAGE_JOYSTICK = 0x01, 0x04
@@ -36,6 +36,7 @@ STALE_S = 0.1
 REOPEN_S = 0.5
 SILENT_S = 1.0
 DRIVE_BUTTONS = (4, 5)
+DRIVE_DEADBAND = 0.05
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +55,7 @@ def decode(report: Sequence[int], t: float) -> Sample | None:
     return Sample(t, axes, int.from_bytes(data[BUTTONS_AT : BUTTONS_AT + 4], "little"))
 
 
-def deadband(v: float, band: float = DEADBAND) -> float:
+def deadband(v: float, band: float = DRIVE_DEADBAND) -> float:
     """The robot's `LocalMath.deadband`: zero inside the band, then rescaled to reach 1."""
     if abs(v) <= band:
         return 0.0
@@ -274,7 +275,8 @@ class StickReader:
 
 class LiveStick:
     """Our driver's stick for one sim loop: the newest sample, or centred when it is older than
-    `stale_s` or there is none."""
+    `stale_s` or there is none. The sample stays raw, for FSD's takeover rule; `deadband` is
+    the robot's driving deadband, applied only to what drives it."""
 
     def __init__(
         self,
@@ -282,8 +284,12 @@ class LiveStick:
         binding: Binding,
         clock: Callable[[], float] = time.monotonic,
         stale_s: float = STALE_S,
+        deadband: float = DRIVE_DEADBAND,
     ):
+        if not 0.0 <= deadband < 1.0:
+            raise ValueError(f"deadband {deadband} is not in [0, 1)")
         self.reader, self.binding = reader, binding
+        self.deadband = deadband
         self.clock, self.stale_s = clock, stale_s
         self.loops = self.stale = 0
         self.counted = (clock(), 0)

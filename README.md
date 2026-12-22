@@ -183,7 +183,8 @@ takes FSD back by the takeover rule (15% for 100 ms, 50% at once, or a drive but
 AUTO and HUMAN only. The bindings are 2026Rebuilt's `SwerveMoveTeleop` on one stick, field
 relative: forward is -axis 1, left -axis 0, counter-clockwise -axis 2 (the robot turns with its
 left stick), the drive buttons are 4 and 5 (B5 and B6, WPILib's 0-based numbers), and the
-deadband is 8%, rescaled to full deflection as the robot's `LocalMath.deadband` does.
+driving deadband is the robot's 5%, rescaled to full deflection as its `LocalMath.deadband` does
+(`--stick-deadband`). FSD's takeover rule and no-drift latch read the raw stick, the latch with its own 8% deadband.
 `--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis` move an axis,
 `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one, and
 `--stick-buttons` sets the drive buttons. A thread reads every report (`pwrdrive/dash_sim/stick.py`);

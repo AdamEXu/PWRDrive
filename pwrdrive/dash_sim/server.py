@@ -412,7 +412,7 @@ class SimRobot:
             for k, (v, scale) in enumerate(((stick.x, top), (stick.y, top),
                                             (stick.r, w.K.max_omega))):  # fmt: skip
                 if f.mask[k]:
-                    mask[3 + k] = deadband(v) * scale
+                    mask[3 + k] = deadband(v, self.live.deadband) * scale
         elif mode == Mode.HUMAN:
             hands_on = (intent == Intent.HUMAN and self.t >= self.sticks.hands_off_until
                         and self.sticks.scripted(self.t) is None)  # fmt: skip
