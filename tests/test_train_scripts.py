@@ -943,6 +943,14 @@ os.unlink = stall
 
 
 @pytest.mark.parametrize("script", LAUNCHERS)
+def test_a_stopped_script_releases_the_lock_once(tmp_path, script):
+    box = Sandbox(tmp_path, on_uv=STOP, on_lock='echo "$5" >> "$SEEN"; real "$@"')
+    code, output, _ = box.run(script, "5")
+    assert code == 1 and output.count("lock released") == 1
+    assert box.seen.read_text().split() == ["take", "release"]
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
 def test_a_caller_with_errexit_waits_too(tmp_path, script):
     box = Sandbox(tmp_path, on_sleep=WAIT_THREE_TIMES)
     box.lock.write_text("reserved: NAME\n")
@@ -1360,6 +1368,39 @@ def test_a_launcher_waits_for_a_trainer_started_by_hand_and_names_it(tmp_path):
     assert code == 4 and box.events() == ["start", "end"] * 2
     polls = [line for line in output.splitlines() if "is held by" in line]
     assert len(polls) >= 3 and all(f"pid {hand.pid} (" in line for line in polls[:3])
+
+
+INHERITED = """
+import fcntl, os, sys
+from pwrdrive.learned_driving import gpu_lock
+gpu_lock.GPU, inherited, holder = sys.argv[1:]
+mine, other = os.open(inherited, os.O_RDONLY), os.open(gpu_lock.GPU, os.O_RDONLY)
+if holder != "nobody":
+    fcntl.flock(mine if holder == "launcher" else other, fcntl.LOCK_EX)
+_, done = os.pipe()
+os.dup2(done, 7)
+os.dup2(mine, 9)
+gpu_lock.require()
+try:
+    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    print("holds it")
+"""
+
+
+@pytest.mark.parametrize(
+    ("folder", "holder", "works"),
+    [("gpu", "launcher", True), ("gpu", "a stranger", False), ("else", "launcher", False),
+     ("gpu", "nobody", True)],
+)  # fmt: skip
+def test_a_trainer_checks_what_it_inherited(tmp_path, folder, holder, works):
+    for name in ("gpu", "else"):
+        (tmp_path / name).mkdir()
+    done = subprocess.run(
+        [sys.executable, "-c", INHERITED, tmp_path / "gpu", tmp_path / folder, holder],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )  # fmt: skip
+    assert (done.returncode, done.stdout) == ((0, "holds it\n") if works else (NO_LOCK, "")), done
 
 
 def test_the_options_of_a_trainer_can_be_read_without_the_lock(tmp_path):
