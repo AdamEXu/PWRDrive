@@ -228,8 +228,12 @@ class TrainerV6(TrainerV5):
                     "copy it into the run folder by hand if it is the state to resume."
                 ))  # fmt: skip
             return
+        with mirror.locked(spare, shared=True):
+            self.restore(spare)
+
+    def restore(self, spare: Path) -> None:
         try:
-            manifest, files = mirror.read(spare)
+            manifest, files = mirror.check(spare)
         except mirror.MirrorError as e:
             mirror.refuse(mirror.UNVERIFIED_EXIT, f"cannot resume from {spare}: {e}")
         entries = manifest["files"]
