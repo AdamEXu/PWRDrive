@@ -1,0 +1,201 @@
+{
+ "model": "yolo11s_r2all_s0_fp16.tflite",
+ "model_sha256": "d3251ee368e60f41b2b343fcfc499f6fd87c4c7e750440187b63b84807692b13",
+ "weights": "/Users/adam/Developer/FIR/src/PWRDrive-bumpers/bumper_vision/results/weights/yolo11s_r2all_s0_best.pt",
+ "weights_sha256": "50f3e62c51329214cc10025942394d669be2612fbce71f17c195b5af7cd2fbb3",
+ "arm": "r2all_yolo11s",
+ "seed": 0,
+ "masked": "unmasked",
+ "manifest": null,
+ "manifest_sha256": null,
+ "calibration_images": 0,
+ "quantization_mode": "fp16",
+ "whole": false,
+ "float": [],
+ "per_tensor": false,
+ "size_bytes": 19073200,
+ "input_size": 640,
+ "steps": 516,
+ "float_steps": 514,
+ "int8_steps": 1,
+ "op_counts_by_dtype": {
+  "FLOAT32": 514,
+  "INT64": 1,
+  "UINT8": 1
+ },
+ "op_breakdown": {
+  "DEQUANTIZE:FLOAT32": 180,
+  "CONV_2D:FLOAT32": 82,
+  "MUL:FLOAT32": 79,
+  "LOGISTIC:FLOAT32": 78,
+  "CONCATENATION:FLOAT32": 19,
+  "ADD:FLOAT32": 15,
+  "RESHAPE:FLOAT32": 12,
+  "TRANSPOSE:FLOAT32": 11,
+  "SPLIT_V:FLOAT32": 10,
+  "PAD:FLOAT32": 7,
+  "MAX_POOL_2D:FLOAT32": 6,
+  "DEPTHWISE_CONV_2D:FLOAT32": 6,
+  "BATCH_MATMUL:FLOAT32": 2,
+  "SOFTMAX:FLOAT32": 2,
+  "RESIZE_NEAREST_NEIGHBOR:FLOAT32": 2,
+  "ARG_MAX:INT64": 1,
+  "REDUCE_MAX:FLOAT32": 1,
+  "MINIMUM:FLOAT32": 1,
+  "RELU:FLOAT32": 1,
+  "CAST:UINT8": 1
+ },
+ "inputs": [
+  {
+   "name": "serving_default_image:0",
+   "shape": [
+    1,
+    640,
+    640,
+    3
+   ],
+   "dtype": "float32",
+   "scale": 0.0,
+   "zero_point": 0
+  }
+ ],
+ "outputs": [
+  {
+   "name": "StatefulPartitionedCall:0",
+   "shape": [
+    1,
+    8400,
+    4
+   ],
+   "dtype": "float32",
+   "scale": 0.0,
+   "zero_point": 0
+  },
+  {
+   "name": "StatefulPartitionedCall:2",
+   "shape": [
+    1,
+    8400
+   ],
+   "dtype": "float32",
+   "scale": 0.0,
+   "zero_point": 0
+  },
+  {
+   "name": "StatefulPartitionedCall:1",
+   "shape": [
+    1,
+    8400
+   ],
+   "dtype": "uint8",
+   "scale": 0.0,
+   "zero_point": 0
+  }
+ ],
+ "tool_versions": {
+  "python": "3.12.4",
+  "torch": "2.16.0",
+  "ultralytics": "8.4.249",
+  "tensorflow": "2.22.0",
+  "onnx": "1.24.0",
+  "onnx2tf": "1.28.8",
+  "ai_edge_litert": "2.5.0"
+ },
+ "eval": {
+  "base": "yolo11s_r2all_s0_float",
+  "rounds": 500,
+  "threshold_val": 0.38,
+  "val_masked": {
+   "mAP50": 0.8622257056343385,
+   "mAP50-95": 0.5449603922260028,
+   "P": 0.9252873563218391,
+   "R": 0.7892156862745098,
+   "hidden_R": null,
+   "fa_per_img": 0.07738095238095238,
+   "threshold": 0.38,
+   "mAP50_ci95": [
+    0.6272243236826245,
+    0.9062639433132089
+   ],
+   "mAP50-95_ci95": [
+    0.36796511743197213,
+    0.5971045623202995
+   ],
+   "P_ci95": [
+    0.8736607142857143,
+    1.0
+   ],
+   "R_ci95": [
+    0.1430769230769231,
+    0.8529044595179679
+   ],
+   "fa_per_img_ci95": [
+    0.0,
+    0.1322564935064935
+   ],
+   "mAP50 gap": [
+    0.00014314590209940636,
+    -9.437504081111214e-06,
+    0.0013380356042923527
+   ],
+   "mAP50-95 gap": [
+    9.206010940887577e-05,
+    -1.201569731459351e-05,
+    0.0008299846118050347
+   ],
+   "R gap": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "berkeley_test_not_independent": {
+   "mAP50": 0.7358999745340197,
+   "mAP50-95": 0.4164409913222881,
+   "P": 0.818815331010453,
+   "R": 0.6509695290858726,
+   "hidden_R": 0.5362318840579711,
+   "fa_per_img": 0.1566265060240964,
+   "threshold": 0.38,
+   "mAP50_ci95": [
+    0.6758944085789256,
+    0.7831751992681686
+   ],
+   "mAP50-95_ci95": [
+    0.3643598987072234,
+    0.48698680508625214
+   ],
+   "P_ci95": [
+    0.7666705827067669,
+    0.8681633032066361
+   ],
+   "R_ci95": [
+    0.5906043887147335,
+    0.71170075548185
+   ],
+   "hidden_R_ci95": [
+    0.4560883620689655,
+    0.6242634889109565
+   ],
+   "fa_per_img_ci95": [
+    0.07801398777644761,
+    0.2309721685349826
+   ],
+   "mAP50 gap": [
+    -7.480714329866078e-05,
+    -0.00023049216561895068,
+    8.847954976217706e-05
+   ],
+   "mAP50-95 gap": [
+    -6.654068636002819e-05,
+    -0.00036027396026169084,
+    0.0001743337148556261
+   ],
+   "R gap": [
+    -0.0027700831024930483,
+    -0.011764705882352958,
+    0.0
+   ]
+  }
+ }
+}

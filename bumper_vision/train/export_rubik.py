@@ -1,16 +1,18 @@
-"""Export a trained YOLO11 to the uint8 TFLite layout that PhotonVision's TFLiteJNI reads on a Rubik Pi 3, without Qualcomm's cloud.
+"""Export a trained YOLO11 to the TFLite layout that PhotonVision's TFLiteJNI reads on a Rubik Pi 3, without Qualcomm's cloud.
 
     <export venv>/bin/python train/export_rubik.py runs/train3/main/r23all_yolo11s_s0/weights/best.pt runs/train3/export/s.tflite \
         --manifest train/calibration/r2all_s0_real429.txt
 
 PhotonVision's own notebook sends the model to Qualcomm AI Hub. This writes the same inputs and outputs locally:
-image [1, 640, 640, 3] RGB, boxes [1, 8400, 4] as corners in pixels, scores [1, 8400], class_idx [1, 8400], all uint8, in that order.
+image [1, 640, 640, 3] RGB, boxes [1, 8400, 4] as corners in pixels, scores [1, 8400], class_idx [1, 8400], in that order.
 The venv needs tensorflow, tf-keras, onnx, onnx2tf, onnxsim, onnx-graphsurgeon, sng4onnx, ai-edge-litert, torch and ultralytics.
 
 INT8 calibrates on the images of a calibration.py manifest, whose hashes must match. Weights are per channel unless
 --per-tensor. --float keeps more of the network in floating point on the CPU: first (the first convolution with its
 activation), last (the last convolution of each output branch and everything after it), box (all of the box branch
 after the neck) and scores (all of the score branch after the neck). Inputs and outputs stay bytes either way.
+--fp16 writes a float16-weight / float32-I/O candidate (no calibration needed); --float-only writes float32 only.
+Every written .tflite gets a complete <file>.meta.json sidecar with hashes, tensor layouts/scales, op breakdown and versions.
 """
 
 import argparse
@@ -18,17 +20,23 @@ import copy
 import hashlib
 import json
 import os
+import platform
 import shutil
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
 
+import ai_edge_litert  # noqa: E402
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
+import onnx  # noqa: E402
 import onnx2tf  # noqa: E402
 import tensorflow as tf  # noqa: E402
 import torch  # noqa: E402
+import ultralytics  # noqa: E402
+from ai_edge_litert.interpreter import Interpreter  # noqa: E402
 from calibration import read as read_manifest  # noqa: E402
 from tensorflow.lite.python import schema_py_generated as schema  # noqa: E402
 from tensorflow.lite.tools import flatbuffer_utils  # noqa: E402
@@ -39,6 +47,8 @@ from ultralytics.utils.tal import make_anchors  # noqa: E402
 SIZE = 640
 TensorType = schema.TensorType
 HERE = Path(__file__).resolve().parent
+OPCODE_NAMES = {v: k for k, v in vars(schema.BuiltinOperator).items() if isinstance(v, int)}
+TENSOR_TYPE_NAMES = {v: k for k, v in vars(TensorType).items() if isinstance(v, int)}
 
 
 def letterbox(image):
@@ -258,19 +268,125 @@ def branch(content, boxes):
     return output_names(graph, inside)
 
 
+def inspect_tflite(path):
+    """Return tensor layout, quantization parameters, op counts and dtype breakdown for a TFLite file."""
+    path = Path(path)
+    model, graph = graph_of(path.read_bytes())
+    by_dtype = Counter()
+    by_op = Counter()
+    for op in graph.operators:
+        op_name = OPCODE_NAMES.get(kind(model, op), str(kind(model, op)))
+        dtype_name = TENSOR_TYPE_NAMES.get(graph.tensors[op.outputs[0]].type, "UNKNOWN")
+        by_dtype[dtype_name] += 1
+        by_op[f"{op_name}:{dtype_name}"] += 1
+    reader = Interpreter(str(path))
+    def describe(details):
+        return [
+            {
+                "name": d["name"],
+                "shape": [int(x) for x in d["shape"]],
+                "dtype": d["dtype"].__name__,
+                "scale": float(d["quantization"][0]),
+                "zero_point": int(d["quantization"][1]),
+            }
+            for d in details
+        ]
+    float_steps = by_dtype["FLOAT32"] + by_dtype["FLOAT16"]
+    int8_steps = by_dtype["INT8"] + by_dtype["UINT8"]
+    return {
+        "size_bytes": path.stat().st_size,
+        "input_size": SIZE,
+        "steps": len(graph.operators),
+        "float_steps": int(float_steps),
+        "int8_steps": int(int8_steps),
+        "op_counts_by_dtype": dict(sorted(by_dtype.items())),
+        "op_breakdown": dict(by_op.most_common()),
+        "inputs": describe(reader.get_input_details()),
+        "outputs": describe(reader.get_output_details()),
+    }
+
+
+def tool_versions():
+    return {
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "ultralytics": ultralytics.__version__,
+        "tensorflow": tf.__version__,
+        "onnx": onnx.__version__,
+        "onnx2tf": onnx2tf.__version__,
+        "ai_edge_litert": getattr(ai_edge_litert, "__version__", "unknown"),
+    }
+
+
+def detect_masking(weights_path, requested):
+    if requested:
+        return requested
+    record = Path(weights_path).resolve().parent.parent / "masking"
+    if record.exists():
+        return record.read_text().strip()
+    return "unmasked"
+
+
+def write_meta(path, *, weights, manifest, calibration_images, quant_mode, whole, float_parts, per_tensor, arm, seed, masked):
+    path = Path(path)
+    info = inspect_tflite(path)
+    meta = {
+        "model": path.name,
+        "model_sha256": sha256(path),
+        "weights": str(weights),
+        "weights_sha256": sha256(weights),
+        "arm": arm,
+        "seed": seed,
+        "masked": detect_masking(weights, masked),
+        "manifest": manifest.name if manifest else None,
+        "manifest_sha256": sha256(manifest) if manifest else None,
+        "calibration_images": int(calibration_images),
+        "quantization_mode": quant_mode,
+        "whole": bool(whole),
+        "float": list(float_parts),
+        "per_tensor": bool(per_tensor),
+        **info,
+        "tool_versions": tool_versions(),
+    }
+    Path(f"{path}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+    print(
+        f"{path.name}: {meta['size_bytes'] / 1e6:.2f} MB, {meta['quantization_mode']}, "
+        f"{meta['float_steps']} float / {meta['int8_steps']} int8 of {meta['steps']} steps"
+    )
+    for tensor in meta["inputs"] + meta["outputs"]:
+        print(" ", tensor["name"], tensor["shape"], tensor["dtype"], (tensor["scale"], tensor["zero_point"]))
+    return meta
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("weights", type=Path)
     p.add_argument("out", type=Path)
-    p.add_argument("--manifest", type=Path, required=True, help="calibration images, from calibration.py")
+    p.add_argument("--manifest", type=Path, help="calibration images, from calibration.py (required for INT8)")
     p.add_argument("--data", type=Path, default=HERE.parent / "data/train640_r3", help="the folder the manifest's paths start from")
-    p.add_argument("--also-float", action="store_true", help="also write <out>_float.tflite, to separate conversion from quantization")
+    p.add_argument("--also-float", action="store_true", help="also write <out>_float.tflite with its meta.json")
+    p.add_argument("--fp16", action="store_true", help="export float16-weight / float32-I/O TFLite (no calibration)")
+    p.add_argument("--float-only", action="store_true", help="export float32 TFLite only (no calibration)")
     p.add_argument("--whole", action="store_true", help="quantize every step, the box arithmetic too")
     p.add_argument("--float", nargs="*", default=[], choices=("first", "last", "box", "scores"), help="also keep these in floating point")
     p.add_argument("--per-tensor", action="store_true", help="one scale per weight tensor instead of per output channel")
+    p.add_argument("--arm", help="training arm name recorded in the sidecar")
+    p.add_argument("--seed", type=int, help="training seed recorded in the sidecar")
+    p.add_argument("--masked", choices=("masked", "unmasked"), help="ignore.json masking state (auto-detected from run dir if omitted)")
     args = p.parse_args()
-    args.manifest = args.manifest.resolve()
-    calibration = read_manifest(args.manifest, args.data)
+
+    if args.fp16 and args.float_only:
+        p.error("--fp16 and --float-only are mutually exclusive")
+    if (args.fp16 or args.float_only) and (args.whole or args.float or args.per_tensor):
+        p.error("--fp16 / --float-only cannot be combined with INT8 flags (--whole, --float, --per-tensor)")
+    if not (args.fp16 or args.float_only):
+        if args.manifest is None:
+            p.error("--manifest is required for INT8 export")
+        args.manifest = args.manifest.resolve()
+        calibration = read_manifest(args.manifest, args.data)
+    else:
+        args.manifest = None
+        calibration = []
 
     model = Corners(YOLO(args.weights).model.fuse().eval().float())
     for module in model.modules():
@@ -295,40 +411,50 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     plain = converter().convert()
     if args.also_float:
-        write(args.out.with_name(f"{args.out.stem}_float.tflite"), plain)
-    quantized = converter()
-    quantized.optimizations = [tf.lite.Optimize.DEFAULT]
-    quantized.representative_dataset = lambda: calibration_batches(calibration)
-    quantized._experimental_disable_per_channel = args.per_tensor
-    quantized.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8, tf.lite.OpsSet.TFLITE_BUILTINS]
-    quantized.inference_input_type = quantized.inference_output_type = tf.uint8
-    if args.whole:
-        write(args.out, quantized.convert())
-    else:
-        # In 8 bits these steps round to 3 to 5 pixels each, more than a far bumper is tall. They are a few thousand
-        # additions, so they stay in floating point on the CPU and only the result is rounded, to 2.5 pixels.
-        kept = {"first": first_layer, "last": last_layers, "box": lambda c: branch(c, True), "scores": lambda c: branch(c, False)}
-        names = corner_steps(plain) + [name for part in args.float for name in kept[part](plain)]
-        options = tf.lite.experimental.QuantizationDebugOptions(denylisted_nodes=sorted(set(names)))
-        debugger = tf.lite.experimental.QuantizationDebugger(
-            converter=quantized, debug_dataset=quantized.representative_dataset, debug_options=options
+        float_path = args.out.with_name(f"{args.out.stem}_float.tflite")
+        write(float_path, plain)
+        write_meta(
+            float_path, weights=args.weights, manifest=None, calibration_images=0, quant_mode="fp32",
+            whole=False, float_parts=[], per_tensor=False, arm=args.arm, seed=args.seed, masked=args.masked,
         )
-        write(args.out, debugger.get_nondebug_quantized_model(), whole_bytes=True)
+
+    if args.float_only:
+        write(args.out, plain)
+        quant_mode = "fp32"
+    elif args.fp16:
+        fp16 = converter()
+        fp16.optimizations = [tf.lite.Optimize.DEFAULT]
+        fp16.target_spec.supported_types = [tf.float16]
+        write(args.out, fp16.convert())
+        quant_mode = "fp16"
+    else:
+        quantized = converter()
+        quantized.optimizations = [tf.lite.Optimize.DEFAULT]
+        quantized.representative_dataset = lambda: calibration_batches(calibration)
+        quantized._experimental_disable_per_channel = args.per_tensor
+        quantized.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8, tf.lite.OpsSet.TFLITE_BUILTINS]
+        quantized.inference_input_type = quantized.inference_output_type = tf.uint8
+        if args.whole:
+            write(args.out, quantized.convert())
+            quant_mode = "int8_whole"
+        else:
+            # In 8 bits these steps round to 3 to 5 pixels each, more than a far bumper is tall. They are a few thousand
+            # additions, so they stay in floating point on the CPU and only the result is rounded, to 2.5 pixels.
+            kept = {"first": first_layer, "last": last_layers, "box": lambda c: branch(c, True), "scores": lambda c: branch(c, False)}
+            names = corner_steps(plain) + [name for part in args.float for name in kept[part](plain)]
+            options = tf.lite.experimental.QuantizationDebugOptions(denylisted_nodes=sorted(set(names)))
+            debugger = tf.lite.experimental.QuantizationDebugger(
+                converter=quantized, debug_dataset=quantized.representative_dataset, debug_options=options
+            )
+            write(args.out, debugger.get_nondebug_quantized_model(), whole_bytes=True)
+            quant_mode = "int8_mixed"
     shutil.rmtree(work)
 
-    model, graph = graph_of(args.out.read_bytes())
-    floats = sum(graph.tensors[op.outputs[0]].type == TensorType.FLOAT32 for op in graph.operators)
-    print(f"{len(calibration)} calibration images, {floats} of {len(graph.operators)} steps in floating point")
-    meta = {
-        "model": args.out.name, "model_sha256": sha256(args.out), "weights": str(args.weights), "weights_sha256": sha256(args.weights),
-        "manifest": args.manifest.name, "manifest_sha256": sha256(args.manifest), "calibration_images": len(calibration),
-        "whole": args.whole, "float": args.float, "per_tensor": args.per_tensor,
-        "float_steps": int(floats), "steps": len(graph.operators),
-    }
-    Path(f"{args.out}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
-    reader = tf.lite.Interpreter(str(args.out))
-    for tensor in reader.get_input_details() + reader.get_output_details():
-        print(tensor["name"], tensor["shape"], tensor["dtype"].__name__, tensor["quantization"])
+    write_meta(
+        args.out, weights=args.weights, manifest=args.manifest, calibration_images=len(calibration),
+        quant_mode=quant_mode, whole=args.whole, float_parts=args.float, per_tensor=args.per_tensor,
+        arm=args.arm, seed=args.seed, masked=args.masked,
+    )
 
 
 if __name__ == "__main__":

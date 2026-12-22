@@ -1,5 +1,7 @@
-"""Checks of the calibration input of export_rubik.py. Run with the export venv: <export venv>/bin/python test_export.py"""
+"""Checks of the calibration input and sidecar checks of export_rubik.py. Run with the export venv: <export venv>/bin/python test_export.py"""
 
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -36,6 +38,21 @@ def test_a_changed_image_fails_its_manifest():
         assert calibration.read(manifest, root) == [root / "images/a.jpg"]
         cv2.imwrite(str(root / "images/a.jpg"), np.full((8, 8, 3), 9, np.uint8))
         assert raises(lambda: calibration.read(manifest, root))
+
+
+def test_int8_export_requires_a_manifest():
+    proc = subprocess.run(
+        [sys.executable, str(export_rubik.HERE / "export_rubik.py"), "weights.pt", "out.tflite"],
+        capture_output=True, text=True,
+    )
+    assert proc.returncode != 0
+    assert "--manifest is required" in proc.stderr
+
+
+def test_tool_versions_reports_export_stack():
+    versions = export_rubik.tool_versions()
+    for key in ("python", "torch", "ultralytics", "tensorflow", "onnx", "onnx2tf", "ai_edge_litert"):
+        assert versions.get(key), f"missing tool version for {key}"
 
 
 if __name__ == "__main__":
