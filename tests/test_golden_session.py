@@ -337,7 +337,8 @@ def test_every_golden_covers_every_field_of_state_and_controls():
 def _one_bit_off(value):
     if isinstance(value, np.ndarray):
         flat = bytearray(value.tobytes())
-        flat[-1 if value.dtype != bool else 0] ^= 1
+        lowest_byte_of_middle_item = value.size // 2 * value.itemsize
+        flat[lowest_byte_of_middle_item] ^= 1
         return np.frombuffer(bytes(flat), value.dtype).reshape(value.shape)
     if isinstance(value, bool):
         return not value
@@ -379,9 +380,9 @@ def test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream():
             changed = list(rows)
             changed[2] = _with_leaf(rows[2], name, _one_bit_off)
             pair = (changed, controls) if stream == "D_state" else (states, changed)
-            (found,) = gl.compare(golden, gl.freeze(_digests_of(*pair)))
-            assert (found.stream, found.first_tick, found.last_tick) == (stream, 2, 2), name
-            assert found.leaves in ((name,), ()), name
+            found = gl.compare(golden, gl.freeze(_digests_of(*pair)))
+            assert [(d.stream, d.first_tick, d.last_tick) for d in found] == [(stream, 2, 2)], name
+            assert found[0].leaves == (name,)
             assert (
                 golden.header["streams"][stream]["leaves"][name]
                 != (gl.freeze(_digests_of(*pair)).header["streams"][stream]["leaves"][name])

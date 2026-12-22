@@ -614,7 +614,8 @@ def compare(
             continue
         first = int(ticks[0])
         at_first = tuple(x for x, d in zip(shared, differs[first], strict=True) if d)
-        found.append(Difference(stream, first, int(ticks[-1]), len(ticks), at_first))
+        named = at_first or tuple(changed)
+        found.append(Difference(stream, first, int(ticks[-1]), len(ticks), named))
     if golden.header["epochs"][: len(live.header["epochs"])] != live.header["epochs"] or (
         whole and len(golden.header["epochs"]) != len(live.header["epochs"])
     ):

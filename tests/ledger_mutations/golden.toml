@@ -17,6 +17,7 @@ file = "pwrdrive/core/sim.py"
 old = '''self._match_running = not self._config.match.practice_mode'''
 new = '''self._match_running = bool(self._config.match.practice_mode)'''
 breaks = "the match starts by itself at reset, with no flag and no M"
+why_elsewhere = "the flag calls into Sim, and Sim decides that a match waits without it: this breaks the control"
 
 [[mutation]]
 row = "-"
@@ -30,9 +31,9 @@ breaks = "D_events alone: the match events never reach the recorder, nothing els
 row = "-"
 tests = ["tests/test_golden_session.py::test_g_autostart_equals_the_capture_on_every_stream"]
 file = "pwrdrive/core/sim.py"
-old = '''robot_turret_err=shooter.turret_error(),'''
-new = '''robot_turret_err=np.abs(shooter.turret_error()),'''
-breaks = "D_state alone: the reported aim error loses its sign"
+old = '''robot_z=z,'''
+new = '''robot_z=z.astype(np.float32).astype(np.float64),'''
+breaks = "D_state alone: the reported height of the robot is rounded to single precision"
 
 [[mutation]]
 row = "-"
@@ -336,7 +337,7 @@ row = "-"
 tests = ["tests/test_golden_session.py::test_a_bit_planted_in_a_running_session_is_reported_at_its_tick_and_stream"]
 file = "tests/golden_lib.py"
 old = '''arrays = [*sim.module_state(), *sim.module_drive_state(), *sim.power_state()]'''
-new = '''arrays = [np.round(a, 6) for a in (*sim.module_state(), *sim.module_drive_state(), *sim.power_state())]'''
+new = '''arrays = [np.round(a, 6) if a.dtype == float else a for a in (*sim.module_state(), *sim.module_drive_state(), *sim.power_state())]'''
 breaks = "D_drive is rounded before it is hashed"
 
 [[mutation]]
@@ -381,3 +382,11 @@ old = '''            problems.append(f"physics build {build} has no DELTA file")
 '''
 new = ''
 breaks = "a new physics build needs no delta file"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream"]
+file = "tests/golden_lib.py"
+old = '''named = at_first or tuple(changed)'''
+new = '''named = at_first'''
+breaks = "a field whose one-byte digests collide is not named in the report"

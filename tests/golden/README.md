@@ -74,8 +74,9 @@ Anything else is an error. `-0.0` and `0.0` differ, and so do two NaNs with diff
 and for each stream the full SHA-256 over all its tick values (`chain`) and one over each field.
 `<scenario>.npz` holds, per stream, the first 4 bytes of every tick value (`<stream>.tick`) and the
 first byte of every field digest on every tick (`<stream>.leaf`). The chains decide equality; the
-truncated values find the tick and the field. One byte can miss a changed field 1 time in 256; the
-stream and the tick are still right, and the field's own chain still differs.
+truncated values find the tick and the field. One byte can miss a changed field 1 time in 256
+(`shoot` on and off with one robot is such a pair); the stream and the tick are still right, and the
+report then names the fields whose chains differ.
 
 A session shorter than its golden is compared over its own ticks with the truncated values only.
 The suite does this for the CAD match (2,700 of 8,700 ticks). `PWRDRIVE_GOLDEN_FULL=1` or the capture
