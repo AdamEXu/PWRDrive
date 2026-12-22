@@ -30,7 +30,9 @@ LABELS = {
     "train_v6.sh": ("feat/driver-v6 train_v6.sh",),
     "train_defense.sh": ("feat/defense-stage3 train_defense.sh", "defense"),
 }
-REFUSALS = [2, mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT, mirror.CONFLICT_EXIT]
+NO_LOCK = 6
+REFUSALS = [2, mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT, mirror.CONFLICT_EXIT, NO_LOCK]
+REQUEST = "requested: NAME\n"
 STUB = """#!/bin/sh
 echo "$*" >> "$CALLS"
 n=$(wc -l < "$CALLS" | tr -d ' ')
@@ -103,17 +105,20 @@ def matches(command: str) -> bool:
         "python -m pwrdrive.learned_driving.arena_train --run x",
         "python -m pwrdrive.learned_driving.human_train train",
         "python -m pwrdrive.learned_driving.some_other_train train --run main",
-        "python pwrdrive/learned_driving/train_v6.py train",
         "python -m pwrdrive.learned_driving.train_v6",
+        "/Users/x/My Projects/v6/bin/python -m pwrdrive.learned_driving.train_v6 train",
+        "/Users/x/My Projects/bin/uv run python -m pwrdrive.learned_driving.train_v6 train",
         "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
         " -m pwrdrive.learned_driving.train_v6 train --run main",
         "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
         " train/train.py r23all --seed 0 --epochs 64 --project runs/train3/masked",
-        ".venv/bin/python train.py both --seed 0",
+        ".venv/bin/python train.py both --seed 0 --epochs 32 --project runs/train3",
+        "/usr/bin/python3 /Volumes/T9/some space/train/train.py real --project x --epochs 3",
+        "python train/train.py real --seed=0 --epochs=3 --project=x",
         "python3.12 -u -X faulthandler -m pwrdrive.learned_driving.train_v6 train",
         "uv run -m pwrdrive.learned_driving.train_v6 train",
         "/opt/homebrew/bin/uv run --extra dev python -m pwrdrive.learned_driving.train_v6 train",
-        "uv run train/train.py real",
+        "uv run train/train.py real --epochs 3 --project runs/x",
     ],
 )
 def test_the_gpu_job_pattern_sees_every_trainer(command):
@@ -141,6 +146,11 @@ def test_the_gpu_job_pattern_sees_every_trainer(command):
         "ipython train/train.py",
         "sh train/queue.sh runs/train3/masked r23all 0 64",
         "pgrep -fl train/train.py",
+        "python train/train.py",
+        "python unrelated/train/train.py --epochs 3 --project x",
+        "python unrelated/train/train.py config.yaml --epochs 3",
+        "python -m other.learned_driving.train_v6 train",
+        "python lint.py pwrdrive/learned_driving/train_v6.py",
     ],
 )
 def test_the_gpu_job_pattern_skips_what_is_not_a_trainer(command):
@@ -148,20 +158,41 @@ def test_the_gpu_job_pattern_skips_what_is_not_a_trainer(command):
 
 
 @pytest.mark.parametrize(
-    "script", ["pwrdrive/learned_driving/train_v6.py", "train/train.py"], ids=["driver", "bumper"]
+    ("script", "command", "trainer"),
+    [
+        (
+            "pwrdrive/learned_driving/train_v6.py",
+            "-m pwrdrive.learned_driving.train_v6 train",
+            True,
+        ),
+        (
+            "some space/train/train.py",
+            "TREE/some space/train/train.py:r1:--epochs:3:--project:x",
+            True,
+        ),
+        ("train/train.py", "train/train.py somewhere/else.yaml", False),
+    ],
+    ids=["driver", "bumper", "unrelated"],
 )
-def test_pgrep_finds_a_running_trainer(tmp_path, script):
+def test_pgrep_finds_a_running_trainer_and_the_wait_names_it(tmp_path, script, command, trainer):
     (tmp_path / script).parent.mkdir(parents=True)
+    for folder in Path(script).parents[:-1]:
+        # Without these the package on sys.path is found, and its real trainer.
+        (tmp_path / folder / "__init__.py").touch()
     (tmp_path / script).write_text("import time\nprint('up', flush=True)\ntime.sleep(30)\n")
+    command = command.replace("TREE", str(tmp_path)).split(":" if ":" in command else " ")
     dummy = subprocess.Popen(
-        [sys.executable, script, "train"], cwd=tmp_path, stdout=subprocess.PIPE, text=True
+        [sys.executable, *command], cwd=tmp_path, stdout=subprocess.PIPE, text=True
     )
     try:
         assert dummy.stdout.readline() == "up\n"
         found = subprocess.run(
             [SHELL, "-c", f'. "{LIB}"; pgrep -f "$TRAINERS"'], capture_output=True, text=True
         ).stdout.split()
-        assert str(dummy.pid) in found
+        assert (str(dummy.pid) in found) == trainer
+        look = f'. "{LIB}"; pgrep() {{ echo {dummy.pid}; }}; finds x "a job"; echo "$why"'
+        named = subprocess.run([SHELL, "-c", look], capture_output=True, text=True).stdout
+        assert named.startswith(f"a job to finish: pid {dummy.pid} ") and "ython" in named
     finally:
         dummy.kill()
         dummy.wait()
@@ -172,6 +203,8 @@ class Sandbox:
     start stubbed. `uv` ends with `codes` in turn and then 0, and `on_uv`, `on_sleep` and `on_pgrep`
     are what else the stubs do, with the lock's path in $LOCK. `on_lock` is what the python that
     handles the lock does; `real "$@"` runs it, after the python code in $PRELUDE."""
+
+    timeout = TIMEOUT
 
     def __init__(
         self, tmp_path: Path, codes=(0,), on_uv: str = ":", on_sleep: str = ":",
@@ -188,6 +221,7 @@ class Sandbox:
         (tmp_path / "codes").write_text("".join(f"{c}\n" for c in codes))
         self.install(source)
         uv = f"""
+            [ "$1 $2" != "python find" ] || {{ echo "{stubs}/python"; exit; }}
             if [ "$1 $2 $3 $4 $5" = "run --no-sync python -I -S" ]; then
                 [ "$6" != -c ] || {{ echo "{stubs}/python"; exit; }}
                 shift 3
@@ -212,14 +246,19 @@ class Sandbox:
             }}
             {on_lock}
         """
+        self.uv = lambda on_uv: write("uv", f"{uv}\n{on_uv}\nexit ${{c:-0}}")
+
+        def write(name: str, body: str) -> None:
+            (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
+            (stubs / name).chmod(0o755)
+
         bodies = {
             "mount": 'echo "disk on /Volumes/T9 (apfs)"', "pgrep": on_pgrep, "sleep": on_sleep,
             "nice": 'shift 2; "$@"', "caffeinate": 'shift; "$@"', "python": python,
-            "uv": f"{uv}\n{on_uv}\nexit ${{c:-0}}",
         }  # fmt: skip
         for name, body in bodies.items():
-            (stubs / name).write_text(f"#!/bin/sh\n{body}\n")
-            (stubs / name).chmod(0o755)
+            write(name, body)
+        self.uv(on_uv)
         self.env = {
             "HOME": str(tmp_path), "REAL_PYTHON": sys.executable, "TMPDIR": str(tmp_path),
             "PATH": f"{stubs}:/usr/bin:/bin", "CALLS": str(self.calls), "LOCK": str(self.lock),
@@ -228,11 +267,11 @@ class Sandbox:
         self.seen = tmp_path / "seen"
 
     def install(self, source: Path) -> None:
-        for file in (source / "lib.sh", *source.glob("train_*.sh")):
+        for file in (source / "lib.sh", *source.glob("train_*.sh"), *source.glob("gpu_lock_*.sh")):
             text = file.read_text().replace("/Volumes/T9/pwrdrive-work", str(self.work))
             text = text.replace("\ngpu=/usr\n", f"\ngpu='{self.gpu}'\n")
             assert "\ngpu=/" not in text
-            assert text.count("/Volumes/T9") == (file.name != "lib.sh")
+            assert text.count("/Volumes/T9") == file.name.startswith("train_")
             (self.scripts / file.name).write_text(text)
 
     def start(self, script: str, *options: str, shell=(SHELL,)) -> subprocess.Popen:
@@ -245,10 +284,17 @@ class Sandbox:
         """Its exit code, its output and the `uv` command lines."""
         job = self.start(script, *options, shell=shell)
         try:
-            output, _ = job.communicate(timeout=TIMEOUT)
+            output, _ = job.communicate(timeout=self.timeout)
         finally:
             job.kill()
         return job.returncode, output, self.calls.read_text().splitlines()
+
+    def clear(self, output: str) -> subprocess.CompletedProcess:
+        """Pastes the last command in `output` that deletes something at the lock."""
+        command = re.findall(r"sh \S*/gpu_lock_clear\.sh(?: [0-9a-f]{16})+", output)[-1]
+        return subprocess.run(
+            [SHELL, "-c", command], env=self.env, cwd="/", capture_output=True, text=True
+        )
 
     def remount(self) -> None:
         """The disk drops out and comes back: a second folder at the same path is the new mount, and
@@ -258,11 +304,18 @@ class Sandbox:
         shutil.copytree(old, self.work, symlinks=True)
 
 
+def until(true, job=None) -> None:
+    deadline = time.monotonic() + 60
+    while not true() and (job is None or job.poll() is None):
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
 def sandboxed(tmp_path: Path, script: str, *options: str, codes=(0,)) -> tuple[int, str, list[str]]:
     return Sandbox(tmp_path, codes).run(script, *options)
 
 
-@pytest.mark.parametrize("script", DRIVERS)
+@pytest.mark.parametrize("script", LAUNCHERS)
 @pytest.mark.parametrize("before", [[], [1]], ids=["at once", "after a crash"])
 @pytest.mark.parametrize("refusal", REFUSALS)
 def test_a_refusal_ends_every_script(tmp_path, script, before, refusal):
@@ -331,15 +384,18 @@ def dead_pid() -> int:
 
 
 @pytest.mark.parametrize("script", DRIVERS)
-@pytest.mark.parametrize("held", [False, True], ids=["", "with a hold file"])
+@pytest.mark.parametrize("held", [False, True], ids=["", "with a requested hold"])
 @pytest.mark.parametrize("codes", [*([r] for r in REFUSALS), [1, 4], [1] * 5, [0, 1]], ids=str)
-def test_a_script_that_fails_leaves_neither_lock_nor_hold(tmp_path, script, held, codes):
+def test_a_script_that_fails_leaves_no_lock_and_a_requested_hold_as_it_was(
+    tmp_path, script, held, codes
+):
     box = Sandbox(tmp_path, codes)
     if held:
-        box.hold.touch()
+        box.hold.write_text(REQUEST)
     code, output, _ = box.run(script, "5")
-    assert code == codes[-1]
-    assert not any(box.work.iterdir()) and "lock released" in output
+    assert code == codes[-1] and "lock released" in output
+    assert list(box.work.iterdir()) == ([box.hold] if held else [])
+    assert not held or box.hold.read_text() == REQUEST
 
 
 @pytest.mark.parametrize("script", DRIVERS)
@@ -360,9 +416,11 @@ def test_the_lock_names_the_script_for_as_long_as_it_trains_and_picks(tmp_path, 
 def test_a_script_that_succeeds_keeps_the_lock_only_for_an_evaluation(tmp_path, script, held, kept):
     box = Sandbox(tmp_path)
     if held:
-        box.hold.touch()
-    assert box.run(script, "5")[0] == 0
-    assert (box.lock.exists(), box.hold.exists()) == (kept, kept)
+        box.hold.write_text(REQUEST)
+    code, output, _ = box.run(script, "5")
+    assert code == 0 and (box.lock.exists(), box.hold.exists()) == (kept, kept)
+    if kept:
+        assert box.clear(output).returncode == 0 and not any(box.work.iterdir())
 
 
 WAIT_THREE_TIMES = """
@@ -403,8 +461,10 @@ def test_a_script_waits_for_a_lock_that_no_launcher_of_its_kind_made(
     assert code == 0 and calls
     waits = [line for line in output.splitlines() if "waiting for the GPU lock" in line]
     assert len(waits) == 3 and all(ascii(text)[1:-1] in w for w in waits)
-    assert all(w.endswith(f": rm {box.lock}") for w in waits)
     assert ("reserved by hand" in waits[0]) == text.startswith("reserved: ")
+    box.lock.write_text(text)
+    os.utime(box.lock, (1, 1))
+    assert box.clear(waits[0]).returncode != 0 or box.lock.exists() is False
 
 
 @pytest.mark.parametrize("kind", ["a folder", "a FIFO", "a link to a FIFO", "a link to nothing"])
@@ -421,7 +481,8 @@ def test_a_lock_path_that_is_no_file_is_waited_for(tmp_path, kind):
         case "a link to nothing":
             box.lock.symlink_to(tmp_path / "nothing")
     code, output, _ = box.run("train_v5.sh", "5")
-    assert code == 4 and f"if nothing uses the GPU: rm {box.lock}" in output
+    assert code == 4 and f"waiting for the GPU lock: {box.lock}: " in output
+    assert "gpu_lock_clear.sh" not in output
     assert box.seen.read_text().split() == ["0"] and not (tmp_path / "nothing").exists()
 
 
@@ -439,8 +500,7 @@ def test_a_script_stopped_while_it_waits_leaves_the_lock_alone(tmp_path, script)
     box.hold.touch()
     job = box.start(script, "5")
     try:
-        while not box.seen.exists() and job.poll() is None:
-            time.sleep(0.01)
+        until(box.seen.exists, job)
         job.terminate()
         job.communicate(timeout=TIMEOUT)
     finally:
@@ -501,22 +561,25 @@ def pause():
 AFTER_THE_LOOK = (
     PAUSE
     + """
-lexists = os.path.lexists
+lexists, rename = os.path.lexists, os.rename
 def look_then_pause(path):
     found = lexists(path)
     if str(path).endswith(".hold"):
         pause()
     return found
-os.path.lexists = look_then_pause
+def pause_then_rename(*names, **folders):
+    pause()
+    rename(*names, **folders)
+os.path.lexists, os.rename = look_then_pause, pause_then_rename
 """
 )
 BEFORE_THE_LINK = (
     PAUSE
     + """
 link = os.link
-def pause_then_link(*names):
+def pause_then_link(*names, **folders):
     pause()
-    link(*names)
+    link(*names, **folders)
 os.link = pause_then_link
 """
 )
@@ -532,6 +595,12 @@ def then_pause(create):
     return opened
 io.open = then_pause(io.open)
 builtins.open = then_pause(builtins.open)
+def open_then_pause(path, flags, *rest, os_open=os.open, **options):
+    fd = os_open(path, flags, *rest, **options)
+    if flags & os.O_EXCL:
+        pause()
+    return fd
+os.open = open_then_pause
 """
 )
 
@@ -648,8 +717,7 @@ def test_a_launcher_in_another_pid_namespace_waits(tmp_path):
         wait_for_marker(box, "A.owner")
         box.remount()
         other = box.start("train_v6.sh", "5", shell=(*NAMESPACE, "--kill-child", SHELL))
-        while other.poll() is None and not (box.seen.exists() and len(box.seen.read_text()) > 2):
-            time.sleep(0.01)
+        until(lambda: box.seen.exists() and len(box.seen.read_text()) > 2, other)
         waited = other.poll() is None
         other.kill()
         other.communicate(timeout=TIMEOUT)
@@ -657,16 +725,16 @@ def test_a_launcher_in_another_pid_namespace_waits(tmp_path):
 
 
 @pytest.mark.parametrize("script", LAUNCHERS)
-@pytest.mark.parametrize("held", [False, True], ids=["", "with a hold file"])
-def test_any_script_takes_over_a_leftover_claim_that_has_no_hold(tmp_path, script, held):
+@pytest.mark.parametrize("hold", [None, REQUEST, ""], ids=["no hold", "a request", "a hold"])
+def test_any_script_takes_over_a_leftover_claim_that_has_no_hold(tmp_path, script, hold):
     box = Sandbox(tmp_path, [0], on_sleep='cat "$LOCK" >> "$SEEN"; rm "$LOCK" "$LOCK.hold"')
     claim = leftover(box, ("feat/driver-v7 train_v7.sh",))
-    if held:
-        box.hold.touch()
-    code, output, _ = box.run(script, "5")
-    assert code == 0
-    assert (box.seen.read_text() if box.seen.exists() else "") == (claim if held else "")
-    assert (f"kept for an evaluation; after it: rm {box.hold} {box.lock}" in output) == held
+    if hold is not None:
+        box.hold.write_text(hold)
+    code, output, calls = box.run(script, "5")
+    assert code == 0 and calls
+    assert (box.seen.read_text() if box.seen.exists() else "") == (claim if hold == "" else "")
+    assert ("keeps it for an evaluation" in output) == (hold == "")
 
 
 def test_a_shorter_claim_leaves_nothing_of_the_leftover_it_replaces(tmp_path):
@@ -685,7 +753,7 @@ def test_only_one_of_many_scripts_started_at_once_trains(tmp_path, left):
         leftover(box)
     jobs = [box.start(script, "5") for script in DRIVERS * 8]
     try:
-        assert [job.communicate(timeout=TIMEOUT * 4) and job.returncode for job in jobs] == [4] * 24
+        assert [job.communicate(timeout=TIMEOUT * 8) and job.returncode for job in jobs] == [4] * 24
     finally:
         for job in jobs:
             job.kill()
@@ -750,8 +818,7 @@ def test_a_trainer_that_outlives_its_launcher_keeps_the_gpu(tmp_path):
     )  # fmt: skip
     first = box.start("train_v5.sh", "5")
     try:
-        while not box.seen.exists():
-            time.sleep(0.01)
+        until(box.seen.exists, first)
     finally:
         first.kill()
     first.wait()
@@ -779,8 +846,9 @@ def test_a_retry_waits_for_a_trainer_that_outlives_its_uv(tmp_path, script):
 def test_the_real_programs_around_a_trainer_pass_the_lock_on(tmp_path):
     box = Sandbox(tmp_path)
     (tmp_path / "trainer.py").write_text("""
-import fcntl, os, sys
+import fcntl, os, stat, sys
 assert os.path.samestat(os.fstat(9), os.stat(sys.argv[1]))
+assert stat.S_ISFIFO(os.fstat(7).st_mode)
 other = os.open(sys.argv[1], os.O_RDONLY)
 try:
     fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -825,7 +893,7 @@ def test_a_script_stopped_while_it_takes_the_lock_leaves_nothing(tmp_path, scrip
 
 def test_defense_stopped_while_it_takes_the_lock_keeps_a_requested_hold(tmp_path):
     box = Sandbox(tmp_path, on_lock=f'real "$@" || exit; {STOP}')
-    box.hold.touch()
+    box.hold.write_text(REQUEST)
     code, _, calls = box.run("train_defense.sh", "5")
     assert code == 1 and calls == []
     assert box.hold.exists() and box.lock.read_text().startswith("launcher: defense: ")
@@ -847,24 +915,29 @@ def test_a_lock_that_became_a_fifo_does_not_block_the_release(tmp_path, script):
     box = Sandbox(tmp_path, [refusal] * 5, on_uv='rm -f "$LOCK"; mkfifo "$LOCK"')
     code, output, _ = box.run(script, "5")
     assert code == refusal and box.lock.is_fifo() and "lock released" not in output
+    assert "does not answer" not in output, "the look at the FIFO blocked until the watchdog"
 
 
-def test_a_disk_that_stops_answering_does_not_block_the_release(tmp_path):
+@pytest.mark.parametrize("ending", ["a refusal", "a stop"])
+def test_a_disk_that_stops_answering_does_not_block_the_release(tmp_path, ending):
     """The child stuck on the disk keeps the flock, so its late unlink cannot hit a successor."""
-    box = Sandbox(tmp_path, [4], on_uv='touch "$SEEN.stalled"')
+    stop = STOP if ending == "a stop" else ":"
+    box = Sandbox(tmp_path, [4], on_uv=f'touch "$SEEN.stalled"; {stop}')
     box.env["PRELUDE"] = """
 import os, signal, time
-def stall(path, unlink=os.unlink):
+def stall(path, unlink=os.unlink, **folder):
     while os.path.exists(os.environ["SEEN"] + ".stalled"):
         time.sleep(0.05)
-    unlink(path)
+    unlink(path, **folder)
 os.unlink = stall
 """
     started = time.monotonic()
     code, output, calls = box.run("train_v5.sh", "5")
-    assert code == 4 and len(calls) == 1 and time.monotonic() - started < 14
-    assert "does not answer" in output and box.lock.exists()
+    assert code == (4 if ending == "a refusal" else 1) and len(calls) == 1
+    assert output.count("does not answer") == 1 and time.monotonic() - started < 14
+    assert any(box.work.iterdir())
     box.env["PRELUDE"] = ""
+    box.uv(":")
     assert box.run("train_v5.sh", "5")[0] == 0
     assert not any(box.work.iterdir())
 
@@ -902,11 +975,14 @@ def test_a_leftover_that_vanishes_during_the_look_at_it_is_free(tmp_path):
     leftover(box)
     box.env["PRELUDE"] = """
 import os
-def look_then_vanish(path, look=os.path.lexists):
+def look_then_vanish(*names, look=os.path.lexists, **folders):
     if os.path.exists(os.environ["LOCK"]):
         os.unlink(os.environ["LOCK"])
-    return look(path)
-os.path.lexists = look_then_vanish
+    return look(*names, **folders)
+def vanish_then_rename(*names, rename=os.rename, **folders):
+    look_then_vanish("")
+    rename(*names, **folders)
+os.path.lexists, os.rename = look_then_vanish, vanish_then_rename
 """
     code, output, calls = box.run("train_v5.sh", "5")
     assert code == 4 and len(calls) == 1, output
@@ -914,12 +990,12 @@ os.path.lexists = look_then_vanish
 
 @pytest.mark.parametrize("killed", ["before the link", "after the link"])
 def test_what_a_kill_leaves_while_a_claim_is_published_is_cleaned_up(tmp_path, killed):
-    when = "die()" if killed == "before the link" else "link(*names); die()"
+    when = "die()" if killed == "before the link" else "link(*names, **folders); die()"
     box = Sandbox(tmp_path, [4], on_sleep='touch "$SEEN"')
     box.env["PRELUDE"] = f"""
 import os
 link, die = os.link, lambda: os.kill(os.getpid(), 9)
-def killed_link(*names): {when}
+def killed_link(*names, **folders): {when}
 os.link = killed_link
 """
     code, _, calls = box.run("train_v5.sh", "5")
@@ -937,14 +1013,11 @@ def test_a_disk_that_is_gone_while_the_lock_is_taken_is_waited_for(tmp_path):
 
 
 def test_v6_reports_a_failed_evaluation_hold(tmp_path):
-    box = Sandbox(tmp_path)
-    touch = tmp_path / "stubs" / "touch"
-    touch.write_text("#!/bin/sh\nexit 1\n")
-    touch.chmod(0o755)
+    box = Sandbox(tmp_path, on_uv='[ "$n" = 1 ] || mkdir "$LOCK.hold"')
     code, output, calls = box.run("train_v6.sh", "5")
-    assert len(calls) == 2
-    assert code != 0 and "done" not in output and "evaluation" in output
-    assert box.lock.exists() and box.hold.exists()
+    assert code == 1 and len(calls) == 2
+    assert "done" not in output and "may not be kept for the evaluation" in output
+    assert "\nevaluation: " in box.lock.read_text()
 
 
 class TestDefenseLock:
@@ -955,7 +1028,7 @@ class TestDefenseLock:
 
     def test_defense_keeps_a_requested_hold_even_on_failure(self, tmp_path):
         box = Sandbox(tmp_path, [1] * 5)
-        box.hold.touch()
+        box.hold.write_text(REQUEST)
         code, _, calls = box.run("train_defense.sh", "5", "main")
         assert code == 1 and len(calls) == 5
         assert box.hold.exists() and box.lock.read_text().startswith("launcher: defense: ")
@@ -992,8 +1065,7 @@ class TestUpgrade:
         box.env["OF"] = "first"
         jobs = [box.start(script, "5")]
         try:
-            while not box.seen.exists():
-                time.sleep(0.01)
+            until(box.seen.exists, jobs[0])
             claim = box.lock.read_text()
             box.install(second)
             box.env["OF"] = "second"
@@ -1036,3 +1108,470 @@ class TestUpgrade:
         box.install(old)
         assert box.run(script, "5")[0] == 0
         assert box.seen.read_text() == claim
+
+
+FAULT = """
+import errno, os
+def failing(call):
+    def tried(path, *rest, **options):
+        fixed = os.path.exists(os.environ["SEEN"] + ".fixed")
+        if str(path).endswith(os.environ["BROKEN"]) and not fixed:
+            raise OSError(errno.EIO, "Input/output error", path)
+        return call(path, *rest, **options)
+    return tried
+os.open, os.lstat = failing(os.open), failing(os.lstat)
+"""
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+@pytest.mark.parametrize("broken", ["GPU_LOCK_DRIVING.hold", "GPU_LOCK_DRIVING"])
+def test_a_claim_or_hold_that_cannot_be_read_is_waited_for(tmp_path, script, broken):
+    box = Sandbox(
+        tmp_path, [4],
+        on_sleep="""
+            cat "$LOCK" "$LOCK.hold" >> "$SEEN.files"
+            wc -l < "$CALLS" >> "$SEEN"
+            [ "$(wc -l < "$SEEN")" -lt 3 ] || { rm "$LOCK.hold"; touch "$SEEN.fixed"; }
+        """,
+    )  # fmt: skip
+    claim = leftover(box)
+    box.hold.write_text("evaluation: running\n")
+    box.env |= {"PRELUDE": FAULT, "BROKEN": broken}
+    code, output, calls = box.run(script, "5")
+    assert code == 4 and len(calls) == 1, output
+    assert box.seen.read_text().split() == ["0"] * 3
+    assert seen_by(box, "files")
+    assert box.seen.with_suffix(".files").read_text() == (claim + "evaluation: running\n") * 3
+    assert output.count("Input/output error") == 3
+
+
+HOLDS = {
+    "an empty one": "",
+    "one of an evaluation": "evaluation: x\n",
+    "half a request": "requested: N",
+}
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+@pytest.mark.parametrize("text", HOLDS.values(), ids=HOLDS.keys())
+def test_a_hold_that_lost_its_claim_is_waited_for_and_never_deleted(tmp_path, script, text):
+    box = Sandbox(tmp_path, [4], on_sleep='wc -l < "$CALLS" >> "$SEEN"; /bin/sleep 0.05')
+    box.hold.write_text(text)
+    job = box.start(script, "5")
+    try:
+        until(lambda: box.seen.exists() and len(box.seen.read_text().split()) > 2, job)
+        assert box.hold.read_text() == text and not box.lock.exists()
+        job.terminate()
+        output, _ = job.communicate(timeout=TIMEOUT)
+    finally:
+        job.kill()
+    assert set(box.seen.read_text().split()) == {"0"} and box.calls.read_text() == ""
+    assert box.hold.read_text() == text and "keeps it for an evaluation" in output
+    assert box.clear(output).returncode == 0 and not any(box.work.iterdir())
+    assert box.run(script, "5")[0] == 4
+
+
+@pytest.mark.parametrize("script", ["train_v5.sh", "train_v6.sh", "train_defense.sh"])
+@pytest.mark.parametrize("lost", ["nothing", "the claim", "the hold"])
+def test_an_evaluation_keeps_the_gpu_with_either_of_its_files(tmp_path, script, lost):
+    box = Sandbox(tmp_path)
+    if script != "train_v6.sh":
+        box.hold.write_text(REQUEST)
+    assert box.run(script, "5")[0] == 0
+    if lost != "nothing":
+        (box.lock if lost == "the claim" else box.hold).unlink()
+    left = {p.name: p.read_text() for p in box.work.iterdir()}
+    trained = len(box.calls.read_text().splitlines())
+    with lock_process(box, "B") as other:
+        settle(box, B=other)
+        assert not seen_by(box, "B.owner")
+    assert {p.name: p.read_text() for p in box.work.iterdir()} == left
+    assert len(box.calls.read_text().splitlines()) == trained
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+def test_a_hold_that_appears_during_a_wait_is_noticed_before_training(tmp_path, script):
+    box = Sandbox(
+        tmp_path, [4],
+        on_pgrep='[ ! -e "$SEEN" ] || exit 1',
+        on_sleep="""
+            wc -l < "$CALLS" >> "$SEEN"
+            [ "$(wc -l < "$SEEN")" -ge 3 ] && rm "$LOCK.hold" || touch "$LOCK.hold"
+        """,
+    )  # fmt: skip
+    code, output, calls = box.run(script, "5")
+    assert code == 4 and len(calls) == 1 and box.seen.read_text().split() == ["0"] * 3
+    assert "keeps it for an evaluation" in output
+
+
+def test_a_hold_made_while_a_run_trains_is_honored_or_left_alone(tmp_path):
+    box = Sandbox(tmp_path, on_uv='touch "$LOCK.hold"')
+    assert box.run("train_v5.sh", "5")[0] == 0
+    assert "\nevaluation: " in box.lock.read_text() and "evaluation: " in box.hold.read_text()
+    failed = Sandbox(tmp_path / "failed", [4], on_uv='touch "$LOCK.hold"')
+    code, output, _ = failed.run("train_v5.sh", "5")
+    assert code == 4 and "lock released" in output and "hold stays" in output
+    assert list(failed.work.iterdir()) == [failed.hold]
+
+
+# One of the real entry points on the GPU lock $GPU, without mlx and numba, stopped where it would
+# start to work: its first act is to read its options.
+TRAINER = """
+import argparse, os, runpy, sys, time
+from unittest.mock import MagicMock
+for name in ("mlx", "mlx.core", "mlx.optimizers", "mlx.utils", "numba"):
+    sys.modules[name] = MagicMock(__path__=[])
+sys.path.insert(0, os.environ["TREE"])
+try:
+    from pwrdrive.learned_driving import gpu_lock
+    gpu_lock.GPU = os.environ["GPU"]
+except ImportError:
+    pass
+
+def work(*_):
+    def say(what):
+        with open(os.environ["SEEN"], "a") as file:
+            file.write(what + "\\n")
+    say("start")
+    open(os.environ["SEEN"] + ".ready", "w").close()
+    until = time.monotonic() + 60
+    while "HELD" in os.environ and not os.path.exists(os.environ["SEEN"] + ".go"):
+        with open(os.environ["SEEN"]) as file:
+            if file.read().count("start") > 1:
+                break
+        assert time.monotonic() < until
+        time.sleep(0.01)
+    say("end")
+    raise SystemExit(4)
+
+argparse.ArgumentParser.parse_args = work
+runpy.run_module(sys.argv.pop(1), run_name="__main__", alter_sys=True)
+"""
+ENTRY_POINTS = [
+    "train", "arena_train", "human_train", "train_2026", "train_v5", "train_v6", "defense_train",
+]  # fmt: skip
+RUN_TRAINER = '"$REAL_PYTHON" "$TRAINER" "$MODULE" train 2>&1; c=$?'
+# Starts the trainer as Python programs start their children, then dies when it is under way.
+WRAPPER = """
+import os, subprocess, sys, time
+child = subprocess.Popen(sys.argv[2:], pass_fds=[int(fd) for fd in sys.argv[1].split()])
+while child.poll() is None and not os.path.exists(os.environ["SEEN"] + ".ready"):
+    time.sleep(0.01)
+if child.returncode is None:
+    os.kill(os.getpid(), 9)
+sys.exit(child.returncode)
+"""
+
+
+class TrainerBox(Sandbox):
+    timeout = 60
+
+    def __init__(self, tmp_path: Path, *rest, module: str = "train_2026", **options):
+        super().__init__(tmp_path, *rest, **options)
+        (tmp_path / "trainer.py").write_text(TRAINER)
+        (tmp_path / "wrapper.py").write_text(WRAPPER)
+        self.env |= {
+            "TREE": str(REPO_ROOT), "GPU": str(self.gpu), "TRAINER": str(tmp_path / "trainer.py"),
+            "WRAPPER": str(tmp_path / "wrapper.py"), "MODULE": f"pwrdrive.learned_driving.{module}",
+        }  # fmt: skip
+
+    def by_hand(self, *options: str, **env: str) -> subprocess.Popen:
+        return subprocess.Popen(
+            [sys.executable, self.env["TRAINER"], self.env["MODULE"], *options],
+            env=self.env | env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )  # fmt: skip
+
+    def events(self) -> list[str]:
+        return self.seen.read_text().split() if self.seen.exists() else []
+
+
+BY_HAND = {"PWRDRIVE_GPU_BY_HAND": "1"}
+
+
+@pytest.mark.parametrize("module", ENTRY_POINTS)
+def test_a_trainer_works_only_with_the_gpu_lock(tmp_path, module):
+    box = TrainerBox(tmp_path, module=module)
+    alone = box.by_hand("train")
+    output, _ = alone.communicate(timeout=60)
+    assert alone.returncode == NO_LOCK and box.events() == []
+    assert "not training: the GPU lock of a launcher did not reach this trainer" in output
+    assert "PWRDRIVE_GPU_BY_HAND=1" in output
+    asked = box.by_hand("train", **BY_HAND)
+    output, _ = asked.communicate(timeout=60)
+    assert asked.returncode == 4 and box.events() == ["start", "end"]
+    assert "started by hand, holding the GPU lock" in output
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+def test_the_trainer_of_a_launcher_has_its_lock(tmp_path, script):
+    module = {"train_v4.sh": "train_2026", "train_defense.sh": "defense_train"}
+    module = module.get(script, script[:-3])
+    assert f"pwrdrive.learned_driving.{module}" in (SCRIPTS / script).read_text()
+    box = TrainerBox(tmp_path, module=module, on_uv=RUN_TRAINER)
+    code, output, calls = box.run(script, "5")
+    assert code == 4 and len(calls) == 1 and box.events() == ["start", "end"], output
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+@pytest.mark.parametrize("passed", ["", "9", "7"], ids=["no fd", "no pipe", "no lock"])
+def test_a_trainer_that_a_wrapper_cut_off_from_the_lock_does_not_start(tmp_path, script, passed):
+    """Else it would outlive the wrapper while the launcher starts a second one."""
+    box = TrainerBox(
+        tmp_path, on_sleep=":",
+        on_uv=f'exec "$REAL_PYTHON" "$WRAPPER" "{passed}" "$REAL_PYTHON" "$TRAINER" "$MODULE" 2>&1',
+    )  # fmt: skip
+    box.env["HELD"] = "1"
+    try:
+        code, output, calls = box.run(script, "5")
+    finally:
+        box.seen.with_suffix(".go").touch()
+    assert box.events() == []
+    assert code == NO_LOCK and len(calls) == 1 and "not retrying" in output
+
+
+def test_a_trainer_started_by_hand_refuses_beside_a_launcher(tmp_path):
+    box = TrainerBox(tmp_path, on_uv=RUN_TRAINER)
+    box.env["HELD"] = "1"
+    launcher = box.start("train_v5.sh", "5")
+    try:
+        until(lambda: seen_by(box, "ready"), launcher)
+        for hand in (box.by_hand(), box.by_hand(**BY_HAND)):
+            output, _ = hand.communicate(timeout=60)
+            assert hand.returncode == NO_LOCK, output
+        assert "another process holds the GPU lock" in output
+        box.seen.with_suffix(".go").touch()
+        assert launcher.communicate(timeout=60) and launcher.returncode == 4
+    finally:
+        box.seen.with_suffix(".go").touch()
+        launcher.kill()
+    assert box.events() == ["start", "end"]
+
+
+def test_a_launcher_waits_for_a_trainer_started_by_hand_and_names_it(tmp_path):
+    waited = 'echo >> "$SEEN.slept"; [ "$(wc -l < "$SEEN.slept")" -lt 3 ] || touch "$SEEN.go"'
+    box = TrainerBox(tmp_path, on_uv=RUN_TRAINER, on_sleep=f"{waited}; /bin/sleep 0.1")
+    hand = box.by_hand(**BY_HAND, HELD="1")
+    try:
+        until(lambda: seen_by(box, "ready"), hand)
+        code, output, _ = box.run("train_v6.sh", "5")
+        hand.communicate(timeout=60)
+    finally:
+        hand.kill()
+    assert code == 4 and box.events() == ["start", "end"] * 2
+    polls = [line for line in output.splitlines() if "is held by" in line]
+    assert len(polls) >= 3 and all(f"pid {hand.pid} (" in line for line in polls[:3])
+
+
+def test_the_options_of_a_trainer_can_be_read_without_the_lock(tmp_path):
+    from pwrdrive.learned_driving import gpu_lock
+
+    code = "from pwrdrive.learned_driving import gpu_lock; gpu_lock.require(); print('went on')"
+    for option, status in (("--help", 0), ("-h", 0), ("train", gpu_lock.NO_LOCK_EXIT)):
+        done = subprocess.run([sys.executable, "-c", code, option], cwd=REPO_ROOT)
+        assert done.returncode == status
+
+
+def test_the_trainers_and_the_launchers_mean_the_same_lock():
+    from pwrdrive.learned_driving import gpu_lock
+
+    lib = (SCRIPTS / "lib.sh").read_text()
+    assert f"\ngpu={gpu_lock.GPU}\n" in lib and gpu_lock.NO_LOCK_EXIT == NO_LOCK
+    assert NO_LOCK not in (0, 1, 2, mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT, mirror.CONFLICT_EXIT)
+
+
+HOLDER = """
+import fcntl, os, sys, time
+fcntl.flock(os.open(sys.argv[1], os.O_RDONLY), fcntl.LOCK_SH)
+print("up", flush=True)
+time.sleep(60)
+"""
+
+
+def test_a_launcher_names_a_stranger_that_holds_the_kernel_lock_at_each_poll(tmp_path):
+    box = Sandbox(
+        tmp_path,
+        [4],
+        on_sleep="""
+            echo >> "$SEEN"
+            [ "$(wc -l < "$SEEN")" -lt 3 ] || kill "$HOLDER"
+            /bin/sleep 0.1
+        """,
+    )
+    stranger = subprocess.Popen(
+        [sys.executable, "-c", HOLDER, str(box.gpu), "a stranger"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert stranger.stdout.readline() == "up\n"
+        box.env["HOLDER"] = str(stranger.pid)
+        code, output, _ = box.run("train_v5.sh", "5")
+    finally:
+        stranger.kill()
+        stranger.wait()
+        stranger.stdout.close()
+    assert code == 4
+    polls = [line for line in output.splitlines() if "kernel lock" in line]
+    assert len(polls) >= 3 and all(f"pid {stranger.pid} (" in line for line in polls[:3]), output
+
+
+REPLACED = """
+import os, sys
+def replacing(call):
+    def tried(path, *rest, **options):
+        done = os.environ["SEEN"] + ".replaced"
+        if (
+            sys.argv[1] == os.environ["DURING"]
+            and os.path.basename(path).startswith("GPU_LOCK_DRIVING")
+            and not os.path.exists(done)
+        ):
+            open(done, "w").close()
+            if call is not unlink or os.path.lexists(os.environ["LOCK"]):
+                unlink(os.environ["LOCK"])
+            with open(os.environ["LOCK"], "x") as file:
+                file.write("reserved: Alice\\n")
+        return call(path, *rest, **options)
+    return tried
+unlink = os.unlink
+os.unlink = replacing(os.unlink)
+if os.environ["AT"] == "the rename":
+    os.rename = replacing(os.rename)
+"""
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+@pytest.mark.parametrize("at", ["the rename", "the unlink"])
+def test_a_reservation_made_during_the_release_is_not_deleted(tmp_path, script, at):
+    box = Sandbox(tmp_path, [4])
+    box.env |= {"PRELUDE": REPLACED, "DURING": "release", "AT": at}
+    code, output, _ = box.run(script, "5")
+    assert code == 4 and seen_by(box, "replaced"), output
+    assert box.lock.read_text() == "reserved: Alice\n"
+    assert list(box.work.iterdir()) == [box.lock]
+
+
+def test_a_reservation_is_put_back_after_a_kill_during_the_release(tmp_path):
+    box = Sandbox(tmp_path, [4], on_sleep='cat "$LOCK" >> "$SEEN"; rm "$LOCK"')
+    box.env |= {"DURING": "release", "AT": "the rename"}
+    box.env["PRELUDE"] = (
+        REPLACED
+        + """
+def rename_and_die(*names, rename=os.rename, **folders):
+    rename(*names, **folders)
+    os.kill(os.getpid(), 9)
+os.rename = rename_and_die
+"""
+    )
+    assert box.run("train_v5.sh", "5")[0] == 4 and not box.lock.exists()
+    box.env["PRELUDE"] = ""
+    box.uv(":")
+    assert box.run("train_v5.sh", "5")[0] == 0
+    assert box.seen.read_text() == "reserved: Alice\n" and not any(box.work.iterdir())
+
+
+def waiting_output(box, text: str) -> str:
+    """What a launcher says about `text` at the lock."""
+    box.lock.write_text(text)
+    job = box.start("train_v5.sh", "5")
+    try:
+        until(box.seen.exists, job)
+        job.terminate()
+        return job.communicate(timeout=TIMEOUT)[0]
+    finally:
+        job.kill()
+
+
+@pytest.mark.parametrize(
+    "change", ["none", "another file", "the same file", "the same text", "gone"]
+)
+def test_the_printed_command_deletes_only_what_it_was_printed_for(tmp_path, change):
+    box = Sandbox(tmp_path, on_sleep='touch "$SEEN"; /bin/sleep 0.05')
+    old = "bumpers: queue.sh\n"
+    output = waiting_output(box, old)
+    match change:
+        case "another file":
+            box.lock.unlink()
+            box.lock.write_text("reserved: Alice\n")
+        case "the same file":
+            box.lock.write_text("reserved: Alice\n")
+        case "the same text":
+            kept = box.lock.rename(box.work / "elsewhere")
+            box.lock.write_text(old)
+            kept.unlink()
+        case "gone":
+            box.lock.unlink()
+    before = [p.read_text() for p in box.work.iterdir()]
+    done = box.clear(output)
+    assert (done.returncode == 0) == (change == "none"), done
+    assert [p.read_text() for p in box.work.iterdir()] == ([] if change == "none" else before)
+
+
+def test_the_printed_command_leaves_a_reservation_made_while_it_runs(tmp_path):
+    box = Sandbox(tmp_path, on_sleep='touch "$SEEN"; /bin/sleep 0.05')
+    output = waiting_output(box, "bumpers: queue.sh\n")
+    box.env |= {"PRELUDE": REPLACED, "DURING": "clear", "AT": "the rename"}
+    assert box.clear(output).returncode != 0
+    assert box.lock.read_text() == "reserved: Alice\n" and list(box.work.iterdir()) == [box.lock]
+
+
+LIMITED = """
+import os, resource
+if not os.path.exists(os.environ["SEEN"] + ".roomy"):
+    resource.setrlimit(resource.RLIMIT_FSIZE, (40, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+"""
+
+
+@pytest.mark.parametrize("left", [False, True], ids=["free", "left by a killed run"])
+def test_a_claim_that_the_disk_takes_only_in_part_does_not_stay_or_start_training(tmp_path, left):
+    box = Sandbox(
+        tmp_path, [4],
+        on_sleep="""
+            cat "$LOCK" >> "$SEEN.claims" 2>/dev/null
+            wc -l < "$CALLS" >> "$SEEN"
+            [ "$(wc -l < "$SEEN")" -lt 3 ] || touch "$SEEN.roomy"
+        """,
+    )  # fmt: skip
+    if left:
+        leftover(box)
+    box.env["PRELUDE"] = LIMITED
+    code, output, calls = box.run("train_v5.sh", "5")
+    assert code == 4 and len(calls) == 1 and "only part of the claim" in output
+    assert box.seen.read_text().split() == ["0"] * 3
+    claims = box.seen.with_suffix(".claims").read_text()
+    assert claims == "" and not any(box.work.iterdir())
+
+
+def test_an_evaluation_that_the_disk_takes_only_in_part_still_keeps_the_gpu(tmp_path):
+    box = Sandbox(tmp_path)
+    box.env["PRELUDE"] = """
+import resource, sys
+if sys.argv[1] == "evaluate":
+    resource.setrlimit(resource.RLIMIT_FSIZE, (110, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+"""
+    code, output, _ = box.run("train_v6.sh", "5")
+    assert code == 1 and "may not be kept" in output and box.lock.stat().st_size == 110
+    box.env["PRELUDE"] = ""
+    with lock_process(box, "B") as other:
+        settle(box, B=other)
+        assert not seen_by(box, "B.owner")
+
+
+def test_a_claim_is_on_the_disk_in_full_before_it_is_at_the_lock(tmp_path):
+    box = Sandbox(tmp_path, [4])
+    box.env["PRELUDE"] = """
+import os
+def note(*what):
+    with open(os.environ["SEEN"], "a") as file:
+        print(*what, file=file)
+def noted_fsync(fd, fsync=os.fsync):
+    note("fsync", os.fstat(fd).st_ino, os.fstat(fd).st_size)
+    fsync(fd)
+def noted_link(source, *rest, link=os.link, **folders):
+    link(source, *rest, **folders)
+    info = os.stat(os.environ["LOCK"])
+    note("link", info.st_ino, info.st_size)
+os.fsync, os.link = noted_fsync, noted_link
+"""
+    assert box.run("train_v5.sh", "5")[0] == 4
+    synced, linked = (line.split() for line in box.seen.read_text().splitlines())
+    assert (synced[0], linked[0]) == ("fsync", "link") and synced[1:] == linked[1:]

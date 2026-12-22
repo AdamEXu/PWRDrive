@@ -1,9 +1,9 @@
 #!/bin/sh
 # Train version 5 (pwrdrive.learned_driving.train_v5) and pick its driver, holding the GPU lock
 # that the bumper queue waits on. If GPU_LOCK_DRIVING.hold exists when it succeeds, the lock stays
-# for the evaluation that follows. Options after the minutes go to the trainer: after a stop, run it
-# again with --resume. A trainer that refuses to start ends the script; one that crashes is started
-# again with --resume.
+# for the evaluation that follows; to ask for that before it starts, see lib.sh. Options after the
+# minutes go to the trainer: after a stop, run it again with --resume. A trainer that refuses to
+# start ends the script; one that crashes is started again with --resume.
 # To reserve the GPU by hand, see lib.sh.
 #   nohup sh scripts/learned_driving/train_v5.sh 240 > runs/learned_driving/v5/train/main.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1

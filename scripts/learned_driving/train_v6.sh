@@ -1,10 +1,10 @@
 #!/bin/sh
 # Train version 6 (pwrdrive.learned_driving.train_v6) and pick its driver, holding the GPU lock
-# that the bumper queue waits on. When it succeeds the lock stays, for the evaluation that follows:
-# delete GPU_LOCK_DRIVING and GPU_LOCK_DRIVING.hold after that. Options after the minutes go to the
-# trainer: after a stop, run it again with --resume. The run is always main in the default folder,
-# because the picker reads it there: --run and --out are refused. A trainer that refuses to start
-# ends the script; one that crashes is started again with --resume.
+# that the bumper queue waits on. When it succeeds the lock stays, for the evaluation that follows,
+# until the command that it prints at the end is run. Options after the minutes go to the trainer:
+# after a stop, run it again with --resume. The run is always main in the default folder, because the
+# picker reads it there: --run and --out are refused. A trainer that refuses to start ends the
+# script; one that crashes is started again with --resume.
 # To reserve the GPU by hand, see lib.sh.
 #   nohup sh scripts/learned_driving/train_v6.sh 240 > runs/learned_driving/v6/train/main.out 2>&1 &
 #   nohup sh scripts/learned_driving/train_v6.sh 240 --resume >> runs/learned_driving/v6/train/main.out 2>&1 &
@@ -26,10 +26,8 @@ if [ ! -e runs/learned_driving/v6/driver.npz ]; then
     say "picking"
     run_trainer nice -n 15 caffeinate -i uv run python -m $P pick --run main --to runs/learned_driving/v6/driver.npz --threads 6 || exit 1
 fi
-if ! touch "$lock.hold" || [ ! -f "$lock.hold" ]; then
-    say "could not touch the evaluation hold at $lock.hold"
-    ln "$lock" "$lock.hold" || say "evaluation lock could not be reserved"
-    keep_hold=1
+if ! keep_gpu_for_evaluation; then
+    say "the GPU may not be kept for the evaluation, do not start it: $why"
     exit 1
 fi
 say "done"
