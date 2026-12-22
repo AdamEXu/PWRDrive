@@ -20,14 +20,7 @@ import mlx.core as mx
 import numpy as np
 import pytest
 
-from pwrdrive.learned_driving import (
-    arena_train,
-    defense_train,
-    mirror,
-    train_2026,
-    train_v5,
-    train_v6,
-)
+from pwrdrive.learned_driving import arena_train, mirror, train_2026, train_v5, train_v6
 from pwrdrive.learned_driving.arena_train import CRITIC_EGO, Frozen, Learner
 from pwrdrive.learned_driving.train_2026 import Trainer2026
 from pwrdrive.learned_driving.train_v5 import TrainerV5
@@ -779,11 +772,6 @@ def test_validation_plays_against_the_defenders_the_run_found(
     assert seen["defenders"][0].is_relative_to(laptops[kind.name])
 
 
-def small_skill() -> defense_train.Model:
-    one = np.ones((2, 2), np.float32)
-    return defense_train.Model({"pi": {"w": one}, "vf": {"w": one}}, {"mean": one, "std": one})
-
-
 def restored(path: Path) -> None:
     source = policy(path.parent.parent / "source.npz", 5.0)
     mirror.restore(source, mirror.sha256(source), path)
@@ -793,7 +781,6 @@ WRITERS = {
     "trainer state": lambda path: arena_train.write_npz(path, {"w": np.ones(3)}),
     "restored": restored,
     "picked driver": lambda path: mirror.copy(policy(path.parent.parent / "s.npz", 5.0), path),
-    "defense skill": lambda path: small_skill().save(path, {"iteration": 1}),
 }
 
 

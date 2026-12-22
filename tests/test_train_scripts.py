@@ -88,7 +88,7 @@ def matches(command: str) -> bool:
         "python -m pwrdrive.learned_driving.train --run x",
         "python -m pwrdrive.learned_driving.arena_train --run x",
         "python -m pwrdrive.learned_driving.human_train train",
-        "python -m pwrdrive.learned_driving.defense_train train --run main",
+        "python -m pwrdrive.learned_driving.some_other_train train --run main",
         "python pwrdrive/learned_driving/train_v6.py train",
         "python -m pwrdrive.learned_driving.train_v6",
         "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
@@ -185,11 +185,10 @@ def sandboxed(tmp_path: Path, script: str, *options: str, codes=(0,)) -> tuple[i
     return done.returncode, done.stdout + done.stderr, calls.read_text().splitlines()
 
 
-ALL = ["train_v4.sh", "train_v5.sh", "train_v6.sh", "train_defense.sh"]
-DRIVERS = ALL[:3]
+DRIVERS = ["train_v4.sh", "train_v5.sh", "train_v6.sh"]
 
 
-@pytest.mark.parametrize("script", ALL)
+@pytest.mark.parametrize("script", DRIVERS)
 @pytest.mark.parametrize("before", [[], [1]], ids=["at once", "after a crash"])
 @pytest.mark.parametrize("refusal", [2, mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT,
                                      mirror.CONFLICT_EXIT])  # fmt: skip
@@ -199,13 +198,12 @@ def test_a_refusal_ends_every_script(tmp_path, script, before, refusal):
     assert "--resume" not in calls[0] and "not retrying" in output
 
 
-@pytest.mark.parametrize("script", ALL)
+@pytest.mark.parametrize("script", DRIVERS)
 def test_only_a_retry_after_a_crash_resumes(tmp_path, script):
     code, _, calls = sandboxed(tmp_path, script, "5", codes=[1, 138, 0])
     assert code == 0
     trains = [c for c in calls if " train --run main " in c]
-    resumes = [c.endswith("--resume") for c in trains]
-    assert resumes == ([False] * 3 if script == "train_defense.sh" else [False, True, True])
+    assert [c.endswith("--resume") for c in trains] == [False, True, True]
 
 
 @pytest.mark.parametrize("script", DRIVERS)

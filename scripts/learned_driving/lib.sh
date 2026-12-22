@@ -2,10 +2,10 @@
 
 say() { echo "$(date +%T) $*"; }
 
-# Command lines of python or uv running the bumper detector's trainer (train/train.py) or a driving
-# or defense trainer (train, train_2026, train_v4, train_v6, ..., arena_train, human_train,
-# defense_train), as a module or a file. An editor or pager on one of those files is not one.
-_name='(arena_|defense_|human_)?train(_v[0-9]+|_2026)?'
+# Command lines of python or uv running the bumper detector's trainer (train/train.py) or any trainer
+# in learned_driving (train, train_2026, train_v4, train_v6, ..., arena_train, human_train, ...), as
+# a module or a file. An editor or pager on one of those files is not one.
+_name='([a-z0-9_]+_)?train(_v[0-9]+|_2026)?'
 _job="(-m pwrdrive\\.learned_driving\\.$_name|([^ ]*/)?learned_driving/$_name\\.py|(([^ ]*/)?train/)?train\\.py)"
 _python='([^ ]*/)?[Pp]ython[0-9.]*( -[XW] ?[^ ]+| -[BbdEhiIOPqRsSuvx]+)*'
 _uv='([^ ]*/)?uv run( -[^ ]+| (-p|--(python|extra|group|with|project|directory|package|env-file)) [^ ]+)*'
@@ -27,9 +27,7 @@ refuse_another_run() {
     done
 }
 
-# Run a trainer; after a crash run it again with --resume, up to 5 runs in all. Set RESUME_OPTION
-# empty for a trainer that resumes by itself and has no such option.
-RESUME_OPTION=--resume
+# Run a trainer; after a crash run it again with --resume, up to 5 runs in all.
 train_with_retries() {
     "$@"
     code=$?
@@ -41,7 +39,7 @@ train_with_retries() {
         [ $tries -ge 5 ] && return 1
         say "trainer stopped (exit $code); resuming from its checkpoint in ${RETRY_WAIT:-20} s"
         sleep "${RETRY_WAIT:-20}"
-        "$@" $RESUME_OPTION
+        "$@" --resume
         code=$?
         tries=$((tries + 1))
     done
