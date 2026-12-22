@@ -2,9 +2,14 @@
 
 say() { echo "$(date +%T) $*"; }
 
-# The bumper detector's trainer and every driving or defense trainer (train, train_2026,
-# train_v4, train_v6, ..., arena_train, human_train, defense_train) run as a module or a file.
-TRAINERS='train/train\.py|learned_driving[./](arena_|defense_|human_)?train(_v[0-9]+|_2026)?(\.py)?( |$)'
+# Command lines of python or uv running the bumper detector's trainer (train/train.py) or a driving
+# or defense trainer (train, train_2026, train_v4, train_v6, ..., arena_train, human_train,
+# defense_train), as a module or a file. An editor or pager on one of those files is not one.
+_name='(arena_|defense_|human_)?train(_v[0-9]+|_2026)?'
+_job="(-m pwrdrive\\.learned_driving\\.$_name|([^ ]*/)?learned_driving/$_name\\.py|(([^ ]*/)?train/)?train\\.py)"
+_python='([^ ]*/)?[Pp]ython[0-9.]*( -[XW] ?[^ ]+| -[BbdEhiIOPqRsSuvx]+)*'
+_uv='([^ ]*/)?uv run( -[^ ]+| (-p|--(python|extra|group|with|project|directory|package|env-file)) [^ ]+)*'
+TRAINERS="^($_python|$_uv( $_python)?) $_job( |\$)"
 
 # mirror.STALE_EXIT and mirror.UNVERIFIED_EXIT: the trainer refused to start, and starting it
 # again would refuse again.

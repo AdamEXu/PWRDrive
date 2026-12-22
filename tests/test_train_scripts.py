@@ -97,7 +97,15 @@ def matches(command: str) -> bool:
         "python -m pwrdrive.learned_driving.defense_train train --run main",
         "python pwrdrive/learned_driving/train_v6.py train",
         "python -m pwrdrive.learned_driving.train_v6",
-        "yolo train/train.py --data x",
+        "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
+        " -m pwrdrive.learned_driving.train_v6 train --run main",
+        "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
+        " train/train.py r23all --seed 0 --epochs 64 --project runs/train3/masked",
+        ".venv/bin/python train.py both --seed 0",
+        "python3.12 -u -X faulthandler -m pwrdrive.learned_driving.train_v6 train",
+        "uv run -m pwrdrive.learned_driving.train_v6 train",
+        "/opt/homebrew/bin/uv run --extra dev python -m pwrdrive.learned_driving.train_v6 train",
+        "uv run train/train.py real",
     ],
 )
 def test_the_gpu_job_pattern_sees_every_trainer(command):
@@ -111,16 +119,37 @@ def test_the_gpu_job_pattern_sees_every_trainer(command):
         "python -m pwrdrive.learned_driving.eval_v6 --driver x",
         "python -m pwrdrive.learned_driving.trip_audit",
         "uv run pytest tests/test_learned_v6.py",
+        "vim pwrdrive/learned_driving/train_v6.py",
+        "/usr/bin/vim /Users/x/PWRDrive/pwrdrive/learned_driving/train_v6.py",
+        "cat train/train.py.bak",
+        "python train/train.py.bak",
+        "python train/pretrain.py",
+        "python constrain/train.py",
+        "less train/train.py",
+        "python -m pwrdrive.learned_driving.train_v6_notes",
+        "python -m pytest pwrdrive/learned_driving/train_v6.py",
+        "python -m py_compile train/train.py",
+        "uv run ruff check pwrdrive/learned_driving/train_v6.py",
+        "ipython train/train.py",
+        "sh train/queue.sh runs/train3/masked r23all 0 64",
+        "pgrep -fl train/train.py",
     ],
 )
 def test_the_gpu_job_pattern_skips_what_is_not_a_trainer(command):
     assert not matches(command)
 
 
-def test_pgrep_finds_a_running_v6_trainer():
-    argv = [sys.executable, "-c", "import time; time.sleep(30)"]
-    dummy = subprocess.Popen([*argv, "-m", "pwrdrive.learned_driving.train_v6", "train"])
+@pytest.mark.parametrize(
+    "script", ["pwrdrive/learned_driving/train_v6.py", "train/train.py"], ids=["driver", "bumper"]
+)
+def test_pgrep_finds_a_running_trainer(tmp_path, script):
+    (tmp_path / script).parent.mkdir(parents=True)
+    (tmp_path / script).write_text("import time\nprint('up', flush=True)\ntime.sleep(30)\n")
+    dummy = subprocess.Popen(
+        [sys.executable, script, "train"], cwd=tmp_path, stdout=subprocess.PIPE, text=True
+    )
     try:
+        assert dummy.stdout.readline() == "up\n"
         found = subprocess.run(
             ["/bin/sh", "-c", f'. "{LIB}"; pgrep -f "$TRAINERS"'], capture_output=True, text=True
         ).stdout.split()
