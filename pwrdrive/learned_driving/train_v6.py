@@ -173,9 +173,9 @@ class TrainerV6(TrainerV5):
 
     def __init__(self, args: argparse.Namespace):
         self.args = args
-        self.dir = args.out / args.run
+        self.dir = mirror.run_folder(args.out, args.run)
         self.resumed = None
-        last, spare = self.dir / "last.npz", self.laptop / args.run
+        last, spare = self.dir / "last.npz", mirror.run_folder(self.laptop, args.run)
         if not args.resume:
             found = [p for p in (last, spare / mirror.MANIFEST, spare / "last.npz") if p.exists()]
             if found:
@@ -302,7 +302,9 @@ class TrainerV6(TrainerV5):
         files |= {f"defender{k}": d for k, d in enumerate(self.defenders)}
         if names := self.meta["pool"]["driver"]:
             files["mate"] = self.dir / "snapshots" / names[-1]
-        mirror.write(self.laptop / self.args.run, files, run=self.args.run, meta=self.meta)
+        mirror.write(
+            mirror.run_folder(self.laptop, self.args.run), files, run=self.args.run, meta=self.meta
+        )
 
 
 def pick(args: argparse.Namespace) -> None:
@@ -318,7 +320,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub = p.add_subparsers(dest="command", required=True)
     t, c = sub.add_parser("train"), sub.add_parser("pick")
     for q in (t, c):
-        q.add_argument("--run", default="main", help="folder name")
+        q.add_argument("--run", type=mirror.run_name, default="main", help="folder name")
         q.add_argument("--out", type=Path, default=V6 / "train")
         q.add_argument("--threads", type=int, default=DEFAULT_THREADS)
     c.add_argument("--to", type=Path, required=True)
