@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import socket
 import struct
 import subprocess
@@ -14,12 +15,10 @@ import pytest
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
-from pwrdrive.dash_sim.world import DEFAULT_DRIVER
-
-pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
 
 CYCLE = "PARKED:4,FSD:6,HUMAN:6"
 SEED = "8"  # no other robot comes within 3 m of ours while it is parked
+COMPILE_S = 1800.0  # 217 s measured in a checkout without a numba cache, at load 34
 STARTUP_S = 90.0
 RUN_S = 60.0
 CMD_GAP_S = 0.1
@@ -34,15 +33,37 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def command(port: int, seconds: str, *more: str) -> list[str]:
+    return [sys.executable, "-m", "pwrdrive.dash_sim", "--port", str(port), "--cycle", CYCLE,
+            "--teleop-clock", "140", "--seed", SEED, "--seconds", seconds, *more]  # fmt: skip
+
+
+def compile_kernels(log) -> None:
+    """A short run fills numba's on-disk cache, so that STARTUP_S measures only the start."""
+    with log.open("w") as out:
+        try:
+            done = subprocess.run(command(free_port(), "0.1"), stdout=out,
+                                  stderr=subprocess.STDOUT, timeout=COMPILE_S)  # fmt: skip
+        except subprocess.TimeoutExpired:
+            pytest.fail(f"compiling the simulator's kernels took over {COMPILE_S:.0f} s at load"
+                        f" {os.getloadavg()[0]:.0f}; /dash was never tested")  # fmt: skip
+    if done.returncode:
+        pytest.fail(f"the simulator cannot start, exit {done.returncode}:\n{tail(log)}")
+
+
+def tail(log) -> str:
+    return "\n".join(log.read_text().splitlines()[-15:])
+
+
 @pytest.fixture(scope="module")
 def session(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("nt")
+    wpilog, log = folder / "run.wpilog", folder / "sim.log"
+    compile_kernels(folder / "compile.log")
     port = free_port()
-    wpilog = tmp_path_factory.mktemp("nt") / "run.wpilog"
-    sim = subprocess.Popen(
-        [sys.executable, "-m", "pwrdrive.dash_sim", "--port", str(port), "--cycle", CYCLE,
-         "--teleop-clock", "140", "--seed", SEED, "--seconds", "120", "--record", str(wpilog)],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-    )  # fmt: skip
+    with log.open("w") as out:
+        sim = subprocess.Popen(command(port, "120", "--record", str(wpilog)), stdout=out,
+                               stderr=subprocess.STDOUT)  # fmt: skip
     inst = ntcore.NetworkTableInstance.create()
     try:
         opts = ntcore.PubSubOptions(
@@ -70,8 +91,11 @@ def session(tmp_path_factory):
         inst.startClient4("dash-sim-test")
         deadline = time.monotonic() + STARTUP_S
         while not hello.get():
-            if time.monotonic() > deadline or sim.poll() is not None:
-                pytest.fail("no /dash/hello from the simulator")
+            if sim.poll() is not None:
+                pytest.fail(f"the simulator exited {sim.returncode} before hello:\n{tail(log)}")
+            if time.monotonic() > deadline:
+                pytest.fail(f"no /dash/hello in {STARTUP_S:.0f} s from a compiled, running"
+                            f" simulator at load {os.getloadavg()[0]:.0f}:\n{tail(log)}")
             time.sleep(0.05)
         boot = str(hello.get()[4])
         got = {n: [] for n in raw} | {"ack": [], "ack_t": [], "selected": [], "lag": []}
