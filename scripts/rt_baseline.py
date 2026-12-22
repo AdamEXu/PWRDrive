@@ -464,9 +464,9 @@ def summary(path: Path) -> list[str]:
                  f" A sleep of 10 ms takes {header['sleep_of_10_ms']} ms here")  # fmt: skip
     if header["window"] == "yes":
         wall = table["start_s"][-1] + (iteration[-1] + table["wait_ms"][-1]) / 1000.0
-        age = table["picture_age_ms"]
-        lines.append(f"new pictures {table['new_picture'].sum() / wall:.1f} a second,"
-                     f" their age when shown {spread(age[~np.isnan(age)])}")  # fmt: skip
+        age = table["picture_age_ms"][~np.isnan(table["picture_age_ms"])]
+        shown = f", their age when shown {spread(age)}" if age.size else ""
+        lines.append(f"new pictures {table['new_picture'].sum() / wall:.1f} a second{shown}")
     return [f"MEASURED {path.stem}: {line}" for line in lines]
 
 

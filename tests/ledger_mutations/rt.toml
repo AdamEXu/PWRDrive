@@ -1,0 +1,635 @@
+# Check A-RT-0: scripts/rt_baseline.py and scripts/gates/a_rt_0.sh
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-False]"]
+file = "scripts/rt_baseline.py"
+old = '''
+"meshes": args.build == "cad"}'''
+new = '''
+"meshes": True}'''
+breaks = "the box run is built with the CAD meshes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_cad_run_without_the_cad_files_is_refused_not_timed_as_cad"]
+file = "scripts/rt_baseline.py"
+old = '''
+build = "cad" if model.nmesh else "box"'''
+new = '''
+build = args.build'''
+breaks = "the file repeats the build that was asked for, whatever was built"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-False]"]
+file = "scripts/rt_baseline.py"
+old = '''
+    if args.window:
+'''
+new = '''
+    if args.window is not None:
+'''
+breaks = "the run without a window draws in one all the same"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-True]"]
+file = "scripts/rt_baseline.py"
+old = '''
+auto_start=True, pads=False'''
+new = '''
+auto_start=False, pads=False'''
+breaks = "the windowed run times robots that wait for the match to begin"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-False]"]
+file = "scripts/rt_baseline.py"
+old = '''
+    sim.start_match()
+    clock ='''
+new = '''
+    clock ='''
+breaks = "the windowless run times robots that wait for the match to begin"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[cad-True]", "tests/test_rt_baseline.py::test_slow_drawing_shows_in_the_age_and_number_of_pictures_not_in_the_loop"]
+file = "scripts/rt_baseline.py"
+old = '''
+        self.row.new_picture = 0
+'''
+new = '''
+        self.row.new_picture = 1
+'''
+breaks = "every tick counts as a new picture, also when the old one stays up"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[cad-True]"]
+file = "scripts/rt_baseline.py"
+old = '''
+if packet is not None and mailbox is self._pipeline.topdown_frames:'''
+new = '''
+if packet is not None:'''
+breaks = "pictures of the camera panel count as pictures of the main view"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-True]"]
+file = "scripts/rt_baseline.py"
+old = '''
+    if desktop is not None:
+        swaps'''
+new = '''
+    if desktop is None:
+        swaps'''
+breaks = "the window has the size of SDL's pretend 1024x768 desktop"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_there_is_one_row_for_each_tick[33-True]"]
+file = "scripts/rt_baseline.py"
+old = '''
+        if rec.last:
+            pygame.event.post'''
+new = '''
+        if len(rec.rows) == rec.ticks - 1:
+            pygame.event.post'''
+breaks = "the windowed run stops a tick early"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_there_is_one_row_for_each_tick[33-False]"]
+file = "scripts/rt_baseline.py"
+old = '''
+        rec.wait(lambda: clock.tick(cli.TICK_HZ))
+'''
+new = '''
+        rec.wait(lambda: clock.tick(cli.TICK_HZ))
+        if rec.last:
+            Sim.step(sim, controls)
+'''
+breaks = "the simulator steps once more than there are rows"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_loop_that_ends_early_leaves_no_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+if len(rec.rows) != args.ticks or'''
+new = '''
+if len(rec.rows) > args.ticks or'''
+breaks = "a run that broke off is written as if it were whole"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[poll-True-None]", "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[poll-False-None]"]
+file = "scripts/rt_baseline.py"
+old = '''
+        began = time.perf_counter()
+        state = real(sim, controls)'''
+new = '''
+        began = self._began
+        state = real(sim, controls)'''
+breaks = "the step column also holds what came before the step"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[step-True-step_ms]"]
+file = "scripts/rt_baseline.py"
+old = '''
+self._render_began = time.perf_counter()'''
+new = '''
+self._render_began = self._began'''
+breaks = "the render column also holds the step"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[flip-True-render_ms]"]
+file = "scripts/rt_baseline.py"
+old = '''
+        flip()
+        rec.flipped()
+'''
+new = '''
+        rec.flipped()
+        flip()
+'''
+breaks = "the render column stops before the flip"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[step-True-step_ms]", "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[step-False-step_ms]"]
+file = "scripts/rt_baseline.py"
+old = '''
+        self.row.step_ms = took
+'''
+new = '''
+        self.row.step_ms = min(took, 25.0)
+'''
+breaks = "a long step is cut off"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_loop_is_held_to_50_hz_and_the_wait_is_not_counted_as_work"]
+file = "scripts/rt_baseline.py"
+old = '''
+        self.row.iteration_ms = since(self._began)
+        began = time.perf_counter()
+        waited = tick()
+'''
+new = '''
+        began = time.perf_counter()
+        waited = tick()
+        self.row.iteration_ms = since(self._began)
+'''
+breaks = "the wait for 50 Hz counts as work"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_loop_is_held_to_50_hz_and_the_wait_is_not_counted_as_work[False]"]
+file = "scripts/rt_baseline.py"
+old = '''
+clock.tick(cli.TICK_HZ)'''
+new = '''
+clock.tick()'''
+breaks = "the windowless run goes flat out"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_slow_drawing_shows_in_the_age_and_number_of_pictures_not_in_the_loop"]
+file = "scripts/rt_baseline.py"
+old = '''
+self._shown_since = packet.t_capture'''
+new = '''
+self._shown_since = packet.t_done'''
+breaks = "the age of a picture leaves out the time it took to draw"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_slow_drawing_shows_in_the_age_and_number_of_pictures_not_in_the_loop"]
+file = "scripts/rt_baseline.py"
+old = '''
+if self._shown_since is not None:'''
+new = '''
+if self.row.new_picture:'''
+breaks = "a picture that stays up has no age"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_load_average_is_taken_anew_in_every_tick"]
+file = "scripts/rt_baseline.py"
+old = '''
+self.row.load_1m = os.getloadavg()[0]'''
+new = '''
+self.row.load_1m = os.getloadavg()[1]'''
+breaks = "the load column is the five minute average"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_load_average_is_taken_anew_in_every_tick"]
+file = "scripts/rt_baseline.py"
+old = '''
+load_after = os.getloadavg()'''
+new = '''
+load_after = load_before'''
+breaks = "the load at the end is the load at the start"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over"]
+file = "scripts/rt_baseline.py"
+old = '''
+            cli._reset_auton(autons)
+            sim.start_match()
+'''
+new = '''
+            cli._reset_auton(autons)
+'''
+breaks = "after a match the windowless run times robots that stand still"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over"]
+file = "scripts/rt_baseline.py"
+old = '''
+key=pygame.K_m'''
+new = '''
+key=pygame.K_r'''
+breaks = "after a match the windowed run times robots that stand still"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over"]
+file = "scripts/rt_baseline.py"
+old = '''
+restart=int(over)'''
+new = '''
+restart=0'''
+breaks = "the tick that holds a reset is not marked"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over"]
+file = "scripts/rt_baseline.py"
+old = '''
+digest(state.robot_pose.tobytes(), state.fuel_pos.tobytes())'''
+new = '''
+digest(state.robot_pose.shape.__repr__().encode())'''
+breaks = "the final state is the same whatever was simulated"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_names_the_commits_of_the_simulator_and_of_the_harness"]
+file = "scripts/rt_baseline.py"
+old = '''
+harness = commit_id(repo, "HEAD")'''
+new = '''
+harness = commit'''
+breaks = "the harness is said to be of the simulator's commit"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_names_the_commits_of_the_simulator_and_of_the_harness"]
+file = "scripts/rt_baseline.py"
+old = '''
+bool(differences(repo, harness, (SCRIPT,)))'''
+new = '''
+False'''
+breaks = "a harness that is not the committed one is not said to be so"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed"]
+file = "scripts/rt_baseline.py"
+old = '''
+SOURCE = ("pwrdrive", "configs", "assets/field")'''
+new = '''
+SOURCE = ("pwrdrive", "configs")'''
+breaks = "another field than the commit's is timed under its name"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed"]
+file = "scripts/rt_baseline.py"
+old = '''
+SOURCE = ("pwrdrive", "configs", "assets/field")'''
+new = '''
+SOURCE = ("pwrdrive", "assets/field")'''
+breaks = "another config than the commit's is timed under its name"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed"]
+file = "scripts/rt_baseline.py"
+old = '''
+committed.keys() | now.keys()'''
+new = '''
+committed.keys()'''
+breaks = "a file the commit does not have goes unnoticed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed"]
+file = "scripts/rt_baseline.py"
+old = '''
+committed.keys() | now.keys()'''
+new = '''
+now.keys()'''
+breaks = "a file the tree lacks goes unnoticed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed"]
+file = "scripts/rt_baseline.py"
+old = '''
+if committed.get(p) != now.get(p))'''
+new = '''
+if (p in committed) != (p in now))'''
+breaks = "changed text goes unnoticed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_file_says_how_long_a_sleep_really_takes_here"]
+file = "scripts/rt_baseline.py"
+old = '''
+return round(float(np.median(took)), 2)'''
+new = '''
+return 10.0'''
+breaks = "late timers are not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_an_earlier_measurement_is_not_overwritten"]
+file = "scripts/rt_baseline.py"
+old = '''
+if args.out.exists():'''
+new = '''
+if args.out.is_dir():'''
+breaks = "a second run overwrites the first"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_without_a_real_window_the_size_is_that_of_this_macs_display"]
+file = "scripts/rt_baseline.py"
+old = '''
+return int(bounds.width), int(bounds.height)'''
+new = '''
+return int(bounds.width * 2), int(bounds.height * 2)'''
+breaks = "the display is measured in pixels, and the window is drawn twice too large"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+(50, 95, 99))'''
+new = '''
+(50, 90, 99))'''
+breaks = "p95 is the 90th percentile"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+max {ms.max():.2f} ms"'''
+new = '''
+max {np.percentile(ms, 99.9):.2f} ms"'''
+breaks = "the longest tick is left out"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+playing = table["restart"] == 0'''
+new = '''
+playing = table["restart"] >= 0'''
+breaks = "a reset counts as a slow tick of the match"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+playing & (table["start_s"] >= START_UP_S)'''
+new = '''
+playing'''
+breaks = "the start-up counts in the maximum after it"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+iteration[playing] > LATE_MS'''
+new = '''
+iteration[playing] > LATE_MS + 5'''
+breaks = "ticks that miss their 20 ms are not counted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+[size * header["tick_s"] / s for s in stretches]'''
+new = '''
+[s / (size * header["tick_s"]) for s in stretches]'''
+breaks = "wall over simulated time"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+stretches = np.diff(marks[::size])'''
+new = '''
+stretches = np.diff(marks[::2 * size])'''
+breaks = "the stretches are 20 s long and hide a slow 10 s"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+whole = header["ticks"] * header["tick_s"] / end'''
+new = '''
+whole = sum(size * header["tick_s"] / s for s in stretches) / max(len(stretches), 1)'''
+breaks = "slow stretches weigh less in the whole than the time they took"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file"]
+file = "scripts/rt_baseline.py"
+old = '''
+table['new_picture'].sum() / wall'''
+new = '''
+table['new_picture'].mean() * 50'''
+breaks = "pictures a second as if the loop ran at 50 Hz"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_summary_of_a_run_without_a_window_claims_no_drawing"]
+file = "scripts/rt_baseline.py"
+old = '''
+    if header["window"] == "yes":
+        lines.append(f"render'''
+new = '''
+    if "render_ms" in table:
+        lines.append(f"render'''
+breaks = "a run that drew nothing has a render time"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_file_that_lost_rows_has_no_summary"]
+file = "scripts/rt_baseline.py"
+old = '''
+if len(values) != header["ticks"]:'''
+new = '''
+if len(values) > header["ticks"]:'''
+breaks = "a file that lost rows is summed up as if whole"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+ticks=15000'''
+new = '''
+ticks=1500'''
+breaks = "the gate's run is ten times too short"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_gate_script_times_the_real_a22e8e9_in_all_four_ways"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+BASELINE=a22e8e9'''
+new = '''
+BASELINE=8e3ade5'''
+breaks = "another simulator than the baseline is timed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+export SDL_VIDEODRIVER=dummy PYTHONDONTWRITEBYTECODE=1'''
+new = '''
+export PYTHONDONTWRITEBYTECODE=1'''
+breaks = "the gate opens a window on the desktop of whoever uses the Mac"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+unset PYTHONPATH
+'''
+new = '''
+'''
+breaks = "modules from elsewhere can take the place of the export's"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+taskpolicy -a "$python"'''
+new = '''
+"$python"'''
+breaks = "the wait for 50 Hz depends on what started the gate"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_gate_script_times_the_real_a22e8e9_in_all_four_ways", "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+--build "$build" "$window"'''
+new = '''
+--build box "$window"'''
+breaks = "all four runs are of the box build"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_gate_script_times_the_real_a22e8e9_in_all_four_ways", "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+[ "$way" = win ] || window=--no-window'''
+new = '''
+[ "$way" = nowin ] || window=--no-window'''
+breaks = "the names of the runs with and without a window are swapped"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_way_that_breaks_is_named_and_does_not_stop_the_others"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+missing=1; }'''
+new = '''
+missing=0; }'''
+breaks = "a run that failed goes unnoticed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_way_that_breaks_is_named_and_does_not_stop_the_others"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+missing=1; }'''
+new = '''
+exit 1; }'''
+breaks = "a run that failed takes the later ones with it"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_files_carry_the_name_of_the_machine"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+MacBookPro18,1 | MacBookPro18,3) machine=m1pro'''
+new = '''
+MacBookPro18,1 | MacBookPro18,3) machine=m3max'''
+breaks = "figures of the M1 Pro are filed under the M3 Max"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_gate_script_refuses_before_it_times_anything"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+    *) fail "this is neither the M3 Max nor the M1 Pro" ;;'''
+new = '''
+    *) machine=m3max ;;'''
+breaks = "any Mac passes for the M3 Max"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_gate_script_refuses_before_it_times_anything"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+for old in "$evid"/rt0_*; do'''
+new = '''
+for old in "$evid"/rt0_"$machine"_box*; do'''
+breaks = "an earlier run is only noticed halfway through"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_the_gate_script_refuses_before_it_times_anything"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+[ -d "$root/assets/build" ] ||'''
+new = '''
+[ -d "$root/assets" ] ||'''
+breaks = "missing CAD files are noticed after the box runs"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop"]
+file = "scripts/gates/a_rt_0.sh"
+old = '''
+trap 'rm -rf "$scratch"' EXIT
+'''
+new = '''
+'''
+breaks = "every run leaves an export behind"

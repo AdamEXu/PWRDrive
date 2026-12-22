@@ -1,0 +1,1295 @@
+{
+ "package": "rt",
+ "mutations": [
+  {
+   "key": "12dd4d13fad5d436",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the box run is built with the CAD meshes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-False]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:186: assert code == 0, capsys.readouterr().err",
+     "message": "AssertionError: rt_baseline.py: asked for the box build, but the simulator that ran is cad\n  \nassert 2 == 0"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "7b6f8f05cedfe80f",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the file repeats the build that was asked for, whatever was built",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_cad_run_without_the_cad_files_is_refused_not_timed_as_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:403: assert harness(tmp_path / \"x.csv\", template, build=\"cad\", window=window, ticks=2) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2641/test_a_cad_run_without_the_cad0') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2641/history0/repo'), build='cad', window=False, ticks=2)"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "2b55a9cf7c14e24e",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the run without a window draws in one all the same",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-False]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:214: assert csv.header[\"window\"] == \"no\" and \"window_size\" not in csv.header",
+     "message": "AssertionError: assert ('yes' == 'no'\n  \n  - no\n  + yes)"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "07cb433fdcfdcbb9",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the windowed run times robots that wait for the match to begin",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-True]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:210: assert set(watch.phases) == {AUTO}, \"the match runs from the first tick\"",
+     "message": "AssertionError: the match runs from the first tick\nassert {0} == {1}\n  \n  Extra items in the left set:\n  0\n  Extra items in the right set:\n  1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.6
+  },
+  {
+   "key": "7976330ed8b59ee6",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the windowless run times robots that wait for the match to begin",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-False]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:210: assert set(watch.phases) == {AUTO}, \"the match runs from the first tick\"",
+     "message": "AssertionError: the match runs from the first tick\nassert {0} == {1}\n  \n  Extra items in the left set:\n  0\n  Extra items in the right set:\n  1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "18a2c06662e4481e",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "every tick counts as a new picture, also when the old one stays up",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[cad-True]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:229: assert new.sum() <= pipeline.frame_counts()[\"topdown\"]",
+     "message": "AssertionError: assert np.int64(90) <= 35\n +  where np.int64(90) = <built-in method sum of numpy.ndarray object at 0x107277f30>()\n +    where <built-in method sum of numpy.ndarray object at 0x107277f30> = array([ True,  True,  True,  True,  True,  True,  True,  True,  True,\\n        True,  True,  True,  True,  True,  True,... True,  True,  True,  True,  True,  True,  True,\\n        True,  True,  True,  True,  True,  True,  True,  True,  True]).sum"
+    },
+    "tests/test_rt_baseline.py::test_slow_drawing_shows_in_the_age_and_number_of_pictures_not_in_the_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:291: assert 2 <= pictures <= lasted / 0.200 + 1",
+     "message": "AssertionError: assert np.float64(80.0) <= ((np.float64(2.0469) / 0.2) + 1)"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 10.6
+  },
+  {
+   "key": "14fb1ddaee94c780",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "pictures of the camera panel count as pictures of the main view",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[cad-True]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:229: assert new.sum() <= pipeline.frame_counts()[\"topdown\"]",
+     "message": "AssertionError: assert np.int64(62) <= 30\n +  where np.int64(62) = <built-in method sum of numpy.ndarray object at 0x10934bf30>()\n +    where <built-in method sum of numpy.ndarray object at 0x10934bf30> = array([False, False, False, False, False, False, False,  True,  True,\\n       False,  True,  True, False,  True,  True,... True, False,  True,  True, False,  True,  True,\\n        True,  True,  True, False,  True, False,  True,  True,  True]).sum"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 6.9
+  },
+  {
+   "key": "e25c0046ac0c2402",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the window has the size of SDL's pretend 1024x768 desktop",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_which_build_and_mode_really_ran[box-True]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:219: assert csv.header[\"desktop\"] == [1000, 700]",
+     "message": "AssertionError: assert [1024, 768] == [1000, 700]\n  \n  At index 0 diff: 1024 != 1000\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.3
+  },
+  {
+   "key": "873fa143b4ef63cf",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the windowed run stops a tick early",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_there_is_one_row_for_each_tick[33-True]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:186: assert code == 0, capsys.readouterr().err",
+     "message": "AssertionError: rt_baseline.py: the loop ended after 32 of 33 ticks\n  \nassert 2 == 0"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "0f7b7f049b44af79",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the simulator steps once more than there are rows",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_there_is_one_row_for_each_tick[33-False]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:237: assert watch.ticks == ticks",
+     "message": "AssertionError: assert 34 == 33\n +  where 34 = Watch(sims=[<pwrdrive.core.sim.Sim object at 0x106c12120>], phases=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,...,  0.08149011], shape=(1530,))], reset_ms=[89.08508300373796], pipelines=[], screens=[], windows=[], panel=0, delay={}).ticks"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "d4f9213e1ee0e4c6",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a run that broke off is written as if it were whole",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_loop_that_ends_early_leaves_no_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:420: assert \"7 of 30 ticks\" in capsys.readouterr().err",
+     "message": "AssertionError: assert '7 of 30 ticks' in 'rt_baseline.py: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2650/test_a_loop_that_ends_early_le0/x.csv: 7 rows, but it says 30 ticks\\n'\n +  where 'rt_baseline.py: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2650/test_a_loop_that_ends_early_le0/x.csv: 7 rows, but it says 30 ticks\\n' = CaptureResult(out='control sources:\\n  R0 red0 [red] <- keyboard\\n  R1 red1 [red] <- scripted\\n  R2 red2 [red] <- idle...51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2650/test_a_loop_that_ends_early_le0/x"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "7679712936104a6c",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the step column also holds what came before the step",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[poll-True-None]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:271: assert more < 15, f\"{name} grew by {more:.1f} ms from a delay elsewhere\"",
+     "message": "AssertionError: step_ms grew by 40.0 ms from a delay elsewhere\nassert np.float64(39.972300000000004) < 15"
+    },
+    "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[poll-False-None]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:271: assert more < 15, f\"{name} grew by {more:.1f} ms from a delay elsewhere\"",
+     "message": "AssertionError: step_ms grew by 42.4 ms from a delay elsewhere\nassert np.float64(42.413799999999995) < 15"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 6.1
+  },
+  {
+   "key": "a6fb7264d0614198",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the render column also holds the step",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[step-True-step_ms]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:271: assert more < 15, f\"{name} grew by {more:.1f} ms from a delay elsewhere\"",
+     "message": "AssertionError: render_ms grew by 39.5 ms from a delay elsewhere\nassert np.float64(39.5293) < 15"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 4.0
+  },
+  {
+   "key": "0da0b452861ebaee",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the render column stops before the flip",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[flip-True-render_ms]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:268: assert (ms[at] >= 30).all(), name",
+     "message": "AssertionError: render_ms\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x1291f7990>()\n +    where <built-in method all of numpy.ndarray object at 0x1291f7990> = array([0.4896, 0.5935, 0.5663, 0.5276, 0.3723, 0.4337, 0.457 ]) >= 30.all"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "ce4f002322d90d7c",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a long step is cut off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[step-True-step_ms]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:268: assert (ms[at] >= 30).all(), name",
+     "message": "AssertionError: step_ms\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x109ef8870>()\n +    where <built-in method all of numpy.ndarray object at 0x109ef8870> = array([25., 25., 25., 25., 25., 25., 25.]) >= 30.all"
+    },
+    "tests/test_rt_baseline.py::test_a_delay_of_30_ms_shows_in_its_own_column_and_tick_only[step-False-step_ms]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:268: assert (ms[at] >= 30).all(), name",
+     "message": "AssertionError: step_ms\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x109917db0>()\n +    where <built-in method all of numpy.ndarray object at 0x109917db0> = array([25., 25., 25., 25., 25., 25., 25.]) >= 30.all"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 6.5
+  },
+  {
+   "key": "2dfadd2f1822c483",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the wait for 50 Hz counts as work",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_loop_is_held_to_50_hz_and_the_wait_is_not_counted_as_work": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:312: assert (left > -0.11).all(), \"work and wait together are longer than the tick\"",
+     "message": "AssertionError: work and wait together are longer than the tick\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x107b63510>()\n +    where <built-in method all of numpy.ndarray object at 0x107b63510> = array([-21.023 , -19.47  , -21.0678, -19.5218, -20.9223, -15.2703,\\n       -19.4603, -19.5214, -19.5437, -21.0324, -21....  -21.0231, -21.0675, -21.0004, -19.4721, -20.9945, -19.5046,\\n       -19.554 , -19.0958, -19.5888, -20.9392, -19.5215]) > -0.11.all"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 6.9
+  },
+  {
+   "key": "b9c6d9d7f0ec3636",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the windowless run goes flat out",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_loop_is_held_to_50_hz_and_the_wait_is_not_counted_as_work[False]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:308: assert start[0] == 0 and (period[1:] >= 18.5).all()",
+     "message": "AssertionError: assert (np.float64(0.0) == 0 and np.False_)\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x105bab870>()\n +    where <built-in method all of numpy.ndarray object at 0x105bab870> = array([6.4, 6.4, 6.3, 6.3, 6.2, 6.2, 6.2, 6.2, 6.1, 6.2, 6.2, 6.2, 6.1,\\n       6.2, 6.2, 6.1, 6.2, 6.1, 6.2, 6.2, 6.1,...6.1, 6.2,\\n       6.2, 6.1, 6.2, 6.3, 6.2, 6.2, 6.1, 6.2, 6.2, 6.3, 6.2, 6.3, 6.3,\\n       6.1, 6.1, 6.2, 6.2, 6.2, 6.2]) >= 18.5.all"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "ee4d83f7fabd57cd",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the age of a picture leaves out the time it took to draw",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_slow_drawing_shows_in_the_age_and_number_of_pictures_not_in_the_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:295: assert age[first:].min() >= 200",
+     "message": "AssertionError: assert np.float64(4.0784) >= 200\n +  where np.float64(4.0784) = <built-in method min of numpy.ndarray object at 0x11cbbb990>()\n +    where <built-in method min of numpy.ndarray object at 0x11cbbb990> = array([  7.917 ,  33.2523,  59.7979,  86.4368, 107.8372, 134.5952,\\n       158.3752, 185.3216, 207.8732,  12.8654,  39....707,\\n        39.7545,  61.7477,  88.0848, 114.455 , 140.4032, 166.1916,\\n       193.6902,   4.0784,  27.1936,  54.7204]).min"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.0
+  },
+  {
+   "key": "dcdf62f8f3055cc1",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a picture that stays up has no age",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_slow_drawing_shows_in_the_age_and_number_of_pictures_not_in_the_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:294: assert np.isnan(age[:first]).all() and not np.isnan(age[first:]).any()",
+     "message": "AssertionError: assert (np.True_ and not np.True_)\n +  where np.True_ = <built-in method all of numpy.ndarray object at 0x10771bdb0>()\n +    where <built-in method all of numpy.ndarray object at 0x10771bdb0> = array([ True,  True,  True,  True,  True,  True,  True,  True,  True,\\n        True]).all\n +      where array([ True,  True,  True,  True,  True,  True,  True,  True,  True,\\n        True]) = <ufunc 'isnan'>(array([nan, nan, nan, nan, nan, nan, nan, nan, nan, nan]))\n +        where <ufunc 'isnan'> = np.isnan\n +  and   np.True_ = <built-in method any of numpy.ndarray object at 0x109098210"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.0
+  },
+  {
+   "key": "5fc112eb76e29c1c",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the load column is the five minute average",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_load_average_is_taken_anew_in_every_tick": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:325: assert [before, *each, after] == [100, 101, 102, 103, 104, 105, 106]",
+     "message": "AssertionError: assert [100.0, np.fl...t64(7.0), ...] == [100, 101, 10...104, 105, ...]\n  \n  At index 1 diff: np.float64(7.0) != 101\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "8e0ea777afcf3b5c",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the load at the end is the load at the start",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_load_average_is_taken_anew_in_every_tick": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:325: assert [before, *each, after] == [100, 101, 102, 103, 104, 105, 106]",
+     "message": "AssertionError: assert [100.0, np.fl...4(105.0), ...] == [100, 101, 10...104, 105, ...]\n  \n  At index 6 diff: 100.0 != 106\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "a5d4f461e2036542",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "after a match the windowless run times robots that stand still",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:347: assert len(over) == 2 and set(watch.phases[:over[0]]) == {1, 2}",
+     "message": "AssertionError: assert (1 == 2)\n +  where 1 = len([50])"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "a734f1b5176be6c2",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "after a match the windowed run times robots that stand still",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:347: assert len(over) == 2 and set(watch.phases[:over[0]]) == {1, 2}",
+     "message": "AssertionError: assert (1 == 2)\n +  where 1 = len([50])"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 9.9
+  },
+  {
+   "key": "6364d7d9065dab9b",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the tick that holds a reset is not marked",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:349: assert again == [i + 1 for i in over]",
+     "message": "AssertionError: assert [] == [51, 102]\n  \n  Right contains 2 more items, first extra item: 51\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.0
+  },
+  {
+   "key": "bbbc03eece1da871",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the final state is the same whatever was simulated",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:357: assert state[\"win\"] == state[\"nowin\"] != state[\"short\"]",
+     "message": "AssertionError: assert '2df816c759867173' != '2df816c759867173'"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 14.9
+  },
+  {
+   "key": "3be98ac2bdb17ff0",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the harness is said to be of the simulator's commit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_names_the_commits_of_the_simulator_and_of_the_harness": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:367: assert (header[\"source_commit\"], header[\"harness_commit\"]) == (source, later)",
+     "message": "AssertionError: assert ('077aae3d35e...f62493171986') == ('077aae3d35e...0e70f52c3e26')\n  \n  At index 1 diff: '077aae3d35e0de200de527fd134af62493171986' != '093da4716da6eeb8c58c6dd8f1d60e70f52c3e26'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "ce0e79eb45feb05a",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a harness that is not the committed one is not said to be so",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_names_the_commits_of_the_simulator_and_of_the_harness": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:374: assert (header[\"harness_commit\"], header[\"harness_changed_since\"]) == (newest, True)",
+     "message": "AssertionError: assert ('1a6ef59c1d2...46244', False) == ('1a6ef59c1d2...046244', True)\n  \n  At index 1 diff: False != True\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "d7c8e4a72fc8b95b",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "another field than the commit's is timed under its name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:391: assert harness(tmp_path / \"x.csv\", repo) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2668/test_a_tree_that_is_not_the_co2') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2668/test_a_tree_that_is_not_the_co2/repo'))"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.8
+  },
+  {
+   "key": "1effa05d4b5e8eb1",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "another config than the commit's is timed under its name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:391: assert harness(tmp_path / \"x.csv\", repo) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2669/test_a_tree_that_is_not_the_co1') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2669/test_a_tree_that_is_not_the_co1/repo'))"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "a487e70bce5e88b7",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a file the commit does not have goes unnoticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:391: assert harness(tmp_path / \"x.csv\", repo) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2670/test_a_tree_that_is_not_the_co3') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2670/test_a_tree_that_is_not_the_co3/repo'))"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "a735c8a550f50145",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a file the tree lacks goes unnoticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:391: assert harness(tmp_path / \"x.csv\", repo) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2671/test_a_tree_that_is_not_the_co6') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2671/test_a_tree_that_is_not_the_co6/repo'))"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "aa67eb8a82ec4af3",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "changed text goes unnoticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_tree_that_is_not_the_commit_it_is_said_to_be_is_not_timed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:391: assert harness(tmp_path / \"x.csv\", repo) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2672/test_a_tree_that_is_not_the_co0') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2672/test_a_tree_that_is_not_the_co0/repo'))"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "8d75a49e585c5e28",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "late timers are not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_file_says_how_long_a_sleep_really_takes_here": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:428: assert 30 <= run().header[\"sleep_of_10_ms\"] < 100",
+     "message": "AssertionError: assert 30 <= 10.0"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "3bdba14f56fa68a6",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a second run overwrites the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_an_earlier_measurement_is_not_overwritten": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:433: assert harness(tmp_path / \"x.csv\", template) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = harness((PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2674/test_an_earlier_measurement_is0') / 'x.csv'), PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2674/history0/repo'))"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "c8a365ccf65ee3be",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the display is measured in pixels, and the window is drawn twice too large",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_without_a_real_window_the_size_is_that_of_this_macs_display": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:444: assert rt.main_display() == tuple(int(float(x)) for x in done.stdout.split())",
+     "message": "AssertionError: assert (3024, 1964) == (1512, 982)\n  \n  At index 0 diff: 3024 != 1512\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "414b88c19215ea7e",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "p95 is the 90th percentile",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:483: assert said[1] == \"step p50 750.50, p95 1425.05, p99 1485.01, max 1500.00 ms\"",
+     "message": "AssertionError: assert 'step p50 750...ax 1500.00 ms' == 'step p50 750...ax 1500.00 ms'\n  \n  - step p50 750.50, p95 1425.05, p99 1485.01, max 1500.00 ms\n  ?                       ^^   -\n  + step p50 750.50, p95 1350.10, p99 1485.01, max 1500.00 ms\n  ?                       ^ + +"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "9c434f8074290670",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the longest tick is left out",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:483: assert said[1] == \"step p50 750.50, p95 1425.05, p99 1485.01, max 1500.00 ms\"",
+     "message": "AssertionError: assert 'step p50 750...ax 1498.50 ms' == 'step p50 750...ax 1500.00 ms'\n  \n  Skipping 38 identical leading characters in diff, use -v to show\n  - .01, max 1500.00 ms\n  ?             ----\n  + .01, max 1498.50 ms\n  ?           ++++"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "20bd7771606c801b",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a reset counts as a slow tick of the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:487: assert said[3] == (\"iteration p50 10.00, p95 10.00, p99 10.22, max 90.00 ms,\"",
+     "message": "AssertionError: assert 'iteration p5...7% over 20 ms' == 'iteration p5...0% over 20 ms'\n  \n  - iteration p50 10.00, p95 10.00, p99 10.22, max 90.00 ms, max after the first 2 s 21.00 ms, 1.00% over 20 ms\n  ?                                       ^^^      ^                                 ^   ^^^^^^^^^^\n  + iteration p50 10.00, p95 10.00, p99 21.00, max 500.00 ms, max after the first 2 s 500.00 ms, 1.07% over 20 ms\n  ?                                     + + ^      ^^                                 ^^^^^^^^^^^   ^"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "28521dcb4ee1ac7c",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the start-up counts in the maximum after it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:487: assert said[3] == (\"iteration p50 10.00, p95 10.00, p99 10.22, max 90.00 ms,\"",
+     "message": "AssertionError: assert 'iteration p5...0% over 20 ms' == 'iteration p5...0% over 20 ms'\n  \n  Skipping 71 identical leading characters in diff, use -v to show\n  - first 2 s 21.00 ms, 1.00% over 20 ms\n  ?           ^^\n  + first 2 s 90.00 ms, 1.00% over 20 ms\n  ?           ^^"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "66c3b69ded12e405",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "ticks that miss their 20 ms are not counted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:487: assert said[3] == (\"iteration p50 10.00, p95 10.00, p99 10.22, max 90.00 ms,\"",
+     "message": "AssertionError: assert 'iteration p5...7% over 20 ms' == 'iteration p5...0% over 20 ms'\n  \n  Skipping 81 identical leading characters in diff, use -v to show\n  - 21.00 ms, 1.00% over 20 ms\n  ?           ^  ^\n  + 21.00 ms, 0.07% over 20 ms\n  ?           ^  ^"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "13abb8a7fd87c289",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "wall over simulated time",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:490: assert said[5].startswith(",
+     "message": "AssertionError: assert False\n +  where False = <built-in method startswith of str object at 0x104443a20>('simulated over wall time 0.706, per 10 s: 1.000 0.800 0.500. A sleep of 10 ms takes 12.02')\n +    where <built-in method startswith of str object at 0x104443a20> = 'simulated over wall time 0.706, per 10 s: 1.000 1.250 2.000. A sleep of 10 ms takes 12.02 ms here'.startswith"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "5f6697e9458ce686",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "the stretches are 20 s long and hide a slow 10 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:490: assert said[5].startswith(",
+     "message": "AssertionError: assert False\n +  where False = <built-in method startswith of str object at 0x107638830>('simulated over wall time 0.706, per 10 s: 1.000 0.800 0.500. A sleep of 10 ms takes 12.02')\n +    where <built-in method startswith of str object at 0x107638830> = 'simulated over wall time 0.706, per 10 s: 0.444. A sleep of 10 ms takes 12.02 ms here'.startswith"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "35be4b60e0e03188",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "slow stretches weigh less in the whole than the time they took",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:490: assert said[5].startswith(",
+     "message": "AssertionError: assert False\n +  where False = <built-in method startswith of str object at 0x1061bfa20>('simulated over wall time 0.706, per 10 s: 1.000 0.800 0.500. A sleep of 10 ms takes 12.02')\n +    where <built-in method startswith of str object at 0x1061bfa20> = 'simulated over wall time 0.767, per 10 s: 1.000 0.800 0.500. A sleep of 10 ms takes 12.02 ms here'.startswith"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "5fb3376388c8f81e",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "pictures a second as if the loop ran at 50 Hz",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_gives_the_figures_of_the_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:493: assert said[6] == (\"new pictures 17.6 a second, their age when shown\"",
+     "message": "AssertionError: assert 'new pictures... max 51.00 ms' == 'new pictures... max 51.00 ms'\n  \n  Skipping 68 identical trailing characters in diff, use -v to show\n  - new pictures 17.6 a second\n  ?              ^^ ^\n  + new pictures 25.0 a second\n  ?              ^^ ^"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "21e3b4d41c15bed7",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a run that drew nothing has a render time",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_summary_of_a_run_without_a_window_claims_no_drawing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:506: assert \"no window\" in said and \"nan\" not in said",
+     "message": "AssertionError: assert ('no window' in 'MEASURED x: aaaaaaa timed by bbbbbbb on Mac0,0, box build, 0 meshes, no window, 1500 ticks, load average 3.5 to 9.0 o...00 ms\\nMEASURED x: simulated over wall time 0.706, per 10 s: 1.000 0.800 0.500. A sleep of 10 ms takes 12.02 ms here\\n' and 'nan' not in 'MEASURED x:...02 ms here\\n'\n  \n  'nan' is contained here:\n  ?          ------        ^\n    ender p50 nan, p95 nan, p99 nan, max nan ms\n  ?                  ^      +++++++++\n    MEASURED x: iteration p50 10.00, p95 10.00, p99 10.22, max 90.00 ms, max after the first 2 s 21.00 ms, 1.00% over 20 ms\n    M"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "87bc382e304383f0",
+   "row": "-",
+   "file": "scripts/rt_baseline.py",
+   "breaks": "a file that lost rows is summed up as if whole",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_file_that_lost_rows_has_no_summary": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:513: assert rt.main([\"--summary\", str(path)]) == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = <function main at 0x109cf7e20>(['--summary', '/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2685/test_a_file_that_lost_rows_has0/x.csv'])\n +    where <function main at 0x109cf7e20> = rt.main"
+    }
+   },
+   "sha256": {
+    "scripts/rt_baseline.py": "e92fd9bed748933275b58c9b7130378b0cc2c0a5f1828a1a363642ae1028457e",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "f7c33b43c9ea4428",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "the gate's run is ten times too short",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:646: assert value[\"--ticks\"] == \"15000\" and value[\"--config\"] == \"configs/battleroom.toml\"",
+     "message": "AssertionError: assert ('1500' == '15000'\n  \n  - 15000\n  ?     -\n  + 1500)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "215a5cb682ec26c0",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "another simulator than the baseline is timed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_gate_script_times_the_real_a22e8e9_in_all_four_ways": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:621: assert (head[\"source_commit\"], head[\"harness_commit\"]) == (baseline, gate.sha)",
+     "message": "AssertionError: assert ('8e3ade57d03...cacd7a28cf1a') == ('a22e8e98de2...cacd7a28cf1a')\n  \n  At index 0 diff: '8e3ade57d03cce5c93b255f94a460c28e2a067ae' != 'a22e8e98de27ff79005f8f5b8d4996546c975f4e'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 13.4
+  },
+  {
+   "key": "72fa9e95e2ca7184",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "the gate opens a window on the desktop of whoever uses the Mac",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:651: assert (call[\"video\"], call[\"path\"]) == (\"dummy\", None)",
+     "message": "AssertionError: assert ('cocoa', None) == ('dummy', None)\n  \n  At index 0 diff: 'cocoa' != 'dummy'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "8231f554ee3e8fe0",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "modules from elsewhere can take the place of the export's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:651: assert (call[\"video\"], call[\"path\"]) == (\"dummy\", None)",
+     "message": "AssertionError: assert ('dummy', '/elsewhere') == ('dummy', None)\n  \n  At index 1 diff: '/elsewhere' != None\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "89389b1bc1575312",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "the wait for 50 Hz depends on what started the gate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:652: assert call[\"under\"] == \"-a\", \"the timers of an application\"",
+     "message": "AssertionError: the timers of an application\nassert None == '-a'"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "0b474ef595baf03b",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "all four runs are of the box build",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_gate_script_times_the_real_a22e8e9_in_all_four_ways": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:624: assert (head[\"build\"], head[\"window\"]) == (",
+     "message": "AssertionError: assert ('box', 'no') == ('cad', 'no')\n  \n  At index 0 diff: 'box' != 'cad'\n  Use -v to get more diff"
+    },
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:647: assert value[\"--build\"] == (\"cad\" if \"_cad_\" in out.name else \"box\")",
+     "message": "AssertionError: assert 'box' == 'cad'\n  \n  - cad\n  + box"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 10.5
+  },
+  {
+   "key": "714ef9a4a464abc1",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "the names of the runs with and without a window are swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_gate_script_times_the_real_a22e8e9_in_all_four_ways": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:624: assert (head[\"build\"], head[\"window\"]) == (",
+     "message": "AssertionError: assert ('box', 'yes') == ('box', 'no')\n  \n  At index 1 diff: 'yes' != 'no'\n  Use -v to get more diff"
+    },
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:648: assert (\"--window\" in args, \"--no-window\" in args) == (",
+     "message": "AssertionError: assert (True, False) == (False, True)\n  \n  At index 0 diff: True != False\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 13.7
+  },
+  {
+   "key": "9e60e5186c2e1542",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "a run that failed goes unnoticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_way_that_breaks_is_named_and_does_not_stop_the_others": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:661: assert code == 1",
+     "message": "AssertionError: assert 0 == 1"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "1dfdf419ae06f638",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "a run that failed takes the later ones with it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_way_that_breaks_is_named_and_does_not_stop_the_others": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:662: assert gate.files() == [f\"{name}.csv\" for name in NAMES if name != \"rt0_m3max_box_win\"]",
+     "message": "AssertionError: assert ['rt0_m3max_box_nowin.csv'] == ['rt0_m3max_b..._cad_win.csv']\n  \n  Right contains 2 more items, first extra item: 'rt0_m3max_cad_nowin.csv'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "540916db1245d4ee",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "figures of the M1 Pro are filed under the M3 Max",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_files_carry_the_name_of_the_machine": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:670: assert gate.files() == [f\"{name}.csv\".replace(\"m3max\", \"m1pro\") for name in NAMES]",
+     "message": "AssertionError: assert ['rt0_m3max_b..._cad_win.csv'] == ['rt0_m1pro_b..._cad_win.csv']\n  \n  At index 0 diff: 'rt0_m3max_box_nowin.csv' != 'rt0_m1pro_box_nowin.csv'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "cf2c07feb7e254d4",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "any Mac passes for the M3 Max",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_gate_script_refuses_before_it_times_anything": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:690: assert code == 1 and \"NOT MEASURED\" in said",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "fbe2cf7dce01ec30",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "an earlier run is only noticed halfway through",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_gate_script_refuses_before_it_times_anything": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:690: assert code == 1 and \"NOT MEASURED\" in said",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "ece8e8c69f4b68fd",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "missing CAD files are noticed after the box runs",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_the_gate_script_refuses_before_it_times_anything": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:690: assert code == 1 and \"NOT MEASURED\" in said",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "fda02d556fa2fab9",
+   "row": "-",
+   "file": "scripts/gates/a_rt_0.sh",
+   "breaks": "every run leaves an export behind",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_rt_baseline.py::test_a_gate_run_is_15000_ticks_of_the_export_and_opens_nothing_on_the_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_rt_baseline.py:596: assert list((self.home / \"tmp\").glob(\"a_rt_0.*\")) == [], \"it left its export behind\"",
+     "message": "AssertionError: it left its export behind\nassert [PosixPath('/...rt_0.9mQsAn')] == []\n  \n  Left contains one more item: PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2699/test_a_gate_run_is_15000_ticks0/tmp/a_rt_0.9mQsAn')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_rt_0.sh": "bacc005683e30e1b52e451ac6975d060f930a83c7ce3a63bfb5864f5b3d80dee",
+    "tests/test_rt_baseline.py": "f978485aaa783f4033e4b8d6862ce238028841bdba78b9a97da3e0734e372b61"
+   },
+   "seconds": 1.0
+  }
+ ]
+}
