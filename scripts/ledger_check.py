@@ -355,6 +355,14 @@ def read_cases(xml: Path) -> list[dict]:
     return cases
 
 
+def settle(below: float = 3.0, limit: float = 900.0) -> None:
+    """The tests before leave a load average above what the timing tests accept."""
+    end = time.monotonic() + limit
+    while os.getloadavg()[0] >= below and time.monotonic() < end:
+        time.sleep(5)
+    print(f"load average {os.getloadavg()[0]:.1f} before the timing tests", flush=True)
+
+
 def run_inventory(root: Path, nodes: list[str], junit: Path, jobs: int, timeout: float) -> dict:
     by_file: dict[str, list[str]] = {}
     for node in nodes:
@@ -372,7 +380,10 @@ def run_inventory(root: Path, nodes: list[str], junit: Path, jobs: int, timeout:
 
     with ThreadPoolExecutor(jobs) as pool:
         runs = list(pool.map(go, together))
-    runs += [go(f) for f in ALONE if f in by_file]
+    for file in ALONE:
+        if file in by_file:
+            settle()
+            runs.append(go(file))
 
     merged = ET.Element("testsuites", name="ledger_check run")
     cases, problems = [], []

@@ -1029,6 +1029,36 @@ def test_counts_rejects_a_wrong_number_class_or_date(tmp_path, old, new, says):
     assert [p for p in problems if p.startswith(says)], problems
 
 
+def test_the_timing_tests_run_last_each_after_the_machine_has_settled(tmp_path, monkeypatch):
+    check = tool("ledger_check")
+    nodes = [
+        "tests/test_perf.py::test_a",
+        "tests/test_z.py::test_b",
+        "tests/test_perf_step5.py::test_c",
+    ]
+    order, loads = [], [9.0, 3.1, 2.9, 2.9, 8.0, 2.0, 2.0]
+    monkeypatch.setattr(check.os, "getloadavg", lambda: (loads.pop(0), 0.0, 0.0))
+    monkeypatch.setattr(check.time, "sleep", lambda s: order.append("wait"))
+
+    def run_file(root, out, file, nodes, timeout):
+        order.append(file)
+        return {"file": file, "xml": tmp_path / "none", "log": "", "code": 0}
+
+    monkeypatch.setattr(check, "_run_file", run_file)
+    check.run_inventory(tmp_path, nodes, tmp_path / "out" / "junit.xml", 1, 60)
+    assert order == ["tests/test_z.py", "wait", "wait", "tests/test_perf.py", "wait",
+                     "tests/test_perf_step5.py"]  # fmt: skip
+
+
+def test_settling_gives_up_so_that_the_timing_test_can_say_the_machine_is_busy(monkeypatch):
+    check, now = tool("ledger_check"), [0.0]
+    monkeypatch.setattr(check.os, "getloadavg", lambda: (50.0, 0.0, 0.0))
+    monkeypatch.setattr(check.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(check.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    check.settle(limit=60)
+    assert 60 <= now[0] <= 70
+
+
 def test_counts_rejects_an_audit_test_that_is_gone_or_entered_for_no_row(tmp_path):
     good = NODES[0].partition("[")[0]
     row = tomllib.loads(ledger())["row"][0]["id"]

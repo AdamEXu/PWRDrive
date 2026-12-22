@@ -972,3 +972,24 @@ file = "scripts/ledger_check.py"
 old = """{name}: does not collect: {t}" for t in tests if not exists(t)]"""
 new = """{name}: does not collect: {t}" for t in tests if not exists(t) and not t]"""
 breaks = "a strengthened test that was deleted is not missed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_timing_tests_run_last_each_after_the_machine_has_settled"]
+file = "scripts/ledger_check.py"
+old = """            settle()
+"""
+new = ""
+breaks = "the timing tests start while the machine is still busy with the tests before them"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_settling_gives_up_so_that_the_timing_test_can_say_the_machine_is_busy"]
+file = "scripts/ledger_check.py"
+old = """limit: float = 900.0) -> None:
+    \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
+    end = time.monotonic() + limit"""
+new = """limit: float = 900.0) -> None:
+    \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
+    end = time.monotonic() + 10 * limit"""
+breaks = "a gate on a busy machine waits for hours"
