@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +16,7 @@ from itertools import permutations
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import NamedTuple
+from zipfile import ZipFile
 
 import mlx.core as mx
 import numpy as np
@@ -411,6 +413,12 @@ BAD_MANIFESTS = {
     "no run id": edited(lambda m: m["meta"].pop("run_id")),
     "sessions a string": edited(lambda m: m["meta"].update(sessions="s")),
     "a session past the state": edited(lambda m: m["meta"]["sessions"][0].update(iteration=41)),
+    "a mate hash that is not the mate's": edited(
+        lambda m: m["meta"].update(mate={"file": MATE, "sha256": "0" * 64})
+    ),
+    "a mate hash a string": edited(lambda m: m["meta"].update(mate="0" * 64)),
+    "a mate hash of nothing": edited(lambda m: m["meta"].update(mate=None)),
+    "the hash of another mate": edited(lambda m: m["meta"]["mate"].update(file="driver_00020.npz")),
     "a pool name a path": edited(lambda m: m["meta"]["pool"].update(driver=["../x.npz"])),
 }
 
@@ -756,6 +764,166 @@ def test_a_checkpoint_with_another_observation_is_refused(kind, laptops, t9, mon
     resume = args_for(kind, t9["out"], t9["driver"], "--resume")
     refused(mirror.UNVERIFIED_EXIT, lambda: kind.trainer(resume))
     assert contents(t9["root"]) == before
+
+
+def damage_array(path: Path, name: str = "pi/w") -> None:
+    """Change one byte of an array, leaving the archive's other members as they were."""
+    data = bytearray(path.read_bytes())
+    with ZipFile(path) as f:
+        member = f.getinfo(f"{name}.npy")
+    name_size, extra_size = struct.unpack_from("<HH", data, member.header_offset + 26)
+    start = member.header_offset + 30 + name_size + extra_size
+    data[start + member.compress_size - 1] ^= 1
+    path.write_bytes(data)
+
+
+def rewrite(path: Path) -> None:
+    with np.load(path) as f:
+        arrays = dict(f)
+    np.savez(path, **{k: v if k == "meta" else v + 1 for k, v in arrays.items()})
+
+
+STATE_DAMAGE = {
+    "weights": lambda f: damage_array(f, "driver/pi/w"),
+    "input scales": lambda f: damage_array(f, "driver/norm/mean"),
+    "whole but not the one saved": rewrite,
+}
+
+
+@pytest.mark.parametrize("damage", STATE_DAMAGE.values(), ids=STATE_DAMAGE.keys())
+def test_a_state_whose_arrays_are_not_the_ones_saved_is_refused(
+    kind, places, laptops, t9, tmp_path, damage
+):
+    last = t9["out"] / "main" / "last.npz"
+    meta = mirror.read_meta(last)
+    damage(last)
+    assert mirror.read_meta(last) == meta
+    before = contents(tmp_path)
+    refused(mirror.UNVERIFIED_EXIT, lambda: places("t9"))
+    assert contents(tmp_path) == before
+    last.unlink()
+    assert places("t9").meta["iteration"] == 40
+
+
+@pytest.fixture
+def behind(kind, places, laptops, tmp_path):
+    """Puts the laptop copy back to iteration 40, or takes it away."""
+    copy = laptops[kind.name] / "main"
+    shutil.copytree(copy, tmp_path / "old")
+
+    def go_back(gone: bool) -> None:
+        shutil.rmtree(copy)
+        if not gone:
+            shutil.copytree(tmp_path / "old", copy)
+
+    return go_back
+
+
+def train_to(t: Trainer2026, iteration: int) -> Path:
+    t.meta |= {"iteration": iteration, "steps": iteration * 10}
+    mate = t.snapshot()["driver"]
+    t.save()
+    return mate
+
+
+@pytest.mark.parametrize("gone", [False, True], ids=["older copy", "no copy"])
+@pytest.mark.parametrize("name", ["driver/pi/w", "driver/norm/mean"])
+def test_a_damaged_state_that_the_laptop_does_not_have_is_refused(
+    places, behind, t9, tmp_path, gone, name
+):
+    train_to(places("t9"), 60)
+    behind(gone)
+    damage_array(t9["out"] / "main" / "last.npz", name)
+    before = contents(tmp_path)
+    refused(mirror.UNVERIFIED_EXIT, lambda: places("t9"))
+    assert contents(tmp_path) == before
+
+
+MATE_DAMAGE = {
+    "weights": damage_array,
+    "cut short": lambda f: f.write_bytes(f.read_bytes()[:-30]),
+    "missing": Path.unlink,
+}
+
+
+@pytest.mark.parametrize("gone", [False, True], ids=["older copy", "no copy"])
+@pytest.mark.parametrize(
+    "damage", [*MATE_DAMAGE.values(), lambda f: policy(f, 9.0)], ids=[*MATE_DAMAGE, "another's"]
+)
+def test_a_damaged_snapshot_that_the_laptop_does_not_have_is_refused(
+    places, behind, tmp_path, gone, damage
+):
+    mate = train_to(places("t9"), 60)
+    behind(gone)
+    assert places("t9").meta["mate"] == {"file": mate.name, "sha256": mirror.sha256(mate)}
+    damage(mate)
+    before = contents(tmp_path)
+    refused(mirror.UNVERIFIED_EXIT, lambda: places("t9"))
+    assert contents(tmp_path) == before
+
+
+@pytest.mark.parametrize("damage", MATE_DAMAGE.values(), ids=MATE_DAMAGE.keys())
+def test_a_checkpoint_from_before_snapshot_hashes_still_checks_its_snapshot(
+    kind, places, laptops, tmp_path, damage
+):
+    t = places("t9")
+    mate = train_to(t, 60)
+    del t.meta["mate"]
+    arena_train.Trainer.save(t)
+    shutil.rmtree(laptops[kind.name])
+    again = places("t9")
+    again.save()
+    assert mirror.read_meta(again.dir / "last.npz")["mate"]["sha256"] == mirror.sha256(mate)
+    arena_train.Trainer.save(t)
+    shutil.rmtree(laptops[kind.name])
+    damage(mate)
+    before = contents(tmp_path)
+    refused(mirror.UNVERIFIED_EXIT, lambda: places("t9"))
+    assert contents(tmp_path) == before
+
+
+@pytest.mark.parametrize("role", ["driver", "defender0", "defender1", "mate"])
+@pytest.mark.parametrize(
+    "damage", [Path.unlink, lambda f: f.write_bytes(b"x")], ids=["gone", "bad"]
+)
+def test_a_save_that_cannot_verify_a_file_it_needs_leaves_the_checkpoint_alone(
+    kind, places, laptops, t9, tmp_path, role, damage
+):
+    t = places("t9")
+    named = {
+        "driver": t9["driver"], "defender0": t9["defenders"][0], "defender1": t9["defenders"][1],
+        "mate": t9["out"] / "main" / "snapshots" / MATE,
+    }  # fmt: skip
+    _, kept = mirror.read(laptops[kind.name] / "main")
+    for f in (named[role], kept[role]):
+        damage(f)
+    before = contents(tmp_path)
+    t.meta |= {"iteration": 50, "steps": 500}
+    refused(mirror.UNVERIFIED_EXIT, t.save)
+    assert contents(tmp_path) == before
+
+
+@pytest.mark.parametrize("damage", MATE_DAMAGE.values(), ids=MATE_DAMAGE.keys())
+def test_a_save_after_a_new_snapshot_was_damaged_leaves_the_checkpoint_alone(
+    places, tmp_path, damage
+):
+    t = places("t9")
+    t.meta |= {"iteration": 50, "steps": 500}
+    damage(t.snapshot()["driver"])
+    before = contents(tmp_path)
+    refused(mirror.UNVERIFIED_EXIT, t.save)
+    assert contents(tmp_path) == before
+
+
+def test_a_save_puts_back_a_damaged_snapshot_that_the_laptop_has(kind, places, laptops, t9):
+    t = places("t9")
+    mate = t9["out"] / "main" / "snapshots" / MATE
+    good = mate.read_bytes()
+    damage_array(mate)
+    t.meta |= {"iteration": 50, "steps": 500}
+    t.save()
+    assert mate.read_bytes() == good
+    assert mirror.read(laptops[kind.name] / "main")[0]["meta"]["iteration"] == 50
 
 
 def test_validation_plays_against_the_defenders_the_run_found(

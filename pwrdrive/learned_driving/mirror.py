@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
-from zipfile import BadZipFile
+from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 
@@ -37,7 +37,8 @@ CONFLICT_EXIT = 5
 RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # The state's meta names the hashes of FROZEN, which never change in a run, under "frozen".
-# Besides ROLES, the snapshot the state drives beside is kept as "mate" once the run has one.
+# Besides ROLES, the snapshot the state drives beside is kept as "mate" once the run has one, and
+# the meta names its file and hash under "mate".
 FROZEN = ("driver", "defender0", "defender1")
 ROLES = ("state", *FROZEN)
 
@@ -103,6 +104,16 @@ def read_meta(state: Path) -> dict:
     return meta
 
 
+def check_whole(archive: Path) -> None:
+    """Check every member of an .npz against its CRC. For a file whose hash nobody recorded."""
+    try:
+        with ZipFile(archive) as f:
+            bad = f.testzip()
+    except Exception as e:  # a damaged header can raise almost anything
+        raise MirrorError(f"{archive} cannot be read: {e}") from e
+    need(bad is None, f"{archive} is damaged at {bad}")
+
+
 def progress(at: dict) -> tuple[int, int]:
     return at["iteration"], at["steps"]
 
@@ -157,6 +168,13 @@ def check_meta(meta: object, where: str) -> None:
     if frozen is not None:
         need(isinstance(frozen, dict) and frozen.keys() == {*FROZEN},
              f"{where}: it does not name the driver and defenders it needs")  # fmt: skip
+    if "mate" in meta:
+        mate = meta["mate"]
+        need(isinstance(mate, dict) and mate.keys() == {"file", "sha256"},
+             f"{where}: its mate is {mate!r}")  # fmt: skip
+        need([mate["file"]] == names[-1:], f"{where}: its mate is not its last snapshot")
+        need(isinstance(mate["sha256"], str) and SHA256.fullmatch(mate["sha256"]) is not None,
+             f"{where}: its mate has no SHA-256")  # fmt: skip
 
 
 def check_manifest(manifest: object, run: str) -> None:
@@ -181,6 +199,9 @@ def check_manifest(manifest: object, run: str) -> None:
     if snapshots:
         mate = Path(files["mate"]["source"]).name
         need(mate == snapshots[-1], f"the mate is {mate}, the state drives beside {snapshots[-1]}")
+        named = meta.get("mate")
+        need(named is None or named["sha256"] == files["mate"]["sha256"],
+             "the manifest's mate is not the state's")  # fmt: skip
 
 
 @contextmanager
