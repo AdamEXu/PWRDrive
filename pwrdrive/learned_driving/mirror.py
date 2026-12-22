@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -96,7 +96,7 @@ def read_meta(state: Path) -> dict:
     try:
         with np.load(state) as f:
             meta = json.loads(str(f["meta"]))
-    except (OSError, EOFError, ValueError, KeyError, BadZipFile) as e:
+    except Exception as e:  # a damaged header can raise almost anything
         raise MirrorError(f"{state} is not a trainer's checkpoint: {e}") from e
     if isinstance(meta, dict) and "run_id" not in meta:
         meta |= {"run_id": sha256(state), "sessions": []}
@@ -109,7 +109,7 @@ def check_whole(archive: Path) -> None:
     try:
         with ZipFile(archive) as f:
             bad = f.testzip()
-    except Exception as e:  # a damaged header can raise almost anything
+    except Exception as e:
         raise MirrorError(f"{archive} cannot be read: {e}") from e
     need(bad is None, f"{archive} is damaged at {bad}")
 

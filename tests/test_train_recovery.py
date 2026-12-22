@@ -805,6 +805,34 @@ def test_a_state_whose_arrays_are_not_the_ones_saved_is_refused(
     assert places("t9").meta["iteration"] == 40
 
 
+def damage_entry(path: Path, name: str, field: int, value: int) -> None:
+    """Change one byte of a member's entry in the zip directory: 6 is the version needed to read it,
+    8 its flags, 10 its compression method."""
+    data = bytearray(path.read_bytes())
+    entry = data.rfind(f"{name}.npy".encode()) - 46
+    assert data[entry : entry + 4] == b"PK\x01\x02"
+    data[entry + field] = value
+    path.write_bytes(data)
+
+
+ENTRY_DAMAGE = {
+    "an array's zip version": ("driver/pi/w", 6, 99),
+    "the meta's compression": ("meta", 10, 99),
+    "the meta's encryption": ("meta", 8, 1),
+}
+
+
+@pytest.mark.parametrize("entry", ENTRY_DAMAGE.values(), ids=ENTRY_DAMAGE.keys())
+@pytest.mark.parametrize("step", ["resume", "save"])
+def test_a_state_with_a_damaged_zip_directory_is_refused(places, t9, tmp_path, step, entry):
+    t = places("t9")
+    t.meta |= {"iteration": 50, "steps": 500}
+    damage_entry(t9["out"] / "main" / "last.npz", *entry)
+    before = contents(tmp_path)
+    refused(mirror.UNVERIFIED_EXIT, t.save if step == "save" else lambda: places("t9"))
+    assert contents(tmp_path) == before
+
+
 @pytest.fixture
 def behind(kind, places, laptops, tmp_path):
     """Puts the laptop copy back to iteration 40, or takes it away."""
