@@ -1082,10 +1082,12 @@ def test_counts_rejects_a_promised_or_existing_test_that_does_not_collect(tmp_pa
 
 def test_the_committed_ledger_is_consistent_with_itself():
     check = tool("ledger_check")
-    rows = check.load_ledger(ROOT)["row"]
+    ledger = check.load_ledger(ROOT)
+    rows = ledger["row"]
     assert len(rows) == 202
     every = [t for r in rows for t in r.get("existing", [])]
     every += [n["id"] for r in rows for n in r.get("new", [])]
+    every += [t for tests in ledger["audit_tests"].values() for t in tests]
     problems = check.count_problems(ROOT, "G-P0", every)
     assert [p for p in problems if "does not exist: scripts/" not in p] == []
 
