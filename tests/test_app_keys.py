@@ -242,12 +242,12 @@ def test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op():
     )
     config = config.model_copy(update={"seed": 7})
     app = App().run(config, script, auto_start=True, max_ticks=10_000)
-    assert app.match_states(in_auto - 1, in_auto + 1) == [AUTO] * 2
-    assert app.match_states(in_teleop - 1, in_teleop + 1) == [TELEOP] * 2
     elapsed = [t.state.match.elapsed for t in app.ticks]
     assert np.allclose(elapsed[:compared], np.arange(compared) * 0.02, atol=1e-6), (
         "M mid match moved the match clock"
     )
+    assert app.match_states(in_auto - 1, in_auto + 1) == [AUTO] * 2
+    assert app.match_states(in_teleop - 1, in_teleop + 1) == [TELEOP] * 2
     restart = app.marks["restart"]
     assert set(app.match_states(over, restart)) == {POST}
 
@@ -369,6 +369,17 @@ def test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable():
     assert set(windows[opened:]) == {(td + panel_w, height)}
     assert not any(t.overlay.toasts for t in app.ticks)
 
+    def driver_view(app):
+        yield 5
+        yield from app.tap(pygame.K_c)
+        yield 5
+
+    app = App().run(box_config(render=cad), driver_view, view="driver")
+    toasts = [t.overlay.toasts for t in app.ticks]
+    assert toasts[:5] == [()] * 5
+    assert set(toasts[5:]) == {("no feed panel in the driver view (run with --view topdown)",)}
+    assert {t.window for t in app.ticks} == {(td, height)}
+
 
 @box
 @pytest.mark.parametrize(
@@ -456,7 +467,7 @@ def test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order(
 
     app = App().run(box_config(), script, record_path=path, nt=True, nt_port=port)
     n = len(app.ticks)
-    assert app.marks["end"] == 46, "another key ended the loop"
+    assert app.marks.get("end") == 46, "another key ended the loop"
     assert n == 47, f"{how} must end the loop with the iteration that reads it"
     assert log == [
         ("running", None, False, False, 1, True),

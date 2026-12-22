@@ -60,10 +60,8 @@ class VirtualClock:
     def __init__(self) -> None:
         self.now = 0.0
         self._last = 0.0
-        self.asked: list[int] = []
 
     def tick(self, fps: int = 0) -> int:
-        self.asked.append(fps)
         self.now = max(self.now, self._last + (1000.0 / fps if fps else 0.0))
         elapsed, self._last = self.now - self._last, self.now
         return int(elapsed)

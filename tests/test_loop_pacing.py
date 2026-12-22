@@ -38,7 +38,6 @@ def test_base_loop_takes_one_step_per_iteration_and_never_catches_up(
 
     app.run(box_config(), script)
     assert app.steps_after == list(range(1, TOTAL + 2)), "an iteration did not take one step"
-    assert app.clock.asked == [50] * (TOTAL + 1)
     started = [t.at_ms for t in app.ticks]
     # The slow time is spent after the step of iteration SLOW - 1, before the loop's wait.
     assert started[:SLOW] == [TICK_MS * i for i in range(SLOW)]

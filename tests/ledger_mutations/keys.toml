@@ -490,7 +490,7 @@ breaks = "C closes the panel and cannot open it again"
 
 [[mutation]]
 row = "KEY-09"
-tests = ["tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable", "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
 file = "pwrdrive/app/cli.py"
 old = '''
 _DRIVER_NO_FEEDS_TOAST if view == "driver"'''
@@ -510,7 +510,7 @@ breaks = "the toast is gone after 2 s"
 
 [[mutation]]
 row = "KEY-09"
-tests = ["tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable", "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
 file = "pwrdrive/app/cli.py"
 old = '''
                         if panel_robot is not None:'''
