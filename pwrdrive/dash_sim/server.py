@@ -127,11 +127,7 @@ class DashPublisher:
         for s in c.STRUCTS:
             inst.addSchema(s.type_string, "structschema", s.schema)
 
-        def raw(name: str):
-            t = c.TOPICS[name]
-            opts = ntcore.PubSubOptions(keepDuplicates=t.keep_duplicates)
-            return inst.getRawTopic(name).publish(t.type_string, opts)
-
+        raw = self._raw
         self.hello = inst.getIntegerArrayTopic(c.HELLO).publish()
         self.state, self.clock = raw(c.STATE), raw(c.CLOCK)
         self.motion, self.path = raw(c.MOTION), raw(c.PATH)
@@ -146,6 +142,25 @@ class DashPublisher:
             ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
         )
         self.auto_options.set(list(autos))
+        self.refusal = None
+        self.refusal_seq = 0
+
+    def refuse(self, reason: int, source: int, now: int) -> None:
+        """The topic is published with a boot's first refusal, not before."""
+        if self.refusal is None:
+            self.refusal = self._raw(c.FSD_REFUSAL)
+        self.refusal_seq = (self.refusal_seq + 1) % 256
+        self.refusal.set(c.pack_refusal(self.refusal_seq, reason, source), now)
+
+    def forget_refusals(self) -> None:
+        if self.refusal is not None:
+            self.refusal.close()
+        self.refusal, self.refusal_seq = None, 0
+
+    def _raw(self, name: str):
+        t = c.TOPICS[name]
+        opts = ntcore.PubSubOptions(keepDuplicates=t.keep_duplicates)
+        return self.inst.getRawTopic(name).publish(t.type_string, opts)
 
     def say_hello(self, boot: int, caps: int, major: int = c.CORE_MAJOR) -> None:
         value = c.hello(boot, caps)
@@ -157,6 +172,7 @@ class DashPublisher:
                   self.robots, self.fsd, self.auto_options, self.auto_selected, self.ack,
                   self.cmd):  # fmt: skip
             p.close()
+        self.forget_refusals()
 
 
 class Planner:
@@ -332,9 +348,13 @@ class SimRobot:
             self.boot = boot_id()
             self.commands = CommandHandler(self.boot, self.commands.fsd_cmd, self.field)
             self.pub.say_hello(self.boot, self.caps, self.major)
+            self.pub.forget_refusals()
             log.info("fault: new boot_id %d", self.boot)
         for ack in acks:
             self.pub.ack.set(ack, now)
+        if self.caps & c.CAP_REFUSALS:
+            for reason, source in step.refusals:
+                self.pub.refuse(reason, source, now)
         if self._faulty("heartbeat-stop", 30.0, 5.0):
             return
         self._publish(now, t, changed)

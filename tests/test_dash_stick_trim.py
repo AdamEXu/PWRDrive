@@ -321,6 +321,7 @@ class Robot:
         return [c.unpack_fsd(v.value) for v in self.fsd.readQueue()]
 
     def close(self):
+        self.fsd.close()
         self.robot.close()
         ntcore.NetworkTableInstance.destroy(self.inst)
 

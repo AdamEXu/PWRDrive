@@ -1,6 +1,7 @@
-"""FSD engagement, trips, stance and end reasons (dash/1.1 sections 5.1, 9.5 and 11.4), as a pure
-calculator: driver input, commands and what the planner says go in once per loop, and out come
-who drives, the `/dash/fsd` value, the acks and what the drivetrain should do.
+"""FSD engagement, trips, stance and end reasons (dash/1.2 sections 5.1, 9.5, 9.6 and 11.4), as a
+pure calculator: driver input, commands and what the planner says go in once per loop, and out
+come who drives, the `/dash/fsd` value, the acks, the engages refused and what the drivetrain
+should do.
 
 The order within a loop is section 9.5 robot rule 5's: the takeover rule, then queued commands,
 then trip progress. When two ends fall in one loop the reason reported is the first in
@@ -16,7 +17,7 @@ from typing import Protocol
 
 from . import contract as c
 from .commands import Command
-from .contract import Ack, Drive, Ended, FsdValue, Status, Trip
+from .contract import Ack, Drive, Ended, FsdValue, Source, Status, Trip
 
 HOLD_LOOPS = round(c.TAKEOVER_HOLD_S / c.LOOP_S)
 DEADBAND = 0.08  # our driving deadband, raw deflection
@@ -150,6 +151,7 @@ class Step:
     engaged: bool = False  # engaged this loop
     takeover: bool = False
     refused: tuple[Ack, str] | None = None  # the driver's own checked engage, what an ack would say
+    refusals: list[tuple[Ack, Source]] = field(default_factory=list)  # for /dash/fsd/refusal
 
 
 class FsdController:
@@ -296,6 +298,7 @@ class FsdController:
         target = Target(x, y, cmd.args[2] / 1000.0 if len(cmd.args) == 3 else None)
         if drive == Drive.HUMAN:
             if not inp.inputs_ok or inp.stick.active:
+                out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
                 return Ack.NOT_ALLOWED
             if self.pending is not None:
                 self.why = "a newer fsd.goto"
@@ -324,13 +327,18 @@ class FsdController:
             if self.trip == Trip.GOTO_THEN_STOP:
                 self.trip = Trip.ERRAND
             return
-        if self._drive(inp) != Drive.HUMAN or not inp.inputs_ok:
+        if self._drive(inp) != Drive.HUMAN:
+            return
+        if not inp.inputs_ok:
+            out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
             return
         self.why = self.planner.engage_check(None, Trip.NONE) if self.check_driver else ""
-        if not self.why:
-            if self.pending is not None:
-                self._answer_pending(Ack.NOT_ALLOWED, out)
-            self._engage(Trip.NONE, None, out)
+        if self.why:
+            out.refusals.append((Ack.ENGAGE_REFUSED, Source.OWN_CONTROL))
+            return
+        if self.pending is not None:
+            self._answer_pending(Ack.NOT_ALLOWED, out)
+        self._engage(Trip.NONE, None, out)
 
     def _engage_checked(self, inp: Inputs, out: Step) -> None:
         """The driver's own engage control behind the checks of `fsd.goto` from HUMAN, into own
@@ -342,6 +350,8 @@ class FsdController:
                         else "FSD's inputs are missing" if not inp.inputs_ok
                         else "the driver is driving")  # fmt: skip
             out.refused = (Ack.NOT_ALLOWED, self.why)
+            if self._drive(inp) == Drive.HUMAN:
+                out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
             return
         if self.pending is not None:
             self.why = "the driver's own engage control"
@@ -355,13 +365,18 @@ class FsdController:
             trip = Trip.NONE if p.target is None else Trip.GOTO_THEN_STOP
             self.why = self.planner.engage_check(p.target, trip)
             if self.why:
-                self._answer_pending(Ack.ENGAGE_REFUSED, out)
+                self._refuse_pending(out)
             else:
                 self._answer_pending(Ack.APPLIED, out)
                 self._engage(trip, p.target, out)
         elif inp.t - p.read_at >= c.ENGAGE_CHECK_S - EPS:
             self.why = "no plan within ENGAGE_CHECK_S"
-            self._answer_pending(Ack.ENGAGE_REFUSED, out)
+            self._refuse_pending(out)
+
+    def _refuse_pending(self, out: Step) -> None:
+        source = Source.OWN_CONTROL if self.pending.nonce is None else Source.CMD
+        out.refusals.append((Ack.ENGAGE_REFUSED, source))
+        self._answer_pending(Ack.ENGAGE_REFUSED, out)
 
     def _route(self, inp: Inputs) -> tuple[Status, float | None, float | None]:
         """This loop's status and NO_ROUTE timer, without changing anything."""

@@ -13,9 +13,10 @@ def hexbytes(text: str) -> bytes:
 
 
 def test_hello_golden_values():
-    assert c.hello(123456789, 0) == [1, 1, 2027, 0, 123456789, 0]
-    assert c.hello(123456789, c.CAP_FSD) == [1, 1, 2027, 0, 123456789, 1]
-    assert c.hello(123456789, c.CAPS_ALL) == [1, 1, 2027, 0, 123456789, 15]
+    assert c.hello(123456789, 0) == [1, 2, 2027, 0, 123456789, 0]
+    assert c.hello(123456789, c.CAP_FSD) == [1, 2, 2027, 0, 123456789, 1]
+    assert c.hello(123456789, c.CAPS_ALL & ~c.CAP_REFUSALS) == [1, 2, 2027, 0, 123456789, 15]
+    assert c.hello(123456789, c.CAPS_ALL) == [1, 2, 2027, 0, 123456789, 31]
 
 
 @pytest.mark.parametrize(
@@ -141,6 +142,7 @@ SCHEMAS = {
     "ERRAND=1,GOTO_THEN_STOP=2} uint8 trip:4;int8 offense;int16 x_cm;int16 y_cm;int16 "
     "heading_mrad;enum {NONE=0,DRIVER_TAKEOVER=1,GAVE_UP=2,NO_ROUTE=3,INPUT_LOST=4,REACHED=5,"
     "DISABLED=6,SAFETY_GAVE_UP=7,CLEARED=8} uint8 ended",
+    "DashFsdRefusal": "uint8 seq;uint8 reason;uint8 source",
 }
 
 
@@ -148,7 +150,8 @@ def test_exact_schema_strings_and_sizes():
     assert {s.name: s.schema for s in c.STRUCTS} == SCHEMAS
     sizes = {s.name: s.size for s in c.STRUCTS}
     assert sizes == {"DashState": 2, "DashClock": 4, "DashMotion": 25, "DashPathPoint": 8,
-                     "DashPathMeta": 9, "DashRobot": 12, "DashFsd": 9}  # fmt: skip
+                     "DashPathMeta": 9, "DashRobot": 12, "DashFsd": 9,
+                     "DashFsdRefusal": 3}  # fmt: skip
 
 
 def test_no_whitespace_around_semicolons():
@@ -163,4 +166,4 @@ def test_new_topics():
     assert c.TOPICS[c.ROBOTS].type_string == "struct:DashRobot[]"
     assert c.TOPICS[c.FSD].type_string == "struct:DashFsd"
     keep = {name for name, t in c.TOPICS.items() if t.keep_duplicates}
-    assert keep == {c.MOTION, c.PATH, c.PATH_META, c.ROBOTS, c.ACK}
+    assert keep == {c.MOTION, c.PATH, c.PATH_META, c.ROBOTS, c.ACK, c.FSD_REFUSAL}

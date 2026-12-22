@@ -17,7 +17,7 @@ from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
 pytestmark = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
 
 START = 1_000_000_000
-RAW = (c.STATE, c.PATH, c.PATH_META, c.ROBOTS, c.FSD, c.MOTION)
+RAW = (c.STATE, c.PATH, c.PATH_META, c.ROBOTS, c.FSD, c.MOTION, c.FSD_REFUSAL)
 
 
 class FakeClock:
@@ -68,6 +68,9 @@ class Run:
 
     def acks(self) -> list[tuple[float, list[int]]]:
         return [(self.at(t), a) for t, a in self.got[c.ACK]]
+
+    def refusals(self) -> list[tuple[float, tuple[int, int, int]]]:
+        return [(self.at(t), c.unpack_refusal(v)) for t, v in self.got[c.FSD_REFUSAL]]
 
     def ends(self) -> list[tuple[float, Ended]]:
         """Each end of FSD once, with its time."""
@@ -120,7 +123,7 @@ def tap_goto():
 
 def test_tap_goto(tap_goto):
     r = tap_goto
-    assert r.robot.caps == 15
+    assert r.robot.caps == 31
     fsd = r.fsd()
     assert fsd[0] == (0.0, c.START_FSD)
     first_ack = r.acks()[0]
@@ -216,6 +219,9 @@ def test_refusals():
     ]  # fmt: skip
     times = dict((a[0], t) for t, a in r.acks())
     assert times[n + 8] == pytest.approx(9.0 + c.ENGAGE_CHECK_S, abs=0.011)
+    assert r.refusals() == [
+        (times[n + 6], (1, 1, 1)), (times[n + 7], (2, 6, 1)), (times[n + 8], (3, 6, 1)),
+    ]  # fmt: skip
     assert r.ended() == [Ended.CLEARED]
     assert all(v.offense == 40 for _, v in r.fsd()[1:])
     r.check_one_timestamp()

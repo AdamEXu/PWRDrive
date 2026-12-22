@@ -83,7 +83,10 @@ def schema_format(schema: str) -> str:
 
 
 def test_every_topic_with_its_type(log):
+    assert "NT:" + c.FSD_REFUSAL not in log
     for name, topic in c.TOPICS.items():
+        if name == c.FSD_REFUSAL:
+            continue
         entry = log["NT:" + name]
         assert entry.type == LOG_TYPES.get(topic.type_string, topic.type_string), name
         assert entry.records, name

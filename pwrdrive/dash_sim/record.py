@@ -15,7 +15,7 @@ Some entries are for us, never on NT: `debug/path_raw`, the learned driver's pla
 safety filter, `struct:DashPathPoint[]` written with every `/dash/path` value at its timestamp
 and empty with an empty one (section 14.5 rule 5), `debug/intervention`, what the filter does
 in FSD from each change on, and with `--stick` `debug/stick`, each double press, cancelling
-press and refused engage of the trim wheel, which has no ack to carry a refusal.
+press and refused engage of the trim wheel, with the reason in words.
 """
 
 from __future__ import annotations
