@@ -306,6 +306,25 @@ wheels = [
 ]
 
 [[package]]
+name = "hidapi"
+version = "0.16.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c0/9a/ee9ba032dd4461652ed0e4b58db9da04a6747f79a5841a0c0fc5ae1def67/hidapi-0.16.0.tar.gz", hash = "sha256:b5c05863d2beacd47a859b2ea161852e5b7e08ef18430fe8f305ec5283132cdc", size = 210846, upload-time = "2026-12-07T14:02:17.45Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/69/4e/204b8fbcbaf94890e98b5db95b26cbffc1b82b681dc05d21544a00b8076f/hidapi-0.16.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:d16f05d5ffa90752aece84852fb3ee66d6068fbf8d21339c9f2acbdc4d34751a", size = 75881, upload-time = "2026-12-07T14:04:04.868Z" },
+    { url = "https://files.pythonhosted.org/packages/46/ab/b3add3c1496afd59d66b9e08670920daed28b789c54ddbc59bd72a2c8524/hidapi-0.16.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:1f6653437bc5197631b4f9b0bc2588ba4f518d394db3464ada66f280fd83e850", size = 75682, upload-time = "2026-12-07T14:04:05.679Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/1c/b078d69710c72d989965f1e3a15008e7bae55d131fd61911eb86639a4fe8/hidapi-0.16.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:a1b02e0ed877dc71f2b56f72b3cf3a04ff83ecd401ecef3bfece74e0209f1623", size = 1709804, upload-time = "2026-12-07T14:04:06.667Z" },
+    { url = "https://files.pythonhosted.org/packages/51/82/2d364b45e2b4b59bc44e36cd4ad6958bd88e5f9cbe2fda4feb3e19de8617/hidapi-0.16.0-cp312-cp312-manylinux_2_28_i686.whl", hash = "sha256:a3e21807da4de019c299c49dc71b79a62f779e726bd901041771952231cf44b5", size = 1746155, upload-time = "2026-12-07T14:04:07.952Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/5b/04caafb1dc828e3e068b3e8b47b4d468025394c66ddc6393445f1bcc069e/hidapi-0.16.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:3b6657690a4df1a1c67ab8a16acb180cf87428367f2f25b364f92b0a605f0d50", size = 1779212, upload-time = "2026-12-07T14:04:09.523Z" },
+    { url = "https://files.pythonhosted.org/packages/67/75/b168e12c15998ece0e2b5e9739dcf89aa2ab833d8a18a4a8dfd54ab87e74/hidapi-0.16.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:9f3b7f55a432d65c7d3d67c7f1c51d9d6251a6a3006c7878e0918293291129dc", size = 789759, upload-time = "2026-12-07T14:04:10.659Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/de/3c64048db6d014b8f4e51245873f66f08c63ddb02538d9e96414e72d7f73/hidapi-0.16.0-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:a820944e4294c229cbe3337b32dbf90783a05b26f84166791d7bc7761694f853", size = 746341, upload-time = "2026-12-07T14:04:12.026Z" },
+    { url = "https://files.pythonhosted.org/packages/86/50/94e58a0bcb959fc4b7c6190dabd2fb91ddcaec3987aaa5b38208964dfe3b/hidapi-0.16.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:4125b0cd5f9fcbb24b9b633a586e89111a592e65cffbbd154438de8c4eb56d0b", size = 792597, upload-time = "2026-12-07T14:04:13.005Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/d8/14961280eb1566bf83b83124d0a8eff9f5593707d5ea87d3d39a9a6e1825/hidapi-0.16.0-cp312-cp312-win32.whl", hash = "sha256:67e8018486437154ca6df8cb157aa1841f4cbd3200a2fe8da4b704f08d6db034", size = 61897, upload-time = "2026-12-07T14:04:16.283Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/e2/1b92b266b8742fbb3aca8003babc75a297dc3687a4e7d171eb67ee3ca2a1/hidapi-0.16.0-cp312-cp312-win_amd64.whl", hash = "sha256:ba92b2a2cb15707f8630430c71000a9d26261c48119cbe162b53234461722296", size = 68591, upload-time = "2026-12-07T14:04:14.219Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/08/44aebb948d4cbf8f6f1a569f4e0ac9617f65338a01ec4fda24ada2bb39a0/hidapi-0.16.0-cp312-cp312-win_arm64.whl", hash = "sha256:58c839f93d83dcd9e1109e253cc76d978723371a7f02cdb82117cc33582456b9", size = 65807, upload-time = "2026-12-07T14:04:15.242Z" },
+]
+
+[[package]]
 name = "httpcore"
 version = "1.0.9"
 source = { registry = "https://pypi.org/simple" }
@@ -589,6 +608,7 @@ dependencies = [
     { name = "autobahn-client" },
     { name = "dracopy" },
     { name = "fast-simplification" },
+    { name = "hidapi" },
     { name = "huggingface-hub" },
     { name = "matplotlib" },
     { name = "mujoco" },
@@ -619,6 +639,7 @@ requires-dist = [
     { name = "autobahn-client", specifier = "==0.1.4" },
     { name = "dracopy", specifier = ">=2.0.0" },
     { name = "fast-simplification", specifier = ">=0.1.13" },
+    { name = "hidapi", specifier = ">=0.16.0" },
     { name = "huggingface-hub", specifier = ">=1.23.0" },
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "mujoco", specifier = ">=3.10.0" },
