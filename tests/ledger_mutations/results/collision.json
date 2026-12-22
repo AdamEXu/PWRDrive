@@ -1,0 +1,791 @@
+{
+ "package": "collision",
+ "mutations": [
+  {
+   "key": "a79ad8359abd4945",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake capsule collides with nothing, so it goes through the wall until the bumper stops",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[wall_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:169: assert why is None, f\"{case_id}: {why}\"",
+     "message": "AssertionError: wall_middle: first touched ['box', 'alliance_wall_red'], not ['intake', 'alliance_wall_red']\nassert \"first touched ['box', 'alliance_wall_red'], not ['intake', 'alliance_wall_red']\" is None"
+    },
+    "tests/test_protrusion_collision.py::test_every_obstacle_stops_every_protrusion[wall_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:176: assert depth <= MAX_DEPTH_M, f\"CROSSING {case_id}: {what}, {depth * 1000:.0f} mm deep\"",
+     "message": "AssertionError: CROSSING wall_middle: intake in alliance_wall_red, by the outline, 210 mm deep\nassert 0.20958380285379682 <= 0.08"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "36f76cdb0bf7a919",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake capsule collides with nothing, so most cases never happen as listed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_the_number_of_valid_cases_equals_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:161: assert valid == lib.load(\"collision_v1.toml\")[\"valid_cases\"], invalid",
+     "message": "AssertionError: {'wall_bottom': \"first touched ['box', 'alliance_wall_red'], not ['intake', 'alliance_wall_red']\", 'wall_middle': \"fir..._wall_red']\", 'guardrail_bottom': \"first touched ['box', 'guardrail_high_y'], not ['intake', 'guardrail_high_y']\", ...}\nassert Counter({'CON...4, 'BALL': 4}) == {'CONTACT': 1... 4, 'BALL': 4}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'CONTACT': 47} != {'CONTACT': 103}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 31.3
+  },
+  {
+   "key": "e6fd46ef3cdaac8e",
+   "row": "PHY-21",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake capsule is 60 mm shorter at each end, so a turned robot's roller end goes in deeper",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:497: assert got[key] == pytest.approx(want[key], abs=1e-4), f\"{build} {name}: {key}\"",
+     "message": "AssertionError: box intake: size\nassert [0.129244, 0.147894] == approx([0.129...89 \u00b1 1.0e-04])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.059995999999999994\n  Max relative difference: 0.4056689250409076\n  Index | Obtained | Expected         \n  1     | 0.147894 | 0.20789 \u00b1 1.0e-04"
+    },
+    "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[wall_bottom_yaw30]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
+     "message": "AssertionError: wall_bottom_yaw30: ('intake', 'alliance_wall_red') is 7.9 mm deep by its contact and 39.6 mm by the outline\nassert np.float64(0.031715754113574746) <= 0.001\n +  where np.float64(0.031715754113574746) = <built-in method max of numpy.ndarray object at 0x12acfb750>()\n +    where <built-in method max of numpy.ndarray object at 0x12acfb750> = array([0.02999386, 0.03022774, 0.03004863, 0.02966921, 0.02917097,\\n       0.02806382, 0.02754936, 0.02707586, 0.026639...3171572, 0.03171573, 0.03171573,\\n       0.03171573, 0.03171574, 0.03171574, 0.03171575, 0.03171575,\\n       0.03171575])."
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "5c5e853b3857343f",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "both guardrails stand 0.1 m further out than the field says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_field_solids_match_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:535: assert pts[:, 1].min() == pytest.approx(want[:, 1].min(), abs=1e-3), s[\"name\"]",
+     "message": "AssertionError: guardrail_low_y\nassert np.float64(-1.15) == -1.05 \u00b1 0.001\n  \n  comparison failed\n  Obtained: -1.15\n  Expected: -1.05 \u00b1 0.001"
+    },
+    "tests/test_protrusion_collision.py::test_every_obstacle_stops_every_protrusion[guardrail_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:176: assert depth <= MAX_DEPTH_M, f\"CROSSING {case_id}: {what}, {depth * 1000:.0f} mm deep\"",
+     "message": "AssertionError: CROSSING guardrail_middle: intake in guardrail_high_y, by the outline, 164 mm deep\nassert 0.16368898320960376 <= 0.08"
+    },
+    "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[guardrail_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
+     "message": "AssertionError: guardrail_middle: ('intake', 'guardrail_high_y') is 7.8 mm deep by its contact and 107.8 mm by the outline\nassert np.float64(0.10000199848100999) <= 0.001\n +  where np.float64(0.10000199848100999) = <built-in method max of numpy.ndarray object at 0x11556cbd0>()\n +    where <built-in method max of numpy.ndarray object at 0x11556cbd0> = array([0.10000195, 0.10000195, 0.10000195, 0.10000195, 0.10000195,\\n       0.10000195, 0.10000194, 0.10000194, 0.100001...93, 0.10000193, 0.10000193, 0.10000193, 0.10000193,\\n       0.10000193, 0.10000193, 0.10000193, 0.10000193, 0.10000193]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "74726d96e29ce150",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "both alliance walls collide 0.1 m behind where they stood, so the drawn intake goes into the drawn wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_no_visible_crossing[wall_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:269: assert word != \"FAIL\", f\"VISIBLE CROSSING {case_id}: {worst}, {drawn.rounded(numbers)}\"",
+     "message": "AssertionError: VISIBLE CROSSING wall_middle: index_wrist in alliance_wall_red, {'peak_mm': 95.9, 'at_s': 2.484, 'total_ms_over_12_mm': 1170.0, 'longest_ms_over_12_mm': 1170.0, 'dips_over_12_mm': 1.0, 'total_ms_over_25_mm': 1166.0, 'longest_ms_over_25_mm': 1166.0, 'dips_over_25_mm': 1.0}\nassert 'FAIL' != 'FAIL'"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 6.1
+  },
+  {
+   "key": "5519fe4db00da3f9",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the low leg of every trench has no collider",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_field_solids_match_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:530: assert set(corners) == {s[\"name\"] for s in inv[\"solid\"]}",
+     "message": "AssertionError: assert {'alliance_wa...red_low', ...} == {'alliance_wa...red_low', ...}\n  \n  Extra items in the right set:\n  'trench_blue_low_leg_lo'\n  'trench_red_high_leg_lo'\n  'trench_blue_high_leg_lo'\n  'trench_red_low_leg_lo'\n  Use -v to get more diff"
+    },
+    "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[trench_leg_bottom]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:169: assert why is None, f\"{case_id}: {why}\"",
+     "message": "AssertionError: trench_leg_bottom: first touched ['intake', 'bump_red_high_ramp_lo'], not ['intake', 'trench_red_high_leg_lo']\nassert \"first touched ['intake', 'bump_red_high_ramp_lo'], not ['intake', 'trench_red_high_leg_lo']\" is None"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "3e7d480f7eab389c",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a trench strike stops the robot but does not put it back to where the tick began",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_trench_ceiling_arrests_a_raised_intake_where_it_meets_the_slab": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:320: assert reach.max() < 0.089",
+     "message": "AssertionError: assert np.float64(0.18210557116508383) < 0.089\n +  where np.float64(0.18210557116508383) = <built-in method max of numpy.ndarray object at 0x139906df0>()\n +    where <built-in method max of numpy.ndarray object at 0x139906df0> = array([-1.68212297, -1.68212297, -1.68212297, ...,  0.18096468,\\n        0.18147406,  0.18210557], shape=(1225,)).max"
+    },
+    "tests/test_protrusion_collision.py::test_trench_ceiling_freezes_a_robot_that_raises_its_intake_underneath": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:348: assert (tr.tick_qpos[hit:] == tr.tick_qpos[hit]).all(), \"the robot moved on\"",
+     "message": "AssertionError: the robot moved on\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x13990f990>()\n +    where <built-in method all of numpy.ndarray object at 0x13990f990> = array([[ 1.14...1306217e-21]]) == array([ 1.141...06991017e-21])\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "9892b2478b28e0f8",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the trench ceiling stops the intake only above 0.345 rotations, which it never reaches",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_trench_ceiling_arrests_a_raised_intake_where_it_meets_the_slab": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:314: assert strikes(tr), \"no TRENCH_STRIKE\"",
+     "message": "AssertionError: no TRENCH_STRIKE\nassert []\n +  where [] = strikes(Trace(case={'id': 'trench_ceiling_top', 'kind': 'ceiling', 'wrist': 'TOP', 'start': [9.0, 7.4373, 0.0], 'phase': [{'fo...    3.52306003, 3.52306003, 3.52306003, 3.52306003, 3.52306003]), contacts=[], events=[], ball_pos=None, ball_vel=None))"
+    },
+    "tests/test_protrusion_collision.py::test_trench_ceiling_freezes_a_robot_that_raises_its_intake_underneath": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:347: assert strikes(tr)[:1] == [(hit, SLAB)]",
+     "message": "AssertionError: assert [] == [(69, 'trench...igh_ceiling')]\n  \n  Right contains one more item: (69, 'trench_red_high_ceiling')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "a370d22c55f25993",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the trench ceiling also stops an intake at MIDDLE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_trench_ceiling_lets_a_lowered_intake_through": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:334: assert tr.qpos[-1, 0] > far_side + 0.4572",
+     "message": "AssertionError: assert np.float64(10.680095677156858) > (np.float64(12.5123) + 0.4572)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "24ca96915a773111",
+   "row": "PHY-22",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the intake collider stays at BOTTOM whatever the wrist does",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[wall_top]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:169: assert why is None, f\"{case_id}: {why}\"",
+     "message": "AssertionError: wall_top: first touched ['intake', 'alliance_wall_red'], not ['box', 'alliance_wall_red']\nassert \"first touched ['intake', 'alliance_wall_red'], not ['box', 'alliance_wall_red']\" is None"
+    },
+    "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[wall_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
+     "message": "AssertionError: wall_middle: ('intake', 'alliance_wall_red') is 16.3 mm deep by its contact and 49.9 mm by the outline\nassert np.float64(0.03358339308069469) <= 0.001\n +  where np.float64(0.03358339308069469) = <built-in method max of numpy.ndarray object at 0x10cf69710>()\n +    where <built-in method max of numpy.ndarray object at 0x10cf69710> = array([4.13317302e-03, 4.31336692e-03, 5.20346421e-03, 5.86482273e-03,\\n       6.63870291e-03, 7.50488198e-03, 9.448157...274e-03,\\n       3.73375427e-03, 3.73883556e-03, 3.74862018e-03, 3.75332971e-03,\\n       3.75792139e-03, 3.76239814e-03]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "4979573ad8e95f69",
+   "row": "PHY-30",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "a ball flies through the HUB, which still stops robots",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_robot_and_ball_first_contact_with_hub_tower_outpost": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:363: assert pair(tr.first) == [\"ball\", solid], case_id",
+     "message": "AssertionError: ball_hub\nassert ['ball', 'tower_red'] == ['ball', 'hub_red']\n  \n  At index 1 diff: 'tower_red' != 'hub_red'\n  Use -v to get more diff"
+    },
+    "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[ball_hub]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:169: assert why is None, f\"{case_id}: {why}\"",
+     "message": "AssertionError: ball_hub: first touched ['ball', 'tower_red'], not ['ball', 'hub_red']\nassert \"first touched ['ball', 'tower_red'], not ['ball', 'hub_red']\" is None"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "a37bfa134572f31d",
+   "row": "PHY-30",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake goes through HUB, TOWER and OUTPOST, which still stop bumpers and balls",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_robot_and_ball_first_contact_with_hub_tower_outpost": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:383: assert pair(tr.first) == [\"intake\", solid], case_id",
+     "message": "AssertionError: hub_middle\nassert ['box', 'hub_red'] == ['intake', 'hub_red']\n  \n  At index 0 diff: 'box' != 'intake'\n  Use -v to get more diff"
+    },
+    "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[outpost_middle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:169: assert why is None, f\"{case_id}: {why}\"",
+     "message": "AssertionError: outpost_middle: first touched ['box', 'outpost_red'], not ['intake', 'outpost_red']\nassert \"first touched ['box', 'outpost_red'], not ['intake', 'outpost_red']\" is None"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "dcd112d645e10bb2",
+   "row": "PHY-21",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the robot has a climber collider nobody listed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:490: assert set(found) == set(manifest), f\"{build}: colliders added or removed\"",
+     "message": "AssertionError: box: colliders added or removed\nassert {'box', 'clim...'wheel2', ...} == {'box', 'inta...l2', 'wheel3'}\n  \n  Extra items in the left set:\n  'climber'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "9bdd09fa94a91f6c",
+   "row": "PHY-21",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the bumper box is 30 mm short at the front and the rear",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:497: assert got[key] == pytest.approx(want[key], abs=1e-4), f\"{build} {name}: {key}\"",
+     "message": "AssertionError: box box: size\nassert [0.4272, 0.4572, 0.22] == approx([0.457...22 \u00b1 1.0e-04])\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 0.02999999999999997\n  Max relative difference: 0.07022471910112352\n  Index | Obtained | Expected        \n  0     | 0.4272   | 0.4572 \u00b1 1.0e-04"
+    },
+    "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[wall_tail_first]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
+     "message": "AssertionError: wall_tail_first: ('box', 'alliance_wall_red') is 2.7 mm deep by its contact and 32.7 mm by the outline\nassert np.float64(0.029999989413527803) <= 0.001\n +  where np.float64(0.029999989413527803) = <built-in method max of numpy.ndarray object at 0x11d61b630>()\n +    where <built-in method max of numpy.ndarray object at 0x11d61b630> = array([0.02999961, 0.02999964, 0.02999969, 0.02999978, 0.02999982,\\n       0.02999986, 0.02999989, 0.02999993, 0.029999...2999998, 0.02999998, 0.02999998,\\n       0.02999998, 0.02999998, 0.02999998, 0.02999998, 0.02999998,\\n       0.02999998]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "0743151c97ca2cc6",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the bumper box is 30 mm shorter than the list of known differences says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_the_known_list_holds_nothing_that_is_gone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:63: assert not stale, f\"smaller than listed: shrink the list: {stale}\"",
+     "message": "AssertionError: smaller than listed: shrink the list: ['plan: collider box outside the drawing front: 0.0 mm, listed 44.8', 'plan: collider box outside the drawing front at slice 0: 0.0 mm, listed 44.8', 'plan: collider box outside the drawing left: 24.8 mm, listed 44.4', 'plan: collider box outside the drawing left at slice 0: 24.8 mm, listed 44.4', 'plan: collider box outside the drawing rear: 0.0 mm, listed 28.0', 'plan: collider box outside the drawing rear at slice 0: 0.0 mm, listed 28.0', 'plan: collider box outside the drawing right: 16.6 mm, listed 37.7', 'plan: collider box outside th"
+    },
+    "tests/test_outline_matches_drawing.py::test_what_is_drawn_is_what_collides": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:46: assert not bad, \"OUTLINE: not in outline_known_v1.toml, or outside what it allows:\\n\" + (",
+     "message": "AssertionError: OUTLINE: not in outline_known_v1.toml, or outside what it allows:\n    plan: drawn bumper outside the colliders rear: 11.9 mm at height 0.00, not listed\n    space: drawn bumper outside the colliders rear: 11.9 mm at height 0.05, over 0.0\n    plan: drawn climber_inner outside the colliders rear: 101.3 mm at height 0.00, over 73.3\n    plan: drawn climber_outer outside the colliders rear: 101.3 mm at height 0.00, over 73.3\n    space: drawn climber_outer outside the colliders rear: 101.3 mm at height 0.10, over 73.3; 40.7 mm at height 0.15, over 12.7\n    plan: drawn index_wrist outs"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 36.2
+  },
+  {
+   "key": "0a2c0fb75f802b0c",
+   "row": "-",
+   "file": "tests/scenarios/collision_v1.toml",
+   "breaks": "one of the design's cases is dropped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_manifest_holds_every_case_the_design_lists": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:154: assert set(lib.case_ids()) == DESIGN_CASES",
+     "message": "AssertionError: assert {'ball_hub', ..._middle', ...} == {'ball_hub', ..._middle', ...}\n  \n  Extra items in the right set:\n  'guardrail_spin_bottom_50mm'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/scenarios/collision_v1.toml": "3e3d929b3bedb2bdfe8c10cab4b0979d0ba010a7cee60b33310e40bdeee4ee41",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "f90b3f0e21764a7c",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the guardrails have no colliders, so a robot leaves the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_the_robot_stays_upright_in_the_field_and_outside_every_obstacle[guardrail_top]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:238: assert (xy > 0.0).all() and (xy < FIELD).all(), f\"{case_id}: robot centre left the field\"",
+     "message": "AssertionError: guardrail_top: robot centre left the field\nassert (np.True_ and np.False_)\n +  where np.True_ = <built-in method all of numpy.ndarray object at 0x12b306eb0>()\n +    where <built-in method all of numpy.ndarray object at 0x12b306eb0> = array([[ 8.27      ,  4.4       ],\\n       [ 8.27      ,  4.4       ],\\n       [ 8.27      ,  4.4       ],\\n       ...,\\n       [ 8.26997439, 11.37242098],\\n       [ 8.26997434, 11.38651322],\\n       [ 8.26997429, 11.40060546]], shape=(1275, 2)) > 0.0.all\n +  and   np.False_ = <built-in method all of numpy.ndarray object at 0x12b307e70>()\n +    whe"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "f659f6934a106004",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the centre of mass is 0.35 m too high, so the robot tips",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_the_robot_stays_upright_in_the_field_and_outside_every_obstacle[wall_bottom]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:236: assert lowest >= case[\"min_up_z\"], f\"{case_id}: tipped to up_z {lowest:.3f}\"",
+     "message": "AssertionError: wall_bottom: tipped to up_z -1.000\nassert np.float64(-0.9999739487040071) >= 0.97"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "9ffd93cf754fc9d9",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake contact is so weak that a pushing robot stays deep in the wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_stopped_robot_settles_out_of_the_obstacle[wall_bottom]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:225: assert still <= SETTLED_DEPTH_M, (",
+     "message": "AssertionError: NOT SETTLED wall_bottom: intake in alliance_wall_red, still 14 mm deep 0.5 s later\nassert np.float64(0.014126488631288153) <= 0.012"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "6fc0cf30df52288c",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake contact is a third slower, so a ram goes deeper than it did",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_no_crossing_is_deeper_than_the_day_it_was_measured[wall_bottom]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:184: assert depth <= measured + PEAK_SPREAD_M, (",
+     "message": "AssertionError: wall_bottom: intake in alliance_wall_red, by the outline, 79.0 mm deep, was 60.2\nassert 0.0789718244911348 <= (0.060200000000000004 + 0.006)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "af54d6d992699dde",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the roller is 20 mm longer at each end and brushes a wall it cleared",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_spin_with_the_intake_5_cm_from_the_wall_clears_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:301: assert tr.first is None, f\"{case_id}: touched {pair(tr.first)}\"",
+     "message": "AssertionError: guardrail_spin_middle_50mm: touched ['intake', 'guardrail_high_y']\nassert Contact(tick=73, sub=4, ours='intake', other='guardrail_high_y', depth=0.0003065031024543641, approach=0.07682264453669826, nz=0.0) is None\n +  where Contact(tick=73, sub=4, ours='intake', other='guardrail_high_y', depth=0.0003065031024543641, approach=0.07682264453669826, nz=0.0) = Trace(case={'id': 'guardrail_spin_middle_50mm', 'kind': 'clear', 'wrist': 'MIDDLE', 'start': [8.27, 7.3313, 1.5708], '..._high_y', depth=4.291235129935678e-05, approach=0.08216649770795097, nz=0.0)], events=[], ball_pos=None, "
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "971da295e3eee72e",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the wall that hides the OUTPOST is gone, so the known defect no longer fails",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_the_outpost_is_met_before_the_wall_around_it": {
+     "caught": true,
+     "how": "known defect",
+     "line": "known defect F-WALL (known_defects/collision.toml): this test passes now. If the defect is fixed, take the entry out of the list",
+     "message": "known defect F-WALL (known_defects/collision.toml): this test passes now. If the defect is fixed, take the entry out of the list"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "16d59ffdd1c2d037",
+   "row": "-",
+   "file": "tests/collision_lib.py",
+   "breaks": "our own distance looks only at robots whose centre is within 0.4 m of the obstacle",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_crossing_without_any_contact_is_still_seen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:445: assert depth > 0.15, f\"the intake went {depth * 1000:.0f} mm into the wall unseen\"",
+     "message": "AssertionError: the intake went 0 mm into the wall unseen\nassert np.float64(0.0) > 0.15"
+    }
+   },
+   "sha256": {
+    "tests/collision_lib.py": "bffeca31511d3c59a0458a64669468c13ce62a6f3a8108292b62f8d9e47178a6",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "00ce5db7ffc3669c",
+   "row": "-",
+   "file": "tests/collision_lib.py",
+   "breaks": "taking a collider away for a control leaves it solid",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_ball_with_no_hub_in_front_of_it_goes_through": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:451: assert tr.ball_pos[:, 0].max() > 11.3185 + 0.075",
+     "message": "AssertionError: assert np.float64(11.271180497091361) > (11.3185 + 0.075)\n +  where np.float64(11.271180497091361) = <built-in method max of numpy.ndarray object at 0x10e8decd0>()\n +    where <built-in method max of numpy.ndarray object at 0x10e8decd0> = array([10.0399109 , 10.07973289, 10.11946617, 10.15911095, 10.19866741,\\n       10.23813576, 10.27751619, 10.31680889, ...831448,  9.53354023,  9.52877358,  9.52401452,\\n        9.51926304,  9.51451912,  9.50978276,  9.50505393,  9.50033264]).max"
+    }
+   },
+   "sha256": {
+    "tests/collision_lib.py": "bffeca31511d3c59a0458a64669468c13ce62a6f3a8108292b62f8d9e47178a6",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "0cbe6d959c4fb27c",
+   "row": "-",
+   "file": "tests/collision_lib.py",
+   "breaks": "our robot is measured only where a substep ends",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_corner_cut_between_two_substeps_is_seen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:425: assert d.fine[key].max() == pytest.approx(0.010, abs=0.001)",
+     "message": "AssertionError: assert np.float64(-0...9999999999574) == 0.01 \u00b1 0.001\n  \n  comparison failed\n  Obtained: -0.019999999999999574\n  Expected: 0.01 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "tests/collision_lib.py": "bffeca31511d3c59a0458a64669468c13ce62a6f3a8108292b62f8d9e47178a6",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "a9e6d99770fc1e50",
+   "row": "-",
+   "file": "tests/collision_lib.py",
+   "breaks": "the other robot is measured only where a substep ends",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_corner_cut_between_two_substeps_is_seen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:425: assert d.fine[key].max() == pytest.approx(0.010, abs=0.001)",
+     "message": "AssertionError: assert np.float64(-0...9999999998963) == 0.01 \u00b1 0.001\n  \n  comparison failed\n  Obtained: -0.019999999999998963\n  Expected: 0.01 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "tests/collision_lib.py": "bffeca31511d3c59a0458a64669468c13ce62a6f3a8108292b62f8d9e47178a6",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "5538032f80475a6d",
+   "row": "-",
+   "file": "tests/collision_lib.py",
+   "breaks": "the total time inside is only the longest dip",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_time_inside_adds_up_over_separate_dips": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:431: assert c.stats() == pytest.approx({",
+     "message": "AssertionError: assert {'peak_mm': n...mm': 8.0, ...} == approx({'peak... 2 \u00b1 2.0e-06})\n  \n  comparison failed. Mismatched elements: 2 / 8:\n  Max absolute difference: 8.0\n  Max relative difference: 0.5\n  Index               | Obtained | Expected      \n  total_ms_over_12_mm | 8.0      | 16.0 \u00b1 1.6e-05\n  total_ms_over_25_mm | 8.0      | 12.0 \u00b1 1.2e-05"
+    }
+   },
+   "sha256": {
+    "tests/collision_lib.py": "bffeca31511d3c59a0458a64669468c13ce62a6f3a8108292b62f8d9e47178a6",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "029c196f94454c69",
+   "row": "-",
+   "file": "tests/collision_drawn.py",
+   "breaks": "drawn points well past the collider's face are not looked at",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_protrusion_collision.py::test_a_visible_part_with_no_collider_is_reported_at_its_full_depth": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_protrusion_collision.py:285: assert seen == pytest.approx(full, abs=0.003)",
+     "message": "AssertionError: assert np.float64(0.0835490781626369) == 0.11752862989575164 \u00b1 0.003\n  \n  comparison failed\n  Obtained: 0.0835490781626369\n  Expected: 0.11752862989575164 \u00b1 0.003"
+    }
+   },
+   "sha256": {
+    "tests/collision_drawn.py": "8b2a945c8f8d26dc0321ccd8dbc7e02bc29008f0f1447b5eda4ffb1b824846bf",
+    "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
+   },
+   "seconds": 5.8
+  },
+  {
+   "key": "45b6e63a1fcd3621",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the intake capsule leaves 60 mm of the drawn roller uncovered at each end",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_what_is_drawn_is_what_collides": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:46: assert not bad, \"OUTLINE: not in outline_known_v1.toml, or outside what it allows:\\n\" + (",
+     "message": "AssertionError: OUTLINE: not in outline_known_v1.toml, or outside what it allows:\n    space: drawn bumper outside the colliders right: 101.4 mm at height -0.05, over 74.5\n    space: drawn bumper outside the colliders rear: 102.2 mm at height -0.05, over 101.4\n    space: drawn bumper outside the colliders left: 101.7 mm at height -0.05, over 75.4\n    plan: drawn index_wrist outside the colliders left: 73.4 mm at height 0.00, over 31.8\n    plan: drawn index_wrist outside the colliders right: 60.3 mm at height 0.00, not listed\n    plan: drawn index_wrist outside the colliders front: 72.2 mm at he"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 37.7
+  },
+  {
+   "key": "087ab4f05cf20404",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the drawn wrist turns a tenth less than the encoder says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_drawn_intake_reaches_the_trench_ceiling_at_the_safe_angle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:72: assert min(top[0.185], top[0.338]) > 0.5652",
+     "message": "AssertionError: assert np.float64(0.5558429114704022) > 0.5652\n +  where np.float64(0.5558429114704022) = min(np.float64(0.5558429114704022), np.float64(0.6150985896944442))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "f6d017674be0a927",
+   "row": "-",
+   "file": "tests/collision_drawn.py",
+   "breaks": "a drawn part 40 mm outside every collider is let through",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_a_planted_uncovered_part_is_reported": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:103: assert _only(found, f\"planted_{what}\") == pytest.approx({",
+     "message": "AssertionError: assert {} == approx({'plan...03 \u00b1 5.0e-04})\n  \n  Impossible to compare mappings with different sizes.\n  Lengths: 2 and 0"
+    }
+   },
+   "sha256": {
+    "tests/collision_drawn.py": "8b2a945c8f8d26dc0321ccd8dbc7e02bc29008f0f1447b5eda4ffb1b824846bf",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "ae5fe8ef1d85f7ac",
+   "row": "-",
+   "file": "tests/collision_drawn.py",
+   "breaks": "a collider 30 mm outside the drawing is let through",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_a_planted_phantom_box_is_reported": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:113: assert set(out) == {",
+     "message": "AssertionError: assert {'slice: coll...drawing left'} == {'plan: colli...drawing left'}\n  \n  Extra items in the right set:\n  'plan: collider planted_box outside the drawing left'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/collision_drawn.py": "8b2a945c8f8d26dc0321ccd8dbc7e02bc29008f0f1447b5eda4ffb1b824846bf",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "64945fa2fba885b5",
+   "row": "-",
+   "file": "tests/collision_drawn.py",
+   "breaks": "a listed violation may spread past the upper end of its region",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_a_listed_violation_that_grows_is_reported": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:131: assert list(drawn.new_or_worse({key: {slab: seen}})) == [\" \".join(key)]",
+     "message": "AssertionError: assert [] == ['plan: drawn...lliders rear']\n  \n  Right contains one more item: 'plan: drawn climber_outer outside the colliders rear'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/collision_drawn.py": "8b2a945c8f8d26dc0321ccd8dbc7e02bc29008f0f1447b5eda4ffb1b824846bf",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "2a2f8caf0f7be4e9",
+   "row": "-",
+   "file": "tests/collision_drawn.py",
+   "breaks": "a listed violation may grow by a tenth",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_outline_matches_drawing.py::test_a_listed_violation_that_grows_is_reported": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_outline_matches_drawing.py:131: assert list(drawn.new_or_worse({key: {slab: seen}})) == [\" \".join(key)]",
+     "message": "AssertionError: assert [] == ['plan: drawn...lliders rear']\n  \n  Right contains one more item: 'plan: drawn climber_outer outside the colliders rear'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/collision_drawn.py": "8b2a945c8f8d26dc0321ccd8dbc7e02bc29008f0f1447b5eda4ffb1b824846bf",
+    "tests/test_outline_matches_drawing.py": "ef4e219e56258ab419ba9d4dae481a8bb11ea7e6a95b2405fdd0e951513139e7"
+   },
+   "seconds": 1.0
+  }
+ ]
+}

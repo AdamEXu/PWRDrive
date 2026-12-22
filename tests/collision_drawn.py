@@ -657,7 +657,7 @@ def verdict(found: dict[tuple[str, str], lib.Crossing]) -> tuple[str, dict[str, 
     return "FAIL", numbers
 
 
-def _rounded(stats: dict[str, float]) -> dict[str, float]:
+def rounded(stats: dict[str, float]) -> dict[str, float]:
     return {k: round(float(v), 3 if k == "at_s" else 1) for k, v in stats.items()}
 
 
@@ -668,13 +668,13 @@ def write_a_col_v(scene: Scene) -> dict:
             continue
         found = drawn_crossings(scene, lib.trace(i), lib.depths(i))
         word, numbers = verdict(found)
-        row = {"verdict": word, "drawn": _rounded(numbers), "parts": {
-            f"{part} in {solid}": _rounded(c.stats()) for (part, solid), c in found.items()
+        row = {"verdict": word, "drawn": rounded(numbers), "parts": {
+            f"{part} in {solid}": rounded(c.stats()) for (part, solid), c in found.items()
         }}  # fmt: skip
         for by, crossings in (("outline", lib.outline_crossings(i)),
                               ("contact", lib.contact_crossings(i))):  # fmt: skip
             if crossings:
-                row[by] = _rounded(lib.deepest_of(crossings)[0].stats())
+                row[by] = rounded(lib.deepest_of(crossings)[0].stats())
         cases[i] = row
         print(f"{word:<8} {i:<36} {row['drawn']}", flush=True)
     return {"limits": {"total_ms_over_25_mm": 60, "total_ms_over_12_mm": 500, "peak_mm": 40},

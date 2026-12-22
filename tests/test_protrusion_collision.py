@@ -266,7 +266,7 @@ def test_no_visible_crossing(scene, case_id, record_property):
     word, numbers = drawn.verdict(found)
     record_property("a_col_v", word)
     worst = "{0[0]} in {0[1]}".format(lib.deepest_of(found)[1]) if found else "nothing"
-    assert word != "FAIL", f"VISIBLE CROSSING {case_id}: {worst}, {numbers}"
+    assert word != "FAIL", f"VISIBLE CROSSING {case_id}: {worst}, {drawn.rounded(numbers)}"
 
 
 @box_build
@@ -311,6 +311,7 @@ def test_trench_ceiling_arrests_a_raised_intake_where_it_meets_the_slab():
     reach = lib.under_ceiling(tr.qpos, tr.u, SLAB)
     tick_reach = lib.under_ceiling(tr.tick_qpos, tr.u[n - 1 :: n], SLAB)
     met = met_ceiling(tr) // n
+    assert strikes(tr), "no TRENCH_STRIKE"
     hit, slab = strikes(tr)[0]
     assert slab == SLAB and met <= hit <= met + 1
     assert tr.u[hit * n] > 0.32
@@ -343,7 +344,7 @@ def test_trench_ceiling_freezes_a_robot_that_raises_its_intake_underneath():
     under = lib.under_ceiling(tr.qpos, tr.u, SLAB) > 0.0
     hit = met_ceiling(tr) // n
     assert under[(hit - 5) * n], "the robot was not under the slab before the intake came up"
-    assert strikes(tr)[0] == (hit, SLAB)
+    assert strikes(tr)[:1] == [(hit, SLAB)]
     assert (tr.tick_qpos[hit:] == tr.tick_qpos[hit]).all(), "the robot moved on"
     assert tr.u[-1] > 0.32
 
@@ -440,7 +441,7 @@ def test_a_crossing_without_any_contact_is_still_seen(removed):
     control = {**lib.case("wall_middle"), "ghost": [removed]}
     tr = lib.run_case(control)
     assert not any("intake" in (c.ours, c.other) for c in tr.contacts)
-    depth = lib.measure(tr).fine["intake", "alliance_wall_red"].max()
+    depth = lib.measure(tr).fine["intake", "alliance_wall_red"].max(initial=0.0)
     assert depth > 0.15, f"the intake went {depth * 1000:.0f} mm into the wall unseen"
 
 
