@@ -8,6 +8,7 @@ dependencies = [
     "autobahn-client==0.1.4",
     "dracopy>=2.0.0",
     "fast-simplification>=0.1.13",
+    "hidapi>=0.16.0",
     "huggingface-hub>=1.23.0",
     "matplotlib>=3.9",
     "mujoco>=3.10.0",

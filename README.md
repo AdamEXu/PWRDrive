@@ -176,6 +176,28 @@ play from a random start was refused 14 times in 19. So the driver's own engage 
 check (a "should" in the spec) unless `--check-driver-engage` is given, or FSD stretches would
 mostly not start.
 
+`--stick` puts a person on our robot: the flightstick (10f5:7055, F2 firmware, PC mode) drives it
+instead of the human-like driver, and FSD engages only from the dashboard's `fsd.goto`. The stick
+takes FSD back by the takeover rule (15% for 100 ms, 50% at once, or a drive button), so
+`--takeover` and `--scenario` do not apply, and the cycle (default `HUMAN:3600`) takes PARKED,
+AUTO and HUMAN only. The bindings are 2026Rebuilt's `SwerveMoveTeleop` on one stick, field
+relative: forward is -axis 1, left -axis 0, counter-clockwise -axis 2 (the robot turns with its
+left stick), the drive buttons are 4 and 5 (B5 and B6, WPILib's 0-based numbers), and the
+deadband is 8%, rescaled to full deflection as the robot's `LocalMath.deadband` does.
+`--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis` move an axis,
+`--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one, and
+`--stick-buttons` sets the drive buttons. A thread reads every report (`pwrdrive/dash_sim/stick.py`);
+each loop takes the newest, and one older than 100 ms counts as zero input. The stick is opened
+shared, so the dashboard reads it at the same time (on macOS hidapi seizes a device unless told
+not to), and only read: nothing in the simulator can send it an output or feature report, as the
+dashboard must stay the stick's only sender. Unplugged, the robot gets zero input, a line on
+stderr says so, and the stick is looked for every 0.5 s until it is back.
+`python -m pwrdrive.dash_sim.stick` prints the report rate, axes and buttons for 5 s.
+
+```sh
+uv run python -m pwrdrive.dash_sim --host 0.0.0.0 --stick
+```
+
 `--record PATH.wpilog` logs the run for replay, through ntcore's own entry data log: every `/dash`
 topic and every `/.schema/struct:*` schema, each value at its NT timestamp (integer µs, the same
 number a client reads as the value's server time), `/dash/cmd` as received and `/dash/ack` as

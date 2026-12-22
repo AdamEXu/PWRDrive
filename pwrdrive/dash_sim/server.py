@@ -21,6 +21,7 @@ from .contract import Drive, Ended, Safety
 from .fsd import CENTRED, DEADBAND, FsdController, Inputs, Stick, Target
 from .paths import rms_disagreement
 from .perception import Tracker
+from .stick import LiveStick, deadband
 from .world import Mode, Robot, SimWorld
 
 GAVE_UP = "SAFETY_GAVE_UP"
@@ -210,15 +211,22 @@ class SimRobot:
         on_intervention: Callable[[int, str], None] | None = None,
         on_raw_path: Callable[[int, np.ndarray], None] | None = None,
         scenario=None,
+        stick: LiveStick | None = None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
         truly are. `now` is the NT clock in µs. `on_intervention(nt_time_us, name)` hears every
         change of what the safety filter does in FSD: an `Intervention` name, or GAVE_UP when
         it hands the robot back to our human. `on_raw_path(nt_time_us, points)` gets the
         learned driver's plan without the filter with every /dash/path and its timestamp, empty
-        with an empty path. `scenario` (`scenarios.Scenario`) acts at set times."""
+        with an empty path. `scenario` (`scenarios.Scenario`) acts at set times. `stick`: our
+        driver is a person on a real stick, who drives in HUMAN and takes FSD back; FSD then
+        engages only from the dashboard."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
+        if stick is not None and (scenario is not None or any(
+                m in (Intent.REST, Intent.FSD) for m, _ in options.cycle)):  # fmt: skip
+            raise ValueError("a real stick takes PARKED, AUTO and HUMAN only and no scenario")
+        self.live = stick
         self.world, self.o, self.inst = world, options, inst
         self.on_others, self.now = on_others, now
         self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
@@ -272,7 +280,7 @@ class SimRobot:
         intent = mode_at(self.o.cycle, t)
         if intent != self.intent:
             self._new_stretch(intent, t)
-        stick = self._stick(t, intent)
+        stick = self._stick(t, intent) if self.live is None else self.live()
         pressed = self.engage_now or (
             intent == Intent.FSD
             and not self.released
@@ -299,7 +307,7 @@ class SimRobot:
         step = self.fsd.step(inp, fsd_cmds)
         acks += step.acks
         self._after(step, t, intent)
-        self._apply_to_world(intent)
+        self._apply_to_world(intent, stick)
         event = w.step()
         if event is not None:
             self._report(event)
@@ -329,7 +337,7 @@ class SimRobot:
     def _new_stretch(self, intent: Intent, t: float) -> None:
         if self.intent is not None:
             log.info("t=%.2f s: %s -> %s", t, self.intent, intent)
-        if self.fsd.engaged and intent in (Intent.HUMAN, Intent.REST):
+        if self.live is None and self.fsd.engaged and intent in (Intent.HUMAN, Intent.REST):
             self.sticks.pushing = True
         self.intent, self.released = intent, False
         self.engage_at = t if intent == Intent.FSD else math.inf
@@ -385,7 +393,7 @@ class SimRobot:
         if step.takeover or not self.fsd.engaged:
             self.sticks.pushing = False
 
-    def _apply_to_world(self, intent: Intent) -> None:
+    def _apply_to_world(self, intent: Intent, stick: Stick) -> None:
         w, f = self.world, self.fsd
         mode = WORLD_MODE.get(f.drive, Mode.PARKED)
         if mode != w.mode:
@@ -399,7 +407,13 @@ class SimRobot:
                     w.trip_to(*goal, f.target.yaw)
             w.hold = f.hold
         mask = np.zeros(6)
-        if mode == Mode.HUMAN:
+        if mode == Mode.HUMAN and self.live is not None:
+            top = float(w.w["max_speed"][0])
+            for k, (v, scale) in enumerate(((stick.x, top), (stick.y, top),
+                                            (stick.r, w.K.max_omega))):  # fmt: skip
+                if f.mask[k]:
+                    mask[3 + k] = deadband(v) * scale
+        elif mode == Mode.HUMAN:
             hands_on = (intent == Intent.HUMAN and self.t >= self.sticks.hands_off_until
                         and self.sticks.scripted(self.t) is None)  # fmt: skip
             if hands_on:
@@ -523,6 +537,8 @@ class SimRobot:
             n[Mode.FSD, "arrived"], n[Mode.FSD, "crashed"], n[Mode.FSD, "timed_out"], steps_in,
             sum(self.world.interventions.values()), self.contacts, self.paths, self.o.measured,
         )  # fmt: skip
+        if self.live is not None:
+            log.info(self.live.summary())
 
     def close(self) -> None:
         self.pub.close()
