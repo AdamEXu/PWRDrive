@@ -1,0 +1,401 @@
+# --- the replay itself (PRF-06), through the gate script
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''MAX_SPEED = 3.5  #'''
+new = '''MAX_SPEED = 3.0  #'''
+breaks = "the driver's sticks command 14 percent less speed than the robot code gave them"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''omega_eff = -omega_code / MODULE_LEVER'''
+new = '''omega_eff = omega_code / MODULE_LEVER'''
+breaks = "the replay turns the simulated robot the wrong way round"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''out["vy"][i] = -vx * s + vy * c'''
+new = '''out["vy"][i] = vx * s + vy * c'''
+breaks = "the simulated velocity is not turned back into the log's frame"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline",
+         "tests/test_a_base_6.py::test_the_labels_give_the_segments_docs_sim2d_reported_in_august"]
+file = "scripts/sim/replay.py"
+old = '''"--min-duration", type=float, default=0.5'''
+new = '''"--min-duration", type=float, default=0.55'''
+breaks = "short drive spans are no longer scored"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''"vx": grid.real_vx[sl][:n],'''
+new = '''"vx": sim["vx"],'''
+breaks = "vx is scored against the simulator itself, which looks like a large improvement"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''"omega_gyro": grid.real_omega_gyro[sl][:n],'''
+new = '''"omega_gyro": grid.real_omega[sl][:n],'''
+breaks = "yaw is scored against the wheel encoders twice, and the gyro is not used"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''            cat["sbus"], cat["rbus"], bus_phases('''
+new = '''            cat["sbus"], cat["sbus"], bus_phases('''
+breaks = "the bus voltage is scored against the simulator itself"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/sim/replay.py"
+old = '''for p in (7, 13, 9, 11))'''
+new = '''for p in (7, 13, 11, 9))'''
+breaks = "the two rear modules are compared with each other's logged angle"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_scores_root_mean_square_differences"]
+file = "scripts/sim/replay.py"
+old = '''"rmse": float(np.sqrt(np.mean(d[m] ** 2))),'''
+new = '''"rmse": float(np.mean(np.abs(d[m]))),'''
+breaks = "the errors are mean absolute differences, always lower, under the name of an RMSE"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_scores_root_mean_square_differences"]
+file = "scripts/sim/replay.py"
+old = '''out["rmse"] = float(np.sqrt(np.mean(d**2))) if d.size'''
+new = '''out["rmse"] = float(np.std(d)) if d.size'''
+breaks = "the bus voltage error leaves out the constant offset"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "pwrdrive/dynamics/swerve.py"
+why_elsewhere = "the row replays the log through this simulator, and the check is there to see it get worse"
+old = '''grip_cap = _e(p.wheel_cof, nd) * normal_force'''
+new = '''grip_cap = 0.75 * _e(p.wheel_cof, nd) * normal_force'''
+breaks = "the wheels have 25 percent less grip"
+
+[[mutation]]
+row = "PRF-06"
+tests = ["tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "pwrdrive/config/models.py"
+why_elsewhere = "the row replays the log through this simulator, and the check is there to see it get worse"
+old = '''    mass: float = 57.0  # kg, GUESS'''
+new = '''    mass: float = 62.7  # kg, GUESS'''
+breaks = "the robot is 10 percent heavier"
+
+# --- the labels
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_the_labels_made_again_are_the_frozen_ones"]
+file = "scripts/gates/a_base_6.py"
+old = '''labels |= {"saved_at": None, "log_path": log.name}'''
+new = '''labels |= {"log_path": log.name}'''
+breaks = "the labels carry the time they were made, so no two runs are equal"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_the_labels_made_again_are_the_frozen_ones"]
+file = "scripts/logs/autolabel.py"
+old = '''DRIVE_SPEED, DRIVE_OMEGA = 0.15, 0.30'''
+new = '''DRIVE_SPEED, DRIVE_OMEGA = 0.20, 0.30'''
+breaks = "drive spans begin at another speed than those of the frozen labels"
+
+# --- the comparison
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes",
+         "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline"]
+file = "scripts/gates/a_base_6.py"
+old = '''    *(f"err.{name}.rmse" for name in ("vx", "vy", "speed", "omega", "omega_gyro")),'''
+new = '''    *(f"err.{name}.rmse" for name in ("vx", "vy", "speed", "omega")),'''
+breaks = "the yaw rate error against the gyro is not watched"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes"]
+file = "scripts/gates/a_base_6.py"
+old = '''    *(f"azimuth_deg.rmse_per_module.{module}" for module in range(4)),'''
+new = '''    *(f"azimuth_deg.rmse_per_module.{module}" for module in range(3)),'''
+breaks = "the azimuth error of the last module is not watched"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes"]
+file = "scripts/gates/a_base_6.py"
+old = '''WORSE = 1.05'''
+new = '''WORSE = 1.052'''
+breaks = "an error may grow by more than 5 percent"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes"]
+file = "scripts/gates/a_base_6.py"
+old = '''WORSE = 1.05'''
+new = '''WORSE = 1.045'''
+breaks = "an error that grew by less than 5 percent fails the gate"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_an_improvement_of_every_error_metric_passes"]
+file = "scripts/gates/a_base_6.py"
+old = '''elif b > a * WORSE:'''
+new = '''elif abs(b - a) > a * (WORSE - 1):'''
+breaks = "a simulator that got closer to the real robot fails"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_an_error_metric_that_is_missing_or_not_a_number_or_zero_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''            problems.append(f"{path} {why}")
+            continue'''
+new = '''            continue'''
+breaks = "a metric that is missing or NaN is skipped"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_an_error_metric_that_is_missing_or_not_a_number_or_zero_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''        if b <= 0:'''
+new = '''        if b < 0:'''
+breaks = "an error of exactly zero, the simulator scored against itself, counts as an improvement"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_lost_or_swapped_or_shortened_segment_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''    problems += [f"segment {k[0]} at {k[1]} s is not scored any more" for k in old.keys() - new]
+'''
+new = ''''''
+breaks = "only the number of segments is compared, not which ones"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_lost_or_swapped_or_shortened_segment_fails",
+         "tests/test_a_base_6.py::test_a_replay_that_scored_nothing_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''    if len(old) != len(new):'''
+new = '''    if len(old) < len(new):'''
+breaks = "the gate does not say that fewer segments were scored than in the baseline"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_lost_or_swapped_or_shortened_segment_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''b["n"] * WORSE < a["n"]'''
+new = '''b["n"] * 2 < a["n"]'''
+breaks = "a segment may lose nearly half its ticks, and the errors in them"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_the_logged_side_of_the_scores_may_not_move"]
+file = "scripts/gates/a_base_6.py"
+old = '''            problems += [f"{name}: the log's side moved: {m}" for m in moved]
+'''
+new = ''''''
+breaks = "a segment may be scored against something else than the log"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_the_logged_side_of_the_scores_may_not_move"]
+file = "scripts/gates/a_base_6.py"
+old = '''        problems += [f"the log's side moved: {m}" for m in moved]
+'''
+new = ''''''
+breaks = "the logged bus voltage may be replaced by something else"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_failed_or_dropped_self_check_or_another_option_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''    for part in ("omega_model", "options", "self_checks"):'''
+new = '''    for part in ("omega_model", "self_checks"):'''
+breaks = "the replay may run with other options than the baseline"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_failed_or_dropped_self_check_or_another_option_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''    for part in ("omega_model", "options", "self_checks"):'''
+new = '''    for part in ("omega_model", "options"):'''
+breaks = "a self-check that is no longer run is not missed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_replay_that_exits_with_an_error_or_writes_nothing_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''    if code or not written.is_file():'''
+new = '''    if not written.is_file():'''
+breaks = "a replay that reports failure by its exit code is compared as if it had passed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number"]
+file = "scripts/gates/a_base_6.py"
+old = '''EXACT = 1e-9'''
+new = '''EXACT = 1e-8'''
+breaks = "the exact check allows ten times more than 1e-9"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number"]
+file = "scripts/gates/a_base_6.py"
+old = '''        same = abs(a - b) <= tolerance if'''
+new = '''        same = b - a <= tolerance if'''
+breaks = "at the exact check a number may fall by any amount"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number"]
+file = "scripts/gates/a_base_6.py"
+old = '''exact = args.exact or os.environ.get("GATE") == EXACT_GATE'''
+new = '''exact = args.exact'''
+breaks = "G1, whose command has no flag, runs with 5 percent"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_number_that_becomes_nan_fails_the_exact_check"]
+file = "scripts/gates/a_base_6.py"
+old = '''if is_number(a) and is_number(b) else a == b'''
+new = '''if is_number(a) and is_number(b) else True'''
+breaks = "a number that turned into NaN counts as equal"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_baseline_for_other_inputs_or_none_or_without_a_metric_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''    problems = [f"input {m}" for m in differences(baseline["inputs"], inputs, 0)]'''
+new = '''    problems = []'''
+breaks = "a baseline made with other labels is compared"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_baseline_for_other_inputs_or_none_or_without_a_metric_fails",
+         "tests/test_a_base_6.py::test_capture_writes_no_baseline_that_lacks_a_metric"]
+file = "scripts/gates/a_base_6.py"
+old = '''            problems.append(f"{path}: the baseline has no such number: {a}")
+'''
+new = ''''''
+breaks = "a baseline without a metric makes the gate skip it"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_missing_or_changed_log_or_label_file_fails"]
+file = "scripts/gates/a_base_6.py"
+old = '''(fixtures.verified_path(i) for i in (LOG, LABELS))'''
+new = '''(fixtures.read_manifest().entries[i].path_here for i in (LOG, LABELS))'''
+breaks = "the log and the labels are used without looking at their checksums"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_evidence_is_never_overwritten_and_must_have_a_folder"]
+file = "scripts/gates/a_base_6.py"
+old = '''    if evid.exists():
+        raise Failed(f"{evid} exists, evidence is never overwritten")
+'''
+new = '''    if evid.exists():
+        shutil.rmtree(evid)
+'''
+breaks = "a second run replaces the evidence of the first"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_simulator_from_another_tree_is_refused"]
+file = "scripts/gates/a_base_6.py"
+old = '''    if not where or not Path(where).resolve().is_relative_to(tree.resolve()):'''
+new = '''    if not where:'''
+breaks = "the installed simulator is replayed instead of the one under test"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_less_grip_in_the_simulator_turns_the_check_red"]
+file = "scripts/gates/a_base_6.py"
+old = '''        now = replay(ROOT, log, labels, evid / "branch")
+        problems = compare(json.loads(BASELINE.read_text()), inputs, now, exact)'''
+new = '''        now = replay(ROOT, log, labels, evid / "branch")
+        problems = compare({"inputs": inputs, "result": now}, inputs, now, exact)'''
+breaks = "the replay is compared with itself instead of the baseline"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_an_unknown_flag_runs_nothing"]
+file = "scripts/gates/a_base_6.py"
+old = '''    how = p.add_mutually_exclusive_group()'''
+new = '''    how = p'''
+breaks = "--capture --exact is taken as --capture, and nobody hears that --exact did nothing"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_an_improvement_of_every_error_metric_passes",
+         "tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes"]
+file = "scripts/gates/a_base_6.sh"
+old = '''a_base_6.py gate "$@"'''
+new = '''a_base_6.py gate "$1" --exact'''
+breaks = "the script ignores its flags, and every gate is exact"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number[flag]"]
+file = "scripts/gates/a_base_6.sh"
+old = '''a_base_6.py gate "$@"'''
+new = '''a_base_6.py gate "$1"'''
+breaks = "--exact does not reach the comparison"
+
+# --- the capture
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_capture_refuses_a_branch_that_differs_from_a22e8e9"]
+file = "scripts/gates/a_base_6.py"
+old = '''    apart = differences(there, here, 0)'''
+new = '''    apart = differences(there, here, EXACT)'''
+breaks = "the capture lets the branch differ from a22e8e9 in the last digits"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_capture_refuses_a_branch_that_differs_from_a22e8e9"]
+file = "scripts/gates/a_base_6.py"
+old = '''        there = replay(export, log, labels, evid / "export")'''
+new = '''        there = replay(ROOT, log, labels, evid / "export")'''
+breaks = "the branch is compared with itself, and a22e8e9 is never run"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_second_capture_agrees_with_the_first_or_fails_and_never_rewrites_it"]
+file = "scripts/gates/a_base_6.py"
+old = '''    if not problems and BASELINE.exists():'''
+new = '''    if problems and BASELINE.exists():'''
+breaks = "every capture replaces the baseline"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_a_second_capture_agrees_with_the_first_or_fails_and_never_rewrites_it"]
+file = "scripts/gates/a_base_6.py"
+old = '''        problems = compare(json.loads(BASELINE.read_text()), inputs, here, exact=True)'''
+new = '''        problems = compare(json.loads(BASELINE.read_text()), inputs, here, exact=False)'''
+breaks = "at G-P0 the committed baseline may be 5 percent away from what a22e8e9 does"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_a_base_6.py::test_capture_writes_what_a22e8e9_and_the_branch_agree_on"]
+file = "scripts/gates/a_base_6.py"
+old = '''        "captured_from": sha,'''
+new = '''        "captured_from": git("rev-parse", "HEAD").decode().strip(),'''
+breaks = "the baseline names the branch as the commit it was captured from"

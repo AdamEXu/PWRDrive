@@ -1,0 +1,13 @@
+fixture_version = 1
+
+[[fixture]]
+id = "LOG-REAL-1-LABELS"
+what = "Labels of LOG-REAL-1: 39 drive spans and the wrist, shooter and disabled spans, made by the machine from the raw log, not checked by hand on video"
+kept = "store"
+path = "logs/2026-08-08_16-55-54.labels.json"
+sha256 = "0684b311331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8"
+bytes = 22562
+source = "scripts/logs/label.py prep and scripts/logs/autolabel.py on LOG-REAL-1, without the date and the path of the log"
+regenerate = "{python} scripts/gates/a_base_6.py labels {store}/logs/2026-08-08_16-55-54.wpilog {out}"
+used_by = ["A-BASE-6"]
+needed_from = "G-P0"
