@@ -271,3 +271,15 @@ def test_a_trainer_stays_in_its_own_folders(module, trainer, laptops, tmp_path):
     with pytest.raises(ValueError, match="outside"):
         trainer(a)
     assert not (tmp_path / "out").exists() and not any((tmp_path / "other").iterdir())
+
+
+def test_a_save_replaces_a_damaged_file_it_would_reuse(tmp_path):
+    source = tmp_path / "driver.npz"
+    source.write_bytes(b"driver")
+    folder = tmp_path / "copy"
+    mirror.write(folder, {"driver": source})
+    _, files = mirror.read(folder)
+    files["driver"].write_bytes(b"drivel")
+    mirror.write(folder, {"driver": source})
+    _, files = mirror.read(folder)
+    assert files["driver"].read_bytes() == b"driver"

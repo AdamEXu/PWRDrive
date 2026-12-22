@@ -56,6 +56,13 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def matches(path: Path, digest: str) -> bool:
+    try:
+        return sha256(path) == digest
+    except OSError:
+        return False
+
+
 def write(folder: Path, files: dict[str, Path], **info) -> dict:
     store = folder / STORE
     store.mkdir(parents=True, exist_ok=True)
@@ -64,7 +71,7 @@ def write(folder: Path, files: dict[str, Path], **info) -> dict:
         source = Path(source)
         digest = sha256(source)
         kept = store / f"{digest}.npz"
-        if not kept.exists():
+        if not matches(kept, digest):
             tmp = kept.with_name(kept.name + ".tmp")
             shutil.copyfile(source, tmp)
             if sha256(tmp) != digest:
