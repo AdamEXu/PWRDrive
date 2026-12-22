@@ -39,6 +39,7 @@ take_gpu_lock() {
     until (set -C; echo "$claim" > "$lock") 2>/dev/null; do
         clear_dead_lock "$1" && continue
         say "waiting for the GPU lock: $(cat "$lock" 2>/dev/null)"
+        [ ! -d "$lock.clearing" ] || say "$lock.clearing is there; delete it if no script is starting"
         sleep 60
     done
 }

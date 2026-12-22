@@ -420,5 +420,6 @@ def test_a_dead_lock_is_cleared_by_one_script_at_a_time(tmp_path, script, dead_p
     box = Sandbox(tmp_path, [4], on_sleep='cat "$LOCK" >> "$SEEN"; rmdir "$LOCK.clearing"')
     box.lock.write_text(claim_of(script, dead_pid))
     Path(f"{box.lock}.clearing").mkdir()
-    assert box.run(script, "5")[0] == 4
+    code, output, _ = box.run(script, "5")
+    assert code == 4 and f"{box.lock}.clearing" in output
     assert box.seen.read_text() == claim_of(script, dead_pid)
