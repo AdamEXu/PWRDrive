@@ -1,0 +1,40 @@
+# The four positive controls of A-EN-1. The match starts before the first tick.
+[[case]]
+id = "fire"
+ticks = 600
+match_start = 0
+
+[[case]]
+id = "drive"
+ticks = 600
+match_start = 0
+drive = [{ robot = 0, chassis = [3.5, 0.0, 0.0] }]
+
+[[case]]
+id = "capture"
+ticks = 600
+match_start = 0
+# The drive stops when the centre of the first ball is 0.1 m from the roller.
+drive = [
+  { robot = 0, chassis = [1.0, 0.0, 0.0], intake = true },
+  { robot = 0, from = 46, intake = true },
+]
+
+# A line of eleven balls along x, and none on board.
+[case.config.fuel]
+pool_size = 11
+depot_count = 0
+chute_count = 0
+preload = 0
+neutral_box_wide = 0.16
+neutral_box_deep = 1.8
+
+[[case.config.robots]]
+name = "robot0"
+start_pose = [6.0, 4.0345, 0.0]
+
+[[case]]
+id = "extake"
+ticks = 600
+match_start = 0
+drive = [{ robot = 0, extake = true }]

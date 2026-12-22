@@ -1,0 +1,50 @@
+# The A-BUMP-2 cases. Each holds one flightstick report: eight raw 16 bit axes and the buttons that are
+# down. Axis 1 is push and pull. Button 3 stows the wrist at TOP, button 17 runs the intake at BOTTOM.
+[config.match]
+practice_mode = true
+
+[config.fuel]
+pool_size = 1
+depot_count = 0
+chute_count = 0
+preload = 0
+
+[[config.robots]]
+name = "robot0"
+start_pose = [2.4, 2.4, 0.0]
+
+[[case]]
+id = "top_0p5"
+ticks = 400
+axes = [32768, 26682, 32768, 32768, 32768, 32768, 32768, 32768]
+buttons = [3]
+
+[[case]]
+id = "top_1p0"
+ticks = 230
+axes = [32768, 22235, 32768, 32768, 32768, 32768, 32768, 32768]
+buttons = [3]
+
+[[case]]
+id = "top_2p0"
+ticks = 150
+axes = [32768, 13341, 32768, 32768, 32768, 32768, 32768, 32768]
+buttons = [3]
+
+[[case]]
+id = "top_3p5"
+ticks = 130
+axes = [32768, 0, 32768, 32768, 32768, 32768, 32768, 32768]
+buttons = [3]
+
+[[case]]
+id = "bottom_1p0"
+ticks = 230
+axes = [32768, 22235, 32768, 32768, 32768, 32768, 32768, 32768]
+buttons = [17]
+
+[[case]]
+id = "bottom_3p5"
+ticks = 130
+axes = [32768, 0, 32768, 32768, 32768, 32768, 32768, 32768]
+buttons = [17]

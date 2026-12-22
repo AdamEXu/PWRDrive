@@ -1,0 +1,32 @@
+# One session with a shot, a capture and robots hitting each other. The match starts at tick 20.
+[[case]]
+id = "recording"
+ticks = 320
+match_start = 20
+drive = [
+  { robot = 0, intake = true },
+  { robot = 0, from = 120, chassis = [3.5, 0.0, 0.0], wrist = "TOP" },
+  { robot = 1, chassis = [1.0, 0.0, 0.0], intake = true },
+  { robot = 1, from = 160, intake = true, wrist = "BOTTOM" },
+  { robot = 2, from = 180, chassis = [-3.0, 0.0, 0.0], wrist = "TOP" },
+]
+
+[case.config.fuel]
+pool_size = 120
+depot_count = 12
+chute_count = 6
+preload = 3
+
+[[case.config.robots]]
+name = "shooter"
+start_pose = [2.4, 5.5585, 0.0]
+
+[[case.config.robots]]
+name = "collector"
+start_pose = [5.9, 3.0, 0.0]
+
+[[case.config.robots]]
+name = "rammer"
+alliance = "red"
+control = "scripted"
+start_pose = [10.7, 3.0, 3.14159265]
