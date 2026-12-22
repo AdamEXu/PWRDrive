@@ -1,0 +1,1655 @@
+{
+ "package": "tooling",
+ "mutations": [
+  {
+   "key": "ff8ad2ae37cb5bdd",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a skip decided before the test starts (skipif, a fixture, no parameters) stays a skip in a gate run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_no_skips_turns_every_kind_of_skip_into_a_failure": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:139: assert set(got) == {\"module\", \"test_plain\", \"test_marked\", \"test_fixture\", \"test_empty[NOTSET]\",",
+     "message": "AssertionError: assert {'module', 'test_plain'} == {'module', 't... 'test_plain'}\n  \n  Extra items in the right set:\n  'test_empty[NOTSET]'\n  'test_module_mark'\n  'test_marked'\n  'test_fixture'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "05357b873a88b14d",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a module that skips itself at import vanishes from a gate run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_no_skips_turns_every_kind_of_skip_into_a_failure": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:139: assert set(got) == {\"module\", \"test_plain\", \"test_marked\", \"test_fixture\", \"test_empty[NOTSET]\",",
+     "message": "AssertionError: assert {'test_empty[... 'test_plain'} == {'module', 't... 'test_plain'}\n  \n  Extra items in the right set:\n  'module'\n  Use -v to get more diff"
+    },
+    "tests/test_p0_tooling.py::test_a_skipped_module_alone_fails_a_gate_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:148: assert project.pytest(\"--no-skips\").returncode == 2",
+     "message": "AssertionError: assert 5 == 2\n +  where 5 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'....py:3: could not import 'a_module_nobody_has': No module named 'a_module_nobody_has'\\n1 skipped in 0.00s\\n\", stderr='').returncode\n +    where CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'....py:3: could not import 'a_module_nobody_has': No module named 'a_module_nobody_has'\\n1 skipped in 0.00s\\n\", stderr='') = pytest('--no-skips')\n +      where pytest = <test"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "63043c7eef5329e4",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "an xfail mark whose condition is false is not refused",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_no_skips_refuses_every_xfail_outside_the_list": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:181: assert len(got) == 6 and set(got.values()) <= {\"FAILED\", \"ERROR\"}, got",
+     "message": "AssertionError: {'test_marked_but_not_applied': 'PASSED', 'test_marked_and_failing': 'FAILED', 'test_marked_and_passing': 'FAILED', 'test_called': 'FAILED', ...}\nassert (6 == 6 and {'FAILED', 'PASSED'} <= {'ERROR', 'FAILED'}\n +  where 6 = len({'test_marked_but_not_applied': 'PASSED', 'test_marked_and_failing': 'FAILED', 'test_marked_and_passing': 'FAILED', 'test_called': 'FAILED', ...})\n  \n  Extra items in the left set:\n  'PASSED')"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "a57f47f4b54aa5ad",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a test that passes under an xfail mark added while it runs is accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_no_skips_refuses_every_xfail_outside_the_list": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:181: assert len(got) == 6 and set(got.values()) <= {\"FAILED\", \"ERROR\"}, got",
+     "message": "AssertionError: {'test_marked_while_running_and_passing': 'XPASS', 'test_marked_and_failing': 'ERROR', 'test_marked_and_passing': 'ERROR', 'test_marked_but_not_applied': 'ERROR', ...}\nassert (6 == 6 and {'ERROR', 'FAILED', 'XPASS'} <= {'ERROR', 'FAILED'}\n +  where 6 = len({'test_marked_while_running_and_passing': 'XPASS', 'test_marked_and_failing': 'ERROR', 'test_marked_and_passing': 'ERROR', 'test_marked_but_not_applied': 'ERROR', ...})\n  \n  Extra items in the left set:\n  'XPASS')"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "2f97edc0cdebfdf7",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "the report of a known defect no longer names the design item that fixes it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_failing_as_listed_is_xfailed_and_names_its_design_item": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:220: assert \"F-X: not fixed\" in done.stdout",
+     "message": "AssertionError: assert 'F-X: not fixed' in 'x                                                                                                                    ...=============================================\\nXFAIL tests/test_d.py::test_as_listed - not fixed\\n1 xfailed in 0.09s\\n'\n +  where 'x                                                                                                                    ...=============================================\\nXFAIL tests/test_d.py::test_as_listed - not fixed\\n1 xfailed in 0.09s\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "b9fa6a0d64c99213",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "the JUnit file names the list, not the design item",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_failing_as_listed_is_xfailed_and_names_its_design_item": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:223: assert (\"known_defect\", \"F-X\") in props",
+     "message": "AssertionError: assert ('known_defect', 'F-X') in [('known_defect', 'known_defects/a.toml'), ('nodeid', 'tests/test_d.py::test_as_listed'), ('sim_build', 'none')]"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "2eb86a05d3c69384",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a known defect that passes is taken as fine",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[passes]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:235: assert outcomes(done).get(f\"test_{test}\") in (\"FAILED\", \"ERROR\"), done.stdout",
+     "message": "AssertionError: .                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            [100%]\n  =================================================================================="
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "5919450c9f32be0d",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a known defect may fail with any message",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[other_message]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:235: assert outcomes(done).get(f\"test_{test}\") in (\"FAILED\", \"ERROR\"), done.stdout",
+     "message": "AssertionError: x                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            [100%]\n  Sim builds by test: 0 box, 0 cad, 0 both, 1 none\n  ==============================="
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "a2f797f99e8ceb6b",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a crash whose text happens to match counts as the known defect",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[crashes]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:235: assert outcomes(done).get(f\"test_{test}\") in (\"FAILED\", \"ERROR\"), done.stdout",
+     "message": "AssertionError: x                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            [100%]\n  Sim builds by test: 0 box, 0 cad, 0 both, 1 none\n  ==============================="
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "be4be8a18779641b",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a known defect that fails in a fixture, before the test, counts as listed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[breaks_before_it_starts]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:235: assert outcomes(done).get(f\"test_{test}\") in (\"FAILED\", \"ERROR\"), done.stdout",
+     "message": "AssertionError: x                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            [100%]\n  Sim builds by test: 0 box, 0 cad, 0 both, 1 none\n  ==============================="
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "28ec1b4dd7c2ccc6",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a known defect that is skipped is taken as fine",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[skips]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:235: assert outcomes(done).get(f\"test_{test}\") in (\"FAILED\", \"ERROR\"), done.stdout",
+     "message": "AssertionError: s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            [100%]\n  Sim builds by test: 0 box, 0 cad, 0 both, 1 none\n  ==============================="
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "f0b27a854a2f2cd5",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "an entry without a design item is not refused by name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[no_design_item]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:255: assert done.returncode == 4",
+     "message": "AssertionError: assert 3 == 4\n +  where 3 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...^^^^^^^^^^^^^^\\nINTERNALERROR> TypeError: Defect.__init__() missing 1 required positional argument: \\'design_item\\'\\n').returncode"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "16699574b1707df3",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "an entry for a test that is gone from its file is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[gone_test]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:255: assert done.returncode == 4",
+     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...tests/test_d.py::test_crashes - ValueError: speed was 3\\n3 failed, 1 passed, 1 skipped, 1 error in 0.02s\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "598e78090eb62a6e",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "an entry for a test file that is gone is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[gone_file]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:255: assert done.returncode == 4",
+     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...tests/test_d.py::test_crashes - ValueError: speed was 3\\n3 failed, 1 passed, 1 skipped, 1 error in 0.07s\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "06526c76125ca4c3",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "the same test listed twice is accepted, the second entry wins",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[twice]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:255: assert done.returncode == 4",
+     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...d.py::test_crashes - ValueError: speed was 3\\n2 failed, 1 passed, 1 skipped, 1 xfailed, 1 error in 0.05s\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "d31c5d0a26c87734",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a box test that also used a CAD Sim passes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:328: assert outcome == (\"FAILED\" if \"wrong\" in test else \"PASSED\"), (test, done.stdout)",
+     "message": "AssertionError: ('test_wrong_both', '.......FF.FF                                                                                     ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  4 failed, 8 passed in 0.38s\n  ')\nassert 'PASSED' == 'FAILED'\n  \n  - FAILED\n  + PASSED"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "d3939d5f9405f285",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "only the first test of a shared fixture is credited with its Sim",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:328: assert outcome == (\"FAILED\" if \"wrong\" in test else \"PASSED\"), (test, done.stdout)",
+     "message": "AssertionError: ('test_box_again', '.F.FF..FFFFF                                                                                      ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  8 failed, 4 passed in 0.23s\n  ')\nassert 'FAILED' == 'PASSED'\n  \n  - PASSED\n  + FAILED"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "baed59ac5e3fe58b",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a test that steps a Sim built by an earlier test is reported as using none",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:328: assert outcome == (\"FAILED\" if \"wrong\" in test else \"PASSED\"), (test, done.stdout)",
+     "message": "AssertionError: ('test_steps_a_sim_built_by_an_earlier_test', '......FFFFFF                                                           ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  6 failed, 6 passed in 0.18s\n  ')\nassert 'FAILED' == 'PASSED'\n  \n  - PASSED\n  + FAILED"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "28e95edc4f2e265e",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a test that used both builds is reported as CAD",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:335: assert builds[\"test_both\"] == \"both\"",
+     "message": "AssertionError: assert 'cad' == 'both'\n  \n  - both\n  + cad"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "107c75a0e88436a7",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "the conftest imports the simulator before any test sets its environment",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_conftest_neither_imports_nor_wraps_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:354: assert done.returncode == 0, done.stdout",
+     "message": "AssertionError: F                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            [100%]\n  =================================================================================="
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "ffc7f5f9e8817524",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "every real Sim is reported as CAD",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_real_sim_from_boxes_is_reported_as_box": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:372: assert _seen(request) == {\"box\"}",
+     "message": "AssertionError: assert {'cad'} == {'box'}\n  \n  Extra items in the left set:\n  'cad'\n  Extra items in the right set:\n  'box'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "e1287858e38e39eb",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "every real Sim is reported as box",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_real_sim_with_cad_meshes_is_reported_as_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:385: assert _seen(request) == {\"cad\"}",
+     "message": "AssertionError: assert {'box'} == {'cad'}\n  \n  Extra items in the left set:\n  'box'\n  Extra items in the right set:\n  'cad'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 6.4
+  },
+  {
+   "key": "b8e7aae89bc7162b",
+   "row": "-",
+   "file": "tests/conftest.py",
+   "breaks": "a fixture is handed to a test without checking its content",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_p0_fixture_gives_a_checked_path_or_fails_by_name": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:749: assert \"fixture B: mismatch\" in bad.stdout",
+     "message": "AssertionError: assert 'fixture B: mismatch' in \"FF                                                                                                                   ...ertionError: assert b'brave' == b'bravo'\\nFAILED tests/test_f.py::test_unknown - KeyError: 'NOPE'\\n2 failed in 0.07s\\n\"\n +  where \"FF                                                                                                                   ...ertionError: assert b'brave' == b'bravo'\\nFAILED tests/test_f.py::test_unknown - KeyError: 'NOPE'\\n2 failed in 0.07s\\n\" = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRD"
+    }
+   },
+   "sha256": {
+    "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "3d0aaab32af97e31",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a mutation whose text occurs several times is applied to all of them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:475: assert record[\"result\"] == verdict, (tests, new, record)",
+     "message": "AssertionError: (['test_clips_at_three'], 'LIMITS', {'key': '2dafb8b579db1da8', 'row': 'R-1', 'file': 'pwrdrive/calc.py', 'breaks': 'something', ...})\nassert 'SURVIVED' == 'INVALID'\n  \n  - INVALID\n  + SURVIVED"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 11.1
+  },
+  {
+   "key": "9efc6241a3492c9a",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "an assert inside product code counts as the test catching the regression",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:475: assert record[\"result\"] == verdict, (tests, new, record)",
+     "message": "AssertionError: (['test_checked'], 'assert x < 1', {'key': '758c00bf94914669', 'row': 'R-1', 'file': 'pwrdrive/calc.py', 'breaks': 'something', ...})\nassert 'CAUGHT' == 'CAUGHT_BY_CRASH'\n  \n  - CAUGHT_BY_CRASH\n  + CAUGHT"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 10.0
+  },
+  {
+   "key": "0bba72ec9c0cb5a2",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a child process that crashed on a NameError counts as caught",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:475: assert record[\"result\"] == verdict, (tests, new, record)",
+     "message": "AssertionError: (['test_child'], 'return LIMITED', {'key': '37349226aa57de12', 'row': 'R-1', 'file': 'pwrdrive/calc.py', 'breaks': 'something', ...})\nassert 'CAUGHT' == 'CAUGHT_BY_CRASH'\n  \n  - CAUGHT_BY_CRASH\n  + CAUGHT"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 10.2
+  },
+  {
+   "key": "8d149c4383f1944d",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a test that is skipped unmutated is accepted as passing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_test_that_skips_unmutated_is_invalid_in_a_tree_without_the_skip_option": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:486: assert \"1 INVALID\" in done.stdout, done.stdout + done.stderr",
+     "message": "AssertionError: CAUGHT_BY_CRASH R-1      pwrdrive/calc.py: something\n                  crash: skip: \n                  crash: skip tests/test_calc.py::test_skips_today  \n  1 mutations: 0 CAUGHT, 1 CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\n  catches no mutation: tests/test_calc.py::test_skips_today\n  \nassert '1 INVALID' in 'CAUGHT_BY_CRASH R-1      pwrdrive/calc.py: something\\n                crash: skip: \\n                crash: skip test...tions: 0 CAUGHT, 1 CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\ncatches no mutation: tests/test_calc.py::test_skips_today\\n'\n +  where 'CAUGHT_BY_CRASH R-1      pw"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "cee0e3c1b7187ce7",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "the audit points one line above the assertion that failed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_caught_mutation_records_the_assertion_that_caught_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:494: assert got[\"line\"] == f\"tests/test_calc.py:{line}: assert clip(5) == 3\"",
+     "message": "AssertionError: assert 'tests/test_c... clip(5) == 3' == 'tests/test_c... clip(5) == 3'\n  \n  - tests/test_calc.py:12: assert clip(5) == 3\n  ?                     ^\n  + tests/test_calc.py:11: assert clip(5) == 3\n  ?                     ^"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 10.1
+  },
+  {
+   "key": "f06c1baf1194d721",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "the tests run in the working tree, so what they write lands there",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_mutation_tool_never_edits_the_tree": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:501: assert after == before",
+     "message": "AssertionError: assert {'pyproject.t...e01a195', ...} == {'pyproject.t...e01a195', ...}\n  \n  Omitting 15 identical items, use -vv to show\n  Left contains 1 more item:\n  {'tests/left_behind.txt': '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 5.4
+  },
+  {
+   "key": "d50b4e1ff567187c",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a listed test that never catches anything does not fail the audit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_every_listed_test_must_catch_a_mutation_of_its_own": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:515: assert idle.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py',... CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\ncatches no mutation: tests/test_calc.py::test_small_values_pass\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "5e5d1501599d57f0",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "the tool runs although pwrdrive is imported from the editable install",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_mutation_tool_refuses_a_pwrdrive_from_outside_its_copy": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:530: assert done.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py',...ons: 0 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 1 INVALID\\ncatches no mutation: tests/test_calc.py::test_a\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "63db7161726bd177",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "machine code cached before the mutation is reused, so the mutation has no effect",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_change_under_a_numba_cache_is_seen": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:565: assert \"1 CAUGHT\" in done.stdout, done.stdout + done.stderr",
+     "message": "AssertionError: SURVIVED        R-1      pwrdrive/gains.py: something\n                  every listed test still passes\n                  passed tests/test_calc.py::test_push  \n  1 mutations: 0 CAUGHT, 0 CAUGHT_BY_CRASH, 1 SURVIVED, 0 INVALID\n  catches no mutation: tests/test_calc.py::test_push\n  \nassert '1 CAUGHT' in 'SURVIVED        R-1      pwrdrive/gains.py: something\\n                every listed test still passes\\n              ...n1 mutations: 0 CAUGHT, 0 CAUGHT_BY_CRASH, 1 SURVIVED, 0 INVALID\\ncatches no mutation: tests/test_calc.py::test_push\\n'\n +  where 'SURVIVED        R-1      pwrd"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 11.3
+  },
+  {
+   "key": "0d0b3103f321f570",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a test that hangs is recorded as passed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_run_that_hangs_counts_as_a_crash": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:572: assert per_test[\"tests/t.py::test_a\"][\"how\"] == \"crash: timeout\"",
+     "message": "AssertionError: assert 'passed' == 'crash: timeout'\n  \n  - crash: timeout\n  + passed"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "7cf179a134ae8136",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a result older than its test or product file is taken as current",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_audit_table_states_each_result_and_goes_stale_with_the_files": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:594: assert stale.returncode == 1 and f\"stale, {name} changed since\" in stale.stdout",
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py', '--check-audit'], returncode=0, stdout='audit is complete and current\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 4.1
+  },
+  {
+   "key": "17dfbfd02e732112",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "the audit shows code in place of what the mutation breaks",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_audit_table_states_each_result_and_goes_stale_with_the_files": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:586: assert re.search(row, table), table",
+     "message": "AssertionError: # Mutation audit\n  \n  Generated by `scripts/ledger_mutate.py --write-audit` from the results in\n  `tests/ledger_mutations/results/`. Do not edit. `--check-audit` fails when a result is\n  older than its test or its product file.\n  \n  ## demo\n  \n  | Test | Row | What the mutation breaks | Caught | Failing assertion |\n  |---|---|---|---|---|\n  | `tests/test_calc.py::test_clips_at_three` | R-1 | LIMIT = 4 | yes | `tests/test_calc.py:12: assert clip(5) == 3` |\n  \nassert None\n +  where None = <function search at 0x102f3b600>('\\\\| `tests/test_calc.py::test_clips_at_three` \\\\| R-1 \\\\| "
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.8
+  },
+  {
+   "key": "041115c7c315eb12",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "half the extra rows are re-run at a gate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:615: assert len(g1) == 25",
+     "message": "AssertionError: assert 15 == 25\n +  where 15 = len(['R-00', 'R-01', 'R-02', 'R-03', 'R-04', 'R-06', ...])"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "cfdf52393ce81f7b",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "the extra rows differ from run to run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:616: assert chosen(\"G1\") == g1",
+     "message": "AssertionError: assert ['R-00', 'R-0..., 'R-06', ...] == ['R-00', 'R-0..., 'R-06', ...]\n  \n  At index 7 diff: 'R-11' != 'R-09'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "727b7dbed14a7bca",
+   "row": "-",
+   "file": "scripts/ledger_mutate.py",
+   "breaks": "a gate re-runs the rows of another phase",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:615: assert len(g1) == 25",
+     "message": "AssertionError: assert 40 == 25\n +  where 40 = len(['R-00', 'R-01', 'R-02', 'R-03', 'R-04', 'R-05', ...])"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_mutate.py": "10509bd51dd57539bd20ac75ff20b86e675fa7a28957e72bcb3fe49d284266f5",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "e33c3bd58f8e8b32",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "the count of verified entries is wrong",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_verify_accepts_an_intact_store_and_counts_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:646: assert done.returncode == 0, done.stdout",
+     "message": "AssertionError: ok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-990/test_fixtures_verify_accepts_a0/store/logs/a.bin\n  ok       B  f144a6907dc4284d  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-990/test_fixtures_verify_accepts_a0/store/b.bin\n  verified 1 of the 2 that G-P0 requires\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...t-of-adam/pytest-990/test_fixtures_verify_accepts_a0"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "24e56fdd23d579df",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "a changed file of the same size is accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_verify_rejects_one_changed_byte_and_names_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:654: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...dam/pytest-991/test_fixtures_verify_rejects_o0/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
+    },
+    "tests/test_p0_tooling.py::test_p0_fixture_gives_a_checked_path_or_fails_by_name": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:749: assert \"fixture B: mismatch\" in bad.stdout",
+     "message": "AssertionError: assert 'fixture B: mismatch' in 'FF                                                                                                                   ...test_unknown - Failed: fixture NOPE: no such id in fixtures/MANIFEST.toml or fixtures/manifest.d/\\n2 failed in 0.24s\\n'\n +  where 'FF                                                                                                                   ...test_unknown - Failed: fixture NOPE: no such id in fixtures/MANIFEST.toml or fixtures/manifest.d/\\n2 failed in 0.24s\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRD"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "6d4923a8509090b9",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "a missing file is reported as ok",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_verify_rejects_a_missing_file_and_names_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:663: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...dam/pytest-992/test_fixtures_verify_rejects_a0/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "97b10c8432d5d586",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "a pending input is not named when its gate fails",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_verify_fails_a_gate_whose_input_is_pending_or_has_no_entry": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:673: assert later.returncode == 1 and re.search(r\"^FAILED +LATER\", later.stdout, re.MULTILINE)",
+     "message": "AssertionError: assert (1 == 1 and None)\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...t-of-adam/pytest-993/test_fixtures_verify_fails_a_g0/a/store/b.bin\\nverified 2 of the 3 that G1 requires\\n', stderr='').returncode\n +  and   None = <function search at 0x1030b3600>('^FAILED +LATER', 'pending  LATER  from G1: not driven yet\\nok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg5...00gn/T/pytest-of-adam/pytest-993/test_fixtures_verify_fails_a_g0/a/store/b.bin\\nverified 2 of the 3 that"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "50827ad35f1df78d",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "a required input nobody has added goes unnoticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_verify_fails_a_gate_whose_input_is_pending_or_has_no_entry": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:675: assert missing.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...m/pytest-994/test_fixtures_verify_fails_a_g0/b/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "7e9003444b8dbf02",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "a renamed file does not change a folder's hash",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_folder_hash_changes_with_any_name_or_content_but_not_with_finder_files": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:692: assert len({first[0], changed[0], measure(tmp_path)[0]}) == 3",
+     "message": "AssertionError: assert 2 == 3\n +  where 2 = len({'2ec8c4518e2691a3eb0ffa0cfa2f99638ad36c4f849d79217a379dfb1bfe8a02', 'f86b03803c12a2964ccac46f27db9723b4a23a5b36497d9048ae29c77e33de4b'})"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "0b9bf30d88e51bba",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "opening the folder in Finder breaks its hash",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_a_folder_hash_changes_with_any_name_or_content_but_not_with_finder_files": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:687: assert measure(tmp_path) == first",
+     "message": "AssertionError: assert ('0f88f359814...acfbfadae', 8) == ('267b5e2a5bb...3d6194034', 2)\n  \n  At index 0 diff: '0f88f359814811cccab6f43d3e1a32023ebac214ce2d57702b49500acfbfadae' != '267b5e2a5bbce4725615894abaca6a59fed532d9d6ada1e2b164f883d6194034'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "16b837d743b0ccec",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "install overwrites a file that differs",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_install_places_files_and_never_overwrites_others": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:706: assert refused.returncode == 1 and \"exists with other content\" in refused.stderr",
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ins...mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-997/test_fixtures_install_places_f0/checkout/runs/v3/b.bin\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "fff1ed3952ef4b1d",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "a regenerated file that differs exits 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_regenerate_compares_with_the_manifest": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:718: assert other.returncode == 1 and \"DIFFERS  OTHER\" in other.stdout",
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'reg...e0, 5 bytes; the manifest says 9ccbd3f1b19a1cdfd8d7c6ae48e9e822e2345f5be1a6187b19e41486c6941004, 5 bytes\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "adde4c1ba69d1490",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "add writes an entry that does not verify",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_add_stores_the_file_and_writes_an_entry_that_verifies": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:729: assert \"verified 3 of the 3\" in done.stdout",
+     "message": "AssertionError: assert 'verified 3 of the 3' in 'ok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest...ys 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, 0 bytes\\nverified 2 of the 3 that G-P0 requires\\n'\n +  where 'ok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest...ys 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, 0 bytes\\nverified 2 of the 3 that G-P0 requires\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRD"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "ca8c2983b325f814",
+   "row": "-",
+   "file": "scripts/fixtures.py",
+   "breaks": "an existing id can be added again",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_fixtures_add_stores_the_file_and_writes_an_entry_that_verifies": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:731: assert again.returncode == 1 and \"LABELS exists\" in again.stderr",
+     "message": "AssertionError: assert (1 == 1 and 'LABELS exists' in 'FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n')\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'add...code=1, stdout='', stderr='FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n').returncode\n +  and   'FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/"
+    }
+   },
+   "sha256": {
+    "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "ba42ff63d59a974c",
+   "row": "-",
+   "file": "fixtures/patches/D-2.patch",
+   "breaks": "the saved patch gives the bumps another width",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_d2_patch_turns_the_base_files_into_those_of_8e3ade5": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:765: assert hashlib.sha1(b\"blob %d\\0\" % len(data) + data).hexdigest() == blob, name",
+     "message": "AssertionError: assets/field/rebuilt_2026.toml\nassert '4ae498490452...8f0c1d5dad39d' == '1cea45203981...e7c8d2a819697'\n  \n  - 1cea452039813188ae290320c4de7c8d2a819697\n  + 4ae49849045224f21889bc80df58f0c1d5dad39d"
+    }
+   },
+   "sha256": {
+    "fixtures/patches/D-2.patch": "ec27b8a072d6f4d2cd4e02cc363c6c67bcea41200cc1378aac84757c75b6979e",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "9e6aaa114949add3",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "rows proven by their tests are counted as untouched files",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_accepts_a_ledger_that_agrees_with_its_tests": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:824: assert count_problems(tmp_path, ledger(), NODES) == []",
+     "message": "AssertionError: assert [\"[meta] coun...] get edited\"] == []\n  \n  Left contains 3 more items, first extra item: \"[meta] counts says {'EXISTING': 1, 'NEW': 1, 'BYTE': 1, 'ABSENT': 1}, counted {'EXISTING': 0, 'NEW': 1, 'BYTE': 2, 'ABSENT': 1}\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "383841d660e86444",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a wrong class count is accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[class_count]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: []\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "fd0f6ce9ce440e59",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a wrong number of rows is accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[row_count]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: []\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "94c0cdb6927d5f06",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a wrong number of new tests is accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[new_count]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: []\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "0b6d5ff4ec606b1a",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "wrong counts per phase are accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[due_count]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: []\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "3e5242767cc9f1bc",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a row may state a class it does not have",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[class]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: []\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "1ae26723ec092680",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a row proven by an untouched file keeps that proof when the file is edited",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[byte_proof]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: []\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "1da46d63dbda21ae",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a test may fall due with the edit it must precede",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[too_late]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:848: assert [p for p in problems if p.startswith(says)], problems",
+     "message": "AssertionError: [\"[meta] new_tests_due says {'P0': 1, 'unedited': 1}, counted {'P1': 1, 'unedited': 1}\"]\nassert []"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "3a6aeb33ac99625e",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a P0 test that does not exist is not reported at G-P0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_promised_or_existing_test_that_does_not_collect": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:853: assert problems == [",
+     "message": "AssertionError: assert ['OLD: existi...py::test_old'] == ['OLD: existi...py::test_new']\n  \n  Right contains one more item: 'NEW: due P0, does not exist: tests/test_a.py::test_new'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "544f03805733f83f",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "an existing test that was renamed is not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_counts_rejects_a_promised_or_existing_test_that_does_not_collect": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:853: assert problems == [",
+     "message": "AssertionError: assert [] == ['OLD: existi...py::test_new']\n  \n  Right contains 2 more items, first extra item: 'OLD: existing test does not collect: tests/test_a.py::test_old'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "353f720648183f60",
+   "row": "-",
+   "file": "tests/ledger.toml",
+   "breaks": "the committed class counts are wrong",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_committed_ledger_is_consistent_with_itself": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:897: assert [p for p in problems if \"does not exist: scripts/\" not in p] == []",
+     "message": "AssertionError: assert [\"[meta] coun...'ABSENT': 2}\"] == []\n  \n  Left contains one more item: \"[meta] counts says {'EXISTING': 92, 'NEW': 97, 'BYTE': 12, 'ABSENT': 2}, counted {'EXISTING': 91, 'NEW': 97, 'BYTE': 12, 'ABSENT': 2}\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/ledger.toml": "4ee0c4d2f1b67f452f1b24ef4753de41f74caf000e83a87fcee14214b003136b",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "ae10f25a24ecc469",
+   "row": "-",
+   "file": "tests/ledger.toml",
+   "breaks": "a file is edited while rows still count it as untouched",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_committed_ledger_is_consistent_with_itself": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:897: assert [p for p in problems if \"does not exist: scripts/\" not in p] == []",
+     "message": "AssertionError: assert [\"RND-03: its...] get edited\"] == []\n  \n  Left contains 2 more items, first extra item: \"RND-03: its proof is untouched files, but ['pwrdrive/render/hud.py'] get edited\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/ledger.toml": "4ee0c4d2f1b67f452f1b24ef4753de41f74caf000e83a87fcee14214b003136b",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "81290d6028d56d5e",
+   "row": "-",
+   "file": "tests/inventory/baseline.txt",
+   "breaks": "a baseline test is dropped from the inventory",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_committed_baseline_inventories_are_739_and_37_tests": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:903: assert len(set(baseline)) == len(baseline) == 739",
+     "message": "AssertionError: assert 738 == 739\n +  where 738 = len(['tests/test_app_e2e.py::test_sandbox_human_drives_during_auto', 'tests/test_app_e2e.py::test_starting_line_autofire_s..._robot_through_the_real_loop', 'tests/test_app_e2e.py::test_out_of_zone_launch_tells_the_driver_it_did_not_count', ...])"
+    }
+   },
+   "sha256": {
+    "tests/inventory/baseline.txt": "793ffc00163a9382308b699935b19aa14fcdd2c5c7dbfa1260a16c27ad9d4ace",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "0f8782a7d41a6a72",
+   "row": "-",
+   "file": "tests/inventory/bump_37.txt",
+   "breaks": "a bump test is swapped for another one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_the_committed_baseline_inventories_are_739_and_37_tests": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:905: assert Counter(n.partition(\"::\")[0] for n in bump) == {",
+     "message": "AssertionError: assert Counter({'tes..._perf.py': 1}) == {'tests/test_...upport.py': 8}\n  \n  Omitting 3 identical items, use -vv to show\n  Differing items:\n  {'tests/test_bump_terrain.py': 7} != {'tests/test_bump_terrain.py': 8}\n  Left contains 1 more item:\n  {'tests/test_perf.py': 1}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/inventory/bump_37.txt": "079351e9dca72b63c870def78bade2a0e0f31d97ec51b5267e6980f8b446b2c7",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "8bd6b3a3a16e0a12",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a file may be edited before its phase",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:949: assert [p.split()[1] for p in problems()] == [\"pwrdrive/a.py\"]",
+     "message": "AssertionError: assert [] == ['pwrdrive/a.py']\n  \n  Right contains one more item: 'pwrdrive/a.py'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "959eebdd61b5d893",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "an inherited file may drift further",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:957: assert [p.partition(\":\")[0] for p in found] == [\"README.md\", \"tests/test_a.py\"]",
+     "message": "AssertionError: assert ['tests/test_a.py'] == ['README.md',...ts/test_a.py']\n  \n  At index 0 diff: 'tests/test_a.py' != 'README.md'\n  Right contains one more item: 'tests/test_a.py'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "279aac5e35cd0017",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a baseline test may be weakened as long as its name stays",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:957: assert [p.partition(\":\")[0] for p in found] == [\"README.md\", \"tests/test_a.py\"]",
+     "message": "AssertionError: assert ['README.md'] == ['README.md',...ts/test_a.py']\n  \n  Right contains one more item: 'tests/test_a.py'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "5d82d2a2543829b6",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a deleted base file is not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:953: assert [p.split()[1] for p in problems(\"G1\")] == [\"pwrdrive/b.py\", \"pwrdrive/c.py\",",
+     "message": "AssertionError: assert ['pwrdrive/b....ts/test_b.py'] == ['pwrdrive/b....ts/test_b.py']\n  \n  At index 1 diff: 'tests/test_b.py' != 'pwrdrive/c.py'\n  Right contains one more item: 'tests/test_b.py'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "1674e54b74949ba2",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "the box and CAD split of a gate run is wrong",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_gate_run_covers_its_inventory_and_writes_what_happened": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1026: assert summary[\"builds\"] == {\"box\": 2, \"cad\": 1, \"none\": 2}",
+     "message": "AssertionError: assert {'box': 5} == {'box': 2, 'c... 1, 'none': 2}\n  \n  Differing items:\n  {'box': 5} != {'box': 2}\n  Right contains 2 more items:\n  {'cad': 1, 'none': 2}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "d6ec18674f3c2818",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a second gate run overwrites the evidence of the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_gate_run_covers_its_inventory_and_writes_what_happened": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1032: assert again.returncode == 2 and \"never overwrites\" in again.stderr",
+     "message": "AssertionError: assert (1 == 2)\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_check.py', ...olders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1016/test_gate_run_covers_its_inven0/out/j-files\\'\\n').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "2c23a193052d094d",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "tests of the inventory that never ran are not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_gate_run_fails_on_a_skip_and_on_a_test_that_did_not_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1045: assert \"did not run: tests/test_d.py::test_d1\" in done.stdout",
+     "message": "AssertionError: assert 'did not run: tests/test_d.py::test_d1' in 'ok    tests/test_a.py  3 tests  0 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  0 s\\nFAIL  ...ut/j-files/test_c.log\\nWRONG    failure: tests/test_c.py::test_c: --no-skips: skipped: Skipped: no asset\\n2 problems\\n'\n +  where 'ok    tests/test_a.py  3 tests  0 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  0 s\\nFAIL  ...ut/j-files/test_c.log\\nWRONG    failure: tests/test_c.py::test_c: --no-skips: skipped: Skipped: no asset\\n2 problems\\n' = CompletedProcess(args=['/Users/adam/Deve"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 5.2
+  },
+  {
+   "key": "8a770849c9aafcc7",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a gate run allows skips",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_gate_run_fails_on_a_skip_and_on_a_test_that_did_not_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1044: assert \"failure: tests/test_c.py::test_c: --no-skips\" in done.stdout",
+     "message": "AssertionError: assert 'failure: tests/test_c.py::test_c: --no-skips' in 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  1 s\\nok    ..._d1\\nWRONG    did not run: tests/test_d.py::test_d2\\nWRONG    skipped: tests/test_c.py::test_c: no asset\\n3 problems\\n'\n +  where 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  1 s\\nok    ..._d1\\nWRONG    did not run: tests/test_d.py::test_d2\\nWRONG    skipped: tests/test_c.py::test_c: no asset\\n3 problems\\n' = CompletedProcess(args=['/Users/ad"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 5.2
+  },
+  {
+   "key": "de502736727eb497",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a new test missing from the inventory is not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1066: assert \"collected: tests/test_z.py::test_z is not in G-P0.txt\" in new",
+     "message": "AssertionError: assert 'collected: tests/test_z.py::test_z is not in G-P0.txt' in ['bump_37.txt is not the baseline tests of the four bump files']"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "4fc62aa063525289",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a lost baseline test is not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1061: assert \"baseline.txt: tests/test_a.py::test_box[a b] is not collected\" in lost",
+     "message": "AssertionError: assert 'baseline.txt: tests/test_a.py::test_box[a b] is not collected' in ['stick_gate0.txt: tests/test_flightstick.py::test_gone is not collected', 'bump_37.txt is not the baseline tests of the four bump files', 'G-P0.txt: tests/test_a.py::test_box[a b] is not collected']"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "2f4e77ee41f2636c",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "one mutation anywhere is enough for every row",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:883: assert missing(\"G-P0\") == [\"OLD\", \"NEW\"]",
+     "message": "AssertionError: assert [] == ['OLD', 'NEW']\n  \n  Right contains 2 more items, first extra item: 'OLD'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "3bb59c24b9d0db48",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "later gates also excuse the rows whose files nobody edits",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:884: assert missing(\"G1\") == [\"OLD\", \"NEW\", \"FAR\", \"LATE\"]",
+     "message": "AssertionError: assert ['OLD', 'NEW', 'LATE'] == ['OLD', 'NEW', 'FAR', 'LATE']\n  \n  At index 2 diff: 'LATE' != 'FAR'\n  Right contains one more item: 'LATE'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "616e4a94bc73a7e0",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a row whose only test is due after P0 is never asked for",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:884: assert missing(\"G1\") == [\"OLD\", \"NEW\", \"FAR\", \"LATE\"]",
+     "message": "AssertionError: assert ['OLD', 'NEW', 'FAR'] == ['OLD', 'NEW', 'FAR', 'LATE']\n  \n  Right contains one more item: 'LATE'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "25fd9bc187983cea",
+   "row": "-",
+   "file": "scripts/ledger_check.py",
+   "breaks": "a lost Gate 0 stick test is not reported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_tooling.py:1063: assert \"stick_gate0.txt: tests/test_flightstick.py::test_gone is not collected\" in lost",
+     "message": "AssertionError: assert 'stick_gate0.txt: tests/test_flightstick.py::test_gone is not collected' in ['baseline.txt: tests/test_a.py::test_box[a b] is not collected', 'bump_37.txt is not the baseline tests of the four bump files', 'G-P0.txt: tests/test_a.py::test_box[a b] is not collected']"
+    }
+   },
+   "sha256": {
+    "scripts/ledger_check.py": "ad3b63527da3a22f12cd46f6fb61334e454d30c1491824a86f677360b5830628",
+    "tests/test_p0_tooling.py": "92897f0ae81acdbb7c1854cff0b030d13d961715f155ab505eabb10d19d44d10"
+   },
+   "seconds": 1.8
+  }
+ ]
+}
