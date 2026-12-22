@@ -1,0 +1,35 @@
+{
+ "gate": "G-P0",
+ "runs": [
+  {
+   "run_id": "20261222T181654Z-c55fdfb-m3max",
+   "result": "fail",
+   "why": [
+    "A-BASE-0b: fail",
+    "A-BASE-1 did not run",
+    "A-BASE-3 did not run",
+    "A-BASE-6 did not run",
+    "A-BASE-7 did not run",
+    "A-COL-1 did not run",
+    "A-BUMP-1 did not run",
+    "A-COL-V did not run",
+    "A-COL-2 did not run",
+    "A-RT-0 did not run"
+   ],
+   "commit": "c55fdfb031d6e090ea2f2dc1062223ef4ecbb5fb",
+   "machine": "m3max",
+   "closed": "2026-12-22T18:17:51Z",
+   "reviewer": "not stated",
+   "checks": [
+    "A-FIX-1: pass",
+    "A-BASE-0: pass",
+    "A-BASE-0b: fail"
+   ],
+   "measured": {},
+   "unclosed_runs": [],
+   "evidence": "/Volumes/T9/pwrdrive-work/sim-restoration/evidence/G-P0/20261222T181654Z-c55fdfb-m3max",
+   "run_json_sha256": "d0388ef397c3cb1f2023035ce0dd4f33d7662fb239f1d83cd7e317b102fd1bf5",
+   "previous": null
+  }
+ ]
+}
