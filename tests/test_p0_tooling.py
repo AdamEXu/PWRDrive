@@ -34,6 +34,8 @@ FAKE_SIM = """
 
 
 def tool(name: str):
+    if str(ROOT / "scripts") not in sys.path:
+        sys.path.append(str(ROOT / "scripts"))
     spec = importlib.util.spec_from_file_location(f"p0_{name}", ROOT / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -472,7 +474,7 @@ def audited(tmp_path_factory):
     project = Project(tmp_path_factory.mktemp("mutate"), {
         "pwrdrive/calc.py": CALC, "tests/test_calc.py": CALC_TESTS,
         "tests/ledger_mutations/demo.toml": "".join(entries)})  # fmt: skip
-    project.run("-m", "compileall", "-q", "pwrdrive")
+    project.run("-m", "compileall", "-q", "pwrdrive", "scripts")
     before = project.digests()
     done = project.run("scripts/ledger_mutate.py", "--package", "demo", "--jobs", "2")
     results = json.loads((project.root / "tests/ledger_mutations/results/demo.json").read_text())
@@ -1048,6 +1050,26 @@ def test_the_timing_tests_run_last_each_after_the_machine_has_settled(tmp_path, 
     check.run_inventory(tmp_path, nodes, tmp_path / "out" / "junit.xml", 1, 60)
     assert order == ["tests/test_z.py", "wait", "wait", "tests/test_perf.py", "wait",
                      "tests/test_perf_step5.py"]  # fmt: skip
+
+
+def test_mutations_of_the_timing_tests_run_last_and_one_at_a_time_on_a_settled_machine(
+    tmp_path, monkeypatch
+):
+    mutate, order = tool("ledger_mutate"), []
+    ledger_check = importlib.import_module("ledger_check")
+    monkeypatch.setattr(ledger_check, "settle", lambda: order.append("settle"))
+    monkeypatch.setattr(mutate, "ScratchCopy", lambda *a: "copy")
+    monkeypatch.setattr(mutate.Auditor, "_print", lambda self, record: None)
+    monkeypatch.setattr(mutate.Auditor, "_baseline", lambda self, tests: (None, 0.0))
+    monkeypatch.setattr(mutate.Auditor, "_mutate", lambda self, job: order.append(job[0].breaks))
+    timing = ["tests/test_perf.py::test_a", "tests/test_perf_step5.py::test_b"]
+    mutations = [
+        mutate.Mutation("p", "R", (test,), "f.py", "a", "b", breaks)
+        for test, breaks in [(timing[0], "t1"), ("tests/test_z.py::test_z", "z"), (timing[1], "t2")]
+    ]
+    records = mutate.Auditor(tmp_path, 4, None).run(mutations)
+    assert order == ["z", "settle", "settle", "settle", "t1", "settle", "t2"]
+    assert list(records) == [m.key for m in mutations]
 
 
 def test_settling_gives_up_so_that_the_timing_test_can_say_the_machine_is_busy(monkeypatch):

@@ -433,22 +433,39 @@ class Auditor:
 
     def run(self, mutations: list[Mutation]) -> dict[str, dict]:
         """Records by mutation key."""
+        # Not at the top: ScratchCopy copies this file alone, as a pytest plugin.
+        from ledger_check import ALONE, settle
+
         records: dict[str, dict] = {}
+        timed = [m for m in mutations if any(t.partition("::")[0] in ALONE for t in m.tests)]
+        together = [m for m in mutations if m not in timed]
         scratch = tempfile.TemporaryDirectory(prefix="ledger-mutate-", ignore_cleanup_errors=True)
         with scratch as tmp:
             home = Path(tmp).resolve()
-            groups = list(dict.fromkeys(m.tests for m in mutations))
-            count = min(self.jobs, max(1, len(mutations)))
+            count = min(self.jobs, max(1, len(together)))
             self.copies: queue.Queue[ScratchCopy] = queue.Queue()
             for i in range(count):
                 self.copies.put(ScratchCopy(self.root, home / f"copy{i}", self.timeout))
-            with ThreadPoolExecutor(count) as pool:
-                baselines = dict(zip(groups, pool.map(self._baseline, groups), strict=True))
-                jobs = [(m, baselines[m.tests]) for m in mutations]
-                for m, record in zip(mutations, pool.map(self._mutate, jobs), strict=True):
-                    records[m.key] = record
-                    self._print(record)
-        return records
+            self._run_group(together, count, records)
+            self._run_group(timed, 1, records, before_each=settle)
+        return {m.key: records[m.key] for m in mutations}
+
+    def _run_group(self, mutations, workers: int, records, before_each=lambda: None) -> None:
+        def baseline(tests):
+            before_each()
+            return self._baseline(tests)
+
+        def mutate(job):
+            before_each()
+            return self._mutate(job)
+
+        groups = list(dict.fromkeys(m.tests for m in mutations))
+        with ThreadPoolExecutor(workers) as pool:
+            baselines = dict(zip(groups, pool.map(baseline, groups), strict=True))
+            jobs = [(m, baselines[m.tests]) for m in mutations]
+            for m, record in zip(mutations, pool.map(mutate, jobs), strict=True):
+                records[m.key] = record
+                self._print(record)
 
     def _baseline(self, tests: tuple[str, ...]) -> tuple[str | None, float]:
         copy = self.copies.get()

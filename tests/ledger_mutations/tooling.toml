@@ -993,3 +993,25 @@ new = """limit: float = 900.0) -> None:
     \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
     end = time.monotonic() + 10 * limit"""
 breaks = "a gate on a busy machine waits for hours"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_mutations_of_the_timing_tests_run_last_and_one_at_a_time_on_a_settled_machine"]
+file = "scripts/ledger_mutate.py"
+old = '''
+            self._run_group(timed, 1, records, before_each=settle)'''
+new = '''
+            self._run_group(timed, 1, records)'''
+breaks = "mutations of the timing tests run on a machine that is still busy with the others"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_mutations_of_the_timing_tests_run_last_and_one_at_a_time_on_a_settled_machine"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        together = [m for m in mutations if m not in timed]
+'''
+new = '''
+        together, timed = mutations, []
+'''
+breaks = "mutations of the timing tests run among the others, four at once"
