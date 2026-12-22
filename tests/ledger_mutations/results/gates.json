@@ -18,9 +18,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 2.0
+   "seconds": 1.9
   },
   {
    "key": "1bd9888cf5033d43",
@@ -39,9 +39,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 2.1
+   "seconds": 1.9
   },
   {
    "key": "a28b84bbf8fd775b",
@@ -60,9 +60,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 2.5
+   "seconds": 1.9
   },
   {
    "key": "b1a3eea78cd23cb6",
@@ -82,14 +82,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:415: assert checkout.runs() == [] and checkout.calls.read_text() == \"\"",
-     "message": "AssertionError: assert ([PosixPath('/...a3ed2-m3max')] == []\n  \n  Left contains one more item: PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2118/test_g_p0_refuses_a_dirty_tree0/h/evidence/G-P0/20261222T160947Z-52a3ed2-m3max')\n  Use -v to get more diff)"
+     "message": "AssertionError: assert ([PosixPath('/...eeaba-m3max')] == []\n  \n  Left contains one more item: PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3225/test_g_p0_refuses_a_dirty_tree0/h/evidence/G-P0/20261222T181243Z-cdeeaba-m3max')\n  Use -v to get more diff)"
     }
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 4.9
+   "seconds": 3.8
   },
   {
    "key": "8c025ad9ffeabd6a",
@@ -108,9 +108,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 3.0
+   "seconds": 2.2
   },
   {
    "key": "119267936418f92e",
@@ -129,9 +129,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.0
+   "seconds": 1.2
   },
   {
    "key": "3889d2a55fba76a0",
@@ -145,14 +145,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:245: assert abs(utc - time.mktime(time.gmtime())) < 300",
-     "message": "AssertionError: assert 28800.0 < 300\n +  where 28800.0 = abs((1797955793.0 - 1797984593.0))\n +    where 1797984593.0 = <built-in function mktime>(time.struct_time(tm_year=2026, tm_mon=12, tm_mday=22, tm_hour=16, tm_min=9, tm_sec=53, tm_wday=1, tm_yday=356, tm_isdst=0))\n +      where <built-in function mktime> = time.mktime\n +      and   time.struct_time(tm_year=2026, tm_mon=12, tm_mday=22, tm_hour=16, tm_min=9, tm_sec=53, tm_wday=1, tm_yday=356, tm_isdst=0) = <built-in function gmtime>()\n +        where <built-in function gmtime> = time.gmtime"
+     "message": "AssertionError: assert 28800.0 < 300\n +  where 28800.0 = abs((1797963163.0 - 1797991963.0))\n +    where 1797991963.0 = <built-in function mktime>(time.struct_time(tm_year=2026, tm_mon=12, tm_mday=22, tm_hour=18, tm_min=12, tm_sec=43, tm_wday=1, tm_yday=356, tm_isdst=0))\n +      where <built-in function mktime> = time.mktime\n +      and   time.struct_time(tm_year=2026, tm_mon=12, tm_mday=22, tm_hour=18, tm_min=12, tm_sec=43, tm_wday=1, tm_yday=356, tm_isdst=0) = <built-in function gmtime>()\n +        where <built-in function gmtime> = time.gmtime"
     }
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "50c3b9a98117d4bf",
@@ -166,14 +166,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:246: assert seen[\"EVID\"] == str(checkout.evidence / \"G-P0\" / seen[\"RUN_ID\"])",
-     "message": "AssertionError: assert '/private/var...evidence/G-P0' == '/private/var...60cb5ca-m3max'\n  \n  Skipping 120 identical leading characters in diff, use -v to show\n  - idence/G-P0/20261222T160954Z-60cb5ca-m3max\n  + idence/G-P0"
+     "message": "AssertionError: assert '/private/var...evidence/G-P0' == '/private/var...d1b5c5f-m3max'\n  \n  Skipping 120 identical leading characters in diff, use -v to show\n  - idence/G-P0/20261222T181244Z-d1b5c5f-m3max\n  + idence/G-P0"
     }
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.1
+   "seconds": 0.8
   },
   {
    "key": "707e3cfe5d91dce2",
@@ -187,14 +187,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:258: assert seen[\"EVID\"] == str(checkout.home / \"work/evidence/G-P0\" / seen[\"RUN_ID\"])",
-     "message": "AssertionError: assert '/private/var...8126017-m3max' == '/private/var...8126017-m3max'\n  \n  Skipping 113 identical leading characters in diff, use -v to show\n  - _0/h/work/evidence/G-P0/20261222T160955Z-8126017-m3max\n  + _0/h/work/fixtures/evidence/G-P0/20261222T160955Z-8126017-m3max\n  ?          +++++++++"
+     "message": "AssertionError: assert '/private/var...906dd03-m3max' == '/private/var...906dd03-m3max'\n  \n  Skipping 113 identical leading characters in diff, use -v to show\n  - _0/h/work/evidence/G-P0/20261222T181244Z-906dd03-m3max\n  + _0/h/work/fixtures/evidence/G-P0/20261222T181244Z-906dd03-m3max\n  ?          +++++++++"
     }
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 0.7
+   "seconds": 0.6
   },
   {
    "key": "4700ee2793a9289a",
@@ -213,9 +213,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.0
+   "seconds": 0.9
   },
   {
    "key": "53ac54dfc3ed0934",
@@ -234,9 +234,9 @@
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "afc7eecebad5d38b",
@@ -250,14 +250,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:331: assert seen.get(\"MACHINE\") == machine",
-     "message": "AssertionError: assert 'm3max' == None\n +  where 'm3max' = <built-in method get of dict object at 0x110965040>('MACHINE')\n +    where <built-in method get of dict object at 0x110965040> = {'GATE': 'G-P0', 'MACHINE': 'm3max', 'RUN_ID': '20261222T160958Z-ebf7203-m3max', 'EVID': '/private/var/folders/7s/m52k...00gn/T/pytest-of-adam/pytest-2129/test_env_names_the_machine_fro2/h/evidence/G-P0/20261222T160958Z-ebf7203-m3max', ...}.get"
+     "message": "AssertionError: assert 'm3max' == None\n +  where 'm3max' = <built-in method get of dict object at 0x106b5a240>('MACHINE')\n +    where <built-in method get of dict object at 0x106b5a240> = {'GATE': 'G-P0', 'MACHINE': 'm3max', 'RUN_ID': '20261222T181245Z-bdc712a-m3max', 'EVID': '/private/var/folders/7s/m52k...00gn/T/pytest-of-adam/pytest-3233/test_env_names_the_machine_fro2/h/evidence/G-P0/20261222T181245Z-bdc712a-m3max', ...}.get"
     }
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.0
+   "seconds": 0.9
   },
   {
    "key": "329a507ac0d96e49",
@@ -271,14 +271,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:339: assert done.returncode == 1 and \"source it, do not run it\" in done.stderr",
-     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=('zsh', 'scripts/gates/env.sh', 'G-P0'), returncode=0, stdout='G-P0 run 20261222T160959Z-618cab6...ytest-of-adam/pytest-2130/test_env_run_instead_of_source2/h/evidence/G-P0/20261222T160959Z-618cab6-m3max\\n', stderr='').returncode"
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=('zsh', 'scripts/gates/env.sh', 'G-P0'), returncode=0, stdout='G-P0 run 20261222T181245Z-6eaf0d5...ytest-of-adam/pytest-3234/test_env_run_instead_of_source2/h/evidence/G-P0/20261222T181245Z-6eaf0d5-m3max\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 0.6
+   "seconds": 0.8
   },
   {
    "key": "d892d20409546a1a",
@@ -292,14 +292,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:387: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T160959Z-dfb148a-m3max\\nevide...20261222T160959Z-dfb148a-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181245Z-b6969e7-m3max\\nevide...20261222T181245Z-b6969e7-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 15.8
+   "seconds": 13.5
   },
   {
    "key": "22fd14c5e57f43bd",
@@ -313,14 +313,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:564: assert run.check(\"A-BASE-1\", do={\"test_golden_session\": \"die\"}).returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-1', '--', 'uv', 'run', 'pytes...0/h/evidence/G-P0/20261222T161015Z-edf14fa-m3max/checks/01-A-BASE-1.log\\n\\n    pass, exit code -9, 0.0 s\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-1', '--', 'uv', 'run', 'pytes...0/h/evidence/G-P0/20261222T161015Z-edf14fa-m3max/checks/01-A-BASE-1.log\\n\\n    pass, exit code -9, 0.0 s\\n', stderr='') = check('A-BASE-1', do={'test_golden_session': 'die"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-1', '--', 'uv', 'run', 'pytes...0/h/evidence/G-P0/20261222T181246Z-d1e012a-m3max/checks/01-A-BASE-1.log\\n\\n    pass, exit code -9, 0.0 s\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-1', '--', 'uv', 'run', 'pytes...0/h/evidence/G-P0/20261222T181246Z-d1e012a-m3max/checks/01-A-BASE-1.log\\n\\n    pass, exit code -9, 0.0 s\\n', stderr='') = check('A-BASE-1', do={'test_golden_session': 'die"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "18659087e54f754f",
@@ -334,14 +334,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:556: assert run.close_py().returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='fail          PASS     ...20261222T161016Z-91f8607-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='fail          PASS     ...20261222T161016Z-91f8607-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='fail          PASS     ...20261222T181246Z-7dec5dd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='fail          PASS     ...20261222T181246Z-7dec5dd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 2.0
+   "seconds": 1.9
   },
   {
    "key": "d054db9e2971cdd3",
@@ -360,9 +360,9 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.5
+   "seconds": 1.6
   },
   {
    "key": "ee1ecefd8002ab4e",
@@ -381,9 +381,9 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.5
+   "seconds": 1.7
   },
   {
    "key": "514f0f2c15160cb7",
@@ -402,9 +402,9 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 8.3
+   "seconds": 9.1
   },
   {
    "key": "f79491946d232108",
@@ -418,14 +418,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:603: assert run.close_py().returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161029Z-df664f5-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161029Z-df664f5-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181250Z-eed98f4-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181250Z-eed98f4-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.7
+   "seconds": 1.9
   },
   {
    "key": "4eed84d4b0dc2199",
@@ -439,14 +439,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:619: assert run.close_py().returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161033Z-e260957-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161033Z-e260957-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181255Z-775d1bd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181255Z-775d1bd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 5.6
+   "seconds": 6.3
   },
   {
    "key": "b5ab2dda47566bcf",
@@ -460,14 +460,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:619: assert run.close_py().returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161040Z-181604b-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161040Z-181604b-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181302Z-05473c1-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181302Z-05473c1-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 5.6
+   "seconds": 6.2
   },
   {
    "key": "b79255998f318a78",
@@ -481,14 +481,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:619: assert run.close_py().returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161042Z-332cee9-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T161042Z-332cee9-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181258Z-996ebdd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181258Z-996ebdd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 5.5
+   "seconds": 6.3
   },
   {
    "key": "6c3d6a7f1a5cef6e",
@@ -502,14 +502,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:628: assert done.returncode == 0, done.stdout",
-     "message": "AssertionError: G-P0 run 20261222T161047Z-a792d8b-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2159/test_the_mutation_audit_may_re0/h/evidence/G-P0/20261222T161047Z-a792d8b-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2159/test_the_mutation_audit_may_re0/h/evidence/G-P0/20261222T161047Z-a792d8b-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
+     "message": "AssertionError: G-P0 run 20261222T181259Z-e853904-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3245/test_the_mutation_audit_may_re0/h/evidence/G-P0/20261222T181259Z-e853904-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3245/test_the_mutation_audit_may_re0/h/evidence/G-P0/20261222T181259Z-e853904-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.6
+   "seconds": 2.0
   },
   {
    "key": "71d607c963dff228",
@@ -523,14 +523,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T161053Z-245f4ba-m3max\\nevide...20261222T161053Z-245f4ba-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181305Z-71c9662-m3max\\nevide...20261222T181305Z-71c9662-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 8.0
+   "seconds": 8.8
   },
   {
    "key": "8f6b609db6099c3a",
@@ -544,14 +544,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:454: assert done.returncode == 0, done.stdout + done.stderr",
-     "message": "AssertionError: G-P0 run 20261222T161057Z-11ddea4-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2161/test_a_failing_measure_does_no0/h/evidence/G-P0/20261222T161057Z-11ddea4-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2161/test_a_failing_measure_does_no0/h/evidence/G-P0/20261222T161057Z-11ddea4-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
+     "message": "AssertionError: G-P0 run 20261222T181304Z-2a0e1f1-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3247/test_a_failing_measure_does_no0/h/evidence/G-P0/20261222T181304Z-2a0e1f1-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3247/test_a_failing_measure_does_no0/h/evidence/G-P0/20261222T181304Z-2a0e1f1-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.7
+   "seconds": 1.9
   },
   {
    "key": "30e8c2447b02c0a4",
@@ -570,9 +570,9 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.7
+   "seconds": 1.9
   },
   {
    "key": "f8f7946df465d29b",
@@ -586,14 +586,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:374: assert set(run[\"evidence\"]) == files - {\"run.json\"}",
-     "message": "AssertionError: assert {'a_col_2.jso...win.csv', ...} == {'a_col_2.jso...E-0.log', ...}\n  \n  Extra items in the right set:\n  'checks/11-A-COL-2.json'\n  'checks/10-A-COL-V.log'\n  'checks/04-A-BASE-1.log'\n  'checks/11-A-COL-2.log'\n  'checks/06-A-BASE-6.log'...\n  \n  ...Full output truncated (20 lines hidden), use '-vv' to show"
+     "message": "AssertionError: assert {'a_col_2.jso...win.csv', ...} == {'a_col_2.jso...E-0.log', ...}\n  \n  Extra items in the right set:\n  'checks/05-A-BASE-3.log'\n  'checks/02-A-BASE-0.log'\n  'checks/04-A-BASE-1.json'\n  'checks/01-A-FIX-1.json'\n  'checks/06-A-BASE-6.json'...\n  \n  ...Full output truncated (20 lines hidden), use '-vv' to show"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.7
+   "seconds": 1.8
   },
   {
    "key": "50ffdde8d5824104",
@@ -612,9 +612,9 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 4.2
+   "seconds": 4.4
   },
   {
    "key": "0da9ac812afd8bb5",
@@ -633,7 +633,7 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 1.7
   },
@@ -649,14 +649,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:688: assert done.returncode != 0 and \"gates/G-P0.json\" in done.stderr",
-     "message": "AssertionError: assert (0 != 0)\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T161113Z-3027d93-m3max\\nevide...20261222T161113Z-3027d93-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+     "message": "AssertionError: assert (0 != 0)\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181314Z-8e30457-m3max\\nevide...20261222T181314Z-8e30457-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 20.2
+   "seconds": 19.6
   },
   {
    "key": "1bd2d6436a6262f6",
@@ -675,7 +675,7 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 0.8
   },
@@ -691,14 +691,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:706: assert run.checkout.listed()[-1][\"unclosed_runs\"] == [run.evid.name]",
-     "message": "AssertionError: assert [] == ['20261222T16...ae5aa4-m3max']\n  \n  Right contains one more item: '20261222T161129Z-5ae5aa4-m3max'\n  Use -v to get more diff"
+     "message": "AssertionError: assert [] == ['20261222T18...0b71af-m3max']\n  \n  Right contains one more item: '20261222T181310Z-f0b71af-m3max'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 3.2
+   "seconds": 3.0
   },
   {
    "key": "c9c379e427c2c5dc",
@@ -712,12 +712,12 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:712: assert done.returncode == 2 and done.stderr.startswith(\"close.py: \"), changed",
-     "message": "AssertionError: {'GATE': 'G1'}\nassert (1 == 2)\n +  where 1 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=1, stdout='\\nG-P0: FAIL\\n    A-FIX...20261222T161132Z-f16135c-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode"
+     "message": "AssertionError: {'GATE': 'G1'}\nassert (1 == 2)\n +  where 1 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=1, stdout='\\nG-P0: FAIL\\n    A-FIX...20261222T181310Z-c31f9f8-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 0.7
   },
@@ -738,7 +738,7 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 10.0
   },
@@ -754,14 +754,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:646: assert digests[0] == digests[1] == digests[2]",
-     "message": "AssertionError: assert '82d8104a5f3c...9ffcb59cc3332' == 'f42465800766...19f12dcf0f301'\n  \n  - f4246580076633160a04a6a4476233e18a0030cba62f5b189b019f12dcf0f301\n  + 82d8104a5f3cb9a80f24c3aaa28659c0400c90bae754c6d76df9ffcb59cc3332"
+     "message": "AssertionError: assert '9f3d24de22f1...64e621028df84' == 'c775fbdde958...76c6fa83f440c'\n  \n  - c775fbdde9587c9f6c164da8d536bee854f8a5db549aca0871976c6fa83f440c\n  + 9f3d24de22f17f140065d968a04828c96d3fb743ccc82f9b3db64e621028df84"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 10.1
+   "seconds": 10.0
   },
   {
    "key": "529d031383c1c8d5",
@@ -780,9 +780,9 @@
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 10.0
+   "seconds": 10.1
   },
   {
    "key": "e8b0a91de97075aa",
@@ -796,14 +796,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T161209Z-c03565e-m3max\\nevide...20261222T161209Z-c03565e-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181329Z-61868d0-m3max\\nevide...20261222T181329Z-61868d0-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 8.6
+   "seconds": 8.7
   },
   {
    "key": "4290ab2e2210724c",
@@ -817,14 +817,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T161219Z-357ae1e-m3max\\nevide...20261222T161219Z-357ae1e-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181336Z-72138be-m3max\\nevide...20261222T181336Z-72138be-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 8.5
+   "seconds": 8.8
   },
   {
    "key": "4fd915301f9d7678",
@@ -842,10 +842,10 @@
     }
    },
    "sha256": {
-    "scripts/gates/g_p0.sh": "02ddb01fff4e642c3e32875aef9a4d08ac2cf936cef7dbcedf4c6bce2f7c0367",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.8
+   "seconds": 1.9
   },
   {
    "key": "332dcec625a60cc1",
@@ -859,12 +859,12 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:352: assert [\" \".join(c[\"command\"]) for c in run[\"checks\"]] == wanted",
-     "message": "AssertionError: assert ['uv run pyth...c-m3max', ...] == ['uv run pyth...capture', ...]\n  \n  At index 5 diff: 'scripts/gates/a_base_6.sh /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2201/test_g_p0_runs_the_block_of_th0/h/evidence/G-P0/20261222T161222Z-f58db8c-m3max' != 'scripts/gates/a_base_6.sh /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2201/test_g_p0_runs_the_block_of_th0/h/evidence/G-P0/20261222T161222Z-f58db8c-m3max --capture'\n  Use -v to get more diff"
+     "message": "AssertionError: assert ['uv run pyth...d-m3max', ...] == ['uv run pyth...capture', ...]\n  \n  At index 5 diff: 'scripts/gates/a_base_6.sh /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3262/test_g_p0_runs_the_block_of_th0/h/evidence/G-P0/20261222T181332Z-b619ecd-m3max' != 'scripts/gates/a_base_6.sh /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3262/test_g_p0_runs_the_block_of_th0/h/evidence/G-P0/20261222T181332Z-b619ecd-m3max --capture'\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "scripts/gates/g_p0.sh": "02ddb01fff4e642c3e32875aef9a4d08ac2cf936cef7dbcedf4c6bce2f7c0367",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 1.8
   },
@@ -880,14 +880,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:407: assert f\"scripts/gates/{missing} is missing\" in done.stderr",
-     "message": "AssertionError: assert 'scripts/gates/a_base_6.sh is missing' in ''\n +  where '' = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=1, stdout=\"G-P0 run 20261222T161224Z-7da2192-m3max\\nevide...20261222T161224Z-7da2192-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').stderr"
+     "message": "AssertionError: assert 'scripts/gates/a_base_6.sh is missing' in ''\n +  where '' = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=1, stdout=\"G-P0 run 20261222T181333Z-0fd3782-m3max\\nevide...20261222T181333Z-0fd3782-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').stderr"
     }
    },
    "sha256": {
-    "scripts/gates/g_p0.sh": "02ddb01fff4e642c3e32875aef9a4d08ac2cf936cef7dbcedf4c6bce2f7c0367",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 3.4
+   "seconds": 3.3
   },
   {
    "key": "9b1bcf44e4626e6c",
@@ -901,14 +901,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:439: assert [e[\"result\"] for e in checkout.listed()] == [\"fail\"], out",
-     "message": "AssertionError: G-P0 run 20261222T161227Z-3b30752-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2204/test_an_interrupted_gate_is_cl0/h/evidence/G-P0/20261222T161227Z-3b30752-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2204/test_an_interrupted_gate_is_cl0/h/evidence/G-P0/20261222T161227Z-3b30752-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
+     "message": "AssertionError: G-P0 run 20261222T181334Z-5116292-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3264/test_an_interrupted_gate_is_cl0/h/evidence/G-P0/20261222T181334Z-5116292-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3264/test_an_interrupted_gate_is_cl0/h/evidence/G-P0/20261222T181334Z-5116292-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
     }
    },
    "sha256": {
-    "scripts/gates/g_p0.sh": "02ddb01fff4e642c3e32875aef9a4d08ac2cf936cef7dbcedf4c6bce2f7c0367",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 1.9
+   "seconds": 1.8
   },
   {
    "key": "3a1819cc3563df6f",
@@ -927,7 +927,7 @@
    },
    "sha256": {
     "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 1.9
   },
@@ -943,14 +943,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout='G-P0 run 20261222T161231Z-666a99c-m3max\\nevide...20261222T161231Z-666a99c-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout='G-P0 run 20261222T181336Z-76705d6-m3max\\nevide...20261222T181336Z-76705d6-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 9.8
+   "seconds": 9.0
   },
   {
    "key": "2cce41370e4b04d1",
@@ -964,14 +964,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T161243Z-f828a76-m3max\\nevide...20261222T161243Z-f828a76-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181339Z-959cc79-m3max\\nevide...20261222T181339Z-959cc79-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 9.8
+   "seconds": 9.0
   },
   {
    "key": "401df190f5e2d950",
@@ -990,7 +990,7 @@
    },
    "sha256": {
     "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 0.6
   },
@@ -1006,12 +1006,12 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:813: assert code == 1, out",
-     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.32s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.35s\n  inherited.sh: PASS\n  \nassert 0 == 1"
     }
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 6.3
   },
@@ -1027,14 +1027,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:813: assert code == 1, out",
-     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.34s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.36s\n  inherited.sh: PASS\n  \nassert 0 == 1"
     }
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 9.1
+   "seconds": 9.3
   },
   {
    "key": "cd456649c7f4b5a4",
@@ -1048,14 +1048,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:829: assert code == 1, out",
-     "message": "AssertionError: 20c20\n  < 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive\n  ---\n  > 040000 tree 38fd416e4b82e26ebb795ae8d4ec154a7f314541\tpwrdrive\n  the exported tree is not a22e8e9's outside tests/ and scripts/\n  pwrdrive/ of the export: 040000 tree 38fd416e4b82e26ebb795ae8d4ec154a7f314541\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.34s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+     "message": "AssertionError: 20c20\n  < 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive\n  ---\n  > 040000 tree 38fd416e4b82e26ebb795ae8d4ec154a7f314541\tpwrdrive\n  the exported tree is not a22e8e9's outside tests/ and scripts/\n  pwrdrive/ of the export: 040000 tree 38fd416e4b82e26ebb795ae8d4ec154a7f314541\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.36s\n  inherited.sh: PASS\n  \nassert 0 == 1"
     }
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 27.4
+   "seconds": 27.0
   },
   {
    "key": "f6804d2cef5bead2",
@@ -1069,12 +1069,12 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:846: assert code == 1, out",
-     "message": "AssertionError: pwrdrive/ of the export: 040000 tree f38a6d4d8a230a5add5043f93658da32eb12a522\tpwrdrive, the hash of c816496046621caa6212b38b9ecd1cde773b3626's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.35s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree f38a6d4d8a230a5add5043f93658da32eb12a522\tpwrdrive, the hash of 319c442d9fc111af10111552d5896a68b2a85aa0's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.35s\n  inherited.sh: PASS\n  \nassert 0 == 1"
     }
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 9.4
   },
@@ -1095,9 +1095,9 @@
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 4.7
+   "seconds": 4.9
   },
   {
    "key": "307e5b90e59d66a1",
@@ -1116,7 +1116,7 @@
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 2.2
   },
@@ -1132,14 +1132,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gate_scripts.py:868: assert code == 1, out",
-     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  E        +  where 3 = len([65, 88, 111])\n  E        +    where [65, 88, 111] = event_ticks('FIRED')\n  E        +      where event_ticks = Session(scenario=Scenario(id='G-AUTOSTART', ticks=250, flags=('--auto-start',), base_config=None, config={}, pad=False...ECIRC', data=(503, 'B')))], mesh_count=0, frames_rendered={'topdown': 8}, record_path=None, seconds=2.1322391659996356).eve"
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  E        +  where 3 = len([65, 88, 111])\n  E        +    where [65, 88, 111] = event_ticks('FIRED')\n  E        +      where event_ticks = Session(scenario=Scenario(id='G-AUTOSTART', ticks=250, flags=('--auto-start',), base_config=None, config={}, pad=False...RECIRC', data=(503, 'B')))], mesh_count=0, frames_rendered={'topdown': 8}, record_path=None, seconds=2.098999416004517).eve"
     }
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 9.6
+   "seconds": 9.3
   },
   {
    "key": "e82e42e441850c87",
@@ -1158,7 +1158,7 @@
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
    "seconds": 0.7
   },
@@ -1179,9 +1179,9 @@
    },
    "sha256": {
     "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
-    "tests/test_gate_scripts.py": "1ade8c22cfadde22156b6c552de618c5991503301eb86b35fe09b79bf2f918a8"
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
    },
-   "seconds": 9.5
+   "seconds": 9.4
   }
  ]
 }

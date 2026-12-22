@@ -272,7 +272,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 22.5
+   "seconds": 21.2
   },
   {
    "key": "70ad86f29fca07dc",
@@ -293,7 +293,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 22.0
+   "seconds": 21.0
   },
   {
    "key": "9c1dfd9e5cc0e959",
@@ -314,7 +314,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 21.8
+   "seconds": 20.7
   },
   {
    "key": "e19d5dac8b8654cf",
@@ -335,7 +335,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 21.8
+   "seconds": 20.7
   },
   {
    "key": "97a28a4b7497a928",
@@ -356,7 +356,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 21.7
+   "seconds": 20.7
   },
   {
    "key": "acb85399579253b4",
@@ -377,7 +377,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 21.4
+   "seconds": 20.7
   },
   {
    "key": "6bb33039b6e06764",
@@ -398,7 +398,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 21.6
+   "seconds": 20.7
   },
   {
    "key": "7956d3a8247efa37",
@@ -419,7 +419,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 22.3
+   "seconds": 20.7
   },
   {
    "key": "82a6f5ed60ef301f",
@@ -440,7 +440,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 22.4
+   "seconds": 20.7
   },
   {
    "key": "365c27e662c081bd",
@@ -461,7 +461,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 21.6
+   "seconds": 20.7
   },
   {
    "key": "776fb85a47076810",
@@ -482,7 +482,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 22.7
+   "seconds": 20.7
   },
   {
    "key": "d3b5745718ec9328",
@@ -503,7 +503,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
    },
-   "seconds": 22.3
+   "seconds": 21.4
   },
   {
    "key": "375acd4903ba08a9",
@@ -516,15 +516,15 @@
     "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_fakerobot.py:190: assert _wait_for(_converged, timeout=5.0, step=0.03), (",
-     "message": "AssertionError: TruePose never converged to the final ground-truth pose\nassert False\n +  where False = _wait_for(<function test_nt_roundtrip_topic_tree_and_pose_provenance.<locals>._converged at 0x7f51ba35fc40>, timeout=5.0, step=0.03)"
+     "line": "tests/test_fakerobot.py:193: assert _wait_for(_converged, timeout=5.0, step=0.03), (",
+     "message": "AssertionError: TruePose never converged to the final ground-truth pose\nassert False\n +  where False = _wait_for(<function test_nt_roundtrip_topic_tree_and_pose_provenance.<locals>._converged at 0x1068a0220>, timeout=5.0, step=0.03)"
     }
    },
    "sha256": {
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
-    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
    },
-   "seconds": 9.7
+   "seconds": 8.7
   },
   {
    "key": "cf4cbc3e7d10c21c",
@@ -537,15 +537,15 @@
     "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_fakerobot.py:190: assert _wait_for(_converged, timeout=5.0, step=0.03), (",
-     "message": "AssertionError: TruePose never converged to the final ground-truth pose\nassert False\n +  where False = _wait_for(<function test_nt_roundtrip_topic_tree_and_pose_provenance.<locals>._converged at 0x7fb693547c40>, timeout=5.0, step=0.03)"
+     "line": "tests/test_fakerobot.py:193: assert _wait_for(_converged, timeout=5.0, step=0.03), (",
+     "message": "AssertionError: TruePose never converged to the final ground-truth pose\nassert False\n +  where False = _wait_for(<function test_nt_roundtrip_topic_tree_and_pose_provenance.<locals>._converged at 0x1077f0220>, timeout=5.0, step=0.03)"
     }
    },
    "sha256": {
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
-    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
    },
-   "seconds": 11.2
+   "seconds": 8.0
   },
   {
    "key": "e38541974ba62f14",

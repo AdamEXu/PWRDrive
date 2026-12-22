@@ -1879,15 +1879,15 @@
     "tests/test_fakerobot.py::test_global_pose_absent_without_external_source": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_fakerobot.py:350: assert len(pose_sub.get()) == 0, \"Global/pose set without an external source\"",
+     "line": "tests/test_fakerobot.py:353: assert len(pose_sub.get()) == 0, \"Global/pose set without an external source\"",
      "message": "AssertionError: Global/pose set without an external source\nassert 3 == 0\n +  where 3 = len([0.0, 0.0, 0.0])\n +    where [0.0, 0.0, 0.0] = get()\n +      where get = <DoubleArraySubscriber '/AdvantageKit/RealOutputs/Global/pose_arr'>.get"
     }
    },
    "sha256": {
     "pwrdrive/fakerobot/external_pose.py": "fb8e3ed5ba5bcd6376ed7f8b674d4dd2249eb0507a6d7059a85a82a07791d9a3",
-    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
    },
-   "seconds": 1.2
+   "seconds": 1.0
   },
   {
    "key": "c6f4310cd636e6b6",
@@ -1901,7 +1901,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_rest.py:1014: assert sent and set(sent) <= set(stamps), \"not the estimator's own capture time\"",
-     "message": "AssertionError: not the estimator's own capture time\nassert ([1797956158468647] and {1797956158468647} <= {179795615831...58496466, ...}\n  \n  Extra items in the left set:\n  1797956158468647)"
+     "message": "AssertionError: not the estimator's own capture time\nassert ([1797963370604149] and {1797963370604149} <= {179796337045...70641546, ...}\n  \n  Extra items in the left set:\n  1797963370604149)"
     }
    },
    "sha256": {
@@ -1921,20 +1921,20 @@
     "tests/test_fakerobot.py::test_global_pose_absent_without_external_source": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_fakerobot.py:350: assert len(pose_sub.get()) == 0, \"Global/pose set without an external source\"",
-     "message": "AssertionError: Global/pose set without an external source\nassert 3 == 0\n +  where 3 = len([8.0, 4.0, 0.0])\n +    where [8.0, 4.0, 0.0] = get()\n +      where get = <DoubleArraySubscriber '/AdvantageKit/RealOutputs/Global/pose_arr'>.get"
+     "line": "tests/test_fakerobot.py:353: assert len(pose_sub.get()) == 0, \"Global/pose set without an external source\"",
+     "message": "AssertionError: Global/pose set without an external source\nassert 3 == 0\n +  where 3 = len([8.007495689866921, 4.000793794474918, 1.8709155562706516e-06])\n +    where [8.007495689866921, 4.000793794474918, 1.8709155562706516e-06] = get()\n +      where get = <DoubleArraySubscriber '/AdvantageKit/RealOutputs/Global/pose_arr'>.get"
     },
     "tests/test_audit_rest.py::test_global_pose_is_each_robots_own_estimate_with_its_own_time_and_nothing_without_one": {
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_rest.py:1016: assert client.read(f\"{roots[2]}/Global/{topic}\", kind) is None, \"an invented estimate\"",
-     "message": "AssertionError: an invented estimate\nassert [2.0, 6.5, 0.49999999936360395] is None\n +  where [2.0, 6.5, 0.49999999936360395] = read('/AdvantageKit/RealOutputs/Robot2/Global/pose_arr', 'double[]')\n +    where read = <nt_rig.Client object at 0x7f925a1b98b0>.read"
+     "message": "AssertionError: an invented estimate\nassert [2.0, 6.5, 0.49999999936360395] is None\n +  where [2.0, 6.5, 0.49999999936360395] = read('/AdvantageKit/RealOutputs/Robot2/Global/pose_arr', 'double[]')\n +    where read = <nt_rig.Client object at 0x110f35b20>.read"
     }
    },
    "sha256": {
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a",
-    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
    },
    "seconds": 2.0
   },
@@ -1957,7 +1957,7 @@
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
     "tests/test_audit_rest.py": "fb03f93886cf0ffc084a7653289684634d8bb434a3cf898bc615485d7bde125a"
    },
-   "seconds": 1.4
+   "seconds": 1.5
   },
   {
    "key": "2018499d8f7bd271",
@@ -1970,15 +1970,15 @@
     "tests/test_fakerobot.py::test_global_pose_present_with_external_source": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_fakerobot.py:376: assert val[0] == pytest.approx(12.94, abs=1e-6)",
-     "message": "AssertionError: assert 8.015490839880016 == 12.94 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 8.015490839880016\n  Expected: 12.94 \u00b1 1.0e-06"
+     "line": "tests/test_fakerobot.py:379: assert val[0] == pytest.approx(12.94, abs=1e-6)",
+     "message": "AssertionError: assert 8.002156358753563 == 12.94 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 8.002156358753563\n  Expected: 12.94 \u00b1 1.0e-06"
     }
    },
    "sha256": {
     "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
-    "tests/test_fakerobot.py": "79c348024428500b5a0a86e7d5dc57a351dab05b89a2250058ec8f8797b0dacc"
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
    },
-   "seconds": 1.3
+   "seconds": 1.1
   },
   {
    "key": "9e96feccf16652ca",
