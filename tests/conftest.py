@@ -153,7 +153,7 @@ class BuildWatch(importlib.abc.MetaPathFinder):
         used = self._used_by(item)
         kind = "both" if len(used) == 2 else next(iter(used), "none")
         self.counts[kind] += 1
-        item.user_properties.append(("sim_build", kind))
+        item.user_properties += [("nodeid", item.nodeid), ("sim_build", kind)]
         return (yield)
 
     def pytest_terminal_summary(self, terminalreporter) -> None:

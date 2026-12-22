@@ -1,0 +1,3660 @@
+# The parity ledger of the simulator restoration: one [[row]] per capability of the base sim at
+# a22e8e9. scripts/ledger_check.py reads and checks it; scripts/ledger_mutate.py --gate uses
+# [first_edit]. The mutations themselves are in tests/ledger_mutations/<package>.toml.
+#
+# class (one per row, by precedence ABSENT > NEW > BYTE > EXISTING):
+#   EXISTING  the tests in `existing` pass at the baseline and must pass at every gate
+#   NEW       at least one test in [[row.new]] is due in this build. `due` is the phase at whose gate
+#             the test must exist and pass (P0 means gate G-P0, P1 means G1, and so on)
+#   BYTE      proof is that every file in `impl` and `byte` is byte identical to a22e8e9. Any
+#             [[row.new]] entry with due = "unedited" becomes due, at the gate before, the moment the
+#             first_edit table below gains ANY file the row names in `impl` or `byte`
+#   ABSENT    not a capability of the base sim; listed so nobody assumes it
+# classification: PRESERVE (keep exactly), SUSPECT (pinned by a test, probably a defect, see SPEC
+#   Appendix B, changed only as a named fix), ABSENT.
+# A [[row.new]] whose `asserts` starts with STRENGTHENED replaces or adds to an existing test that a
+# deliberate regression survived or that a reviewer found too weak.
+# kind (per [[row.new]], default "baseline"):
+#   baseline  characterises behaviour the base sim already has. Must exist and pass on the unmodified
+#             code, and is due at the gate BEFORE the first edit of any file the row names
+#   feature   tests a surface that exists only after this build's edit (a sensor frame field, the
+#             split scene). Due with the phase that creates the surface; exempt from the rule above
+
+[meta]
+ledger_version = 3
+baseline = "a22e8e9"
+rows = 202
+rows_in_v1 = 192
+rows_added_in_v2 = 10
+baseline_test_nodes = 739
+new_tests = 110
+
+[meta.counts]
+EXISTING = 91
+NEW = 97
+BYTE = 12
+ABSENT = 2
+
+# Version 2 of this ledger, confirmed by an independent count in the round-2 review.
+[meta.counts_v2]
+EXISTING = 93
+NEW = 88
+BYTE = 19
+ABSENT = 2
+
+# The same precedence applied to the v1 table. v1 printed 99 / 51 / 40 / 2; that was a hand count.
+[meta.counts_v1_recomputed]
+EXISTING = 102
+NEW = 49
+BYTE = 39
+ABSENT = 2
+
+# New tests by the gate at which they are due.
+[meta.new_tests_due]
+P0 = 89
+P1 = 9
+P2 = 2
+P4 = 1
+P5 = 1
+unedited = 8
+
+# The phase in which this build first edits a base file. Normative: a phase may not edit a base file
+# earlier than this table says. To change it, amend the table first; gap tests then fall due at the
+# gate before the new phase.
+[first_edit]
+"assets/field/rebuilt_2026.toml" = "P5"
+"pwrdrive/app/cli.py" = "P1"
+"pwrdrive/app/replay.py" = "P1"
+"pwrdrive/config/models.py" = "P1"
+"pwrdrive/control/keyboard.py" = "P1"
+"pwrdrive/core/drivetrain.py" = "P2"
+"pwrdrive/core/intake.py" = "P2"
+"pwrdrive/core/model.py" = "P1"
+"pwrdrive/core/shooter.py" = "P2"
+"pwrdrive/core/shooting.py" = "P2"
+"pwrdrive/core/sim.py" = "P1"
+"pwrdrive/dynamics/power.py" = "P2"
+"pwrdrive/dynamics/swerve.py" = "P2"
+"pwrdrive/dynamics/wrist.py" = "P2"
+"pwrdrive/fakerobot/nt_server.py" = "P1"
+"pwrdrive/perception/depth/geometry_anchors.py" = "P1"
+"pwrdrive/perception/depth/harness.py" = "P1"
+"pwrdrive/perception/depth/truth.py" = "P1"
+"pwrdrive/perception/frame_export.py" = "P1"
+"pwrdrive/perception/orchestrator.py" = "P1"
+"pwrdrive/record/reader.py" = "P1"
+"pwrdrive/record/schema.py" = "P1"
+"pwrdrive/record/writer.py" = "P1"
+"pwrdrive/render/cameras.py" = "P1"
+"pwrdrive/render/driver_view.py" = "P1"
+"pwrdrive/render/pipeline.py" = "P1"
+"pwrdrive/render/topdown.py" = "P1"
+"scripts/depth_exp/e2_occlusion.py" = "P1"
+"scripts/depth_exp/e4_multicam.py" = "P1"
+"scripts/depth_exp/e5_occlusion.py" = "P1"
+"scripts/export_camera_dataset.py" = "P1"
+"scripts/gen_field_from_cad.py" = "P5"
+"scripts/perception/forward_seam.py" = "P1"
+"scripts/perception/lighting_ab.py" = "P1"
+"scripts/perception/measure_detectors.py" = "P1"
+"scripts/perception/render_rate.py" = "P1"
+"scripts/perception/robot_detect_diag.py" = "P1"
+"scripts/perception/robot_detect_eval.py" = "P1"
+"scripts/perception/sim_band_calibration.py" = "P1"
+"scripts/sim/ball_journey.py" = "P1"
+"scripts/step5_perf.py" = "P1"
+"scripts/step5_shots.py" = "P1"
+
+# Base files that differ from a22e8e9 because of what the work branch inherited, not because a phase
+# edited them. Until a file's [first_edit] phase it must stay at the recorded blob. The three files of
+# delta D-2 are not here: P0 restored them, and they stay byte identical until F-BUMP-Y.
+[inherited_delta]
+"pwrdrive/app/cli.py" = { blob = "f819da6f24c3b3ce753044582ddb518b08867a13", reason = "merge of the read-only flightstick source (e839589): --flightstick" }
+"pwrdrive/config/models.py" = { blob = "86e2254411f32ff415bd9587b1447dde9b49c9ff", reason = "delta D-1 (48d76b0): two routing keys" }
+"pyproject.toml" = { blob = "39890370ad61d4130b8986ebf8c2c425596e415b", reason = "hidapi for the stick, the dash branch's dependencies" }
+"uv.lock" = { blob = "e17e90bac517514c4569961d1acd6c2e7ecbde73", reason = "uv lock of that pyproject.toml" }
+"README.md" = { blob = "cd34c6bf2d28fefe2bd662a877311f6bee086376", reason = "the dash branch's documentation" }
+".gitignore" = { blob = "27d1a4f3e5dff5367e364896473a76bf15af774f", reason = "ignores runs/learned_driving/ and .specs/" }
+
+# Test files of a22e8e9 that this build changes, and from which phase. how = "adds": every test and
+# helper that was there is unchanged, new ones are added. how = "edits": existing ones change too.
+[[test_edit]]
+file = "tests/test_app_e2e.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of LOOP-11"
+
+[[test_edit]]
+file = "tests/test_app_e2e.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=); the two articulation tests pose the render data"
+
+[[test_edit]]
+file = "tests/test_cameras.py"
+phase = "P5"
+how = "edits"
+reason = "F-WALL moves the wall faces it hard-codes"
+
+[[test_edit]]
+file = "tests/test_depth_geometry.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: the harness poses the render data"
+
+[[test_edit]]
+file = "tests/test_depth_truth.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: the harness poses the render data"
+
+[[test_edit]]
+file = "tests/test_field.py"
+phase = "P5"
+how = "adds"
+reason = "ledger tests of PHY-28"
+
+[[test_edit]]
+file = "tests/test_field.py"
+phase = "P5"
+how = "edits"
+reason = "F-BUMP-Y brings back the version of fixtures/patches/D-2.patch"
+
+[[test_edit]]
+file = "tests/test_fuel_detect.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=)"
+
+[[test_edit]]
+file = "tests/test_hid.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of CTL-04, CTL-07"
+
+[[test_edit]]
+file = "tests/test_intake_speed.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of GAME-09, GAME-11"
+
+[[test_edit]]
+file = "tests/test_lighting.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=)"
+
+[[test_edit]]
+file = "tests/test_match.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of GAME-27"
+
+[[test_edit]]
+file = "tests/test_module_azimuth.py"
+phase = "P0"
+how = "edits"
+reason = "the two exercise starts move to the open lane, and the drive helper asserts that only carpet is touched"
+
+[[test_edit]]
+file = "tests/test_perception_export.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=), and poses the render data"
+
+[[test_edit]]
+file = "tests/test_perception_loop.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=)"
+
+[[test_edit]]
+file = "tests/test_perf_step5.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=)"
+
+[[test_edit]]
+file = "tests/test_record.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of REC-03"
+
+[[test_edit]]
+file = "tests/test_record.py"
+phase = "P1"
+how = "edits"
+reason = "test_header_completeness asserts the old schema version"
+
+[[test_edit]]
+file = "tests/test_shooting.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of PHY-33, GAME-19, GAME-23, GAME-28"
+
+[[test_edit]]
+file = "tests/test_ux_app.py"
+phase = "P0"
+how = "adds"
+reason = "ledger tests of LOOP-12"
+
+[[test_edit]]
+file = "tests/test_visual_scene.py"
+phase = "P1"
+how = "edits"
+reason = "F-SPLIT: builds a VisualScene instead of Sim(visual=)"
+
+# The reviewer's mutation audit of v1 (random.Random(4765) sample). SURVIVED means the tests v1
+# assigned did not notice the regression. Kept as evidence; the live ones are in tests/ledger_mutations/.
+[[mutation]]
+row = "LOOP-12"
+file = "pwrdrive/app/cli.py"
+old = "self._first_run_secs = first_run_secs"
+new = "self._first_run_secs = 2.0"
+result_against_v1_tests = "SURVIVED"
+
+[[mutation]]
+row = "LOOP-11"
+file = "pwrdrive/app/cli.py"
+old = "        _print_control_map(manager)"
+new = "        pass"
+result_against_v1_tests = "SURVIVED"
+
+[[mutation]]
+row = "PRF-05"
+file = "scripts/feel_check.py"
+old = "pygame.image.save(surf, str(path))"
+new = "pass"
+result_against_v1_tests = "SURVIVED"
+
+[[mutation]]
+row = "GAME-28"
+file = "pwrdrive/core/shooting.py"
+old = "score=bool(match_running and in_zone)"
+new = "score=bool(in_zone)"
+result_against_v1_tests = "SURVIVED"
+
+[[mutation]]
+row = "GAME-11"
+file = "pwrdrive/config/models.py"
+old = "transit_time: float = 2.20"
+new = "transit_time: float = 2.40"
+result_against_v1_tests = "SURVIVED"
+
+[[mutation]]
+row = "GAME-23"
+file = "pwrdrive/core/shooting.py"
+old = "if self._sc.policy is ShotPolicy.MISS_EJECT and"
+new = "if False and"
+result_against_v1_tests = "CAUGHT"
+
+[[mutation]]
+row = "GAME-09"
+file = "pwrdrive/core/intake.py"
+old = "rate *= max(0.0, v_app / speed) ** ic.capture_angle_power"
+new = "rate *= 1.0"
+result_against_v1_tests = "CAUGHT"
+
+[[mutation]]
+row = "GAME-27"
+file = "pwrdrive/core/match.py"
+old = "GRACE_WINDOW = 3.0"
+new = "GRACE_WINDOW = 1.0"
+result_against_v1_tests = "CAUGHT"
+
+[[mutation]]
+row = "GAME-19"
+file = "pwrdrive/core/shooting.py"
+old = "if not bool(self.shooter.aim_ready()[robot]):"
+new = "if False:"
+result_against_v1_tests = "CAUGHT"
+
+# The round-2 mutation sample: Random(20261222).sample in file order from the 102 rows that had
+# existing nodes and EXISTING or STRENGTHENED assertions, run against the EXISTING tests only. The
+# exact texts are in the reviewer's scratch copy; P0 re-creates each in tests/ledger_mutations.toml.
+[[mutation_round2]]
+row = "GAME-28"
+change = "delete match_running from score eligibility"
+result = "SURVIVED"
+remedy = "strengthened test already due P0"
+
+[[mutation_round2]]
+row = "SIM-05"
+change = "swap the shooting and chute streams; also alias them"
+result = "SURVIVED"
+remedy = "new strengthened test due P0 (version 3)"
+
+[[mutation_round2]]
+row = "REC-03"
+change = "skip State schema validation in the reader"
+result = "SURVIVED"
+remedy = "new strengthened test due P0 (version 3)"
+
+[[mutation_round2]]
+row = "GAME-09"
+change = "capture knee default 1.4 m/s instead of 1.1"
+result = "SURVIVED"
+remedy = "strengthened test already due P0"
+
+[[mutation_round2]]
+row = "PHY-11"
+change = "wheel support always 1"
+result = "CAUGHT"
+
+[[mutation_round2]]
+row = "CTL-03"
+change = "disable the extake button"
+result = "CAUGHT"
+
+[[mutation_round2]]
+row = "SIM-01"
+change = "four substeps instead of five"
+result = "CAUGHT"
+
+[[mutation_round2]]
+row = "PHY-15"
+change = "roller current 8.5 A instead of 18.5"
+result = "CAUGHT"
+
+[[mutation_round2]]
+row = "GAME-26"
+change = "warning at 2.75 s"
+result = "CAUGHT"
+
+[[mutation_round2]]
+row = "PHY-04"
+change = "turn off the optimize branch"
+result = "CAUGHT (after the azimuth fixture repair)"
+
+[[row]]
+id = "APP-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "`pwrdrive run` opens a pygame window and runs the live loop; with no config it is ONE blue human robot plus 504 balls"
+impl = [
+  "pwrdrive/app/cli.py:838",
+  "pwrdrive/app/cli.py:1189",
+]
+existing = [
+  "tests/test_app_e2e.py::test_starting_line_autofire_scores_in_sim_and_pixels",
+  "tests/test_app_e2e.py::test_first_painted_frame_is_not_black",
+]
+
+[[row]]
+id = "APP-02"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--config PATH` loads a TOML over the defaults; unknown keys are rejected; relative field_file is resolved against the config folder then the repo"
+impl = [
+  "pwrdrive/config/loader.py:15",
+  "pwrdrive/app/cli.py:1295",
+]
+existing = [
+  "tests/test_polish.py::test_battleroom_config_loads_six_robots",
+  "tests/test_polish.py::test_default_config_all_commented_equals_defaults",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo"
+due = "P0"
+asserts = "a relative field_file is found beside the config first, then in the repo; the loaded field is the one named"
+[[row.new]]
+id = "tests/test_cli_main.py::test_unknown_toml_key_is_rejected_with_the_key_named"
+due = "P0"
+asserts = "a TOML with one unknown key exits non-zero and the message names that key"
+
+[[row]]
+id = "APP-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "A missing `--config` file prints a one line error and exits 2 with no traceback"
+impl = [
+  "pwrdrive/app/cli.py:1292",
+]
+existing = []
+[[row.new]]
+id = "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"
+due = "P0"
+asserts = "exit code 2; exactly one stderr line naming the path; no 'Traceback'; no window, model build or NT server started"
+
+[[row]]
+id = "APP-04"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--headless --frames N [--out DIR]` runs N ticks with no window, auto starts the match, saves first/middle/last PNG frames with the HUD on them"
+impl = [
+  "pwrdrive/app/cli.py:415",
+]
+existing = []
+[[row.new]]
+id = "tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud"
+due = "P0"
+asserts = "three PNGs (first, middle, last) exist, differ from each other, and contain HUD pixels; the match was auto started"
+
+[[row]]
+id = "APP-05"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Headless arc fallback: if every robot's source is idle, robot 0 is driven on a fixed arc so frames differ"
+impl = [
+  "pwrdrive/app/cli.py:407",
+  "pwrdrive/app/cli.py:448",
+]
+existing = []
+[[row.new]]
+id = "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle"
+due = "P0"
+asserts = "with every source idle robot 0 moves on the arc; with a non-idle source the arc is not applied"
+
+[[row]]
+id = "APP-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--view topdown|driver` picks the main view; driver view drops the feed panel and the world marks but keeps HUD banners and panels"
+impl = [
+  "pwrdrive/app/cli.py:236",
+  "pwrdrive/app/cli.py:885",
+  "pwrdrive/render/pipeline.py:455",
+]
+existing = []
+[[row.new]]
+id = "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel"
+due = "P0"
+asserts = "driver view paints a frame, the feed panel and world marks are absent, the HUD banner is present"
+
+[[row]]
+id = "APP-07"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--no-pad` builds no controller manager; keyboard drives"
+impl = [
+  "pwrdrive/app/cli.py:917",
+]
+existing = [
+  "tests/test_hid.py::test_no_pad_connected_falls_back_to_the_keyboard",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager"
+due = "P0"
+asserts = "the --no-pad flag itself (through main) leaves the manager unbuilt and the keyboard drives"
+
+[[row]]
+id = "APP-08"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Env var `PWRDRIVE_NO_JOYSTICK=1` skips SDL joystick init completely"
+impl = [
+  "pwrdrive/control/hid.py:373",
+]
+existing = []
+[[row.new]]
+id = "tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init"
+due = "P0"
+asserts = "with PWRDRIVE_NO_JOYSTICK=1 pygame.joystick.init is never called"
+
+[[row]]
+id = "APP-09"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--auto-start` begins the match at reset instead of waiting for M"
+impl = [
+  "pwrdrive/app/cli.py:989",
+]
+existing = []
+[[row.new]]
+id = "tests/test_golden_session.py::test_autostart_variant_is_auto_on_tick_1_and_pre_match_without_the_flag"
+due = "P0"
+asserts = "practice mode on: with --auto-start the match state is AUTO on tick 1, without it PRE_MATCH (the control)"
+[[row.new]]
+id = "tests/test_app_keys.py::test_r_does_not_reapply_launch_auto_start"
+due = "P0"
+asserts = "pins today's behaviour: after R the sim waits in PRE_MATCH even when launched with --auto-start"
+
+[[row]]
+id = "APP-10"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--record [PATH]` records the session; bare flag uses sessions/<UTC timestamp>_<seed>.parquet"
+impl = [
+  "pwrdrive/app/cli.py:1350",
+  "pwrdrive/app/cli.py:1364",
+]
+existing = [
+  "tests/test_record.py::test_default_session_path_naming",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"
+due = "P0"
+asserts = "a session recorded by run_windowed has one row per tick, the applied controls, and resimulates bit for bit"
+
+[[row]]
+id = "APP-11"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--nt` and `--nt-port PORT` start the fake robot NT4 server (default 5810); a start failure prints a note and the app continues"
+impl = [
+  "pwrdrive/app/cli.py:1375",
+]
+existing = []
+[[row.new]]
+id = "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"
+due = "P0"
+asserts = "--nt serves on the given port; with the port taken one note is printed and ticks keep advancing"
+
+[[row]]
+id = "APP-12"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--cameras-export [DIR]` writes robot 0's 4 cameras as distorted JPEGs (30 fps target)"
+impl = [
+  "pwrdrive/app/cli.py:785",
+]
+existing = [
+  "tests/test_perception_export.py::test_local_dir_sink_writes_jpegs",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence"
+due = "P0"
+asserts = "through main: JPEGs land in the CLI destination, come from the first configured camera robot, are the distorted images (differ from the undistorted render), at 30 fps target within 20 percent"
+
+[[row]]
+id = "APP-13"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--perception` starts the full loop to the emulated Pis and implies `--nt`; unreachable Pis print a note and the app continues"
+impl = [
+  "pwrdrive/app/cli.py:814",
+  "pwrdrive/app/cli.py:1008",
+]
+existing = [
+  "tests/test_perception_loop.py::test_physics_bit_identical_with_perception_stack",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"
+due = "P0"
+asserts = "with an injected stack failure: one note, ticks advance, exactly one NT server exists on both the success and the fallback path, teardown closes it"
+
+[[row]]
+id = "APP-14"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`--perception --headless --frames N` runs a scripted weave in real time and prints a status line every 5 s"
+impl = [
+  "pwrdrive/perception/orchestrator.py:306",
+  "pwrdrive/app/cli.py:1301",
+]
+existing = []
+byte = [
+  "pwrdrive/perception/orchestrator.py",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"
+due = "P0"
+asserts = "N ticks run, the weave moves the robot, wall time is N*20 ms within 10 percent, a status line appears every 5 s"
+
+[[row]]
+id = "APP-15"
+class = "NEW"
+classification = "PRESERVE"
+capability = "`pwrdrive replay FILE` opens a recording; a missing file prints an error and exits 2"
+impl = [
+  "pwrdrive/app/cli.py:1282",
+  "pwrdrive/app/replay.py:146",
+]
+existing = [
+  "tests/test_record_replay.py::test_replay_headless_probe_runs",
+]
+[[row.new]]
+id = "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line"
+due = "P0"
+asserts = "exit code 2 and one stderr line"
+[[row.new]]
+id = "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording"
+due = "P0"
+asserts = "the subcommand reaches the replay loop with the file given"
+
+[[row]]
+id = "APP-16"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Camera feeds and export come from the first CONFIGURED camera robot, and export keeps running with the panel closed or in driver view"
+impl = [
+  "pwrdrive/app/cli.py:883",
+  "pwrdrive/app/cli.py:1016",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view"
+due = "P0"
+asserts = "camera robot is the first with cameras configured; JPEGs keep arriving with the panel closed and in driver view"
+
+[[row]]
+id = "APP-17"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Precedence and fallback between --perception, --cameras-export and --nt: who owns the NT server and the frame sink in each combination"
+impl = [
+  "pwrdrive/app/cli.py:1008",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"
+due = "P0"
+asserts = "all eight flag combinations: exactly one NT server when any asks for one, the sink that wins, the fallback note"
+
+[[row]]
+id = "KEY-01"
+class = "NEW"
+classification = "PRESERVE"
+capability = "W A S D translate in the field frame at full per axis speed; diagonals reach 3.5 m/s on both axes"
+impl = [
+  "pwrdrive/control/keyboard.py:46",
+]
+existing = [
+  "tests/test_app_e2e.py::test_sandbox_human_drives_during_auto",
+  "tests/test_app_e2e.py::test_intake_orientation_coherent_forward_marker_and_mouth",
+  "tests/test_app_e2e.py::test_intake_captures_scores_and_shows_wrist_on_screen",
+]
+[[row.new]]
+id = "tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes"
+due = "P0"
+asserts = "D moves in its direction; W+D commands 3.5 m/s on both axes"
+
+[[row]]
+id = "KEY-02"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Q / LEFT rotate CCW, E / RIGHT rotate CW"
+impl = [
+  "pwrdrive/control/keyboard.py:57",
+]
+existing = []
+[[row.new]]
+id = "tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign"
+due = "P0"
+asserts = "Q and LEFT raise yaw, E and RIGHT lower it"
+
+[[row]]
+id = "KEY-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "SPACE toggles the intake (press latches on, next press latches off)"
+impl = [
+  "pwrdrive/control/keyboard.py:62",
+]
+existing = [
+  "tests/test_app_e2e.py::test_intake_captures_scores_and_shows_wrist_on_screen",
+]
+[[row.new]]
+id = "tests/test_app_keys.py::test_space_second_press_unlatches_the_intake"
+due = "P0"
+asserts = "first press latches on, second press latches off"
+
+[[row]]
+id = "KEY-04"
+class = "NEW"
+classification = "PRESERVE"
+capability = "X held runs extake (Unclog)"
+impl = [
+  "pwrdrive/control/keyboard.py:77",
+]
+existing = []
+[[row.new]]
+id = "tests/test_app_keys.py::test_x_held_emits_extake_events"
+due = "P0"
+asserts = "X held with a ball in the path produces EXTAKE events; released, none"
+
+[[row]]
+id = "KEY-05"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Z held raises the wrist to TOP; release returns to MIDDLE"
+impl = [
+  "pwrdrive/control/keyboard.py:78",
+  "pwrdrive/app/cli.py:394",
+]
+existing = []
+[[row.new]]
+id = "tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle"
+due = "P0"
+asserts = "Controls.wrist_cmd is TOP while held and MIDDLE after release"
+
+[[row]]
+id = "KEY-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "F is the manual fire trigger; ignored unless shooting.manual_fire = true"
+impl = [
+  "pwrdrive/control/keyboard.py:79",
+]
+existing = []
+[[row.new]]
+id = "tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on"
+due = "P0"
+asserts = "manual_fire on: F releases the held ball; manual_fire off: F changes nothing"
+
+[[row]]
+id = "KEY-07"
+class = "NEW"
+classification = "PRESERVE"
+capability = "M starts the match from PRE MATCH; after MATCH OVER, M resets and restarts in one press; mid match it does nothing"
+impl = [
+  "pwrdrive/app/cli.py:1070",
+  "pwrdrive/core/sim.py:800",
+]
+existing = [
+  "tests/test_app_e2e.py::test_strict_mode_auton_scores_hands_off",
+  "tests/test_ux_app.py::test_reset_returns_to_pre_match_and_rearms_start",
+]
+[[row.new]]
+id = "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"
+due = "P0"
+asserts = "post match M gives a reset plus a start in one press; mid match M leaves state and clock untouched"
+
+[[row]]
+id = "KEY-08"
+class = "NEW"
+classification = "PRESERVE"
+capability = "R resets to PRE MATCH with the config seed, re-arms autons and shot feedback"
+impl = [
+  "pwrdrive/app/cli.py:1078",
+]
+existing = [
+  "tests/test_ux_app.py::test_restart_is_deterministic",
+  "tests/test_shooting.py::test_r_reset_restages_preloads",
+]
+[[row.new]]
+id = "tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback"
+due = "P0"
+asserts = "the key (not sim.reset) returns to PRE_MATCH with the config seed; autons and feedback are re-armed"
+
+[[row]]
+id = "KEY-09"
+class = "NEW"
+classification = "PRESERVE"
+capability = "C toggles the camera feed panel and resizes the window; if feeds are unavailable it shows a toast that says why"
+impl = [
+  "pwrdrive/app/cli.py:1084",
+]
+existing = [
+  "tests/test_render_pipeline.py::test_disabled_worker_idles_and_resumes",
+]
+[[row.new]]
+id = "tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable"
+due = "P0"
+asserts = "window width changes by the panel width; with feeds unavailable the toast text names the reason"
+
+[[row]]
+id = "KEY-10"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "H, ? or / toggles the help overlay; any other key dismisses the first launch help"
+impl = [
+  "pwrdrive/app/cli.py:704",
+  "pwrdrive/app/cli.py:1066",
+]
+existing = [
+  "tests/test_ux_app.py::test_help_key_toggles_and_dismisses_autoshow",
+  "tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel",
+]
+
+[[row]]
+id = "KEY-11"
+class = "NEW"
+classification = "PRESERVE"
+capability = "ESC or window close ends the loop and shuts down recorder, NT server, workers and pygame"
+impl = [
+  "pwrdrive/app/cli.py:1059",
+  "pwrdrive/app/cli.py:1177",
+]
+existing = []
+[[row.new]]
+id = "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"
+due = "P0"
+asserts = "ESC ends the loop; recorder closed (file readable), NT port free, workers joined, pygame quit, in that order"
+
+[[row]]
+id = "LOOP-01"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Loop paces to 50 Hz with pygame Clock; no catch up, so a slow tick makes the sim run slower than real time"
+impl = [
+  "pwrdrive/app/cli.py:1175",
+]
+existing = []
+note = "The base pacing stays the default of plain `pwrdrive run`. The paced loop is a new flag (SPEC 5.3)."
+[[row.new]]
+id = "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up"
+due = "P0"
+asserts = "with an injected 30 ms tick the plain loop does not run extra steps afterwards (the base behaviour, pinned)"
+
+[[row]]
+id = "LOOP-02"
+class = "ABSENT"
+classification = "ABSENT"
+capability = "There is NO pause in `pwrdrive run`; only replay can pause"
+impl = [
+  "pwrdrive/app/cli.py:1055 (absence confirmed by reading every key branch)",
+]
+existing = []
+
+[[row]]
+id = "LOOP-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Window is scaled down, aspect kept, to fit the desktop minus the feed panel, before the model is compiled"
+impl = [
+  "pwrdrive/app/cli.py:133",
+]
+existing = [
+  "tests/test_app_e2e.py::test_framing_field_walls_visible_in_composited_window",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"
+due = "P0"
+asserts = "the computed window size keeps aspect and fits the desktop minus the panel; the notice is printed"
+
+[[row]]
+id = "LOOP-04"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "First frame is painted synchronously so the window never opens black"
+impl = [
+  "pwrdrive/app/cli.py:749",
+]
+existing = [
+  "tests/test_app_e2e.py::test_first_painted_frame_is_not_black",
+]
+
+[[row]]
+id = "LOOP-05"
+class = "NEW"
+classification = "PRESERVE"
+capability = "PRE MATCH free drive: human robots move, scripted and idle robots stay still until M"
+impl = [
+  "pwrdrive/control/scripted.py:131",
+]
+existing = [
+  "tests/test_battleroom.py::test_battleroom_non_human_robots_still_in_pre_match",
+  "tests/test_battleroom.py::test_scripted_source_outputs_zero_in_pre_match",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app"
+due = "P0"
+asserts = "a keyboard human moves in PRE_MATCH while scripted and idle robots stay still"
+
+[[row]]
+id = "LOOP-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Sandbox AUTO (default): a human with a live device drives through AUTO; human robots with no device run their auton"
+impl = [
+  "pwrdrive/app/cli.py:340",
+]
+existing = [
+  "tests/test_app_e2e.py::test_sandbox_human_drives_during_auto",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto"
+due = "P0"
+asserts = "a human robot whose pad is unplugged runs its auton during AUTO"
+
+[[row]]
+id = "LOOP-07"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Strict AUTO lockout: every robot runs its auton and human input has no effect until TELEOP"
+impl = [
+  "pwrdrive/app/cli.py:359",
+  "pwrdrive/core/sim.py:1061",
+]
+existing = [
+  "tests/test_app_e2e.py::test_strict_mode_auton_scores_hands_off",
+]
+
+[[row]]
+id = "LOOP-08"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Human controls are zeroed after match end and the mechanism halts"
+impl = [
+  "pwrdrive/core/sim.py:1100",
+]
+existing = []
+[[row.new]]
+id = "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end"
+due = "P0"
+asserts = "after MATCH OVER: applied chassis command zero, no launch, roller and flywheel commands off"
+
+[[row]]
+id = "LOOP-09"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Pad hot plug: a pad connected at launch or mid session takes over its robot; unplugging hands that robot to the keyboard (first human) or idle"
+impl = [
+  "pwrdrive/app/cli.py:1106",
+  "pwrdrive/control/hid.py:697",
+]
+existing = [
+  "tests/test_hid.py::test_manager_hotplug_add_then_remove",
+  "tests/test_hid.py::test_manager_add_fills_lowest_empty_slot_and_survives_reconnect",
+  "tests/test_hid.py::test_connected_pad_drives_the_human_robot_the_way_the_app_wires_it",
+  "tests/test_app_e2e.py::test_connected_pad_drives_the_robot_through_the_real_loop",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"
+due = "P0"
+asserts = "a stub pad added mid session takes its robot; removed, the keyboard (first human) or idle takes over"
+
+[[row]]
+id = "LOOP-10"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Exactly one keyboard robot: the first human robot with no live pad; other human robots idle"
+impl = [
+  "pwrdrive/app/cli.py:249",
+]
+existing = [
+  "tests/test_hid.py::test_no_pad_connected_falls_back_to_the_keyboard",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles"
+due = "P0"
+asserts = "two human robots, no pads: the first has the keyboard, the second applies zero"
+
+[[row]]
+id = "LOOP-11"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Startup prints which source drives each robot and the pad's control map"
+impl = [
+  "pwrdrive/app/cli.py:193",
+  "pwrdrive/app/cli.py:206",
+]
+existing = [
+  "tests/test_app_e2e.py::test_connected_pad_drives_the_robot_through_the_real_loop",
+  "tests/test_hid.py::test_control_map_lines_name_the_pads_own_buttons",
+]
+[[row.new]]
+id = "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation): captured stdout of the real loop start contains every line _print_control_map produces for the stub pad, and the per-robot source line"
+
+[[row]]
+id = "LOOP-12"
+class = "NEW"
+classification = "PRESERVE"
+capability = "First launch help shows for 5 s then hides"
+impl = [
+  "pwrdrive/app/cli.py:716",
+]
+existing = [
+  "tests/test_ux_app.py::test_first_run_help_auto_shows_then_hides",
+]
+[[row.new]]
+id = "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation): with the DEFAULT duration (not a test argument) help is visible at 4.9 s and hidden at 5.1 s"
+
+[[row]]
+id = "LOOP-13"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "UX toasts show for 4 s, deduplicated, newest 4"
+impl = [
+  "pwrdrive/app/cli.py:699",
+  "pwrdrive/render/hud.py:747",
+]
+existing = [
+  "tests/test_ux_app.py::test_toast_expires_and_dedups",
+  "tests/test_ux_hud.py::test_toast_renders_without_clipping_the_panel",
+]
+
+[[row]]
+id = "LOOP-14"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Mesh auto detect: unset render.meshes turns meshes and feeds on when assets/build exists, else primitives plus a notice; an explicit value wins in windowed mode"
+impl = [
+  "pwrdrive/app/cli.py:77",
+]
+existing = [
+  "tests/test_ux_app.py::test_render_meshes_explicit_detection",
+  "tests/test_ux_app.py::test_explicit_config_always_wins_over_autodetect",
+  "tests/test_ux_app.py::test_autodetect_enables_meshes_when_cache_present",
+]
+
+[[row]]
+id = "LOOP-15"
+class = "NEW"
+classification = "PRESERVE"
+capability = "A dead render worker stops the app with an error instead of a frozen picture"
+impl = [
+  "pwrdrive/render/pipeline.py:568",
+  "pwrdrive/app/cli.py:1146",
+]
+existing = [
+  "tests/test_render_pipeline.py::test_worker_error_is_surfaced_not_swallowed",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error"
+due = "P0"
+asserts = "a worker that raises makes run_windowed exit with that error within 1 s; no frozen frame loop"
+
+[[row]]
+id = "LOOP-16"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Shot feedback text: spin up hold, turret hold, miss distance and side, hub inactive"
+impl = [
+  "pwrdrive/app/cli.py:492",
+]
+existing = [
+  "tests/test_ux_app.py::test_inactive_hub_miss_surfaces_a_reason_toast",
+  "tests/test_ux_app.py::test_active_hub_miss_stays_silent_no_false_toast",
+  "tests/test_ux_app.py::test_inactive_hub_miss_only_for_feedback_robots",
+]
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"
+due = "P0"
+asserts = "the spin up hold, turret hold and miss distance and side strings, exactly"
+
+[[row]]
+id = "LOOP-17"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Shot feedback text for G407: 'that one doesn't count'"
+impl = [
+  "pwrdrive/app/cli.py:570",
+]
+existing = [
+  "tests/test_app_e2e.py::test_out_of_zone_launch_tells_the_driver_it_did_not_count",
+]
+
+[[row]]
+id = "LOOP-18"
+class = "NEW"
+classification = "PRESERVE"
+capability = "The window event pump runs before the first HID enumeration (macOS needs it or no pad is found)"
+impl = [
+  "pwrdrive/app/cli.py:909",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration"
+due = "P0"
+asserts = "call order recorded through the pygame stub: pump before the first joystick count"
+
+[[row]]
+id = "LOOP-19"
+class = "NEW"
+classification = "PRESERVE"
+capability = "After a pad is plugged or unplugged the active binding labels and the AUTO human-drive mask are rebuilt"
+impl = [
+  "pwrdrive/app/cli.py:1105",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change"
+due = "P0"
+asserts = "HUD source label and the AUTO eligibility of that robot both change on the tick after the device event"
+
+[[row]]
+id = "LOOP-20"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Scripted and auton sources are shown the current State immediately before they are polled, every tick"
+impl = [
+  "pwrdrive/app/cli.py:382",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"
+due = "P0"
+asserts = "observe(state_k) precedes poll on tick k for every scripted and auton source; the link wrapper must keep this order"
+
+[[row]]
+id = "CTL-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Gamepad: stick translates in the field frame, other stick X rotates, radial deadband 0.12, expo 0.35"
+impl = [
+  "pwrdrive/control/hid.py:529",
+  "pwrdrive/control/hid.py:292",
+]
+existing = [
+  "tests/test_hid.py::test_hidsource_standard_layout_left_stick_translates",
+  "tests/test_hid.py::test_shape_stick_radial_deadband_preserves_direction",
+  "tests/test_hid.py::test_expo_is_sign_preserving_and_softens_center",
+  "tests/test_hid.py::test_hidsource_deadband_swallows_stick_drift",
+]
+
+[[row]]
+id = "CTL-02"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "controls.stick_layout: standard (default, LEFT translates) or 4765 (RIGHT translates)"
+impl = [
+  "pwrdrive/control/hid.py:537",
+  "pwrdrive/config/models.py:78",
+]
+existing = [
+  "tests/test_hid.py::test_hidsource_4765_layout_right_stick_translates",
+  "tests/test_hid.py::test_hidsource_4765_layout_left_stick_x_rotates",
+]
+
+[[row]]
+id = "CTL-03"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Pad buttons: right trigger/bumper toggles intake, B or X extake (A or Y on Switch), left trigger/bumper manual fire"
+impl = [
+  "pwrdrive/control/hid.py:553",
+]
+existing = [
+  "tests/test_hid.py::test_hidsource_triggers_and_buttons",
+  "tests/test_hid.py::test_digital_trigger_buttons_fire_intake_and_shoot",
+]
+
+[[row]]
+id = "CTL-04"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Pad north face button held stows the intake to TOP"
+impl = [
+  "pwrdrive/control/hid.py:562",
+]
+existing = []
+[[row.new]]
+id = "tests/test_hid.py::test_north_face_button_held_stows_to_top"
+due = "P0"
+asserts = "held gives stow, released clears it"
+
+[[row]]
+id = "CTL-05"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Pad type detected by name (Xbox, Switch Pro, generic) and refined from SDL's own mapping row"
+impl = [
+  "pwrdrive/control/hid.py:110",
+  "pwrdrive/control/hid.py:197",
+]
+existing = [
+  "tests/test_hid.py::test_detect_pad_type",
+  "tests/test_hid.py::test_switch_map_matches_the_measured_pro_controller",
+  "tests/test_hid.py::test_mapping_from_sdl_uses_the_pads_own_row",
+  "tests/test_hid.py::test_manager_refines_the_mapping_from_the_backends_sdl_row",
+]
+
+[[row]]
+id = "CTL-06"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Up to 5 pad slots; explicit `pad = padN` wins; other humans get a free slot unless controls.auto_bind_pads = false"
+impl = [
+  "pwrdrive/app/cli.py:166",
+  "pwrdrive/control/hid.py:590",
+]
+existing = [
+  "tests/test_hid.py::test_default_config_gives_the_human_robot_a_pad_slot",
+  "tests/test_hid.py::test_explicit_pad_bindings_keep_their_slots",
+  "tests/test_hid.py::test_manager_respects_max_slots_cap",
+  "tests/test_hid.py::test_manager_extra_pad_beyond_slots_is_ignored_with_message",
+]
+
+[[row]]
+id = "CTL-07"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Unplugging drops the intake latch so a reconnected pad does not start intaking"
+impl = [
+  "pwrdrive/control/hid.py:500",
+]
+existing = []
+[[row.new]]
+id = "tests/test_hid.py::test_unplug_clears_the_intake_latch"
+due = "P0"
+asserts = "latched intake is off after unplug and stays off on reconnect"
+
+[[row]]
+id = "CTL-08"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "`python -m pwrdrive.control.hid --probe` prints pad identity, mapping and live state"
+impl = [
+  "pwrdrive/control/hid.py:779",
+]
+existing = []
+byte = [
+  "pwrdrive/control/hid.py",
+]
+manual = "P8: run the probe with a real pad on the driving machine; output pasted into the gate record"
+
+[[row]]
+id = "CTL-09"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "Scripted TELEOP policy: seek nearest ball, return to own zone, hold while the path fires"
+impl = [
+  "pwrdrive/control/scripted.py:92",
+]
+existing = [
+  "tests/test_battleroom.py::test_scripted_source_outputs_zero_in_pre_match",
+]
+byte = [
+  "pwrdrive/control/scripted.py",
+]
+[[row.new]]
+id = "tests/test_gap_control.py::test_scripted_teleop_returns_to_zone_and_holds_while_firing"
+due = "unedited"
+asserts = "the return and score phases, not only the seek phase"
+
+[[row]]
+id = "CTL-10"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Auton `auton_shoot`: fire preloads from the start line, collect near the pile, return and fire again, never cross the centre line"
+impl = [
+  "pwrdrive/control/scripted.py:210",
+]
+existing = [
+  "tests/test_shooting.py::test_default_auton_scores_auto_fuel_across_seeds",
+  "tests/test_shooting.py::test_default_auton_drives_during_auto",
+  "tests/test_shooting.py::test_default_auton_never_violates_g403",
+  "tests/test_shooting.py::test_auton_is_deterministic_pure_function_of_state",
+]
+
+[[row]]
+id = "CTL-11"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "Auton recovery: sideways nudge after 0.8 s with no shot; 4 s of dry feed triggers Unclog"
+impl = [
+  "pwrdrive/control/scripted.py:284",
+  "pwrdrive/control/scripted.py:323",
+]
+existing = []
+byte = [
+  "pwrdrive/control/scripted.py",
+]
+[[row.new]]
+id = "tests/test_gap_control.py::test_auton_nudges_after_0_8_s_without_a_shot_and_unclogs_after_4_s_dry"
+due = "unedited"
+asserts = "both recovery timers"
+
+[[row]]
+id = "CTL-12"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "`auton = \"idle\"` keeps a robot still through AUTO with its preloads held"
+impl = [
+  "pwrdrive/core/sim.py:888",
+  "pwrdrive/core/sim.py:1091",
+]
+existing = [
+  "tests/test_shooting.py::test_idle_auton_opt_out_scores_nothing",
+]
+
+[[row]]
+id = "CTL-13"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Per robot config: name, alliance, control, auton, pad, start_pose, cameras; bad pad or auton strings are rejected"
+impl = [
+  "pwrdrive/config/models.py:1396",
+]
+existing = [
+  "tests/test_battleroom.py::test_battleroom_config_has_six_robots_3v3",
+]
+byte = [
+  "pwrdrive/config/models.py",
+]
+[[row.new]]
+id = "tests/test_gap_config.py::test_bad_pad_and_auton_strings_are_rejected"
+due = "P0"
+asserts = "ConfigError naming the bad value"
+
+[[row]]
+id = "CTL-14"
+class = "NEW"
+classification = "PRESERVE"
+capability = "With auton = idle the MECHANISM is suppressed through AUTO; that is a separate switch from the chassis exemption"
+impl = [
+  "pwrdrive/core/sim.py:890",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis"
+due = "P0"
+asserts = "idle auton: no launch and no roller in AUTO even when the chassis is driven by a human in sandbox mode"
+
+[[row]]
+id = "PHY-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Command clamp: vx and vy limited to 3.5 m/s each (square, 4.95 m/s diagonal), yaw to 7.60 rad/s; no slew limiter"
+impl = [
+  "pwrdrive/core/drivetrain.py:445",
+  "pwrdrive/dynamics/swerve.py:272",
+]
+existing = [
+  "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope",
+]
+
+[[row]]
+id = "PHY-02"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Command latency of 1 control tick"
+impl = [
+  "pwrdrive/core/drivetrain.py:392",
+]
+existing = [
+  "tests/test_domain_randomization.py::test_latency_ticks_delay_the_response_by_whole_ticks",
+]
+
+[[row]]
+id = "PHY-03"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Module azimuth is real state: first order loop at 4 1/s, 350 deg/s cap, 1.5 deg deadband; force follows the wheel's actual heading"
+impl = [
+  "pwrdrive/dynamics/swerve.py:562",
+]
+existing = [
+  "tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command",
+  "tests/test_module_azimuth.py::test_azimuth_rate_never_exceeds_the_identified_ceiling",
+  "tests/test_module_azimuth.py::test_module_state_resets_with_the_sim",
+]
+
+[[row]]
+id = "PHY-04"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Angle optimization: modules never turn more than 90 deg; a 180 deg reversal costs no steering"
+impl = [
+  "pwrdrive/dynamics/swerve.py:308",
+]
+existing = [
+  "tests/test_module_azimuth.py::test_optimization_is_on_and_bounds_the_excursion_at_90_deg",
+  "tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does",
+]
+
+[[row]]
+id = "PHY-05"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Drive torque law: velocity loop on the Kraken torque speed line with 70 A stator and 14 A supply limits; launch, droop, top speed and braking are outcomes"
+impl = [
+  "pwrdrive/dynamics/swerve.py:373",
+]
+existing = [
+  "tests/test_drive_torque.py::test_emergent_response_matches_the_hardware_identification",
+  "tests/test_drive_torque.py::test_acceleration_droops_with_speed",
+  "tests/test_drive_torque.py::test_terminal_velocity_exists_and_is_the_back_emf_limit",
+  "tests/test_drive_torque.py::test_braking_beats_acceleration_at_the_same_speed",
+  "tests/test_drive_torque.py::test_force_authority_is_symmetric_in_wheel_direction",
+]
+
+[[row]]
+id = "PHY-06"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Traction: each module's ground force stays inside mu times its share of the normal load (friction circle), mu 1.2"
+impl = [
+  "pwrdrive/dynamics/swerve.py:699",
+  "pwrdrive/core/drivetrain.py:771",
+]
+existing = [
+  "tests/test_traction.py::test_no_module_transmits_more_than_its_share_of_the_friction_budget",
+  "tests/test_traction.py::test_step_response_respects_traction_cap",
+  "tests/test_domain_randomization.py::test_wheel_cof_binds_at_the_bottom_of_its_range_and_not_at_the_top",
+]
+
+[[row]]
+id = "PHY-07"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Measured chassis normal force is capped at 4 times robot weight for traction, so a squeeze cannot add grip"
+impl = [
+  "pwrdrive/core/drivetrain.py:1091",
+]
+existing = [
+  "tests/test_fuel.py::test_sustained_plow_no_qacc_blowup",
+]
+byte = [
+  "pwrdrive/core/drivetrain.py",
+]
+[[row.new]]
+id = "tests/test_gap_drivetrain.py::test_normal_force_ceiling_is_four_times_weight"
+due = "P1"
+asserts = "the ceiling value itself under a squeeze"
+
+[[row]]
+id = "PHY-08"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Load transfer: braking pitches the nose down and loads the front wheels, cornering rolls the robot; force acts at the contact patch 0.25 m below the CoM"
+impl = [
+  "pwrdrive/core/drivetrain.py:805",
+  "pwrdrive/core/drivetrain.py:849",
+]
+existing = [
+  "tests/test_load_transfer.py::test_hard_braking_pitches_the_nose_down_and_launching_lifts_it",
+  "tests/test_load_transfer.py::test_braking_moves_the_load_onto_the_front_wheels",
+  "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside",
+  "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com",
+]
+
+[[row]]
+id = "PHY-09"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "The friction circle does NOT read load transfer by default (flag load_transfer_grip)"
+impl = [
+  "pwrdrive/core/drivetrain.py:781",
+  "pwrdrive/config/models.py:307",
+]
+existing = [
+  "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to",
+]
+
+[[row]]
+id = "PHY-10"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Tipping: a robot can tip about its wheel track; drive authority fades from 18 to 32 deg of tilt; a tipped robot only brakes (frame drag)"
+impl = [
+  "pwrdrive/core/drivetrain.py:735",
+  "pwrdrive/core/drivetrain.py:772",
+]
+existing = [
+  "tests/test_load_transfer.py::test_a_high_cg_robot_tips_over_the_module_track",
+  "tests/test_contact_stability.py::test_depot_pile_drive_in_stays_upright_and_contained",
+]
+byte = [
+  "pwrdrive/core/drivetrain.py",
+]
+[[row.new]]
+id = "tests/test_gap_drivetrain.py::test_authority_fades_between_18_and_32_degrees_and_a_tipped_robot_only_drags"
+due = "P1"
+asserts = "authority at 18, 25 and 32 degrees; a tipped robot gets drag only"
+
+[[row]]
+id = "PHY-11"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Wheel support: only corners with terrain in reach (downward rays) can push; an airborne robot has no traction"
+impl = [
+  "pwrdrive/core/drivetrain.py:1061",
+  "pwrdrive/core/drivetrain.py:1091",
+]
+existing = [
+  "tests/test_wheel_support.py::test_airborne_robot_pinned_on_a_wall_has_no_shove_authority",
+  "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels",
+  "tests/test_wheel_support.py::test_crest_transition_unloads_half_the_modules",
+  "tests/test_wheel_support.py::test_flat_carpet_drive_is_bit_identical",
+]
+note = "After F-SPLIT these tests describe the CAD session too. Before it they did not (SPEC 1.2)."
+
+[[row]]
+id = "PHY-12"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "High centring: load on the frame brakes the robot (belly drag 0.15 on the BUMP, 0.35 on carpet)"
+impl = [
+  "pwrdrive/core/drivetrain.py:986",
+  "pwrdrive/core/model.py:226",
+]
+existing = [
+  "tests/test_wheel_support.py::test_slow_bump_approach_high_centres_and_cannot_drive_across",
+  "tests/test_wheel_support.py::test_high_centred_robot_can_still_back_off_the_way_it_came",
+  "tests/test_bump_terrain.py::test_a_crawling_approach_strands_the_robot_on_the_crest",
+]
+note = "After F-SPLIT these tests describe the CAD session too."
+
+[[row]]
+id = "PHY-13"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Battery sag: bus relaxes toward 11.42 V minus 0.050 ohm times total draw, 40 ms time constant, regen raises it"
+impl = [
+  "pwrdrive/dynamics/swerve.py:470",
+]
+existing = [
+  "tests/test_drive_torque.py::test_pack_sag_removes_authority",
+  "tests/test_drive_torque.py::test_launch_bus_reaches_the_measured_depth",
+  "tests/test_drive_torque.py::test_bus_does_not_limit_cycle",
+]
+
+[[row]]
+id = "PHY-14"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Brownout: below 6.75 V drive output goes to zero; it returns after 0.10 s above 7.5 V"
+impl = [
+  "pwrdrive/dynamics/swerve.py:490",
+]
+existing = [
+  "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers",
+  "tests/test_power.py::test_recovery_waits_out_the_dwell_from_a_healthy_pack",
+  "tests/test_power.py::test_a_spin_up_plus_full_throttle_sags_the_bus_more_than_driving_alone",
+]
+[[row.new]]
+id = "tests/test_robot_link.py::test_sensor_frame_reports_brownout_when_the_bus_sags"
+due = "P2"
+kind = "feature"
+asserts = "REPLACES the v1 Driver Station brownout test (that indicator is not promised): the brownout flag of the sensor frame follows Sim.power_state through a forced sag and recovery"
+
+[[row]]
+id = "PHY-15"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Accessory load: wrist, roller (18.5 A, 61 A inrush), index 12 A, flywheel up to 60 A and an endgame climber load draw from the same battery"
+impl = [
+  "pwrdrive/dynamics/power.py:154",
+  "pwrdrive/core/sim.py:1203",
+]
+existing = [
+  "tests/test_power.py::test_every_mechanism_reaches_the_accessory_total",
+  "tests/test_power.py::test_the_flywheel_spends_the_current_limit_to_spin_up_and_to_recover_a_shot",
+  "tests/test_power.py::test_the_three_d_sim_bus_moves_when_a_mechanism_runs",
+]
+
+[[row]]
+id = "PHY-16"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Holonomic drive path (`drive_model = \"chassis\"`) with accel/decel slew and anti windup, kept as an A/B reference"
+impl = [
+  "pwrdrive/core/drivetrain.py:600",
+  "pwrdrive/core/drivetrain.py:465",
+]
+existing = [
+  "tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command",
+]
+byte = [
+  "pwrdrive/core/drivetrain.py",
+]
+[[row.new]]
+id = "tests/test_gap_drivetrain.py::test_chassis_drive_model_slew_and_anti_windup"
+due = "P1"
+asserts = "slew limits and no windup after a stall"
+
+[[row]]
+id = "PHY-17"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Drive feel: full speed release stops in 0.5 to 1.0 m within 0.6 s; wall release goes dead; no overshoot on direction change"
+impl = [
+  "pwrdrive/core/drivetrain.py:674",
+]
+existing = [
+  "tests/test_drive_feel.py::test_release_stop_bites",
+  "tests/test_drive_feel.py::test_wall_release_goes_dead",
+  "tests/test_drive_feel.py::test_transitions_no_overshoot_or_rubber_banding",
+  "tests/test_drive_feel.py::test_rotation_release_brakes_symmetric_with_linear",
+  "tests/test_drive_feel.py::test_applied_force_is_continuous_between_substeps",
+]
+
+[[row]]
+id = "PHY-18"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Pushing: an idle robot resists and creeps; two robots head on stall; bumpers do not interpenetrate"
+impl = [
+  "pwrdrive/core/drivetrain.py:674",
+  "pwrdrive/core/model.py:1449",
+]
+existing = [
+  "tests/test_pushing.py::test_idle_robot_resists_shove_but_can_be_moved_slowly",
+  "tests/test_pushing.py::test_head_on_full_command_stalls_near_static",
+  "tests/test_pushing.py::test_idle_drivetrain_actually_applies_force",
+]
+
+[[row]]
+id = "PHY-19"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Held push into a wall is limited by motor stall and sagging battery, not by traction"
+impl = [
+  "pwrdrive/dynamics/swerve.py:423",
+]
+existing = [
+  "tests/test_drive_feel.py::test_wall_push_held_saturates_the_motor_not_the_traction_cap",
+  "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match",
+]
+
+[[row]]
+id = "PHY-20"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Contact stability: pinned ball, T-bone in the pile, 3 robot wall squeeze and slow sumo never launch a robot (504 balls in three of the four)"
+impl = [
+  "pwrdrive/core/model.py:1448",
+  "pwrdrive/core/model.py:1638",
+]
+existing = [
+  "tests/test_contact_stability.py::test_wedge_single_ball_pinch_is_stalemate",
+  "tests/test_contact_stability.py::test_tbone_at_speed_in_pile",
+  "tests/test_contact_stability.py::test_three_robot_wall_squeeze",
+  "tests/test_contact_stability.py::test_slow_sumo_near_fuel",
+  "tests/test_contact_stability.py::test_full_command_cross_field_ram_is_contained",
+]
+
+[[row]]
+id = "PHY-21"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Robot body colliders: 0.9144 m square box from 0.06 to 0.50 m, four 44.5 mm wheel spheres, one intake capsule. Turret, climber and arm have NO own collider"
+impl = [
+  "pwrdrive/core/model.py:762",
+  "pwrdrive/core/model.py:783",
+  "pwrdrive/core/model.py:815",
+]
+existing = [
+  "tests/test_load_transfer.py::test_the_support_polygon_is_the_module_track_not_the_bumper",
+]
+[[row.new]]
+id = "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest"
+due = "P0"
+asserts = "every robot collider geom (name, type, size, contype, conaffinity, group) equals tests/scenarios/colliders_v1.toml; a new or removed collider fails"
+
+[[row]]
+id = "PHY-22"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Intake capsule moves with the wrist; hits walls, hub, tower, outpost, bump, trench legs and robots; passes through balls, carpet and trench ceilings"
+impl = [
+  "pwrdrive/core/model.py:245",
+  "pwrdrive/core/sim.py:1263",
+]
+existing = [
+  "tests/test_intake_collision.py::test_deployed_intake_stops_the_robot_short_of_the_wall",
+  "tests/test_intake_collision.py::test_intake_collider_never_touches_fuel_or_the_carpet",
+]
+
+[[row]]
+id = "PHY-23"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Intake damage: hits above 1.2 m/s closing speed add damage in [0, 1]; at 1.0 the intake is flagged destroyed. Signal only, the intake keeps working"
+impl = [
+  "pwrdrive/core/sim.py:1278",
+  "pwrdrive/core/sim.py:1323",
+]
+existing = [
+  "tests/test_intake_collision.py::test_full_throttle_wall_slam_damages_the_intake",
+  "tests/test_intake_collision.py::test_intaking_against_a_wall_is_free",
+  "tests/test_shooting.py::test_intake_impact_emitted_on_two_robot_hit",
+  "tests/test_shooting.py::test_no_intake_impact_when_intake_stowed",
+  "tests/test_intake_collision.py::test_intake_damage_is_deterministic",
+]
+
+[[row]]
+id = "PHY-24"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Dragging a lowered intake over the BUMP damages it; about 6 strikes destroy it"
+impl = [
+  "pwrdrive/core/sim.py:1387",
+]
+existing = [
+  "tests/test_bump_terrain.py::test_a_deployed_intake_fouls_the_bump_and_a_raised_one_does_not",
+  "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed",
+  "tests/test_bump_terrain.py::test_ordinary_play_never_touches_the_intake",
+]
+
+[[row]]
+id = "PHY-25"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Raised intake under a trench: robot stopped at its pre tick pose, intake destroyed, TRENCH_STRIKE event"
+impl = [
+  "pwrdrive/core/sim.py:1402",
+]
+existing = [
+  "tests/test_intake_collision.py::test_intake_at_top_cannot_pass_the_trench",
+  "tests/test_intake_collision.py::test_intake_at_bottom_passes_the_trench",
+]
+
+[[row]]
+id = "PHY-26"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Wrist: second order, gravity asymmetric travel with 50 ms dead time and a 20 A limit; idles at MIDDLE, starts resting at BOTTOM"
+impl = [
+  "pwrdrive/dynamics/wrist.py:66",
+  "pwrdrive/core/sim.py:902",
+]
+existing = [
+  "tests/test_wrist.py::test_the_ten_measured_transits_are_reproduced",
+  "tests/test_wrist.py::test_the_four_routine_moves_land_on_their_measured_times",
+  "tests/test_wrist.py::test_the_command_dead_time_delays_motion_onset",
+  "tests/test_intake_collision.py::test_wrist_cmd_defaults_to_the_legacy_derived_pose",
+]
+
+[[row]]
+id = "PHY-27"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "BUMP: 15 deg ramps to 0.165 m; crossing costs time; full speed crossing hops less than 0.16 m and lands upright"
+impl = [
+  "pwrdrive/core/model.py:443",
+]
+existing = [
+  "tests/test_bump_terrain.py::test_a_committed_crossing_works_at_every_wrist_pose",
+  "tests/test_bump_terrain.py::test_crossing_costs_real_time_against_matched_flat_carpet",
+  "tests/test_bump_terrain.py::test_no_crossing_launches_the_robot",
+  "tests/test_contact_stability.py::test_bump_crossing_full_speed_center",
+  "tests/test_contact_stability.py::test_bump_crossing_full_speed_partial_edge",
+  "tests/test_contact_stability.py::test_bump_crossing_full_speed_hub_side_edge",
+  "tests/test_field.py::test_bump_crossing_at_2ms",
+]
+note = "After F-SPLIT these tests describe the CAD session too. A-BUMP-1 runs all 37 nodes of the four bump files."
+
+[[row]]
+id = "PHY-28"
+class = "NEW"
+classification = "PRESERVE"
+capability = "TRENCH: 0.5652 m ceiling collider and legs; the 0.5 m robot drives under"
+impl = [
+  "pwrdrive/core/model.py:534",
+]
+existing = [
+  "tests/test_field.py::test_trench_ceiling_at_exact_clearance",
+  "tests/test_field.py::test_short_robot_passes_under_trench",
+]
+[[row.new]]
+id = "tests/test_field.py::test_robot_taller_than_the_trench_ceiling_is_blocked"
+due = "P5"
+kind = "feature"
+asserts = "at the height P5 settles"
+
+[[row]]
+id = "PHY-29"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Walls: 0.508 m guardrails, 2.0 m alliance walls, 0.5 m outward pad so fast balls do not tunnel"
+impl = [
+  "pwrdrive/core/model.py:394",
+]
+existing = [
+  "tests/test_field.py::test_walls_contain_robot_driven_outward_10s",
+  "tests/test_field.py::test_walls_contain_fast_balls",
+  "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed",
+  "tests/test_contact_stability.py::test_alliance_walls_are_full_height",
+]
+
+[[row]]
+id = "PHY-30"
+class = "NEW"
+classification = "PRESERVE"
+capability = "HUB, TOWER and OUTPOST are solid boxes for robots and balls"
+impl = [
+  "pwrdrive/core/model.py:427",
+]
+existing = [
+  "tests/test_meshes.py::test_hub_collider_is_cad_base_slice_not_full_bbox",
+]
+[[row.new]]
+id = "tests/test_protrusion_collision.py::test_robot_and_ball_first_contact_with_hub_tower_outpost"
+due = "P0"
+asserts = "a robot AND a ball each reach HUB, TOWER and OUTPOST; the first non-carpet contact pair is the intended one; neither passes through"
+
+[[row]]
+id = "PHY-31"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "DEPOT curbs hold balls but do not touch robots, so a robot can nose into the tray"
+impl = [
+  "pwrdrive/core/model.py:579",
+  "pwrdrive/core/model.py:1633",
+]
+existing = [
+  "tests/test_field.py::test_depot_curb_excluded_from_robot_contact",
+  "tests/test_field.py::test_robot_noses_into_depot_without_climbing_curb",
+  "tests/test_field.py::test_depot_retains_staged_fuel_at_rest",
+]
+
+[[row]]
+id = "PHY-32"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Field geometry is one TOML generated from CAD"
+impl = [
+  "pwrdrive/core/model.py:327",
+  "assets/field/rebuilt_2026.toml:1",
+]
+existing = [
+  "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad",
+  "tests/test_meshes.py::test_manual_dims_are_sane_vs_cad",
+  "tests/test_sim2d.py::test_field_geometry_comes_from_the_toml",
+]
+
+[[row]]
+id = "PHY-33"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Start pose checks: overlap with walls, trench legs or another robot raises ConfigError; outside own zone only warns"
+impl = [
+  "pwrdrive/core/sim.py:1487",
+]
+existing = [
+  "tests/test_shooting.py::test_spawn_validation_trench_overlap_raises",
+  "tests/test_shooting.py::test_spawn_validation_sees_the_deployed_intake",
+  "tests/test_shooting.py::test_spawn_validation_legal_pose_ok",
+]
+[[row.new]]
+id = "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"
+due = "P0"
+asserts = "robot on robot raises ConfigError; out of zone warns and continues"
+
+[[row]]
+id = "PHY-34"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Robots with no start_pose are auto placed on their start line; a lone robot faces the widest gap"
+impl = [
+  "pwrdrive/core/model.py:675",
+]
+existing = [
+  "tests/test_drive_feel.py::test_default_lone_spawn_has_open_runway",
+]
+
+[[row]]
+id = "PHY-35"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Solver settings pinned (Newton, 20 iterations, 4 ms, pyramidal, single thread); threads other than 1 raises"
+impl = [
+  "pwrdrive/core/model.py:1366",
+  "pwrdrive/config/models.py:85",
+]
+existing = [
+  "tests/test_polish.py::test_solver_threads_must_be_one_at_model_build",
+]
+
+[[row]]
+id = "PHY-36"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Robot mass 57 kg, yaw inertia 6.4, CoM 0.25 m, all six robots share one set of parameters"
+impl = [
+  "pwrdrive/config/models.py:137",
+  "pwrdrive/core/model.py:750",
+]
+existing = [
+  "tests/test_domain_randomization.py::test_mass_reaches_both_the_solver_and_the_acceleration",
+  "tests/test_domain_randomization.py::test_moi_reaches_the_yaw_response",
+]
+
+[[row]]
+id = "PHY-37"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Intake damage is counted per consecutive contact episode of a pair, from the aggressor-relative velocity of the contact point, with incremental impulse credit"
+impl = [
+  "pwrdrive/core/sim.py:1278",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"
+due = "P0"
+asserts = "one long contact is one episode; two robots closing at the same speed split blame by who moved; a rotating strike counts point velocity, not centre velocity"
+
+[[row]]
+id = "GAME-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "504 balls staged per the manual: 24 per depot, 24 per chute, up to 3 preloads per robot, rest in the neutral box with seeded jitter"
+impl = [
+  "pwrdrive/core/fuel.py:385",
+  "pwrdrive/config/models.py:904",
+]
+existing = [
+  "tests/test_fuel.py::test_staging_counts_and_layout",
+  "tests/test_battleroom.py::test_six_robot_staging_count_exact",
+  "tests/test_fuel.py::test_staging_determinism_two_resets",
+]
+
+[[row]]
+id = "GAME-02"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "Staged balls are never placed inside a robot's start footprint"
+impl = [
+  "pwrdrive/core/fuel.py:457",
+]
+existing = [
+  "tests/test_battleroom.py::test_six_robot_reset_is_legal",
+]
+byte = [
+  "pwrdrive/core/fuel.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_no_ball_is_staged_inside_a_start_footprint_on_a_pile_or_tray"
+due = "unedited"
+asserts = "start poses on the pile and on a tray"
+
+[[row]]
+id = "GAME-03"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Staging settles for 0.4 s inside reset so t=0 starts at rest"
+impl = [
+  "pwrdrive/core/sim.py:734",
+]
+existing = [
+  "tests/test_fuel.py::test_settle_quality",
+  "tests/test_battleroom.py::test_six_robots_hold_position_when_idle",
+]
+
+[[row]]
+id = "GAME-04"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Balls are rigid 215 g, 0.15 m spheres that bounce, roll and scatter when plowed"
+impl = [
+  "pwrdrive/core/model.py:1481",
+  "pwrdrive/core/model.py:1584",
+]
+existing = [
+  "tests/test_fuel.py::test_scatter_displaces_pile",
+  "tests/test_fuel.py::test_no_tunneling_high_speed_plow",
+  "tests/test_fuel.py::test_sustained_plow_no_qacc_blowup",
+]
+byte = [
+  "pwrdrive/core/model.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_ball_bounce_coast_mass_radius_and_rolling_mode"
+due = "P0"
+asserts = "bounce height, coast distance (about 3.5 m), 215 g, 0.15 m, condim 6 rolling resistance"
+
+[[row]]
+id = "GAME-05"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "A ball that leaves the field goes to the chute at that end and is fed back"
+impl = [
+  "pwrdrive/core/fuel.py:326",
+]
+existing = [
+  "tests/test_fuel.py::test_ball_that_leaves_the_field_returns_through_the_human_player",
+  "tests/test_fuel.py::test_out_of_bounds_recovery_is_off_when_the_margin_is_negative",
+]
+
+[[row]]
+id = "GAME-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Scripted human player: feeds one ball per 1.0 s while an alliance robot is within 3.0 m of its outpost"
+impl = [
+  "pwrdrive/core/sim.py:1123",
+  "pwrdrive/core/fuel.py:305",
+]
+existing = [
+  "tests/test_fuel.py::test_ball_that_leaves_the_field_returns_through_the_human_player",
+  "tests/test_fuel.py::test_chute_release",
+]
+byte = [
+  "pwrdrive/core/sim.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"
+due = "P0"
+asserts = "1.0 s interval, 3.0 m radius, own alliance only, config off switch"
+
+[[row]]
+id = "GAME-07"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Ball states and legal transitions are enforced"
+impl = [
+  "pwrdrive/core/fuel.py:71",
+]
+existing = [
+  "tests/test_fuel.py::test_state_machine_legal_transitions_only",
+  "tests/test_fuel.py::test_parked_balls_bit_inert",
+]
+
+[[row]]
+id = "GAME-08"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Capture needs contact with the live roller, wrist down, 3 ticks of dwell and a seeded roll"
+impl = [
+  "pwrdrive/core/intake.py:439",
+]
+existing = [
+  "tests/test_shooting.py::test_capture_reach_is_the_live_roller_not_a_fixed_forward_box",
+  "tests/test_wrist.py::test_the_three_d_host_cannot_intake_with_the_wrist_raised",
+  "tests/test_fuel.py::test_capture_roll_determinism",
+  "tests/test_field.py::test_depot_intake_captures_balls_deterministically",
+]
+
+[[row]]
+id = "GAME-09"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Capture falls with speed above 1.1 m/s and with approach angle; reversing captures nothing"
+impl = [
+  "pwrdrive/core/intake.py:401",
+]
+existing = [
+  "tests/test_intake_speed.py::test_capture_is_full_rate_through_the_sweet_spot",
+  "tests/test_intake_speed.py::test_fast_approach_mostly_fails",
+  "tests/test_intake_speed.py::test_reversing_over_fuel_captures_nothing",
+  "tests/test_shooting.py::test_capture_falls_off_with_approach_angle",
+]
+[[row.new]]
+id = "tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps"
+due = "P0"
+asserts = "STRENGTHENED (reviewer note): full rate at 1.05 m/s, reduced at 1.3 m/s, with the default config"
+
+[[row]]
+id = "GAME-10"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "A ball that is overrun, or met by a full path, is thrown sideways out of the mouth"
+impl = [
+  "pwrdrive/core/intake.py:584",
+]
+existing = [
+  "tests/test_intake_speed.py::test_fast_approach_bounces_the_ball_away",
+  "tests/test_intake_speed.py::test_an_overrun_ball_leaves_the_mouth_sideways",
+  "tests/test_intake_speed.py::test_a_full_path_shoves_a_ball_aside_instead_of_bulldozing_it",
+]
+
+[[row]]
+id = "GAME-11"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Path holds 3 balls in a serial queue, 2.2 s empty transit, balls stay visible inside the robot"
+impl = [
+  "pwrdrive/core/intake.py:690",
+  "pwrdrive/core/intake.py:731",
+]
+existing = [
+  "tests/test_fuel.py::test_path_capacity_enforced",
+  "tests/test_shooting.py::test_the_queue_is_serial_not_parallel_timers",
+  "tests/test_shooting.py::test_a_carried_ball_is_inside_the_robot_the_whole_way_through",
+  "tests/test_intake_speed.py::test_the_path_cannot_feed_faster_than_the_robot_has_ever_fed",
+]
+[[row.new]]
+id = "tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation): default config, one ball, capture to shot exit takes 2.20 s within one tick"
+
+[[row]]
+id = "GAME-12"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Jams: seeded jams at the mouth and path end; only a new ball or Unclog clears them"
+impl = [
+  "pwrdrive/core/intake.py:661",
+]
+existing = [
+  "tests/test_shooting.py::test_jam_blocks_the_path_until_a_new_ball_shoves_it_through",
+  "tests/test_shooting.py::test_a_jam_never_clears_itself_no_matter_how_long_the_path_sits",
+  "tests/test_shooting.py::test_the_shove_has_to_travel_up_the_intestine_first",
+  "tests/test_intake_speed.py::test_crawling_jams_at_the_intake_more_than_the_sweet_spot",
+]
+
+[[row]]
+id = "GAME-13"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Fire is automatic when a ball reaches the muzzle; shooting.manual_fire = true makes it wait for the trigger"
+impl = [
+  "pwrdrive/core/shooting.py:311",
+]
+existing = [
+  "tests/test_shooting.py::test_preloads_auto_fire_serially_no_shoot_input",
+  "tests/test_shooting.py::test_manual_fire_holds_until_trigger",
+  "tests/test_shooting.py::test_manual_fire_full_loop_needs_trigger",
+]
+
+[[row]]
+id = "GAME-14"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Preloads are held in PRE MATCH and released at match start, or when a human runs the intake early"
+impl = [
+  "pwrdrive/core/intake.py:322",
+  "pwrdrive/core/sim.py:880",
+]
+existing = [
+  "tests/test_shooting.py::test_preloads_do_not_self_fire_in_pre_match",
+  "tests/test_shooting.py::test_pre_match_intake_unstages_preloads",
+  "tests/test_shooting.py::test_r_reset_restages_preloads",
+]
+
+[[row]]
+id = "GAME-15"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Extake (Unclog) ejects the ball nearest the MOUTH, one per 5 ticks"
+impl = [
+  "pwrdrive/core/intake.py:789",
+]
+existing = [
+  "tests/test_shooting.py::test_extake_unclogs_the_ball_nearest_the_mouth",
+  "tests/test_fuel.py::test_extake_returns_ball_to_play",
+]
+
+[[row]]
+id = "GAME-16"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Per robot jam count, shot exit flag and dry feed counter in State"
+impl = [
+  "pwrdrive/core/intake.py:374",
+]
+existing = [
+  "tests/test_shooting.py::test_feed_dry_counts_only_while_intaking_and_resets_on_a_turret_exit",
+  "tests/test_shooting.py::test_schema_v7_and_fixed_width",
+]
+
+[[row]]
+id = "GAME-17"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Flywheel: setpoint 135 RPM/m + 1928, clamped 1500 to 3000, current limited ramp, 12.7% dip per ball"
+impl = [
+  "pwrdrive/core/shooter.py:115",
+  "pwrdrive/core/shooter.py:120",
+]
+existing = [
+  "tests/test_shooter.py::test_spin_up_takes_the_measured_time",
+  "tests/test_shooter.py::test_ball_sags_the_wheels_and_they_recover",
+  "tests/test_shooter.py::test_both_wheels_gate_the_shot",
+]
+
+[[row]]
+id = "GAME-18"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Turret tracks its own hub at up to 4 rad/s with lag, leads for robot motion, parks forward when empty"
+impl = [
+  "pwrdrive/core/shooter.py:134",
+  "pwrdrive/core/ballistics.py:80",
+]
+existing = [
+  "tests/test_shooter.py::test_tracking_lag_matches_the_measured_slope",
+  "tests/test_shooter.py::test_turret_cannot_track_a_76_rad_per_s_chassis_spin",
+  "tests/test_shooter.py::test_turret_slews_instead_of_teleporting",
+]
+byte = [
+  "pwrdrive/core/shooter.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_turret_leads_while_translating_and_parks_when_empty"
+due = "P1"
+asserts = "lead angle sign and size at 2 m/s crossfield; park at zero when the path is empty"
+
+[[row]]
+id = "GAME-19"
+class = "NEW"
+classification = "PRESERVE"
+capability = "A ball is held only for spin up or turret aim (4.58 deg); there is no range, zone or line of sight gate"
+impl = [
+  "pwrdrive/core/shooting.py:530",
+]
+existing = [
+  "tests/test_shooting.py::test_the_only_reasons_a_ball_is_held_are_the_two_in_the_robot_code",
+  "tests/test_shooting.py::test_another_robot_on_the_line_does_not_block_the_shot",
+  "tests/test_shooting.py::test_range_is_the_flywheel_saturating_not_a_gate",
+  "tests/test_shooter.py::test_disabled_shooter_drops_the_mechanism_gates",
+]
+[[row.new]]
+id = "tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance"
+due = "P0"
+asserts = "STRENGTHENED (reviewer note): held at 0.081 rad of turret error, fired at 0.079 rad, default config"
+
+[[row]]
+id = "GAME-20"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Shot is a real arc from the muzzle at 60 deg with no air drag, plus robot velocity; the ball passes through robots in flight"
+impl = [
+  "pwrdrive/core/shooting.py:401",
+  "pwrdrive/core/ballistics.py:115",
+]
+existing = [
+  "tests/test_shooting.py::test_ball_leaves_the_muzzle_along_the_turret",
+  "tests/test_shooting.py::test_a_launched_ball_is_a_visible_object_the_whole_way",
+  "tests/test_shooter.py::test_exit_speed_tracks_the_wheels_and_lands_the_ball_where_it_was_aimed",
+  "tests/test_shooting.py::test_arrival_tick_is_the_balls_own_flight_not_a_schedule",
+]
+byte = [
+  "pwrdrive/core/shooting.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_shot_carries_robot_velocity"
+due = "P1"
+asserts = "landing point shifts by robot velocity times flight time"
+
+[[row]]
+id = "GAME-21"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Scores by falling through the 1.059 m wide hub opening at 1.829 m; a miss lands and can be collected, or bounces off hub, tower or outpost"
+impl = [
+  "pwrdrive/core/ballistics.py:184",
+  "pwrdrive/core/shooting.py:491",
+]
+existing = [
+  "tests/test_shooter.py::test_an_aim_error_misses_by_exactly_the_geometry",
+  "tests/test_shooting.py::test_a_missed_shot_lands_on_the_field_and_can_be_collected",
+  "tests/test_shooter.py::test_a_missed_shot_never_reaches_the_match_fsm",
+]
+byte = [
+  "pwrdrive/core/ballistics.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_missed_shot_strikes_a_structure_in_flight_and_is_recollected"
+due = "P1"
+asserts = "a miss that hits the hub side bounces; the landed ball is captured again by an intake"
+
+[[row]]
+id = "GAME-22"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Scored and inactive hub balls return after 1.5 s from one of 4 exits into the neutral zone"
+impl = [
+  "pwrdrive/core/shooting.py:614",
+]
+existing = [
+  "tests/test_shooting.py::test_recirculation_returns_ball_in_play_at_hub_exit",
+  "tests/test_shooting.py::test_missed_shot_still_recirculates",
+]
+byte = [
+  "pwrdrive/core/shooting.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_recirculation_delay_is_1_5_s_and_the_exit_pick_is_seeded"
+due = "P1"
+asserts = "delay in ticks; same seed same exit, different seed can differ"
+
+[[row]]
+id = "GAME-23"
+class = "NEW"
+classification = "PRESERVE"
+capability = "G407: a shot launched with bumpers outside the own zone does not score; a MAJOR foul (15) only with shooting.policy = miss_eject"
+impl = [
+  "pwrdrive/core/shooting.py:586",
+]
+existing = [
+  "tests/test_shooting.py::test_out_of_zone_still_launches_but_does_not_score",
+  "tests/test_shooting.py::test_g407_foul_in_miss_eject_mode",
+  "tests/test_shooting.py::test_g407_no_foul_in_default_refuse_mode",
+]
+[[row.new]]
+id = "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"
+due = "P0"
+asserts = "STRENGTHENED (reviewer note): the opponent's score rises by exactly 15"
+
+[[row]]
+id = "GAME-24"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "G403: a robot fully over the centre line in AUTO gives the opponent 15 points once"
+impl = [
+  "pwrdrive/core/sim.py:1155",
+]
+existing = [
+  "tests/test_shooting.py::test_g403_fully_across_center_in_auto_fouls_once",
+  "tests/test_shooting.py::test_g403_partial_center_overlap_no_foul",
+]
+
+[[row]]
+id = "GAME-25"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "Match clock: AUTO 20 s, TRANSITION 10, four 25 s SHIFTS, ENDGAME 30, 160 s total"
+impl = [
+  "pwrdrive/core/match.py:150",
+]
+existing = [
+  "tests/test_match.py::test_durations_match_ground_truth",
+  "tests/test_match.py::test_resolve_period_at_every_boundary",
+  "tests/test_match.py::test_full_match_timeline_transitions",
+]
+byte = [
+  "pwrdrive/core/match.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_full_160_s_match_runs_in_the_sim_with_every_period_transition"
+due = "unedited"
+asserts = "8,000 ticks in Sim; every period boundary at its tick"
+
+[[row]]
+id = "GAME-26"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Hub schedule: AUTO leader's hub off in SHIFTS 1 and 3, the other in 2 and 4; ties use a seeded coin; warning state for 3 s"
+impl = [
+  "pwrdrive/core/match.py:234",
+  "pwrdrive/core/match.py:342",
+]
+existing = [
+  "tests/test_match.py::test_hub_schedule_both_game_data_values",
+  "tests/test_match.py::test_hub_schedule_tie_uses_injected_rng",
+  "tests/test_match.py::test_hub_warning_first_3s_of_inactivity",
+  "tests/test_match.py::test_game_data_latches_at_auto_end_plus_3s",
+]
+
+[[row]]
+id = "GAME-27"
+class = "NEW"
+classification = "PRESERVE"
+capability = "3 s grace after AUTO, after hub shut off and after match end"
+impl = [
+  "pwrdrive/core/match.py:404",
+]
+existing = [
+  "tests/test_match.py::test_grace_window_after_hub_deactivation",
+  "tests/test_match.py::test_grace_window_after_match_end",
+  "tests/test_match.py::test_auto_latch_counts_in_flight_balls",
+  "tests/test_match.py::test_exact_boundary_grace_3s_inclusive",
+]
+[[row.new]]
+id = "tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"
+due = "P0"
+asserts = "STRENGTHENED (reviewer note): the AUTO end and the match end boundaries are each tested at the boundary tick and one tick later"
+
+[[row]]
+id = "GAME-28"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Shots before the match starts score nothing"
+impl = [
+  "pwrdrive/core/shooting.py:598",
+]
+existing = [
+  "tests/test_shooting.py::test_prematch_autofire_scores_nothing",
+]
+note = "The existing test stays but proves nothing alone: it launches zero balls."
+[[row.new]]
+id = "tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation; the old test launched zero balls): preloads unstaged by running the intake, at least one launch and one on-target arrival WITNESSED, no credit; also a ball launched before M that lands after M"
+
+[[row]]
+id = "GAME-29"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Points and ranking points: fuel 1, foul credit 5/15, energized/supercharged/traversal by event tier, win 3, tie 1"
+impl = [
+  "pwrdrive/core/scoring.py:203",
+]
+existing = [
+  "tests/test_scoring.py::test_fuel_worth_one_point_both_phases",
+  "tests/test_scoring.py::test_foul_credits_5_and_15_to_opponent",
+  "tests/test_scoring.py::test_rp_thresholds_per_tier_exact_equality",
+  "tests/test_scoring.py::test_win_tie_rp",
+  "tests/test_match.py::test_event_tier_threaded_to_score_state",
+]
+
+[[row]]
+id = "GAME-30"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Tower points, minor fouls, cards, disabled, disqualified flags"
+impl = [
+  "pwrdrive/core/scoring.py:236",
+  "pwrdrive/core/scoring.py:279",
+]
+existing = [
+  "tests/test_scoring.py::test_teleop_tower_levels_10_20_30",
+  "tests/test_scoring.py::test_auto_tower_max_two_robots",
+  "tests/test_scoring.py::test_flag_injection_recorded",
+  "tests/test_scoring.py::test_dq_zeroes_match_points",
+]
+
+[[row]]
+id = "GAME-31"
+class = "NEW"
+classification = "PRESERVE"
+capability = "match.practice_mode = false starts the match at reset"
+impl = [
+  "pwrdrive/core/sim.py:703",
+]
+existing = [
+  "tests/test_record_resim.py::test_resimulation_bit_identical",
+]
+byte = [
+  "pwrdrive/core/sim.py",
+]
+[[row.new]]
+id = "tests/test_gap_game.py::test_practice_mode_false_starts_the_match_at_reset"
+due = "P0"
+asserts = "match state on tick 1"
+
+[[row]]
+id = "GAME-32"
+class = "NEW"
+classification = "SUSPECT"
+capability = "A pre-match intake press on ANY robot releases EVERY robot's staged preloads"
+impl = [
+  "pwrdrive/core/sim.py:880",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned"
+due = "P0"
+asserts = "pins today's behaviour so a change is visible. Classified SUSPECT: surprising, probably unintended; Appendix B; not changed without the owner"
+
+[[row]]
+id = "SIM-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Sim(config), reset(seed), step(controls), state(); one step is exactly one 50 Hz tick of 5 substeps of 4 ms"
+impl = [
+  "pwrdrive/core/sim.py:390",
+  "pwrdrive/core/sim.py:824",
+]
+existing = [
+  "tests/test_shared_dynamics.py::test_new_tick_fires_once_per_control_tick_in_the_three_d_host",
+  "tests/test_determinism.py::test_bit_identical_resimulation",
+]
+
+[[row]]
+id = "SIM-02"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "State V7 and Controls V3 are fixed width, versioned, copyable"
+impl = [
+  "pwrdrive/core/sim.py:218",
+  "pwrdrive/core/sim.py:305",
+]
+existing = [
+  "tests/test_shooting.py::test_schema_v7_and_fixed_width",
+  "tests/test_shooting.py::test_state_copy_deep_copies_impacts",
+]
+
+[[row]]
+id = "SIM-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Per tick events (match, shot, capture, extake, intake impact, trench strike)"
+impl = [
+  "pwrdrive/core/sim.py:1055",
+  "pwrdrive/core/sim.py:1028",
+]
+existing = [
+  "tests/test_record.py::test_events_recorded_and_aligned",
+  "tests/test_record.py::test_capture_extake_events_synthesized",
+]
+byte = [
+  "pwrdrive/core/sim.py",
+]
+[[row.new]]
+id = "tests/test_gap_core.py::test_extake_event_is_emitted"
+due = "P0"
+asserts = "one EXTAKE event per ejected ball"
+
+[[row]]
+id = "SIM-04"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Bit exact re-simulation on one machine for the same seed, config and controls"
+impl = [
+  "pwrdrive/core/sim.py:660",
+]
+existing = [
+  "tests/test_determinism.py::test_bit_identical_resimulation",
+  "tests/test_battleroom.py::test_six_scripted_robots_resimulate_bit_identically",
+  "tests/test_shooting.py::test_determinism_with_mechanism",
+]
+
+[[row]]
+id = "SIM-05"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Separate seeded random streams for staging/intake, match, shooting, chute and domain"
+impl = [
+  "pwrdrive/core/sim.py:674",
+]
+existing = [
+  "tests/test_domain_randomization.py::test_the_pre_existing_rng_streams_are_untouched_by_the_domain_stream",
+  "tests/test_shooting.py::test_determinism_root_stream_unperturbed_by_shooting",
+]
+note = "Round 2: swapping the shooting and chute streams, and aliasing them, both survived the two existing tests."
+[[row.new]]
+id = "tests/test_gap_core.py::test_shooting_and_chute_draws_come_from_independent_streams"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation): the five generators are distinct objects with distinct states after reset; drawing 1,000 values from the shooting stream alone leaves the next chute draws equal to an untouched run, and the other way round; a run with shots and chute feeds has the same chute draws as a run with the shots suppressed. Swapping or aliasing the two streams fails"
+
+[[row]]
+id = "SIM-06"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Domain randomization, OFF by default in `pwrdrive run`: per robot mass, inertia, grip, motor efficiency, battery, steer gain, wheel angle offsets, latency, loop overruns"
+impl = [
+  "pwrdrive/core/randomize.py:106",
+  "pwrdrive/config/models.py:651",
+]
+existing = [
+  "tests/test_domain_randomization.py::test_every_draw_lands_inside_its_declared_range",
+  "tests/test_domain_randomization.py::test_same_seed_gives_the_same_plant_and_the_same_trajectory",
+  "tests/test_domain_randomization.py::test_disabled_randomization_ignores_its_own_ranges",
+  "tests/test_domain_randomization.py::test_loop_overruns_hold_the_last_setpoint_at_the_measured_rate",
+]
+
+[[row]]
+id = "SIM-07"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Sensor model view of the robot (gyro bias, drift, hold, odometry scale and noise, latency); identity by default"
+impl = [
+  "pwrdrive/core/observe.py:49",
+  "pwrdrive/core/sim.py:632",
+]
+existing = [
+  "tests/test_domain_randomization.py::test_observation_is_ground_truth_until_the_sensor_model_is_turned_on",
+  "tests/test_domain_randomization.py::test_gyro_bias_accumulates_into_the_reported_heading",
+  "tests/test_domain_randomization.py::test_odometry_scale_shows_up_as_a_path_length_error",
+  "tests/test_domain_randomization.py::test_observation_latency_delays_the_whole_vector_by_whole_ticks",
+  "tests/test_domain_randomization.py::test_the_sensor_model_never_touches_the_physics",
+]
+[[row.new]]
+id = "tests/test_fsd_twin.py::test_fsd_reads_sim_observation_not_state"
+due = "P4"
+kind = "feature"
+asserts = "with the sensor model on, the twin's own pose follows Sim.observation, not State"
+
+[[row]]
+id = "SIM-08"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Debug readouts: module state, module currents, bus voltage, brownout count, wheel normals, sampled domain"
+impl = [
+  "pwrdrive/core/sim.py:625",
+  "pwrdrive/core/sim.py:1251",
+  "pwrdrive/core/drivetrain.py:965",
+]
+existing = [
+  "tests/test_power.py::test_the_three_d_sim_bus_moves_when_a_mechanism_runs",
+  "tests/test_module_azimuth.py::test_module_state_resets_with_the_sim",
+]
+[[row.new]]
+id = "tests/test_robot_link.py::test_sensor_frame_carries_module_and_power_state"
+due = "P2"
+kind = "feature"
+asserts = "every value equals the public Sim surface it is taken from, on a driven run"
+
+[[row]]
+id = "SIM-09"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Core has no display code and runs with MUJOCO_GL=disable"
+impl = [
+  "pwrdrive/core/sim.py:69",
+]
+existing = [
+  "tests/test_purity.py::test_core_contains_no_display_tokens",
+  "tests/test_purity.py::test_headless_cycle_touches_no_display_libs",
+  "tests/test_purity.py::test_core_does_not_import_render_or_assets_at_module_level",
+]
+
+[[row]]
+id = "SIM-10"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Config is frozen and unknown keys are rejected; the ball budget, stage jitter and battery stability are checked"
+impl = [
+  "pwrdrive/config/models.py:1567",
+  "pwrdrive/config/models.py:1622",
+  "pwrdrive/config/models.py:1646",
+]
+existing = [
+  "tests/test_domain_randomization.py::test_pack_resistance_range_stays_inside_the_stability_bound",
+  "tests/test_polish.py::test_drivetrain_gains_has_no_dead_kd_keys",
+]
+byte = [
+  "pwrdrive/config/models.py",
+]
+[[row.new]]
+id = "tests/test_gap_config.py::test_ball_budget_and_stage_jitter_are_validated"
+due = "P0"
+asserts = "both validators raise"
+
+[[row]]
+id = "SIM-11"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Sim.reset arms the shooter at once when preloads are staged, and rewinds simulation time to zero after the 0.4 s settle"
+impl = [
+  "pwrdrive/core/sim.py:734",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling"
+due = "P0"
+asserts = "flywheel target set at reset with preloads; State.tick and time are 0 after reset"
+
+[[row]]
+id = "RND-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Top down view shows the whole field at any window aspect"
+impl = [
+  "pwrdrive/core/model.py:1560",
+  "pwrdrive/render/topdown.py:16",
+]
+existing = [
+  "tests/test_app_e2e.py::test_topdown_framing_fits_field_at_geometry",
+  "tests/test_app_e2e.py::test_framing_field_walls_visible_in_composited_window",
+]
+
+[[row]]
+id = "RND-02"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Driver station view: fixed camera 0.75 m behind the own wall, 2.20 m eye height, 100 deg wide, own wall and tower hidden"
+impl = [
+  "pwrdrive/render/driver_view.py:110",
+  "pwrdrive/render/driver_view.py:179",
+]
+existing = [
+  "tests/test_driver_view.py::test_eye_stands_behind_its_own_alliance_wall",
+  "tests/test_driver_view.py::test_alliances_are_exact_mirrors",
+  "tests/test_driver_view.py::test_eye_height_and_fov_are_configurable",
+  "tests/test_driver_view.py::test_hidden_station_geoms_are_the_drivers_own_structures",
+]
+byte = [
+  "pwrdrive/render/driver_view.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"
+due = "P0"
+asserts = "a non-black frame per alliance, mirrored"
+
+[[row]]
+id = "RND-03"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "HUD: clock, period, scores, fuel split, tower, foul, projected RP, hub lights, hub schedule line"
+impl = [
+  "pwrdrive/render/hud.py:306",
+]
+existing = [
+  "tests/test_app_e2e.py::test_starting_line_autofire_scores_in_sim_and_pixels",
+  "tests/test_ux_hud.py::test_teleop_transition_label_is_coherent_not_bare_transition",
+  "tests/test_ux_hud.py::test_rp_label_reads_as_projected",
+  "tests/test_app_e2e.py::test_hub_schedule_line_only_during_shift_phase",
+]
+byte = [
+  "pwrdrive/render/hud.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_hud_hub_light_colours_and_tower_foul_numbers"
+due = "unedited"
+asserts = "pixel colours of both hub lights in each state; tower and foul numbers"
+
+[[row]]
+id = "RND-04"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "HUD robot table: path count and dots, jam colour, intake down mark, intake damage, flywheel RPM, control source"
+impl = [
+  "pwrdrive/render/hud.py:675",
+]
+existing = [
+  "tests/test_app_e2e.py::test_intake_captures_scores_and_shows_wrist_on_screen",
+]
+byte = [
+  "pwrdrive/render/hud.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_hud_robot_table_cells"
+due = "unedited"
+asserts = "path dots, jam colour, intake mark, damage, RPM, source label"
+
+[[row]]
+id = "RND-05"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Phase banners: press M, AUTO with countdown (sandbox or strict text), TELEOP GO flash, MATCH OVER"
+impl = [
+  "pwrdrive/render/hud.py:512",
+  "pwrdrive/app/cli.py:716",
+]
+existing = [
+  "tests/test_ux_hud.py::test_each_phase_paints_a_distinct_banner",
+  "tests/test_ux_hud.py::test_auto_banner_counts_down_toward_teleop",
+  "tests/test_ux_app.py::test_teleop_flash_arms_on_auto_to_teleop_edge",
+  "tests/test_ux_hud.py::test_auto_banner_text_does_not_clip_at_a_narrow_width",
+]
+
+[[row]]
+id = "RND-06"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Help overlay covers the field and the feed panel, wraps text"
+impl = [
+  "pwrdrive/render/hud.py:588",
+  "pwrdrive/app/cli.py:1161",
+]
+existing = [
+  "tests/test_ux_hud.py::test_help_overlay_dims_and_covers_the_field",
+  "tests/test_ux_hud.py::test_help_overlay_wraps_and_fits_at_a_narrow_width",
+  "tests/test_app_e2e.py::test_help_overlay_is_topmost_over_the_feeds_panel",
+]
+
+[[row]]
+id = "RND-07"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "YOU chevron over each human robot (top down only)"
+impl = [
+  "pwrdrive/render/hud.py:425",
+]
+existing = [
+  "tests/test_ux_hud.py::test_you_marker_paints_over_the_robot",
+  "tests/test_app_e2e.py::test_you_marker_appears_over_human_robot_in_window",
+]
+
+[[row]]
+id = "RND-08"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Muzzle flash, hub pulse ring and green score flash on shots"
+impl = [
+  "pwrdrive/render/hud.py:395",
+  "pwrdrive/app/cli.py:637",
+]
+existing = []
+byte = [
+  "pwrdrive/render/hud.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"
+due = "P0"
+asserts = "frame hashes at the event tick and after decay"
+
+[[row]]
+id = "RND-09"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Four robot cameras (front/rear, left/right) at 800x600, 66.8 deg vertical, from real mounts; robot 0 only by default"
+impl = [
+  "pwrdrive/render/cameras.py:279",
+  "pwrdrive/core/model.py:1263",
+  "pwrdrive/config/models.py:1608",
+]
+existing = [
+  "tests/test_visual_scene.py::test_feeds_render_nonblank_and_distinct",
+  "tests/test_visual_scene.py::test_feed_fovy_matches_intrinsics",
+  "tests/test_visual_scene.py::test_meshed_model_has_cameras_only_for_camera_robots",
+  "tests/test_cameras.py::test_mount_xy_yaw_come_from_config",
+  "tests/test_cameras.py::test_mount_z_heights_from_cad_plates",
+]
+
+[[row]]
+id = "RND-10"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Feed side panel stacks the 4 feeds with labels, 320 px wide"
+impl = [
+  "pwrdrive/render/feeds_panel.py:32",
+  "pwrdrive/render/pipeline.py:509",
+]
+existing = [
+  "tests/test_app_e2e.py::test_meshed_session_zone_shots_fire_and_feeds_panel_open",
+]
+byte = [
+  "pwrdrive/render/feeds_panel.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_feed_panel_labels_and_order"
+due = "P0"
+asserts = "four labels in order"
+
+[[row]]
+id = "RND-11"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Env var `PWRDRIVE_CAMERA_RIG=ar0234_5cam` switches to five 1920x1200 cameras"
+impl = [
+  "pwrdrive/perception/calibration.py:91",
+  "pwrdrive/render/cameras.py:249",
+]
+existing = [
+  "tests/test_cameras_hw.py::test_rig_env_var_switches_resolution_mounts_and_count",
+  "tests/test_cameras_hw.py::test_unknown_rig_is_rejected",
+  "tests/test_cameras_hw.py::test_default_rig_is_unchanged_ov2311",
+]
+byte = [
+  "pwrdrive/perception/calibration.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned"
+due = "P0"
+asserts = "pins the known KeyError (Appendix B); the test is rewritten when the defect is fixed"
+
+[[row]]
+id = "RND-12"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "32 AprilTags at the WPILib poses with correct 36h11 patterns, flush on CAD faces, not self lit"
+impl = [
+  "pwrdrive/core/model.py:1131",
+  "pwrdrive/assets/apriltags.py:61",
+]
+existing = [
+  "tests/test_visual_scene.py::test_tag_poses_match_wpilib_json",
+  "tests/test_visual_scene.py::test_tag_quads_flush_on_cad_faces",
+  "tests/test_apriltags.py::test_embedded_table_matches_canonical",
+  "tests/test_lighting.py::test_apriltags_are_not_self_luminous",
+]
+
+[[row]]
+id = "RND-13"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Lighting: eight fixed overhead lights by default; headlight mode kept; shadows off, optional"
+impl = [
+  "pwrdrive/core/model.py:1309",
+  "pwrdrive/config/models.py:1475",
+]
+existing = [
+  "tests/test_lighting.py::test_default_scene_has_fixed_lights_and_no_headlight",
+  "tests/test_lighting.py::test_headlight_mode_still_reproduces_the_old_scene",
+  "tests/test_lighting.py::test_scene_brightness_does_not_track_the_camera",
+  "tests/test_lighting.py::test_shadows_are_off_by_default",
+  "tests/test_lighting.py::test_top_down_never_pays_for_shadow_maps",
+]
+
+[[row]]
+id = "RND-14"
+class = "NEW"
+classification = "PRESERVE"
+capability = "CAD robot and field meshes, alliance bumper colour, coloured field parts, tape lines; primitives when no build cache"
+impl = [
+  "pwrdrive/core/model.py:1097",
+  "pwrdrive/core/model.py:1162",
+]
+existing = [
+  "tests/test_battleroom.py::test_alliance_colors_applied_to_robot_geoms",
+  "tests/test_visual_scene.py::test_field_mesh_geom_aligns_with_collider",
+  "tests/test_app_e2e.py::test_meshed_session_zone_shots_fire_and_feeds_panel_open",
+]
+byte = [
+  "pwrdrive/core/model.py",
+]
+[[row.new]]
+id = "tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue"
+due = "P0"
+asserts = "bumper mesh colour per alliance on the CAD scene"
+
+[[row]]
+id = "RND-15"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Turret and wrist meshes follow the simulated mechanism"
+impl = [
+  "pwrdrive/core/sim.py:1593",
+]
+existing = [
+  "tests/test_visual_scene.py::test_turret_tracks_hub_when_holding_fuel",
+  "tests/test_visual_scene.py::test_wrist_mirrors_intake",
+  "tests/test_app_e2e.py::test_turret_tracking_is_visible_in_the_topdown_render",
+  "tests/test_app_e2e.py::test_intake_wrist_visibly_moves_in_rendered_output",
+]
+byte = [
+  "pwrdrive/core/sim.py",
+]
+note = "F-SPLIT moves the turret and wrist visual update to the render scene; the gap test is due before that."
+[[row.new]]
+id = "tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"
+due = "P0"
+asserts = "drawn turret heading equals the simulated turret angle within 1 degree, sign included"
+
+[[row]]
+id = "RND-16"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Rendering runs on worker threads and never slows or changes physics; 60 fps main and 24 fps feed targets"
+impl = [
+  "pwrdrive/render/pipeline.py:333",
+]
+existing = [
+  "tests/test_render_pipeline.py::test_physics_publisher_never_blocks_on_slow_renderer",
+  "tests/test_render_pipeline.py::test_physics_trajectory_bit_identical_with_pipeline_attached",
+  "tests/test_render_pipeline.py::test_worker_paces_to_target_fps",
+  "tests/test_render_pipeline.py::test_snapshot_bus_latest_wins",
+]
+note = "F-SPLIT strengthens this: the stepped model contains no drawn geometry at all."
+
+[[row]]
+id = "RND-17"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Near plane is close enough that cameras do not see through a wall they scrape"
+impl = [
+  "pwrdrive/core/model.py:1415",
+]
+existing = [
+  "tests/test_cameras.py::test_camera_centers_stay_clear_of_walls_by_near_plane",
+]
+
+[[row]]
+id = "RND-18"
+class = "NEW"
+classification = "PRESERVE"
+capability = "The driver view takes its alliance from the FIRST human robot, even when that is not robot 0"
+impl = [
+  "pwrdrive/app/cli.py:227",
+]
+existing = []
+added_in = "v2"
+[[row.new]]
+id = "tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot"
+due = "P0"
+asserts = "config with robot 0 scripted blue and robot 3 human red: the view is red's"
+
+[[row]]
+id = "REC-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Records every tick to Parquet: full State plus applied controls, sparse event table, JSON header"
+impl = [
+  "pwrdrive/record/writer.py:184",
+  "pwrdrive/record/schema.py:1",
+]
+existing = [
+  "tests/test_record.py::test_roundtrip_state_bit_exact",
+  "tests/test_record.py::test_controls_roundtrip_exact",
+  "tests/test_record.py::test_events_recorded_and_aligned",
+  "tests/test_record.py::test_header_completeness",
+  "tests/test_shooting.py::test_recording_round_trip_v7",
+]
+
+[[row]]
+id = "REC-02"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Recording never blocks physics; if the disk is slow, ticks are dropped with one warning"
+impl = [
+  "pwrdrive/record/writer.py:245",
+]
+existing = [
+  "tests/test_record.py::test_write_throughput_full_pool",
+]
+byte = [
+  "pwrdrive/record/writer.py",
+]
+[[row.new]]
+id = "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"
+due = "P0"
+asserts = "one warning; dropped tick count in the file"
+
+[[row]]
+id = "REC-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Reader gives state_at(tick), controls_at(tick) and events; rejects a wrong schema"
+impl = [
+  "pwrdrive/record/reader.py:89",
+]
+existing = [
+  "tests/test_record.py::test_reader_rejects_bad_schema",
+  "tests/test_record.py::test_roundtrip_dtypes_preserved",
+  "tests/test_record.py::test_empty_session_valid",
+]
+note = "Round 2: removing the State schema validation survived; the existing test corrupts the recording schema only."
+[[row.new]]
+id = "tests/test_record.py::test_reader_rejects_a_changed_state_schema"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation): a file whose recording schema is right and whose state schema is wrong is refused, naming the state schema; and the reverse case is refused naming the recording schema"
+
+[[row]]
+id = "REC-04"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Re-simulate a recording bit for bit from its header and controls, including a late match start"
+impl = [
+  "pwrdrive/record/reader.py:273",
+  "pwrdrive/record/reader.py:304",
+]
+existing = [
+  "tests/test_record_resim.py::test_resimulation_bit_identical",
+  "tests/test_record_resim.py::test_resimulation_matches_recorded_events",
+  "tests/test_record_resim.py::test_practice_mode_resimulation_bit_identical",
+]
+note = "Not true of CAD sessions at the baseline (SPEC 1.2). True of every session after F-SPLIT; check A-REC-1."
+
+[[row]]
+id = "REC-05"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Replay redraws recorded states in the top down view with the HUD"
+impl = [
+  "pwrdrive/app/replay.py:52",
+]
+existing = [
+  "tests/test_record_replay.py::test_replay_state_reconstruction_deterministic",
+  "tests/test_record_replay.py::test_replay_frame_hash_identical",
+  "tests/test_record_replay.py::test_replay_headless_probe_runs",
+]
+
+[[row]]
+id = "REC-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Replay keys: SPACE play/pause, LEFT/RIGHT step, UP/DOWN 1 s, HOME/END, [ ] speed 0.25x to 4x, ESC"
+impl = [
+  "pwrdrive/app/replay.py:193",
+]
+existing = []
+byte = [
+  "pwrdrive/app/replay.py",
+]
+manual = "P8: replay one recorded practice session and press every key once (in addition to the automated test)"
+[[row.new]]
+id = "tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"
+due = "P0"
+asserts = "each key changes playhead or speed as documented"
+
+[[row]]
+id = "REC-07"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Replay timeline bar coloured by period with a playhead"
+impl = [
+  "pwrdrive/app/replay.py:115",
+  "pwrdrive/app/replay.py:129",
+]
+existing = []
+byte = [
+  "pwrdrive/app/replay.py",
+]
+manual = "P8: same replay session"
+[[row.new]]
+id = "tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"
+due = "P0"
+asserts = "bar pixels per period; playhead x follows the tick"
+
+[[row]]
+id = "IO-01"
+class = "NEW"
+classification = "PRESERVE"
+capability = "NT4 server on port 5810 publishes State as a fake 4765 robot, about 50 Hz, on its own thread"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:109",
+]
+existing = [
+  "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance",
+  "tests/test_fakerobot.py::test_nt_publishes_at_roughly_50hz",
+  "tests/test_fakerobot.py::test_sim_bit_identical_with_and_without_nt_publishing",
+]
+[[row.new]]
+id = "tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s"
+due = "P0"
+asserts = "rate over 5 s, and the longest gap under 100 ms"
+
+[[row]]
+id = "IO-02"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Topic names: one robot uses the bare /AdvantageKit/RealOutputs tree; more than one uses /Robot<i> below it"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:344",
+]
+existing = [
+  "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance",
+]
+[[row.new]]
+id = "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"
+due = "P0"
+asserts = "six robots: every per-robot topic exists under /Robot<i>"
+
+[[row]]
+id = "IO-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Pose topics as WPILib structs plus double arrays: Odometry/Pose, Global/TruePose, Global/TruePose3d, Drivetrain/ChassisSpeeds"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:283",
+]
+existing = [
+  "tests/test_fakerobot.py::test_nt_struct_pose_topics_are_advantagescope_typed",
+  "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance",
+]
+note = "ChassisSpeeds is published in the world frame today (repair plan finding 22b). Pinned, listed in Appendix B, not fixed by this build."
+[[row.new]]
+id = "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"
+due = "P0"
+asserts = "decoded struct and array values of Odometry/Pose, Global/TruePose, Global/TruePose3d and ChassisSpeeds, per robot; pins today's WORLD frame ChassisSpeeds (Appendix B)"
+
+[[row]]
+id = "IO-04"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Mechanism topics: Turret/PositionRot, Turret/ErrorRot, WristPosition, Deployed, PathOccupancy, IntakeImpacts, IntakeDamage, Shooter VelocityRPM, TargetRPM, IsSpunUp"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:299",
+  "pwrdrive/fakerobot/nt_server.py:412",
+]
+existing = [
+  "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance",
+]
+[[row.new]]
+id = "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"
+due = "P0"
+asserts = "all ten mechanism topics, value by value"
+
+[[row]]
+id = "IO-05"
+class = "NEW"
+classification = "PRESERVE"
+capability = "MatchStatus topics: 8 shared plus 9 per alliance"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:315",
+  "pwrdrive/fakerobot/nt_server.py:478",
+]
+existing = [
+  "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance",
+]
+[[row.new]]
+id = "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"
+due = "P0"
+asserts = "8 shared and 9 per alliance values against State.match"
+
+[[row]]
+id = "IO-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Dashboard topics /matchhud/state: robot_pose_x_m, robot_pose_y_m, robot_heading_rad, is_red_alliance, match_phase, for robot 0"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:336",
+  "pwrdrive/fakerobot/nt_server.py:501",
+]
+existing = [
+  "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance",
+]
+[[row.new]]
+id = "tests/test_nt_topics.py::test_matchhud_topics_all_five_values"
+due = "P0"
+asserts = "all five values"
+
+[[row]]
+id = "IO-07"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Drifting odometry estimate: 1% scale, 2 mm noise, 0.0015 rad/s gyro bias, reseeded on reset"
+impl = [
+  "pwrdrive/fakerobot/odometry.py:71",
+]
+existing = [
+  "tests/test_fakerobot.py::test_odometry_zero_noise_is_exact_integrator",
+  "tests/test_fakerobot.py::test_odometry_drifts_from_truth_over_long_path_but_tracks_short_term",
+  "tests/test_fakerobot.py::test_odometry_deterministic_for_fixed_seed",
+]
+
+[[row]]
+id = "IO-08"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Global/pose is published only when an external estimator supplies it"
+impl = [
+  "pwrdrive/fakerobot/external_pose.py:57",
+  "pwrdrive/fakerobot/nt_server.py:403",
+]
+existing = [
+  "tests/test_fakerobot.py::test_global_pose_absent_without_external_source",
+  "tests/test_fakerobot.py::test_global_pose_present_with_external_source",
+  "tests/test_perception_loop.py::test_extrapolator_pose_source_seam",
+]
+
+[[row]]
+id = "IO-09"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Autobahn client to pi-main:8080: publishes robot/odometry, subscribes pos-extrapolator/robot-position and apriltag/tag (count only)"
+impl = [
+  "pwrdrive/fakerobot/autobahn_bridge.py:243",
+]
+existing = [
+  "tests/test_perception_loop.py::test_odometry_message_roundtrip_real_bindings",
+  "tests/test_perception_loop.py::test_parse_robot_position_decodes_the_real_proto",
+  "tests/test_perception_loop.py::test_sample_from_estimates_matches_ekf_midpoint_reconstruction",
+  "tests/test_perception_loop.py::test_odometry_velocity_is_robot_frame",
+]
+[[row.new]]
+id = "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"
+due = "P0"
+asserts = "against a local fake node: connect, subscribe, a forced drop, reconnect, drop counter"
+
+[[row]]
+id = "IO-10"
+class = "ABSENT"
+classification = "ABSENT"
+capability = "The NT server subscribes to NOTHING: the sim cannot be driven over NT"
+impl = [
+  "pwrdrive/fakerobot/nt_server.py:249 (confirmed by reading: only publish() calls)",
+]
+existing = []
+
+[[row]]
+id = "PER-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Exports camera frames with the real lens distortion so the Pi's undistort recovers the picture, wall clock stamped, 30 fps target"
+impl = [
+  "pwrdrive/perception/frame_export.py:105",
+  "pwrdrive/perception/frame_export.py:286",
+]
+existing = [
+  "tests/test_perception_export.py::test_image_round_trip_subpixel_central_80pct",
+  "tests/test_perception_export.py::test_analytic_model_matches_cv2_undistort",
+  "tests/test_perception_export.py::test_rate_control_honors_target_fps",
+  "tests/test_perception_export.py::test_export_does_not_perturb_physics_bit_identical",
+  "tests/test_perception_export.py::test_headless_gl_export_runs",
+]
+
+[[row]]
+id = "PER-02"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "Streams each camera as MJPG over TCP to the right Pi and port; a dead link only affects that camera; reconnects"
+impl = [
+  "pwrdrive/perception/bridge.py:104",
+]
+existing = [
+  "tests/test_perception_loop.py::test_feeder_sink_wire_protocol_against_fake_receiver",
+  "tests/test_perception_loop.py::test_bridge_camera_mapping_matches_pi_topology",
+  "tests/test_perception_loop.py::test_feeder_sink_survives_dead_endpoint",
+]
+byte = [
+  "pwrdrive/perception/bridge.py",
+]
+[[row.new]]
+id = "tests/test_gap_perception.py::test_feeder_reconnects_after_the_endpoint_returns"
+due = "unedited"
+asserts = "frames flow again after the endpoint comes back"
+
+[[row]]
+id = "PER-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "AprilTag kill switch hides tags in exported frames only"
+impl = [
+  "pwrdrive/perception/frame_export.py:155",
+  "pwrdrive/perception/orchestrator.py:238",
+]
+existing = [
+  "tests/test_perception_loop.py::test_physics_bit_identical_with_perception_stack",
+]
+byte = [
+  "pwrdrive/perception/frame_export.py",
+]
+[[row.new]]
+id = "tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"
+due = "P0"
+asserts = "tags absent in the exported frame, present in the window frame"
+
+[[row]]
+id = "PER-04"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Status line: frames, tags, poses, odometry rates, pose age, link state"
+impl = [
+  "pwrdrive/perception/orchestrator.py:249",
+]
+existing = []
+byte = [
+  "pwrdrive/perception/orchestrator.py",
+]
+note = "Was BYTE in version 2 with no test, although P1 edits orchestrator.py (it takes the visual scene)."
+[[row.new]]
+id = "tests/test_gap_perception.py::test_status_line_reports_every_field"
+due = "P0"
+asserts = "the status line of a short headless perception run holds every field the capability names, with values that move when frames are published and a pose age that grows when they stop"
+
+[[row]]
+id = "LIB-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Colour based ball detector: camera frame to field positions within 6 m"
+impl = [
+  "pwrdrive/perception/fuel_detect.py:197",
+]
+existing = [
+  "tests/test_fuel_detect.py::test_synthetic_ball_range_recovered",
+  "tests/test_fuel_detect.py::test_elevated_yellow_is_rejected",
+  "tests/test_fuel_detect.py::test_end_to_end_near_field_accuracy",
+  "tests/test_fuel_detect.py::test_end_to_end_reports_nothing_rather_than_lying_when_fuel_is_far",
+]
+
+[[row]]
+id = "LIB-02"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Bumper band robot detector with range, covariance and alliance, plus a Kalman tracker"
+impl = [
+  "pwrdrive/perception/robot_detect.py:634",
+  "pwrdrive/perception/robot_detect.py:1264",
+]
+existing = [
+  "tests/test_robot_detect.py::test_planted_band_is_recovered_in_range_and_bearing",
+  "tests/test_robot_detect.py::test_partial_occlusion_grows_cross_range_and_leaves_range_alone",
+  "tests/test_robot_detect.py::test_tracker_converges_on_a_constant_velocity_target",
+  "tests/test_robot_detect.py::test_association_is_one_to_one",
+  "tests/test_robot_detect_geometry.py::test_edge_range_round_trips",
+]
+
+[[row]]
+id = "LIB-03"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Belief layer: simulated detections, multi target tracker, robot identity, observation vector for a policy"
+impl = [
+  "pwrdrive/belief/pipeline.py:35",
+  "pwrdrive/belief/tracker.py:40",
+  "pwrdrive/belief/encode.py:67",
+]
+existing = [
+  "tests/test_belief.py::test_pipeline_tracks_a_static_ball_field_over_a_few_seconds",
+  "tests/test_belief.py::test_unobserved_robot_extrapolates_then_confidence_collapses",
+  "tests/test_belief.py::test_encoder_shape_and_finiteness",
+  "tests/test_belief.py::test_red_alliance_canonicalisation_mirrors_the_field",
+  "tests/test_belief.py::test_identity_survives_the_bumper_being_blocked",
+]
+
+[[row]]
+id = "LIB-04"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Batched belief layer for many worlds"
+impl = [
+  "pwrdrive/belief/batched.py:1079",
+]
+existing = [
+  "tests/test_belief.py::test_batched_layer_reproduces_the_scalar_layers_recall_and_jitter",
+  "tests/test_belief.py::test_batched_worlds_are_independent",
+]
+
+[[row]]
+id = "LIB-05"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Metric depth research kit (Depth Anything V2 anchored on tags or field geometry)"
+impl = [
+  "pwrdrive/perception/depth/pipeline.py:109",
+  "pwrdrive/perception/depth/align.py:90",
+]
+existing = [
+  "tests/test_depth_align.py::test_exact_recovery",
+  "tests/test_depth_geometry.py::test_predicted_depth_matches_truth_on_static_structure",
+  "tests/test_depth_model.py::test_depth_estimator_cpu_predict",
+  "tests/test_depth_truth.py::test_floor_zdepth_matches_mount_trig",
+]
+
+[[row]]
+id = "LIB-06"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "sim2d: batched planar swerve sim (worlds x robots) with walls, robot contact and trench gates; no balls, shooter or scoring"
+impl = [
+  "pwrdrive/sim2d/world.py:66",
+  "pwrdrive/sim2d/collide.py:94",
+]
+existing = [
+  "tests/test_sim2d.py::test_robot_cannot_leave_the_field",
+  "tests/test_sim2d.py::test_static_geometry_stops_a_robot",
+  "tests/test_sim2d.py::test_world_zero_is_independent_of_batch_width",
+  "tests/test_sim2d.py::test_contact_never_injects_energy",
+  "tests/test_sim2d_parity.py::test_two_simulators_agree_within_their_own_error",
+]
+
+[[row]]
+id = "LIB-07"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "sim2d randomization is ON by default (unlike the 3D sim) and also randomizes the wrist"
+impl = [
+  "pwrdrive/sim2d/params.py:74",
+  "pwrdrive/sim2d/mechanism2d.py:27",
+]
+existing = [
+  "tests/test_sim2d.py::test_domain_randomization_stays_inside_every_declared_interval",
+  "tests/test_shared_dynamics.py::test_the_two_dimensional_randomizer_draws_the_configured_ranges",
+]
+
+[[row]]
+id = "LIB-08"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "sim2d gym style vector env and 23 value observation; 3D only values are NaN"
+impl = [
+  "pwrdrive/sim2d/envs.py:22",
+  "pwrdrive/sim2d/obs.py:44",
+]
+existing = [
+  "tests/test_sim2d.py::test_2d_only_observation_dims_are_nan_not_zero",
+]
+byte = [
+  "pwrdrive/sim2d/envs.py",
+]
+[[row.new]]
+id = "tests/test_gap_sim2d.py::test_vec_env_horizon_auto_reset_and_reset_obs"
+due = "unedited"
+asserts = "horizon, auto reset, reset_obs"
+
+[[row]]
+id = "LIB-09"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "One shared swerve and wrist model used by both the 3D and 2D sims"
+impl = [
+  "pwrdrive/dynamics/swerve.py:562",
+  "pwrdrive/dynamics/params.py:65",
+]
+existing = [
+  "tests/test_shared_dynamics.py::test_the_three_d_host_applies_exactly_the_cores_wrench",
+  "tests/test_shared_dynamics.py::test_golden_trace_is_reproduced_at_both_hosts_step_sizes",
+  "tests/test_shared_dynamics.py::test_the_tracker_surrogate_tracks_the_torque_law",
+  "tests/test_wrist.py::test_both_hosts_integrate_the_same_wrist",
+  "tests/test_shared_dynamics.py::test_the_core_defaults_match_robot_params",
+]
+
+[[row]]
+id = "AST-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "`make assets` converts robot and field GLB files to OBJ groups with a manifest; reruns skip; --force, --only"
+impl = [
+  "pwrdrive/assets/pipeline.py:514",
+]
+existing = [
+  "tests/test_assets.py::test_manifest_integrity",
+  "tests/test_assets.py::test_field_wpilib_frame",
+  "tests/test_assets.py::test_robot_all_rig_subtrees_present",
+  "tests/test_assets.py::test_idempotent_rerun_skips",
+  "tests/test_assets.py::test_deterministic_forced_rebuild",
+]
+
+[[row]]
+id = "AST-02"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "Meshes are welded and decimated on first use, then cached"
+impl = [
+  "pwrdrive/assets/meshes.py:306",
+]
+existing = [
+  "tests/test_meshes.py::test_field_prepare_decimates_and_caches",
+  "tests/test_meshes.py::test_decimation_preserves_group_bboxes",
+  "tests/test_meshes.py::test_weld_preserves_bbox_and_reduces_vertices",
+]
+
+[[row]]
+id = "AST-03"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "`make field` regenerates the field TOML from CAD; `--check` fails when it is stale"
+impl = [
+  "scripts/gen_field_from_cad.py:1",
+]
+existing = [
+  "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad",
+]
+
+[[row]]
+id = "PRF-01"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "6 robots plus 504 balls run at 1.2x real time or better (test) or 1.5x (gate script)"
+impl = [
+  "scripts/perf_check.py:55",
+]
+existing = [
+  "tests/test_perf.py::test_full_scene_steps_faster_than_1_2x_realtime",
+]
+
+[[row]]
+id = "PRF-02"
+class = "EXISTING"
+classification = "PRESERVE"
+capability = "With CAD meshes compiled, physics runs at 1.5x or better; physics plus 30 fps top down at 0.9x or better"
+impl = [
+  "tests/test_perf_step5.py:71",
+]
+existing = [
+  "tests/test_perf_step5.py::test_meshed_physics_holds_realtime",
+  "tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable",
+]
+note = "Scoped to the development Mac. It is not a Side B gate (SPEC 5)."
+
+[[row]]
+id = "PRF-03"
+class = "NEW"
+classification = "PRESERVE"
+capability = "App frame rate and latency report with feeds on"
+impl = [
+  "scripts/step5_perf.py:57",
+]
+existing = []
+[[row.new]]
+id = "tests/test_scripts_smoke.py::test_step5_perf_runs_and_prints_its_report"
+due = "P0"
+asserts = "on the unmodified code the script runs 200 ticks with the CAD scene and prints its report with every figure present and finite"
+[[row.new]]
+id = "tests/test_scripts_smoke.py::test_step5_perf_runs_on_the_split_scene"
+due = "P1"
+kind = "feature"
+asserts = "the script runs 200 ticks on the split build and prints its report (it built Sim(visual=) before F-SPLIT)"
+
+[[row]]
+id = "PRF-04"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "`make linux-proof` runs the headless core in a clean Linux container with no GL"
+impl = [
+  "scripts/linux_proof.sh:1",
+  "scripts/linux_proof.py:123",
+]
+existing = [
+  "tests/test_polish.py::test_linux_proof_driver_runs_headless_cycle",
+  "tests/test_polish.py::test_linux_proof_driver_imports_only_headless_layers",
+]
+byte = [
+  "scripts/linux_proof.sh",
+]
+
+[[row]]
+id = "PRF-05"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Drive feel metrics and PNG strips"
+impl = [
+  "scripts/feel_check.py:221",
+]
+existing = [
+  "tests/test_drive_feel.py::test_release_stop_bites",
+]
+[[row.new]]
+id = "tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"
+due = "P0"
+asserts = "STRENGTHENED (survived a mutation): the script run in a temp dir leaves PNG strips of the expected size and prints every metric"
+
+[[row]]
+id = "PRF-06"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Replay of real driver logs through the sim, scored against the real robot"
+impl = [
+  "scripts/sim/replay.py:1",
+]
+existing = []
+byte = [
+  "scripts/sim/replay.py",
+]
+[[row.new]]
+id = "scripts/gates/a_base_6.sh"
+due = "P0"
+asserts = "check A-BASE-6: named log, labels, metric directions and tolerances; replaces the v1 MANUAL comparison"
+
+[[row]]
+id = "PRF-07"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "Makefile targets: help, sync, test, headless-test, perf, linux-proof, run, battleroom, assets, field, lint, format, pis-*"
+impl = [
+  "Makefile:15",
+]
+existing = [
+  "tests/test_polish.py::test_makefile_has_required_targets",
+]
+byte = [
+  "Makefile",
+]
+
+[[row]]
+id = "PRF-08"
+class = "BYTE"
+classification = "PRESERVE"
+capability = "CI: full suite on macOS, headless core subset on ubuntu without GL"
+impl = [
+  ".github/workflows/ci.yml:29",
+]
+existing = [
+  "tests/test_polish.py::test_ci_workflow_present_and_headless",
+]
+byte = [
+  ".github/workflows/ci.yml",
+]
+
+[[row]]
+id = "PRF-09"
+class = "NEW"
+classification = "PRESERVE"
+capability = "Other demos and measurements: intake_watch, step5_shots, sim/ball_journey, sim/bump_census, sim/bump_probe, sim/steprate, export_camera_dataset, belief_diag/*, depth_exp/*, mechanism/*, perception/*"
+impl = [
+  "scripts/intake_watch.py:98",
+  "scripts/sim/bump_census.py:241",
+]
+existing = []
+note = "Fourteen of these scripts are edited in P1 (see [first_edit]); the rest are untouched and proven by A-BASE-0."
+[[row.new]]
+id = "tests/test_scripts_smoke.py::test_cad_scripts_run_a_short_pass"
+due = "P0"
+asserts = "on the unmodified code each of step5_shots, export_camera_dataset, sim/ball_journey, perception/{render_rate,robot_detect_eval,robot_detect_diag,lighting_ab,measure_detectors,forward_seam,sim_band_calibration}, depth_exp/{e2_occlusion,e4_multicam,e5_occlusion} and depth_smoke runs a short pass and writes its expected output; where a script places robots, the placement shows in its output"
+[[row.new]]
+id = "tests/test_scripts_smoke.py::test_scripts_that_built_a_cad_sim_still_run"
+due = "P1"
+kind = "feature"
+asserts = "the same fourteen scripts and depth_smoke each run the same short pass on the split build; the scripts that place robots pose the render data and the placement still shows"

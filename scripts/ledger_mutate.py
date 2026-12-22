@@ -98,9 +98,6 @@ class Run:
     output: str = ""
 
 
-# --- recorder: this file is copied beside the scratch tree and loaded with `pytest -p` ------------
-
-
 def _describe(excinfo) -> dict:
     import pytest
 
@@ -186,9 +183,6 @@ class _Recorder:
 def pytest_configure(config):
     if os.environ.get(REPORT_ENV):
         config.pluginmanager.register(_Recorder(os.environ[REPORT_ENV]), "ledger-mutate-recorder")
-
-
-# --- scratch copies -------------------------------------------------------------------------------
 
 
 def _numba_sources(root: Path) -> set[str]:
@@ -340,9 +334,6 @@ class ScratchCopy:
         path.write_bytes(content)
         self._clock += 2
         os.utime(path, (self._clock, self._clock))
-
-
-# --- judging --------------------------------------------------------------------------------------
 
 
 def _phases_of(run: Run, test: str) -> list[dict]:
@@ -505,9 +496,6 @@ class Auditor:
                 mark = "caught by" if r["caught"] else r["how"]
                 print(f"                {mark} {test}  {r['line']}")
         sys.stdout.flush()
-
-
-# --- mutation files, results, audit ---------------------------------------------------------------
 
 
 def load_package(root: Path, package: str) -> list[Mutation]:
