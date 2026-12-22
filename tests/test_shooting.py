@@ -25,7 +25,10 @@ shoves the jammed chain through. This suite covers the rebuilt model:
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+import pytest
 
 from pwrdrive.config.models import (
     Config,
@@ -1458,3 +1461,215 @@ def test_spawn_validation_sees_the_deployed_intake():
     Sim(cfg.model_copy(update={"robots": (
         RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(3.50, 6.65, 0.0)),
     )})).reset(0)
+
+
+# --------------------------------------------------------------------------------------
+# Ledger PHY-33, GAME-19, GAME-23, GAME-28
+# --------------------------------------------------------------------------------------
+
+
+def _only_preloads(preload=3):
+    return FuelConfig(pool_size=8, depot_count=0, chute_count=0, preload=preload)
+
+
+def _start(*robots):
+    """Reset a Sim with robots ``(name, alliance, start_pose)``. -> (sim, zone warnings)."""
+    cfg = Config(
+        fuel=_only_preloads(0),
+        robots=tuple(
+            RobotEntry(name=n, alliance=a, control="idle", start_pose=p) for n, a, p in robots
+        ),
+    )
+    sim = Sim(cfg)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        sim.reset(0)
+    return sim, [str(w.message) for w in caught if "ALLIANCE ZONE" in str(w.message)]
+
+
+@pytest.mark.build("box")
+def test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns():
+    from pwrdrive.config.models import ConfigError
+
+    # Bumpers are 0.914 m square, 1.293 m across when turned by 45 degrees. An overlap counts
+    # from 0.15 m: these are 0.17 m, or 0.20 m for the turned one.
+    ann = ("ann", "blue", (2.0, 4.0, 0.0))
+    for pose in ((2.74, 4.0, 0.0), (1.26, 4.0, 0.0), (2.0, 4.74, 0.0), (2.9, 4.0, np.pi / 4)):
+        with pytest.raises(ConfigError, match="'ann' .* overlaps robot 'bob'"):
+            _start(ann, ("bob", "red", pose))
+    with pytest.raises(ConfigError, match="'bob' .* overlaps robot 'cat'"):
+        _start(
+            ("ann", "blue", (2.0, 1.5, 0.0)),
+            ("bob", "blue", (2.0, 4.0, 0.0)),
+            ("cat", "blue", (2.5, 4.3, 0.0)),
+        )
+    assert _start(ann, ("bob", "blue", (2.8, 4.0, 0.0)))[1] == [], "0.11 m is a graze"
+    for x, y in ((2.0, 5.2), (3.3, 4.0)):
+        sim, said = _start(ann, ("bob", "blue", (x, y, 0.0)))
+        assert np.allclose(sim.state().robot_pose[:, :2], [(2.0, 4.0), (x, y)], atol=0.02)
+        assert said == []
+
+    # The blue zone ends at x = 4.003 and the red one starts at x = 12.538.
+    for alliance, outside, just_outside, touching in (
+        ("blue", (6.0, 4.0, 0.0), (4.50, 5.6, 0.0), (4.42, 5.6, 0.0)),
+        ("red", (10.5, 4.0, 0.0), (12.04, 5.6, np.pi), (12.12, 5.6, np.pi)),
+    ):
+        sim, said = _start(("ann", alliance, outside))
+        assert len(said) == 1
+        assert "'ann'" in said[0] and f"outside its own {alliance} ALLIANCE ZONE" in said[0]
+        c = Controls.zeros(1)
+        c.chassis[0] = [0.0, 2.0, 0.0]
+        for _ in range(50):
+            s = sim.step(c)
+        assert s.tick == 50 and s.robot_pose[0, 1] - outside[1] > 0.5, "the run did not go on"
+        assert len(_start(("ann", alliance, just_outside))[1]) == 1
+        assert _start(("ann", alliance, touching))[1] == []
+
+
+@pytest.mark.build("box")
+def test_spawn_validation_does_not_notice_a_robot_inside_a_field_wall():
+    """Today's behaviour, not the wanted one: a wall is 0.10 m thick and an overlap counts from
+    0.15 m, so no pose can trip the wall check. The settle then throws the robot out."""
+    from pwrdrive.config.models import ConfigError
+
+    for pose in ((0.3, 4.0, 0.0), (2.0, 0.3, 0.0)):
+        try:
+            sim, _ = _start(("ann", "blue", pose))
+        except ConfigError as e:
+            pytest.fail(f"the gap is closed, so assert the refusal here instead: {e}")
+        assert np.linalg.norm(sim.state().robot_pose[0, :2] - pose[:2]) > 1.0
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("yaw", [0.0, np.pi], ids=["hub_ahead", "hub_behind"])
+def test_aim_gate_is_exactly_the_default_tolerance(yaw):
+    """The turret closes about half of its error within the tick that judges it, so the start
+    error is chosen to leave the stated one. Facing away puts the target at the +-pi seam."""
+    cfg = _blue_cfg(start_pose=(2.5, 4.0345, yaw)).model_copy(update={"fuel": _only_preloads()})
+    sim = Sim(cfg)
+
+    def feed(start_error: float) -> tuple[float, list[tuple]]:
+        sim.reset(0)
+        ball = sim.fuel.hoppers[0][0]
+        sim.intake._path_state[ball] = PathState.READY
+        shooter = sim._shooting.shooter
+        shooter.turret[0] = _wrap(shooter.turret_target[0] - start_error)
+        s = sim.step(Controls.zeros(1))
+        assert bool(s.robot_spun_up[0]) or any(e.kind == "FIRED" for e in sim.last_events)
+        shots = [e for e in sim.last_events if getattr(e, "kind", None) in ("FIRED", "HELD")]
+        return float(s.robot_turret_err[0]), [(e.kind, *e.data[:1]) for e in shots]
+
+    for sign in (1.0, -1.0):
+        error, shots = feed(sign * 0.1576)
+        assert error == pytest.approx(sign * 0.079, abs=5e-4)
+        assert [kind for kind, _ in shots] == ["FIRED"]
+
+        error, shots = feed(sign * 0.1610)
+        assert error == pytest.approx(sign * 0.081, abs=5e-4)
+        assert shots == [("HELD", "aim")]
+        sim.step(Controls.zeros(1))
+        assert "FIRED" in {getattr(e, "kind", None) for e in sim.last_events}, "still held on aim"
+
+
+def _launches(alliance, x, policy, *, match=True):
+    """Let a parked robot land its three preloads in its hub.
+    -> [(launches so far, own points, opponent's points)] per tick, and the foul events."""
+    cfg = Config(
+        robots=(
+            RobotEntry(
+                name="a",
+                alliance=alliance,
+                control="idle",
+                start_pose=(x, 4.0345, 0.0 if alliance == "blue" else np.pi),
+            ),
+        ),
+        fuel=_only_preloads(),
+        mechanism=MechanismConfig(jam_end_rate=0.0),
+        shooting=ShootingConfig(policy=policy),
+    )
+    sim = Sim(cfg)
+    sim.reset(0)
+    if match:
+        sim.start_match()
+    c = Controls.zeros(1)
+    c.intake_active[0] = not match
+    own, opponent = (1, 0) if alliance == "blue" else (0, 1)
+    fired, landed, rows, fouls = 0, 0, [], []
+    for _ in range(200):
+        s = sim.step(c)
+        kinds = [getattr(e, "kind", None) for e in sim.last_events]
+        fired += kinds.count("FIRED")
+        landed += kinds.count("ARRIVAL")
+        fouls += [e.data for e in sim.last_events if getattr(e, "kind", None) == "FOUL_G407"]
+        points = s.match.match_points
+        rows.append((fired, int(points[own]), int(points[opponent])))
+    assert fired == landed == 3, "the scenario needs three launches that reach the hub"
+    return rows, fouls
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize(
+    "alliance, opponent, x_out, x_in", [("blue", "R", 6.8, 2.5), ("red", "B", 9.7, 14.0)]
+)
+def test_g407_miss_eject_foul_adds_15_points_to_the_opponent(alliance, opponent, x_out, x_in):
+    rows, fouls = _launches(alliance, x_out, ShotPolicy.MISS_EJECT)
+    assert all(theirs == 15 * fired for fired, _, theirs in rows)
+    assert rows[-1] == (3, 0, 45), "three fouled launches, none of which may score"
+    assert fouls == [(opponent, 15)] * 3
+
+    rows, fouls = _launches(alliance, x_out, ShotPolicy.REFUSE)
+    assert rows[-1] == (3, 0, 0) and fouls == []
+    rows, fouls = _launches(alliance, x_in, ShotPolicy.MISS_EJECT)
+    assert rows[-1] == (3, 3, 0) and fouls == []
+    rows, fouls = _launches(alliance, x_out, ShotPolicy.MISS_EJECT, match=False)
+    assert rows[-1] == (3, 0, 0) and fouls == []
+
+
+def _volley(press_m: str):
+    """Shoot three preloads at the own hub, unstaged by running the intake. M is pressed
+    "before" the first tick, "in_flight" just after the first launch, or "never".
+    -> launch ticks, arrivals (tick, scored, BLUE fuel points so far), M tick, sim."""
+    cfg = _blue_cfg(mechanism=MechanismConfig(jam_end_rate=0.0)).model_copy(
+        update={"fuel": _only_preloads()}
+    )
+    sim = Sim(cfg)
+    sim.reset(0)
+    c = Controls.zeros(1)
+    c.intake_active[0] = True
+    launches, arrivals, m_tick = [], [], None
+    for t in range(200):
+        if m_tick is None and (press_m == "before" or (press_m == "in_flight" and launches)):
+            sim.start_match()
+            m_tick = t
+        s = sim.step(c)
+        for e in sim.last_events:
+            if getattr(e, "kind", None) == "FIRED":
+                assert e.data[2], "this shot misses the hub, so it proves nothing"
+                launches.append(t)
+            elif getattr(e, "kind", None) == "ARRIVAL":
+                arrivals.append((t, e.data[2], int(s.match.match_points[1])))
+    assert len(launches) == len(arrivals) == 3
+    return launches, arrivals, m_tick, sim
+
+
+@pytest.mark.build("box")
+def test_prematch_shot_that_lands_on_target_scores_nothing():
+    from pwrdrive.core.match import EventType
+
+    in_play, scored_in_play, _, _ = _volley("before")
+    assert [(ok, points) for _, ok, points in scored_in_play] == [(True, 1), (True, 2), (True, 3)]
+
+    launches, arrivals, _, sim = _volley("never")
+    assert launches == in_play, "the pre-match shots are the ones that score in play"
+    assert [t for t, _, _ in arrivals] == [t for t, _, _ in scored_in_play]
+    assert [(ok, points) for _, ok, points in arrivals] == [(False, 0)] * 3
+    match = sim.state().match
+    assert not match.running
+    for tally in (match.match_points, match.auto_fuel, match.teleop_fuel):
+        assert tally.tolist() == [0, 0]
+    assert not any(e.type in (EventType.FUEL_SCORED, EventType.FUEL_MISSED) for e in sim.fsm.events)
+
+    launches, arrivals, m_tick, sim = _volley("in_flight")
+    assert launches[0] < m_tick < min(arrivals[0][0], launches[1])
+    assert [(ok, points) for _, ok, points in arrivals] == [(False, 0), (True, 1), (True, 2)]
+    assert sim.state().match.auto_fuel.tolist() == [0, 2]

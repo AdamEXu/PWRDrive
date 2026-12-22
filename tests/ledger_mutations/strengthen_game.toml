@@ -1,0 +1,483 @@
+# PHY-33
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''if _overlap(boxes[i], boxes[j]):'''
+new = '''if i == 0 and _overlap(boxes[i], boxes[j]):'''
+breaks = "only overlaps with the first robot are noticed"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''            for j in range(i + 1, self._n):
+                if _overlap(boxes[i], boxes[j]):'''
+new = '''            for j in range(i + 1, self._n):
+                if self._robot_alliance[i] is self._robot_alliance[j] and _overlap(boxes[i], boxes[j]):'''
+breaks = "two robots of different alliances may start inside each other"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''return ox > tol and oy > tol'''
+new = '''return ox > tol or oy > tol'''
+breaks = "robots that are merely in line with each other are refused"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''_SPAWN_PENETRATION_TOL = 0.15'''
+new = '''_SPAWN_PENETRATION_TOL = 0.19'''
+breaks = "robots 0.17 m inside each other are accepted"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''if _overlap(boxes[i], boxes[j]):'''
+new = '''if abs(float(self._home_qpos[self._qpos_adr[i]] - self._home_qpos[self._qpos_adr[j]])) < 0.764 and _overlap(boxes[i], boxes[j]):'''
+breaks = "the turned robot's wider footprint is ignored"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''outside = bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max'''
+new = '''outside = bx1 < x_min - 0.3 or bx0 > x_max + 0.3 or by1 < y_min or by0 > y_max'''
+breaks = "a robot just outside its zone is not warned about"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''            if outside:
+                warnings.warn('''
+new = '''            if outside and self._n > 1:
+                warnings.warn('''
+breaks = "a robot outside its zone starts without a word"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''            zone = self._field.alliance_zone(self._robot_alliance_name[i])
+            x_min, y_min, x_max, y_max = zone'''
+new = '''            zone = self._field.alliance_zone("blue")
+            x_min, y_min, x_max, y_max = zone'''
+breaks = "every robot is measured against the blue zone"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns"]
+file = "pwrdrive/core/sim.py"
+old = '''outside = bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max'''
+new = '''outside = bx0 < x_min or bx1 > x_max or by0 < y_min or by1 > y_max'''
+breaks = "a robot whose bumper reaches into its zone is warned about"
+
+[[mutation]]
+row = "PHY-33"
+tests = ["tests/test_shooting.py::test_spawn_validation_does_not_notice_a_robot_inside_a_field_wall"]
+file = "pwrdrive/core/sim.py"
+old = '''_SPAWN_PENETRATION_TOL = 0.15'''
+new = '''_SPAWN_PENETRATION_TOL = 0.05'''
+breaks = "the pinned gap closes: a start pose inside a wall is refused"
+
+# GAME-19
+
+[[mutation]]
+row = "GAME-19"
+tests = ["tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance"]
+file = "pwrdrive/core/shooting.py"
+old = '''if not bool(self.shooter.aim_ready()[robot]):'''
+new = '''if False:'''
+breaks = "the aim gate is gone (astra round 1)"
+
+[[mutation]]
+row = "GAME-19"
+tests = ["tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance"]
+file = "pwrdrive/config/models.py"
+old = '''aim_tolerance: float = 0.08'''
+new = '''aim_tolerance: float = 0.082'''
+breaks = "the default tolerance is a little wider"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-19"
+tests = ["tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance"]
+file = "pwrdrive/config/models.py"
+old = '''aim_tolerance: float = 0.08'''
+new = '''aim_tolerance: float = 0.078'''
+breaks = "the default tolerance is a little tighter"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-19"
+tests = ["tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance"]
+file = "pwrdrive/core/shooter.py"
+old = '''return np.abs(self.turret_error()) <= self._c.aim_tolerance'''
+new = '''return self.turret_error() <= self._c.aim_tolerance'''
+breaks = "a turret that is past its target is always good enough"
+why_elsewhere = "the impl line asks shooter.aim_ready(), which is where the tolerance is applied"
+
+[[mutation]]
+row = "GAME-19"
+tests = ["tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance"]
+file = "pwrdrive/core/shooter.py"
+old = '''return np.abs(self.turret_error()) <= self._c.aim_tolerance'''
+new = '''return np.abs(self.turret_target - self.turret) <= self._c.aim_tolerance'''
+breaks = "the gate does not wrap: a target behind the robot is held across the seam"
+why_elsewhere = "the impl line asks shooter.aim_ready(), which is where the tolerance is applied"
+
+# GAME-23
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''if self._sc.policy is ShotPolicy.MISS_EJECT and'''
+new = '''if False and'''
+breaks = "no foul is ever given (astra round 1)"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''if self._sc.policy is ShotPolicy.MISS_EJECT and'''
+new = '''if True and'''
+breaks = "the foul is given under the default policy too"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''ShotPolicy.MISS_EJECT and not in_zone and match_running:'''
+new = '''ShotPolicy.MISS_EJECT and match_running:'''
+breaks = "a legal shot is a foul"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''ShotPolicy.MISS_EJECT and not in_zone and match_running:'''
+new = '''ShotPolicy.MISS_EJECT and not in_zone:'''
+breaks = "a shot before the match gives the opponent points"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''fsm.score.register_foul(opponent, FoulLevel.MAJOR)'''
+new = '''fsm.score.register_foul(opponent, FoulLevel.MINOR)'''
+breaks = "the foul is worth 5"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''fsm.score.register_foul(opponent, FoulLevel.MAJOR)'''
+new = '''fsm.score.register_foul(Alliance.RED, FoulLevel.MAJOR)'''
+breaks = "red is always the one credited, even for its own foul"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/scoring.py"
+old = '''FoulLevel.MAJOR: 15}'''
+new = '''FoulLevel.MAJOR: 12}'''
+breaks = "a MAJOR foul is worth 12"
+why_elsewhere = "the row states 15 points, and the foul table and the total live here"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/scoring.py"
+old = '''return self.fuel_points + self.tower_points + self.foul_points'''
+new = '''return self.fuel_points + self.tower_points'''
+breaks = "the foul is on record and never reaches the score"
+why_elsewhere = "the row states 15 points, and the foul table and the total live here"
+
+[[mutation]]
+row = "GAME-23"
+tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
+file = "pwrdrive/core/shooting.py"
+old = '''score=bool(match_running and in_zone)'''
+new = '''score=bool(match_running)'''
+breaks = "a shot from outside the zone scores"
+
+# GAME-28
+
+[[mutation]]
+row = "GAME-28"
+tests = ["tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing"]
+file = "pwrdrive/core/shooting.py"
+old = '''score=bool(match_running and in_zone)'''
+new = '''score=bool(in_zone)'''
+breaks = "shots before the match score (survived twice)"
+
+[[mutation]]
+row = "GAME-28"
+tests = ["tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing"]
+file = "pwrdrive/core/shooting.py"
+old = '''                if fl.score:'''
+new = '''                if fl.score or fsm.tick >= 0:'''
+breaks = "eligibility is judged at arrival: a ball in the air when M is pressed scores"
+
+[[mutation]]
+row = "GAME-28"
+tests = ["tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing"]
+file = "pwrdrive/core/shooting.py"
+old = '''score=bool(match_running and in_zone)'''
+new = '''score=bool(match_running and in_zone and robot > 0)'''
+breaks = "the first robot's shots never score, in play either"
+
+[[mutation]]
+row = "GAME-28"
+tests = ["tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing"]
+file = "pwrdrive/core/sim.py"
+old = '''                    match_running=self._match_running,
+                    match_start_tick=self._match_start_tick,'''
+new = '''                    match_running=True,
+                    match_start_tick=self._match_start_tick,'''
+breaks = "the shooter is told the match is always running"
+why_elsewhere = "the sim tells the shooter whether the match runs"
+
+# GAME-09
+
+[[mutation]]
+row = "GAME-09"
+tests = ["tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps"]
+file = "pwrdrive/config/models.py"
+old = '''capture_v_good: float = 1.1'''
+new = '''capture_v_good: float = 1.4'''
+breaks = "the knee is at 1.4 m/s (survived round 2)"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-09"
+tests = ["tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps"]
+file = "pwrdrive/config/models.py"
+old = '''capture_v_good: float = 1.1'''
+new = '''capture_v_good: float = 1.15'''
+breaks = "the knee is 0.05 m/s too high"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-09"
+tests = ["tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps"]
+file = "pwrdrive/config/models.py"
+old = '''capture_v_good: float = 1.1'''
+new = '''capture_v_good: float = 0.95'''
+breaks = "the knee is below 1.05 m/s"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-09"
+tests = ["tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps"]
+file = "pwrdrive/core/intake.py"
+old = '''cap_rate, jam_rate = self.approach_rates(v_app, v_lat)'''
+new = '''cap_rate, jam_rate = self.approach_rates(min(v_app, 1.0), v_lat)'''
+breaks = "the curve is right and the running intake does not use the speed"
+
+[[mutation]]
+row = "GAME-09"
+tests = ["tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps"]
+file = "pwrdrive/core/intake.py"
+old = '''rate = ic.capture_rate / (1.0 + k * k)'''
+new = '''rate = ic.capture_rate / (1.0 + k)'''
+breaks = "capture falls linearly above the knee"
+
+# GAME-11
+
+[[mutation]]
+row = "GAME-11"
+tests = ["tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time"]
+file = "pwrdrive/config/models.py"
+old = '''transit_time: float = 2.20'''
+new = '''transit_time: float = 2.40'''
+breaks = "transit takes 2.40 s (survived round 1)"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-11"
+tests = ["tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time"]
+file = "pwrdrive/config/models.py"
+old = '''transit_time: float = 2.20'''
+new = '''transit_time: float = 2.15'''
+breaks = "transit takes 2.15 s"
+why_elsewhere = "the row states a default value, and the default lives in the config"
+
+[[mutation]]
+row = "GAME-11"
+tests = ["tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time"]
+file = "pwrdrive/core/intake.py"
+old = '''        step = self._feed_speed * _tick_dt()'''
+new = '''        step = self._feed_speed * _tick_dt() * (1.0 if len(path) > 1 else 0.95)'''
+breaks = "a lone ball is fed 5% slower than the config says"
+
+[[mutation]]
+row = "GAME-11"
+tests = ["tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time"]
+file = "pwrdrive/core/intake.py"
+old = '''if st is PathState.MOVING and s_new >= self._path.length - 1e-9:'''
+new = '''if st is PathState.MOVING and s_new >= self._path.length - self._radius:'''
+breaks = "a ball fires half a diameter before the muzzle"
+
+# GAME-27
+
+[[mutation]]
+row = "GAME-27"
+tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
+file = "pwrdrive/core/match.py"
+old = '''GRACE_WINDOW = 3.0'''
+new = '''GRACE_WINDOW = 1.0'''
+breaks = "one second of grace (astra round 1)"
+
+[[mutation]]
+row = "GAME-27"
+tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
+file = "pwrdrive/core/match.py"
+old = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):'''
+new = '''if AUTO_DURATION <= t_arrival < (AUTO_DURATION + GRACE_WINDOW):'''
+breaks = "the boundary tick after AUTO is TELEOP fuel"
+
+[[mutation]]
+row = "GAME-27"
+tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
+file = "pwrdrive/core/match.py"
+old = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):'''
+new = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW + TICK_DT):'''
+breaks = "AUTO's grace is one tick longer"
+
+[[mutation]]
+row = "GAME-27"
+tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
+file = "pwrdrive/core/match.py"
+old = '''if t_arrival >= FULL_MATCH_DURATION + GRACE_WINDOW:'''
+new = '''if t_arrival > FULL_MATCH_DURATION + GRACE_WINDOW:'''
+breaks = "the boundary tick after the match scores"
+
+[[mutation]]
+row = "GAME-27"
+tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
+file = "pwrdrive/core/match.py"
+old = '''if t_arrival >= FULL_MATCH_DURATION + GRACE_WINDOW:'''
+new = '''if t_arrival >= FULL_MATCH_DURATION + GRACE_WINDOW - TICK_DT:'''
+breaks = "the match's grace is one tick shorter"
+
+# REC-03
+
+[[mutation]]
+row = "REC-03"
+tests = ["tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema"]
+file = "pwrdrive/record/reader.py"
+old = '''if ss and ss != STATE_SCHEMA_V7:'''
+new = '''if False:'''
+breaks = "the state schema is not checked (survived round 2)"
+
+[[mutation]]
+row = "REC-03"
+tests = ["tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema"]
+file = "pwrdrive/record/reader.py"
+old = '''if rs != RECORDING_SCHEMA_V1:'''
+new = '''if False:'''
+breaks = "the recording schema is not checked"
+
+[[mutation]]
+row = "REC-03"
+tests = ["tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema"]
+file = "pwrdrive/record/reader.py"
+old = '''if ss and ss != STATE_SCHEMA_V7:'''
+new = '''if ss and ss > STATE_SCHEMA_V7:'''
+breaks = "an older state layout is read as if it were the current one"
+
+[[mutation]]
+row = "REC-03"
+tests = ["tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema"]
+file = "pwrdrive/record/reader.py"
+old = '''f"unsupported recording schema {rs!r}; this reader supports "'''
+new = '''f"unsupported state schema {rs!r}; this reader supports "'''
+breaks = "the refusal blames the wrong schema"
+
+[[mutation]]
+row = "REC-03"
+tests = ["tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema"]
+file = "pwrdrive/record/reader.py"
+old = '''f"session state schema {ss!r} != reader {STATE_SCHEMA_V7!r}; "'''
+new = '''f"session schema {rs!r} != reader {STATE_SCHEMA_V7!r}; "'''
+breaks = "the refusal quotes the recording schema for a wrong state schema"
+
+# SIM-05
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''self._rng_match, self._rng_shooting, self._rng_chute, self._rng_domain = self._rng.spawn(4)'''
+new = '''self._rng_match, self._rng_chute, self._rng_shooting, self._rng_domain = self._rng.spawn(4)'''
+breaks = "the shooting and chute streams are swapped (survived round 2)"
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._draw_domain()
+
+        mujoco.mj_resetData'''
+new = '''        self._rng_chute = self._rng_shooting
+        self._draw_domain()
+
+        mujoco.mj_resetData'''
+breaks = "the chute stream is the shooting stream (survived round 2)"
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''        self._draw_domain()
+
+        mujoco.mj_resetData'''
+new = '''        self._rng_shooting = self._rng_chute
+        self._draw_domain()
+
+        mujoco.mj_resetData'''
+breaks = "the shooting stream is the chute stream"
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''self._fuel.release_chute(self._data, outpost, self._rng_chute)'''
+new = '''self._fuel.release_chute(self._data, outpost, self._rng_shooting)'''
+breaks = "five good streams, and the chute draws from the shooting one"
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''                    self._rng_shooting,
+                    match_running'''
+new = '''                    self._rng_chute,
+                    match_running'''
+breaks = "five good streams, and the hub exits draw from the chute one"
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''                    self._rng_shooting,
+                    match_running'''
+new = '''                    self._rng,
+                    match_running'''
+breaks = "the hub exits draw from the staging and intake stream"
+
+[[mutation]]
+row = "SIM-05"
+tests = ["tests/test_determinism.py::test_shooting_and_chute_streams_are_independent"]
+file = "pwrdrive/core/sim.py"
+old = '''self._rng_match, self._rng_shooting, self._rng_chute, self._rng_domain = self._rng.spawn(4)'''
+new = '''self._rng_domain, self._rng_shooting, self._rng_chute, self._rng_match = self._rng.spawn(4)'''
+breaks = "the match and domain streams are swapped"

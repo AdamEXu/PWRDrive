@@ -487,3 +487,29 @@ def test_total_enabled_time_is_160s():
 def test_event_tier_threaded_to_score_state():
     fsm = MatchFSM(rng(), event_tier=EventTier.CHAMPIONSHIP)
     assert fsm.score.event_tier is EventTier.CHAMPIONSHIP
+
+
+# --------------------------------------------------------------------------------------
+# Ledger GAME-27
+# --------------------------------------------------------------------------------------
+
+
+def _arrival_at(tick):
+    """One RED ball reaching its hub on `tick` of a match in which nothing else scored."""
+    fsm = MatchFSM(rng())
+    run_to(fsm, tick)
+    scored = fsm.register_fuel_arrival(R, t_arrival=tick * 0.02)
+    red = fsm.score.scores[R]
+    return scored, red.auto_fuel, red.teleop_fuel, fsm.events[-1].data
+
+
+def test_grace_boundaries_after_auto_and_after_match_end_are_each_exact():
+    """AUTO ends on tick 1000 and the match on tick 8000. The third second after AUTO belongs
+    to AUTO. The third second after the match does not count: its last scoring tick is 8149."""
+    assert _arrival_at(1149) == (True, 1, 0, ("R", "AUTO", None))
+    assert _arrival_at(1150) == (True, 1, 0, ("R", "AUTO", None))
+    assert _arrival_at(1151) == (True, 0, 1, ("R", "TRANSITION", None))
+
+    assert _arrival_at(8149) == (True, 0, 1, ("R", "ENDGAME", None))
+    assert _arrival_at(8150) == (False, 0, 0, ("R", None, "out_of_window"))
+    assert _arrival_at(8151) == (False, 0, 0, ("R", None, "out_of_window"))

@@ -328,3 +328,90 @@ def test_the_wrist_comes_up_when_the_button_is_released_even_holding_fuel():
         s = sim.step(c)
     assert int(s.robot_hopper[0]) > 0, "the robot has to still be holding fuel for this to mean it"
     assert not bool(s.robot_intake_down[0]), "the intake stayed deployed while carrying a ball"
+
+
+# -- ledger GAME-09, GAME-11 -----------------------------------------------------------
+
+
+def _ball_in_the_mouth(sim: Sim) -> None:
+    """Rest ball 0 on the carpet at the deployed roller, the mouth end of the intestine."""
+    x, y, _, yaw = sim._robot_pose4()[0]
+    mouth = [x + 0.58 * np.cos(yaw), y + 0.58 * np.sin(yaw), 0.075]
+    qp, dof = sim.fuel.qpos_slice(0), sim.fuel.dof_slice(0)
+    sim._data.qpos[qp.start : qp.start + 3] = mouth
+    sim._data.qvel[dof.start : dof.start + 6] = 0.0
+
+
+class _Roll:
+    """A random stream whose every uniform is ``u``: it turns a probability into yes or no."""
+
+    def __init__(self, u: float):
+        self.u = u
+        self.rolls = 0
+
+    def random(self) -> float:
+        self.rolls += 1
+        return self.u
+
+    def uniform(self, lo: float, hi: float) -> float:
+        return lo + (hi - lo) * self.u
+
+
+@pytest.mark.build("box")
+def test_capture_knee_is_at_the_default_1_1_mps():
+    """Default capture odds per tick: 0.35 at 1.05 m/s, 0.3335 at 1.3 m/s. Each is bracketed by
+    a roll just under it, which must take the ball, and one just over it, which must not."""
+    cfg = Config(
+        fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
+        robots=(RobotEntry(name="r0", start_pose=(2.0, 4.0, 0.0)),),
+    )
+    sim = Sim(cfg)
+    c = Controls.zeros(1)
+    c.intake_active[0] = True
+
+    def taken(speed: float, u: float) -> bool:
+        sim.reset(0)
+        for _ in range(cfg.intake.dwell_ticks - 1):
+            _ball_in_the_mouth(sim)
+            s = sim.step(c)
+        assert int(s.robot_hopper[0]) == 0
+        _ball_in_the_mouth(sim)
+        sim._data.qvel[sim._qvel_adr[0]] = speed
+        sim._rng = roll = _Roll(u)
+        s = sim.step(c)
+        assert roll.rolls > 0, "the ball was never rolled for"
+        return int(s.robot_hopper[0]) == 1
+
+    assert taken(1.05, 0.3495)
+    assert not taken(1.05, 0.3505)
+    assert taken(1.30, 0.3330)
+    assert not taken(1.30, 0.3340)
+
+
+@pytest.mark.build("box")
+def test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time():
+    cfg = Config(
+        fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
+        robots=(RobotEntry(name="r0", alliance="blue", start_pose=(2.0, 4.0, 0.0)),),
+    )
+    sim = Sim(cfg)
+    sim.reset(1)
+    _ball_in_the_mouth(sim)
+    c = Controls.zeros(1)
+    c.intake_active[0] = True
+    travelled, exit_tick = [], None
+    for t in range(300):
+        s = sim.step(c)
+        if s.robot_hopper[0]:
+            assert sim.intake.path_state(0) is PathState.MOVING, "this seed must not jam or wait"
+            travelled.append(sim.intake.path_s(0))
+        if s.robot_shot_exit[0]:
+            exit_tick = t
+            break
+    assert exit_tick is not None, "the ball never left the muzzle"
+    assert s.fuel_state[0] == 2, "it left, but not in flight"
+    feed_per_tick = travelled[1] - travelled[0]
+    assert abs(travelled[0] - feed_per_tick) < 1e-3, "it did not enter at the mouth"
+    # The tick it is captured on already feeds it, and so does the tick it leaves on.
+    ticks_fed = len(travelled) + 1
+    assert abs(ticks_fed * 0.02 - 2.20) <= 0.02 + 1e-9, f"transit took {ticks_fed * 0.02:.2f} s"

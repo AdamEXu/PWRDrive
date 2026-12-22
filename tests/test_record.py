@@ -377,3 +377,41 @@ def test_write_throughput_full_pool(tmp_path):
     # Spot-check the last row reconstructs at full width.
     s = reader.state_at(499)
     assert s.fuel_pos.shape == (504, 3)
+
+
+# --------------------------------------------------------------------------------------
+# Ledger REC-03
+# --------------------------------------------------------------------------------------
+
+
+def _with_header(path: Path, **changes) -> Path:
+    import json
+
+    header = path.with_suffix(".header.json")
+    header.write_text(json.dumps(json.loads(header.read_text()) | changes))
+    return path
+
+
+@pytest.mark.build("box")
+def test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema(tmp_path):
+    path = tmp_path / "s.parquet"
+    _record_session(_gameplay_config(), path, 5)
+    good = {"recording_schema": "RECORDING_SCHEMA_V1", "state_schema": "STATE_SCHEMA_V7"}
+
+    def refusal(**changes) -> str:
+        _with_header(path, **good | changes)
+        with pytest.raises(SchemaVersionError) as refused:
+            SessionReader(path)
+        return str(refused.value)
+
+    assert SessionReader(_with_header(path, **good)).state_at(4).tick == 5
+
+    for wrong in ("STATE_SCHEMA_V6", "STATE_SCHEMA_V8"):
+        message = refusal(state_schema=wrong)
+        assert f"state schema '{wrong}'" in message
+        assert "STATE_SCHEMA_V7" in message and "RECORDING_SCHEMA" not in message
+
+    for wrong in ("RECORDING_SCHEMA_V0", "RECORDING_SCHEMA_V2"):
+        message = refusal(recording_schema=wrong)
+        assert f"recording schema '{wrong}'" in message
+        assert "RECORDING_SCHEMA_V1" in message and "STATE_SCHEMA" not in message
