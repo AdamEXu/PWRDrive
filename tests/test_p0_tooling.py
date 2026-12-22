@@ -1254,6 +1254,25 @@ def test_gate_run_covers_its_inventory_and_writes_what_happened(tmp_path):
     assert again.returncode == 2 and "never overwrites" in again.stderr
 
 
+def test_only_a_run_of_a_whole_gate_must_hold_every_known_defect(tmp_path):
+    defect = "tests/test_b.py::test_defect"
+    kept = [n for n in GATE_NODES if n != defect]
+    project = gate_project(tmp_path, kept)
+    (tmp_path / "tests/inventory/part.txt").write_text("\n".join(kept) + "\n")
+    whole = project.run("scripts/ledger_check.py", "run", "--junit", "out/whole.xml")
+    assert whole.returncode == 1
+    assert f"known defect is not in the inventory: {defect}" in whole.stdout
+    part = project.run(
+        "scripts/ledger_check.py",
+        "run",
+        "--inventory",
+        "tests/inventory/part.txt",
+        "--junit",
+        "out/part.xml",
+    )
+    assert part.returncode == 0, part.stdout + part.stderr
+
+
 def test_gate_run_fails_on_a_skip_and_on_a_test_that_did_not_run(tmp_path):
     skip = {"tests/test_c.py": "import pytest\ndef test_c():\n    pytest.skip('no asset')\n",
             "tests/test_d.py": "import os\ndef test_d1():\n    pass\n"

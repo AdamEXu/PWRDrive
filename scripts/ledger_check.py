@@ -355,7 +355,7 @@ def read_cases(xml: Path) -> list[dict]:
     return cases
 
 
-def settle(below: float = 3.0, limit: float = 900.0) -> None:
+def settle(below: float = 3.0, limit: float = 3600.0) -> None:
     """The tests before leave a load average above what the timing tests accept."""
     end = time.monotonic() + limit
     while os.getloadavg()[0] >= below and time.monotonic() < end:
@@ -363,7 +363,9 @@ def settle(below: float = 3.0, limit: float = 900.0) -> None:
     print(f"load average {os.getloadavg()[0]:.1f} before the timing tests", flush=True)
 
 
-def run_inventory(root: Path, nodes: list[str], junit: Path, jobs: int, timeout: float) -> dict:
+def run_inventory(
+    root: Path, nodes: list[str], junit: Path, jobs: int, timeout: float, whole_gate: bool = True
+) -> dict:
     by_file: dict[str, list[str]] = {}
     for node in nodes:
         by_file.setdefault(node.partition("::")[0], []).append(node)
@@ -406,9 +408,11 @@ def run_inventory(root: Path, nodes: list[str], junit: Path, jobs: int, timeout:
             problems.append(f"{c['outcome']}: {c['node'] or c['name']}: {c['message'][:200]}")
     defects = [{"node": c["node"], "design_item": c["design_item"]} for c in cases
                if c["outcome"] == "xfailed" and c["design_item"]]  # fmt: skip
-    entries = [e["node"] for p in sorted((root / DEFECTS).glob("*.toml"))
-               for e in tomllib.loads(p.read_text()).get("defect", [])]  # fmt: skip
-    problems += [f"known defect is not in the inventory: {n}" for n in entries if n not in nodes]
+    if whole_gate:
+        entries = [e["node"] for p in sorted((root / DEFECTS).glob("*.toml"))
+                   for e in tomllib.loads(p.read_text()).get("defect", [])]  # fmt: skip
+        problems += [f"known defect is not in the inventory: {n}" for n in entries
+                     if n not in nodes]  # fmt: skip
     outcomes = Counter(c["outcome"] for c in cases)
     slow = sorted(cases, key=lambda c: -c["seconds"])[:15]
     return {
@@ -427,7 +431,8 @@ def cmd_run(root: Path, args) -> int:
     name = args.inventory or args.gate
     nodes = read_inventory(root, name)
     before = os.getloadavg()
-    summary = run_inventory(root, nodes, args.junit.resolve(), args.jobs, args.timeout)
+    summary = run_inventory(root, nodes, args.junit.resolve(), args.jobs, args.timeout,
+                            whole_gate=not args.inventory)  # fmt: skip
     dirty = [line[3:] for line in git(root, "status", "--porcelain").splitlines()]
     summary = {"inventory": name, "commit": git(root, "rev-parse", "HEAD").strip(),
                "dirty": dirty, "machine": platform.node(), "platform": platform.platform(),

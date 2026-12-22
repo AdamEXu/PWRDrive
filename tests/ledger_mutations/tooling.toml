@@ -1015,3 +1015,25 @@ new = '''
         together, timed = mutations, []
 '''
 breaks = "mutations of the timing tests run among the others, four at once"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_only_a_run_of_a_whole_gate_must_hold_every_known_defect"]
+file = "scripts/ledger_check.py"
+old = '''
+    if whole_gate:
+'''
+new = '''
+    if True:
+'''
+breaks = "the bump inventory is asked for known defects it does not hold"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_only_a_run_of_a_whole_gate_must_hold_every_known_defect"]
+file = "scripts/ledger_check.py"
+old = '''
+whole_gate=not args.inventory)'''
+new = '''
+whole_gate=False)'''
+breaks = "a gate run accepts an inventory that lost a known defect"
