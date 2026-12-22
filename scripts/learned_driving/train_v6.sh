@@ -41,7 +41,7 @@ if ! touch "$lock.hold" || [ ! -f "$lock.hold" ]; then
     if [ ! -e "$lock.hold" ] && owns_gpu_lock; then
         ln "$lock" "$lock.hold" || say "evaluation lock could not be reserved"
     fi
-    trap 'release_gpu_lock 0' EXIT
+    keep_hold=1
     exit 1
 fi
 say "done"

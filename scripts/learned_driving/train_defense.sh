@@ -13,8 +13,8 @@ run=${2:-main}
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
 
 until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
+keep_hold=1
 take_gpu_lock "feat/defense-stage3 train_defense.sh" defense
-trap 'release_gpu_lock 0' EXIT
 while pgrep -f "$TRAINERS|MacOS/Blender (-b|--background)" >/dev/null; do
     say "waiting for another GPU job to finish"
     sleep 30

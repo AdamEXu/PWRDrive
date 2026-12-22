@@ -573,6 +573,48 @@ def test_any_script_clears_a_dead_claim_that_has_no_hold(tmp_path, script, held)
     assert (box.seen.read_text() if box.seen.exists() else "") == (claim if held else "")
 
 
+STOP = 'kill -TERM "$(sed "s/.* pid \\([0-9]*\\),.*/\\1/" "$LOCK")"'
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+def test_a_script_stopped_while_it_takes_the_lock_leaves_nothing(tmp_path, script):
+    box = Sandbox(tmp_path, on_lock=f'"$REAL_UV" "$@" || exit; {STOP}')
+    code, output, calls = box.run(script, "5")
+    assert code == 1 and calls == [] and "lock released" in output
+    assert not any(box.work.iterdir())
+
+
+def test_defense_stopped_while_it_takes_the_lock_keeps_a_requested_hold(tmp_path):
+    box = Sandbox(tmp_path, on_lock=f'"$REAL_UV" "$@" || exit; {STOP}')
+    box.hold.touch()
+    code, _, calls = box.run("train_defense.sh", "5")
+    assert code == 1 and calls == []
+    assert box.hold.exists() and box.lock.read_text().startswith("defense: ")
+
+
+@pytest.mark.parametrize("ending", ["a refusal", "a stop"])
+def test_a_script_stopped_while_it_releases_the_lock_still_releases_it(tmp_path, ending):
+    stop_twice = {"on_uv": STOP} if ending == "a stop" else {}
+    box = Sandbox(tmp_path, [4], **stop_twice)
+    cat = tmp_path / "stubs" / "cat"
+    cat.write_text(f'#!/bin/sh\n[ ! -s "$CALLS" ] || {STOP}\nexec /bin/cat "$@"\n')
+    cat.chmod(0o755)
+    code, _, calls = box.run("train_v5.sh", "5")
+    assert code == (1 if ending == "a stop" else 4) and len(calls) == 1
+    assert not any(box.work.iterdir())
+
+
+@pytest.mark.parametrize("script", LAUNCHERS)
+@pytest.mark.parametrize("left", ["", "bumpers: queue.sh\n"], ids=["no claim", "another's claim"])
+def test_a_uv_that_does_nothing_does_not_start_training(tmp_path, script, left):
+    box = Sandbox(tmp_path, on_lock="exit 0")
+    if left:
+        box.lock.write_text(left)
+    code, output, calls = box.run(script, "5")
+    assert code == 1 and calls == [] and "not training" in output
+    assert (box.lock.read_text() if box.lock.exists() else "") == left
+
+
 @pytest.mark.parametrize("vanishing", ["claim", "clearing"])
 def test_a_lock_that_vanishes_during_the_look_at_it_is_free(tmp_path, vanishing, dead_pid):
     look, remove = ("lstat", "unlink") if vanishing == "claim" else ("is_dir", "rmdir")
@@ -595,7 +637,7 @@ pathlib.Path.{look} = look_then_vanish
     assert code == 4 and len(calls) == 1, output
 
 
-@pytest.mark.parametrize("killed", ["before the link"])
+@pytest.mark.parametrize("killed", ["before the link", "after the link"])
 def test_what_a_kill_leaves_while_a_claim_is_published_is_cleaned_up(tmp_path, killed):
     """The next script must not write through a leftover that is still linked to a claim."""
     when = "die()" if killed == "before the link" else "link(*names); die()"

@@ -140,17 +140,23 @@ os.fsync(9)
 PYTHON
 }
 
+# Set to 1 by a script whose hold is to outlive a failure too.
+keep_hold=
+
 take_gpu_lock() {
     label="${2:-driving}: $1"
     claim="$label pid $$, $(date)"
-    trap 'exit 1' INT TERM HUP
+    # Before the lock is taken: a signal that arrives meanwhile is handled once the claim is there.
+    trap 'release_gpu_lock $?' EXIT
+    trap 'release_gpu_lock 1; exit 1' INT TERM HUP
     while :; do
         exec 9<"${lock%/*}" || exit 1
-        if try_gpu_lock; then
-            trap 'release_gpu_lock $?' EXIT
-            return
-        else
-            status=$?
+        try_gpu_lock
+        status=$?
+        if [ "$status" -eq 0 ]; then
+            owns_gpu_lock && return
+            say "taking the GPU lock reported success, but $lock is not this script's; not training"
+            exit 1
         fi
         exec 9<&-
         [ "$status" -eq 75 ] || exit "$status"
@@ -171,8 +177,9 @@ owns_gpu_lock() {
 }
 
 release_gpu_lock() {
+    trap '' INT TERM HUP
     owns_gpu_lock || return
-    if [ "$1" -eq 0 ] && [ -e "$lock.hold" ]; then
+    if [ -e "$lock.hold" ] && { [ "$1" -eq 0 ] || [ -n "$keep_hold" ]; }; then
         say "lock kept for the evaluation; delete $lock and $lock.hold after it"
     else
         rm -f "$lock.hold" "$lock"
