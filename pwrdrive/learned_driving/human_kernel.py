@@ -30,7 +30,7 @@ from .geometry import (
     structure_gap,
     wrap,
 )
-from .human_config import AT
+from .human_config import AT, SCORING_AT
 from .kernel import _int, _rnd, _uni
 
 TRAITS = (
@@ -38,14 +38,16 @@ TRAITS = (
     "again", "loyalty", "wobble", "room_team", "room_opponent", "notice_team", "notice_opponent",
     "care", "horizon", "push_on", "defend", "gap", "angle", "reaction", "look", "patience",
     "stuck_s", "pin_patience", "obey", "turn_speed", "dies_at", "itinerary", "errand", "lane",
-    "berth", "late_brake", "local", "shuffle",
+    "berth", "late_brake", "local", "shuffle", "settle", "switch", "points", "capacity", "fire",
+    "full_time",
 )  # fmt: skip
 MEMORY = (
     "mode", "kind", "left", "stops", "dwell", "timer", "main_x", "main_y", "stick_x", "stick_y",
     "slow", "seen", "next_at", "look_at", "wobble", "effort", "misjudge", "yaw", "bent",
     "stuck_x", "stuck_y", "stuck_t", "wait", "held", "until", "angle", "mark", "fav_score_x",
     "fav_score_y", "fav_pickup_x", "fav_pickup_y", "node", "back_x", "back_y", "final",
-    "lane", "length", "obeys", "apart", "ways", "redraw", "kept", "off",
+    "lane", "length", "obeys", "apart", "ways", "redraw", "kept", "off", "load", "banked",
+    "paused", "pressed", "scores",
 )  # fmt: skip
 T = {name: i for i, name in enumerate(TRAITS)}
 M = {name: i for i, name in enumerate(MEMORY)}
@@ -56,12 +58,14 @@ N_TRAITS, N_MEMORY, N_SEEN = len(TRAITS), len(MEMORY), 10
  T_CARE, T_HORIZON, T_PUSH_ON, T_DEFEND, T_GAP, T_ANGLE, T_REACTION, T_LOOK, T_PATIENCE,
  T_STUCK_S, T_PIN_PATIENCE, T_OBEY, T_TURN_SPEED, T_DIES_AT,
  T_ITINERARY, T_ERRAND, T_LANE, T_BERTH, T_LATE_BRAKE, T_LOCAL,
- T_SHUFFLE) = range(N_TRAITS)  # fmt: skip
+ T_SHUFFLE, T_SETTLE, T_SWITCH, T_POINTS, T_CAPACITY, T_FIRE,
+ T_FULL_TIME) = range(N_TRAITS)  # fmt: skip
 (M_MODE, M_KIND, M_LEFT, M_STOPS, M_DWELL, M_TIMER, M_MAIN_X, M_MAIN_Y, M_STICK_X, M_STICK_Y,
  M_SLOW, M_SEEN, M_NEXT_AT, M_LOOK_AT, M_WOBBLE, M_EFFORT, M_MISJUDGE, M_YAW, M_BENT,
  M_STUCK_X, M_STUCK_Y, M_STUCK_T, M_WAIT, M_HELD, M_UNTIL, M_ANGLE, M_MARK, M_FAV_SCORE_X,
  M_FAV_SCORE_Y, M_FAV_PICKUP_X, M_FAV_PICKUP_Y, M_NODE, M_BACK_X, M_BACK_Y, M_FINAL,
- M_LANE, M_LENGTH, M_OBEYS, M_APART, M_WAYS, M_REDRAW, M_KEPT, M_OFF) = range(N_MEMORY)  # fmt: skip
+ M_LANE, M_LENGTH, M_OBEYS, M_APART, M_WAYS, M_REDRAW, M_KEPT, M_OFF, M_LOAD, M_BANKED,
+ M_PAUSED, M_PRESSED, M_SCORES) = range(N_MEMORY)  # fmt: skip
 
 DRIVE, STAND, DEFEND, RETREAT, DEAD = 0.0, 1.0, 2.0, 3.0, 4.0
 SCORE, PICKUP, CLIMB, START = 0, 1, 2, 3
@@ -80,6 +84,10 @@ H_DEFEND_SPREAD = AT["defend_spread"]
 H_DEFEND_S, H_POS, H_VEL = AT["defend_s"], AT["judge_pos"], AT["judge_vel"]
 H_PICKUP_STOP, H_NEAR = AT["pickup_stop"], AT["near"]
 H_MISJUDGE, H_MARGIN, H_TURNS = AT["misjudge"], AT["zone_margin"], AT["turns"]
+S_ON, S_SHOOT, S_SETTLE, S_SLOW = (SCORING_AT[k] for k in ("on", "shoot", "settle", "slow"))
+S_OFF, S_SWITCH, S_PRESS = SCORING_AT["off"], SCORING_AT["switch"], SCORING_AT["press_room"]
+S_POINTS, S_CAPACITY, S_FIRE = SCORING_AT["points"], SCORING_AT["capacity"], SCORING_AT["fire"]
+S_HUB_END, S_HUB_S, S_HUBS = SCORING_AT["hub_end"], SCORING_AT["hub_s"], SCORING_AT["hub_shifts"]
 
 _OFFSETS = np.radians(np.array([0.0, 15, -15, 30, -30, 50, -50, 75, -75, 105, -105, 180]))
 _PACES = np.array([1.0, 0.5])
@@ -145,6 +153,21 @@ def human_setup(w, field, K, j, level, itinerary):
     if itinerary < 0:
         _new_leg(w, F, K, j)
     _next_point(w, F, K, j)
+    if K.human_scoring[S_ON] == 1.0:
+        _equip_to_score(w, K, j, level)
+
+
+@njit
+def _equip_to_score(w, K, j, level):
+    S, t, m = K.human_scoring, w.ht[j], w.hm[j]
+    t[T_SETTLE] = _pair(w, S, S_SETTLE)
+    t[T_SWITCH] = _pair(w, S, S_SWITCH)
+    t[T_POINTS] = S[S_POINTS + level] * _uni(w, 0.85, 1.15)
+    t[T_CAPACITY], t[T_FIRE] = 1.0, 1e9
+    if S[S_SHOOT] == 1.0:
+        t[T_CAPACITY] = max(round(S[S_CAPACITY + level] * _uni(w, 0.8, 1.2)), 1.0)
+        t[T_FIRE] = S[S_FIRE + level] * _uni(w, 0.8, 1.2)
+    m[M_LOAD] = t[T_CAPACITY] if m[M_KIND] == SCORE else 0.0
 
 
 _DRAWN = (
@@ -393,6 +416,8 @@ def _next_point(w, F, K, j):
     else:
         x, y = m[M_MAIN_X], m[M_MAIN_Y]
         m[M_STOPS] = 0.0 if _rnd(w) < h[H_PASS] else 1.0
+        if K.human_scoring[S_SHOOT] == 1.0 and m[M_KIND] == SCORE:
+            m[M_STOPS] = 1.0
         m[M_DWELL] = long_stop * (h[H_PICKUP_STOP] if m[M_KIND] == PICKUP else 1.0)
         m[M_FINAL] = 1.0
     _set_goal(w, F, j, x, y)
@@ -401,25 +426,36 @@ def _next_point(w, F, K, j):
 @njit
 def _done_here(w, F, K, j):
     """After a stop or a point driven past: what next."""
-    h, t, m = K.human_habits, w.ht[j], w.hm[j]
+    t, m = w.ht[j], w.hm[j]
     if m[M_FINAL] == 0.0 or t[T_ITINERARY] >= 0.0:
         _next_point(w, F, K, j)
         return
+    if K.human_scoring[S_ON] == 1.0:
+        _visit_done(w, F, K, j)
     if _rnd(w) < t[T_AGAIN]:
         _choose_spot(w, F, K, j, 1.5)
         m[M_LEFT] = 0.0
         _next_point(w, F, K, j)
         return
-    if _rnd(w) < t[T_DEFEND] and _find_mark(w, F, K, j):
-        m[M_MODE] = DEFEND
-        m[M_UNTIL] = h[H_DEFEND_S] * math.exp(h[H_DEFEND_SPREAD] * _normal(w))
-        m[M_HELD] = 0.0
-        m[M_ANGLE] = t[T_ANGLE] * _uni(w, -1.0, 1.0)
-        w.role[j], w.mark[j] = DEFENDER_ROLE, int(m[M_MARK])
+    if _rnd(w) < t[T_DEFEND] and start_defending(w, F, K, j):
         return
     m[M_KIND] = PICKUP if m[M_KIND] == SCORE else SCORE
     _new_leg(w, F, K, j)
     _next_point(w, F, K, j)
+
+
+@njit
+def start_defending(w, F, K, j):
+    """Pick an opponent and stay with it for a while; False if there is none worth it."""
+    h, t, m = K.human_habits, w.ht[j], w.hm[j]
+    if not _find_mark(w, F, K, j):
+        return False
+    m[M_MODE] = DEFEND
+    m[M_UNTIL] = h[H_DEFEND_S] * math.exp(h[H_DEFEND_SPREAD] * _normal(w))
+    m[M_HELD] = 0.0
+    m[M_ANGLE] = t[T_ANGLE] * _uni(w, -1.0, 1.0)
+    w.role[j], w.mark[j] = DEFENDER_ROLE, int(m[M_MARK])
+    return True
 
 
 @njit
@@ -444,7 +480,23 @@ def _find_mark(w, F, K, j):
 def _stop_defending(w, F, K, j):
     m = w.hm[j]
     w.role[j], w.mark[j], m[M_MARK] = DRIVER_ROLE, -1, -1.0
+    if w.ht[j, T_FULL_TIME] == 1.0 and start_defending(w, F, K, j):
+        return
     m[M_KIND] = PICKUP if m[M_KIND] == SCORE else SCORE
+    _new_leg(w, F, K, j)
+    _next_point(w, F, K, j)
+
+
+@njit
+def resume_driving(w, field, K, j):
+    """Back to its own play after something else drove it: on to score if it holds game pieces,
+    else to fetch some. The caller gives it back its behaviour."""
+    m = w.hm[j]
+    w.role[j], w.mark[j], m[M_MARK] = DRIVER_ROLE, -1, -1.0
+    m[M_KIND] = SCORE if m[M_LOAD] > 0.0 else PICKUP
+    m[M_PRESSED] = m[M_PAUSED] = 0.0
+    w.prev[j, 0], w.prev[j, 1] = w.vx[j], w.vy[j]
+    F = ways_of(w, field, K, j)
     _new_leg(w, F, K, j)
     _next_point(w, F, K, j)
 
@@ -459,6 +511,8 @@ def go_climb(w, field, K, j):
         return
     w.role[j], w.mark[j], m[M_MARK] = DRIVER_ROLE, -1, -1.0
     w.ht[j, T_ITINERARY] = -1.0
+    if K.human_scoring[S_ON] == 1.0:
+        m[M_KIND] = CLIMB
     m[M_MAIN_X], m[M_MAIN_Y] = point_in(w, F, K, j, p)
     m[M_LEFT] = 0.0
     _next_point(w, F, K, j)
@@ -774,6 +828,136 @@ def _let_go(w, F, K, j, i, then):
     m[M_OFF], m[M_APART], m[M_HELD] = i, rule[1] / 1.2 + rule[2], 0.0
 
 
+# --- scoring --------------------------------------------------------------------------
+
+
+@njit
+def hub_active(w, K, team):
+    """2026: whether `team`'s hub counts now. Elsewhere always."""
+    S = K.human_scoring
+    left = (w.ends - w.tick) * TICK
+    if S[S_HUBS] == 0.0 or w.ends <= 0 or left < S[S_HUB_END]:
+        return True
+    shift = int(S[S_HUBS]) - 1 - int((left - S[S_HUB_END]) // S[S_HUB_S])
+    if shift < 0:
+        return True
+    first_off = int((w.seed >> np.uint64(11)) & np.uint64(1))
+    return (shift % 2 == 0) != (team == first_off)
+
+
+@njit
+def _place_points(w, F, K, j, x, y):
+    """What the score place around (x, y) is worth, as a share of a robot's usual points."""
+    P = K.human_places
+    u, v = own_view(F, K, w.team[j], x, y)
+    best, worth = 1e18, 1.0
+    for p in range(P.shape[0]):
+        if P[p, 0] == SCORE:
+            dx = max(P[p, 1] - u, 0.0, u - P[p, 3])
+            dy = max(P[p, 2] - v, 0.0, v - P[p, 4])
+            if dx * dx + dy * dy < best:
+                best, worth = dx * dx + dy * dy, K.human_place_points[p]
+    return worth
+
+
+@njit
+def _visit_done(w, F, K, j):
+    """A visit counts once it is over: a full load at a pickup, a load's points at a score."""
+    t, m = w.ht[j], w.hm[j]
+    if m[M_KIND] == PICKUP:
+        m[M_LOAD] = t[T_CAPACITY]
+    elif K.human_scoring[S_SHOOT] == 0.0 and m[M_LOAD] > 0.0:
+        m[M_BANKED] += t[T_POINTS] * _place_points(w, F, K, j, w.tx[j], w.ty[j])
+        m[M_SCORES] += 1.0
+        m[M_LOAD] = 0.0
+
+
+@njit
+def _in_the_way(w, K, j):
+    """An opponent touches it, or stands close between it and its spot while it hardly moves."""
+    gx, gy = w.tx[j] - w.x[j], w.ty[j] - w.y[j]
+    if math.hypot(gx, gy) < 1.0:
+        return False
+    close = False
+    for i in range(w.n):
+        if w.team[i] != w.team[j]:
+            if w.touch[j, i] < 0.1:
+                return True
+            dx, dy = w.x[i] - w.x[j], w.y[i] - w.y[j]
+            near = math.hypot(dx, dy) < K.human_scoring[S_PRESS]
+            close = close or (near and dx * gx + dy * gy > 0.0)
+    return close and math.hypot(w.vx[j], w.vy[j]) < 1.0
+
+
+@njit
+def _elsewhere(w, F, K, j):
+    """Another spot of the same kind, away from whoever is in the way."""
+    m = w.hm[j]
+    worst, bx, by = -1.0, m[M_MAIN_X], m[M_MAIN_Y]
+    for _ in range(6):
+        x, y = point_in(w, F, K, j, _pick_place(w, K, j, int(m[M_KIND])))
+        if m[M_OBEYS] == 1.0:
+            x, y = _keep_out(w, F, K, j, x, y, 0.0)
+        near = 1e18
+        for i in range(w.n):
+            if w.team[i] != w.team[j]:
+                near = min(near, math.hypot(w.x[i] - x, w.y[i] - y))
+        if near > worst:
+            worst, bx, by = near, x, y
+    m[M_MAIN_X], m[M_MAIN_Y], m[M_LEFT] = bx, by, 0.0
+    _next_point(w, F, K, j)
+
+
+@njit
+def _pressed(w, F, K, j, dt, hindered):
+    """Hindered for longer than its patience: maybe it tries another place. True if it does."""
+    t, m = w.ht[j], w.hm[j]
+    m[M_PRESSED] = m[M_PRESSED] + dt if hindered else max(m[M_PRESSED] - dt, 0.0)
+    if m[M_PRESSED] <= t[T_PATIENCE]:
+        return False
+    m[M_PRESSED] = 0.0
+    if _rnd(w) >= t[T_SWITCH]:
+        return False
+    _elsewhere(w, F, K, j)
+    return True
+
+
+@njit
+def _scoring_stop(w, F, K, j, dt):
+    """A stop at a score place: it counts only while the robot stays on its spot, slow and
+    untouched; a shove pauses it and costs a settle time, and a big one sends it back to the
+    spot. True if the stop's clock is not to run."""
+    S, t, m = K.human_scoring, w.ht[j], w.hm[j]
+    off = math.hypot(w.x[j] - w.tx[j], w.y[j] - w.ty[j])
+    touched = False
+    for i in range(w.n):
+        touched = touched or (w.team[i] != w.team[j] and w.touch[j, i] < 0.1)
+    upset = touched or off > S[S_OFF] or math.hypot(w.vx[j], w.vy[j]) > S[S_SLOW]
+    if _pressed(w, F, K, j, dt, upset):
+        return True
+    if upset:
+        m[M_PAUSED] = t[T_SETTLE]
+        if off > 2.0 * S[S_OFF]:
+            m[M_MODE], m[M_DWELL] = DRIVE, max(m[M_TIMER], 0.0)
+            m[M_STOPS], m[M_WAIT], m[M_STUCK_T] = 1.0, 0.0, 0.0
+            m[M_STUCK_X], m[M_STUCK_Y] = w.x[j], w.y[j]
+        return True
+    if m[M_PAUSED] > 0.0:
+        m[M_PAUSED] -= dt
+        return True
+    if S[S_SHOOT] == 1.0:
+        m[M_TIMER] = 1e9
+        if m[M_LOAD] <= 0.0:
+            m[M_TIMER] = 0.0
+        elif hub_active(w, K, w.team[j]):
+            shot = min(m[M_LOAD], t[T_FIRE] * dt)
+            m[M_LOAD] -= shot
+            m[M_BANKED] += shot * t[T_POINTS] * _place_points(w, F, K, j, w.tx[j], w.ty[j])
+            m[M_SCORES] += shot
+        return True
+    return False
+
+
 @njit
 def _watch(w, F, K, j, dt):
     """Arrivals, waiting, getting stuck, and leaving an opponent alone in time."""
@@ -788,7 +972,9 @@ def _watch(w, F, K, j, dt):
                 _let_go(w, F, K, j, i, m[M_FINAL])
                 return
     if mode == STAND:
-        m[M_TIMER] -= dt
+        scoring = K.human_scoring[S_ON] == 1.0 and m[M_FINAL] == 1.0 and m[M_KIND] == SCORE
+        if not (scoring and t[T_ITINERARY] < 0.0 and _scoring_stop(w, F, K, j, dt)):
+            m[M_TIMER] -= dt
         if m[M_TIMER] <= 0.0:
             _done_here(w, F, K, j)
         return
@@ -817,6 +1003,9 @@ def _watch(w, F, K, j, dt):
             _stop_defending(w, F, K, j)
         return
     away = math.hypot(w.tx[j] - w.x[j], w.ty[j] - w.y[j])
+    scoring = K.human_scoring[S_ON] == 1.0 and m[M_FINAL] == 1.0 and t[T_ITINERARY] < 0.0
+    if scoring and m[M_KIND] != CLIMB and _pressed(w, F, K, j, dt, _in_the_way(w, K, j)):
+        return
     if m[M_STOPS] == 1.0:
         if away < ARRIVE and math.hypot(w.vx[j], w.vy[j]) < 0.5:
             m[M_MODE], m[M_TIMER] = STAND, m[M_DWELL]
@@ -861,9 +1050,10 @@ def ways_of(w, F, K, j):
     """The field as robot `j` plans its ways on it: around the opponents' zones, unless it does
     not care or is in one, when the shortest way out may lead through it."""
     m, margin = w.hm[j], K.human_habits[H_MARGIN]
-    if j == 0:
-        # Our own robot, which a human drives only in the dashboard simulator: its driver knows
-        # it cannot cross bumps and fits the trenches, and plans its ways as our routing does.
+    if j == 0 and F.bump_mps != F.other_mps:
+        # Our own robot on a field routed for it, which only the dashboard simulator gives a
+        # human-like driver: its driver knows it cannot cross bumps and fits the trenches, and
+        # plans its ways as our routing does. The match simulators route it like the others.
         if m[M_WAYS] != OUR_WAYS:
             m[M_WAYS] = OUR_WAYS
             route_table(F, w.tx[j], w.ty[j], w.table[j])

@@ -41,6 +41,18 @@ ZONE_SIDES = 8
 ALL_MATCH = 900.0  # s
 WALL_GAP = 0.1  # m; a zone's side this close to the field's edge lies on it
 PROFILE_COLUMNS = ("speed_p95", "accel_p95", "brake_p95", "stop_median", "stop_p90", "crosses")
+# The flat [scoring] array the kernels read. Pairs are (low, high) per robot, triples by level.
+SCORING = (
+    ("on", 1), ("shoot", 1), ("settle", 2), ("slow", 1), ("off", 1), ("switch", 2),
+    ("press_room", 1), ("points", 3), ("capacity", 3), ("fire", 3), ("hub_end", 1),
+    ("hub_s", 1), ("hub_shifts", 1),
+)  # fmt: skip
+SCORING_AT = dict(
+    zip(
+        (n for n, _ in SCORING), np.cumsum([0, *(k for _, k in SCORING)])[:-1].tolist(), strict=True
+    )
+)
+SCORING_SIZE = sum(k for _, k in SCORING)
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +219,31 @@ class Ways(NamedTuple):
     late: float
 
 
+class Scoring(NamedTuple):
+    """How a game pays for a visit to a `score` place, from its [scoring] table; see `scoring`."""
+
+    values: np.ndarray  # SCORING, with `on` 0
+    place_points: np.ndarray  # (P,) share of a robot's points that each place is worth
+    passages: tuple[tuple[str, str, np.ndarray], ...]  # name, pair, box for blue
+    fouls: tuple[float, float]  # points to the opponents for a minor and a major foul
+
+
+def _scoring(raw: dict) -> Scoring:
+    table = raw.get("scoring", {})
+    values = np.zeros(SCORING_SIZE)
+    given = {"on": 0.0, "shoot": float(table.get("shoot", False))} | {
+        k: v for k, v in table.items() if k != "shoot"
+    }
+    for name, size in SCORING:
+        if name in given:
+            values[SCORING_AT[name] : SCORING_AT[name] + size] = given[name]
+    points = np.array([p.get("points", 1.0) for p in raw["places"]], float)
+    passages = tuple(
+        (q["name"], q["pair"], np.array(q["box"], float)) for q in raw.get("passages", ())
+    )
+    return Scoring(values, points, passages, tuple(table.get("fouls", (0.0, 0.0))))
+
+
 class Game(NamedTuple):
     name: str
     field_path: Path
@@ -218,6 +255,7 @@ class Game(NamedTuple):
     habits: HumanConfig
     rules: Rules
     ways: Ways
+    scoring: Scoring
 
 
 @cache
@@ -256,6 +294,7 @@ def game(name: str | Path) -> Game:
             rules,
             habits.zone_margin,
         ),
+        _scoring(raw),
     )
 
 
@@ -290,13 +329,27 @@ class HumanArrays(NamedTuple):
     nav_d: np.ndarray
     radius: float
     late: float
+    scoring: np.ndarray
+    place_points: np.ndarray
 
 
 NO_ITINERARIES = np.zeros((0, 1, 3))
 
 
+def scoring(g: Game, on: bool = True) -> np.ndarray:
+    """The game's [scoring] for the kernels. Off, robots play exactly as before it existed."""
+    if on and not g.scoring.values[SCORING_AT["points"]]:
+        raise ValueError(f"{g.name} has no [scoring] table")
+    values = g.scoring.values.copy()
+    values[SCORING_AT["on"]] = float(on)
+    return values
+
+
 def human_arrays(
-    g: Game, habits: HumanConfig | None = None, itineraries: np.ndarray = NO_ITINERARIES
+    g: Game,
+    habits: HumanConfig | None = None,
+    itineraries: np.ndarray = NO_ITINERARIES,
+    scored: bool = False,
 ) -> HumanArrays:
     return HumanArrays(
         flat(habits or g.habits),
@@ -307,6 +360,8 @@ def human_arrays(
         g.rules.pin,
         g.rules.zones,
         *g.ways,
+        scoring(g, scored) if scored else np.zeros(SCORING_SIZE),
+        g.scoring.place_points,
     )
 
 
@@ -314,4 +369,5 @@ NO_HUMANS = HumanArrays(
     flat(HumanConfig()), np.zeros((0, 7)), np.zeros((3, 1, 6)), NO_ITINERARIES, 1.0,
     np.zeros(5), np.zeros((0, 4 + 3 * ZONE_SIDES)), np.zeros((3, 0, 1, 3)),
     np.zeros((3, 0), np.int64), np.zeros((3, 0, 2)), np.zeros((3, 0, 0)), 0.5, 0.0,
+    np.zeros(SCORING_SIZE), np.zeros(0),
 )  # fmt: skip

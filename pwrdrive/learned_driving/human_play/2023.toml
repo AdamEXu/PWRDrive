@@ -59,6 +59,17 @@ who = "target"
 left = [0.0, 30.0]
 shape = [[2.95, 1.51], [4.88, 1.51], [4.88, 3.98], [2.95, 3.98]]
 
+# 2023 Game Manual, Table 6-2: a GAME PIECE on the bottom ROW 2 in teleop, middle 3, top 5;
+# LINKs left out. Per visit by level: a GUESS at the rows they reach.
+[scoring]
+settle = [0.5, 1.5]  # GUESS: s to line up again after a shove
+slow = 0.8  # m/s; faster than this, or touched by an opponent, it cannot score
+off = 0.6  # m from its spot at which the stop pauses; at twice this it drives back
+press_room = 1.6  # m between centres at which an opponent hinders it
+switch = [0.2, 0.6]  # chance of choosing another place once hindered for longer than its patience
+points = [2.4, 3.3, 4.4]
+fouls = [5, 12]  # FOUL, TECH FOUL
+
 # Tuned by `human_fit tune`, written by `human_fit apply`.
 [habits]
 dwell_gain = 0.69
