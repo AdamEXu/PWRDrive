@@ -213,6 +213,7 @@ class SimWorld:
         self.trip: tuple[float, float, float] | None = None
         self.hold = False
         self.mask = kernel.OBEY_ALL.copy()
+        self.live = False  # a person drives in HUMAN: mask[3:] is sent every tick
         self.circle_m = 0.0
         self.route_closed = False  # a fault for scenarios: no route to anywhere
         self.play: tuple[float, float, float] | None = None
@@ -419,6 +420,11 @@ class SimWorld:
                 twin.step()
             twin.predict()
             twin.predict(filtered=False)
+        twin.live = True
+        twin.set_mode(Mode.HUMAN)
+        twin.step()
+        twin.live = False
+        twin.set_mode(Mode.FSD)
         twin.engage_check((self.F.length / 2, self.F.width / 2, None), True)
         x, y, *_ = twin.pose()
         twin.trip_to(x + 0.05, y, None)
@@ -431,6 +437,7 @@ class SimWorld:
 
     def step(self) -> Event | None:
         S, F, K = self.state, self.F, self.K
+        live = self.live and self.mode == Mode.HUMAN
         if int(self.w["tick"]) % self.dt_ticks == 0:
             if self.mode == Mode.FSD and self.trip is not None:
                 self._wait_if_covered()
@@ -440,7 +447,9 @@ class SimWorld:
                 self.action = self._act(S, self.obs, states, plan)
                 if self.mode == Mode.FSD:
                     self._note_intervention()
-            kernel.begin_masked(S, F, K, self.action, self.own, self.mask)
+            kernel.begin_masked(S, F, K, self.action, self.own, self.mask, live)
+        if live:
+            kernel.send_live(S, K, *map(float, self.mask[3:]))
         verdict = int(kernel.tick(S, F, K, *self.scratch))
         event = self._judge(verdict) if verdict else None
         if int(self.w["tick"]) % self.dt_ticks == 0:

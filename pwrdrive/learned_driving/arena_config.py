@@ -44,7 +44,7 @@ from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
 MAX_BRAINS = 16
-CMD_QUEUE = 8  # decisions in flight
+CMD_QUEUE = 16  # commands in flight; a live stick sends one every tick
 BRAIN_ROLES = ("primary", "driver", "defender")
 
 

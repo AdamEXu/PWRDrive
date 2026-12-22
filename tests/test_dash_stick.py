@@ -1,9 +1,9 @@
-import queue
 import struct
 import time
 
 import ntcore
 import pytest
+from stick_rig import LOOP, MS, FakeStick, raw, wait_for
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
@@ -35,79 +35,19 @@ def report(x=REST, y=REST, z=REST, buttons=0, rest=REST):
     return list(r)
 
 
-def raw(v: float) -> int:
-    return round((v + 1.0) / 2.0 * 65535)
-
-
-class FakeStick:
-    """A bus with one stick on it and the hidapi device it opens: reports to hand out, a plug,
-    and a record of every call that is not a read or a close."""
-
-    def __init__(self):
-        self.reports: queue.Queue = queue.Queue()
-        self.plugged = True
-        self.opened = 0
-        self.writes: list = []
-
-    def find(self):
-        return {"path": b"fake", "interface_number": 0} if self.plugged else None
-
-    def open(self, found):
-        if not self.plugged:
-            raise OSError("gone")
-        self.opened += 1
-        return ReadOnly(self)
-
-    def read(self, size, timeout_ms):
-        if not self.plugged:
-            raise OSError("read error")
-        try:
-            return self.reports.get(timeout=timeout_ms / 1000)
-        except queue.Empty:
-            return []
-
-    def close(self):
-        pass
-
-    def write(self, data):
-        self.writes.append(("write", bytes(data)))
-        return len(data)
-
-    def send_feature_report(self, data):
-        self.writes.append(("send_feature_report", bytes(data)))
-        return len(data)
-
-    def get_feature_report(self, report_id, size):
-        self.writes.append(("get_feature_report", report_id))
-        return []
-
-    def get_input_report(self, report_id, size):
-        self.writes.append(("get_input_report", report_id))
-        return []
-
-
-def wait_for(cond, timeout=3.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if cond():
-            return True
-        time.sleep(0.005)
-    return False
-
-
-def sample(x=0.0, y=0.0, z=0.0, buttons=0, t=0.0, extra=(0.0,) * 5):
+def sample(x=0.0, y=0.0, z=0.0, buttons=0, t=0, extra=(0.0,) * 5):
     return Sample(t, (x, y, z, *extra), buttons)
 
 
 def test_a_report_decodes_to_wpilib_axes_and_0_based_buttons():
-    s = decode(report(), 1.5)
-    assert s.t == 1.5 and len(s.axes) == 8
+    s = decode(report(), 1500 * MS)
+    assert s.t == 1500 * MS and len(s.axes) == 8
     assert all(abs(a) < 1e-4 for a in s.axes) and s.buttons == 0
-    s = decode(report(x=0, y=65535, z=raw(0.25), buttons=1 << 4 | 1 << 31), 0.0)
+    s = decode(report(x=0, y=65535, z=raw(0.25), buttons=1 << 4 | 1 << 31), 0)
     assert s.axes[:3] == (-1.0, 1.0, pytest.approx(0.25, abs=1e-4))
     assert s.buttons >> 4 & 1 and s.buttons >> 31 & 1 and bin(s.buttons).count("1") == 2
-    assert decode(report()[:50], 0.0) is None
-    assert decode([0x03] + report()[1:], 0.0) is None
+    assert decode(report()[:50], 0) is None
+    assert decode([0x03] + report()[1:], 0) is None
 
 
 def test_the_driving_deadband_is_5_percent_and_rescaled_as_the_robot_does():
@@ -138,7 +78,7 @@ def test_each_axis_sign_flips_and_each_index_remaps():
     assert flipped.stick(s) == type(CENTRED)(-0.6, -0.4, 0.3)
     assert Binding(flip_twist=True).stick(s) == type(CENTRED)(0.6, 0.4, 0.3)
     moved = Binding(forward=3, strafe=4, twist=5)
-    s = Sample(0.0, (0.9, 0.9, 0.9, -0.5, 0.25, 0.75, 0.0, 0.0), 1)
+    s = Sample(0, (0.9, 0.9, 0.9, -0.5, 0.25, 0.75, 0.0, 0.0), 1)
     assert moved.stick(s) == type(CENTRED)(0.5, -0.25, -0.75)
     with pytest.raises(ValueError):
         Binding(twist=8)
@@ -162,36 +102,35 @@ def test_takeover_from_real_deflection():
 
 
 def test_the_stick_reaches_fsd_raw_not_deadbanded():
-    reader, now = StubReader(), [10.0]
-    live = LiveStick(reader, Binding(), clock=lambda: now[0])
-    reader.s = sample(y=-0.06, x=-0.06, z=-0.06, t=10.0)
+    reader = StubReader()
+    live = LiveStick(reader, Binding(), clock=lambda: 10_000 * MS)
+    reader.hear(sample(y=-0.06, x=-0.06, z=-0.06, t=10_000 * MS))
     assert live() == type(CENTRED)(0.06, 0.06, 0.06)
 
 
 class StubReader:
     def __init__(self):
-        self.s = None
+        self.new = []
         self.reports = 0
         self.connected = True
-        self.pressed: list[float] = []
 
-    def latest(self):
-        return self.s
+    def hear(self, s):
+        self.new.append(s)
 
-    def presses(self):
-        out, self.pressed = self.pressed, []
+    def take(self):
+        out, self.new = self.new, []
         return out
 
 
 def test_a_sample_older_than_100_ms_is_zero_input():
-    reader, now = StubReader(), [10.0]
+    reader, now = StubReader(), [10_000 * MS]
     live = LiveStick(reader, Binding(), clock=lambda: now[0])
     assert live() == CENTRED
-    reader.s = sample(y=-0.7, t=10.0)
+    reader.hear(sample(y=-0.7, t=10_000 * MS))
     assert live().x == pytest.approx(0.7)
-    now[0] = 10.1
+    now[0] = 10_100 * MS
     assert live().x == pytest.approx(0.7)
-    now[0] = 10.1001
+    now[0] = 10_100 * MS + 1
     assert live() == CENTRED
     assert (live.stale, live.loops) == (2, 4)
 
@@ -265,7 +204,7 @@ def test_the_reader_has_no_way_to_write():
 
 @needs_driver
 def test_the_stick_drives_in_human_and_takes_fsd_back():
-    reader, now = StubReader(), [0.0]
+    reader, now = StubReader(), [0]
     live = LiveStick(reader, Binding(), clock=lambda: now[0])
     world = SimWorld("2026", seed=3)
     inst = ntcore.NetworkTableInstance.create()
@@ -277,8 +216,8 @@ def test_the_stick_drives_in_human_and_takes_fsd_back():
 
     def loop(n=1, lost=False, **axes):
         for _ in range(n):
-            now[0] += c.LOOP_S
-            reader.s = None if lost else sample(t=now[0], **axes)
+            now[0] += LOOP
+            reader.hear(None if lost else sample(t=now[0], **axes))
             robot.loop()
 
     loop(5)

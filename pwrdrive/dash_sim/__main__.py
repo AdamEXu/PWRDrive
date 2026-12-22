@@ -190,8 +190,8 @@ def main() -> None:
             flip_strafe=args.stick_flip_strafe,
             flip_twist=args.stick_flip_twist,
         )
-        live = LiveStick(StickReader(HidApi(), watch=wheel.button).start(), binding,
-                         deadband=args.stick_deadband, wheel=wheel)  # fmt: skip
+        live = LiveStick(StickReader(HidApi()).start(), binding, deadband=args.stick_deadband,
+                         wheel=wheel)  # fmt: skip
         log.info("flightstick drives: %s, driving deadband %.3f, %s", binding, live.deadband,
                  wheel)  # fmt: skip
     if script is not None:

@@ -441,6 +441,10 @@ world.set_mode(Mode.HUMAN)
 world.mask = np.array([0.0, 1.0, 0.0, 0.3, 0.0, 0.0])
 for k in range(20):
     world.step()
+world.live = True
+for k in range(20):
+    world.step()
+world.live = False
 world.engage_check((8.0, 4.0, None), True)
 world.engage_check(None, False)
 grown = {k: v for k, v in compiled().items() if v != before.get(k, 0)}

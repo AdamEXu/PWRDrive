@@ -238,8 +238,9 @@ class SimRobot:
         with an empty path. `scenario` (`scenarios.Scenario`) acts at set times. `stick`: our
         driver is a person on a real stick, who drives in HUMAN, engages FSD's own play with a
         double press of the trim wheel behind the engage check, takes FSD back with the stick
-        or one press of the wheel, and rolls the wheel to set the stance. `on_stick(nt_time_us,
-        text)` hears each double press, cancelling press and refused engage."""
+        or one press of the wheel, and rolls the wheel to set the stance; without the FSD cap
+        the stick only drives. `on_stick(nt_time_us, text)` hears each double press, cancelling
+        press and refused engage."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
         if stick is not None and (scenario is not None or any(
@@ -247,6 +248,7 @@ class SimRobot:
             raise ValueError("a real stick takes PARKED, AUTO and HUMAN only and no scenario")
         self.live, self.on_stick = stick, on_stick
         self.world, self.o, self.inst = world, options, inst
+        world.live = stick is not None
         self.on_others, self.now = on_others, now
         self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
         self.intervention = "NONE"
@@ -300,8 +302,9 @@ class SimRobot:
         if intent != self.intent:
             self._new_stretch(intent, t)
         stick = self._stick(t, intent) if self.live is None else self.live()
-        active = self.fsd.engaged or self.fsd.pending is not None
-        trim = Trim() if self.live is None else self.live.trim(active)
+        trim = Trim()
+        if self.live is not None and self.caps & c.CAP_FSD:
+            trim = self.live.trim(self.fsd.started_by)
         pressed = self.engage_now or (
             intent == Intent.FSD
             and not self.released

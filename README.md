@@ -200,15 +200,19 @@ press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.35 s apart
 `fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
 first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
 lone press does nothing. While FSD is engaged, or an engage check is pending, one press ends it
-with `DRIVER_TAKEOVER` (or cancels the check), whatever started it. Presses come in bursts, each
-within the window of the one before, and only a burst's first press (cancel) or second (engage)
-acts, so a cancel cannot turn into an engage and the press after an engage cannot cancel it; the
-stick takes over at any time. A refused engage goes out on `/dash/fsd/refusal` with source 0 and
+with `DRIVER_TAKEOVER` (or cancels the check), whatever started it, and a `fsd.goto` read in the
+same loop is answered 1. Presses come in bursts, each within the window of the one before. A burst
+that has cancelled cannot engage, and the presses right after a burst's own engage do not cancel
+it, but any press cancels what the dashboard started, even between two presses. Both presses of
+an engage must come from one unbroken stream of reports, the second no more than 100 ms ago; a
+cancel counts however late it is read. The stick takes over at any time. With `--no-fsd-caps` the
+wheel does nothing. A refused engage goes out on `/dash/fsd/refusal` with source 0 and
 changes nothing else on NT; the reason in words goes to the log and, with `--record`, to
 `debug/stick`. The dashboard's `fsd.goto` still engages a go-to-then-stop trip.
 Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot
 is PARKED): the wheel is an endless encoder on axis 7 (the Dial, `--stick-trim-axis`) that
-wraps from +1 to -1, each loop's change is taken the short way round the seam, scaled by
+wraps from +1 to -1, its change from report to report is taken the short way round the seam (none
+across a lost stick or 100 ms without a report), added up over the loop, scaled by
 `--stick-stance-gain` (1000 points per unit of axis, a guess until a roll is measured; negative
 reverses it) and sent in whole steps of `--stick-stance-step` (5), the rest carried. The stance
 is echoed on `/dash/fsd` and changes nothing in how FSD drives on this branch. Version 3's own
@@ -216,12 +220,14 @@ play, once engaged, ran 30 s from each of 24 spots our human-like driver left it
 and no end; the engage check refused 13 of those 24 starts, all for the safety filter stopping or
 replacing the first plan within 1.5 s.
 
-A thread reads every report (`pwrdrive/dash_sim/stick.py`), counting every press of the wheel;
-each loop takes the newest, and one older than 100 ms counts as zero input. The stick is opened
+A thread reads every report (`pwrdrive/dash_sim/stick.py`). Each 20 ms loop takes all of them at
+once, so that axes and presses are of one moment, and drives by the newest, zero input if it is
+older than 100 ms. That command goes to the robot every loop, as on the real one, and is what the
+learned driver sees as the last action when FSD engages. The stick is opened
 shared, so the dashboard reads it at the same time (on macOS hidapi seizes a device unless told
 not to), and only read: nothing in the simulator can send it an output or feature report, as the
 dashboard must stay the stick's only sender. Unplugged, the robot gets zero input, a line on
-stderr says so, and the stick is looked for every 0.5 s until it is back.
+stderr says so, and the stick is tried every 0.5 s until reports come again.
 `python -m pwrdrive.dash_sim.stick` prints the report rate, axes and buttons for 5 s.
 
 ```sh

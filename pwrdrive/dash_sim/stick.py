@@ -44,17 +44,21 @@ DOUBLE_PRESS_S = 0.35
 STANCE_GAIN = 1000.0
 STANCE_STEP = 5
 TRIM_DEADBAND = 1.5 * 2.0 / 65535.0
-PRESSES_KEPT = 16
+REPORTS_KEPT = 4096
+
+
+def ns(seconds: float) -> int:
+    return round(seconds * 1e9)
 
 
 @dataclass(frozen=True, slots=True)
 class Sample:
-    t: float  # time.monotonic() when read
+    t: int  # time.monotonic_ns() when read
     axes: tuple[float, ...]  # HID X, Y, Z, Rx, Ry, Rz, Slider, Dial: WPILib axes 0 to 7, -1 to 1
     buttons: int  # bit i: WPILib button i (0-based), HID button i + 1
 
 
-def decode(report: Sequence[int], t: float) -> Sample | None:
+def decode(report: Sequence[int], t: int) -> Sample | None:
     if len(report) != REPORT_LEN or report[0] != REPORT_ID:
         return None
     data = bytes(report)
@@ -112,14 +116,14 @@ class Trim:
 @dataclass(frozen=True, slots=True)
 class TrimWheel:
     """FSD's own control on the trim wheel. Presses come in bursts, each press within
-    `double_press_s` of the one before. A burst that starts while FSD is active (engaged, or an
-    engage check pending) cancels on its first press; one that starts while it is not engages
-    on its second. Every other press of a burst does nothing, so the press after a cancel
-    cannot start an engage and the press after an engage cannot cancel it.
+    `double_press_s` of the one before. A press while FSD is active (engaged, or an engage
+    check pending) cancels, whoever started it, except that the presses after a burst's own
+    engage leave that one alone. A burst's second press engages if nothing was active at either.
+    A burst that has cancelled cannot engage.
 
-    The wheel is an endless encoder on `axis`, wrapping from +1 to -1. Each loop's change, the
-    short way round the seam, is worth `gain` stance points per unit and goes out in whole
-    `step`s, the remainder carried."""
+    The wheel is an endless encoder on `axis`, wrapping from +1 to -1. Its change from report to
+    report, the short way round the seam, adds up over a loop, is worth `gain` stance points per
+    unit and goes out in whole `step`s, the remainder carried."""
 
     double_press_s: float = DOUBLE_PRESS_S
     gain: float = STANCE_GAIN
@@ -128,8 +132,11 @@ class TrimWheel:
     button: int = TRIM_PRESS
 
     def __post_init__(self):
-        if not self.double_press_s > 0.0:
-            raise ValueError(f"double press window {self.double_press_s} s is not positive")
+        if not (math.isfinite(self.double_press_s) and self.double_press_s > 0.0):
+            raise ValueError(f"double press window {self.double_press_s} s is not a positive "
+                             "finite time")  # fmt: skip
+        if not math.isfinite(self.gain):
+            raise ValueError(f"stance gain {self.gain} is not finite")
         if not 1 <= self.step <= 2 * c.OFFENSE_MAX:
             raise ValueError(f"stance step {self.step} is not 1 to {2 * c.OFFENSE_MAX}")
         if not 0 <= self.axis < AXES:
@@ -139,41 +146,66 @@ class TrimWheel:
 
 
 class TrimState:
-    def __init__(self, wheel: TrimWheel):
-        self.wheel = wheel
-        self.last_press: float | None = None
-        self.presses = 0
-        self.cancels = False
-        self.axis: float | None = None
+    def __init__(self, wheel: TrimWheel, stale_ns: int = ns(STALE_S)):
+        self.wheel, self.stale_ns = wheel, stale_ns
+        self.window = ns(wheel.double_press_s)
+        self.before: Sample | None = None
+        self.last_press: int | None = None
+        self.count = 0
+        self.cancelled = False
         self.carry = 0.0
 
-    def step(self, presses: Sequence[float], axis: float | None, active: bool) -> Trim:
-        w = self.wheel
+    def follow(self, samples: Sequence[Sample | None]) -> tuple[list[int | None], float]:
+        """When the wheel went down, with None for each break in the stream (a lost stick or
+        more than `stale_ns` without a report), and how far it rolled outside the breaks. A
+        press already held when the stick comes back is not one."""
+        presses: list[int | None] = []
+        roll = 0.0
+        bit, axis = self.wheel.button, self.wheel.axis
+        for s in samples:
+            before, self.before = self.before, s
+            if s is None or before is None:
+                presses.append(None)
+                continue
+            if s.t - before.t > self.stale_ns:
+                presses.append(None)
+            else:
+                delta = s.axes[axis] - before.axes[axis]
+                roll += delta - 2.0 if delta > 1.0 else delta + 2.0 if delta < -1.0 else delta
+            if s.buttons >> bit & 1 and not before.buttons >> bit & 1:
+                presses.append(s.t)
+        return presses, roll
+
+    def step(
+        self,
+        presses: Sequence[int | None],
+        roll: float,
+        started_by: c.Source | None,
+        engage_from: float = -math.inf,
+    ) -> Trim:
+        """`started_by`: who started the active FSD or its check, None when there is neither.
+        A press before `engage_from` can cancel but not engage."""
         engage = cancel = False
         for t in presses:
-            if self.last_press is not None and t - self.last_press <= w.double_press_s + 1e-9:
-                self.presses += 1
-            else:
-                self.presses, self.cancels = 1, active
-            self.last_press = t
-            if self.cancels and self.presses == 1:
-                cancel = True
-            elif not self.cancels and self.presses == 2:
+            if t is None:
+                engage = False
+                if not self.cancelled:
+                    self.last_press = None
+                continue
+            if self.last_press is None or t - self.last_press > self.window:
+                self.count, self.cancelled = 0, False
+            self.count, self.last_press = self.count + 1, t
+            own = started_by == c.Source.OWN_CONTROL and self.count > 2 and not self.cancelled
+            if started_by is not None and not own:
+                cancel = self.cancelled = True
+            elif self.count == 2 and not self.cancelled and t >= engage_from:
                 engage = True
-        return Trim(engage and not cancel, cancel, self._stance(axis))
+        return Trim(engage and not cancel, cancel, self._stance(roll))
 
-    def _stance(self, axis: float | None) -> int:
-        before, self.axis = self.axis, axis
-        if axis is None or before is None:
+    def _stance(self, roll: float) -> int:
+        if abs(roll) <= TRIM_DEADBAND:
             return 0
-        delta = axis - before
-        if delta > 1.0:
-            delta -= 2.0
-        elif delta < -1.0:
-            delta += 2.0
-        if abs(delta) <= TRIM_DEADBAND:
-            return 0
-        self.carry += self.wheel.gain * delta
+        self.carry += self.wheel.gain * roll
         steps = math.trunc(self.carry / self.wheel.step)
         self.carry -= steps * self.wheel.step
         return steps * self.wheel.step
@@ -263,28 +295,27 @@ def say(text: str) -> None:
 
 
 class StickReader:
-    """Reads the stick on its own thread at the device's rate and keeps the newest sample. When
-    the stick goes away it drops the sample, says so once, and keeps trying to open it again."""
+    """Reads the stick on its own thread at the device's rate and keeps every report until the
+    sim loop takes them. When the stick goes away it says so once, and keeps trying to open it
+    again until reports come."""
 
     def __init__(
         self,
         hid: Hid,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], int] = time.monotonic_ns,
         report: Callable[[str], None] = say,
         reopen_s: float = REOPEN_S,
         silent_s: float = SILENT_S,
-        watch: int = TRIM_PRESS,
     ):
         self._hid, self._clock, self._say = hid, clock, report
         self._reopen_s, self._silent_s = reopen_s, silent_s
-        self._watch = watch
         self._lock = threading.Lock()
         self._latest: Sample | None = None
-        self._presses: deque[float] = deque(maxlen=PRESSES_KEPT)
+        self._new: deque[Sample | None] = deque(maxlen=REPORTS_KEPT)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._heard_ever = self._trouble_said = False
         self.reports = 0
-        self.opens = 0
         self.connected = False
 
     def start(self) -> StickReader:
@@ -301,52 +332,61 @@ class StickReader:
         with self._lock:
             return self._latest
 
-    def presses(self) -> list[float]:
-        """When the `watch` button went down since the last call, from every report read: a
-        tap shorter than a sim loop still counts. A press already held when the stick opens,
-        or comes back, is not one."""
+    def take(self) -> list[Sample | None]:
+        """Every report since the last call, oldest first, and None where the stick was lost."""
         with self._lock:
-            out = list(self._presses)
-            self._presses.clear()
+            out = list(self._new)
+            self._new.clear()
             return out
 
-    def _open(self, missing_said: bool) -> tuple[Device | None, Any]:
+    def _trouble(self, text: str) -> None:
+        if not self._trouble_said:
+            self._trouble_said = True
+            self._say(text)
+
+    def _open(self) -> tuple[Device | None, Any]:
         try:
             found = self._hid.find()
             if found is None:
-                if not missing_said:
-                    self._say("not found (10f5:7055 in PC mode); driving with zero input, "
+                self._trouble("not found (10f5:7055 in PC mode); driving with zero input, "
                               f"looking for it every {self._reopen_s:.1f} s")  # fmt: skip
                 return None, None
             return self._hid.open(found), found
         except OSError as e:
-            if not missing_said:
-                self._say(f"cannot open ({e}); driving with zero input, retrying")
+            self._trouble(f"cannot open ({e}); driving with zero input, retrying")
             return None, None
 
     def _lost(self, device: Device, why: str) -> None:
         with self._lock:
             self._latest = None
+            self._new.append(None)
         self.connected = False
         with contextlib.suppress(OSError):
             device.close()
-        self._say(f"{why}; holding zero input, trying to reopen every {self._reopen_s:.1f} s")
+        self._trouble(f"{why}; holding zero input, trying to reopen every {self._reopen_s:.1f} s")
+        self._stop.wait(self._reopen_s)
+
+    def _heard(self, sample: Sample, found: Any, first: bool) -> None:
+        if first:
+            self._say(("back: " if self._heard_ever else "opened ")
+                      + f"{describe(found)}, shared, read only")  # fmt: skip
+            self._heard_ever, self._trouble_said = True, False
+        with self._lock:
+            self._latest = sample
+            self._new.append(sample)
+            self.reports += 1
 
     def _run(self) -> None:
         device: Device | None = None
-        missing_said = False
-        heard = 0.0
+        found: Any = None
+        heard, first = 0, True
         while not self._stop.is_set():
             if device is None:
-                device, found = self._open(missing_said)
+                device, found = self._open()
                 if device is None:
-                    missing_said = True
                     self._stop.wait(self._reopen_s)
                     continue
-                self.opens += 1
-                self.connected, missing_said, heard = True, True, self._clock()
-                self._say(("opened " if self.opens == 1 else "back: ")
-                          + f"{describe(found)}, shared, read only")  # fmt: skip
+                self.connected, heard, first = True, self._clock(), True
             try:
                 data = device.read(READ_TIMEOUT_MS)
             except OSError as e:
@@ -356,15 +396,9 @@ class StickReader:
             now = self._clock()
             sample = decode(data, now) if data else None
             if sample is not None:
-                heard = now
-                down = bool(sample.buttons >> self._watch & 1)
-                with self._lock:
-                    before = self._latest
-                    if down and before is not None and not before.buttons >> self._watch & 1:
-                        self._presses.append(sample.t)
-                    self._latest = sample
-                    self.reports += 1
-            elif now - heard >= self._silent_s:
+                self._heard(sample, found, first)
+                heard, first = now, False
+            elif now - heard >= ns(self._silent_s):
                 self._lost(device, f"no input report for {self._silent_s:.1f} s")
                 device = None
         if device is not None:
@@ -375,14 +409,14 @@ class StickReader:
 class LiveStick:
     """Our driver's stick for one sim loop: the newest sample, or centred when it is older than
     `stale_s` or there is none. The sample stays raw, for FSD's takeover rule; `deadband` is
-    the robot's driving deadband, applied only to what drives it. `trim` reads the trim wheel
-    for the same loop."""
+    the robot's driving deadband, applied only to what drives it. A loop's stick and what `trim`
+    says of the wheel come from the same reports."""
 
     def __init__(
         self,
         reader: StickReader,
         binding: Binding,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], int] = time.monotonic_ns,
         stale_s: float = STALE_S,
         deadband: float = DRIVE_DEADBAND,
         wheel: TrimWheel | None = None,
@@ -391,34 +425,34 @@ class LiveStick:
             raise ValueError(f"deadband {deadband} is not in [0, 1)")
         self.reader, self.binding = reader, binding
         self.deadband = deadband
-        self.clock, self.stale_s = clock, stale_s
+        self.clock, self.stale_ns = clock, ns(stale_s)
         self.wheel = wheel or TrimWheel()
-        self.trimmed = TrimState(self.wheel)
-        self.sample: Sample | None = None
+        self.trimmed = TrimState(self.wheel, self.stale_ns)
+        self.heard: tuple[list[int | None], float] = ([], 0.0)
+        self.engage_from = math.inf
         self.loops = self.stale = 0
         self.counted = (clock(), 0)
 
     def __call__(self) -> Stick:
         self.loops += 1
-        s = self.reader.latest()
-        if s is None or self.clock() - s.t > self.stale_s:
+        self.heard = self.trimmed.follow(self.reader.take())
+        s, oldest = self.trimmed.before, self.clock() - self.stale_ns
+        if s is None or s.t < oldest:
             self.stale += 1
-            self.sample = None
+            self.engage_from = math.inf
             return CENTRED
-        self.sample = s
+        self.engage_from = oldest
         return self.binding.stick(s)
 
-    def trim(self, active: bool) -> Trim:
-        """After this loop's call: `active` is whether FSD is engaged or an engage check is
-        pending."""
-        axis = None if self.sample is None else self.sample.axes[self.wheel.axis]
-        return self.trimmed.step(self.reader.presses(), axis, active)
+    def trim(self, started_by: c.Source | None) -> Trim:
+        """After this loop's call; `started_by` as `TrimState.step` takes it."""
+        return self.trimmed.step(*self.heard, started_by, self.engage_from)
 
     def summary(self) -> str:
         now, reports = self.clock(), self.reader.reports
         t0, n0 = self.counted
         self.counted = (now, reports)
-        rate = (reports - n0) / (now - t0) if now > t0 else 0.0
+        rate = (reports - n0) * 1e9 / (now - t0) if now > t0 else 0.0
         state = "connected" if self.reader.connected else "gone"
         stale = f"zero input in {self.stale} of {self.loops} loops"
         return f"flightstick {rate:.0f} reports/s, {state}, {stale}"

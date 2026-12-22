@@ -1,8 +1,8 @@
 import ntcore
 import pytest
+from stick_rig import Planner, Rig
 from test_dash_fsd import Bench as GotoBench
 from test_dash_stick_trim import Bench as WheelBench
-from test_dash_stick_trim import Robot as WheelRobot
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
@@ -295,24 +295,21 @@ def test_a_new_boot_id_starts_the_counter_again(inst, read):
 
 @needs_driver
 def test_a_refused_double_press_of_the_trim_wheel():
-    r = WheelRobot()
-    read = Reader(r.inst)
-    try:
-        r.robot.fsd.planner.engage_check = lambda target, trip: "safety STOPPED in 1.5 s"
+    planner = Planner()
+    planner.refuse = "safety STOPPED in 1.5 s"
+    with Rig(planner) as r:
+        exists = r.inst.getRawTopic(c.FSD_REFUSAL).exists
         r.loop(10)
-        assert not read.topic.exists()
+        assert not exists()
         r.values()
-        r.loop(1, press=True)
+        r.loop(press=True)
         r.loop(5)
-        r.loop(1, press=True)
+        r.loop(press=True)
         r.loop(20)
-        assert [v for _, v in read.new()] == [(1, 6, 0)]
-        r.loop(1, press=True, y=-0.3)
+        assert r.refusals() == [(1, 6, 0)]
+        r.loop(press=True, y=-0.3)
         r.loop(5, y=-0.3)
-        r.loop(1, press=True, y=-0.3)
+        r.loop(press=True, y=-0.3)
         r.loop(20)
-        assert [v for _, v in read.new()] == [(2, 1, 0)]
+        assert r.refusals() == [(2, 1, 0)]
         assert r.values() == [] and r.robot.drive == Drive.HUMAN
-    finally:
-        read.sub.close()
-        r.close()

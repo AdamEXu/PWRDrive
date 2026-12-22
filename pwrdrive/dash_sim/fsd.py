@@ -126,6 +126,11 @@ class Inputs:
     cancel_pressed: bool = False  # the driver's own cancel control: a takeover
     stance_nudge: int = 0  # stance points the driver adds
 
+    @property
+    def driving(self) -> bool:
+        """The driver has the robot, whatever a command of the same loop asks."""
+        return self.stick.active or self.cancel_pressed
+
 
 @dataclass(frozen=True, slots=True)
 class Shown:
@@ -140,6 +145,10 @@ class Pending:
     target: Target | None  # None: own play
     read_at: float
     read_loop: int
+
+    @property
+    def source(self) -> Source:
+        return Source.OWN_CONTROL if self.nonce is None else Source.CMD
 
 
 @dataclass
@@ -171,6 +180,7 @@ class FsdController:
         self.offense = 0
         self.shown: Shown | None = None
         self.pending: Pending | None = None
+        self.engaged_by: Source | None = None
         self.no_route_since: float | None = None
         self.driving_since: float | None = None
         self.settle_since: float | None = None
@@ -184,6 +194,13 @@ class FsdController:
     @property
     def hold(self) -> bool:
         return self.engaged and self.status == Status.UNREACHABLE
+
+    @property
+    def started_by(self) -> Source | None:
+        """Who asked for the engage check pending or, without one, for FSD as engaged now."""
+        if self.pending is not None:
+            return self.pending.source
+        return self.engaged_by if self.engaged else None
 
     def value(self) -> FsdValue:
         if self.shown is not None:
@@ -210,9 +227,8 @@ class FsdController:
             self._end(Ended.INPUT_LOST, out)
         if self.engaged and inp.safety_gave_up:
             self._end(Ended.SAFETY_GAVE_UP, out)
-        driving = inp.stick.active or inp.cancel_pressed
-        if self.pending is not None and (self._drive(inp) != Drive.HUMAN or driving):
-            self.why = "the driver is driving" if driving else "not HUMAN"
+        if self.pending is not None and (self._drive(inp) != Drive.HUMAN or inp.driving):
+            self.why = "the driver is driving" if inp.driving else "not HUMAN"
             self._answer_pending(Ack.NOT_ALLOWED, out)
         for cmd in commands:
             result = self._apply(cmd, inp, out)
@@ -246,8 +262,8 @@ class FsdController:
     def _drive(self, inp: Inputs) -> Drive:
         return Drive.FSD if self.engaged else inp.base
 
-    def _engage(self, trip: Trip, target: Target | None, out: Step) -> None:
-        self.engaged, self.trip, self.target = True, trip, target
+    def _engage(self, trip: Trip, target: Target | None, by: Source, out: Step) -> None:
+        self.engaged, self.trip, self.target, self.engaged_by = True, trip, target, by
         self.status, self.ended, self.shown = Status.DRIVING, Ended.NONE, None
         self.no_route_since = self.driving_since = self.settle_since = self.covered_since = None
         self.applied_loop = self.loop
@@ -297,7 +313,7 @@ class FsdController:
         x, y = self.planner.adjust(cmd.args[0] / 100.0, cmd.args[1] / 100.0)
         target = Target(x, y, cmd.args[2] / 1000.0 if len(cmd.args) == 3 else None)
         if drive == Drive.HUMAN:
-            if not inp.inputs_ok or inp.stick.active:
+            if not inp.inputs_ok or inp.driving:
                 out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
                 return Ack.NOT_ALLOWED
             if self.pending is not None:
@@ -338,14 +354,14 @@ class FsdController:
             return
         if self.pending is not None:
             self._answer_pending(Ack.NOT_ALLOWED, out)
-        self._engage(Trip.NONE, None, out)
+        self._engage(Trip.NONE, None, Source.OWN_CONTROL, out)
 
     def _engage_checked(self, inp: Inputs, out: Step) -> None:
         """The driver's own engage control behind the checks of `fsd.goto` from HUMAN, into own
         play. What an ack would say goes in `Step.refused` instead."""
         if self.engaged:
             return
-        if self._drive(inp) != Drive.HUMAN or not inp.inputs_ok or inp.stick.active:
+        if self._drive(inp) != Drive.HUMAN or not inp.inputs_ok or inp.driving:
             self.why = ("not HUMAN" if self._drive(inp) != Drive.HUMAN
                         else "FSD's inputs are missing" if not inp.inputs_ok
                         else "the driver is driving")  # fmt: skip
@@ -368,14 +384,13 @@ class FsdController:
                 self._refuse_pending(out)
             else:
                 self._answer_pending(Ack.APPLIED, out)
-                self._engage(trip, p.target, out)
+                self._engage(trip, p.target, p.source, out)
         elif inp.t - p.read_at >= c.ENGAGE_CHECK_S - EPS:
             self.why = "no plan within ENGAGE_CHECK_S"
             self._refuse_pending(out)
 
     def _refuse_pending(self, out: Step) -> None:
-        source = Source.OWN_CONTROL if self.pending.nonce is None else Source.CMD
-        out.refusals.append((Ack.ENGAGE_REFUSED, source))
+        out.refusals.append((Ack.ENGAGE_REFUSED, self.pending.source))
         self._answer_pending(Ack.ENGAGE_REFUSED, out)
 
     def _route(self, inp: Inputs) -> tuple[Status, float | None, float | None]:
