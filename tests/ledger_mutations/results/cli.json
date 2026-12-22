@@ -1,0 +1,1613 @@
+{
+ "package": "cli",
+ "mutations": [
+  {
+   "key": "4c8c5a203b84fad0",
+   "row": "APP-02",
+   "file": "pwrdrive/config/loader.py",
+   "breaks": "the repo is searched before the config's own folder",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:128: assert carpet_friction() == 0.625",
+     "message": "AssertionError: assert 1.0 == 0.625\n +  where 1.0 = <function test_relative_field_file_resolves_against_config_dir_then_repo.<locals>.carpet_friction at 0x12d46ef20>()"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/loader.py": "5b28d02209c7bafd8a0d1c5ae37038ade0390d8219dfe8b4138554b5f481e1fc",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "4ba4f320c09e28f4",
+   "row": "APP-02",
+   "file": "pwrdrive/config/loader.py",
+   "breaks": "a relative field_file is looked for in the working directory",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:126: assert carpet_friction() == 1.0",
+     "message": "AssertionError: assert 0.25 == 1.0\n +  where 0.25 = <function test_relative_field_file_resolves_against_config_dir_then_repo.<locals>.carpet_friction at 0x13382ef20>()"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/loader.py": "5b28d02209c7bafd8a0d1c5ae37038ade0390d8219dfe8b4138554b5f481e1fc",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.0
+  },
+  {
+   "key": "66efd663e9672322",
+   "row": "APP-02",
+   "file": "pwrdrive/config/loader.py",
+   "breaks": "a repo field is looked for under configs/, not from the repo root",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:233: raise AssertionError(f\"the app died with {type(exc).__name__}\") from exc",
+     "message": "AssertionError: the app died with FileNotFoundError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/loader.py": "5b28d02209c7bafd8a0d1c5ae37038ade0390d8219dfe8b4138554b5f481e1fc",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "8846542f7cc01e2d",
+   "row": "APP-02",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "a misspelt key inside a section is silently ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_unknown_toml_key_is_rejected_with_the_key_named": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:138: assert \"render.feed_fpz\" in lines",
+     "message": "AssertionError: assert 'render.feed_fpz' in ['Traceback (most recent call last):', '  File \"<frozen runpy>\", line 198, in _run_module_as_main', '  File \"<frozen r...-66jm06rs/copy1/tree/pwrdrive/app/cli.py\", line 1432, in <module>', '    sys.exit(main())', '             ^^^^^^', ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "9846a148f7eba04e",
+   "row": "APP-02",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "a misspelt key at the top of the file is silently ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_unknown_toml_key_is_rejected_with_the_key_named": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:139: assert \"sead\" in lines",
+     "message": "AssertionError: assert 'sead' in ['Traceback (most recent call last):', '  File \"<frozen runpy>\", line 198, in _run_module_as_main', '  File \"<frozen r...-66jm06rs/copy0/tree/pwrdrive/app/cli.py\", line 1432, in <module>', '    sys.exit(main())', '             ^^^^^^', ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.1
+  },
+  {
+   "key": "d7fc5189937fe14f",
+   "row": "APP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a missing config exits 1 instead of 2",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:148: assert result.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'r.../folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1063/test_missing_config_exits_2_wi0/absent.toml\\n').returncode"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 4.6
+  },
+  {
+   "key": "71e11cb51813a88f",
+   "row": "APP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a missing config ends in a traceback",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:148: assert result.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'r...olders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1064/test_missing_config_exits_2_wi0/absent.toml\\'\\n').returncode"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "5a02c13259c1b5d1",
+   "row": "APP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the error does not say which file is missing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:150: assert result.stderr.splitlines() == [f\"error: config file not found: {missing}\"]",
+     "message": "AssertionError: assert ['error: conf...le not found'] == ['error: conf.../absent.toml']\n  \n  At index 0 diff: 'error: config file not found' != 'error: config file not found: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1065/test_missing_config_exits_2_wi0/absent.toml'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.3
+  },
+  {
+   "key": "af30b1dcd8d103f2",
+   "row": "APP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a model is compiled before the missing file is noticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:165: assert started == []",
+     "message": "AssertionError: assert ['model'] == []\n  \n  Left contains one more item: 'model'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "dd0902aa21a31b88",
+   "row": "APP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the NT server is started before the missing file is noticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:165: assert started == []",
+     "message": "AssertionError: assert ['model', 'nt server'] == []\n  \n  Left contains 2 more items, first extra item: 'model'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 7.6
+  },
+  {
+   "key": "333ed99a96ecf753",
+   "row": "APP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a window opens before the missing file is noticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_missing_config_exits_2_without_traceback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:165: assert started == []",
+     "message": "AssertionError: assert ['window'] == []\n  \n  Left contains one more item: 'window'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.2
+  },
+  {
+   "key": "287a00067b3f8f04",
+   "row": "APP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the HUD is drawn on a copy that is thrown away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:199: assert _banner_rows(frame) > 0",
+     "message": "AssertionError: assert 0 > 0\n +  where 0 = _banner_rows(array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...    [43, 47, 53],\\n        ...,\\n        [41, 45, 51],\\n        [41, 45, 51],\\n        [41, 45, 51]]], shape=(540, 960, 3)))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 15.4
+  },
+  {
+   "key": "15482422bf67f4be",
+   "row": "APP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "headless waits in PRE-MATCH unless --auto-start is given",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:190: assert recording.header.match_start_tick == 0",
+     "message": "AssertionError: assert -1 == 0\n +  where -1 = SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed..., 'created_utc': '2026-12-22T13:51:09.618841+00:00', 'recorded_ticks': 61, 'dropped_ticks': 0, 'match_start_tick': -1}).match_start_tick\n +    where SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed..., 'created_utc': '2026-12-22T13:51:09.618841+00:00', 'recorded_ticks': 61, 'dropped_ticks': 0, 'match_start_tick': -1}) = <pwrdrive.record.reader.SessionReader obj"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 10.4
+  },
+  {
+   "key": "324b79d100e5b0fd",
+   "row": "APP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the middle frame is not saved",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:185: assert sorted(p.name for p in out.iterdir()) == names",
+     "message": "AssertionError: assert ['frame_00000...me_00060.png'] == ['frame_00000...me_00060.png']\n  \n  At index 1 diff: 'frame_00060.png' != 'frame_00030.png'\n  Right contains one more item: 'frame_00060.png'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 9.5
+  },
+  {
+   "key": "9daeee7ebe577a17",
+   "row": "APP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "one tick more than --frames is run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:188: assert recording.num_ticks == 61",
+     "message": "AssertionError: assert 62 == 61\n +  where 62 = <pwrdrive.record.reader.SessionReader object at 0x128e18ef0>.num_ticks"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "21e836d41dfa001c",
+   "row": "APP-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "headless opens a window",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:183: assert result.returncode == 0, result.stderr",
+     "message": "AssertionError: objc[52363]: Class SDLApplication is implemented in both /Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/lib/python3.12/site-packages/pygame/.dylibs/libSDL2-2.0.0.dylib (0x107744a68) and /Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/lib/python3.12/site-packages/cv2/.dylibs/libSDL2-2.0.0.dylib (0x12c384890). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.\n  objc[52363]: Class SDLAppDelegate is implemented in both /Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/lib/python3.12/site-packages/pygame/"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 8.8
+  },
+  {
+   "key": "81cf39f75c571f39",
+   "row": "APP-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the arc replaces an idle robot 0 even when another robot has a source",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:251: assert (commands[:, 0] == 0.0).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x13ac632d0>()\n +    where <built-in method all of numpy.ndarray object at 0x13ac632d0> = array([[2. , 0.5, 0.6],\\n       [0. , 0. , 0. ],\\n       [0. , 0. , 0. ],\\n       ...,\\n       [2. , 0.5, 0.6],\\n       [2. , 0.5, 0.6],\\n       [2. , 0.5, 0.6]], shape=(1060, 3)) == 0.0.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 37.3
+  },
+  {
+   "key": "199588921648859f",
+   "row": "APP-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the arc is never applied",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:244: assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x706c7c37b0>()\n +    where <built-in method all of numpy.ndarray object at 0x706c7c37b0> = array([[0., 0...[0., 0., 0.]]) == [2.0, 0.5, 0.6]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 18.2
+  },
+  {
+   "key": "7d12392030cfeaa6",
+   "row": "APP-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the arc turns the other way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:244: assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x12e4a30f0>()\n +    where <built-in method all of numpy.ndarray object at 0x12e4a30f0> = array([[ 2. ,...  0.5, -0.6]]) == [2.0, 0.5, 0.6]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 22.0
+  },
+  {
+   "key": "b34533ad8a120985",
+   "row": "APP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--view is parsed but does not reach the window",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:277: assert app.window().shape == (540, width, 3)",
+     "message": "AssertionError: assert (540, 1000, 3) == (540, 960, 3)\n  \n  At index 1 diff: 1000 != 960\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 10.6
+  },
+  {
+   "key": "6405700d79985627",
+   "row": "APP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--view is parsed but does not reach headless",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:320: assert _error(frame[below_banner], seen.field[below_banner]) < 1.0",
+     "message": "AssertionError: assert 26.475729166666667 < 1.0\n +  where 26.475729166666667 = _error(array([[[45, 49, 56],\\n        [45, 49, 56],\\n        [45, 49, 56],\\n        ...,\\n        [42, 46, 53],\\n        [42, 46, ...    [59, 64, 71],\\n        ...,\\n        [41, 46, 52],\\n        [41, 46, 52],\\n        [41, 45, 52]]], shape=(220, 960, 3)), array([[[ 51,  53,  57],\\n        [ 51,  53,  57],\\n        [ 51,  53,  57],\\n        ...,\\n        [102, 106, 114],\\n     ...3,  36],\\n        ...,\\n        [ 32,  33,  36],\\n        [ 32,  33,  36],\\n        [ 32,  33,  36]]], shape=(220, 960, 3)))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 19.7
+  },
+  {
+   "key": "d59e376f7f431eee",
+   "row": "APP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the driver view keeps the camera panel",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:277: assert app.window().shape == (540, width, 3)",
+     "message": "AssertionError: assert (540, 1000, 3) == (540, 960, 3)\n  \n  At index 1 diff: 1000 != 960\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 8.6
+  },
+  {
+   "key": "ccf4403837e81aa9",
+   "row": "APP-06",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "field marks are drawn over the driver's perspective",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:306: assert _error(driver.window[marker], driver.field[marker]) < 0.5",
+     "message": "AssertionError: assert 98.2936507936508 < 0.5\n +  where 98.2936507936508 = _error(array([[[255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255,... [ 53,  58,  66],\\n        [ 54,  58,  66],\\n        [ 54,  59,  66],\\n        [ 54,  59,  66],\\n        [ 54,  59,  66]]]), array([[[52, 57, 64],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        ...8, 66],\\n        [53, 58, 66],\\n        [54, 58, 66],\\n        [54, 59, 66],\\n        [54, 59, 66],\\n        [54, 59, 66]]]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 15.8
+  },
+  {
+   "key": "7d848b99c9374358",
+   "row": "APP-06",
+   "file": "pwrdrive/render/hud.py",
+   "breaks": "the driver view loses the match banner",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:310: assert _banner_rows(seen.window[:, :960]) > 0",
+     "message": "AssertionError: assert 0 > 0\n +  where 0 = _banner_rows(array([[[ 86,  91, 105],\\n        [ 86,  91, 105],\\n        [ 86,  91, 105],\\n        ...,\\n        [ 86,  91, 105],\\n     ...3,  36],\\n        ...,\\n        [ 32,  33,  36],\\n        [ 32,  33,  36],\\n        [ 32,  33,  36]]], shape=(540, 960, 3)))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 17.5
+  },
+  {
+   "key": "918b329e34290451",
+   "row": "APP-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--no-pad is parsed but not forwarded",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:342: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x16b6a8800>.inits"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 4.5
+  },
+  {
+   "key": "2c7a15014efeb0ac",
+   "row": "APP-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--no-pad prints its note and still lets the pad drive",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:342: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x11b2af9b0>.inits"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.8
+  },
+  {
+   "key": "9551df1b64e68d68",
+   "row": "APP-08",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the variable's documented name is not the one read",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:359: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x1058eff20>.inits"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.7
+  },
+  {
+   "key": "3fc45147804718e3",
+   "row": "APP-08",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "no pad is bound but SDL still enumerates joysticks",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:359: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x11a935b20>.inits"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "7baa1212111e6af0",
+   "row": "APP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--record is parsed but the window never records",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:403: assert path.exists(), \"nothing was recorded\"",
+     "message": "AssertionError: nothing was recorded\nassert False\n +  where False = exists()\n +    where exists = PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1087/test_record_flag_records_throu0/s.parquet').exists"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 8.2
+  },
+  {
+   "key": "adb4d6b3789d877f",
+   "row": "APP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "every other tick is recorded",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:405: assert recording.num_ticks == len(app.states)",
+     "message": "AssertionError: assert 91 == 182\n +  where 91 = <pwrdrive.record.reader.SessionReader object at 0x11ae50fb0>.num_ticks\n +  and   182 = len([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1, -1,  0,  0,  0], dtype=int16)), ...])\n +    where [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1, -"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 8.9
+  },
+  {
+   "key": "136c1b13d9504e83",
+   "row": "APP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the session holds zeros instead of the applied controls",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:413: np.testing.assert_array_equal(getattr(written, name), getattr(given, name), name)",
+     "message": "AssertionError: \nArrays are not equal\nchassis\nMismatched elements: 1 / 3 (33.3%)\nMismatch at index:\n [0, 0]: 0.0 (ACTUAL), 3.5 (DESIRED)\nMax absolute difference among violations: 3.5\nMax relative difference among violations: 1.\n ACTUAL: array([[0., 0., 0.]])\n DESIRED: array([[3.5, 0. , 0. ]])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 7.4
+  },
+  {
+   "key": "592ca7c2ce03848f",
+   "row": "APP-10",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the match start is recorded one tick late, so a resimulation diverges",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:418: assert app.states[started - 1].match.match_state == PRE",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=160.0, elapsed=0.0, game_data_latched=False, gam...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])).match_state\n +    where MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=160.0, elapsed=0.0, game_data_latched=False, gam...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])) = State(schema='STATE_SCHEMA_V7', tick=42, sim_t"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 8.0
+  },
+  {
+   "key": "c999e2e39fdd7dbe",
+   "row": "APP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the window runs seed 0 while the session header names the config's seed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:430: np.testing.assert_array_equal(getattr(state, name), expected, f\"{name} tick {t}\")",
+     "message": "AssertionError: \nArrays are not equal\nrobot_vel tick 0\nMismatched elements: 1 / 6 (16.7%)\nMismatch at index:\n [0, 2]: 0.001321254318166481 (ACTUAL), 0.0013212543181666005 (DESIRED)\nMax absolute difference among violations: 1.19479079e-16\nMax relative difference among violations: 9.04285252e-14\n ACTUAL: array([[0.      , 0.      , 0.001321, 0.      , 0.      , 0.      ]])\n DESIRED: array([[0.      , 0.      , 0.001321, 0.      , 0.      , 0.      ]])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "d4e5fa7c7e461966",
+   "row": "APP-10",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the default session name loses the seed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:440: assert re.fullmatch(r\"\\d{8}-\\d{6}_5\\.parquet\", written[0].name)",
+     "message": "AssertionError: assert None\n +  where None = <function fullmatch at 0x10499b420>('\\\\d{8}-\\\\d{6}_5\\\\.parquet', '20261222-135315.parquet')\n +    where <function fullmatch at 0x10499b420> = re.fullmatch\n +    and   '20261222-135315.parquet' = PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1092/test_record_flag_records_throu0/sessions/20261222-135315.parquet').name"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "fb56d334c697d824",
+   "row": "APP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--nt is parsed but not forwarded",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:465: assert app.servers, \"no NT server was started\"",
+     "message": "AssertionError: no NT server was started\nassert []\n +  where [] = Session(keys=<cli_rig.SdlKeys object at 0x12707b9b0>, output=<_io.StringIO object at 0x125b13a00>, code=None, sim=<pwr...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "df15bee289d3596a",
+   "row": "APP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--nt-port is parsed but not forwarded",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 30 s for a server on port 55184"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 34.4
+  },
+  {
+   "key": "fedb1bf100c50ae3",
+   "row": "APP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the server starts without being asked for",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:486: assert without.servers == []",
+     "message": "AssertionError: assert [<pwrdrive.fa... 0x132116fc0>] == []\n  \n  Left contains one more item: <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x132116fc0>\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.6
+  },
+  {
+   "key": "6ec0d493c6cc34d1",
+   "row": "APP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a server that cannot start takes the app down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:233: raise AssertionError(f\"the app died with {type(exc).__name__}\") from exc",
+     "message": "AssertionError: the app died with TypeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 8.7
+  },
+  {
+   "key": "ff7687b28878a33a",
+   "row": "APP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the server is up but the running app publishes nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 120.0 s for a pose over NT"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 126.6
+  },
+  {
+   "key": "95b971eebecf92b5",
+   "row": "APP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the server is not closed with the app",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:482: assert not listening(port), \"the server outlived the app\"",
+     "message": "AssertionError: the server outlived the app\nassert not True\n +  where True = listening(57631)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 5.6
+  },
+  {
+   "key": "6044eed8f397d29a",
+   "row": "APP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--cameras-export is parsed but not forwarded",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:537: assert app.notes(\"camera export ->\"), \"the export did not start\"",
+     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x137b20980>, output=<_io.StringIO object at 0x1374cfa00>, code=None, sim=<pwr...False, False]), shoot=array([False, False, False]), wrist_cmd=array([-1, -1, -1], dtype=int8))], servers=[], closed=[]).notes"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 11.7
+  },
+  {
+   "key": "18c831d615ce0a7b",
+   "row": "APP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the export runs at the display feeds' 24 fps",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:570: assert rate == pytest.approx(30.0, rel=0.05)",
+     "message": "AssertionError: assert 24.000000000000007 == 30.0 \u00b1 1.5\n  \n  comparison failed\n  Obtained: 24.000000000000007\n  Expected: 30.0 \u00b1 1.5"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 29.8
+  },
+  {
+   "key": "f0c2c5bc03637af4",
+   "row": "APP-12",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "the export is not paced at all",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:568: assert clock.slept > 0, \"the export never waited\"",
+     "message": "AssertionError: the export never waited\nassert 0.0 > 0\n +  where 0.0 = <test_cli_main.WorkerClock object at 0x15ccec320>.slept"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 23.7
+  },
+  {
+   "key": "32504cb6cef23afb",
+   "row": "APP-12",
+   "file": "pwrdrive/perception/frame_export.py",
+   "breaks": "the JPEGs are the undistorted render",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:583: assert bent > 1.25 * straight, f\"{camera}: {bent:.2f} exported, {straight:.2f} undistorted\"",
+     "message": "AssertionError: front_left: 1.33 exported, 2.52 undistorted\nassert 1.3301378038194445 > (1.25 * 2.5165342881944444)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 28.9
+  },
+  {
+   "key": "c2b3b18e7ba4324e",
+   "row": "APP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the frames go to a temp folder instead of the one given",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 120.0 s for 24 more frames in /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1105/test_cameras_export_flag_write0/frames"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 134.5
+  },
+  {
+   "key": "84fb0c57d9d409a5",
+   "row": "APP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the export is fixed to robot 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:541: assert threads_named(\"cameras-export\"), \"the export worker is gone\"",
+     "message": "AssertionError: the export worker is gone\nassert []\n +  where [] = threads_named('cameras-export')"
+    },
+    "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:541: assert threads_named(\"cameras-export\"), \"the export worker is gone\"",
+     "message": "AssertionError: the export worker is gone\nassert []\n +  where [] = threads_named('cameras-export')"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 45.0
+  },
+  {
+   "key": "06a26b76435d9cc7",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the app starts a second NT server beside the stack's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:650: assert len(app.servers) - len(app.closed) == int(listening(port))",
+     "message": "AssertionError: assert (2 - 0) == 1\n +  where 2 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x12fb205c0>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x139c82f60>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x12fb205c0>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x139c82f60>] = Session(keys=<cli_rig.SdlKeys object at 0x12f994dd0>, output=<_io.StringIO object at 0x12f9f0940>, code=None, sim=<pwr...botNTServer object at 0x12fb205c0>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x139c82f60>], closed=[])."
+    },
+    "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:650: assert len(app.servers) - len(app.closed) == int(listening(port))",
+     "message": "AssertionError: assert (2 - 0) == 1\n +  where 2 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x139cdbc50>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x70e14ca300>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x139cdbc50>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x70e14ca300>] = Session(keys=<cli_rig.SdlKeys object at 0x139c9be90>, output=<_io.StringIO object at 0x12fb53b80>, code=None, sim=<pwr...otNTServer object at 0x139cdbc50>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x70e14ca300>], closed=[]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 103.8
+  },
+  {
+   "key": "5b256c6b059cca98",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the fallback from --perception leaves no NT server",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:679: assert app.servers, \"the fallback started no NT server\"",
+     "message": "AssertionError: the fallback started no NT server\nassert []\n +  where [] = Session(keys=<cli_rig.SdlKeys object at 0x124fc4170>, output=<_io.StringIO object at 0x124f7cc40>, code=None, sim=<pwr...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 36.5
+  },
+  {
+   "key": "a0b6d8a0458b2ada",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "unreachable Pis take the app down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:233: raise AssertionError(f\"the app died with {type(exc).__name__}\") from exc",
+     "message": "AssertionError: the app died with RuntimeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 30.9
+  },
+  {
+   "key": "d8c14be9cbebe7ba",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the failure is noted twice",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:691: assert app.notes(\"perception\") == [",
+     "message": "AssertionError: assert ['note: perce...ed to start)'] == ['note: perce...g without it']\n  \n  Left contains one more item: 'note: no perception (autobahn bridge failed to start)'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 40.8
+  },
+  {
+   "key": "f5b2854ee9243827",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the stack and its NT server outlive the app",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:653: assert not listening(port), \"an NT server outlived the app\"",
+     "message": "AssertionError: an NT server outlived the app\nassert not True\n +  where True = listening(57928)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 25.5
+  },
+  {
+   "key": "e4ec4d4c09db5e15",
+   "row": "APP-13",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the Pis' pose never reaches Global/pose",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 120.0 s for the Pis' pose over NT"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 140.5
+  },
+  {
+   "key": "901721b3f54bf797",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "no odometry goes to the Pis",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 120.0 s for the Pis' pose over NT"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 143.1
+  },
+  {
+   "key": "bf5fe7d111648698",
+   "row": "APP-13",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--perception is parsed but not forwarded",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:663: assert len(app.notes(\"perception loop up\")) == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = notes('perception loop up')\n +      where notes = Session(keys=<cli_rig.SdlKeys object at 0x131474e00>, output=<_io.StringIO object at 0x1314d4940>, code=None, sim=<pwr...array([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x131630170>], closed=[]).notes"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 24.6
+  },
+  {
+   "key": "fb972413f17ba6c0",
+   "row": "APP-14",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "each tick sleeps a full 20 ms on top of its own work",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:732: assert now[0] == pytest.approx(count * 0.020, rel=0.01)",
+     "message": "AssertionError: assert 14.062999999999725 == 10.200000000000001 \u00b1 0.102\n  \n  comparison failed\n  Obtained: 14.062999999999725\n  Expected: 10.200000000000001 \u00b1 0.102"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 49.5
+  },
+  {
+   "key": "1594b48dc189e9b2",
+   "row": "APP-14",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the session runs as fast as it can",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:732: assert now[0] == pytest.approx(count * 0.020, rel=0.01)",
+     "message": "AssertionError: assert 3.863000000000017 == 10.200000000000001 \u00b1 0.102\n  \n  comparison failed\n  Obtained: 3.863000000000017\n  Expected: 10.200000000000001 \u00b1 0.102"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 53.5
+  },
+  {
+   "key": "d6d3194ab1538922",
+   "row": "APP-14",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the status line comes every 10 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:735: assert [ln[: ln.index(\"]\") + 1] for ln in lines] == [\"[   5.0s]\", \"[  10.0s]\"]",
+     "message": "AssertionError: assert ['[  10.0s]'] == ['[   5.0s]', '[  10.0s]']\n  \n  At index 0 diff: '[  10.0s]' != '[   5.0s]'\n  Right contains one more item: '[  10.0s]'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 48.8
+  },
+  {
+   "key": "1d951605ca3d4aa6",
+   "row": "APP-14",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the weave drives x with the y command",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:742: assert speeds[175, 0] == pytest.approx(0.8, abs=1e-3)",
+     "message": "AssertionError: assert np.float64(-0...5227213041798) == 0.8 \u00b1 0.001\n  \n  comparison failed\n  Obtained: -0.14865227213041798\n  Expected: 0.8 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 52.0
+  },
+  {
+   "key": "4ee9b4f56a0c0e5b",
+   "row": "APP-14",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--frames is read as 60ths of a second",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:730: assert len(app.states) == count",
+     "message": "AssertionError: assert 425 == 510\n +  where 425 = len([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...te=array([0, 0, 0, 0, 0, 0, 0, 0], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1, -1, -1, -1], dtype=int16)), ...])\n +    where [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...te=array([0, 0, 0, 0, 0, 0, 0, 0], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1, -1, -1, -1], dtype=int16)), ...] = Session(keys=<cli_rig.SdlKeys object at 0x16a760b"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 22.5
+  },
+  {
+   "key": "e671e2c0403b4cd7",
+   "row": "APP-14",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "no camera frame reaches the Pis in a headless session",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:751: assert all(network.frames.values()), \"a camera never reached its Pi\"",
+     "message": "AssertionError: a camera never reached its Pi\nassert False\n +  where False = all(dict_values([[], [], [], []]))\n +    where dict_values([[], [], [], []]) = <built-in method values of dict object at 0x129eb29c0>()\n +      where <built-in method values of dict object at 0x129eb29c0> = {('192.168.252.3', 5010): [], ('192.168.252.3', 5011): [], ('192.168.252.4', 5010): [], ('192.168.252.4', 5011): []}.values\n +        where {('192.168.252.3', 5010): [], ('192.168.252.3', 5011): [], ('192.168.252.4', 5010): [], ('192.168.252.4', 5011): []} = <cli_rig.PiNetwork object at 0x129e50890>.frames"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 75.0
+  },
+  {
+   "key": "7ed006781560cabf",
+   "row": "APP-14",
+   "file": "pwrdrive/perception/orchestrator.py",
+   "breaks": "the headless stack leaves its NT server running",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:749: assert app.closed == app.servers",
+     "message": "AssertionError: assert [] == [<pwrdrive.fa... 0x13abd8980>]\n  \n  Right contains one more item: <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x13abd8980>\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 52.3
+  },
+  {
+   "key": "33861cf44fc37116",
+   "row": "APP-15",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a missing recording exits 1 instead of 2",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:797: assert result.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'r...lders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1136/test_replay_missing_file_exits0/absent.parquet\\n').returncode"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 11.3
+  },
+  {
+   "key": "915fed5a5f749f00",
+   "row": "APP-15",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a missing recording ends in a traceback",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:797: assert result.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'r...s/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1137/test_replay_missing_file_exits0/absent.header.json\\n').returncode"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 13.8
+  },
+  {
+   "key": "a460f894363184bb",
+   "row": "APP-15",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the error does not say which file is missing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:798: assert result.stderr.splitlines() == [f\"error: replay file not found: {missing}\"]",
+     "message": "AssertionError: assert ['error: repl...le not found'] == ['error: repl...sent.parquet']\n  \n  At index 0 diff: 'error: replay file not found' != 'error: replay file not found: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1138/test_replay_missing_file_exits0/absent.parquet'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 14.2
+  },
+  {
+   "key": "f5a320c4335db046",
+   "row": "APP-15",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "replay opens the newest recording in the folder, not the one named",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:825: assert pygame.display.get_caption()[0] == f\"PWRDrive REPLAY \\N{EM DASH} {file.name}\"",
+     "message": "AssertionError: assert 'PWRDrive REP... west.parquet' == 'PWRDrive REP... east.parquet'\n  \n  - PWRDrive REPLAY \u2014 east.parquet\n  ?                    -\n  + PWRDrive REPLAY \u2014 west.parquet\n  ?                   +"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 19.5
+  },
+  {
+   "key": "6b2437e18fd28188",
+   "row": "APP-15",
+   "file": "pwrdrive/app/replay.py",
+   "breaks": "the picture never leaves the start pose",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:838: assert (x, y) == pytest.approx(_px(width, height, *pose[:2]), abs=4)",
+     "message": "AssertionError: assert (np.float64(4...loat64(353.5)) == approx((629 \u00b1 4, 354 \u00b1 4))\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 149.5\n  Max relative difference: 0.31178310740354537\n  Index | Obtained | Expected\n  0     | 479.5    | 629 \u00b1 4"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 18.9
+  },
+  {
+   "key": "ac58185fbb567f29",
+   "row": "APP-15",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "replay renders one frame and returns without a window",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:835: assert len(seen) == 2, \"the replay window never opened\"",
+     "message": "AssertionError: the replay window never opened\nassert 0 == 2\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 16.9
+  },
+  {
+   "key": "e6bf1fb832e92a5d",
+   "row": "APP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the last configured camera robot is used",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:599: assert first < 0.5 * second, f\"off by {first:.1f} from robot 1, {second:.1f} from robot 2\"",
+     "message": "AssertionError: off by 22.7 from robot 1, 1.9 from robot 2\nassert 22.67581597222222 < (0.5 * 1.9086675347222222)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 47.6
+  },
+  {
+   "key": "5cd507eac9093745",
+   "row": "APP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "closing the panel stops the export",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
+     "message": "AssertionError: waited 120.0 s for 5 more frames in /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1144/test_camera_robot_selection_an0/topdown"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 166.1
+  },
+  {
+   "key": "ed79cab29f364a53",
+   "row": "APP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the driver view exports nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:623: assert app.notes(\"camera export ->\"), \"the export did not start\"",
+     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x16c1e0860>, output=<_io.StringIO object at 0x16d1e7c40>, code=None, sim=<pwr...False, False]), shoot=array([False, False, False]), wrist_cmd=array([-1, -1, -1], dtype=int8))], servers=[], closed=[]).notes"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 63.9
+  },
+  {
+   "key": "12591eb64cfd76f2",
+   "row": "APP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the panel shows the last camera robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:599: assert first < 0.5 * second, f\"off by {first:.1f} from robot 1, {second:.1f} from robot 2\"",
+     "message": "AssertionError: off by 22.7 from robot 1, 1.9 from robot 2\nassert 22.675694444444446 < (0.5 * 1.9081467013888889)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 41.0
+  },
+  {
+   "key": "f96a5349a0ffd4b0",
+   "row": "APP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a failed --perception with --cameras-export has no NT server",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:782: assert len(app.servers) == int(perception or nt), case",
+     "message": "AssertionError: perception=1 export=1 nt=0 network=False\nassert 0 == 1\n +  where 0 = len([])\n +    where [] = Session(keys=<cli_rig.SdlKeys object at 0x1306d47a0>, output=<_io.StringIO object at 0x131771e40>, code=0, sim=<pwrdri...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers\n +  and   1 = int((1))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 92.2
+  },
+  {
+   "key": "9882622a3d7e926c",
+   "row": "APP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--cameras-export alone starts an NT server",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:782: assert len(app.servers) == int(perception or nt), case",
+     "message": "AssertionError: perception=0 export=1 nt=0 network=True\nassert 1 == 0\n +  where 1 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x1698595b0>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x1698595b0>] = Session(keys=<cli_rig.SdlKeys object at 0x12e586930>, output=<_io.StringIO object at 0x12e77f640>, code=0, sim=<pwrdri...RobotNTServer object at 0x1698595b0>], closed=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x1698595b0>]).servers\n +  and   0 = int((0 or 0))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 27.7
+  },
+  {
+   "key": "cc6732844b6e732f",
+   "row": "APP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--cameras-export is forgotten when the Pis are unreachable",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:537: assert app.notes(\"camera export ->\"), \"the export did not start\"",
+     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x12bff9820>, output=<_io.StringIO object at 0x12c129e40>, code=None, sim=<pwr...rray([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x712e2515e0>], closed=[]).notes"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 86.2
+  },
+  {
+   "key": "625db11d9be5b2d0",
+   "row": "APP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--cameras-export wins over --perception",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:769: assert len(app.notes(\"perception loop up\")) == int(pis), out",
+     "message": "AssertionError: PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1151/test_perception_export_nt_prec0/perception=1_export=1_nt=0_network=True')\nassert 0 == 1\n +  where 0 = len([])\n +    where [] = notes('perception loop up')\n +      where notes = Session(keys=<cli_rig.SdlKeys object at 0x16cb5fec0>, output=<_io.StringIO object at 0x16a3322c0>, code=None, sim=<pwr...array([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x107102360>], closed=[]).notes\n +  and   1 = int(True)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 65.9
+  },
+  {
+   "key": "42e27b0d91f6337b",
+   "row": "APP-17",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "with the Pis up --cameras-export still opens its own sink",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_cli_main.py:784: assert out.exists() == files_get_frames, case",
+     "message": "AssertionError: perception=1 export=1 nt=0 network=True\nassert True == False\n +  where True = exists()\n +    where exists = PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-1152/test_perception_export_nt_prec0/perception=1_export=1_nt=0_network=True').exists"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+   },
+   "seconds": 72.1
+  }
+ ]
+}
