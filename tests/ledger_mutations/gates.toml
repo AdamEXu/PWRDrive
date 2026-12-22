@@ -26,7 +26,8 @@ breaks = "a change behind git's skip-worktree bit is not seen"
 
 [[mutation]]
 row = "-"
-tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run"]
+tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run",
+         "tests/test_gate_scripts.py::test_g_p0_refuses_a_dirty_tree"]
 file = "scripts/gates/env.sh"
 old = '''$(printf '%s\n' "$changes" | head -20)"
         return 1'''
@@ -295,6 +296,31 @@ old = '''    listing = git("ls-files", "-s", "--", *PHYSICS)'''
 new = '''    listing = git("ls-files", "-s")'''
 breaks = "the physics digest moves with every commit, so equal physics cannot be recognised"
 
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else"]
+file = "scripts/gates/close.py"
+old = '''"pwrdrive/assets",
+           "assets/field")'''
+new = '''"pwrdrive/assets")'''
+breaks = "another field file gives the same physics digest"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/close.py"
+old = '''("rt0_*win.csv", 4)'''
+new = '''("rt0_*win.csv", 1)'''
+breaks = "A-RT-0 counts as measured after one of its four ways"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/close.py"
+old = '''path.stat().st_size > 0 and ('''
+new = '''path.is_file() and ('''
+breaks = "an empty file counts as numbers"
+
 # --- g_p0.sh and measure.sh
 
 [[mutation]]
@@ -320,14 +346,6 @@ file = "scripts/gates/g_p0.sh"
 old = '''for script in inherited.sh measure.sh a_base_6.sh a_rt_0.sh; do'''
 new = '''for script in inherited.sh measure.sh; do'''
 breaks = "a missing script is found only when its turn comes, hours into the run"
-
-[[mutation]]
-row = "-"
-tests = ["tests/test_gate_scripts.py::test_g_p0_refuses_a_dirty_tree"]
-file = "scripts/gates/g_p0.sh"
-old = '''source scripts/gates/env.sh G-P0 || exit 1'''
-new = '''source scripts/gates/env.sh G-P0'''
-breaks = "the checks run although env.sh refused"
 
 [[mutation]]
 row = "-"

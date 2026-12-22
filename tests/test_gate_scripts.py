@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -72,7 +73,9 @@ for part, what in json.loads(os.environ.get("DO", "{}")).items():
             sys.exit(what)
 if "a_rt_0" in line:
     for name in ("box_nowin", "box_win", "cad_nowin", "cad_win"):
-        Path(called[1], f"rt0_m3max_{name}.csv").write_text("tick,step_ms\\n1,2.0\\n")
+        rows = "" if name == os.environ.get("RT0_EMPTY") else "tick,step_ms\\n1,2.0\\n"
+        if name != os.environ.get("RT0_LACKS"):
+            Path(called[1], f"rt0_m3max_{name}.csv").write_text(rows)
 """
 
 DRAWN = """
@@ -412,25 +415,32 @@ def test_g_p0_refuses_a_dirty_tree(checkout):
     assert checkout.runs() == [] and checkout.calls.read_text() == ""
 
 
-def test_an_interrupted_gate_is_closed_as_failed_and_listed(checkout):
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_an_interrupted_gate_is_closed_as_failed_and_listed(checkout, sent):
     checkout.calls.write_text("")
+    # A background job of a shell inherits SIGINT ignored, and bash cannot trap it then.
     gate = subprocess.Popen(
         [f"{GATES}/g_p0.sh"], cwd=checkout.root, start_new_session=True,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
         env=checkout.env | {"DO": json.dumps({"a_base_6.sh": "sleep"})},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
-    limit = time.monotonic() + 120
-    while "a_base_6" not in checkout.calls.read_text():
-        assert time.monotonic() < limit and gate.poll() is None
-        time.sleep(0.05)
-    os.killpg(gate.pid, signal.SIGINT)
-    out, _ = gate.communicate(timeout=120)
+    try:
+        limit = time.monotonic() + 120
+        while "a_base_6" not in checkout.calls.read_text():
+            assert time.monotonic() < limit and gate.poll() is None
+            time.sleep(0.05)
+        os.killpg(gate.pid, sent)
+        out, _ = gate.communicate(timeout=100)
+    finally:
+        with suppress(ProcessLookupError, PermissionError):
+            os.killpg(gate.pid, signal.SIGKILL)
     assert gate.returncode == 1, out
+    assert [e["result"] for e in checkout.listed()] == ["fail"], out
     run = run_json(checkout)
     assert run["result"] == "fail"
     assert results(run)["A-BASE-6"] == "fail" and results(run)["A-BASE-3"] == "pass"
     assert {f"{i} did not run" for i in ("A-BASE-7", "A-COL-1", "A-BUMP-1")} <= set(run["why"])
-    assert [e["result"] for e in checkout.listed()] == ["fail"]
 
 
 # --- MEASURE ------------------------------------------------------------------------------
@@ -468,8 +478,17 @@ def test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden(checkout):
         ({}, {"DRAWN": "a_col_v finds nothing"}, "A-COL-V"),
         ({}, {"DRAWN": "a_col_2 crashes"}, "A-COL-2"),
         ({"a_rt_0.sh": 0}, {}, "A-RT-0"),
+        ({}, {"RT0_LACKS": "cad_win"}, "A-RT-0"),
+        ({}, {"RT0_EMPTY": "cad_win"}, "A-RT-0"),
     ],
-    ids=["a_col_v crashes after writing", "no cases", "a_col_2 crashes", "exits 0, no numbers"],
+    ids=[
+        "a_col_v crashes after writing",
+        "no cases",
+        "a_col_2 crashes",
+        "exits 0, no numbers",
+        "one run of four missing",
+        "one run of four empty",
+    ],
 )
 def test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass(
     checkout, do, env, check
@@ -612,21 +631,20 @@ def test_the_mutation_audit_may_rewrite_its_results_and_the_run_says_so(checkout
 
 def test_the_physics_digest_moves_with_the_physics_and_with_nothing_else(run):
     checkout = run.checkout
-    digests = []
-    for file, text in (
-        (None, ""),
-        ("README.md", "another toy\n"),
-        ("pwrdrive/core/sim.py", "GRAVITY = 9.80\n"),
-    ):
-        if file:
-            (checkout.root / file).write_text(text)
-        checkout.git("add", "--all")
-        checkout.git("commit", "--allow-empty", "-qm", "x")
+    physics = ("pwrdrive/core/sim.py", "pwrdrive/config/models.py", "pwrdrive/dynamics/torque.py",
+               "pwrdrive/assets/scene.py", "assets/field/rebuilt_2026.toml")  # fmt: skip
+    run.close_py()
+    digests = [run.result()["physics"]["digest"]]
+    for file in ("README.md", "pwrdrive/app/cli.py", *physics):
+        (checkout.root / file).parent.mkdir(parents=True, exist_ok=True)
+        (checkout.root / file).write_text("G = 9.80\n")
+        checkout.commit()
         time.sleep(1.1)
         one = Run(checkout)
         one.close_py()
         digests.append(one.result()["physics"]["digest"])
-    assert digests[0] == digests[1] != digests[2]
+    assert digests[0] == digests[1] == digests[2]
+    assert len(set(digests[2:])) == 1 + len(physics)
     assert all(re.fullmatch("[0-9a-f]{64}", d) for d in digests)
 
 
@@ -635,10 +653,10 @@ def test_appending_keeps_every_earlier_entry_byte_for_byte(checkout):
     texts, wanted = [], []
     for do in ({"base-files": 1}, {}, {"verify": 1}):
         done = checkout.gate(do)
-        texts.append(path.read_text())
         wanted.append("fail" if do else "pass")
         assert done.returncode == (1 if do else 0)
         assert [e["result"] for e in checkout.listed()] == wanted
+        texts.append(path.read_text())
         checkout.commit()
         time.sleep(1.1)
     for before, after in zip(texts, texts[1:], strict=False):
