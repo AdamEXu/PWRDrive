@@ -5,6 +5,10 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 
 import mlx.core as mx
@@ -283,3 +287,54 @@ def test_a_save_replaces_a_damaged_file_it_would_reuse(tmp_path):
     mirror.write(folder, {"driver": source})
     _, files = mirror.read(folder)
     assert files["driver"].read_bytes() == b"driver"
+
+
+def test_concurrent_saves_and_reads_always_see_a_whole_copy(tmp_path):
+    folder, shared = tmp_path / "copy", tmp_path / "driver.npz"
+    shared.write_bytes(b"driver" * 50_000)
+    own = [tmp_path / f"mate{k}.npz" for k in range(4)]
+    for k, f in enumerate(own):
+        f.write_bytes(bytes([k]) * 200_000)
+    mirror.write(folder, {"driver": shared, "mate": own[0]})
+
+    def work(k: int) -> None:
+        for _ in range(25):
+            if k < len(own):
+                mirror.write(folder, {"driver": shared, "mate": own[k]})
+            else:
+                mirror.read(folder)
+
+    with ThreadPoolExecutor(6) as pool:
+        for job in [pool.submit(work, k) for k in range(6)]:
+            job.result(timeout=60)
+    _, files = mirror.read(folder)
+    assert {f.name for f in (folder / mirror.STORE).iterdir()} == {f.name for f in files.values()}
+
+
+def test_a_save_waits_for_another_process_that_holds_the_lock(tmp_path):
+    source, folder = tmp_path / "a.npz", tmp_path / "copy"
+    source.write_bytes(b"a")
+    hold = (
+        "import sys; from pathlib import Path; from pwrdrive.learned_driving import mirror\n"
+        "with mirror.locked(Path(sys.argv[1])):\n"
+        "    print('held', flush=True); sys.stdin.readline()\n"
+    )
+    holder = subprocess.Popen(
+        [sys.executable, "-c", hold, str(folder)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )  # fmt: skip
+    try:
+        assert holder.stdout.readline() == "held\n"
+        with ThreadPoolExecutor(1) as pool:
+            save = pool.submit(mirror.write, folder, {"state": source})
+            try:
+                with pytest.raises(FutureTimeout):
+                    save.result(timeout=0.3)
+                assert not (folder / mirror.MANIFEST).exists()
+            finally:
+                holder.communicate("go\n", timeout=30)
+            save.result(timeout=30)
+    finally:
+        holder.kill()
+        holder.wait()
+    assert mirror.read(folder)[1]["state"].read_bytes() == b"a"
