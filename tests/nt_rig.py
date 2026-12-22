@@ -19,6 +19,7 @@ from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
 ROOT = "/AdvantageKit/RealOutputs"
 HUD = "/matchhud/state"
 ELAPSED = f"{ROOT}/MatchStatus/ElapsedSeconds"
+CLOCK = f"{ROOT}/MatchStatus/ClockSeconds"
 PATIENCE = 20.0
 
 # A destroyed ntcore instance gives its number to the next one, and FakeRobotNTServer.close() leaves
@@ -45,8 +46,10 @@ def until(ready: Callable[[], object], seconds: float = PATIENCE) -> bool:
     return True
 
 
-def stamped(state: State, elapsed: float, *, tick: int = 0) -> State:
-    return replace(state.copy(), tick=tick, match=replace(state.match.copy(), elapsed=elapsed))
+def stamped(state: State, stamp: float, *, tick: int = 0) -> State:
+    """state with a number on both match clocks that says which server a reading came from."""
+    match = replace(state.match.copy(), elapsed=stamp, clock=stamp)
+    return replace(state.copy(), tick=tick, match=match)
 
 
 class Client:
@@ -91,7 +94,7 @@ class Client:
         return list(raw) if type_string.endswith("[]") else raw
 
     def owns(self, stamp: float) -> bool:
-        return until(lambda: self.read(ELAPSED, "double") == stamp)
+        return until(lambda: stamp in (self.read(ELAPSED, "double"), self.read(CLOCK, "double")))
 
     def close(self) -> None:
         self.inst.stopClient()

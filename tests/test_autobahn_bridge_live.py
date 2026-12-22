@@ -126,7 +126,7 @@ class FakeNode:
 
     def __init__(self) -> None:
         self.connections: list[Connection] = []
-        self.refused = 0
+        self.calls: set[tuple[str, int]] = set()
         self._listener: socket.socket | None = None
 
     def up(self) -> None:
@@ -143,7 +143,6 @@ class FakeNode:
 
     def address(self) -> tuple[str, int]:
         if self._listener is None:
-            self.refused += 1
             raise ConnectionRefusedError(errno.ECONNREFUSED, "the node is down")
         return self._listener.getsockname()
 
@@ -181,7 +180,7 @@ def node(monkeypatch):
 
     def connect(sock, address):
         if isinstance(address, tuple) and str(address[0]).startswith("192.168."):
-            assert address[:2] == PI_MAIN, f"the bridge calls {address}"
+            node.calls.add(address[:2])
             address = node.address()
         return real_connect(sock, address)
 
@@ -204,7 +203,7 @@ def test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node(no
 
     with pytest.raises(RuntimeError, match="failed to start"):
         AutobahnBridge().start(timeout=30.0)
-    assert node.refused >= 1
+    assert node.calls == {PI_MAIN}
 
     node.up()
     bridge = AutobahnBridge()
@@ -233,6 +232,7 @@ def _exercise(node: FakeNode, bridge: AutobahnBridge, sends: list) -> None:
         pose = poll()
         assert isinstance(pose, ExternalPose)
         assert (pose.x, pose.y, pose.yaw) == pytest.approx((x, y, yaw), abs=1e-6)
+        assert bridge.pose_source.poll(1, 0) is None, "only robot 0 carries the Pis"
 
     assert until(lambda: node.connections and len(node.connections[0].subscribed) == 2)
     first = node.connections[0]
@@ -275,8 +275,8 @@ def _exercise(node: FakeNode, bridge: AutobahnBridge, sends: list) -> None:
     first.cut()
     assert until(lambda: sum(counts()) == 4), counts()
     assert counts() == (1, 3), (
-        "(sent, dropped); an autobahn_client that carries the PWRDrive patch of 2026-07-06 hides "
-        "these drops, uv sync --reinstall-package autobahn-client restores the locked one"
+        "(sent, dropped) with the autobahn_client of uv.lock; the one patched by "
+        "infra/pis/autobahn/patch_client.sh hides these drops and gives (4, 0)"
     )
     assert until(lambda: bridge.stats()["connected"] is False)
     assert until(lambda: bridge.pose_source.poll(0, 0) is None), "a pose outlived the link"
