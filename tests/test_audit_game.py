@@ -892,6 +892,19 @@ def test_a_drawn_value_changes_the_drive_by_this_much(name, command, measure, ti
 
 
 @box
+@pytest.mark.parametrize(("cof", "left_over"), [(0.85, 1.341), (1.2, 1.053), (1.35, 0.798)])
+def test_a_shoved_robot_scrubs_off_its_speed_with_the_drawn_grip(cof, left_over):
+    sim = _sim((5.95, 4.03, 0.0), dr=_drawn_as(wheel_cof=(cof, cof)))
+    ahead = _controls(chassis=(0.5, 0.0, 0.0), wrist_cmd=WRIST_CMD_BOTTOM)
+    for _ in range(5):
+        sim.step(ahead)
+    sim._data.qvel[sim._qvel_adr[0] + 1] = 2.0
+    for _ in range(4):
+        s = sim.step(ahead)
+    assert s.robot_vel[0, 1] == pytest.approx(left_over, abs=0.03)
+
+
+@box
 def test_a_drawn_wheel_angle_error_pushes_the_robot_off_its_line():
     assert np.abs(_driven(AHEAD, 25)["vy"]).max() < 1e-3
     assert np.abs(_driven(AHEAD, 25, module_angle_deg=1.5)["vy"]).max() > 5e-3

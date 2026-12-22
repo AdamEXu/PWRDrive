@@ -1324,14 +1324,28 @@ breaks = "wheel angle errors are all to the left"
 [[mutation]]
 row = "SIM-06"
 tests = [
-  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+  "tests/test_audit_game.py::test_a_shoved_robot_scrubs_off_its_speed_with_the_drawn_grip",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            wheel_cof=sample.wheel_cof,
+'''
+new = '''
+'''
+breaks = "the drawn grip does not reach the wheels"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_shoved_robot_scrubs_off_its_speed_with_the_drawn_grip",
 ]
 file = "pwrdrive/core/drivetrain.py"
 old = '''
         self._wheel_cof[:] = sample.wheel_cof'''
 new = '''
         self._wheel_cof[:] = self._rp.wheel_cof'''
-breaks = "the drawn grip does not reach the wheels"
+breaks = "the drawn grip does not reach the traction limit of the chassis"
 why_elsewhere = "the draw is used in the drivetrain"
 
 [[mutation]]
