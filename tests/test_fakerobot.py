@@ -19,6 +19,7 @@ unavailable in the environment.
 
 from __future__ import annotations
 
+import socket
 import time
 
 import numpy as np
@@ -32,16 +33,18 @@ from pwrdrive.fakerobot.odometry import OdometryConfig, OdometryIntegrator
 ntcore = pytest.importorskip("ntcore")
 pytest.importorskip("wpimath")
 
-# Unique loopback port per server so a lingering server / TIME_WAIT socket never collides.
-# Each call hands out a fresh port; NT ``create()`` instances are process-global, so ports
-# must not be reused within a run.
-_next_port = [16000]
+# ntcore's instances are process-global, so a port must not be handed out twice within a run.
+_used_ports: set[int] = set()
 
 
 def _alloc_port() -> int:
-    p = _next_port[0]
-    _next_port[0] += 1
-    return p
+    while True:
+        with socket.socket() as s:
+            s.bind(("", 0))
+            port = s.getsockname()[1]
+        if port not in _used_ports:
+            _used_ports.add(port)
+            return port
 
 
 def _scripted(t: int, n: int) -> Controls:
@@ -275,7 +278,7 @@ def test_nt_publishes_at_roughly_50hz():
     client = _client(port)
     try:
         sub = client.getDoubleTopic(f"{AK_ROOT}/MatchStatus/ElapsedSeconds").subscribe(
-            -1.0, ntcore.PubSubOptions(pollStorage=200)
+            -1.0, ntcore.PubSubOptions(pollStorage=200, periodic=0.01, sendAll=True)
         )
         sim.start_match()
         # Publish 100 ticks as fast as the sim runs (well over 50/s), let the publisher pace.

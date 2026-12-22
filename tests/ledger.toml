@@ -180,7 +180,7 @@ reason = "ledger tests of SIM-05"
 file = "tests/test_fakerobot.py"
 phase = "P0"
 how = "edits"
-reason = "test_nt_roundtrip_topic_tree_and_pose_provenance waits for x, y and yaw together before asserting: a race, not a changed expectation"
+reason = "test_nt_roundtrip_topic_tree_and_pose_provenance waits for x, y and yaw together before asserting: a race, not a changed expectation. Ports are free ones, not 16000 upwards in every process, so that two runs do not hear each other. The rate test's client reads every 10 ms: at ntcore's default of 100 ms it counted its own reads, about 10 against a limit of 10"
 
 [[test_edit]]
 file = "tests/test_field.py"
