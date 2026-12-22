@@ -23,7 +23,7 @@ OPEN_CARPET = {"start_pose": (5.6, 7.3, 0.0)}
 OUTSIDE_ZONE = pytest.mark.filterwarnings("ignore:.*outside its own blue ALLIANCE ZONE")
 WRIST_BOTTOM, WRIST_MIDDLE, WRIST_TOP = 0.005, 0.100, 0.338
 WRIST_SETTLED = 0.0139  # the arm stops anywhere inside the robot code's own tolerance
-MANUAL_READY = "ball ready at the shooter — press the trigger (manual_fire is on)"
+MANUAL_READY = "ball ready at the shooter \N{EM DASH} press the trigger (manual_fire is on)"
 STRICT_MANUAL = {
     "match": {"strict_auto_lockout": True},
     "shooting": {"manual_fire": True},
