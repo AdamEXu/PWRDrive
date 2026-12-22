@@ -1,0 +1,695 @@
+{
+ "package": "bump",
+ "mutations": [
+  {
+   "key": "97b1dcf94fc6ee7f",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the field is mirrored in y",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:118: assert (wedge[\"y_lo_m\"], wedge[\"y_hi_m\"]) == pytest.approx((1.0, 1.8), abs=1e-5)",
+     "message": "AssertionError: assert (4.2, 5.0) == approx((1.0 \u00b1....8 \u00b1 1.0e-05))\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 3.2\n  Max relative difference: 0.7619047619047619\n  Index | Obtained | Expected     \n  0     | 4.2      | 1.0 \u00b1 1.0e-05\n  1     | 5.0      | 1.8 \u00b1 1.0e-05"
+    },
+    "tests/test_bump_profile.py::test_the_cad_lies_in_the_wpilib_field_frame": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:168: assert middle(\"tower_blue\", 1) == pytest.approx(3.7457, abs=limit)",
+     "message": "AssertionError: assert np.float64(4.323424992084497) == 3.7457 \u00b1 2.0e-04\n  \n  comparison failed\n  Obtained: 4.323424992084497\n  Expected: 3.7457 \u00b1 2.0e-04"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "ff570a8b17a90af0",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "x is counted from the field's centre, not from the blue wall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:114: assert wedge[\"toe_lo_x_m\"] == pytest.approx(2.0, abs=1e-5)",
+     "message": "AssertionError: assert -3.0 == 2.0 \u00b1 1.0e-05\n  \n  comparison failed\n  Obtained: -3.0\n  Expected: 2.0 \u00b1 1.0e-05"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "20caa084ce4ec525",
+   "row": "-",
+   "file": "pwrdrive/assets/gltf.py",
+   "breaks": "a node's scale is dropped, so inches pass for metres",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:114: assert wedge[\"toe_lo_x_m\"] == pytest.approx(2.0, abs=1e-5)",
+     "message": "AssertionError: assert -132.295273 == 2.0 \u00b1 1.0e-05\n  \n  comparison failed\n  Obtained: -132.295273\n  Expected: 2.0 \u00b1 1.0e-05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/assets/gltf.py": "570a932dd898d3c082199d0c96dc862ae5715f4860e2503afc3097eaa581f636",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "f1ad4beeeeb50dc5",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "nodes are turned the wrong way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:114: assert wedge[\"toe_lo_x_m\"] == pytest.approx(2.0, abs=1e-5)",
+     "message": "AssertionError: assert 8.05 == 2.0 \u00b1 1.0e-05\n  \n  comparison failed\n  Obtained: 8.05\n  Expected: 2.0 \u00b1 1.0e-05"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "ce18fd5e620f93ce",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "nodes stay at the origin",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:114: assert wedge[\"toe_lo_x_m\"] == pytest.approx(2.0, abs=1e-5)",
+     "message": "AssertionError: assert 1.5 == 2.0 \u00b1 1.0e-05\n  \n  comparison failed\n  Obtained: 1.5\n  Expected: 2.0 \u00b1 1.0e-05"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "554f930a428549a8",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the frame under the ramps counts as driving surface",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:118: assert (wedge[\"y_lo_m\"], wedge[\"y_hi_m\"]) == pytest.approx((1.0, 1.8), abs=1e-5)",
+     "message": "AssertionError: assert (0.8, 1.85) == approx((1.0 \u00b1....8 \u00b1 1.0e-05))\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 0.19999999999999996\n  Max relative difference: 0.24999999999999994\n  Index | Obtained | Expected     \n  0     | 0.8      | 1.0 \u00b1 1.0e-05\n  1     | 1.85     | 1.8 \u00b1 1.0e-05"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "7024ff919078db24",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the ramp angle is taken from the slope as if it were a sine",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:124: assert wedge[\"ramp_lo\"][\"angle_deg\"] == pytest.approx(14.0362, abs=1e-3)",
+     "message": "AssertionError: assert 14.4775 == 14.0362 \u00b1 0.001\n  \n  comparison failed\n  Obtained: 14.4775\n  Expected: 14.0362 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "488503f8197f50d5",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the toe's lip is read at its foot, so the plate seems to start at the carpet",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:128: assert wedge[\"toe_lip_top_lo_mm\"] == pytest.approx(10.0, abs=0.01)",
+     "message": "AssertionError: assert 0.0 == 10.0 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.0\n  Expected: 10.0 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "3cb13f4749de59fa",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "half the crest's width is given for its width",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:126: assert wedge[\"crest_width_mm\"] == pytest.approx(50.0, abs=0.01)",
+     "message": "AssertionError: assert 25.0 == 50.0 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 25.0\n  Expected: 50.0 \u00b1 0.01"
+    },
+    "tests/test_bump_profile.py::test_the_bump_is_two_15_degree_plates_that_end_in_a_15_mm_lip[fresh-bump_blue_low]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:188: assert b[\"crest_width_mm\"] == pytest.approx(8.162, abs=0.005)",
+     "message": "AssertionError: assert 4.081 == 8.162 \u00b1 0.005\n  \n  comparison failed\n  Obtained: 4.081\n  Expected: 8.162 \u00b1 0.005"
+    },
+    "tests/test_bump_profile.py::test_height_angle_and_depth_agree_once_the_lip_is_counted": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:206: assert math.degrees(math.atan2(rise, run)) == pytest.approx(15.0, abs=0.001)",
+     "message": "AssertionError: assert 14.947952277146237 == 15.0 \u00b1 0.001\n  \n  comparison failed\n  Obtained: 14.947952277146237\n  Expected: 15.0 \u00b1 0.001"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "039c0ed29bf5e721",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the outline ends in the other toe's lip",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:130: assert np.array(wedge[\"outline_xz_m\"]) == pytest.approx(np.array(WEDGE), abs=1e-5)",
+     "message": "AssertionError: assert array([[2.  ,...[2.95, 0.  ]]) == approx([[2.0 ...0 \u00b1 1.0e-05]])\n  \n  comparison failed. Mismatched elements: 1 / 12:\n  Max absolute difference: 0.019999999999999997\n  Max relative difference: 1.9999999999999996\n  Index  | Obtained | Expected      \n  (4, 1) | 0.01     | 0.03 \u00b1 1.0e-05"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "79c12f0b08bc682e",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "heights are steps, not the slope between two edges",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_heights_are_those_of_its_uppermost_surface": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:148: assert _at(wedge, wedge[\"surface_z_mm\"], x) == pytest.approx(z, abs=0.01), f\"x = {x}\"",
+     "message": "AssertionError: x = 2.04\nassert 10.0 == 20.0 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 10.0\n  Expected: 20.0 \u00b1 0.01"
+    },
+    "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:214: assert np.array(live[key]) == pytest.approx(np.array(kept[key]), abs=2e-6), key",
+     "message": "AssertionError: outline_worst_mm\nassert array(23.319) == approx(0.0 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 23.319\n  Max relative difference: 1.0\n  Index | Obtained | Expected     \n  ()    | 23.319   | 0.0 \u00b1 2.0e-06"
+    },
+    "tests/test_bump_profile.py::test_mujocos_rays_on_the_raw_obj_meshes_find_the_measured_heights": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:256: assert np.percentile(off, 99) < 0.02, f\"the rays disagree with the {source} sections\"",
+     "message": "AssertionError: the rays disagree with the fresh sections\nassert np.float64(32.16982126976322) < 0.02\n +  where np.float64(32.16982126976322) = <function percentile at 0x101fed0f0>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00,\\n       0.00000000e+00, 0.00000000e+00, 0.000000...0.00000000e+00, 0.00000000e+00, 0.00000000e+00,\\n       0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00]), 99)\n +    where <function percentile at 0x101fed0f0> = np.percentile"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "0e371c4add19c0bb",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "fastener holes pull the surface down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_heights_are_those_of_its_uppermost_surface": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:148: assert _at(wedge, wedge[\"surface_z_mm\"], x) == pytest.approx(z, abs=0.01), f\"x = {x}\"",
+     "message": "AssertionError: x = 2.15\nassert 44.773 == 47.5 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 44.773\n  Expected: 47.5 \u00b1 0.01"
+    },
+    "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:131: assert wedge[\"outline_worst_mm\"] < 0.01",
+     "message": "AssertionError: assert 2.727 < 0.01"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "08d3e29d47217923",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "all sections are in the lower half of the bump",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_known_wedges_heights_are_those_of_its_uppermost_surface": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:151: assert len(pocket) == 2 and len(ramp) == 9",
+     "message": "AssertionError: assert (4 == 2)\n +  where 4 = len([32.5, 32.5, 32.5, 32.5])"
+    },
+    "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:221: assert now[at] == pytest.approx(then[at], abs=2e-6)",
+     "message": "AssertionError: assert 1.62635 == 1.668538 \u00b1 2.0e-06\n  \n  comparison failed\n  Obtained: 1.62635\n  Expected: 1.668538 \u00b1 2.0e-06"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "79c15a29d6741ffe",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the two ends of the field are swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_the_cad_lies_in_the_wpilib_field_frame": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:168: assert middle(\"tower_blue\", 1) == pytest.approx(3.7457, abs=limit)",
+     "message": "AssertionError: assert np.float64(4.323424992084502) == 3.7457 \u00b1 2.0e-04\n  \n  comparison failed\n  Obtained: 4.323424992084502\n  Expected: 3.7457 \u00b1 2.0e-04"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "5cc6019f90874e99",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the reachable width runs through the HUB",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_the_bump_is_two_15_degree_plates_that_end_in_a_15_mm_lip[fresh-bump_blue_low]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:198: assert b[\"reachable_y_m\"] == pytest.approx(reach, abs=tight)",
+     "message": "AssertionError: assert (1.5834, 4.6314) == approx((1.583...76 \u00b1 2.0e-06))\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 1.1938\n  Max relative difference: 0.2577622317225893\n  Index | Obtained | Expected        \n  1     | 4.6314   | 3.4376 \u00b1 2.0e-06"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "ff067802c24b8489",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "two bumps carry each other's names",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_the_bump_is_two_15_degree_plates_that_end_in_a_15_mm_lip[fresh-bump_red_low]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:185: assert b[\"toe_lo_x_m\"] - centre == pytest.approx(-0.563818, abs=tight)",
+     "message": "AssertionError: assert -7.853618 == -0.563818 \u00b1 2.0e-06\n  \n  comparison failed\n  Obtained: -7.853618\n  Expected: -0.563818 \u00b1 2.0e-06"
+    },
+    "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile[bump_red_low]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:214: assert np.array(live[key]) == pytest.approx(np.array(kept[key]), abs=2e-6), key",
+     "message": "AssertionError: centre_x_m\nassert array(4.6256) == approx(11.9154 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 7.2898\n  Max relative difference: 1.5759685230024212\n  Index | Obtained | Expected         \n  ()    | 4.6256   | 11.9154 \u00b1 2.0e-06"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "7bd0f6629116bcec",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the profile is sampled at another step than the stored one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:214: assert np.array(live[key]) == pytest.approx(np.array(kept[key]), abs=2e-6), key",
+     "message": "AssertionError: x_start_m\nassert array(3.91173) == approx(3.911 \u00b1 2.0e-06)\n  \n  comparison failed. Mismatched elements: 1 / 1:\n  Max absolute difference: 0.0007299999999998974\n  Max relative difference: 0.00018661819706367706\n  Index | Obtained | Expected       \n  ()    | 3.91173  | 3.911 \u00b1 2.0e-06"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "f801c0cd71df110d",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "one of the OBJ parts is left out",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_the_glb_and_the_raw_obj_groups_are_the_same_solid": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:268: assert fresh == stored[\"glb_against_obj\"][\"bump_red_high\"]",
+     "message": "AssertionError: assert {'obj_group':... 27330.7, ...} == {'obj_group':...um': 0.8, ...}\n  \n  Omitting 3 identical items, use -vv to show\n  Differing items:\n  {'triangles_obj': 119540} != {'triangles_obj': 119588}\n  {'farthest_vertex_um': 27330.7} != {'farthest_vertex_um': 0.8}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "7e6e353fcfabc6ad",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "a CAD that lies 2 cm off passes for the field's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_cad_2_cm_out_of_the_field_frame_is_refused": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:278: with pytest.raises(ValueError, match=\"not in the field frame\"):",
+     "message": "AssertionError: Regex pattern did not match.\n  Expected regex: 'not in the field frame'\n  Actual message: \"'/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-2436/test_a_cad_2_cm_out_of_the_fie0/layout.json' is not in the subpath of '/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/ledger-mutate-zr7z5tid/copy0/tree'\""
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 23.2
+  },
+  {
+   "key": "48b9e63ea93c4849",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the collider's crest is 10 mm narrower",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:319: assert (lo - kept[\"toe_lo_x_m\"]) * 1e3 == pytest.approx(-103.5, abs=0.6)",
+     "message": "AssertionError: assert -98.18199999999955 == -103.5 \u00b1 0.6\n  \n  comparison failed\n  Obtained: -98.18199999999955\n  Expected: -103.5 \u00b1 0.6"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "9c9b45b46d457eeb",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the lower ramp stands 2 mm farther out",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:319: assert (lo - kept[\"toe_lo_x_m\"]) * 1e3 == pytest.approx(-103.5, abs=0.6)",
+     "message": "AssertionError: assert -105.18199999999966 == -103.5 \u00b1 0.6\n  \n  comparison failed\n  Obtained: -105.18199999999966\n  Expected: -103.5 \u00b1 0.6"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "b129c91d07fc8627",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the ramps lie 0.7 mm too low",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:319: assert (lo - kept[\"toe_lo_x_m\"]) * 1e3 == pytest.approx(-103.5, abs=0.6)",
+     "message": "AssertionError: assert -100.68199999999949 == -103.5 \u00b1 0.6\n  \n  comparison failed\n  Obtained: -100.68199999999949\n  Expected: -103.5 \u00b1 0.6"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "fd4995f8e52097fd",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the collider is 20 mm narrower in y",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:353: assert leg_then_hub == pytest.approx((300.8, 76.2), abs=0.6)",
+     "message": "AssertionError: assert (290.5, 65.73700000000038) == approx((300.8..., 76.2 \u00b1 0.6))\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 10.462999999999624\n  Max relative difference: 0.15916454964479007\n  Index | Obtained          | Expected   \n  0     | 290.5             | 300.8 \u00b1 0.6\n  1     | 65.73700000000038 | 76.2 \u00b1 0.6"
+    },
+    "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:377: assert live[\"bumps\"][name][\"F-BUMP-Y\"][\"width_y_mm\"] == y[\"width_y_mm\"]",
+     "message": "AssertionError: assert 357.037 == 377.037"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "3b711ad5b075dd97",
+   "row": "-",
+   "file": "assets/field/rebuilt_2026.toml",
+   "breaks": "one bump has the narrower collider of F-BUMP-Y without its test being replaced",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub[bump_blue_low]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:353: assert leg_then_hub == pytest.approx((300.8, 76.2), abs=0.6)",
+     "message": "AssertionError: assert (-0.500000000...2999999999572) == approx((300.8..., 76.2 \u00b1 0.6))\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 301.3000000000002\n  Max relative difference: 602.5999999997991\n  Index | Obtained           | Expected   \n  0     | -0.500000000000167 | 300.8 \u00b1 0.6\n  1     | -3.262999999999572 | 76.2 \u00b1 0.6"
+    }
+   },
+   "sha256": {
+    "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "4d576bdbf28306fb",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the comparison has the wrong sign",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:369: assert live[\"bumps\"][name][\"F-BUMP-X\"] == pytest.approx(x, abs=2e-3)",
+     "message": "AssertionError: assert {'depth_x_mm'...': 0.003, ...} == approx({'dept....003 \u00b1 0.002})\n  \n  comparison failed. Mismatched elements: 4 / 13:\n  Max absolute difference: 414.154\n  Max relative difference: 2.0\n  Index       | Obtained | Expected        \n  depth_x_mm  | -207.077 | 207.077 \u00b1 0.002 \n  toe_lo_x_mm | 103.538  | -103.538 \u00b1 0.002\n  toe_hi_x_mm | -103.538 | 103.538 \u00b1 0.002 \n  height_mm   | 0.003    | -0.003 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "a4d031e03fb9906d",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the colliders are measured one percent too large",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:369: assert live[\"bumps\"][name][\"F-BUMP-X\"] == pytest.approx(x, abs=2e-3)",
+     "message": "AssertionError: assert {'depth_x_mm'...': 1.017, ...} == approx({'dept....003 \u00b1 0.002})\n  \n  comparison failed. Mismatched elements: 10 / 13:\n  Max absolute difference: 6.277000000000015\n  Max relative difference: 339.99999999999994\n  Index                           | Obtained | Expected        \n  depth_x_mm                      | 213.354  | 207.077 \u00b1 0.002 \n  toe_lo_x_mm                     | -106.677 | -103.538 \u00b1 0.002...\n  \n  ...Full output truncated (8 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "9e98b1cb532e77a2",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the wheel is as high at its rim as at its foot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_a_wheel_meets_the_lip_before_its_axle_is_over_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:384: assert x[lifted > 0][0] == pytest.approx(-0.0337, abs=2e-4)",
+     "message": "AssertionError: assert np.float64(-0...0000000001715) == -0.0337 \u00b1 2.0e-04\n  \n  comparison failed\n  Obtained: -0.04440000000001715\n  Expected: -0.0337 \u00b1 2.0e-04"
+    },
+    "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:369: assert live[\"bumps\"][name][\"F-BUMP-X\"] == pytest.approx(x, abs=2e-3)",
+     "message": "AssertionError: assert {'depth_x_mm'...: -0.003, ...} == approx({'dept....003 \u00b1 0.002})\n  \n  comparison failed. Mismatched elements: 1 / 13:\n  Max absolute difference: 7.440999999999999\n  Max relative difference: 0.366913214990138\n  Index                           | Obtained | Expected     \n  wheel_ride_highest_above_cad_mm | 27.721   | 20.28 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "9ff1233abfccef6d",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "every run writes other bytes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_two_runs_write_the_same_bytes_and_draw_both_profiles": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:409: assert [n for n in runs[0] if runs[0][n] != runs[1][n]] == []",
+     "message": "AssertionError: assert ['bump_profile.json'] == []\n  \n  Left contains one more item: 'bump_profile.json'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 15.5
+  },
+  {
+   "key": "6b8badeb32ebc7cd",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "every run draws other bytes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_two_runs_write_the_same_bytes_and_draw_both_profiles": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:409: assert [n for n in runs[0] if runs[0][n] != runs[1][n]] == []",
+     "message": "AssertionError: assert ['plots/bump_..._red_low.png'] == []\n  \n  Left contains 4 more items, first extra item: 'plots/bump_blue_high.png'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 15.6
+  },
+  {
+   "key": "6806a4383137ea0f",
+   "row": "-",
+   "file": "scripts/measure_bump_profile.py",
+   "breaks": "the plots lack the collider",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_bump_profile.py::test_two_runs_write_the_same_bytes_and_draw_both_profiles": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_bump_profile.py:421: assert drawn.sum() > 2000, f\"{name}: no {what} line\"",
+     "message": "AssertionError: bump_blue_low: no collider line\nassert np.int64(1649) > 2000\n +  where np.int64(1649) = <built-in method sum of numpy.ndarray object at 0x110d897d0>()\n +    where <built-in method sum of numpy.ndarray object at 0x110d897d0> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...e, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]],\\n      shape=(1500, 1300)).sum"
+    }
+   },
+   "sha256": {
+    "scripts/measure_bump_profile.py": "92bcf660bef5c6a12c27d18d566aeb22c276622be4afda75fbee1bef60a5ceb9",
+    "tests/test_bump_profile.py": "1ebf55d7300b76e994fb88e21a240de88fd234b834229ffb70cef63b5fe5fdef"
+   },
+   "seconds": 16.9
+  }
+ ]
+}

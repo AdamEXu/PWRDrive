@@ -1,0 +1,325 @@
+# See scripts/ledger_mutate.py. No row of the ledger names these tests: they are of the fixture
+# BUMP-PROFILE and of what F-BUMP-X and F-BUMP-Y start from.
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field",
+  "tests/test_bump_profile.py::test_the_cad_lies_in_the_wpilib_field_frame",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''width / 2.0 - z, y]'''
+new = '''width / 2.0 + z, y]'''
+breaks = "the field is mirrored in y"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''np.stack([x + length / 2.0,'''
+new = '''np.stack([x,'''
+breaks = "x is counted from the field's centre, not from the blue wall"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field",
+]
+file = "pwrdrive/assets/gltf.py"
+old = '''m[:3, :3] = rot * s  # scale applied per-column (S then R)'''
+new = '''m[:3, :3] = rot'''
+breaks = "a node's scale is dropped, so inches pass for metres"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''points = points @ world[i][:3, :3].T + world[i][:3, 3]'''
+new = '''points = points @ world[i][:3, :3] + world[i][:3, 3]'''
+breaks = "nodes are turned the wrong way"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''points = points @ world[i][:3, :3].T + world[i][:3, 3]'''
+new = '''points = points @ world[i][:3, :3].T'''
+breaks = "nodes stay at the origin"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedge_is_measured_in_metres_at_its_place_on_the_field",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''segments[:, :, 1].max() - 1e-3]'''
+new = '''segments[:, :, 1].max() - 0.1]'''
+breaks = "the frame under the ramps counts as driving surface"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''np.degrees(np.arctan(abs(slope)))'''
+new = '''np.degrees(np.arcsin(abs(slope)))'''
+breaks = "the ramp angle is taken from the slope as if it were a sine"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''lips.append(max(face[:, 1].max(), 0.0))'''
+new = '''lips.append(max(face[:, 1].min(), 0.0))'''
+breaks = "the toe's lip is read at its foot, so the plate seems to start at the carpet"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart",
+  "tests/test_bump_profile.py::test_the_bump_is_two_15_degree_plates_that_end_in_a_15_mm_lip[fresh-bump_blue_low]",
+  "tests/test_bump_profile.py::test_height_angle_and_depth_agree_once_the_lip_is_counted",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''"crest_width_mm": round((ridge_hi - ridge_lo) * 1e3, 3)'''
+new = '''"crest_width_mm": round((ridge_hi - ridge_lo) * 5e2, 3)'''
+breaks = "half the crest's width is given for its width"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''(ridge_hi, height), (toe_hi, lip_hi),'''
+new = '''(ridge_hi, height), (toe_hi, lip_lo),'''
+breaks = "the outline ends in the other toe's lip"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_heights_are_those_of_its_uppermost_surface",
+  "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile",
+  "tests/test_bump_profile.py::test_mujocos_rays_on_the_raw_obj_meshes_find_the_measured_heights",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''z = np.where(run > 0, z0 + t * (z1 - z0), np.maximum(z0, z1))'''
+new = '''z = np.where(run > 0, z0, np.maximum(z0, z1))'''
+breaks = "heights are steps, not the slope between two edges"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_heights_are_those_of_its_uppermost_surface",
+  "tests/test_bump_profile.py::test_a_known_wedges_ramps_crest_and_lips_are_told_apart",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''surface = np.median(heights, axis=0)'''
+new = '''surface = np.mean(heights, axis=0)'''
+breaks = "fastener holes pull the surface down"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_known_wedges_heights_are_those_of_its_uppermost_surface",
+  "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''(i + 0.5) / sections for i'''
+new = '''(i + 0.5) / sections / 2.0 for i'''
+breaks = "all sections are in the lower half of the bump"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_cad_lies_in_the_wpilib_field_frame",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''"tower_blue": "GE-26500: Tower <1>",
+    "tower_red": "GE-26500: Tower <2>",'''
+new = '''"tower_blue": "GE-26500: Tower <2>",
+    "tower_red": "GE-26500: Tower <1>",'''
+breaks = "the two ends of the field are swapped"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_bump_is_two_15_degree_plates_that_end_in_a_15_mm_lip[fresh-bump_blue_low]",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''round(float(faces["hub"].min()), 6)'''
+new = '''round(float(faces["hub"].max()), 6)'''
+breaks = "the reachable width runs through the HUB"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_bump_is_two_15_degree_plates_that_end_in_a_15_mm_lip[fresh-bump_red_low]",
+  "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile[bump_red_low]",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''    "GE-26100: Bump <2>": "bump_blue_high",
+    "GE-26100: Bump <3>": "bump_red_low",'''
+new = '''    "GE-26100: Bump <3>": "bump_blue_high",
+    "GE-26100: Bump <2>": "bump_red_low",'''
+breaks = "two bumps carry each other's names"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_fresh_measurement_of_the_cad_equals_the_stored_profile",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''GRID_M = 0.001
+'''
+new = '''GRID_M = 0.00101
+'''
+breaks = "the profile is sampled at another step than the stored one"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_glb_and_the_raw_obj_groups_are_the_same_solid",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''sorted(folder.glob(f"{key}__p??.obj"))'''
+new = '''sorted(folder.glob(f"{key}__p??.obj"))[:3]'''
+breaks = "one of the OBJ parts is left out"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_cad_2_cm_out_of_the_field_frame_is_refused",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''FRAME_LIMIT_MM = 1.0'''
+new = '''FRAME_LIMIT_MM = 100.0'''
+breaks = "a CAD that lies 2 cm off passes for the field's"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad",
+]
+file = "pwrdrive/core/model.py"
+old = '''crest_hx = 0.05  #'''
+new = '''crest_hx = 0.045  #'''
+breaks = "the collider's crest is 10 mm narrower"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad",
+]
+file = "pwrdrive/core/model.py"
+old = '''lo_mid_x = cx - crest_hx - run / 2.0'''
+new = '''lo_mid_x = cx - crest_hx - run / 2.0 - 0.002'''
+breaks = "the lower ramp stands 2 mm farther out"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad",
+]
+file = "pwrdrive/core/model.py"
+old = '''dz = (thick / 2.0) * math.cos(ang)'''
+new = '''dz = (thick / 2.0)'''
+breaks = "the ramps lie 0.7 mm too low"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub",
+  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+]
+file = "pwrdrive/core/model.py"
+old = '''hy = wy / 2.0
+        crest_hx'''
+new = '''hy = wy / 2.0 - 0.01
+        crest_hx'''
+breaks = "the collider is 20 mm narrower in y"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub[bump_blue_low]",
+]
+file = "assets/field/rebuilt_2026.toml"
+old = '''center = [4.6256, 2.4000]
+width_y = 2.2333 '''
+new = '''center = [4.6256, 2.5109]
+width_y = 1.8534 '''
+breaks = "one bump has the narrower collider of F-BUMP-Y without its test being replaced"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''return round((box[key] - cad[key]) * 1e3, 3)'''
+new = '''return round((cad[key] - box[key]) * 1e3, 3)'''
+breaks = "the comparison has the wrong sign"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''(corners * model.geom_size[i])'''
+new = '''(corners * model.geom_size[i] * 1.01)'''
+breaks = "the colliders are measured one percent too large"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_a_wheel_meets_the_lip_before_its_axle_is_over_it",
+  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''(windows + drop).max(axis=1)'''
+new = '''windows.max(axis=1)'''
+breaks = "the wheel is as high at its rim as at its foot"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_two_runs_write_the_same_bytes_and_draw_both_profiles",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''        "schema": 1,
+        "source": {'''
+new = '''        "schema": 1,
+        "made": __import__("time").time(),
+        "source": {'''
+breaks = "every run writes other bytes"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_two_runs_write_the_same_bytes_and_draw_both_profiles",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''fig.savefig(path, metadata={"Software": None})'''
+new = '''fig.savefig(path, metadata={"Software": str(__import__("time").time())})'''
+breaks = "every run draws other bytes"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_two_runs_write_the_same_bytes_and_draw_both_profiles",
+]
+file = "scripts/measure_bump_profile.py"
+old = '''ax.plot(x_box, box["surface_z_mm"], color=BOX_ORANGE'''
+new = '''ax.plot(x_box[:1], box["surface_z_mm"][:1], color=BOX_ORANGE'''
+breaks = "the plots lack the collider"
