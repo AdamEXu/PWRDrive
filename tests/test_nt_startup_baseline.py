@@ -1,4 +1,4 @@
-"""NT-STARTUP-HARNESS: what the NT publisher thread does before the app publishes for the first time."""
+"""NT-STARTUP-HARNESS: what the NT publisher thread does before the first publish."""
 
 from __future__ import annotations
 
