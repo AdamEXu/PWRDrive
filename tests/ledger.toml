@@ -109,12 +109,12 @@ unedited = 8
 # edited them. Until a file's [first_edit] phase it must stay at the recorded blob. The three files of
 # delta D-2 are not here: P0 restored them, and they stay byte identical until F-BUMP-Y.
 [inherited_delta]
-"pwrdrive/app/cli.py" = { blob = "f819da6f24c3b3ce753044582ddb518b08867a13", reason = "merge of the read-only flightstick source (e839589): --flightstick" }
+"pwrdrive/app/cli.py" = { blob = "18ab3385898d061b1ba05d1186ea751c458ced3d", reason = "merge of the read-only flight stick source as staged for Gate 0 (083b7e0): --flightstick" }
 "pwrdrive/config/models.py" = { blob = "86e2254411f32ff415bd9587b1447dde9b49c9ff", reason = "delta D-1 (48d76b0): two routing keys" }
 "pyproject.toml" = { blob = "39890370ad61d4130b8986ebf8c2c425596e415b", reason = "hidapi for the stick, the dash branch's dependencies" }
 "uv.lock" = { blob = "e17e90bac517514c4569961d1acd6c2e7ecbde73", reason = "uv lock of that pyproject.toml" }
 "README.md" = { blob = "cd34c6bf2d28fefe2bd662a877311f6bee086376", reason = "the dash branch's documentation" }
-".gitignore" = { blob = "27d1a4f3e5dff5367e364896473a76bf15af774f", reason = "ignores runs/learned_driving/ and .specs/" }
+".gitignore" = { blob = "e1e0703f84bff4802ea547aff640ab4b07f9715a", reason = "ignores runs/learned_driving/ and .specs/; Logs/ only at the top, so that scripts/logs/ is tracked" }
 
 # Test files of a22e8e9 that this build changes, and from which phase. how = "adds": every test and
 # helper that was there is unchanged, new ones are added. how = "edits": existing ones change too.
@@ -189,6 +189,24 @@ file = "tests/test_match.py"
 phase = "P0"
 how = "adds"
 reason = "ledger tests of GAME-27"
+
+[[test_edit]]
+file = "tests/test_depth_geometry.py"
+phase = "P0"
+how = "edits"
+reason = "03095b6: the occluding robot stands where a robot can stand; the case where the fit breaks is pinned"
+
+[[test_edit]]
+file = "tests/test_perf_step5.py"
+phase = "P0"
+how = "edits"
+reason = "1da3c05: the CAD timing tests fail with the load average on a busy machine instead of timing it"
+
+[[test_edit]]
+file = "tests/test_sim2d_parity.py"
+phase = "P0"
+how = "edits"
+reason = "f62a714: tighter bounds, which a 2D robot that does not move or turn cannot meet"
 
 [[test_edit]]
 file = "tests/test_module_azimuth.py"
@@ -3657,4 +3675,4 @@ asserts = "on the unmodified code each of step5_shots, export_camera_dataset, si
 id = "tests/test_scripts_smoke.py::test_scripts_that_built_a_cad_sim_still_run"
 due = "P1"
 kind = "feature"
-asserts = "the same fourteen scripts and depth_smoke each run the same short pass on the split build; the scripts that place robots pose the render data and the placement still shows"
+asserts = "the same scripts each run the same short pass on the split build; the scripts that place robots pose the render data and the placement still shows"

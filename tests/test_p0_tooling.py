@@ -171,11 +171,14 @@ def test_no_skips_refuses_every_xfail_outside_the_list(tmp_path):
         def test_marked_while_running(request):
             request.node.add_marker(pytest.mark.xfail)
             assert False
+
+        def test_marked_while_running_and_passing(request):
+            request.node.add_marker(pytest.mark.xfail)
     """})  # fmt: skip
     assert project.pytest().returncode == 0
     done = project.pytest("--no-skips")
     got = outcomes(done)
-    assert len(got) == 5 and set(got.values()) <= {"FAILED", "ERROR"}, got
+    assert len(got) == 6 and set(got.values()) <= {"FAILED", "ERROR"}, got
     assert done.returncode == 1
 
 
@@ -471,6 +474,16 @@ def test_the_mutation_tool_gives_each_verdict_correctly(audited):
     for (verdict, tests, _, new), record in zip(VERDICTS, records, strict=True):
         assert record["result"] == verdict, (tests, new, record)
     assert done.returncode == 1
+
+
+def test_a_test_that_skips_unmutated_is_invalid_in_a_tree_without_the_skip_option(tmp_path):
+    project = Project(tmp_path, {
+        "pwrdrive/calc.py": CALC, "tests/test_calc.py": CALC_TESTS,
+        "tests/ledger_mutations/demo.toml": mutation(["test_skips_today"], "= 3", "= 2"),
+    })  # fmt: skip
+    (tmp_path / "tests/conftest.py").unlink()
+    done = project.run("scripts/ledger_mutate.py", "--package", "demo")
+    assert "1 INVALID" in done.stdout, done.stdout + done.stderr
 
 
 def test_a_caught_mutation_records_the_assertion_that_caught_it(audited):
@@ -843,6 +856,37 @@ def test_counts_rejects_a_promised_or_existing_test_that_does_not_collect(tmp_pa
     ]
 
 
+def test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated(tmp_path):
+    row = """[[row]]
+id = "FAR"
+class = "EXISTING"
+classification = "PRESERVE"
+impl = ["pwrdrive/z.py:1"]
+existing = ["tests/test_a.py::test_old"]
+[[row]]
+id = "LATE"
+class = "NEW"
+classification = "PRESERVE"
+impl = ["pwrdrive/a.py:1"]
+[[row.new]]
+id = "tests/test_a.py::test_feature"
+due = "P1"
+kind = "feature"
+"""
+    Project(tmp_path, {"tests/ledger.toml": ledger(rows=row),
+                       "tests/ledger_mutations/demo.toml": mutation(["test_x"], "a", "b"),
+                       })  # fmt: skip
+
+    def missing(gate: str) -> list[str]:
+        return [p.partition(":")[0] for p in tool("ledger_check").audit_problems(tmp_path, gate)]
+
+    assert missing("G-P0") == ["OLD", "NEW"]
+    assert missing("G1") == ["OLD", "NEW", "FAR", "LATE"]
+    path = tmp_path / "tests/ledger_mutations/demo.toml"
+    path.write_text(path.read_text().replace("R-1", "OLD"))
+    assert missing("G-P0") == ["NEW"]
+
+
 def test_the_committed_ledger_is_consistent_with_itself():
     check = tool("ledger_check")
     rows = check.load_ledger(ROOT)["row"]
@@ -909,9 +953,10 @@ reason = "NEW"
     assert [p.split()[1] for p in problems("G1")] == ["pwrdrive/b.py", "pwrdrive/c.py",
                                                      "tests/test_b.py"]  # fmt: skip
     project.write({**files, "README.md": "three\n", "tests/test_a.py": "def test_old(): pass\n"})
-    drifted, weakened = problems()
-    assert drifted.startswith("README.md: inherited at blob")
-    assert weakened == "tests/test_a.py: may only gain tests, but changed: test_old"
+    found = problems()
+    assert [p.partition(":")[0] for p in found] == ["README.md", "tests/test_a.py"]
+    assert "inherited at blob" in found[0]
+    assert found[1].endswith("may only gain tests, but changed: test_old")
 
 
 GATE_TESTS = {
@@ -1008,12 +1053,15 @@ def test_inventory_reports_tests_lost_and_tests_unlisted(tmp_path):
         ledger().replace("baseline_test_nodes = 2", "baseline_test_nodes = 5")
     )
     bump = [f"tests/test_field.py::test_{i}" for i in range(37)]
-    for name in ("baseline", "bump_37", "G-P0"):
-        listed = bump if name == "bump_37" else GATE_NODES
+    stick = ["tests/test_flightstick.py::test_gone"]
+    for name in ("baseline", "bump_37", "stick_gate0", "G-P0"):
+        listed = {"bump_37": bump, "stick_gate0": stick}.get(name, GATE_NODES)
         (tmp_path / f"tests/inventory/{name}.txt").write_text("\n".join(listed) + "\n")
     lost = check.inventory_problems(tmp_path, "G-P0", GATE_NODES[1:])
     assert "baseline.txt: tests/test_a.py::test_box[a b] is not collected" in lost
     assert "G-P0.txt: tests/test_a.py::test_box[a b] is not collected" in lost
-    new = check.inventory_problems(tmp_path, "G-P0", [*GATE_NODES, "tests/test_z.py::test_z"])
+    assert "stick_gate0.txt: tests/test_flightstick.py::test_gone is not collected" in lost
+    new = check.inventory_problems(tmp_path, "G-P0",
+                                   [*GATE_NODES, *stick, "tests/test_z.py::test_z"])  # fmt: skip
     assert "collected: tests/test_z.py::test_z is not in G-P0.txt" in new
     assert not [p for p in new if "is not collected" in p]

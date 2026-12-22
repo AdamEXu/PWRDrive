@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = Path("tests/ledger.toml")
 INVENTORY = Path("tests/inventory")
+MUTATIONS = Path("tests/ledger_mutations")
 DEFECTS = Path("tests/known_defects")
 GATES = ("G-P0", "G1", "G2", "G3", "G-DS", "G4", "G5", "G7", "G8")
 PHASE_OF = dict(zip(GATES, ("P0", "P1", "P2", "P3", "PDS", "P4", "P5", "P6", "P8"), strict=True))
@@ -37,6 +38,8 @@ CLASSES = ("EXISTING", "NEW", "BYTE", "ABSENT")
 BUMP_FILES = ("tests/test_bump_terrain.py", "tests/test_contact_stability.py",
               "tests/test_wheel_support.py", "tests/test_field.py")  # fmt: skip
 BUMP_NODES = 37
+STICK_REV = "083b7e0"
+STICK_FILES = ["tests/test_flightstick.py", "tests/test_flightstick_app.py"]
 # These measure speed, so nothing else of the gate may run beside them.
 ALONE = ("tests/test_perf.py", "tests/test_perf_step5.py")
 
@@ -158,6 +161,29 @@ def cmd_counts(root: Path, args) -> int:
     return report(count_problems(root, args.gate, nodes))
 
 
+def audit_problems(root: Path, gate: str) -> list[str]:
+    """Rows without a mutation. G-P0 needs only the rows that the next phases can break."""
+    ledger = load_ledger(root)
+    exposed = set(ledger["first_edit"]) | set(ledger["inherited_delta"])
+    mutated = {m["row"] for path in sorted((root / MUTATIONS).glob("*.toml"))
+               for m in tomllib.loads(path.read_text()).get("mutation", [])}  # fmt: skip
+    problems = []
+    for row in ledger["row"]:
+        due = [new["id"] for new in row.get("new", []) if new["due"] in until(gate)]
+        tests = [t for t in [*row.get("existing", []), *due] if "::" in t]
+        if class_by_precedence(row) not in ("EXISTING", "NEW") or not tests:
+            continue
+        if gate == "G-P0" and not due and not row_files(row) & exposed:
+            continue
+        if row["id"] not in mutated:
+            problems.append(f"{row['id']}: no mutation is recorded for {', '.join(tests)}")
+    return problems
+
+
+def cmd_audit(root: Path, args) -> int:
+    return report(audit_problems(root, args.gate))
+
+
 def report(problems: list[str]) -> int:
     for problem in problems:
         print(f"WRONG    {problem}")
@@ -229,7 +255,7 @@ def cmd_base_files(root: Path, args) -> int:
 
 
 def read_inventory(root: Path, name: str) -> list[str]:
-    path = root / INVENTORY / f"{name}.txt"
+    path = root / INVENTORY / f"{Path(name).stem}.txt"
     if not path.is_file():
         raise CheckError(f"no inventory {path}")
     return path.read_text().splitlines()
@@ -242,16 +268,15 @@ def write_inventory(root: Path, name: str, nodes: list[str]) -> None:
     print(f"wrote {path.relative_to(root)}: {len(nodes)} tests")
 
 
-def baseline_nodes(root: Path, baseline: str) -> list[str]:
-    """What pytest collects in a clean export of the baseline."""
+def nodes_at(root: Path, revision: str, files: list[str] | None = None) -> list[str]:
+    """What pytest collects in a clean export of the revision."""
     with tempfile.TemporaryDirectory(prefix="ledger-baseline-") as tmp:
         tree = Path(tmp).resolve() / "tree"
         archive = Path(tmp) / "tree.tar"
-        git(root, "archive", "-o", str(archive), baseline)
+        git(root, "archive", "-o", str(archive), revision)
         with tarfile.open(archive) as tar:
             tar.extractall(tree, filter="data")
-        files = sorted(f"tests/{p.name}" for p in (tree / "tests").glob("test_*.py"))
-        print(f"{baseline} has {len(files)} test files")
+        files = files or sorted(f"tests/{p.name}" for p in (tree / "tests").glob("test_*.py"))
         return collect(tree, files)
 
 
@@ -269,6 +294,7 @@ def inventory_problems(root: Path, gate: str, nodes: list[str]) -> list[str]:
         problems.append(f"baseline.txt has {len(baseline)} tests, the ledger says"
                         f" {ledger['meta']['baseline_test_nodes']}")  # fmt: skip
     lacks("baseline.txt", baseline, now, "collected")
+    lacks("stick_gate0.txt", read_inventory(root, "stick_gate0"), now, "collected")
     bump = read_inventory(root, "bump_37")
     if bump != [n for n in baseline if n.partition("::")[0] in BUMP_FILES]:
         problems.append("bump_37.txt is not the baseline tests of the four bump files")
@@ -291,10 +317,11 @@ def inventory_problems(root: Path, gate: str, nodes: list[str]) -> list[str]:
 def cmd_inventory(root: Path, args) -> int:
     nodes = collect(root)
     if args.write:
-        baseline = baseline_nodes(root, load_ledger(root)["meta"]["baseline"])
+        baseline = nodes_at(root, load_ledger(root)["meta"]["baseline"])
         write_inventory(root, "baseline", baseline)
         bump = [n for n in baseline if n.partition("::")[0] in BUMP_FILES]
         write_inventory(root, "bump_37", bump)
+        write_inventory(root, "stick_gate0", nodes_at(root, STICK_REV, STICK_FILES))
         write_inventory(root, args.gate, nodes)
     return report(inventory_problems(root, args.gate, nodes))
 
@@ -418,6 +445,7 @@ def main(argv: list[str] | None = None) -> int:
     subs = parser.add_subparsers(dest="command", required=True)
     for name, run, text in (
         ("counts", cmd_counts, "recount the ledger; every test due by the gate must collect"),
+        ("audit", cmd_audit, "every row the gate depends on has a recorded mutation"),
         ("base-files", cmd_base_files, "base files changed only as the ledger allows"),
         ("inventory", cmd_inventory, "check, or with --write rewrite, tests/inventory/*.txt"),
         ("run", cmd_run, "run exactly the tests of an inventory, without skips"),
@@ -435,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             p.add_argument("--jobs", type=int, default=1, help="test files at once (default 1)")
             p.add_argument("--timeout", type=float, default=5400, help="seconds per test file")
-            p.add_argument("--inventory", help="another list, e.g. baseline or bump_37")
+            p.add_argument("--inventory", help="baseline, bump_37, stick_gate0 or a path")
     args = parser.parse_args(argv)
     return args.run(args.root.resolve(), args)
 

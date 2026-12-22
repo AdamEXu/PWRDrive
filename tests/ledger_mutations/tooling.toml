@@ -36,7 +36,7 @@ old = '''
 if no_skips and (marked or hasattr(report, "wasxfail")):'''
 new = '''
 if no_skips and marked:'''
-breaks = "pytest.xfail() called in a test, and a mark added while it runs, are accepted"
+breaks = "a test that passes under an xfail mark added while it runs is accepted"
 
 [[mutation]]
 row = "-"
@@ -269,7 +269,7 @@ breaks = "a child process that crashed on a NameError counts as caught"
 
 [[mutation]]
 row = "-"
-tests = ["tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly"]
+tests = ["tests/test_p0_tooling.py::test_a_test_that_skips_unmutated_is_invalid_in_a_tree_without_the_skip_option"]
 file = "scripts/ledger_mutate.py"
 old = '''
         if not ran or skipped:'''
@@ -765,3 +765,46 @@ old = '''
 new = '''
 '''
 breaks = "a lost baseline test is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated"]
+file = "scripts/ledger_check.py"
+old = '''
+if row["id"] not in mutated:'''
+new = '''
+if not mutated:'''
+breaks = "one mutation anywhere is enough for every row"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated"]
+file = "scripts/ledger_check.py"
+old = '''
+if gate == "G-P0" and not due and'''
+new = '''
+if not due and'''
+breaks = "later gates also excuse the rows whose files nobody edits"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_audit_names_the_rows_of_the_gate_that_nobody_has_mutated"]
+file = "scripts/ledger_check.py"
+old = '''
+if new["due"] in until(gate)]
+        tests'''
+new = '''
+if new["due"] == "P0"]
+        tests'''
+breaks = "a row whose only test is due after P0 is never asked for"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted"]
+file = "scripts/ledger_check.py"
+old = '''
+    lacks("stick_gate0.txt", read_inventory(root, "stick_gate0"), now, "collected")
+'''
+new = '''
+'''
+breaks = "a lost Gate 0 stick test is not reported"
