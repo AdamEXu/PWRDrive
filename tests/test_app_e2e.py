@@ -905,3 +905,81 @@ def test_hub_schedule_line_only_during_shift_phase():
     # "BLUE HUB INACTIVE SHIFT 1" bug from the first real session.
     for period in (-1, 0, 6):
         assert hub_schedule_line(True, period, 1) is None
+
+
+_PRO_MAP = [
+    "controller (switch_pro):",
+    "  RIGHT stick    drive (field-relative)",
+    "  LEFT stick X   rotate   [4765 layout \N{EM DASH} the real robot's]",
+    "  ZR / R         intake \N{EM DASH} TOGGLE on/off (latches, like the DS switch)",
+    "  A / Y          extake / unclog",
+    "  X              hold to stow the intake fully (idles at MID otherwise)",
+    "  ZL / L         manual fire (only with shooting.manual_fire; "
+    "shooting is otherwise automatic)",
+]
+_XBOX_MAP = [
+    "controller (xbox):",
+    "  LEFT stick     drive (field-relative)",
+    "  RIGHT stick X  rotate",
+    "  RT / RB        intake \N{EM DASH} TOGGLE on/off (latches, like the DS switch)",
+    "  B / X          extake / unclog",
+    "  Y              hold to stow the intake fully (idles at MID otherwise)",
+    "  LT / LB        manual fire (only with shooting.manual_fire; "
+    "shooting is otherwise automatic)",
+]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize(
+    ("pad", "layout", "driver", "after_robots"),
+    [
+        ("Nintendo Switch Pro Controller", "4765",
+         "pad0:switch_pro  'Nintendo Switch Pro Controller'", _PRO_MAP),
+        ("Xbox Series X Controller", "standard",
+         "pad0:xbox  'Xbox Series X Controller'", _XBOX_MAP),
+        (None, "standard", "keyboard",
+         ["  (no controller detected \N{EM DASH} plug one in and it takes over live)",
+          "controller (generic):", *_XBOX_MAP[1:]]),
+    ],
+)  # fmt: skip
+def test_startup_prints_the_source_summary_and_the_pad_control_map_lines(
+    capsys, monkeypatch, pad, layout, driver, after_robots
+):
+    from pwrdrive.config.models import RobotEntry, StickLayout
+    from pwrdrive.control import hid
+    from tests.test_hid import StubBackend, StubJoystick
+
+    stub = StubBackend(present=[StubJoystick(3, pad)] if pad else [])
+    stub.ingest_pygame_events = lambda events: None
+    monkeypatch.setattr(hid, "PygameJoystickBackend", lambda: stub)
+    config = load_config(None)
+    config = config.model_copy(
+        update={
+            "render": config.render.model_copy(update={"meshes": False}),
+            "controls": config.controls.model_copy(update={"stick_layout": StickLayout(layout)}),
+            "robots": (
+                RobotEntry(name="ours", alliance="blue", control="human"),
+                RobotEntry(name="mate", alliance="blue", control="idle"),
+                RobotEntry(name="rival", alliance="red", control="scripted"),
+            ),
+        }
+    )
+    d = AppDriver()
+    printed: list[str] = []
+    d.at(0, lambda drv: printed.append(capsys.readouterr().out))
+    d.at(3, lambda drv: drv.quit())
+    d.run(config)
+
+    expected = [
+        "control sources:",
+        f"  R0 ours [blue] <- {driver}",
+        "  R1 mate [blue] <- idle",
+        "  R2 rival [red] <- scripted",
+        *after_robots,
+    ]
+    lines = printed[0].splitlines()
+    assert expected[0] in lines, f"no summary before the first frame: {lines}"
+    start = lines.index(expected[0])
+    assert lines[start : start + len(expected)] == expected
+    rest = [*lines[:start], *lines[start + len(expected) :], *capsys.readouterr().out.splitlines()]
+    assert not set(rest) & set(expected), "printed more than once"

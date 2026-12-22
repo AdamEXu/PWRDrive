@@ -1,0 +1,556 @@
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.chassis[mask] = 0.0
+'''
+new = '''
+'''
+breaks = "after the match the driver still drives"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.intake_active[mask] = False
+'''
+new = '''
+'''
+breaks = "after the match the intake still takes the driver's command"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_unclog_and_stow_do_nothing_for_a_human_robot_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.extake[mask] = False
+'''
+new = '''
+'''
+breaks = "after the match unclog still throws the ball out"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_unclog_and_stow_do_nothing_for_a_human_robot_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.wrist_cmd[mask] = WRIST_CMD_AUTO
+'''
+new = '''
+'''
+breaks = "after the match the driver can still stow the arm"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._gate_mask = mask.copy()
+'''
+new = '''
+        self._gate_mask = mask & in_auto
+'''
+breaks = "after the match the ball path runs on and fires the ball in it"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+(self._match_running or self._fsm.tick >= 0)'''
+new = '''
+self._match_running'''
+breaks = "the controls come back one tick after the end of the match"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        post_match = state is MatchState.POST_MATCH and'''
+new = '''
+        post_match = state is MatchState.POST_MATCH and self._tick % 2 == 0 and'''
+breaks = "only every second tick after the match is gated"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        elif post_match:
+            mask = self._is_human'''
+new = '''
+        elif post_match:
+            mask = ~self._is_human'''
+breaks = "the end of the match stops the scripted robots and not the drivers"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+self._flywheel, enabled, self._shots_this_tick'''
+new = '''
+self._flywheel, np.ones(self._n, dtype=bool), self._shots_this_tick'''
+breaks = "the flywheel stays commanded after the match"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+indexing=enabled & indexing'''
+new = '''
+indexing=indexing'''
+breaks = "the index motor keeps running under the ball in the path after the match"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            if enabled[i]:
+                self._resolve_shove'''
+new = '''
+            if enabled[i] or True:
+                self._resolve_shove'''
+breaks = "a halted path still carries its ball to the muzzle"
+why_elsewhere = "the halt itself is in the path code that sim.py hands the mask to"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            mask = self._is_human  # driver'''
+new = '''
+            mask = np.ones(self._n, dtype=bool)  # driver'''
+breaks = "the end of the match stops scripted robots too"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        effective = self._drivetrain.begin_tick(gated.chassis)
+'''
+new = '''
+        effective = self._drivetrain.begin_tick(gated.chassis) * ~self._gate_mask[:, None]
+'''
+breaks = "the command queued before the end is dropped"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        gated.wrist_cmd[mask] = WRIST_CMD_AUTO
+'''
+new = '''
+        gated.wrist_cmd[mask] = WRIST_CMD_BOTTOM
+'''
+breaks = "the arm of a stopped robot stays down in place of rising to MIDDLE"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running",
+]
+file = "pwrdrive/core/shooting.py"
+old = '''
+self.shooter.update(dist, bearing, armed)'''
+new = '''
+self.shooter.update(dist, bearing, armed & match_running)'''
+breaks = "the shooter wheels fall to idle speed after the match"
+why_elsewhere = "sim.py never touches the shooter wheels: that they are not halted shows only in shooting.py"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        _print_control_map(manager)'''
+new = '''
+        pass'''
+breaks = "the pad's control map is not printed at startup"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    _print_control_summary(config, sources, manager)
+'''
+new = '''
+'''
+breaks = "the summary of who drives what is not printed at startup"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+(s.source.pad_type for s in manager.slots if s.instance_id is not None), PadType.GENERIC'''
+new = '''
+(s.source.pad_type for s in manager.slots if s.instance_id is None), PadType.GENERIC'''
+breaks = "the map shown is the generic one, not the connected pad's"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+control_map_lines(pad_type, manager.stick_layout)'''
+new = '''
+control_map_lines(pad_type)'''
+breaks = "the map names the wrong sticks under the 4765 layout"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    for line in control_map_lines(pad_type, manager.stick_layout):'''
+new = '''
+    for line in control_map_lines(pad_type, manager.stick_layout)[:-1]:'''
+breaks = "the last line of the map is missing"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if manager is not None and not manager.any_pad_connected():'''
+new = '''
+    if manager is not None and manager.any_pad_connected():'''
+breaks = "no controller detected is said when there is one, and not said when there is none"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+<- {labels[i]}{detail}'''
+new = '''
+<- {entry.control.value}{detail}'''
+breaks = "the summary names the configured source, not the one that drives"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if s.instance_id is not None and s.source.pad_name
+'''
+new = '''
+        if s.instance_id is None and s.source.pad_name
+'''
+breaks = "the summary no longer names the pad"
+
+[[mutation]]
+row = "LOOP-11"
+tests = [
+  "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    for i, entry in enumerate(config.robots):
+        detail'''
+new = '''
+    for i, entry in enumerate(config.robots[:1]):
+        detail'''
+breaks = "only the first robot gets a source line"
+
+[[mutation]]
+row = "LOOP-12"
+tests = [
+  "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration",
+  "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+self._first_run_secs = first_run_secs'''
+new = '''
+self._first_run_secs = 2.0'''
+breaks = "the help goes after 2 s"
+
+[[mutation]]
+row = "LOOP-12"
+tests = [
+  "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+first_run_secs: float = 5.0'''
+new = '''
+first_run_secs: float = 5.05'''
+breaks = "the help stays longer than 5 s by default"
+
+[[mutation]]
+row = "LOOP-12"
+tests = [
+  "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+first_run_secs: float = 5.0'''
+new = '''
+first_run_secs: float = 4.95'''
+breaks = "the help goes before 5 s by default"
+
+[[mutation]]
+row = "LOOP-12"
+tests = [
+  "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration",
+  "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+if not self._help_forced_off and now >= self._first_run_secs'''
+new = '''
+if self._help_forced_off and now >= self._first_run_secs'''
+breaks = "the help never goes by itself"
+
+[[mutation]]
+row = "LOOP-12"
+tests = [
+  "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+            now = pygame.time.get_ticks() / 1000.0 - t_start
+'''
+new = '''
+            now = pygame.time.get_ticks() / 1000.0
+'''
+breaks = "the five seconds count from the start of pygame, so a slow start eats them"
+
+[[mutation]]
+row = "LOOP-12"
+tests = [
+  "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+        feeds_available=panel_robot is not None,
+        auton_name'''
+new = '''
+        feeds_available=panel_robot is not None,
+        first_run_secs=8.0,
+        auton_name'''
+breaks = "the app overrides the default duration"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+    button_stow: int = 3 '''
+new = '''
+    button_stow: int = 0 '''
+breaks = "on an Xbox or unknown pad the south button stows, not the north one"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+    button_stow=2,'''
+new = '''
+    button_stow=3,'''
+breaks = "on a Pro Controller the west button stows, not the north one"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+            stow=stow,
+'''
+new = '''
+'''
+breaks = "the button does nothing"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        stow = self._button(m.button_stow)
+'''
+new = '''
+        stow = self._button(m.button_stow) or getattr(self, "_stowed", False)
+        self._stowed = stow
+'''
+breaks = "the stow latches: letting go does not bring the arm back"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        stow = self._button(m.button_stow)
+'''
+new = '''
+        down = self._button(m.button_stow)
+        stow = down and not getattr(self, "_stow_was_down", False)
+        self._stow_was_down = down
+'''
+breaks = "the stow lasts for the press only, not while the button is held"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+"rightshoulder": "button_rb"}'''
+new = '''
+"rightshoulder": "button_rb", "y": "button_stow"}'''
+breaks = "SDL's label row moves the stow of a Pro Controller to its west button"
+
+[[mutation]]
+row = "CTL-04"
+tests = [
+  "tests/test_hid.py::test_north_face_button_held_stows_to_top",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+            controls.wrist_cmd[i] = WRIST_CMD_TOP
+'''
+new = '''
+            controls.wrist_cmd[i] = 0
+'''
+breaks = "the held button lowers the arm in place of stowing it"
+why_elsewhere = "hid.py only raises the flag: the arm's target is chosen in cli.py"
+
+[[mutation]]
+row = "CTL-07"
+tests = [
+  "tests/test_hid.py::test_unplug_clears_the_intake_latch",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        self._intake_latched = False
+        self._intake_was_pressed = False
+
+    def _axis'''
+new = '''
+        self._intake_was_pressed = False
+
+    def _axis'''
+breaks = "a pad that comes back starts the intake it left running"
+
+[[mutation]]
+row = "CTL-07"
+tests = [
+  "tests/test_hid.py::test_a_trigger_already_held_when_the_pad_returns_counts_as_a_press",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        self._intake_was_pressed = False
+
+    def _axis'''
+new = '''
+
+    def _axis'''
+breaks = "a trigger held at the unplug swallows the first press after the pad is back"
+
+[[mutation]]
+row = "CTL-07"
+tests = [
+  "tests/test_hid.py::test_unplug_clears_the_intake_latch",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        slot.source.detach()
+'''
+new = '''
+        slot.source._handle = None
+'''
+breaks = "the unplug goes round the source's own clean up"
+
+[[mutation]]
+row = "CTL-07"
+tests = [
+  "tests/test_hid.py::test_unplug_clears_the_intake_latch",
+]
+file = "pwrdrive/control/hid.py"
+old = '''
+        slot.source.detach()
+'''
+new = '''
+        for s in self._slots:
+            s.source._intake_latched = False
+        slot.source.detach()
+'''
+breaks = "one pad unplugged stops the intake of another driver"
+
+[[mutation]]
+row = "LOOP-08"
+tests = [
+  "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            roller_on=enabled & ('''
+new = '''
+            roller_on=~enabled | ('''
+breaks = "the roller of a halted robot spins"
