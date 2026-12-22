@@ -124,7 +124,7 @@ def robot_seen_from(rgb: np.ndarray, camera: str, fov: float = FOV) -> np.ndarra
 
 WATCH_PERF = """
 import json, mujoco, numpy as np
-phases, drawn = [], {"top-down": 0, "feeds": 0, "meshes": 0}
+phases, drawn = [], {"top-down": 0, "feeds": 0, "meshes": 0, "bump": 0}
 class Sim(script.Sim):
     def reset(self, *args, **kwargs):
         phases.append([])
@@ -143,6 +143,8 @@ class FeedRenderer(script.FeedRenderer):
         images = super().render_all()
         geoms = self._renderer.scene.geoms[: self._renderer.scene.ngeom]
         drawn["meshes"] = sum(g.type == mujoco.mjtGeom.mjGEOM_MESH for g in geoms)
+        r, g, b = np.moveaxis(images["rear_left"].astype(int), -1, 0)
+        drawn["bump"] = int(((r > 150) & (g > 70) & (g < 150) & (b < 70)).sum())
         return images
 put(Sim=Sim, TopDownRenderer=TopDownRenderer, FeedRenderer=FeedRenderer)
 assert script.main() == 0
@@ -161,6 +163,7 @@ def test_step5_perf_runs_at_the_baseline():
     assert watched["ticks"] == [0, 200, 200, 20, 200, 420]
     assert min(watched["path"]) > 3.0, "all six robots drive in every phase"
     assert watched["meshes"] > 300, "the feeds draw the CAD scene"
+    assert watched["bump"] > 30_000, "with the field in it: a BUMP fills 0.15 of the rear left view"
     # 180 ticks at 50 Hz: the top-down view on each, the 24 fps feeds on every second one.
     assert (watched["top-down"], watched["feeds"]) == (180, 90)
 
@@ -224,11 +227,14 @@ def check_step5_shots(out: Path) -> None:
     assert blue == pytest.approx(np.array([(5.68, 5.61), (5.75, 1.64), (7.15, 4.76)]), abs=0.2)
     assert red == pytest.approx(np.array([(10.42, 4.22), (10.70, 2.73), (10.79, 6.38)]), abs=0.2)
 
+    # Seen from above, each of the two BUMPs is about 55 by 225 pixels on either side of its HUB.
+    orange = cv2.inRange(top, np.array((150, 70, 0)), np.array((255, 160, 70))) > 0
+    assert orange[:, :800].sum() > 15_000 and orange[:, 800:].sum() > 15_000
+
     half = close[60::2, ::2]
     _, _, (x, y), _ = cv2.minMaxLoc(cv2.matchTemplate(top, half, cv2.TM_SQDIFF))
-    assert (top[y : y + 270, x : x + 600] == half).all(), (
-        "the closeup is the same scene, twice as big"
-    )
+    # Two renders of one scene: now and then the Mac's GPU rounds a few pixels one level apart.
+    assert cv2.absdiff(top[y : y + 270, x : x + 600], half).max() <= 2, "the same scene, twice"
     r0 = (800 + (7.15 - 8.27) * 91.05, 450 - (4.76 - 4.035) * 91.05)
     assert (x + 300, y - 30 + 150) == pytest.approx(r0, abs=60), "with robot0 in the middle"
 
@@ -294,7 +300,6 @@ def check_ball_journey(out: Path) -> None:
     first = dict(re.findall(r"first (\S+) +at tick (\d+)", printed))
     assert list(first) == ["-", "HOPPERED", "IN_FLIGHT"]
     assert int(first["HOPPERED"]) == pytest.approx(83, abs=5)
-    # The intake runs until tick 150; the shot comes about a second after that.
     assert int(first["IN_FLIGHT"]) == pytest.approx(203, abs=5)
     assert files(out) == ["ball_journey.gif"]
     assert "(46 frames)" in printed
@@ -396,6 +401,20 @@ def section(text: str, start: str, end: str = "\n\n") -> str:
     return text.partition(start)[2].partition(end)[0]
 
 
+MATCHES = """
+import json, math
+record, matched = script.Rec, []
+def Rec(*values):
+    made = record(*values)
+    if math.isfinite(made.pos_err):
+        matched.append(made.target)
+    return made
+put(Rec=Rec)
+script.main()
+print("TARGETS FOUND", json.dumps(sorted(set(matched))))
+"""
+
+
 def check_robot_detect_eval(out: Path) -> None:
     printed = run("perception/robot_detect_eval.py", "--rollouts", 1, "--seconds", 1)
     assert "rig ar0234_5cam (1920, 1200)  cameras 5" in printed
@@ -411,6 +430,13 @@ def check_robot_detect_eval(out: Path) -> None:
     assert close == recall == close_matched == alliance == 100.0
     assert p50 == p50_matched < 0.12 and p90 < 0.3 and tracked < 0.2
 
+    # The HUBs, the BUMPs and the walls hide most of the others: 22 instead of 41 without them.
+    shown = section(printed, "BY GROUND-TRUTH VISIBLE FRACTION (best camera)\n")
+    seen = [figures(shown, share)[0] for share in
+            ("full  >=0.95", "partial 0.60-0.95", "partial 0.30-0.60", "partial 0.05-0.30",
+             "occluded <0.05")]  # fmt: skip
+    assert seen == pytest.approx([3, 17, 7, 5, 41], abs=2)
+
     whole = section(printed, "OVERALL (targets with any band sample in any frustum): n=73\n")
     assert figures(whole, "recall") == pytest.approx([31.5], abs=3)
     assert figures(whole, "alliance ID correct") == [100.0]
@@ -422,6 +448,12 @@ def check_robot_detect_eval(out: Path) -> None:
     rows = np.array([[float(v) for v in line.split()] for line in sweep.splitlines()[2:] if line])
     assert rows[:, :2].tolist() == [[a, g] for a in (1.5, 2.5, 4.0, 6.0) for g in (9.21, 5.99)]
     assert np.isfinite(rows).all() and (rows[:, 2] > 20).all() and (rows[:, 6] < 0.2).all()
+
+    # The first rollout only ever finds blue robots. This one finds r5 too, which is red.
+    other = run("perception/robot_detect_eval.py", "--rollouts", 1, "--seconds", 1, "--seed", 19,
+                drive=MATCHES)  # fmt: skip
+    assert json.loads(other.partition("TARGETS FOUND ")[2]) == [1, 2, 5]
+    assert figures(other, "alliance ID correct") == [100.0]
 
 
 DIAG = """
@@ -598,6 +630,7 @@ script.main()
 def check_sim_band_calibration(out: Path) -> None:
     printed = run("perception/sim_band_calibration.py", drive=BAND)
     rows = [line.split() for line in printed.splitlines()[1:9]]
+    assert [len(r) for r in rows] == [9] * 8, f"eight views of the bumper:\n{printed}"
     placed = [(r[0], float(r[1]), int(r[2])) for r in rows]
     assert placed == [(camera, distance, turn) for camera in ("front_left", "rear_left")
                       for distance in (2.5, 5.0) for turn in (0, 60)]  # fmt: skip
@@ -694,6 +727,18 @@ def check_e2_occlusion(out: Path) -> None:
     assert "baseline_tags=4" in printed
 
 
+# Three of five anchors lie on the blocker in the lower left corner, and two of those are outliers.
+ANCHORS = """
+import json
+import numpy as np
+blocker = np.zeros((600, 800), bool)
+blocker[500:, :100] = True
+anchors = np.array([(50, 550), (60, 560), (70, 570), (550, 50), (400, 300)], float)
+fits = np.array([False, True, False, True, True])
+print(json.dumps(script.geo_spatial(anchors, fits, blocker)))
+"""
+
+
 def check_e5_occlusion(out: Path) -> None:
     printed, results = check_ladder(out, "depth_exp/e5_occlusion.py", "coplanar_danger_pose.png")
     assert "est_pose=(6.0, 2.5, 2.094)" in printed
@@ -704,11 +749,15 @@ def check_e5_occlusion(out: Path) -> None:
     assert 0.05 < baseline["geo_whole_absrel"] < baseline["tag_whole_absrel"] < 0.2
     assert baseline["geo_disagree_frac"] < 0.05 and baseline["geo_frac_anchors_on_occ"] == 0
     for rung in rungs:
-        # The 200 anchors are spread over the picture, so they meet the blocker as it does.
+        # The anchors are spread over the picture, so they meet the blocker about as it does.
         assert rung["geo_n_anchors"] == 200
         assert rung["geo_frac_anchors_on_occ"] == pytest.approx(rung["occ_frac"], abs=0.12)
         assert rung["geo_outlier_fraction"] == pytest.approx(
             1 - rung["geo_n_inliers"] / 200, abs=1e-9)  # fmt: skip
+    five = json.loads(run("depth_exp/e5_occlusion.py", drive=ANCHORS))
+    assert five == pytest.approx(
+        {"n_outliers": 2, "frac_anchors_on_occ": 3 / 5, "outlier_precision": 1,
+         "outlier_recall": 2 / 3, "inlier_on_occ_frac": 1 / 3})  # fmt: skip
     unhurt = picture(out / "bucket_000.png")[:, 2400:]
     assert robot_seen_from(unhurt, "front_left") == pytest.approx((6.0, 2.5, 2.094), abs=0.05)
 
