@@ -1,0 +1,239 @@
+# The collider inventory: what is solid, in metres, stated by hand and not read from the
+# simulator. The collision suite measures crossings against these numbers.
+
+[outline]
+box_lo = [-0.4572, -0.4572, 0.06]
+box_hi = [0.4572, 0.4572, 0.50]
+wheels = [
+    [0.2921, 0.2921, 0.0445],
+    [0.2921, -0.2921, 0.0445],
+    [-0.2921, 0.2921, 0.0445],
+    [-0.2921, -0.2921, 0.0445],
+]
+wheel_radius = 0.0445
+
+# The roller bar, a capsule across the robot on an arm that swings about the wrist hinge.
+# Taken from the index_wrist group of assets/build/robot/manifest.json.
+[outline.intake]
+hinge_xz = [0.23387, 0.20429]
+arm_radius = 0.28656
+rest_angle_deg = -19.32
+y_mid = 0.00062
+half_length = 0.20789
+radius = 0.12924
+
+[[robot]]
+name = "box"
+type = "box"
+size = [0.4572, 0.4572, 0.22]
+pos = [0, 0, 0.28]
+contype = 3
+conaffinity = 3
+condim = 1
+group = { box = 0, cad = 3 }
+
+[[robot]]
+name = "wheel0"
+type = "sphere"
+size = [0.0445]
+pos = [0.2921, 0.2921, 0.0445]
+contype = 1
+conaffinity = 1
+condim = 1
+group = { box = 3, cad = 3 }
+
+[[robot]]
+name = "wheel1"
+type = "sphere"
+size = [0.0445]
+pos = [0.2921, -0.2921, 0.0445]
+contype = 1
+conaffinity = 1
+condim = 1
+group = { box = 3, cad = 3 }
+
+[[robot]]
+name = "wheel2"
+type = "sphere"
+size = [0.0445]
+pos = [-0.2921, 0.2921, 0.0445]
+contype = 1
+conaffinity = 1
+condim = 1
+group = { box = 3, cad = 3 }
+
+[[robot]]
+name = "wheel3"
+type = "sphere"
+size = [0.0445]
+pos = [-0.2921, -0.2921, 0.0445]
+contype = 1
+conaffinity = 1
+condim = 1
+group = { box = 3, cad = 3 }
+
+[[robot]]
+name = "intake"
+type = "capsule"
+size = [0.12924, 0.20789]
+pos = [0.5071, 0.0006, 0.118]
+contype = 2
+conaffinity = 2
+condim = 1
+group = { box = 0, cad = 3 }
+
+[[solid]]
+name = "guardrail_low_y"
+lo = [0, -1.05, 0]
+hi = [16.541, 0.05, 0.508]
+intake = true
+
+[[solid]]
+name = "guardrail_high_y"
+lo = [0, 8.019, 0]
+hi = [16.541, 9.119, 0.508]
+intake = true
+
+[[solid]]
+name = "alliance_wall_blue"
+lo = [-1.05, 0, 0]
+hi = [0.05, 8.069, 2.0]
+intake = true
+
+[[solid]]
+name = "alliance_wall_red"
+lo = [16.491, 0, 0]
+hi = [17.591, 8.069, 2.0]
+intake = true
+
+[[solid]]
+name = "hub_blue"
+lo = [4.0287, 3.4376, 0]
+hi = [5.2225, 4.6314, 3.0572]
+intake = true
+
+[[solid]]
+name = "hub_red"
+lo = [11.3185, 3.4376, 0]
+hi = [12.5123, 4.6314, 3.0572]
+intake = true
+
+[[solid]]
+name = "tower_blue"
+lo = [-0.0605, 3.1265, 0]
+hi = [1.1445, 4.3647, 1.9912]
+intake = true
+
+[[solid]]
+name = "tower_red"
+lo = [15.3965, 3.7043, 0]
+hi = [16.6015, 4.9425, 1.9912]
+intake = true
+
+[[solid]]
+name = "outpost_blue"
+lo = [-0.9575, 0.0403, 0]
+hi = [0.0077, 1.2913, 1.991]
+intake = true
+
+[[solid]]
+name = "outpost_red"
+lo = [16.5333, 6.7777, 0]
+hi = [17.4985, 8.0287, 1.991]
+intake = true
+
+[[solid]]
+name = "trench_blue_low_leg_lo"
+lo = [4.0287, -0.0827, 0]
+hi = [5.2225, 0.0, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_blue_low_leg_hi"
+lo = [4.0287, 1.2774, 0]
+hi = [5.2225, 1.5834, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_blue_low_ceiling"
+lo = [4.0287, 0.0, 0.5652]
+hi = [5.2225, 1.2774, 1.0224]
+intake = false
+
+[[solid]]
+name = "trench_blue_high_leg_lo"
+lo = [4.0287, 6.4856, 0]
+hi = [5.2225, 6.8056, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_blue_high_leg_hi"
+lo = [4.0287, 8.069, 0]
+hi = [5.2225, 8.289, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_blue_high_ceiling"
+lo = [4.0287, 6.8056, 0.5652]
+hi = [5.2225, 8.069, 1.0224]
+intake = false
+
+[[solid]]
+name = "trench_red_low_leg_lo"
+lo = [11.3185, -0.0827, 0]
+hi = [12.5123, 0.0, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_red_low_leg_hi"
+lo = [11.3185, 1.2774, 0]
+hi = [12.5123, 1.5834, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_red_low_ceiling"
+lo = [11.3185, 0.0, 0.5652]
+hi = [12.5123, 1.2774, 1.0224]
+intake = false
+
+[[solid]]
+name = "trench_red_high_leg_lo"
+lo = [11.3185, 6.4856, 0]
+hi = [12.5123, 6.8056, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_red_high_leg_hi"
+lo = [11.3185, 8.069, 0]
+hi = [12.5123, 8.289, 1.0224]
+intake = true
+
+[[solid]]
+name = "trench_red_high_ceiling"
+lo = [11.3185, 6.8056, 0.5652]
+hi = [12.5123, 8.069, 1.0224]
+intake = false
+
+[[solid]]
+name = "bump_blue_low"
+profile_xz = [[3.9582, 0], [5.293, 0], [4.6756, 0.1654], [4.5756, 0.1654]]
+y = [1.2833, 3.5166]
+intake = true
+
+[[solid]]
+name = "bump_blue_high"
+profile_xz = [[3.9582, 0], [5.293, 0], [4.6756, 0.1654], [4.5756, 0.1654]]
+y = [4.5523, 6.7856]
+intake = true
+
+[[solid]]
+name = "bump_red_low"
+profile_xz = [[11.248, 0], [12.5828, 0], [11.9654, 0.1654], [11.8654, 0.1654]]
+y = [1.2833, 3.5166]
+intake = true
+
+[[solid]]
+name = "bump_red_high"
+profile_xz = [[11.248, 0], [12.5828, 0], [11.9654, 0.1654], [11.8654, 0.1654]]
+y = [4.5523, 6.7856]
+intake = true
