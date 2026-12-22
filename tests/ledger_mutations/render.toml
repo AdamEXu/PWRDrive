@@ -1,0 +1,504 @@
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''_DRIVER_STANDOFF = 0.75'''
+new = '''_DRIVER_STANDOFF = 0.65'''
+breaks = "the driver stands 0.65 m behind the wall, not 0.75 m"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/config/models.py"
+old = '''driver_eye_height: float = 2.20'''
+new = '''driver_eye_height: float = 2.10'''
+breaks = "the driver's eye is at 2.10 m, not 2.20 m"
+why_elsewhere = "the view takes its eye height from the config; the constant in driver_view.py is only the fallback"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/config/models.py"
+old = '''driver_hfov_deg: float = 100.0'''
+new = '''driver_hfov_deg: float = 97.0'''
+breaks = "the view is 97 degrees wide, not 100"
+why_elsewhere = "the view takes its width from the config; the constant in driver_view.py is only the fallback"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''_AIM_FRACTION = 0.363'''
+new = '''_AIM_FRACTION = 0.40'''
+breaks = "the driver looks 0.6 m further down the field"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''        x, tx = field.length + _DRIVER_STANDOFF, field.length - aim'''
+new = '''        x, tx = -_DRIVER_STANDOFF, aim'''
+breaks = "the red driver looks from the blue wall"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''        self._model.vis.global_.fovy = self.eye.fovy_deg(self._width / self._height)'''
+new = '''        self._model.vis.global_.fovy = self.eye.hfov_deg'''
+breaks = "the 100 degrees are applied to the height of the picture"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''                g.rgba[3] = 0.0'''
+new = '''                g.rgba[3] = 1.0'''
+breaks = "the driver's own wall and tower are drawn and hide the field"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''    depth = station_depth(field, alliance) + _STATION_MARGIN'''
+new = '''    depth = _STATION_MARGIN'''
+breaks = "the own wall is hidden but the own tower is drawn"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''        if (x if alliance == "blue" else field.length - x) < depth:'''
+new = '''        if min(x, field.length - x) < depth:'''
+breaks = "the far wall and tower are hidden too"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''        if (x if alliance == "blue" else field.length - x) < depth:'''
+new = '''        if x < depth:'''
+breaks = "the red driver has the blue station hidden and looks into the red wall"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/driver_view.py"
+old = '''        self._renderer.update_scene(data, camera=self._cam, scene_option=self._scene_option)'''
+new = '''        self._cam.lookat[1] = self.eye.target[1] + 0.1 * (data.qpos[1] - self.eye.target[1])
+        self._renderer.update_scene(data, camera=self._cam, scene_option=self._scene_option)'''
+breaks = "the camera drifts after robot 0 and is no longer fixed"
+
+[[mutation]]
+row = "RND-02"
+tests = ["tests/test_gap_render.py::test_driver_view_renders_a_frame_for_each_alliance"]
+file = "pwrdrive/render/pipeline.py"
+old = '''                self._driver_setup(driver_alliance) if driver else self._topdown_setup(),'''
+new = '''                self._driver_setup("blue") if driver else self._topdown_setup(),'''
+breaks = "the windowed app always shows the blue driver's view"
+why_elsewhere = "the window's worker is where the alliance reaches the driver view"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''            r = max(4, int(14 * (1.0 - float(age))))'''
+new = '''            r = max(4, int(14 * float(age)))'''
+breaks = "the muzzle flash grows instead of shrinking"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''        for x, y, age in ov.muzzle_flashes:'''
+new = '''        for x, y, age in ov.muzzle_flashes[:0]:'''
+breaks = "no muzzle flash is drawn"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''        py = int(round(h / 2.0 - (y - self._field_wid / 2.0) * ppm))'''
+new = '''        py = int(round(h / 2.0 + (y - self._field_wid / 2.0) * ppm))'''
+breaks = "the marks are drawn upside down: the flash is across the field from the robot"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''            base = _ALLIANCE_COLOR[int(idx)]
+            k = float(intensity)'''
+new = '''            base = _ALLIANCE_COLOR[1 - int(idx)]
+            k = float(intensity)'''
+breaks = "each hub pulses in the other alliance's colour"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''            r = int(28 + 30 * (1.0 - k))'''
+new = '''            r = int(28 + 30 * k)'''
+breaks = "the hub ring closes instead of opening"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''            color = tuple(int(c * k + 255 * (1 - k)) for c in base)'''
+new = '''            color = base'''
+breaks = "the hub ring no longer fades to white"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''        self._score_panel(surf, 8, 8, 1, m, w, pulse=bool(ov.score_pulse[1]))  # BLUE'''
+new = '''        self._score_panel(surf, 8, 8, 1, m, w, pulse=bool(ov.score_pulse[0]))  # BLUE'''
+breaks = "blue's score flashes when red scores"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/render/hud.py"
+old = '''        score_color = _ACCENT_GO if pulse else _WHITE'''
+new = '''        score_color = _WHITE'''
+breaks = "the score does not turn green when an alliance scores"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/app/cli.py"
+old = '''    _FLASH_SECS = 0.35'''
+new = '''    _FLASH_SECS = 0.45'''
+breaks = "the muzzle flash lasts 0.45 s"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/app/cli.py"
+old = '''    _HUB_SECS = 0.7'''
+new = '''    _HUB_SECS = 0.8'''
+breaks = "the hub pulse lasts 0.8 s"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/app/cli.py"
+old = '''    _SCORE_SECS = 0.8'''
+new = '''    _SCORE_SECS = 0.7'''
+breaks = "the score flash lasts 0.7 s"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/app/cli.py"
+old = '''        self._flashes = [f for f in self._flashes if f[2] > now]'''
+new = '''        self._flashes = list(self._flashes)'''
+breaks = "a muzzle flash never goes away"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/app/cli.py"
+old = '''                x = float(state.robot_pose[ev.robot, 0])
+                y = float(state.robot_pose[ev.robot, 1])'''
+new = '''                x = float(state.robot_pose[0, 0])
+                y = float(state.robot_pose[0, 1])'''
+breaks = "every shot flashes at robot 0"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_muzzle_flash_hub_pulse_and_score_flash_frames"]
+file = "pwrdrive/app/cli.py"
+old = '''                idx = 0 if str(ev.data[1]) == "R" else 1'''
+new = '''                idx = 1 if str(ev.data[1]) == "R" else 0'''
+breaks = "a ball in one hub pulses the other hub and the other score"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_a_ball_that_does_not_count_pulses_the_hub_but_not_the_score"]
+file = "pwrdrive/app/cli.py"
+old = '''                if bool(ev.data[2]):
+                    self._score_until'''
+new = '''                if ev.data:
+                    self._score_until'''
+breaks = "the score flashes for a ball that did not count"
+
+[[mutation]]
+row = "RND-08"
+tests = ["tests/test_gap_render.py::test_a_ball_that_does_not_count_pulses_the_hub_but_not_the_score"]
+file = "pwrdrive/app/cli.py"
+old = '''                self._hub_until[idx] = now + self._HUB_SECS'''
+new = '''                self._hub_until[idx] = now + self._HUB_SECS * bool(ev.data[2])'''
+breaks = "a ball that went in without counting does not pulse the hub"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''    "rear_left": "REAR LEFT",
+    "rear_right": "REAR RIGHT",'''
+new = '''    "rear_left": "REAR RIGHT",
+    "rear_right": "REAR LEFT",'''
+breaks = "the two rear labels are exchanged"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''f"CAM {i} {_LABEL[cam]}"'''
+new = '''f"CAM {i + 1} {_LABEL[cam]}"'''
+breaks = "the labels count from 1"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''            frame = feeds.get(cam)'''
+new = '''            frame = feeds.get(sorted(feeds, reverse=True)[idx])'''
+breaks = "the pictures are stacked in another order than their labels"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''            panel.blit(self._label_bars[cam], (0, y))'''
+new = '''            panel.blit(self._label_bars[CAMERA_ORDER[idx ^ 1]], (0, y))'''
+breaks = "left and right labels are exchanged on the panel"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''np.transpose(frame, (1, 0, 2))'''
+new = '''np.transpose(frame[:, ::-1], (1, 0, 2))'''
+breaks = "the feeds are drawn mirrored"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''f"robot{robot_index} cameras - C to hide"'''
+new = '''f"robot{robot_index + 1} cameras - C to hide"'''
+breaks = "the header names another robot"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/pipeline.py"
+old = '''            panel = FeedsPanel(cfg.feed_panel_width, robot_index=robot)'''
+new = '''            panel = FeedsPanel(cfg.feed_panel_width - 40, robot_index=robot)'''
+breaks = "the feeds are 280 px wide in a 320 px column"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/render/pipeline.py"
+old = '''                    store.put(cam, fr.render_from(data, cam))'''
+new = '''                    store.put(cam, fr.render_from(data, cams[0]))'''
+breaks = "each pair of feeds shows its first camera twice"
+
+[[mutation]]
+row = "RND-10"
+tests = ["tests/test_gap_render.py::test_feed_panel_labels_and_order"]
+file = "pwrdrive/config/models.py"
+old = '''    feed_panel_width: int = 320'''
+new = '''    feed_panel_width: int = 300'''
+breaks = "the panel is 300 px wide"
+why_elsewhere = "the 320 px of the row are this config default"
+
+[[mutation]]
+row = "RND-11"
+tests = ["tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned"]
+file = "pwrdrive/render/feeds_panel.py"
+old = '''f"CAM {i} {_LABEL[cam]}"'''
+new = '''f"CAM {i} {_LABEL.get(cam, cam)}"'''
+breaks = "the panel labels an unknown camera: the pinned KeyError is gone"
+why_elsewhere = "the KeyError the row pins is raised by the panel's label table"
+
+[[mutation]]
+row = "RND-11"
+tests = ["tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned"]
+file = "pwrdrive/perception/calibration.py"
+old = '''ACTIVE_RIG = os.environ.get("PWRDRIVE_CAMERA_RIG", "ov2311_4cam")'''
+new = '''ACTIVE_RIG = os.environ.get("PWRDRIVE_RIG", "ov2311_4cam")'''
+breaks = "PWRDRIVE_CAMERA_RIG no longer selects the rig"
+
+[[mutation]]
+row = "RND-11"
+tests = ["tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned"]
+file = "pwrdrive/perception/calibration.py"
+old = '''    "ar0234_5cam": (1920, 1200),'''
+new = '''    "ar0234_5cam": (1920, 1080),'''
+breaks = "the five cameras are 1920x1080"
+
+[[mutation]]
+row = "RND-11"
+tests = ["tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned"]
+file = "pwrdrive/render/cameras.py"
+old = '''AR0234_CAMERA_ORDER = tuple(m[0] for m in AR0234_MOUNTS)'''
+new = '''AR0234_CAMERA_ORDER = tuple(m[0] for m in AR0234_MOUNTS if m[6] == "AS_BUILT")'''
+breaks = "the rig loses its fifth, proposed camera"
+
+[[mutation]]
+row = "RND-11"
+tests = ["tests/test_gap_render.py::test_five_camera_rig_feed_panel_crash_is_pinned"]
+file = "pwrdrive/render/pipeline.py"
+old = '''                raise RuntimeError(f"render worker {w.name!r} died") from w.error'''
+new = '''                print(f"note: render worker {w.name!r} died")'''
+breaks = "the app runs on without its dead workers"
+why_elsewhere = "this is where a dead worker stops the app"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue"]
+file = "pwrdrive/core/model.py"
+old = '''    bumper_mat = "mat_bumper_red" if alliance == Alliance.RED else "mat_bumper_blue"'''
+new = '''    bumper_mat = "mat_bumper_blue" if alliance == Alliance.RED else "mat_bumper_red"'''
+breaks = "red and blue bumpers are exchanged"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue"]
+file = "pwrdrive/core/model.py"
+old = '''    bumper_mat = "mat_bumper_red" if alliance == Alliance.RED else "mat_bumper_blue"'''
+new = '''    bumper_mat = "mat_bumper_red" if entry_index else "mat_bumper_blue"'''
+breaks = "the bumper colour follows the robot's number and not its alliance"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue"]
+file = "pwrdrive/core/model.py"
+old = '''        _vis_geoms(body, f"robot{entry_index}_mesh_bumper", rm["bumper"], bumper_mat)'''
+new = '''        _vis_geoms(body, f"robot{entry_index}_mesh_bumper", rm["bumper"])'''
+breaks = "the bumper keeps its CAD colour"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_mesh_material_mapping_red_and_blue"]
+file = "pwrdrive/core/model.py"
+old = '''        _vis_geoms(body, f"robot{entry_index}_mesh_chassis", rm["chassis"])'''
+new = '''        _vis_geoms(body, f"robot{entry_index}_mesh_chassis", rm["chassis"], bumper_mat)'''
+breaks = "the whole robot is painted in its alliance colour"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''    if "Bump_1" in g or "Bump_2" in g:'''
+new = '''    if "Bump_1" in g or "Bump_3" in g:'''
+breaks = "one bump on each side takes the other side's tint"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''    if "Hub" in g:
+        return "mat_field_hub"'''
+new = '''    if "HUB" in g:
+        return "mat_field_hub"'''
+breaks = "the hubs are the grey of the perimeter"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''    if "Depot" in g:
+        return "mat_field_depot"'''
+new = '''    if "Depot" in g:
+        return "mat_field_hub"'''
+breaks = "the depots are drawn in the hub's colour"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''    if "Gaffer_Tape_Red" in g:
+        return "mat_tape_red"
+    if "Gaffer_Tape_Blue" in g:
+        return "mat_tape_blue"'''
+new = '''    if "Gaffer_Tape_Red" in g:
+        return "mat_tape_blue"
+    if "Gaffer_Tape_Blue" in g:
+        return "mat_tape_red"'''
+breaks = "red and blue tape are exchanged"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''_TAPE_LIFT_Z = 0.004'''
+new = '''_TAPE_LIFT_Z = -0.004'''
+breaks = "the tape lies under the carpet and cannot be seen"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''    if "Trench" in g:
+        return "mat_field_trench"'''
+new = '''    if "Trench" in g:
+        return "mat_tape_white"'''
+breaks = "the trenches are drawn white"
+
+[[mutation]]
+row = "RND-14"
+tests = ["tests/test_gap_render.py::test_field_meshes_and_tape_are_drawn_in_their_own_colours"]
+file = "pwrdrive/core/model.py"
+old = '''    if "Gaffer_Tape_Black" in g:
+        return "mat_tape_black"'''
+new = '''    if "Gaffer_Tape_Black" in g:
+        return "mat_tape_white"'''
+breaks = "the black cable tape is drawn white"
+
+[[mutation]]
+row = "RND-15"
+tests = ["tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"]
+file = "pwrdrive/core/sim.py"
+old = '''                ang = (-float(turret[i]) + np.pi) % (2 * np.pi) - np.pi'''
+new = '''                ang = (float(turret[i]) + np.pi) % (2 * np.pi) - np.pi'''
+breaks = "the drawn turret turns the wrong way"
+
+[[mutation]]
+row = "RND-15"
+tests = ["tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"]
+file = "pwrdrive/core/sim.py"
+old = '''                ang = (-float(turret[i]) + np.pi) % (2 * np.pi) - np.pi'''
+new = '''                ang = (-float(turret[i]) + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi'''
+breaks = "the drawn turret is a quarter turn off"
+
+[[mutation]]
+row = "RND-15"
+tests = ["tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"]
+file = "pwrdrive/core/sim.py"
+old = '''                ang = (-float(turret[i]) + np.pi) % (2 * np.pi) - np.pi'''
+new = '''                ang = (-float(turret[i]) - 0.026 + np.pi) % (2 * np.pi) - np.pi'''
+breaks = "the drawn turret is 1.5 degrees off"
+
+[[mutation]]
+row = "RND-15"
+tests = ["tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"]
+file = "pwrdrive/core/sim.py"
+old = '''                ang = (-float(turret[i]) + np.pi) % (2 * np.pi) - np.pi'''
+new = '''                ang = (-float(turret[0]) + np.pi) % (2 * np.pi) - np.pi'''
+breaks = "every robot shows robot 0's turret"
+
+[[mutation]]
+row = "RND-15"
+tests = ["tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"]
+file = "pwrdrive/core/sim.py"
+old = '''        turret = self._shooting.shooter.turret
+        for i in range(self._n):
+            tq'''
+new = '''        turret = self._shooting.shooter.turret + self._shooting.shooter.turret_error()
+        for i in range(self._n):
+            tq'''
+breaks = "the drawn turret jumps to its aim instead of showing the simulated lag"
+
+[[mutation]]
+row = "RND-15"
+tests = ["tests/test_gap_render.py::test_turret_mesh_angle_and_sign_against_the_hub"]
+file = "pwrdrive/core/sim.py"
+old = '''float(np.clip(ang, -3.14, 3.14))'''
+new = '''float(np.clip(ang, -1.57, 1.57))'''
+breaks = "the drawn turret stops at a quarter turn either way"
