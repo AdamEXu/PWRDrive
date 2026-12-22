@@ -20,7 +20,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 5.4
+   "seconds": 4.8
   },
   {
    "key": "87e86b19df63497c",
@@ -41,7 +41,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 5.2
+   "seconds": 4.6
   },
   {
    "key": "0ec308b32b0b901a",
@@ -62,7 +62,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.0
+   "seconds": 1.5
   },
   {
    "key": "0c7cb8174a07a2a8",
@@ -83,7 +83,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.8
+   "seconds": 1.3
   },
   {
    "key": "ff183c6dce2ccc31",
@@ -104,7 +104,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.4
+   "seconds": 1.6
   },
   {
    "key": "2a3ad223e1cc623b",
@@ -125,7 +125,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.9
+   "seconds": 1.6
   },
   {
    "key": "5ab65f3f7ec081ff",
@@ -146,7 +146,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.0
+   "seconds": 1.6
   },
   {
    "key": "b2b4eb1d45031f52",
@@ -167,7 +167,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 5.5
+   "seconds": 4.0
   },
   {
    "key": "bac988b832188276",
@@ -181,14 +181,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:221: assert not commands(app, robot, 0, m).any(), f\"robot {robot} was commanded before M\"",
-     "message": "AssertionError: robot 1 was commanded before M\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x12b382190>()\n +    where <built-in method any of numpy.ndarray object at 0x12b382190> = array([[3.28294814, 1.21336371, 0.        ],\\n       [3.28294814, 1.21336371, 0.        ],\\n       [3.28281631, 1.213720...42, 1.20665895, 0.        ],\\n       [3.28629111, 1.20428017, 0.        ],\\n       [3.28694626, 1.20249087, 0.        ]]).any\n +      where array([[3.28294814, 1.21336371, 0.        ],\\n       [3.28294814, 1.21336371, 0.        ],\\n       [3.28281631,"
+     "message": "AssertionError: robot 1 was commanded before M\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x121f2a310>()\n +    where <built-in method any of numpy.ndarray object at 0x121f2a310> = array([[3.28294814, 1.21336371, 0.        ],\\n       [3.28294814, 1.21336371, 0.        ],\\n       [3.28281631, 1.213720...42, 1.20665895, 0.        ],\\n       [3.28629111, 1.20428017, 0.        ],\\n       [3.28694626, 1.20249087, 0.        ]]).any\n +      where array([[3.28294814, 1.21336371, 0.        ],\\n       [3.28294814, 1.21336371, 0.        ],\\n       [3.28281631,"
     }
    },
    "sha256": {
     "pwrdrive/control/scripted.py": "ee97f9733d14b931ebc37de0b4ade92aed77aecc66109efbcd130a2feee21b9c",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.2
+   "seconds": 2.1
   },
   {
    "key": "d2c73e1475624ed2",
@@ -202,14 +202,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:218: assert (commands(app, 0, 5, m) == FORWARD).all()",
-     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x128fa9f50>()\n +    where <built-in method all of numpy.ndarray object at 0x128fa9f50> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x148da1350>()\n +    where <built-in method all of numpy.ndarray object at 0x148da1350> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.2
+   "seconds": 1.8
   },
   {
    "key": "f4408795413500f7",
@@ -223,14 +223,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:221: assert not commands(app, robot, 0, m).any(), f\"robot {robot} was commanded before M\"",
-     "message": "AssertionError: robot 1 was commanded before M\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x135e9a9d0>()\n +    where <built-in method any of numpy.ndarray object at 0x135e9a9d0> = array([[3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n       [3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n    ...00],\\n       [3.49999977e+00, 1.27175293e-03, 0.00000000e+00],\\n       [3.49999977e+00, 1.28091275e-03, 0.00000000e+00]]).any\n +      where array([[3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n       [3.50000000e+00, 0.00000000e+00, 0.00000000e+0"
+     "message": "AssertionError: robot 1 was commanded before M\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x12f9d0b70>()\n +    where <built-in method any of numpy.ndarray object at 0x12f9d0b70> = array([[3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n       [3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n    ...00],\\n       [3.49999977e+00, 1.27175293e-03, 0.00000000e+00],\\n       [3.49999977e+00, 1.28091275e-03, 0.00000000e+00]]).any\n +      where array([[3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n       [3.50000000e+00, 0.00000000e+00, 0.00000000e+0"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.5
+   "seconds": 1.6
   },
   {
    "key": "dd944e5ead83ef74",
@@ -244,14 +244,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:263: assert np.allclose(commands(unplugged, 1, 6, 26), FORWARD, atol=0.001)",
-     "message": "AssertionError: assert False\n +  where False = <function allclose at 0x1050c1b70>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [3.5, 0, 0], atol=0.001)\n +    where <function allclose at 0x1050c1b70> = np.allclose\n +    and   array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n     "
+     "message": "AssertionError: assert False\n +  where False = <function allclose at 0x1084e61f0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [3.5, 0, 0], atol=0.001)\n +    where <function allclose at 0x1084e61f0> = np.allclose\n +    and   array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n     "
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.5
+   "seconds": 1.6
   },
   {
    "key": "a3d513856e673b26",
@@ -265,14 +265,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:257: assert (commands(plugged, 1) == LEFT).all(), \"a live pad drives before and through AUTO\"",
-     "message": "AssertionError: a live pad drives before and through AUTO\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x141c731b0>()\n +    where <built-in method all of numpy.ndarray object at 0x141c731b0> = array([[-0.  ... 0.        ]]) == [0, 3.5, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: a live pad drives before and through AUTO\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x126994570>()\n +    where <built-in method all of numpy.ndarray object at 0x126994570> = array([[-0.  ... 0.        ]]) == [0, 3.5, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.2
+   "seconds": 1.4
   },
   {
    "key": "7b8994dd0c339785",
@@ -286,14 +286,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:248: assert not commands(app, 0).any(), \"the keyboard robot ran an auton\"",
-     "message": "AssertionError: the keyboard robot ran an auton\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x122de46f0>()\n +    where <built-in method any of numpy.ndarray object at 0x122de46f0> = array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]...      [ 3.49961616e+00, -5.18339988e-02,  0.00000000e+00],\\n       [ 3.49955790e+00, -5.56283674e-02,  0.00000000e+00]]).any\n +      where array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.000000"
+     "message": "AssertionError: the keyboard robot ran an auton\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x12f4d20d0>()\n +    where <built-in method any of numpy.ndarray object at 0x12f4d20d0> = array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]...      [ 3.49961616e+00, -5.18339988e-02,  0.00000000e+00],\\n       [ 3.49955790e+00, -5.56283674e-02,  0.00000000e+00]]).any\n +      where array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.000000"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.6
+   "seconds": 1.5
   },
   {
    "key": "dbcec93886b51f5b",
@@ -307,14 +307,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:249: assert not commands(app, 2).any(), 'auton = \"idle\" drove'",
-     "message": "AssertionError: auton = \"idle\" drove\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x127326070>()\n +    where <built-in method any of numpy.ndarray object at 0x127326070> = array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]...      [ 3.49871071e+00, -9.49915916e-02,  0.00000000e+00],\\n       [ 3.49866888e+00, -9.65199413e-02,  0.00000000e+00]]).any\n +      where array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]... "
+     "message": "AssertionError: auton = \"idle\" drove\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x1215de0d0>()\n +    where <built-in method any of numpy.ndarray object at 0x1215de0d0> = array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]...      [ 3.49871071e+00, -9.49915916e-02,  0.00000000e+00],\\n       [ 3.49866888e+00, -9.65199413e-02,  0.00000000e+00]]).any\n +      where array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]... "
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.0
+   "seconds": 1.6
   },
   {
    "key": "55749b1b57915a6f",
@@ -335,7 +335,7 @@
     "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.5
+   "seconds": 1.8
   },
   {
    "key": "5bc87b9ab2bd7563",
@@ -356,7 +356,7 @@
     "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.8
+   "seconds": 1.8
   },
   {
    "key": "f6d033d42f721490",
@@ -377,7 +377,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.9
+   "seconds": 1.7
   },
   {
    "key": "352f9f2ddfcd6a56",
@@ -398,7 +398,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.9
+   "seconds": 1.9
   },
   {
    "key": "4db0cf61970cc128",
@@ -419,7 +419,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 3.0
+   "seconds": 1.7
   },
   {
    "key": "490e5cbaec9eb88d",
@@ -440,7 +440,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.5
+   "seconds": 1.8
   },
   {
    "key": "9a9dd9a52e1aa7ca",
@@ -454,14 +454,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:328: assert (got == command).all(), f\"robot {robot} got {got[0]}, not {command}\"",
-     "message": "AssertionError: robot 2 got [3.5 0.  0. ], not [0, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x106311b30>()\n +    where <built-in method all of numpy.ndarray object at 0x106311b30> = array([[3.5, ...5, 0. , 0. ]]) == [0, 0, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: robot 2 got [3.5 0.  0. ], not [0, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x109015c50>()\n +    where <built-in method all of numpy.ndarray object at 0x109015c50> = array([[3.5, ...5, 0. , 0. ]]) == [0, 0, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.7
+   "seconds": 1.4
   },
   {
    "key": "e9701364166ebb46",
@@ -475,14 +475,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:328: assert (got == command).all(), f\"robot {robot} got {got[0]}, not {command}\"",
-     "message": "AssertionError: robot 2 got [0. 0. 0.], not [3.5, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x16de12850>()\n +    where <built-in method all of numpy.ndarray object at 0x16de12850> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: robot 2 got [0. 0. 0.], not [3.5, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x11bed68b0>()\n +    where <built-in method all of numpy.ndarray object at 0x11bed68b0> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.8
+   "seconds": 1.7
   },
   {
    "key": "6280b22d72628993",
@@ -496,14 +496,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:328: assert (got == command).all(), f\"robot {robot} got {got[0]}, not {command}\"",
-     "message": "AssertionError: robot 1 got [0. 0. 0.], not [3.5, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x16871edf0>()\n +    where <built-in method all of numpy.ndarray object at 0x16871edf0> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: robot 1 got [0. 0. 0.], not [3.5, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x143ad9c50>()\n +    where <built-in method all of numpy.ndarray object at 0x143ad9c50> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.5
+   "seconds": 1.4
   },
   {
    "key": "2202d2f2fe2f2b76",
@@ -524,7 +524,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.0
+   "seconds": 6.4
   },
   {
    "key": "9a4b6829be037c28",
@@ -545,7 +545,7 @@
     "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 10.3
+   "seconds": 8.2
   },
   {
    "key": "5c22d18283f925af",
@@ -566,7 +566,7 @@
     "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.0
+   "seconds": 6.6
   },
   {
    "key": "dc7e6511618478ec",
@@ -587,7 +587,7 @@
     "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.9
+   "seconds": 1.7
   },
   {
    "key": "0405ed59525d883b",
@@ -608,7 +608,7 @@
     "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.3
+   "seconds": 6.6
   },
   {
    "key": "b12e822112e2ec7e",
@@ -629,7 +629,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 3.7
+   "seconds": 2.6
   },
   {
    "key": "4dccda0c3338caed",
@@ -650,7 +650,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 4.9
+   "seconds": 2.6
   },
   {
    "key": "3d525de2d0841b42",
@@ -671,7 +671,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.5
+   "seconds": 4.4
   },
   {
    "key": "d4b7783d2669d630",
@@ -692,7 +692,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 5.3
+   "seconds": 3.2
   },
   {
    "key": "018418200a7c5d9c",
@@ -713,7 +713,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 4.5
+   "seconds": 3.3
   },
   {
    "key": "c2352920af3f7192",
@@ -734,7 +734,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 4.7
+   "seconds": 3.4
   },
   {
    "key": "af9514b22a58e653",
@@ -755,7 +755,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.5
+   "seconds": 4.8
   },
   {
    "key": "9f7593b047ed044a",
@@ -776,7 +776,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 8.2
+   "seconds": 5.6
   },
   {
    "key": "8ef4ecb3e8f241ac",
@@ -797,7 +797,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 3.0
+   "seconds": 2.2
   },
   {
    "key": "71015ba53370df0b",
@@ -811,14 +811,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:489: assert set(messages(app)) == {None}, \"the driver was told about another robot's shot\"",
-     "message": "AssertionError: the driver was told about another robot's shot\nassert {None, 'holdi... it a moment'} == {None}\n  \n  Extra items in the left set:\n  'holding fire \u2014 shooter still spinning up; give it a moment'\n  'holding fire \u2014 turret still slewing; stop whipping the chassis to let it settle'\n  Use -v to get more diff"
+     "message": "AssertionError: the driver was told about another robot's shot\nassert {None, 'holdi...et it settle'} == {None}\n  \n  Extra items in the left set:\n  'holding fire \u2014 shooter still spinning up; give it a moment'\n  'holding fire \u2014 turret still slewing; stop whipping the chassis to let it settle'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.4
+   "seconds": 6.1
   },
   {
    "key": "cce3a6210a862f43",
@@ -839,7 +839,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 7.4
+   "seconds": 5.9
   },
   {
    "key": "d18db2b07f407df8",
@@ -860,7 +860,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 9.6
+   "seconds": 7.3
   },
   {
    "key": "e8d673f0a827bab7",
@@ -881,7 +881,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.8
+   "seconds": 2.2
   },
   {
    "key": "723828d39e3eb903",
@@ -923,7 +923,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.4
+   "seconds": 1.3
   },
   {
    "key": "5aa35da83a58dfae",
@@ -937,14 +937,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:540: assert \"pygame.init\" not in usb.calls, \"pygame.init enumerates the pads with no window\"",
-     "message": "AssertionError: pygame.init enumerates the pads with no window\nassert 'pygame.init' not in ['pygame.init', 'pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', ...]\n +  where ['pygame.init', 'pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', ...] = <test_app_loop_parity.Usb object at 0x10f655b50>.calls"
+     "message": "AssertionError: pygame.init enumerates the pads with no window\nassert 'pygame.init' not in ['pygame.init', 'pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', ...]\n +  where ['pygame.init', 'pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', ...] = <test_app_loop_parity.Usb object at 0x119f74fe0>.calls"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.6
+   "seconds": 1.3
   },
   {
    "key": "29d0d83b86075ca3",
@@ -965,7 +965,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.5
+   "seconds": 1.3
   },
   {
    "key": "20178b4c46867688",
@@ -986,7 +986,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.6
+   "seconds": 1.3
   },
   {
    "key": "fa673036b9ab519c",
@@ -1000,14 +1000,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:591: assert np.allclose(got, command, atol=0.1), f\"{labels}: robot {robot} got {got[0]}\"",
-     "message": "AssertionError: ('keyboard', 'idle'): robot 1 got [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1120b93b0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [-3.5, 0, 0], atol=0.1)\n +    where <function allclose at 0x1120b93b0> = np.allclose"
+     "message": "AssertionError: ('keyboard', 'idle'): robot 1 got [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1035e0670>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [-3.5, 0, 0], atol=0.1)\n +    where <function allclose at 0x1035e0670> = np.allclose"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.8
+   "seconds": 1.4
   },
   {
    "key": "7248888e0badfefa",
@@ -1028,7 +1028,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.5
+   "seconds": 1.3
   },
   {
    "key": "01b70e644a7e7bb1",
@@ -1049,7 +1049,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.4
+   "seconds": 1.5
   },
   {
    "key": "8df3d6d1c56002d8",
@@ -1070,7 +1070,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.6
+   "seconds": 2.8
   },
   {
    "key": "200b676b46ed82cd",
@@ -1091,7 +1091,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.4
+   "seconds": 2.7
   },
   {
    "key": "91dcb0be576f104e",
@@ -1112,7 +1112,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.6
+   "seconds": 2.8
   },
   {
    "key": "c713c69c599d1a22",
@@ -1133,7 +1133,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.6
+   "seconds": 2.8
   },
   {
    "key": "dc0c6e62974df7fa",
@@ -1147,14 +1147,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:648: assert isinstance(source, AutonShootSource if phase == AUTO else ScriptedSource)",
-     "message": "AssertionError: assert False\n +  where False = isinstance(<pwrdrive.control.scripted.ScriptedSource object at 0x111853bf0>, <class 'pwrdrive.control.scripted.AutonShootSource'>)"
+     "message": "AssertionError: assert False\n +  where False = isinstance(<pwrdrive.control.scripted.ScriptedSource object at 0x107348f50>, <class 'pwrdrive.control.scripted.AutonShootSource'>)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.7
+   "seconds": 2.6
   },
   {
    "key": "01fd361351ed95b1",
@@ -1168,14 +1168,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:648: assert isinstance(source, AutonShootSource if phase == AUTO else ScriptedSource)",
-     "message": "AssertionError: assert False\n +  where False = isinstance(<pwrdrive.control.scripted.AutonShootSource object at 0x115f377d0>, <class 'pwrdrive.control.scripted.ScriptedSource'>)"
+     "message": "AssertionError: assert False\n +  where False = isinstance(<pwrdrive.control.scripted.AutonShootSource object at 0x1162c5c10>, <class 'pwrdrive.control.scripted.ScriptedSource'>)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.6
+   "seconds": 2.5
   },
   {
    "key": "48ce72ea47b36926",
@@ -1189,7 +1189,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
-     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x127e98ad0>)"
+     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x13fc7cad0>)"
     }
    },
    "sha256": {
@@ -1210,14 +1210,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
-     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x125548ad0>)"
+     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x11a1acad0>)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.5
+   "seconds": 1.4
   },
   {
    "key": "b57f965eeb87d14e",
@@ -1231,14 +1231,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
-     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (17.291, np.float64(-0.9508341881417678))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x137e10ad0>)"
+     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (17.291, np.float64(-0.9508341881417678))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x12f148ad0>)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.4
+   "seconds": 1.6
   },
   {
    "key": "afb0d4da3df94c8f",
@@ -1252,14 +1252,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
-     "message": "AssertionError: red stands at [(17.291, np.float64(-0.9508341881417678)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x168968ad0>)"
+     "message": "AssertionError: red stands at [(17.291, np.float64(-0.9508341881417678)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x11cfa4ad0>)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 1.4
+   "seconds": 1.6
   },
   {
    "key": "74721eb12a7c252c",
@@ -1280,7 +1280,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
    },
-   "seconds": 2.4
+   "seconds": 2.6
   }
  ]
 }

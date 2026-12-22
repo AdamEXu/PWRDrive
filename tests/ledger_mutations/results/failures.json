@@ -26,7 +26,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 4.4
+   "seconds": 1.6
   },
   {
    "key": "ca385c82129f7c66",
@@ -47,7 +47,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 4.2
+   "seconds": 1.1
   },
   {
    "key": "1b817c7b4d04d2c7",
@@ -68,7 +68,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 6.2
+   "seconds": 1.7
   },
   {
    "key": "d456e97561067529",
@@ -82,14 +82,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_module_azimuth.py:168: assert vx.max() > 0.5, f\"no along-wheel lurch (peak vx {vx.max():.3f} m/s)\"",
-     "message": "AssertionError: no along-wheel lurch (peak vx 0.000 m/s)\nassert np.float64(2.157106057998187e-16) > 0.5\n +  where np.float64(2.157106057998187e-16) = <built-in method max of numpy.ndarray object at 0x108193030>()\n +    where <built-in method max of numpy.ndarray object at 0x108193030> = array([0.00000000e+00, 1.09671167e-17, 2.04977957e-17, 2.88714742e-17,\\n       3.64101887e-17, 4.33265279e-17, 4.976141...967e-16,\\n       2.15709959e-16, 2.15709954e-16, 2.15709955e-16, 2.15709958e-16,\\n       2.15709960e-16, 2.15709960e-16]).max"
+     "message": "AssertionError: no along-wheel lurch (peak vx 0.000 m/s)\nassert np.float64(2.157106057998187e-16) > 0.5\n +  where np.float64(2.157106057998187e-16) = <built-in method max of numpy.ndarray object at 0x11236b210>()\n +    where <built-in method max of numpy.ndarray object at 0x11236b210> = array([0.00000000e+00, 1.09671167e-17, 2.04977957e-17, 2.88714742e-17,\\n       3.64101887e-17, 4.33265279e-17, 4.976141...967e-16,\\n       2.15709959e-16, 2.15709954e-16, 2.15709955e-16, 2.15709958e-16,\\n       2.15709960e-16, 2.15709960e-16]).max"
     }
    },
    "sha256": {
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 4.1
+   "seconds": 1.1
   },
   {
    "key": "cc86b86cb606638a",
@@ -110,7 +110,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 3.3
+   "seconds": 0.8
   },
   {
    "key": "269f6d913bf1b531",
@@ -131,7 +131,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 3.6
+   "seconds": 0.9
   },
   {
    "key": "c111609c6c1b1547",
@@ -163,7 +163,7 @@
    "sha256": {
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 4.2
+   "seconds": 1.1
   },
   {
    "key": "3b670a3067bd9253",
@@ -183,7 +183,7 @@
    "sha256": {
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 3.3
+   "seconds": 1.1
   },
   {
    "key": "bba9712ae221b1ba",
@@ -329,7 +329,7 @@
    "sha256": {
     "tests/test_perf_step5.py": "3f1f52970d3a65847a66f5e832b840c9764dd508e0cac66953b0ef3c455aec91"
    },
-   "seconds": 1.5
+   "seconds": 1.4
   },
   {
    "key": "5a12f7e4d04edb5c",
@@ -350,7 +350,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 3.1
+   "seconds": 0.8
   },
   {
    "key": "3dcaf384e7019d08",
@@ -371,7 +371,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
    },
-   "seconds": 8.1
+   "seconds": 2.1
   },
   {
    "key": "ddc42e728bf64e26",

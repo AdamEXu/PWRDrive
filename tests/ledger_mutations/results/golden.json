@@ -20,7 +20,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
    },
-   "seconds": 4.6
+   "seconds": 6.9
   },
   {
    "key": "c307b01c9e0c1231",
@@ -41,7 +41,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_golden_session.py": "a7c7de05edac5a6ce98b089590350a7c8cf977e9fe286de9a48cb22b662488c8"
    },
-   "seconds": 4.3
+   "seconds": 6.9
   },
   {
    "key": "575ddff0926889fb",

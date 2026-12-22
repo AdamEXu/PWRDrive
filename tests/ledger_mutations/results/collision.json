@@ -26,7 +26,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 1.3
+   "seconds": 2.2
   },
   {
    "key": "36f76cdb0bf7a919",
@@ -47,7 +47,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 31.3
+   "seconds": 44.2
   },
   {
    "key": "e6fd46ef3cdaac8e",
@@ -67,14 +67,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
-     "message": "AssertionError: wall_bottom_yaw30: ('intake', 'alliance_wall_red') is 7.9 mm deep by its contact and 39.6 mm by the outline\nassert np.float64(0.031715754113574746) <= 0.001\n +  where np.float64(0.031715754113574746) = <built-in method max of numpy.ndarray object at 0x123a4d7d0>()\n +    where <built-in method max of numpy.ndarray object at 0x123a4d7d0> = array([0.02999386, 0.03022774, 0.03004863, 0.02966921, 0.02917097,\\n       0.02806382, 0.02754936, 0.02707586, 0.026639...3171572, 0.03171573, 0.03171573,\\n       0.03171573, 0.03171574, 0.03171574, 0.03171575, 0.03171575,\\n       0.03171575])."
+     "message": "AssertionError: wall_bottom_yaw30: ('intake', 'alliance_wall_red') is 7.9 mm deep by its contact and 39.6 mm by the outline\nassert np.float64(0.031715754113574746) <= 0.001\n +  where np.float64(0.031715754113574746) = <built-in method max of numpy.ndarray object at 0x1226ed2f0>()\n +    where <built-in method max of numpy.ndarray object at 0x1226ed2f0> = array([0.02999386, 0.03022774, 0.03004863, 0.02966921, 0.02917097,\\n       0.02806382, 0.02754936, 0.02707586, 0.026639...3171572, 0.03171573, 0.03171573,\\n       0.03171573, 0.03171574, 0.03171574, 0.03171575, 0.03171575,\\n       0.03171575])."
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 2.3
+   "seconds": 2.9
   },
   {
    "key": "5c5e853b3857343f",
@@ -250,14 +250,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
-     "message": "AssertionError: wall_middle: ('intake', 'alliance_wall_red') is 16.3 mm deep by its contact and 49.9 mm by the outline\nassert np.float64(0.03358339308069469) <= 0.001\n +  where np.float64(0.03358339308069469) = <built-in method max of numpy.ndarray object at 0x1278133f0>()\n +    where <built-in method max of numpy.ndarray object at 0x1278133f0> = array([4.13317302e-03, 4.31336692e-03, 5.20346421e-03, 5.86482273e-03,\\n       6.63870291e-03, 7.50488198e-03, 9.448157...274e-03,\\n       3.73375427e-03, 3.73883556e-03, 3.74862018e-03, 3.75332971e-03,\\n       3.75792139e-03, 3.76239814e-03]).max"
+     "message": "AssertionError: wall_middle: ('intake', 'alliance_wall_red') is 16.3 mm deep by its contact and 49.9 mm by the outline\nassert np.float64(0.03358339308069469) <= 0.001\n +  where np.float64(0.03358339308069469) = <built-in method max of numpy.ndarray object at 0x11a811350>()\n +    where <built-in method max of numpy.ndarray object at 0x11a811350> = array([4.13317302e-03, 4.31336692e-03, 5.20346421e-03, 5.86482273e-03,\\n       6.63870291e-03, 7.50488198e-03, 9.448157...274e-03,\\n       3.73375427e-03, 3.73883556e-03, 3.74862018e-03, 3.75332971e-03,\\n       3.75792139e-03, 3.76239814e-03]).max"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 2.3
+   "seconds": 2.5
   },
   {
    "key": "4979573ad8e95f69",
@@ -284,7 +284,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 3.0
+   "seconds": 3.6
   },
   {
    "key": "a37bfa134572f31d",
@@ -311,7 +311,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 1.8
+   "seconds": 2.3
   },
   {
    "key": "dcd112d645e10bb2",
@@ -332,7 +332,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 2.2
+   "seconds": 2.6
   },
   {
    "key": "9bdd09fa94a91f6c",
@@ -352,14 +352,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_protrusion_collision.py:200: assert gap.max() <= AGREEMENT_M, (",
-     "message": "AssertionError: wall_tail_first: ('box', 'alliance_wall_red') is 2.7 mm deep by its contact and 32.7 mm by the outline\nassert np.float64(0.029999989413527803) <= 0.001\n +  where np.float64(0.029999989413527803) = <built-in method max of numpy.ndarray object at 0x16a9d7630>()\n +    where <built-in method max of numpy.ndarray object at 0x16a9d7630> = array([0.02999961, 0.02999964, 0.02999969, 0.02999978, 0.02999982,\\n       0.02999986, 0.02999989, 0.02999993, 0.029999...2999998, 0.02999998, 0.02999998,\\n       0.02999998, 0.02999998, 0.02999998, 0.02999998, 0.02999998,\\n       0.02999998]).max"
+     "message": "AssertionError: wall_tail_first: ('box', 'alliance_wall_red') is 2.7 mm deep by its contact and 32.7 mm by the outline\nassert np.float64(0.029999989413527803) <= 0.001\n +  where np.float64(0.029999989413527803) = <built-in method max of numpy.ndarray object at 0x119365530>()\n +    where <built-in method max of numpy.ndarray object at 0x119365530> = array([0.02999961, 0.02999964, 0.02999969, 0.02999978, 0.02999982,\\n       0.02999986, 0.02999989, 0.02999993, 0.029999...2999998, 0.02999998, 0.02999998,\\n       0.02999998, 0.02999998, 0.02999998, 0.02999998, 0.02999998,\\n       0.02999998]).max"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_protrusion_collision.py": "64c44b78ac1f60f3586f8ef75ce6e887cc4fa1b45ccf9c52aff423879723120a"
    },
-   "seconds": 2.5
+   "seconds": 3.1
   },
   {
    "key": "0743151c97ca2cc6",

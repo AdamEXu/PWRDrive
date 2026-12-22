@@ -20,7 +20,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
    },
-   "seconds": 1.8
+   "seconds": 1.2
   },
   {
    "key": "09bd5aeb6063bcc7",
@@ -41,7 +41,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
    },
-   "seconds": 2.0
+   "seconds": 1.3
   },
   {
    "key": "e18e2266f5d2f136",
@@ -69,7 +69,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
    },
-   "seconds": 2.2
+   "seconds": 1.4
   },
   {
    "key": "4e9a0968030081c0",
@@ -90,7 +90,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.9
+   "seconds": 1.2
   },
   {
    "key": "4a0c7847714a5800",
@@ -111,7 +111,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.3
+   "seconds": 0.8
   },
   {
    "key": "79a4199301c8eac7",
@@ -125,14 +125,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_domain_randomization.py:242: assert moved(slow) - moved(fast) == 2",
-     "message": "AssertionError: assert (0 - 0) == 2\n +  where 0 = <function test_latency_ticks_delay_the_response_by_whole_ticks.<locals>.<lambda> at 0x7f24e8d79940>(array([0.1791062 , 0.33631966, 0.47747516, 0.60649937, 0.72604876,\\n       0.83795439, 0.9435142 , 1.04367895, 1.139168...29, 1.40269864, 1.48415631, 1.56290494, 1.63917344,\\n       1.71316101, 1.78504243, 1.8549721 , 1.92308725, 1.98951042]))\n +  and   0 = <function test_latency_ticks_delay_the_response_by_whole_ticks.<locals>.<lambda> at 0x7f24e8d79940>(array([0.1791062 , 0.33631966, 0.47747516, 0.60649937, 0.72604876,\\n       0.83795439, 0.943"
+     "message": "AssertionError: assert (0 - 0) == 2\n +  where 0 = <function test_latency_ticks_delay_the_response_by_whole_ticks.<locals>.<lambda> at 0x10ce87240>(array([0.1791062 , 0.33631966, 0.47747516, 0.60649937, 0.72604876,\\n       0.83795439, 0.9435142 , 1.04367895, 1.139168...29, 1.40269864, 1.48415631, 1.56290494, 1.63917344,\\n       1.71316101, 1.78504243, 1.8549721 , 1.92308725, 1.98951042]))\n +  and   0 = <function test_latency_ticks_delay_the_response_by_whole_ticks.<locals>.<lambda> at 0x10ce87240>(array([0.1791062 , 0.33631966, 0.47747516, 0.60649937, 0.72604876,\\n       0.83795439, 0.9435142 ,"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_domain_randomization.py": "a9377dbd44b804c5473a8752fb5303d00979c1da2203601ed8d29a186767ff21"
    },
-   "seconds": 0.9
+   "seconds": 0.6
   },
   {
    "key": "d1e62c4bd77a3972",
@@ -153,7 +153,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.7
   },
   {
    "key": "95090a522423b106",
@@ -174,7 +174,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
    },
-   "seconds": 1.2
+   "seconds": 0.8
   },
   {
    "key": "ed8fd1ae1a19140f",
@@ -195,7 +195,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.9
+   "seconds": 1.1
   },
   {
    "key": "257e77e60f39a215",
@@ -215,14 +215,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_drive_torque.py:88: assert peak <= ceiling + 0.05, (",
-     "message": "AssertionError: reached 6.348 m/s against a back-EMF ceiling of 5.386 \u2014 the bus cannot push a wheel past its own free speed\nassert 6.347860614449745 <= (5.386389914398776 + 0.05)"
+     "message": "AssertionError: reached 6.348 m/s against a back-EMF ceiling of 5.386 \u2014 the bus cannot push a wheel past its own free speed\nassert 6.347860614449746 <= (5.386389914398776 + 0.05)"
     }
    },
    "sha256": {
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
    },
-   "seconds": 1.4
+   "seconds": 0.9
   },
   {
    "key": "07289957e9e4a039",
@@ -249,7 +249,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
    },
-   "seconds": 1.2
+   "seconds": 0.8
   },
   {
    "key": "160341b3d13f1048",
@@ -263,14 +263,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_traction.py:152: assert worst_module <= 1.0 + 1e-9, (",
-     "message": "AssertionError: a module transmitted 1.285 x mu*N/4 of ground force - the friction circle is not bounding it\nassert 1.2854002589526599 <= (1.0 + 1e-09)"
+     "message": "AssertionError: a module transmitted 1.285 x mu*N/4 of ground force - the friction circle is not bounding it\nassert 1.2854002589526594 <= (1.0 + 1e-09)"
     }
    },
    "sha256": {
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_traction.py": "317cf1c9de1e15581f8c6c85d4e10710f6e98e94d2f933c67b68c52543d786a2"
    },
-   "seconds": 6.6
+   "seconds": 3.7
   },
   {
    "key": "198c873d737c1d7a",
@@ -291,7 +291,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_domain_randomization.py": "a9377dbd44b804c5473a8752fb5303d00979c1da2203601ed8d29a186767ff21"
    },
-   "seconds": 1.0
+   "seconds": 0.7
   },
   {
    "key": "b223540854f0407e",
@@ -312,7 +312,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_traction.py": "317cf1c9de1e15581f8c6c85d4e10710f6e98e94d2f933c67b68c52543d786a2"
    },
-   "seconds": 7.1
+   "seconds": 4.0
   },
   {
    "key": "9975ae9d38039592",
@@ -326,20 +326,20 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_load_transfer.py:171: assert r[\"roll\"].min() < -0.2, f\"the corner did not roll the robot ({r['roll'].min():.4f} deg)\"",
-     "message": "AssertionError: the corner did not roll the robot (-0.1996 deg)\nassert np.float64(-0.1996085024687811) < -0.2\n +  where np.float64(-0.1996085024687811) = <built-in method min of numpy.ndarray object at 0x7f874759d470>()\n +    where <built-in method min of numpy.ndarray object at 0x7f874759d470> = array([ 0.00000000e+00,  2.66706279e-26,  1.26155922e-25, -5.85810892e-25,\\n       -3.36043139e-23, -1.47177719e-22, -4...3728e-03, -1.60252870e-03, -1.41396900e-03,\\n       -1.24697674e-03, -1.09921289e-03, -9.68565331e-04, -8.53132586e-04]).min"
+     "message": "AssertionError: the corner did not roll the robot (-0.1996 deg)\nassert np.float64(-0.19960850246878192) < -0.2\n +  where np.float64(-0.19960850246878192) = <built-in method min of numpy.ndarray object at 0x114166c70>()\n +    where <built-in method min of numpy.ndarray object at 0x114166c70> = array([ 0.00000000e+00, -1.01006295e-17, -1.76761015e-17, -1.76760952e-17,\\n       -2.52511586e-18,  2.27265275e-17,  2...3728e-03, -1.60252870e-03, -1.41396900e-03,\\n       -1.24697674e-03, -1.09921289e-03, -9.68565331e-04, -8.53132586e-04]).min"
     },
     "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com": {
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_load_transfer.py:250: assert abs(tx - h * fy) < 1e-3 * abs(h * fy) + 1e-6, f\"roll moment {tx:.3f} != {h * fy:.3f}\"",
-     "message": "AssertionError: roll moment 15.313 != 19.141\nassert np.float64(3.828137058901074) < ((0.001 * np.float64(19.14067823249012)) + 1e-06)\n +  where np.float64(3.828137058901074) = abs((np.float64(15.312541173589047) - (0.25 * np.float64(76.56271292996048))))\n +  and   np.float64(19.14067823249012) = abs((0.25 * np.float64(76.56271292996048)))"
+     "message": "AssertionError: roll moment 15.313 != 19.141\nassert np.float64(3.8281370589010777) < ((0.001 * np.float64(19.140678232490128)) + 1e-06)\n +  where np.float64(3.8281370589010777) = abs((np.float64(15.31254117358905) - (0.25 * np.float64(76.56271292996051))))\n +  and   np.float64(19.140678232490128) = abs((0.25 * np.float64(76.56271292996051)))"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
    },
-   "seconds": 1.1
+   "seconds": 0.7
   },
   {
    "key": "dbde005f186de892",
@@ -353,7 +353,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_load_transfer.py:171: assert r[\"roll\"].min() < -0.2, f\"the corner did not roll the robot ({r['roll'].min():.4f} deg)\"",
-     "message": "AssertionError: the corner did not roll the robot (-0.0000 deg)\nassert np.float64(-9.346828625921114e-17) < -0.2\n +  where np.float64(-9.346828625921114e-17) = <built-in method min of numpy.ndarray object at 0x7f7cf248ebb0>()\n +    where <built-in method min of numpy.ndarray object at 0x7f7cf248ebb0> = array([ 0.00000000e+00, -6.81914777e-26, -1.26929868e-24,  8.99632115e-24,\\n        7.58419769e-23,  3.34463999e-22,  1...5131e-03,  1.32778054e-03,  1.17342578e-03,\\n        1.03633653e-03,  9.14722650e-04,  8.06949583e-04,  7.11531559e-04]).min"
+     "message": "AssertionError: the corner did not roll the robot (-0.0000 deg)\nassert np.float64(-3.0040154135108846e-16) < -0.2\n +  where np.float64(-3.0040154135108846e-16) = <built-in method min of numpy.ndarray object at 0x11aeaac70>()\n +    where <built-in method min of numpy.ndarray object at 0x11aeaac70> = array([ 0.00000000e+00, -1.28443963e-25, -2.50074053e-25, -1.01006127e-17,\\n       -2.27263934e-17, -2.02013786e-17, -2...5131e-03,  1.32778054e-03,  1.17342578e-03,\\n        1.03633653e-03,  9.14722650e-04,  8.06949583e-04,  7.11531559e-04]).min"
     },
     "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com": {
      "caught": true,
@@ -366,7 +366,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "ed32c608953c9090",
@@ -380,14 +380,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_load_transfer.py:176: assert outside > 2.0 * inside, (",
-     "message": "AssertionError: the outside pair did not take the load (+y 82.2 N, -y 196.0 N)\nassert np.float64(82.1944896708748) > (2.0 * np.float64(196.04914314018484))"
+     "message": "AssertionError: the outside pair did not take the load (+y 82.2 N, -y 196.0 N)\nassert np.float64(82.19448967087469) > (2.0 * np.float64(196.0491431401851))"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "0f3cb2fac5958995",
@@ -408,7 +408,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
    },
-   "seconds": 0.7
+   "seconds": 0.5
   },
   {
    "key": "57308da92c895ddb",
@@ -422,14 +422,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_load_transfer.py:335: assert np.allclose(off, off[0]), f\"the friction circle read the transfer with it off: {off}\"",
-     "message": "AssertionError: the friction circle read the transfer with it off: [ 73.88222879  73.88222879 261.61976822 261.61976822]\nassert False\n +  where False = <function allclose at 0x7f24ba1ed7b0>(array([ 73.88222879,  73.88222879, 261.61976822, 261.61976822]), np.float64(73.88222879334415))\n +    where <function allclose at 0x7f24ba1ed7b0> = np.allclose"
+     "message": "AssertionError: the friction circle read the transfer with it off: [ 73.88222879  73.88222879 261.61976822 261.61976822]\nassert False\n +  where False = <function allclose at 0x1145bacb0>(array([ 73.88222879,  73.88222879, 261.61976822, 261.61976822]), np.float64(73.88222879334423))\n +    where <function allclose at 0x1145bacb0> = np.allclose"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
    },
-   "seconds": 0.9
+   "seconds": 0.6
   },
   {
    "key": "867b004202962dea",
@@ -443,14 +443,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_load_transfer.py:338: assert on[2:].min() > 1.4 * on[:2].max(), (",
-     "message": "AssertionError: with the flag on the caps should follow the load, front [167.75099991 167.75099991] rear [167.75099991 167.75099991]\nassert np.float64(167.7509999121984) > (1.4 * np.float64(167.7509999121984))\n +  where np.float64(167.7509999121984) = <built-in method min of numpy.ndarray object at 0x7f8156580ed0>()\n +    where <built-in method min of numpy.ndarray object at 0x7f8156580ed0> = array([167.75099991, 167.75099991]).min\n +  and   np.float64(167.7509999121984) = <built-in method max of numpy.ndarray object at 0x7f8156581230>()\n +    where <built-in method max of numpy.ndarray object"
+     "message": "AssertionError: with the flag on the caps should follow the load, front [167.75099991 167.75099991] rear [167.75099991 167.75099991]\nassert np.float64(167.7509999121984) > (1.4 * np.float64(167.7509999121984))\n +  where np.float64(167.7509999121984) = <built-in method min of numpy.ndarray object at 0x10467bf30>()\n +    where <built-in method min of numpy.ndarray object at 0x10467bf30> = array([167.75099991, 167.75099991]).min\n +  and   np.float64(167.7509999121984) = <built-in method max of numpy.ndarray object at 0x104e14450>()\n +    where <built-in method max of numpy.ndarray object at 0x104"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_load_transfer.py": "74b0d64ecbb5ae5b5e5019ad1aaef8bc584dc280c6b1be5ef8ce09a497d402d3"
    },
-   "seconds": 1.0
+   "seconds": 0.7
   },
   {
    "key": "9468d87b5b9d067b",
@@ -464,14 +464,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_wheel_support.py:300: assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001",
-     "message": "AssertionError: grip 641.7 N at x=4.388 exceeds mu*N = 560.1 N on 466.8 N of measured wheel load\nassert 641.68595550425 <= (((np.float64(1.2) * 466.7792567195205) * 1.02) + 1.0)"
+     "message": "AssertionError: grip 641.7 N at x=4.388 exceeds mu*N = 560.1 N on 466.8 N of measured wheel load\nassert 641.6859555042503 <= (((np.float64(1.2) * 466.7792567195206) * 1.02) + 1.0)"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
    },
-   "seconds": 0.8
+   "seconds": 0.6
   },
   {
    "key": "4fad5a4782d15a39",
@@ -485,14 +485,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_wheel_support.py:300: assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001",
-     "message": "AssertionError: grip 1182.7 N at x=4.388 exceeds mu*N = 591.3 N on 492.8 N of measured wheel load\nassert 1182.689621654152 <= (((np.float64(1.2) * 492.7873423558967) * 1.02) + 1.0)"
+     "message": "AssertionError: grip 1182.7 N at x=4.388 exceeds mu*N = 591.3 N on 492.8 N of measured wheel load\nassert 1182.6896216541527 <= (((np.float64(1.2) * 492.78734235589695) * 1.02) + 1.0)"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
    },
-   "seconds": 0.8
+   "seconds": 0.6
   },
   {
    "key": "74690b2266566924",
@@ -506,14 +506,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_wheel_support.py:300: assert grip <= dt._wheel_cof[0] * wheel_n * 1.02 + 1.0, (  # noqa: SLF001",
-     "message": "AssertionError: grip 641.7 N at x=4.388 exceeds mu*N = 591.3 N on 492.8 N of measured wheel load\nassert 641.6746767973041 <= (((np.float64(1.2) * 492.7873423558967) * 1.02) + 1.0)"
+     "message": "AssertionError: grip 641.7 N at x=4.388 exceeds mu*N = 591.3 N on 492.8 N of measured wheel load\nassert 641.6746767973043 <= (((np.float64(1.2) * 492.78734235589695) * 1.02) + 1.0)"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "c654b3c3dfd49c5e",
@@ -527,14 +527,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_wheel_support.py:105: assert pose[0] < 3.5, f\"beached robot could not reverse off the bump (x = {pose[0]:.3f})\"",
-     "message": "AssertionError: beached robot could not reverse off the bump (x = 4.555)\nassert np.float64(4.555274115135202) < 3.5"
+     "message": "AssertionError: beached robot could not reverse off the bump (x = 4.555)\nassert np.float64(4.5552741151352025) < 3.5"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
    },
-   "seconds": 2.3
+   "seconds": 1.5
   },
   {
    "key": "2f2ca119396fbc85",
@@ -548,14 +548,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:279: assert braking == pytest.approx(mu * 9.81, rel=0.05)",
-     "message": "AssertionError: assert np.float64(1.4715000000807699) == 3.4335 \u00b1 0.171675\n  \n  comparison failed\n  Obtained: 1.4715000000807699\n  Expected: 3.4335 \u00b1 0.171675"
+     "message": "AssertionError: assert np.float64(1.4715000000807674) == 3.4335 \u00b1 0.171675\n  \n  comparison failed\n  Obtained: 1.4715000000807674\n  Expected: 3.4335 \u00b1 0.171675"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.4
+   "seconds": 1.0
   },
   {
    "key": "dd839d582b01acc0",
@@ -569,19 +569,19 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_wheel_support.py:82: assert 4.2 < pose[0] < _CREST_X, f\"robot did not beach on the bump (x = {pose[0]:.3f})\"",
-     "message": "AssertionError: robot did not beach on the bump (x = 7.304)\nassert np.float64(7.304480548526267) < 4.63"
+     "message": "AssertionError: robot did not beach on the bump (x = 7.304)\nassert np.float64(7.304480548526268) < 4.63"
     },
     "tests/test_wheel_support.py::test_high_centred_robot_can_still_back_off_the_way_it_came": {
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_wheel_support.py:102: assert float(_support(sim).min()) < 0.05",
-     "message": "AssertionError: assert 1.0 < 0.05\n +  where 1.0 = float(np.float64(1.0))\n +    where np.float64(1.0) = <built-in method min of numpy.ndarray object at 0x7f2b7d016910>()\n +      where <built-in method min of numpy.ndarray object at 0x7f2b7d016910> = array([1., 1., 1., 1.]).min\n +        where array([1., 1., 1., 1.]) = _support(<pwrdrive.core.sim.Sim object at 0x7f2b7d28d580>)"
+     "message": "AssertionError: assert 1.0 < 0.05\n +  where 1.0 = float(np.float64(1.0))\n +    where np.float64(1.0) = <built-in method min of numpy.ndarray object at 0x1099db870>()\n +      where <built-in method min of numpy.ndarray object at 0x1099db870> = array([1., 1., 1., 1.]).min\n +        where array([1., 1., 1., 1.]) = _support(<pwrdrive.core.sim.Sim object at 0x109858560>)"
     },
     "tests/test_bump_terrain.py::test_a_crawling_approach_strands_the_robot_on_the_crest": {
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_bump_terrain.py:189: assert len(stranded) >= len(rows) // 2, (",
-     "message": "AssertionError: only 0/12 crawling approaches stranded\nassert 0 >= (12 // 2)\n +  where 0 = len([])\n +  and   12 = len([{'x': 8.135688314224103, 'crossed': True, 'dt': 6.12, 'v_min': 0.11682445706341382, ...}, {'x': 8.248512053582449, 'c...0.2873710500177171, ...}, {'x': 9.431940443908337, 'crossed': True, 'dt': 4.34, 'v_min': 0.2895007924970535, ...}, ...])"
+     "message": "AssertionError: only 0/12 crawling approaches stranded\nassert 0 >= (12 // 2)\n +  where 0 = len([])\n +  and   12 = len([{'x': 8.135688314223392, 'crossed': True, 'dt': 6.12, 'v_min': 0.11682445706341489, ...}, {'x': 8.2485120535824, 'cro....2873710500177174, ...}, {'x': 9.431940443908337, 'crossed': True, 'dt': 4.34, 'v_min': 0.28950079249705346, ...}, ...])"
     }
    },
    "sha256": {
@@ -589,7 +589,7 @@
     "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca",
     "tests/test_wheel_support.py": "df7dbcf7fda85802a0c7c1e0a27d3944870aba9ac745c2885caf8716a2f94f48"
    },
-   "seconds": 22.6
+   "seconds": 12.0
   },
   {
    "key": "b9f0bbdbe74dfdae",
@@ -603,7 +603,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_drive_torque.py:298: assert abs(v_sag.min() - expect) < 0.05, (",
-     "message": "AssertionError: launch bus bottomed at 9.180 V; the pack's own resistance against a supply-limited launch says 8.620\nassert np.float64(0.5601204339957491) < 0.05\n +  where np.float64(0.5601204339957491) = abs((np.float64(9.180120433995748) - 8.62))\n +    where np.float64(9.180120433995748) = <built-in method min of numpy.ndarray object at 0x7f7bb1324b10>()\n +      where <built-in method min of numpy.ndarray object at 0x7f7bb1324b10> = array([11.42004142, 10.64973778, 10.04791478,  9.69254432,  9.48270161,\\n        9.35879159,  9.28562397,  9.24241922, ...012043,  9.18012043,  9.18012043,  9.18"
+     "message": "AssertionError: launch bus bottomed at 9.180 V; the pack's own resistance against a supply-limited launch says 8.620\nassert np.float64(0.5601204339957491) < 0.05\n +  where np.float64(0.5601204339957491) = abs((np.float64(9.180120433995748) - 8.62))\n +    where np.float64(9.180120433995748) = <built-in method min of numpy.ndarray object at 0x114f33450>()\n +      where <built-in method min of numpy.ndarray object at 0x114f33450> = array([11.42004142, 10.64973778, 10.04791478,  9.69254432,  9.48270161,\\n        9.35879159,  9.28562397,  9.24241922, ...012043,  9.18012043,  9.18012043,  9.18012043"
     },
     "tests/test_drive_torque.py::test_launch_bus_reaches_the_measured_depth": {
      "caught": true,
@@ -616,7 +616,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
    },
-   "seconds": 1.2
+   "seconds": 0.8
   },
   {
    "key": "5b7845c8b206cd1a",
@@ -637,7 +637,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.6
   },
   {
    "key": "a3c0320ea882ec30",
@@ -651,14 +651,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:155: assert 14.2 < lap[\"bus\"][75:].max() <= 14.6, f\"braking from a run toward {name}\"",
-     "message": "AssertionError: braking from a run toward +x\nassert 14.2 < np.float64(11.4201499460386)\n +  where np.float64(11.4201499460386) = <built-in method max of numpy.ndarray object at 0x7fe717a49830>()\n +    where <built-in method max of numpy.ndarray object at 0x7fe717a49830> = array([11.4196096 , 11.41981863, 11.41995455, 11.42003481, 11.4200822 ,\\n       11.42011019, 11.42012671, 11.42013647, ...854882, 11.41919109, 11.41957701, 11.4198083 ,\\n       11.41994662, 11.42002919, 11.42007841, 11.4201077 , 11.42012512]).max"
+     "message": "AssertionError: braking from a run toward +x\nassert 14.2 < np.float64(11.4201499460386)\n +  where np.float64(11.4201499460386) = <built-in method max of numpy.ndarray object at 0x104b18450>()\n +    where <built-in method max of numpy.ndarray object at 0x104b18450> = array([11.4196096 , 11.41981863, 11.41995455, 11.42003481, 11.4200822 ,\\n       11.42011019, 11.42012671, 11.42013647, ...854882, 11.41919109, 11.41957701, 11.4198083 ,\\n       11.41994662, 11.42002919, 11.42007841, 11.4201077 , 11.42012512]).max"
     }
    },
    "sha256": {
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.9
+   "seconds": 1.3
   },
   {
    "key": "57f36e17cedcf5c3",
@@ -679,7 +679,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "5c1652478fd731b1",
@@ -707,7 +707,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "c133ace76e1a6c20",
@@ -734,7 +734,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
    },
-   "seconds": 0.8
+   "seconds": 0.6
   },
   {
    "key": "78d02809b410f4e7",
@@ -755,7 +755,7 @@
     "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
     "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
    },
-   "seconds": 0.7
+   "seconds": 0.6
   },
   {
    "key": "38db5f6c94bb31c9",
@@ -769,7 +769,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_power.py:295: assert busy_a.mean() > quiet_a.mean() + 5.0, (quiet_a.mean(), busy_a.mean())",
-     "message": "AssertionError: (np.float64(14.339475937310551), np.float64(18.49698915010828))\nassert np.float64(18.49698915010828) > (np.float64(14.339475937310551) + 5.0)\n +  where np.float64(18.49698915010828) = <built-in method mean of numpy.ndarray object at 0x7f320d2cd6b0>()\n +    where <built-in method mean of numpy.ndarray object at 0x7f320d2cd6b0> = array([18.49698915, 18.49698915, 18.49698915, 18.49698915, 18.49698915,\\n       18.49698915, 18.49698915, 18.49698915, ...698915, 18.49698915, 18.49698915, 18.49698915,\\n       18.49698915, 18.49698915, 18.49698915, 18.49698915, 18.49698915]).mean\n +  an"
+     "message": "AssertionError: (np.float64(14.339475937310551), np.float64(18.49698915010828))\nassert np.float64(18.49698915010828) > (np.float64(14.339475937310551) + 5.0)\n +  where np.float64(18.49698915010828) = <built-in method mean of numpy.ndarray object at 0x10a0be010>()\n +    where <built-in method mean of numpy.ndarray object at 0x10a0be010> = array([18.49698915, 18.49698915, 18.49698915, 18.49698915, 18.49698915,\\n       18.49698915, 18.49698915, 18.49698915, ...698915, 18.49698915, 18.49698915, 18.49698915,\\n       18.49698915, 18.49698915, 18.49698915, 18.49698915, 18.49698915]).mean\n +  and   np"
     },
     "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim": {
      "caught": true,
@@ -783,7 +783,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
    },
-   "seconds": 1.5
+   "seconds": 1.1
   },
   {
    "key": "9fca79c3a06b5fd8",
@@ -804,7 +804,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.2
+   "seconds": 0.8
   },
   {
    "key": "9e48c54138c25d6c",
@@ -825,7 +825,7 @@
     "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
     "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
    },
-   "seconds": 0.7
+   "seconds": 0.5
   },
   {
    "key": "0a679507c4f646c2",
@@ -846,7 +846,7 @@
     "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
     "tests/test_power.py": "3c5654d80d84b08811e11746ff2166f7f5cba4e173fb1f6f36528e03f35f0d7b"
    },
-   "seconds": 0.7
+   "seconds": 0.5
   },
   {
    "key": "73961c1a29773518",
@@ -867,7 +867,7 @@
     "pwrdrive/dynamics/power.py": "c1f4f9112076b3032bfea996e30869d2b422f4c1b68bf6815e54c8ff51222681",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.1
+   "seconds": 0.7
   },
   {
    "key": "ea3aad1e64b6f18c",
@@ -888,7 +888,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.6
   },
   {
    "key": "8c0e586d94d97144",
@@ -902,14 +902,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_drive_feel.py:197: assert force < 30.0, f\"residual wall push {force:.0f} N 0.3 s after release\"",
-     "message": "AssertionError: residual wall push 58 N 0.3 s after release\nassert 57.8467545048529 < 30.0"
+     "message": "AssertionError: residual wall push 58 N 0.3 s after release\nassert 57.84675450484243 < 30.0"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
    },
-   "seconds": 1.1
+   "seconds": 0.7
   },
   {
    "key": "46724aab6d7b349e",
@@ -923,14 +923,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:148: assert math.degrees(sum(rate) * TICK) == pytest.approx(48.8, abs=2.0)",
-     "message": "AssertionError: assert 59.24413710789862 == 48.8 \u00b1 2\n  \n  comparison failed\n  Obtained: 59.24413710789862\n  Expected: 48.8 \u00b1 2"
+     "message": "AssertionError: assert 59.24413710789846 == 48.8 \u00b1 2\n  \n  comparison failed\n  Obtained: 59.24413710789846\n  Expected: 48.8 \u00b1 2"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.3
+   "seconds": 0.9
   },
   {
    "key": "0e61eb0f46e17577",
@@ -951,7 +951,7 @@
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.9
+   "seconds": 1.3
   },
   {
    "key": "19685b9034ef84ef",
@@ -965,14 +965,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:293: assert float(s.robot_vel[1, 1]) == pytest.approx(0.407, abs=0.03)",
-     "message": "AssertionError: assert 0.5420809387651447 == 0.407 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 0.5420809387651447\n  Expected: 0.407 \u00b1 0.03"
+     "message": "AssertionError: assert 0.5420809387913575 == 0.407 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 0.5420809387913575\n  Expected: 0.407 \u00b1 0.03"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.6
+   "seconds": 1.1
   },
   {
    "key": "9c3d644a249cc3a6",
@@ -986,14 +986,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:296: assert min(gaps) > 0.900",
-     "message": "AssertionError: assert 0.8646332729865684 > 0.9\n +  where 0.8646332729865684 = min([1.2999999999999998, 1.2978211791334098, 1.2923527801865289, 1.283958264902974, 1.2729083888782275, 1.259411448677267, ...])"
+     "message": "AssertionError: assert 0.8646200343962609 > 0.9\n +  where 0.8646200343962609 = min([1.2999999999999998, 1.2978211791334098, 1.2923527801865289, 1.283958264902974, 1.2729083888782275, 1.259411448677267, ...])"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.6
+   "seconds": 1.1
   },
   {
    "key": "04792379e30c338e",
@@ -1007,7 +1007,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_drive_feel.py:242: assert min(forces) > 0.95 * stall, (",
-     "message": "AssertionError: held wall shove sagged to 0 N against a 470 N motor stall\nassert 1.719619601164707e-07 > (0.95 * 469.68009901357567)\n +  where 1.719619601164707e-07 = min([1.3521777125636403e-06, 7.595470964063808e-07, 3.894093012412517e-07, 1.9137069258287891e-07, 541.9168164895424, 541.9168170034293, ...])"
+     "message": "AssertionError: held wall shove sagged to 0 N against a 470 N motor stall\nassert 1.719619601164398e-07 > (0.95 * 469.68009901357567)\n +  where 1.719619601164398e-07 = min([1.3521777125642667e-06, 7.595470964066841e-07, 3.894093012413991e-07, 1.9137069258294922e-07, 541.9168164895424, 541.9168170034293, ...])"
     },
     "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match": {
      "caught": true,
@@ -1021,7 +1021,7 @@
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414",
     "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
    },
-   "seconds": 1.5
+   "seconds": 0.9
   },
   {
    "key": "e6af1d8d295e23c7",
@@ -1035,7 +1035,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_drive_feel.py:242: assert min(forces) > 0.95 * stall, (",
-     "message": "AssertionError: held wall shove sagged to 0 N against a 470 N motor stall\nassert 1.324685149724704e-07 > (0.95 * 469.68009901357567)\n +  where 1.324685149724704e-07 = min([532.0397499295246, 532.7260613032031, 533.3939359594633, 2.9508560638436117e-06, 1.7876723276402459e-06, 9.899535765874072e-07, ...])"
+     "message": "AssertionError: held wall shove sagged to 0 N against a 470 N motor stall\nassert 1.324685149727673e-07 > (0.95 * 469.68009901357567)\n +  where 1.324685149727673e-07 = min([532.0397499295204, 532.726061303199, 533.3939359594606, 2.9508560638472358e-06, 1.787672327642494e-06, 9.899535765887125e-07, ...])"
     },
     "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match": {
      "caught": true,
@@ -1049,7 +1049,7 @@
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414",
     "tests/test_drive_torque.py": "f26c7f82714a9500da7290eeeb8e3c68f591f96be20e0b61504388f3d69d0125"
    },
-   "seconds": 1.4
+   "seconds": 0.9
   },
   {
    "key": "8d79716ebcdd2006",
@@ -1063,20 +1063,20 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_contact_stability.py:85: assert speed < max_speed, f\"tick {t}: robot speed {speed:.1f} m/s (launch)\"",
-     "message": "AssertionError: tick 47: robot speed 27.9 m/s (launch)\nassert 27.888615184149987 < 5.0"
+     "message": "AssertionError: tick 47: robot speed 27.9 m/s (launch)\nassert 27.888616864267707 < 5.0"
     },
     "tests/test_contact_stability.py::test_slow_sumo_near_fuel": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_contact_stability.py:86: assert z < max_z, f\"tick {t}: robot z {z:.2f} m (airborne)\"",
-     "message": "AssertionError: tick 130: robot z 0.60 m (airborne)\nassert 0.604113636674602 < 0.6"
+     "line": "tests/test_contact_stability.py:88: assert int(down_run.max()) <= momentary_ticks, (",
+     "message": "AssertionError: tick 223: robot below up_z 0.8 for >50 ticks (up=0.33) \u2014 not a momentary dip\nassert 51 <= 50\n +  where 51 = int(np.int64(51))\n +    where np.int64(51) = <built-in method max of numpy.ndarray object at 0x1146e42d0>()\n +      where <built-in method max of numpy.ndarray object at 0x1146e42d0> = array([51,  0]).max"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_contact_stability.py": "db956f65660f53ca595a0e9cf12dda4c194b95beceddf677af532a518fa33094"
    },
-   "seconds": 4.3
+   "seconds": 4.5
   },
   {
    "key": "9d7d64372067fcc6",
@@ -1090,14 +1090,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:328: assert float(s.robot_pose[0, 0]) - BUMPER - 0.05 < 0.01",
-     "message": "AssertionError: assert ((0.6127815766533081 - 0.4572) - 0.05) < 0.01\n +  where 0.6127815766533081 = float(np.float64(0.6127815766533081))"
+     "message": "AssertionError: assert ((0.6127815766533082 - 0.4572) - 0.05) < 0.01\n +  where 0.6127815766533082 = float(np.float64(0.6127815766533082))"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.3
+   "seconds": 0.8
   },
   {
    "key": "91d019021d78a56d",
@@ -1118,7 +1118,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.4
+   "seconds": 0.8
   },
   {
    "key": "a9d6099a552ec160",
@@ -1145,7 +1145,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
    },
-   "seconds": 2.1
+   "seconds": 1.4
   },
   {
    "key": "118c044587701b52",
@@ -1159,14 +1159,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:353: assert (\"robot0_intake\", \"trench_blue_low_leg_hi\") in _touching(sim)",
-     "message": "AssertionError: assert ('robot0_intake', 'trench_blue_low_leg_hi') in {('robot0_intake', 'bump_blue_low_crest'), ('robot0_intake', 'bump_blue_low_ramp_hi'), ('robot0_intake', 'bump_blue_low_ramp_lo'), ('robot0_wheel0', 'carpet'), ('robot0_wheel1', 'carpet'), ('robot0_wheel2', 'carpet'), ...}\n +  where {('robot0_intake', 'bump_blue_low_crest'), ('robot0_intake', 'bump_blue_low_ramp_hi'), ('robot0_intake', 'bump_blue_low_ramp_lo'), ('robot0_wheel0', 'carpet'), ('robot0_wheel1', 'carpet'), ('robot0_wheel2', 'carpet'), ...} = _touching(<pwrdrive.core.sim.Sim object at 0x7f1348a22e10>)"
+     "message": "AssertionError: assert ('robot0_intake', 'trench_blue_low_leg_hi') in {('robot0_intake', 'bump_blue_low_crest'), ('robot0_intake', 'bump_blue_low_ramp_hi'), ('robot0_intake', 'bump_blue_low_ramp_lo'), ('robot0_wheel0', 'carpet'), ('robot0_wheel1', 'carpet'), ('robot0_wheel2', 'carpet'), ...}\n +  where {('robot0_intake', 'bump_blue_low_crest'), ('robot0_intake', 'bump_blue_low_ramp_hi'), ('robot0_intake', 'bump_blue_low_ramp_lo'), ('robot0_wheel0', 'carpet'), ('robot0_wheel1', 'carpet'), ('robot0_wheel2', 'carpet'), ...} = _touching(<pwrdrive.core.sim.Sim object at 0x12281c7a0>)"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.7
   },
   {
    "key": "390bd30dfca0082c",
@@ -1187,7 +1187,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
    },
-   "seconds": 1.1
+   "seconds": 0.9
   },
   {
    "key": "8962cdc0d6c47720",
@@ -1208,7 +1208,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 2.1
+   "seconds": 1.3
   },
   {
    "key": "df9461a3ac0cdbc1",
@@ -1229,7 +1229,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.1
+   "seconds": 0.8
   },
   {
    "key": "876e962af276ada6",
@@ -1250,7 +1250,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
    },
-   "seconds": 1.3
+   "seconds": 0.9
   },
   {
    "key": "266fe6c74a14a39b",
@@ -1271,7 +1271,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.1
+   "seconds": 0.7
   },
   {
    "key": "9f94821a4157e53b",
@@ -1292,7 +1292,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.7
+   "seconds": 1.2
   },
   {
    "key": "8a5f9a4c6bae1e4a",
@@ -1313,7 +1313,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.5
+   "seconds": 1.2
   },
   {
    "key": "5627b28c9bae5330",
@@ -1334,7 +1334,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.3
+   "seconds": 1.0
   },
   {
    "key": "f37ce6b8de394078",
@@ -1355,7 +1355,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
    },
-   "seconds": 2.5
+   "seconds": 1.9
   },
   {
    "key": "668f30b977a487b4",
@@ -1382,7 +1382,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
    },
-   "seconds": 2.9
+   "seconds": 2.0
   },
   {
    "key": "ee493ed6268f9794",
@@ -1396,7 +1396,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:488: assert after.robot_vel[0] == pytest.approx(np.zeros(6), abs=1e-9)",
-     "message": "AssertionError: assert array([ 2.616...85432616e-20]) == approx([0.0 \u00b1....0 \u00b1 1.0e-09])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 2.6162858685414014\n  Max relative difference: 1.0\n  Index | Obtained              | Expected     \n  (0,)  | 2.6162858685414014    | 0.0 \u00b1 1.0e-09\n  (2,)  | 4.458161479482141e-07 | 0.0 \u00b1 1.0e-09\n  (4,)  | 0.001573804771552887  | 0.0 \u00b1 1.0e-09"
+     "message": "AssertionError: assert array([ 2.616...47942810e-20]) == approx([0.0 \u00b1....0 \u00b1 1.0e-09])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 2.6162858685414014\n  Max relative difference: 1.0\n  Index | Obtained              | Expected     \n  (0,)  | 2.6162858685414014    | 0.0 \u00b1 1.0e-09\n  (2,)  | 4.458161479744056e-07 | 0.0 \u00b1 1.0e-09\n  (4,)  | 0.0015738047715527833 | 0.0 \u00b1 1.0e-09"
     }
    },
    "sha256": {
@@ -1424,7 +1424,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.7
+   "seconds": 1.5
   },
   {
    "key": "21983723b1173c72",
@@ -1445,7 +1445,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.3
+   "seconds": 0.9
   },
   {
    "key": "5dab51d470205180",
@@ -1466,7 +1466,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
    },
-   "seconds": 1.4
+   "seconds": 1.0
   },
   {
    "key": "ffd9aaa5a47327fe",
@@ -1487,7 +1487,7 @@
     "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
     "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
    },
-   "seconds": 0.7
+   "seconds": 0.6
   },
   {
    "key": "09607f8e2edf9c53",
@@ -1514,7 +1514,7 @@
     "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
     "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
    },
-   "seconds": 1.2
+   "seconds": 0.9
   },
   {
    "key": "b1487f3ad9be5d81",
@@ -1535,7 +1535,7 @@
     "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.1
+   "seconds": 0.9
   },
   {
    "key": "803ec756fa756159",
@@ -1556,7 +1556,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
    },
-   "seconds": 1.2
+   "seconds": 0.9
   },
   {
    "key": "e173f2cb0111d75e",
@@ -1597,14 +1597,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:549: assert nose_up == pytest.approx(16.3, abs=1.0)",
-     "message": "AssertionError: assert 13.540060736956715 == 16.3 \u00b1 1\n  \n  comparison failed\n  Obtained: 13.540060736956715\n  Expected: 16.3 \u00b1 1"
+     "message": "AssertionError: assert 13.540060736956708 == 16.3 \u00b1 1\n  \n  comparison failed\n  Obtained: 13.540060736956708\n  Expected: 16.3 \u00b1 1"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.5
+   "seconds": 1.2
   },
   {
    "key": "275432896bbefb59",
@@ -1624,14 +1624,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:550: assert height == pytest.approx(0.109, abs=0.01)",
-     "message": "AssertionError: assert 0.08390783427807269 == 0.109 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.08390783427807269\n  Expected: 0.109 \u00b1 0.01"
+     "message": "AssertionError: assert 0.08390783427807263 == 0.109 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.08390783427807263\n  Expected: 0.109 \u00b1 0.01"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.5
+   "seconds": 1.2
   },
   {
    "key": "f9e6573bdd408324",
@@ -1645,14 +1645,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:536: assert slope == pytest.approx(ideal, abs=1e-3), f\"ramp at side {side:+.0f}, y={y:.2f}\"",
-     "message": "AssertionError: ramp at side -1, y=1.30\nassert [0.1727401473...35966667, ...] == approx([0.162...1182 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 13 / 13:\n  Max absolute difference: 0.010019639518834805\n  Max relative difference: 0.8370184134911104\n  Index | Obtained             | Expected                     \n  0     | 0.17274014737667853  | 0.16272050807568877 \u00b1 0.001  \n  1     | 0.15934268777327598  | 0.14932304845413263 \u00b1 0.001  ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
+     "message": "AssertionError: ramp at side -1, y=1.30\nassert [0.1727401473...35966667, ...] == approx([0.162...5146 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 13 / 13:\n  Max absolute difference: 0.010019639518834778\n  Max relative difference: 0.8370184134911081\n  Index | Obtained             | Expected                    \n  0     | 0.17274014737667853  | 0.16272050807568877 \u00b1 0.001 \n  1     | 0.15934268777327598  | 0.14932304845413263 \u00b1 0.001 ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "f93b7f0209487b22",
@@ -1687,14 +1687,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:569: assert float(s.robot_pose[0, 1]) == pytest.approx(stop, abs=0.01), f\"side {push:+.0f}\"",
-     "message": "AssertionError: side +1\nassert 0.6923963730893506 == 0.8202 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.6923963730893506\n  Expected: 0.8202 \u00b1 0.01"
+     "message": "AssertionError: side +1\nassert 0.6923963730893504 == 0.8202 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.6923963730893504\n  Expected: 0.8202 \u00b1 0.01"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.6
+   "seconds": 1.2
   },
   {
    "key": "df6df0ff7a94eeb9",
@@ -1715,7 +1715,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 2.2
+   "seconds": 1.5
   },
   {
    "key": "c401ebbce9d3c13c",
@@ -1729,7 +1729,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_field.py:292: assert p[2] > top, (",
-     "message": "AssertionError: guardrail_low_y 45deg |v|=100 tick 0: ball tunneled THROUGH a wall to [ 8.30365076 -0.87865076  0.40981242] (z below the 0.508 m top)\nassert np.float64(0.4098124178255342) > 0.508"
+     "message": "AssertionError: guardrail_low_y 45deg |v|=100 tick 0: ball tunneled THROUGH a wall to [ 8.30365076 -0.87865076  0.40981242] (z below the 0.508 m top)\nassert np.float64(0.4098124178255388) > 0.508"
     },
     "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed": {
      "caught": true,
@@ -1742,7 +1742,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 1.8
+   "seconds": 1.3
   },
   {
    "key": "c2108401ff102c4a",
@@ -1770,7 +1770,7 @@
     "tests/test_contact_stability.py": "db956f65660f53ca595a0e9cf12dda4c194b95beceddf677af532a518fa33094",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "e70bab5c5d4b400e",
@@ -1798,7 +1798,7 @@
     "tests/test_contact_stability.py": "db956f65660f53ca595a0e9cf12dda4c194b95beceddf677af532a518fa33094",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "bd7e7cac21d83895",
@@ -1819,7 +1819,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "c2831bb8d16c8fac",
@@ -1833,13 +1833,13 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_field.py:174: assert model.nexclude >= cfg.num_robots * 2, (",
-     "message": "AssertionError: expected robot\u00d7depot-curb <exclude> pairs, got nexclude=1\nassert 1 >= (1 * 2)\n +  where 1 = <mujoco._structs.MjModel object at 0x7f415de53bb0>.nexclude\n +  and   1 = Config(seed=0, solver=SolverConfig(solver='Newton', iterations=20, integrator='implicitfast', cone='pyramidal', jacobi...wrist_deadband_rot=(0.004, 0.008), wrist_deadtime_s=(0.02, 0.1), wrist_u_bottom=(0.0, 0.008), wrist_u_mid=(0.1, 0.15))).num_robots"
+     "message": "AssertionError: expected robot\u00d7depot-curb <exclude> pairs, got nexclude=1\nassert 1 >= (1 * 2)\n +  where 1 = <mujoco._structs.MjModel object at 0x10d3aea70>.nexclude\n +  and   1 = Config(seed=0, solver=SolverConfig(solver='Newton', iterations=20, integrator='implicitfast', cone='pyramidal', jacobi...wrist_deadband_rot=(0.004, 0.008), wrist_deadtime_s=(0.02, 0.1), wrist_u_bottom=(0.0, 0.008), wrist_u_mid=(0.1, 0.15))).num_robots"
     },
     "tests/test_audit_phy.py::test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet": {
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:602: assert len(heights[robot]) > 60 and np.ptp(heights[robot]) < 0.0015, f\"robot {robot}\"",
-     "message": "AssertionError: robot 1\nassert (78 > 60 and np.float64(0.014339015820426043) < 0.0015)\n +  where 78 = len([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +  and   np.float64(0.014339015820426043) = <function ptp at 0x7f41975106f0>([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +    where <function ptp at 0x7f41975106f0> = np.ptp"
+     "message": "AssertionError: robot 1\nassert (78 > 60 and np.float64(0.014339015820426182) < 0.0015)\n +  where 78 = len([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +  and   np.float64(0.014339015820426182) = <function ptp at 0x10c321830>([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +    where <function ptp at 0x10c321830> = np.ptp"
     }
    },
    "sha256": {
@@ -1847,7 +1847,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 1.8
+   "seconds": 1.5
   },
   {
    "key": "242c587b00ffac40",
@@ -1861,14 +1861,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:602: assert len(heights[robot]) > 60 and np.ptp(heights[robot]) < 0.0015, f\"robot {robot}\"",
-     "message": "AssertionError: robot 1\nassert (78 > 60 and np.float64(0.014339015820426043) < 0.0015)\n +  where 78 = len([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +  and   np.float64(0.014339015820426043) = <function ptp at 0x7f97751ca2b0>([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +    where <function ptp at 0x7f97751ca2b0> = np.ptp"
+     "message": "AssertionError: robot 1\nassert (78 > 60 and np.float64(0.014339015820426182) < 0.0015)\n +  where 78 = len([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +  and   np.float64(0.014339015820426182) = <function ptp at 0x107e4ff30>([0.2482341999992154, 0.24823419980503134, 0.2482341978686721, 0.24823419200573518, 0.24823418072717332, 0.2482341637770163, ...])\n +    where <function ptp at 0x107e4ff30> = np.ptp"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.6
+   "seconds": 1.2
   },
   {
    "key": "6d70d7b8fe1873aa",
@@ -1896,7 +1896,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 2.3
+   "seconds": 1.8
   },
   {
    "key": "7a9b546eef42373c",
@@ -1910,7 +1910,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_field.py:246: assert drift.max() < 0.15, (",
-     "message": "AssertionError: staged depot fuel drifted (max 0.753 m) \u2014 curb not retaining balls\nassert np.float32(0.75325346) < 0.15\n +  where np.float32(0.75325346) = <built-in method max of numpy.ndarray object at 0x7f9ea699a130>()\n +    where <built-in method max of numpy.ndarray object at 0x7f9ea699a130> = array([0.1160026 , 0.09794839, 0.09968927, 0.75325346, 0.01860291,\\n       0.05061105, 0.06642897, 0.00541384, 0.055059... 0.03903165, 0.01741511, 0.07724693, 0.06763532,\\n       0.0446394 , 0.03693199, 0.0902068 , 0.0479136 ], dtype=float32).max"
+     "message": "AssertionError: staged depot fuel drifted (max 0.753 m) \u2014 curb not retaining balls\nassert np.float32(0.75325346) < 0.15\n +  where np.float32(0.75325346) = <built-in method max of numpy.ndarray object at 0x10c9ec210>()\n +    where <built-in method max of numpy.ndarray object at 0x10c9ec210> = array([0.1160026 , 0.09794839, 0.09968927, 0.75325346, 0.01860291,\\n       0.05061105, 0.06642897, 0.00541384, 0.055059... 0.03903165, 0.01741418, 0.07724664, 0.06763627,\\n       0.0446394 , 0.03693202, 0.09020668, 0.0479136 ], dtype=float32).max"
     },
     "tests/test_audit_phy.py::test_the_curb_holds_a_slow_ball_on_all_open_sides": {
      "caught": false,
@@ -1924,7 +1924,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
-   "seconds": 4.9
+   "seconds": 3.6
   },
   {
    "key": "fa663b20f94c5c58",
@@ -1938,14 +1938,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
-     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/audit_phy/tree/.venv/bin/python', '-m', 'scripts.gen_field_from_cad',...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
+     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'scripts.gen_field_fr...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
     }
    },
    "sha256": {
     "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
     "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
    },
-   "seconds": 2.9
+   "seconds": 2.6
   },
   {
    "key": "ce5125bfc3d85f55",
@@ -1959,14 +1959,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
-     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/audit_phy/tree/.venv/bin/python', '-m', 'scripts.gen_field_from_cad',...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
+     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'scripts.gen_field_fr...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
     }
    },
    "sha256": {
     "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
     "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
    },
-   "seconds": 2.9
+   "seconds": 2.5
   },
   {
    "key": "1ce1c87891ea9ee3",
@@ -1987,7 +1987,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "be03f799f3afc4f4",
@@ -2015,7 +2015,7 @@
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668",
     "tests/test_drive_feel.py": "cc73fcad2a704870b8c87dd13371b18c9b24997fa5b665286e681d384f697414"
    },
-   "seconds": 1.3
+   "seconds": 1.0
   },
   {
    "key": "abf1c6e0e007aeea",
@@ -2042,7 +2042,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.2
+   "seconds": 0.9
   },
   {
    "key": "6e717fec932a08ee",
@@ -2063,7 +2063,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "c0db8393f119ddb3",
@@ -2090,7 +2090,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "9b547cacf349969b",
@@ -2111,7 +2111,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.8
+   "seconds": 0.7
   },
   {
    "key": "f9f9993b9eabba30",
@@ -2132,7 +2132,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_polish.py": "3b4d2186dc3aba727dd9f8ad877ace6054b3990297462c85f1ea37b8914ada23"
    },
-   "seconds": 0.8
+   "seconds": 0.6
   },
   {
    "key": "8804f1a1334ab0af",
@@ -2153,7 +2153,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.7
   },
   {
    "key": "ab427b07f17b61de",
@@ -2174,7 +2174,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "19a5c795d3a9b19d",
@@ -2195,7 +2195,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "f938201bc5781532",
@@ -2216,7 +2216,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "d7444e71e523d935",
@@ -2237,7 +2237,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "d7d129ef41e1dbf7",
@@ -2258,7 +2258,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "0e511b2726720fdb",
@@ -2279,7 +2279,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.7
   },
   {
    "key": "71905a0ec68320d4",
@@ -2300,7 +2300,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.7
   },
   {
    "key": "57a6189b70dc4bc2",
@@ -2321,7 +2321,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.9
+   "seconds": 0.7
   },
   {
    "key": "ac67d92206793269",
@@ -2335,14 +2335,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:308: assert np.abs(moved[1]).max() < 0.001",
-     "message": "AssertionError: assert np.float64(3.5233967909319177) < 0.001\n +  where np.float64(3.5233967909319177) = <built-in method max of numpy.ndarray object at 0x7f6c3923c090>()\n +    where <built-in method max of numpy.ndarray object at 0x7f6c3923c090> = array([0.00000000e+00, 3.52339679e+00, 6.66133815e-16]).max\n +      where array([0.00000000e+00, 3.52339679e+00, 6.66133815e-16]) = <ufunc 'absolute'>(array([ 0.00000000e+00, -3.52339679e+00,  6.66133815e-16]))\n +        where <ufunc 'absolute'> = np.abs"
+     "message": "AssertionError: assert np.float64(3.523396790931919) < 0.001\n +  where np.float64(3.523396790931919) = <built-in method max of numpy.ndarray object at 0x112b80c30>()\n +    where <built-in method max of numpy.ndarray object at 0x112b80c30> = array([0.00000000e+00, 3.52339679e+00, 1.55431223e-15]).max\n +      where array([0.00000000e+00, 3.52339679e+00, 1.55431223e-15]) = <ufunc 'absolute'>(array([ 0.00000000e+00, -3.52339679e+00, -1.55431223e-15]))\n +        where <ufunc 'absolute'> = np.abs"
     }
    },
    "sha256": {
     "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.1
+   "seconds": 0.7
   },
   {
    "key": "b6562cdf7886bdcf",
@@ -2363,7 +2363,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 1.5
+   "seconds": 1.0
   },
   {
    "key": "7577fe1f88ba7f46",
@@ -2390,7 +2390,7 @@
     "pwrdrive/dynamics/wrist.py": "5150349cb9087f638b63e076a1bb080459035a93c3d544f27d183c7c70e8b728",
     "tests/test_wrist.py": "ce94d7bd72039b65ed5cb00939b71ba6862c874ae20d7e47206f9dcb8ad3fa9a"
    },
-   "seconds": 1.5
+   "seconds": 1.0
   },
   {
    "key": "2516bbfbd586f32a",
@@ -2411,7 +2411,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
    },
-   "seconds": 38.0
+   "seconds": 23.1
   },
   {
    "key": "f5be998fe18f6fa8",
@@ -2432,7 +2432,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.8
+   "seconds": 0.6
   },
   {
    "key": "5e747204e5c872ba",
@@ -2453,7 +2453,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
    },
-   "seconds": 0.8
+   "seconds": 0.6
   }
  ]
 }

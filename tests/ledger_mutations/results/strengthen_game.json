@@ -20,7 +20,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 2.2
   },
   {
    "key": "092fdc4992782f7f",
@@ -41,7 +41,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 2.4
   },
   {
    "key": "ce02c221362ee72a",
@@ -62,7 +62,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.9
+   "seconds": 2.4
   },
   {
    "key": "6f97d9c6c805e8c5",
@@ -83,7 +83,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 1.3
   },
   {
    "key": "b66859e6688b8162",
@@ -104,7 +104,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 1.0
   },
   {
    "key": "7bbe65d824c958bf",
@@ -125,7 +125,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.9
+   "seconds": 1.2
   },
   {
    "key": "5e3e038774f177b2",
@@ -146,7 +146,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 1.6
   },
   {
    "key": "e7add66c9ed0dbd3",
@@ -167,7 +167,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.0
+   "seconds": 1.7
   },
   {
    "key": "dc849aaf01699347",
@@ -188,7 +188,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 1.4
   },
   {
    "key": "2af295d43efcb62a",
@@ -209,7 +209,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 1.8
   },
   {
    "key": "44629f8ff35e9e1a",
@@ -230,7 +230,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 1.8
   },
   {
    "key": "29f24b273d3e9c9e",
@@ -251,7 +251,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 2.2
   },
   {
    "key": "8a73afa225973dee",
@@ -272,7 +272,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 2.6
   },
   {
    "key": "c08fc4b0afbab45e",
@@ -293,7 +293,7 @@
     "pwrdrive/core/shooter.py": "1885fc9837ce1fda5dc29364714a3d493198f9524bcc770e22cfb68ab02e3c15",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 2.6
   },
   {
    "key": "0390484a92a81cb2",
@@ -314,7 +314,7 @@
     "pwrdrive/core/shooter.py": "1885fc9837ce1fda5dc29364714a3d493198f9524bcc770e22cfb68ab02e3c15",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 0.8
+   "seconds": 2.3
   },
   {
    "key": "c07eb71f5ecd9913",
@@ -328,14 +328,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
-     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x110a820a0>)"
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x1056d3ca0>)"
     }
    },
    "sha256": {
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.3
+   "seconds": 4.9
   },
   {
    "key": "55b7064ed001641f",
@@ -356,7 +356,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.7
+   "seconds": 6.4
   },
   {
    "key": "2ac336261f9de5a2",
@@ -377,7 +377,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 2.3
+   "seconds": 7.4
   },
   {
    "key": "f93d96f2d443c9b0",
@@ -398,7 +398,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 2.8
+   "seconds": 6.5
   },
   {
    "key": "df6a542a803339f6",
@@ -412,14 +412,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
-     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x1075660a0>)"
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x10bb1bca0>)"
     }
    },
    "sha256": {
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.1
+   "seconds": 3.0
   },
   {
    "key": "a2adbd15f2715457",
@@ -433,14 +433,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
-     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x1086e8900>)"
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x104f05380>)"
     }
    },
    "sha256": {
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 2.2
+   "seconds": 5.4
   },
   {
    "key": "485b3f4cc5c011a2",
@@ -454,14 +454,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
-     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x10504e0a0>)"
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x1041c3ca0>)"
     }
    },
    "sha256": {
     "pwrdrive/core/scoring.py": "05ae00b6b5a369d19e0f3a02d50b299e160b49e524052926a592c18e974b4a15",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.2
+   "seconds": 3.2
   },
   {
    "key": "44fa8c3c1d5798f1",
@@ -475,14 +475,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
-     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x121b3e0a0>)"
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x105d0fca0>)"
     }
    },
    "sha256": {
     "pwrdrive/core/scoring.py": "05ae00b6b5a369d19e0f3a02d50b299e160b49e524052926a592c18e974b4a15",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.4
+   "seconds": 3.6
   },
   {
    "key": "7c490b4acd22ca87",
@@ -503,7 +503,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.3
+   "seconds": 3.4
   },
   {
    "key": "44c6a43adcce040b",
@@ -524,7 +524,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.3
+   "seconds": 2.7
   },
   {
    "key": "3c9ecbfc6c9548dc",
@@ -545,7 +545,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.6
+   "seconds": 4.8
   },
   {
    "key": "192bff3c64f5e9ba",
@@ -566,7 +566,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.0
+   "seconds": 2.6
   },
   {
    "key": "47a62df031e2161d",
@@ -587,7 +587,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
    },
-   "seconds": 1.3
+   "seconds": 3.9
   },
   {
    "key": "7bae71961b445398",
@@ -601,14 +601,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_intake_speed.py:388: assert not taken(1.30, 0.3340)",
-     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x118719e40>(1.3, 0.334)"
+     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x107d1bce0>(1.3, 0.334)"
     }
    },
    "sha256": {
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.7
+   "seconds": 1.9
   },
   {
    "key": "a4d1d62e93abddc8",
@@ -622,14 +622,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_intake_speed.py:388: assert not taken(1.30, 0.3340)",
-     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x10cd35e40>(1.3, 0.334)"
+     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x1043f7ce0>(1.3, 0.334)"
     }
    },
    "sha256": {
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.8
+   "seconds": 1.9
   },
   {
    "key": "8cf16d473982f0bc",
@@ -643,14 +643,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_intake_speed.py:385: assert taken(1.05, 0.3495)",
-     "message": "AssertionError: assert False\n +  where False = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x1112b9e40>(1.05, 0.3495)"
+     "message": "AssertionError: assert False\n +  where False = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x106017ce0>(1.05, 0.3495)"
     }
    },
    "sha256": {
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.7
+   "seconds": 1.8
   },
   {
    "key": "a1ccdb3ed14dd176",
@@ -664,14 +664,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_intake_speed.py:388: assert not taken(1.30, 0.3340)",
-     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x10958de40>(1.3, 0.334)"
+     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x103d1bce0>(1.3, 0.334)"
     }
    },
    "sha256": {
     "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.7
+   "seconds": 2.0
   },
   {
    "key": "9c196f3028efd0d7",
@@ -685,14 +685,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_intake_speed.py:387: assert taken(1.30, 0.3330)",
-     "message": "AssertionError: assert False\n +  where False = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x1140a9e40>(1.3, 0.333)"
+     "message": "AssertionError: assert False\n +  where False = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x104bfbce0>(1.3, 0.333)"
     }
    },
    "sha256": {
     "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.8
+   "seconds": 1.9
   },
   {
    "key": "25c7f7be03208849",
@@ -713,7 +713,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.8
+   "seconds": 2.1
   },
   {
    "key": "5cad72a088339a4b",
@@ -734,7 +734,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.8
+   "seconds": 2.2
   },
   {
    "key": "a50212460531d67a",
@@ -755,7 +755,7 @@
     "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.8
+   "seconds": 1.7
   },
   {
    "key": "badd8189363fb5c9",
@@ -776,7 +776,7 @@
     "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
     "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
    },
-   "seconds": 0.8
+   "seconds": 2.0
   },
   {
    "key": "4316cb963f610635",
@@ -797,7 +797,7 @@
     "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
     "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
    },
-   "seconds": 0.6
+   "seconds": 1.6
   },
   {
    "key": "61de5bff12b8596a",
@@ -818,7 +818,7 @@
     "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
     "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
    },
-   "seconds": 0.8
+   "seconds": 1.1
   },
   {
    "key": "7694165e93dc2c20",
@@ -839,7 +839,7 @@
     "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
     "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
    },
-   "seconds": 0.7
+   "seconds": 0.8
   },
   {
    "key": "433eef888a2539f9",
@@ -881,7 +881,7 @@
     "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
     "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
    },
-   "seconds": 0.7
+   "seconds": 1.5
   },
   {
    "key": "18ca5cf6c6436d29",
@@ -902,7 +902,7 @@
     "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
     "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
    },
-   "seconds": 0.9
+   "seconds": 1.9
   },
   {
    "key": "236b1a7f71aec909",
@@ -923,7 +923,7 @@
     "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
     "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
    },
-   "seconds": 0.9
+   "seconds": 1.9
   },
   {
    "key": "d5744be1ece35a52",
@@ -944,7 +944,7 @@
     "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
     "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
    },
-   "seconds": 0.9
+   "seconds": 1.8
   },
   {
    "key": "9e365f217e6c82ed",
@@ -965,7 +965,7 @@
     "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
     "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
    },
-   "seconds": 0.9
+   "seconds": 2.7
   },
   {
    "key": "d92ecfb4438c59c9",
@@ -986,7 +986,7 @@
     "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
     "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
    },
-   "seconds": 0.9
+   "seconds": 2.5
   },
   {
    "key": "dec6c210da8bdc4d",
@@ -1000,14 +1000,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_determinism.py:122: assert {name: _next_draw(getattr(sim, name)) for name in STREAMS[1:]} == {",
-     "message": "AssertionError: assert {'_rng_match'...in': 0.720196} == {'_rng_match'...in': 0.720196}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'_rng_shooting': 0.633729} != {'_rng_shooting': 0.253154}\n  {'_rng_chute': 0.253154} != {'_rng_chute': 0.633729}\n  Use -v to get more diff"
+     "message": "AssertionError: assert {'_rng_match'...in': 0.720196} == {'_rng_match'...in': 0.720196}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'_rng_chute': 0.253154} != {'_rng_chute': 0.633729}\n  {'_rng_shooting': 0.633729} != {'_rng_shooting': 0.253154}\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 0.7
+   "seconds": 2.0
   },
   {
    "key": "3b45b29008b1141b",
@@ -1021,14 +1021,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_determinism.py:118: assert len({id(s) for s in streams}) == 5",
-     "message": "AssertionError: assert 4 == 5\n +  where 4 = len({4417821088, 4417821312, 4417821536, 4417821984})"
+     "message": "AssertionError: assert 4 == 5\n +  where 4 = len({4882383136, 4882388064, 4882397472, 4882397696})"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 0.6
+   "seconds": 2.2
   },
   {
    "key": "faf8249ca359ad88",
@@ -1042,14 +1042,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_determinism.py:118: assert len({id(s) for s in streams}) == 5",
-     "message": "AssertionError: assert 4 == 5\n +  where 4 = len({4429502880, 4429503104, 4429503552, 4429503776})"
+     "message": "AssertionError: assert 4 == 5\n +  where 4 = len({4710601600, 4710601824, 4710611232, 4710611456})"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 0.6
+   "seconds": 2.1
   },
   {
    "key": "546dcfa99dad115f",
@@ -1070,7 +1070,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 1.2
+   "seconds": 4.5
   },
   {
    "key": "1d81720cc64109cc",
@@ -1091,7 +1091,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 1.2
+   "seconds": 4.3
   },
   {
    "key": "4e6ceb5870897e28",
@@ -1112,7 +1112,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 1.1
+   "seconds": 4.6
   },
   {
    "key": "1104e5b1b6c0e65d",
@@ -1126,14 +1126,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_determinism.py:122: assert {name: _next_draw(getattr(sim, name)) for name in STREAMS[1:]} == {",
-     "message": "AssertionError: assert {'_rng_match'...in': 0.403118} == {'_rng_match'...in': 0.720196}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'_rng_domain': 0.403118} != {'_rng_domain': 0.720196}\n  {'_rng_match': 0.720196} != {'_rng_match': 0.403118}\n  Use -v to get more diff"
+     "message": "AssertionError: assert {'_rng_match'...in': 0.403118} == {'_rng_match'...in': 0.720196}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'_rng_match': 0.720196} != {'_rng_match': 0.403118}\n  {'_rng_domain': 0.403118} != {'_rng_domain': 0.720196}\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
    },
-   "seconds": 0.7
+   "seconds": 2.1
   }
  ]
 }

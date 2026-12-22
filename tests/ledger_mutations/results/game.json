@@ -41,7 +41,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.9
+   "seconds": 1.7
   },
   {
    "key": "e66d645a7eb9b695",
@@ -62,7 +62,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 2.7
+   "seconds": 2.3
   },
   {
    "key": "62bd08ac006a7ed8",
@@ -76,7 +76,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_core.py:86: assert np.all(credit[30:] == 0.0), \"leaning on costs nothing more\"",
-     "message": "AssertionError: leaning on costs nothing more\nassert np.False_\n +  where np.False_ = <function all at 0x7fc4fefa4f70>(array([0.2577424 , 0.2577424 , 0.25774193, 0.25774288, 0.25774193,\\n       0.25774193, 0.25774193, 0.25774288, 0.257741...4384, 0.25774002,\\n       0.25774384, 0.25774384, 0.25774002, 0.25774384, 0.25774002,\\n       0.25774384], dtype=float32) == 0.0)\n +    where <function all at 0x7fc4fefa4f70> = np.all"
+     "message": "AssertionError: leaning on costs nothing more\nassert np.False_\n +  where np.False_ = <function all at 0x104171130>(array([0.2577424 , 0.2577424 , 0.25774193, 0.25774288, 0.25774193,\\n       0.25774193, 0.25774193, 0.25774288, 0.257741...4384, 0.25774002,\\n       0.25774384, 0.25774384, 0.25774002, 0.25774384, 0.25774002,\\n       0.25774384], dtype=float32) == 0.0)\n +    where <function all at 0x104171130> = np.all"
     }
    },
    "sha256": {
@@ -104,7 +104,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.3
+   "seconds": 1.1
   },
   {
    "key": "b1dacf10f833718a",
@@ -139,14 +139,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_core.py:107: assert len(hits.seen) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x7f1484b6c6b0>.seen"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x1122b3050>.seen"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 4.2
+   "seconds": 3.3
   },
   {
    "key": "27f61fb444836a9d",
@@ -160,14 +160,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_core.py:107: assert len(hits.seen) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x7fee81a97830>.seen"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x11737de80>.seen"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 4.9
+   "seconds": 3.7
   },
   {
    "key": "e3eb3a66f4df8297",
@@ -188,7 +188,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 6.4
+   "seconds": 5.0
   },
   {
    "key": "53e46c7e9ca8fbe0",
@@ -209,7 +209,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 7.4
+   "seconds": 5.7
   },
   {
    "key": "b831ba18fea83b51",
@@ -230,7 +230,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 3.4
+   "seconds": 2.7
   },
   {
    "key": "5ae88489c361721f",
@@ -251,7 +251,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 6.0
+   "seconds": 4.8
   },
   {
    "key": "fdb5fd776fc60e7a",
@@ -272,7 +272,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 2.7
+   "seconds": 2.4
   },
   {
    "key": "98f1a431c8696c5b",
@@ -293,7 +293,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.2
+   "seconds": 1.3
   },
   {
    "key": "f562eb288ef2a004",
@@ -307,14 +307,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_core.py:168: assert len(hits.seen) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x7fe8107cdfa0>.seen"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x1060045c0>.seen"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 0.9
+   "seconds": 1.1
   },
   {
    "key": "447d880d5b2e723d",
@@ -356,7 +356,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 0.9
+   "seconds": 1.0
   },
   {
    "key": "42adf8b2491e7e40",
@@ -377,7 +377,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.8
+   "seconds": 1.7
   },
   {
    "key": "fe8fe3b8f8910302",
@@ -398,7 +398,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 0.9
+   "seconds": 1.1
   },
   {
    "key": "d2ffec80709fede7",
@@ -461,7 +461,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.4
+   "seconds": 1.2
   },
   {
    "key": "2eb2f0d1d2192fbb",
@@ -503,7 +503,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.4
+   "seconds": 1.3
   },
   {
    "key": "76c8e173f8bb5d81",
@@ -545,7 +545,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.4
+   "seconds": 1.3
   },
   {
    "key": "3024c0c72b4e7652",
@@ -587,7 +587,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.3
+   "seconds": 2.2
   },
   {
    "key": "3187a11fc3c6fc51",
@@ -622,14 +622,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:102: assert np.abs(gap[-1]).max() < 0.001, \"a dropped ball must come to rest\"",
-     "message": "AssertionError: a dropped ball must come to rest\nassert np.float32(0.0015109181) < 0.001\n +  where np.float32(0.0015109181) = <built-in method max of numpy.ndarray object at 0x7fe018f157d0>()\n +    where <built-in method max of numpy.ndarray object at 0x7fe018f157d0> = array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092, 0.00151092, 0.001510...1092,\\n       0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092], dtype=float32).max\n +      where array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n"
+     "message": "AssertionError: a dropped ball must come to rest\nassert np.float32(0.0015109181) < 0.001\n +  where np.float32(0.0015109181) = <built-in method max of numpy.ndarray object at 0x113163930>()\n +    where <built-in method max of numpy.ndarray object at 0x113163930> = array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092, 0.00151092, 0.001510...1092,\\n       0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092], dtype=float32).max\n +      where array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n      "
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.3
+   "seconds": 2.1
   },
   {
    "key": "f160908487484af2",
@@ -643,14 +643,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:108: assert speed[99] > 0.5, \"the ball was not rolling\"",
-     "message": "AssertionError: the ball was not rolling\nassert np.float64(-7.50173406246791e-19) > 0.5"
+     "message": "AssertionError: the ball was not rolling\nassert np.float64(-1.4829113961446127e-18) > 0.5"
     }
    },
    "sha256": {
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.3
+   "seconds": 2.2
   },
   {
    "key": "f1aa92044437d844",
@@ -671,7 +671,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.3
+   "seconds": 2.2
   },
   {
    "key": "bc97a3aa993038ba",
@@ -692,7 +692,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 3.9
+   "seconds": 3.7
   },
   {
    "key": "22dbf2741e6e2461",
@@ -713,7 +713,7 @@
     "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 4.0
+   "seconds": 3.7
   },
   {
    "key": "cdeb5a5a6aac1c82",
@@ -734,7 +734,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.3
+   "seconds": 1.5
   },
   {
    "key": "93907f3761c34918",
@@ -755,7 +755,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 3.5
+   "seconds": 3.1
   },
   {
    "key": "1c848a3885a95d11",
@@ -776,7 +776,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 3.9
+   "seconds": 3.2
   },
   {
    "key": "f352eb74bba2142c",
@@ -797,7 +797,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.0
+   "seconds": 1.8
   },
   {
    "key": "b8a61200da7db293",
@@ -839,7 +839,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 4.2
+   "seconds": 3.5
   },
   {
    "key": "f8428133cb30fb19",
@@ -860,7 +860,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.6
+   "seconds": 2.3
   },
   {
    "key": "525013790b0a3d82",
@@ -881,7 +881,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 3.0
+   "seconds": 2.6
   },
   {
    "key": "68c3c760760ff480",
@@ -895,7 +895,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:154: assert all(0.1 < x < 0.3 and 0.5 < v < 1.5 for _, _, x, v in fed), \"in at the blue outpost\"",
-     "message": "AssertionError: in at the blue outpost\nassert False\n +  where False = all(<generator object test_human_player_feed_interval_radius_alliance_and_off_switch.<locals>.<genexpr> at 0x7f3306d8be20>)"
+     "message": "AssertionError: in at the blue outpost\nassert False\n +  where False = all(<generator object test_human_player_feed_interval_radius_alliance_and_off_switch.<locals>.<genexpr> at 0x106ec2b60>)"
     }
    },
    "sha256": {
@@ -923,7 +923,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.4
+   "seconds": 1.2
   },
   {
    "key": "f5467c2393259521",
@@ -944,7 +944,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 3.7
+   "seconds": 2.9
   },
   {
    "key": "6de0a4561254d734",
@@ -965,7 +965,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.4
+   "seconds": 1.2
   },
   {
    "key": "d8e25fd4f8a93e8a",
@@ -986,7 +986,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.4
+   "seconds": 1.2
   },
   {
    "key": "f9cfa19c0f8f73e6",
@@ -1000,14 +1000,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:191: assert sim.match_running",
-     "message": "AssertionError: assert False\n +  where False = <pwrdrive.core.sim.Sim object at 0x7f708ce80bc0>.match_running"
+     "message": "AssertionError: assert False\n +  where False = <pwrdrive.core.sim.Sim object at 0x105534710>.match_running"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 0.7
+   "seconds": 0.9
   },
   {
    "key": "d61bb3aea0b27bda",
@@ -1021,7 +1021,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:208: assert not sim.match_running",
-     "message": "AssertionError: assert not True\n +  where True = <pwrdrive.core.sim.Sim object at 0x7f8024d9c620>.match_running"
+     "message": "AssertionError: assert not True\n +  where True = <pwrdrive.core.sim.Sim object at 0x109499bb0>.match_running"
     }
    },
    "sha256": {
@@ -1049,7 +1049,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.2
+   "seconds": 1.1
   },
   {
    "key": "41b74bb75ff4e70f",
@@ -1091,7 +1091,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.4
+   "seconds": 1.1
   },
   {
    "key": "7a38f4d862888eb1",
@@ -1112,7 +1112,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.4
+   "seconds": 1.1
   },
   {
    "key": "b1ba387b80e8d601",
@@ -1133,7 +1133,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 2.0
+   "seconds": 1.3
   },
   {
    "key": "e1deec0b36af7f62",
@@ -1154,7 +1154,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 3.1
+   "seconds": 2.3
   },
   {
    "key": "7e6ac1bd3b7a5a9b",
@@ -1175,7 +1175,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
    },
-   "seconds": 1.3
+   "seconds": 1.0
   },
   {
    "key": "b6ba38efd4b386db",
@@ -1217,7 +1217,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "2715d29dfbd47f07",
@@ -1238,7 +1238,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "641ac11e4dcc5687",
@@ -1259,7 +1259,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "96dc7caf0c7b02ca",
@@ -1280,7 +1280,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "08a6f1f56fcec534",
@@ -1301,7 +1301,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.6
   },
   {
    "key": "464c7ad5b238ecad",
@@ -1322,7 +1322,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.6
   },
   {
    "key": "60d88ed2c413529c",
@@ -1343,7 +1343,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "343016e19a32a93d",
@@ -1364,7 +1364,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "161ae831df65240e",
@@ -1406,7 +1406,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "key": "a097056ef0687884",
@@ -1448,7 +1448,7 @@
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "key": "222c5ad37a1ba106",
@@ -1490,7 +1490,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 1.2
+   "seconds": 0.8
   },
   {
    "key": "80ac6c337be58a12",
@@ -1511,7 +1511,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 1.1
+   "seconds": 0.9
   },
   {
    "key": "702788c1baeaedb9",
@@ -1532,7 +1532,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 1.1
+   "seconds": 0.8
   },
   {
    "key": "1a4225f073ab32cc",
@@ -1553,7 +1553,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 2.9
+   "seconds": 2.0
   },
   {
    "key": "9762f1f39768ba3f",
@@ -1574,7 +1574,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 2.6
+   "seconds": 1.8
   },
   {
    "key": "826877cbd629ec29",
@@ -1588,14 +1588,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_control.py:64: assert np.array_equal(amps, run(\"idle\", lockout=False, roller=False)[3]), (",
-     "message": "AssertionError: the held roller button draws no current\nassert False\n +  where False = <function array_equal at 0x7f8684df79f0>(array([56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13...8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8]), array([-4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4...7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4"
+     "message": "AssertionError: the held roller button draws no current\nassert False\n +  where False = <function array_equal at 0x108c2c9f0>(array([56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13...8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8]), array([-4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4...7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7,"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 1.4
+   "seconds": 1.0
   },
   {
    "key": "c95ca226924fefdc",
@@ -1616,7 +1616,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 1.8
+   "seconds": 1.3
   },
   {
    "key": "db68bea2e2dd3f1b",
@@ -1637,7 +1637,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 3.4
+   "seconds": 2.5
   },
   {
    "key": "684bcbfba317cc37",
@@ -1658,7 +1658,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "key": "17c5ce8272fb93ab",
@@ -1679,7 +1679,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
    },
-   "seconds": 1.0
+   "seconds": 0.8
   },
   {
    "key": "7be14febc810bef9",
@@ -1700,7 +1700,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 7.1
+   "seconds": 5.4
   },
   {
    "key": "02e922b7437359b0",
@@ -1721,7 +1721,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
    },
-   "seconds": 1.3
+   "seconds": 1.1
   },
   {
    "key": "cb0554e9f81340fd",

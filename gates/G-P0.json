@@ -30,6 +30,106 @@
    "evidence": "/Volumes/T9/pwrdrive-work/sim-restoration/evidence/G-P0/20261222T181654Z-c55fdfb-m3max",
    "run_json_sha256": "d0388ef397c3cb1f2023035ce0dd4f33d7662fb239f1d83cd7e317b102fd1bf5",
    "previous": null
+  },
+  {
+   "run_id": "20261222T181910Z-f9a091d-m3max",
+   "result": "fail",
+   "why": [
+    "A-BASE-3: fail",
+    "A-BASE-7: fail",
+    "A-BUMP-1: fail"
+   ],
+   "commit": "f9a091d8660858e70158334f3c6bb384e62a17bb",
+   "machine": "m3max",
+   "closed": "2026-12-22T21:52:16Z",
+   "reviewer": "none yet, run by the P0 lead",
+   "checks": [
+    "A-FIX-1: pass",
+    "A-BASE-0: pass",
+    "A-BASE-0b: pass",
+    "A-BASE-1: pass",
+    "A-BASE-3: fail",
+    "A-BASE-6: pass",
+    "A-BASE-7: fail",
+    "A-COL-1: pass",
+    "A-BUMP-1: fail",
+    "A-COL-V: measured",
+    "A-COL-2: measured",
+    "A-RT-0: measured"
+   ],
+   "measured": {
+    "A-COL-V": {
+     "exit_code": 0,
+     "says": [
+      "a_col_v: 107 cases: 19 FAIL, 7 OPEN D2, 81 PASS",
+      "a_col_v: FAIL hub_bottom 60.8 mm",
+      "a_col_v: FAIL hub_middle 44.8 mm",
+      "a_col_v: FAIL hub_sweep 61.2 mm",
+      "a_col_v: FAIL outpost_bottom 47.3 mm",
+      "a_col_v: FAIL outpost_sweep 46.5 mm",
+      "a_col_v: FAIL trench_leg_bottom 64.5 mm",
+      "a_col_v: FAIL bump_bottom 90.3 mm",
+      "a_col_v: FAIL bump_middle 86.8 mm",
+      "a_col_v: FAIL bump_top 87.5 mm",
+      "a_col_v: FAIL bump_sweep 86.8 mm",
+      "a_col_v: FAIL oncoming_robot_bottom 139.0 mm",
+      "a_col_v: OPEN D2 oncoming_robot_sweep 69.4 mm",
+      "a_col_v: FAIL oncoming_robot_nose_to_nose 96.7 mm",
+      "a_col_v: OPEN D2 trench_ceiling_bottom 136.4 mm",
+      "a_col_v: OPEN D2 trench_ceiling_middle 136.4 mm",
+      "a_col_v: FAIL hub_middle_yaw15 56.5 mm",
+      "a_col_v: FAIL hub_middle_yaw30 61.6 mm",
+      "a_col_v: OPEN D2 wall_tail_first 42.1 mm",
+      "a_col_v: OPEN D2 guardrail_tail_first 44.8 mm",
+      "a_col_v: OPEN D2 hub_tail_first 94.2 mm",
+      "a_col_v: OPEN D2 outpost_tail_first 97.2 mm",
+      "a_col_v: FAIL bump_tail_first 89.2 mm",
+      "a_col_v: FAIL trench_leg_side_first 100.7 mm",
+      "a_col_v: FAIL bump_side_first 89.8 mm",
+      "a_col_v: FAIL bump_slide_bottom 38.5 mm",
+      "a_col_v: FAIL hub_bottom_3ms 58.1 mm"
+     ]
+    },
+    "A-COL-2": {
+     "exit_code": 0,
+     "says": [
+      "a_col_2: 37 drawn parts and colliders disagree, 0 not on the known list or worse than listed"
+     ]
+    },
+    "A-RT-0": {
+     "exit_code": 0,
+     "says": [
+      "rt0_m3max_box_nowin: a22e8e9 timed by f9a091d on Mac15,10, box build, 0 meshes, no window, 15000 ticks, load average 48.7 to 78.1 on 14 CPUs",
+      "rt0_m3max_box_nowin: step p50 8.15, p95 8.92, p99 11.57, max 40.52 ms",
+      "rt0_m3max_box_nowin: iteration p50 8.30, p95 9.11, p99 11.73, max 40.67 ms, max after the first 2 s 40.67 ms, 0.19% over 20 ms",
+      "rt0_m3max_box_nowin: the match was started again at tick 8001: that iteration took 105 ms",
+      "rt0_m3max_box_nowin: simulated over wall time 0.954, per 10 s: 0.955 0.945 0.954 0.955 0.955 0.954 0.955 0.954 0.956 0.955 0.956 0.955 0.955 0.955 0.954 0.956 0.948 0.947 0.955 0.955 0.955 0.955 0.955 0.955 0.956 0.954 0.956 0.956 0.955 0.955. A sleep of 10 ms takes 11.01 ms here",
+      "rt0_m3max_box_win: a22e8e9 timed by f9a091d on Mac15,10, box build, 0 meshes, dummy window 1496x840, 15000 ticks, load average 58.8 to 92.8 on 14 CPUs",
+      "rt0_m3max_box_win: step p50 8.33, p95 13.10, p99 36.41, max 211.87 ms",
+      "rt0_m3max_box_win: render p50 0.84, p95 1.09, p99 1.23, max 120.69 ms",
+      "rt0_m3max_box_win: iteration p50 9.29, p95 14.50, p99 40.12, max 212.29 ms, max after the first 2 s 212.29 ms, 2.81% over 20 ms",
+      "rt0_m3max_box_win: the match was started again at tick 8001: that iteration took 109 ms",
+      "rt0_m3max_box_win: simulated over wall time 0.900, per 10 s: 0.867 0.873 0.918 0.893 0.911 0.904 0.894 0.906 0.873 0.896 0.862 0.888 0.917 0.908 0.905 0.924 0.901 0.896 0.923 0.906 0.899 0.890 0.896 0.895 0.928 0.924 0.921 0.925 0.907 0.856. A sleep of 10 ms takes 11.01 ms here",
+      "rt0_m3max_box_win: new pictures 28.7 a second, their age when shown p50 41.43, p95 146.29, p99 209.17, max 380.70 ms",
+      "rt0_m3max_cad_nowin: a22e8e9 timed by f9a091d on Mac15,10, cad build, 218 meshes, no window, 15000 ticks, load average 62.1 to 91.7 on 14 CPUs",
+      "rt0_m3max_cad_nowin: step p50 17.23, p95 19.12, p99 20.57, max 26.41 ms",
+      "rt0_m3max_cad_nowin: iteration p50 17.37, p95 19.26, p99 20.73, max 26.55 ms, max after the first 2 s 26.55 ms, 2.17% over 20 ms",
+      "rt0_m3max_cad_nowin: the match was started again at tick 8001: that iteration took 124 ms",
+      "rt0_m3max_cad_nowin: simulated over wall time 0.982, per 10 s: 0.973 0.980 0.979 0.982 0.982 0.983 0.982 0.983 0.981 0.983 0.983 0.983 0.984 0.984 0.985 0.982 0.972 0.986 0.976 0.982 0.984 0.985 0.982 0.980 0.982 0.981 0.982 0.982 0.984 0.985. A sleep of 10 ms takes 11.01 ms here",
+      "rt0_m3max_cad_win: a22e8e9 timed by f9a091d on Mac15,10, cad build, 218 meshes, dummy window 1496x660, 15000 ticks, load average 83.9 to 171.3 on 14 CPUs",
+      "rt0_m3max_cad_win: step p50 22.22, p95 32.80, p99 50.32, max 298.47 ms",
+      "rt0_m3max_cad_win: render p50 0.30, p95 0.65, p99 0.94, max 3.88 ms",
+      "rt0_m3max_cad_win: iteration p50 22.73, p95 33.55, p99 51.28, max 298.85 ms, max after the first 2 s 298.85 ms, 86.10% over 20 ms",
+      "rt0_m3max_cad_win: the match was started again at tick 8001: that iteration took 142 ms",
+      "rt0_m3max_cad_win: simulated over wall time 0.817, per 10 s: 0.884 0.797 0.845 0.804 0.828 0.848 0.820 0.846 0.845 0.817 0.832 0.820 0.834 0.818 0.805 0.833 0.833 0.795 0.851 0.808 0.783 0.783 0.807 0.812 0.775 0.780 0.768 0.805 0.842 0.809. A sleep of 10 ms takes 11.01 ms here",
+      "rt0_m3max_cad_win: new pictures 6.5 a second, their age when shown p50 247.53, p95 543.37, p99 810.91, max 1259.37 ms"
+     ]
+    }
+   },
+   "unclosed_runs": [],
+   "evidence": "/Volumes/T9/pwrdrive-work/sim-restoration/evidence/G-P0/20261222T181910Z-f9a091d-m3max",
+   "run_json_sha256": "846f2d1c98291a985807441633a116e054549f64e921d214a1924a7aff6c6766",
+   "previous": "047815966f66eab47e6151b358400c79b85b9cb132ee6273d19bb65ab6269744"
   }
  ]
 }

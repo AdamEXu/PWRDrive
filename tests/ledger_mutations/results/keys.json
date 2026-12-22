@@ -13,14 +13,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:54: assert (cmd == [*expected[mark[0]], 0]).all(), f\"{mark[0]} commanded {cmd[0]}\"",
-     "message": "AssertionError: d commanded [0.  3.5 0. ]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x13ff5e790>()\n +    where <built-in method all of numpy.ndarray object at 0x13ff5e790> = array([[0. , ... , 3.5, 0. ]]) == [0, -3.5, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: d commanded [0.  3.5 0. ]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x11a955a70>()\n +    where <built-in method all of numpy.ndarray object at 0x11a955a70> = array([[0. , ... , 3.5, 0. ]]) == [0, -3.5, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 8.4
+   "seconds": 1.9
   },
   {
    "key": "f5f33755a218ddfb",
@@ -34,14 +34,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:54: assert (cmd == [*expected[mark[0]], 0]).all(), f\"{mark[0]} commanded {cmd[0]}\"",
-     "message": "AssertionError: w commanded [2.8 0.  0. ]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10bc41110>()\n +    where <built-in method all of numpy.ndarray object at 0x10bc41110> = array([[2.8, ...8, 0. , 0. ]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: w commanded [2.8 0.  0. ]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x1179a18f0>()\n +    where <built-in method all of numpy.ndarray object at 0x1179a18f0> = array([[2.8, ...8, 0. , 0. ]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 9.1
+   "seconds": 2.5
   },
   {
    "key": "997d4440ba123688",
@@ -55,14 +55,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:71: assert (app.commands(5, 110) == [3.5, -3.5, 0]).all()",
-     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x12f570c30>()\n +    where <built-in method all of numpy.ndarray object at 0x12f570c30> = array([[ 2.47... 0.        ]]) == [3.5, -3.5, 0]\n      \n      Use -v to get more diff.all"
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x16e2edb30>()\n +    where <built-in method all of numpy.ndarray object at 0x16e2edb30> = array([[ 2.47... 0.        ]]) == [3.5, -3.5, 0]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 9.3
+   "seconds": 2.9
   },
   {
    "key": "0596cdf7903be83d",
@@ -83,7 +83,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 8.0
+   "seconds": 2.2
   },
   {
    "key": "f2e33bd4b628df9e",
@@ -104,7 +104,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 10.3
+   "seconds": 2.3
   },
   {
    "key": "02cda10fae4c11b0",
@@ -118,14 +118,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
-     "message": "AssertionError: q commanded [ 0.          0.         -7.60507179]\nassert False\n +  where False = <function allclose at 0x1058df4b0>(array([[ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  ...       , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179]]), [0, 0, 7.605], atol=0.001)\n +    where <function allclose at 0x1058df4b0> = np.allclose"
+     "message": "AssertionError: q commanded [ 0.          0.         -7.60507179]\nassert False\n +  where False = <function allclose at 0x104df6030>(array([[ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  ...       , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179]]), [0, 0, 7.605], atol=0.001)\n +    where <function allclose at 0x104df6030> = np.allclose"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 7.3
+   "seconds": 1.6
   },
   {
    "key": "5948f73984826d85",
@@ -139,14 +139,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
-     "message": "AssertionError: e commanded [0.         0.         7.60507179]\nassert False\n +  where False = <function allclose at 0x1050fe030>(array([[0.        , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179],\\n       [0.        , 0.      ...  , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179]]), [0, 0, -7.605], atol=0.001)\n +    where <function allclose at 0x1050fe030> = np.allclose"
+     "message": "AssertionError: e commanded [0.         0.         7.60507179]\nassert False\n +  where False = <function allclose at 0x1214dc0b0>(array([[0.        , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179],\\n       [0.        , 0.      ...  , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179]]), [0, 0, -7.605], atol=0.001)\n +    where <function allclose at 0x1214dc0b0> = np.allclose"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.8
+   "seconds": 1.7
   },
   {
    "key": "e553868d31b16988",
@@ -160,14 +160,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
-     "message": "AssertionError: left commanded [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1104fe370>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [0, 0, 7.605], atol=0.001)\n +    where <function allclose at 0x1104fe370> = np.allclose"
+     "message": "AssertionError: left commanded [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1128f24f0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [0, 0, 7.605], atol=0.001)\n +    where <function allclose at 0x1128f24f0> = np.allclose"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.2
+   "seconds": 1.7
   },
   {
    "key": "23a480906cf2bd26",
@@ -181,14 +181,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
-     "message": "AssertionError: e commanded [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1069fe5b0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [0, 0, -7.605], atol=0.001)\n +    where <function allclose at 0x1069fe5b0> = np.allclose"
+     "message": "AssertionError: e commanded [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x115ff60f0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [0, 0, -7.605], atol=0.001)\n +    where <function allclose at 0x115ff60f0> = np.allclose"
     }
    },
    "sha256": {
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.3
+   "seconds": 1.6
   },
   {
    "key": "e900ee5086dea9b5",
@@ -209,7 +209,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.1
+   "seconds": 1.7
   },
   {
    "key": "0b66e5ccf76d344a",
@@ -230,7 +230,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.3
+   "seconds": 1.6
   },
   {
    "key": "86483778775dbcf9",
@@ -251,7 +251,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 5.7
+   "seconds": 1.6
   },
   {
    "key": "a7dd75092402bbe2",
@@ -272,7 +272,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 5.8
+   "seconds": 1.6
   },
   {
    "key": "0ed407b15c6933fb",
@@ -293,7 +293,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 5.0
+   "seconds": 1.4
   },
   {
    "key": "4c94a1db016d3c1d",
@@ -314,7 +314,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 4.5
+   "seconds": 1.4
   },
   {
    "key": "71da2ccb77a1c765",
@@ -335,7 +335,7 @@
     "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 4.5
+   "seconds": 1.4
   },
   {
    "key": "d1f80221a94134a0",
@@ -356,7 +356,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.6
+   "seconds": 1.8
   },
   {
    "key": "74be993f7d4226d2",
@@ -377,7 +377,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.6
+   "seconds": 1.8
   },
   {
    "key": "e4e9fcc77b6a264b",
@@ -404,7 +404,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 8.2
+   "seconds": 2.1
   },
   {
    "key": "55f1fb75bc6297a0",
@@ -425,7 +425,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 7.4
+   "seconds": 1.8
   },
   {
    "key": "586abea53c9b4dcc",
@@ -446,7 +446,7 @@
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 5.7
+   "seconds": 1.5
   },
   {
    "key": "1ed5c0ed9b1e266f",
@@ -460,14 +460,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:216: assert len(without.kinds(\"FIRED\")) == 3, \"auto fire must not need F\"",
-     "message": "AssertionError: auto fire must not need F\nassert 0 == 3\n +  where 0 = len([])\n +    where [] = kinds('FIRED')\n +      where kinds = App(clock=<app_rig.VirtualClock object at 0x120c76ab0>, ticks=[Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chas...1, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182], _held=set(), _keys=<app_rig._SdlKeys object at 0x1215300e0>).kinds"
+     "message": "AssertionError: auto fire must not need F\nassert 0 == 3\n +  where 0 = len([])\n +    where [] = kinds('FIRED')\n +      where kinds = App(clock=<app_rig.VirtualClock object at 0x11388cbc0>, ticks=[Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chas...1, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182], _held=set(), _keys=<app_rig._SdlKeys object at 0x112cfd0a0>).kinds"
     }
    },
    "sha256": {
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 11.2
+   "seconds": 2.6
   },
   {
    "key": "5daa3f96c4710943",
@@ -488,7 +488,7 @@
     "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.7
+   "seconds": 1.8
   },
   {
    "key": "46a2996495ac3ff8",
@@ -509,7 +509,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 8.3
+   "seconds": 1.9
   },
   {
    "key": "7e40c8fd54b7a770",
@@ -530,7 +530,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 8.9
+   "seconds": 2.0
   },
   {
    "key": "866086843b220c87",
@@ -551,7 +551,7 @@
     "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 12.3
+   "seconds": 2.9
   },
   {
    "key": "cedbab265ba5b90a",
@@ -565,14 +565,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:246: assert np.allclose(elapsed[:compared], np.arange(compared) * 0.02, atol=1e-6), (",
-     "message": "AssertionError: M mid match moved the match clock\nassert False\n +  where False = <function allclose at 0x107ddf2f0>([0.0, 0.02, 0.04, 0.06, 0.08, 0.1, ...], (array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) * 0.02), atol=1e-06)\n +    where <function allclose at 0x107ddf2f0> = np.allclose\n +    and   array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) = <built-in function arange>(1250)\n +      where <built-in function arange> = np.arange"
+     "message": "AssertionError: M mid match moved the match clock\nassert False\n +  where False = <function allclose at 0x105e11e70>([0.0, 0.02, 0.04, 0.06, 0.08, 0.1, ...], (array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) * 0.02), atol=1e-06)\n +    where <function allclose at 0x105e11e70> = np.allclose\n +    and   array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) = <built-in function arange>(1250)\n +      where <built-in function arange> = np.arange"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 43.3
+   "seconds": 9.7
   },
   {
    "key": "2fd00e2cd9ac030f",
@@ -586,14 +586,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:246: assert np.allclose(elapsed[:compared], np.arange(compared) * 0.02, atol=1e-6), (",
-     "message": "AssertionError: M mid match moved the match clock\nassert False\n +  where False = <function allclose at 0x1074a98b0>([0.0, 0.02, 0.04, 0.06, 0.08, 0.1, ...], (array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) * 0.02), atol=1e-06)\n +    where <function allclose at 0x1074a98b0> = np.allclose\n +    and   array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) = <built-in function arange>(1250)\n +      where <built-in function arange> = np.arange"
+     "message": "AssertionError: M mid match moved the match clock\nassert False\n +  where False = <function allclose at 0x1106f5830>([0.0, 0.02, 0.04, 0.06, 0.08, 0.1, ...], (array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) * 0.02), atol=1e-06)\n +    where <function allclose at 0x1106f5830> = np.allclose\n +    and   array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) = <built-in function arange>(1250)\n +      where <built-in function arange> = np.arange"
     }
    },
    "sha256": {
     "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 38.3
+   "seconds": 9.7
   },
   {
    "key": "af68e4866d741712",
@@ -614,7 +614,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 37.1
+   "seconds": 18.0
   },
   {
    "key": "8c44844fe22cf0e5",
@@ -635,7 +635,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 22.0
+   "seconds": 9.6
   },
   {
    "key": "8ed3021850d65038",
@@ -656,7 +656,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 15.8
+   "seconds": 9.9
   },
   {
    "key": "11dba3abde22ac5a",
@@ -677,7 +677,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 16.8
+   "seconds": 10.2
   },
   {
    "key": "c88af18f1be3ea48",
@@ -698,7 +698,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 3.7
+   "seconds": 2.4
   },
   {
    "key": "43d78b697e09e2f4",
@@ -712,14 +712,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:298: assert np.array_equal(first, second), \"the auton did not start over after R\"",
-     "message": "AssertionError: the auton did not start over after R\nassert False\n +  where False = <function array_equal at 0x1057cff70>(array([[ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  ...9285653,  0.        ],\\n       [-0.07563623, -0.39278386,  0.        ],\\n       [-0.07600655, -0.39271237,  0.        ]]), array([[ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  ...9604972,  0.        ],\\n       [-0.05637477, -0.39600743,  0.        ],\\n       [-0.05666177, -0.39596647,  0"
+     "message": "AssertionError: the auton did not start over after R\nassert False\n +  where False = <function array_equal at 0x105ef6e30>(array([[ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  ...9285653,  0.        ],\\n       [-0.07563623, -0.39278386,  0.        ],\\n       [-0.07600655, -0.39271237,  0.        ]]), array([[ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  ...9604972,  0.        ],\\n       [-0.05637477, -0.39600743,  0.        ],\\n       [-0.05666177, -0.39596647,  0"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 3.6
+   "seconds": 2.3
   },
   {
    "key": "9012623f1c467745",
@@ -740,7 +740,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 3.5
+   "seconds": 2.2
   },
   {
    "key": "62b8b66f23c61c2c",
@@ -761,7 +761,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 4.6
+   "seconds": 2.4
   },
   {
    "key": "c1d269d17a5bfba1",
@@ -782,7 +782,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 2.9
+   "seconds": 1.5
   },
   {
    "key": "180f288d030f03da",
@@ -803,7 +803,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 2.1
+   "seconds": 1.6
   },
   {
    "key": "10965952c324e4f1",
@@ -824,7 +824,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 2.1
+   "seconds": 1.7
   },
   {
    "key": "90393b77747c0b0b",
@@ -845,7 +845,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 4.3
+   "seconds": 4.2
   },
   {
    "key": "cdb6e3cce83e930e",
@@ -866,7 +866,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 4.4
+   "seconds": 4.3
   },
   {
    "key": "bf8efb58e979f218",
@@ -962,7 +962,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 8.9
+   "seconds": 6.4
   },
   {
    "key": "5ae30412fa5439e0",
@@ -983,7 +983,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 9.3
+   "seconds": 3.1
   },
   {
    "key": "2d76a64df25e41bc",
@@ -1004,7 +1004,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.8
+   "seconds": 2.4
   },
   {
    "key": "f689ea2e1c5badbb",
@@ -1025,7 +1025,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.0
+   "seconds": 2.4
   },
   {
    "key": "f759e05fc49014a3",
@@ -1046,7 +1046,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 4.9
+   "seconds": 2.3
   },
   {
    "key": "334d3d2ec5a0c84f",
@@ -1067,7 +1067,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 5.2
+   "seconds": 2.3
   },
   {
    "key": "5d51725bcf15c833",
@@ -1088,7 +1088,7 @@
     "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.6
+   "seconds": 2.3
   },
   {
    "key": "99fa94865d6ae5ba",
@@ -1109,7 +1109,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 6.6
+   "seconds": 2.3
   },
   {
    "key": "9739d1e760cc066f",
@@ -1130,7 +1130,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 13.3
+   "seconds": 5.8
   },
   {
    "key": "133d48c0e2b34022",
@@ -1144,14 +1144,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_app_keys.py:470: assert app.marks.get(\"end\") == 46, \"another key ended the loop\"",
-     "message": "AssertionError: another key ended the loop\nassert None == 46\n +  where None = <built-in method get of dict object at 0x109164b80>('end')\n +    where <built-in method get of dict object at 0x109164b80> = {}.get\n +      where {} = App(clock=<app_rig.VirtualClock object at 0x108ab1d30>, ticks=[Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chas... dtype=int16))], marks={}, steps_after=[1, 2, 3, 4, 5, 6], _held=set(), _keys=<app_rig._SdlKeys object at 0x108a8a030>).marks"
+     "message": "AssertionError: another key ended the loop\nassert None == 46\n +  where None = <built-in method get of dict object at 0x117a45f80>('end')\n +    where <built-in method get of dict object at 0x117a45f80> = {}.get\n +      where {} = App(clock=<app_rig.VirtualClock object at 0x116b92540>, ticks=[Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chas... dtype=int16))], marks={}, steps_after=[1, 2, 3, 4, 5, 6], _held=set(), _keys=<app_rig._SdlKeys object at 0x116b92840>).marks"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
    },
-   "seconds": 5.4
+   "seconds": 2.1
   },
   {
    "key": "4488a2ee4730ef85",
@@ -1171,14 +1171,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_loop_pacing.py:60: assert app.steps_after == list(range(1, 62))",
-     "message": "AssertionError: assert [5, 11, 17, 23, 29, 35, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 5 != 1\n  Use -v to get more diff"
+     "message": "AssertionError: assert [4, 7, 10, 13, 16, 20, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 4 != 1\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
    },
-   "seconds": 12.6
+   "seconds": 6.1
   },
   {
    "key": "746bfca8d03121f2",
@@ -1199,7 +1199,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
    },
-   "seconds": 5.1
+   "seconds": 2.3
   },
   {
    "key": "c78c1caf82378e76",
@@ -1220,7 +1220,7 @@
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
    },
-   "seconds": 7.3
+   "seconds": 2.3
   },
   {
    "key": "8a25b07e401cfd1e",
@@ -1240,14 +1240,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_loop_pacing.py:60: assert app.steps_after == list(range(1, 62))",
-     "message": "AssertionError: assert [2, 4, 6, 8, 10, 11, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 2 != 1\n  Use -v to get more diff"
+     "message": "AssertionError: assert [2, 3, 4, 5, 6, 7, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 2 != 1\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
     "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
    },
-   "seconds": 10.5
+   "seconds": 4.6
   }
  ]
 }
