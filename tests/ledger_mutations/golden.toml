@@ -1,0 +1,383 @@
+[[mutation]]
+row = "APP-09"
+tests = ["tests/test_golden_session.py::test_autostart_variant_is_auto_on_tick_1_and_pre_match_without_the_flag"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            config,
+            auto_start=args.auto_start,'''
+new = '''
+            config,
+            auto_start=False,'''
+breaks = "--auto-start is accepted and ignored in the windowed app"
+
+[[mutation]]
+row = "APP-09"
+tests = ["tests/test_golden_session.py::test_autostart_variant_is_auto_on_tick_1_and_pre_match_without_the_flag"]
+file = "pwrdrive/core/sim.py"
+old = '''self._match_running = not self._config.match.practice_mode'''
+new = '''self._match_running = bool(self._config.match.practice_mode)'''
+breaks = "the match starts by itself at reset, with no flag and no M"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_autostart_equals_the_capture_on_every_stream"]
+file = "pwrdrive/core/sim.py"
+old = '''self._last_events.extend(self._advance_fsm())'''
+new = '''self._advance_fsm()'''
+breaks = "D_events alone: the match events never reach the recorder, nothing else changes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_autostart_equals_the_capture_on_every_stream"]
+file = "pwrdrive/core/sim.py"
+old = '''robot_turret_err=shooter.turret_error(),'''
+new = '''robot_turret_err=np.abs(shooter.turret_error()),'''
+breaks = "D_state alone: the reported aim error loses its sign"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_autostart_control_never_starts_and_equals_the_capture_on_every_stream"]
+file = "pwrdrive/core/drivetrain.py"
+old = '''return self._bank.azimuth.copy(), s_cmd.copy(), phi.copy()'''
+new = '''return phi.copy(), s_cmd.copy(), phi.copy()'''
+breaks = "D_drive alone: the commanded steer angle is reported as the actual one, State is untouched"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_autostart_control_never_starts_and_equals_the_capture_on_every_stream"]
+file = "pwrdrive/core/sim.py"
+old = '''
+        if self._fsm is None or not self._match_running:
+            return []'''
+new = '''
+        if self._fsm is None:
+            return []'''
+breaks = "the match clock runs before anybody starts the match"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_manualfire_a_ball_leaves_only_while_f_is_held_and_equals_the_capture"]
+file = "pwrdrive/core/shooting.py"
+old = '''if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):'''
+new = '''if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])) and tick < 200:'''
+breaks = "with manual fire on, a ready ball leaves after a while without the trigger"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_manualfire_control_fires_by_itself_and_equals_the_capture"]
+file = "pwrdrive/core/shooting.py"
+old = '''if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):'''
+new = '''if not (i < len(shoot) and bool(shoot[i])):'''
+breaks = "F is needed to fire even with manual fire off"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_manualfire_control_fires_by_itself_and_equals_the_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''controls.shoot[i] = cmd.shoot'''
+new = '''controls.shoot[i] = cmd.shoot and state.match.running'''
+breaks = "D_controls alone: the trigger is dropped before the match, where nothing reads it"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_keys_every_key_acts_and_every_stream_equals_the_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''controls.extake[i] = cmd.extake'''
+new = '''controls.extake[i] = cmd.extake and not cmd.intake_active'''
+breaks = "X does nothing while the intake is latched on"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_keys_every_key_acts_and_every_stream_equals_the_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''controls.wrist_cmd[i] = WRIST_CMD_TOP'''
+new = '''controls.wrist_cmd[i] = 1'''
+breaks = "Z raises the wrist to MIDDLE instead of TOP"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_keys_every_key_acts_and_every_stream_equals_the_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    _TOAST_SECS = 4.0'''
+new = '''
+    _TOAST_SECS = 4.02'''
+breaks = "D_ui alone: a toast stays up one tick longer"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_pad_a_hot_plugged_pad_takes_over_and_every_stream_equals_the_capture"]
+file = "pwrdrive/control/hid.py"
+old = '''-> robot {slot.robot_index} idles until it returns"'''
+new = '''-> robot {slot.robot_index} is idle until it returns"'''
+breaks = "D_ui alone: the unplug toast has another text"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_pad_a_hot_plugged_pad_takes_over_and_every_stream_equals_the_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''                    if manager.connection_status() != before:
+                        sources = _build_sources(config, keyboard=keyboard, manager=manager)'''
+new = '''                    if manager.any_pad_connected():
+                        sources = _build_sources(config, keyboard=keyboard, manager=manager)'''
+breaks = "after the pad is unplugged the keyboard does not get the robot back"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_pad_a_hot_plugged_pad_takes_over_and_every_stream_equals_the_capture"]
+file = "pwrdrive/control/hid.py"
+old = '''return ux * shaped_mag, uy * shaped_mag'''
+new = '''return ux * scaled, uy * scaled'''
+breaks = "the stick's expo curve is gone, which a full or centred stick does not show"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_match_a_whole_match_and_a_restart_equal_the_capture_on_every_stream"]
+file = "pwrdrive/core/sim.py"
+old = '''mask = self._is_human  # driver control disabled at match end.'''
+new = '''mask = self._is_human & self._auton_is_idle'''
+breaks = "a human robot keeps driving after MATCH OVER"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_match_a_whole_match_and_a_restart_equal_the_capture_on_every_stream"]
+file = "pwrdrive/app/cli.py"
+old = '''if state.match.match_state == 3:  # POST-MATCH'''
+new = '''if state.match.match_state == 4:'''
+breaks = "M after MATCH OVER does not start a second match"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_match_a_whole_match_and_a_restart_equal_the_capture_on_every_stream"]
+file = "pwrdrive/core/match.py"
+old = '''
+SHIFT_DURATION = 25.0'''
+new = '''
+SHIFT_DURATION = 25.02'''
+breaks = "every SHIFT is one tick too long"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_reset_r_twice_during_a_recording_equals_the_capture_on_every_stream"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        # same seed+config reproduces the run bit-for-bit (DESIGN §3.1).
+                        state = sim.reset(config.seed)'''
+new = '''
+                        # same seed+config reproduces the run bit-for-bit (DESIGN §3.1).
+                        state = sim.reset(config.seed + 1)'''
+breaks = "R stages another field than the one the session began with"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_reset_r_twice_during_a_recording_equals_the_capture_on_every_stream"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        # same seed+config reproduces the run bit-for-bit (DESIGN §3.1).
+                        state = sim.reset(config.seed)'''
+new = '''
+                        # same seed+config reproduces the run bit-for-bit (DESIGN §3.1).
+                        keyboard._intake_latched = False
+                        state = sim.reset(config.seed)'''
+breaks = "R clears the intake switch: the fix P1 plans, which must show up in this golden"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_reset_r_twice_during_a_recording_equals_the_capture_on_every_stream"]
+file = "pwrdrive/app/cli.py"
+old = '''            recorder.record(frame_i, state, controls, sim.last_events)'''
+new = '''            if state.tick > 1:
+                recorder.record(frame_i, state, controls, sim.last_events)'''
+breaks = "the recording misses the first tick after every reset"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_strict_human_leaks_two_ticks_into_auto_and_equals_the_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if config.match.strict_auto_lockout:
+        return [False] * len(sources)'''
+new = '''
+    if config.match.strict_auto_lockout and len(sources) > 1:
+        return [False] * len(sources)'''
+breaks = "strict lockout does not lock out the driver of a single robot"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_strict_human_leaks_two_ticks_into_auto_and_equals_the_capture"]
+file = "pwrdrive/core/sim.py"
+old = '''
+        if in_auto:
+            # Idle-auton'''
+new = '''
+        if in_auto and self._tick == self._match_start_tick:
+            mask = self._is_human
+        elif in_auto:
+            # Idle-auton'''
+breaks = "one of the two leaked ticks is gone: half of F-PHASE, which must show up in this golden"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_cadhist_keys_accidental_physics_equals_its_own_capture"]
+file = "pwrdrive/core/model.py"
+old = '''{"pos": "0 0 0", "mass": "1e-6", "diaginertia": "1e-9 1e-9 1e-9"},'''
+new = '''{"pos": "0 0 0", "mass": "2e-6", "diaginertia": "1e-9 1e-9 1e-9"},'''
+breaks = "one massless body of the drawn robot gets twice its millionth of a kilogram"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_cadhist_keys_accidental_physics_equals_its_own_capture"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                            pipeline.set_feeds_enabled(show_feeds)
+                            screen = _resize_window()'''
+new = '''
+                            pipeline.set_feeds_enabled(show_feeds)'''
+breaks = "D_ui alone: C hides the camera panel but the window keeps its width"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_g_cadhist_match_accidental_physics_equals_its_own_capture"]
+file = "pwrdrive/core/model.py"
+old = '''{"pos": "0 0 0", "mass": "1e-6", "diaginertia": "1e-9 1e-9 1e-9"},'''
+new = '''{"pos": "0 0 0", "mass": "2e-6", "diaginertia": "1e-9 1e-9 1e-9"},'''
+breaks = "one massless body of each drawn robot gets twice its millionth of a kilogram"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_golden_session.py::test_g_cad_keys_equals_its_box_twin_on_every_stream",
+  "tests/test_golden_session.py::test_g_cad_match_equals_its_box_twin_on_every_stream",
+]
+file = "pwrdrive/app/cli.py"
+old = '''
+    visual = _try_build_visual(config)
+
+    # Camera feeds'''
+new = '''
+    visual = None
+
+    # Camera feeds'''
+breaks = "the app never builds the CAD scene, so the two runs agree for the wrong reason"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_every_golden_covers_every_field_of_state_and_controls"]
+file = "pwrdrive/core/sim.py"
+old = '''
+    fuel_owner: np.ndarray  # (P,) int16 owning robot id, -1 when unowned
+'''
+new = '''
+    fuel_owner: np.ndarray  # (P,) int16 owning robot id, -1 when unowned
+    robot_inhibited: bool = False
+'''
+breaks = "State gains a field that no golden covers"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_every_golden_covers_every_field_of_state_and_controls"]
+file = "pwrdrive/core/sim.py"
+old = '''
+    wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
+'''
+new = '''
+    wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
+    inhibit: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=bool))
+'''
+breaks = "Controls gains a column that no stream carries"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_two_processes_agree_whatever_the_hash_seed_and_the_speed_of_the_renderer"]
+file = "pwrdrive/core/sim.py"
+old = '''self._rng = np.random.default_rng(seed)'''
+new = '''self._rng = np.random.default_rng(abs(hash(f"seed {seed}")))'''
+breaks = "the field is staged from a hash that differs in every process"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_two_processes_agree_whatever_the_hash_seed_and_the_speed_of_the_renderer"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            if pkt is not None:
+                td_surf = pkt.payload.convert()'''
+new = '''
+            if pkt is not None:
+                sim._rng_shooting.random()
+                td_surf = pkt.payload.convert()'''
+breaks = "every finished frame draws from the simulator's random stream"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream"]
+file = "tests/golden_lib.py"
+old = '''return head + np.ascontiguousarray(value).tobytes()'''
+new = '''return head + repr(value).encode()'''
+breaks = "arrays are hashed as printed, which hides the last bits and the middle of the ball list"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_one_changed_bit_in_any_field_is_named_with_its_tick_and_stream"]
+file = "tests/golden_lib.py"
+old = '''return b"f" + struct.pack("<d", value)'''
+new = '''return b"f" + struct.pack("<f", value)'''
+breaks = "scalars are hashed in single precision"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_a_bit_planted_in_a_running_session_is_reported_at_its_tick_and_stream"]
+file = "tests/golden_lib.py"
+old = '''first = int(ticks[0])'''
+new = '''first = int(ticks[0]) + 1'''
+breaks = "the report names the tick after the one that changed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_a_bit_planted_in_a_running_session_is_reported_at_its_tick_and_stream"]
+file = "tests/golden_lib.py"
+old = '''arrays = [*sim.module_state(), *sim.module_drive_state(), *sim.power_state()]'''
+new = '''arrays = [np.round(a, 6) for a in (*sim.module_state(), *sim.module_drive_state(), *sim.power_state())]'''
+breaks = "D_drive is rounded before it is hashed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_the_committed_goldens_keep_the_delta_rule"]
+file = "tests/golden/1/box/G-PAD.toml"
+old = '''sim_tick = 0
+'''
+new = '''sim_tick = 1
+'''
+breaks = "a baseline golden is edited in place"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it"]
+file = "tests/golden_lib.py"
+old = '''and rule["first_tick"] <= difference.first_tick'''
+new = '''and rule["first_tick"] <= difference.last_tick + 1'''
+breaks = "a delta file lets a change begin before the tick it states"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it"]
+file = "tests/golden_lib.py"
+old = '''and difference.stream in rule["streams"]'''
+new = '''and difference.stream in STREAMS'''
+breaks = "a delta file allows every stream"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it"]
+file = "tests/golden_lib.py"
+old = '''if (path.stem, variant) not in stated:'''
+new = '''if (path.stem, variant) not in stated and not stated:'''
+breaks = "a delta file may stay silent about a scenario"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_golden_session.py::test_a_changed_golden_needs_a_delta_file_that_allows_it"]
+file = "tests/golden_lib.py"
+old = '''            problems.append(f"physics build {build} has no DELTA file")
+'''
+new = ''
+breaks = "a new physics build needs no delta file"
