@@ -185,7 +185,7 @@ def test_nt_roundtrip_topic_tree_and_pose_provenance():
             server.publish(last_state)
             time.sleep(0.03)
             v = true_sub.get()
-            return len(v) == 3 and abs(v[0] - float(gt[0])) < 0.05
+            return len(v) == 3 and all(abs(v[i] - float(gt[i])) < 0.05 for i in range(3))
 
         assert _wait_for(_converged, timeout=5.0, step=0.03), (
             "TruePose never converged to the final ground-truth pose"
