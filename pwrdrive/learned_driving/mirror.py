@@ -4,7 +4,8 @@
 from here keeps its place when it is saved again. It then replaces `manifest.json`, so a save cut
 short leaves the previous manifest and the files it names intact. `read` checks every file the
 manifest names before handing any of them out. A save holds the run's lock alone, from its first
-file to the last old one it deletes; readers share it.
+file to the last old one it deletes; readers share it. A save only ever replaces a state it was
+trained on from: every checkpoint carries its run's id and the sessions that led to it.
 """
 
 from __future__ import annotations
@@ -29,9 +30,10 @@ import numpy as np
 MANIFEST = "manifest.json"
 STORE = "blobs"
 LOCK = "lock"
-# Exit codes of a trainer that refused to start; scripts/learned_driving/lib.sh does not retry them.
+# Exit codes of a trainer that refused to go on; scripts/learned_driving/lib.sh does not retry them.
 STALE_EXIT = 3
 UNVERIFIED_EXIT = 4
+CONFLICT_EXIT = 5
 RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # The state's meta names the hashes of FROZEN, which never change in a run, under "frozen".
@@ -41,6 +43,10 @@ ROLES = ("state", *FROZEN)
 
 
 class MirrorError(Exception):
+    pass
+
+
+class ConflictError(MirrorError):
     pass
 
 
@@ -74,7 +80,7 @@ def sha256(path: Path) -> str:
 def matches(path: Path, digest: str) -> bool:
     try:
         return sha256(path) == digest
-    except OSError:
+    except (OSError, ValueError):
         return False
 
 
@@ -84,19 +90,61 @@ def need(met: bool, message: str) -> None:
 
 
 def read_meta(state: Path) -> dict:
+    """A checkpoint's meta. One saved before runs had ids is taken for the start of a run named by
+    its own hash."""
     try:
         with np.load(state) as f:
             meta = json.loads(str(f["meta"]))
     except (OSError, EOFError, ValueError, KeyError, BadZipFile) as e:
         raise MirrorError(f"{state} is not a trainer's checkpoint: {e}") from e
+    if isinstance(meta, dict) and "run_id" not in meta:
+        meta |= {"run_id": sha256(state), "sessions": []}
     check_meta(meta, str(state))
     return meta
 
 
-def check_meta(meta: object, where: str) -> None:
-    need(isinstance(meta, dict), f"{where}: its meta is not an object")
+def progress(at: dict) -> tuple[int, int]:
+    return at["iteration"], at["steps"]
+
+
+def session(meta: dict) -> dict:
+    """A new stretch of training from this state on; a state lists those that led to it."""
+    return {"id": uuid4().hex, "iteration": meta["iteration"], "steps": meta["steps"]}
+
+
+def continues(later: dict, earlier: dict) -> bool:
+    """Whether the state with meta `later` is `earlier` or was trained on from it."""
+    n = len(earlier["sessions"])
+    if later["run_id"] != earlier["run_id"] or later["sessions"][:n] != earlier["sessions"]:
+        return False
+    left = later["sessions"][n] if len(later["sessions"]) > n else later
+    return progress(earlier) <= progress(left)
+
+
+def check_replaces(meta: dict, old: dict, where: Path) -> None:
+    if not continues(meta, old):
+        raise ConflictError(
+            f"{where} (run {old['run_id']}, iteration {old['iteration']}) is not what this state "
+            f"(run {meta['run_id']}, iteration {meta['iteration']}) was trained on from"
+        )
+
+
+def check_progress(at: object, where: str) -> None:
+    need(isinstance(at, dict), f"{where} is not an object")
     for k in ("iteration", "steps"):
-        need(type(meta.get(k)) is int and meta[k] >= 0, f"{where}: {k} is {meta.get(k)!r}")
+        need(type(at.get(k)) is int and at[k] >= 0, f"{where}: {k} is {at.get(k)!r}")
+
+
+def check_meta(meta: object, where: str) -> None:
+    check_progress(meta, f"{where}: its meta")
+    need(isinstance(meta.get("run_id"), str), f"{where}: it has no run id")
+    sessions = meta.get("sessions")
+    need(isinstance(sessions, list), f"{where}: it lists no sessions")
+    for at in sessions:
+        check_progress(at, f"{where}: a session")
+        need(isinstance(at.get("id"), str), f"{where}: a session has no id")
+    order = [progress(at) for at in (*sessions, meta)]
+    need(order == sorted(order), f"{where}: its sessions are out of order")
     seconds = meta.get("seconds")
     need(type(seconds) in (int, float) and math.isfinite(seconds) and seconds >= 0,
          f"{where}: seconds is {seconds!r}")  # fmt: skip
@@ -195,6 +243,8 @@ def publish(folder: Path, files: dict[str, Path]) -> dict:
     store = folder / STORE
     store.mkdir(exist_ok=True)
     meta = read_meta(files["state"])
+    if (folder / MANIFEST).exists():
+        check_replaces(meta, read_manifest(folder)["meta"], folder / MANIFEST)
     entries = {}
     for name, source in files.items():
         if name in FROZEN and (frozen := meta.get("frozen")):

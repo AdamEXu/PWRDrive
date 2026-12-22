@@ -11,9 +11,9 @@ _python='([^ ]*/)?[Pp]ython[0-9.]*( -[XW] ?[^ ]+| -[BbdEhiIOPqRsSuvx]+)*'
 _uv='([^ ]*/)?uv run( -[^ ]+| (-p|--(python|extra|group|with|project|directory|package|env-file)) [^ ]+)*'
 TRAINERS="^($_python|$_uv( $_python)?) $_job( |\$)"
 
-# Bad options (argparse's 2), mirror.STALE_EXIT and mirror.UNVERIFIED_EXIT: the trainer refused,
-# and starting it again would refuse again.
-REFUSED='2 3 4'
+# Bad options (argparse's 2), mirror.STALE_EXIT, mirror.UNVERIFIED_EXIT and mirror.CONFLICT_EXIT:
+# the trainer refused, and starting it again would refuse again.
+REFUSED='2 3 4 5'
 
 # Run a trainer; after a crash run it again with --resume, up to 5 runs in all.
 train_with_retries() {

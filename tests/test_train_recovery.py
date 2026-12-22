@@ -10,6 +10,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
+from types import SimpleNamespace
 
 import mlx.core as mx
 import numpy as np
@@ -66,10 +67,13 @@ def t9(tmp_path):
     }
 
 
+LINEAGE = {"run_id": "a run", "sessions": [{"id": "its first", "iteration": 0, "steps": 0}]}
+
+
 def kit(root: Path, state: float = 1.0, mate: str | None = MATE, **meta) -> dict[str, Path]:
     """The files of a save, `state` telling one save's checkpoint from another's."""
     root.mkdir(parents=True, exist_ok=True)
-    meta = {"iteration": 40, "steps": 123, "seconds": 600.0} | meta
+    meta = {"iteration": 40, "steps": 123, "seconds": 600.0} | LINEAGE | meta
     meta |= {"pool": {"driver": [mate] if mate else []}}
     files = {
         "driver": policy(root / "driver.npz", 0.5),
@@ -105,6 +109,7 @@ def saved(cls, args, defenders=None, pool=(MATE,)):
     }  # fmt: skip
     if cls is TrainerV6:
         used = {"driver": args.driver, "defender0": t.defenders[0], "defender1": t.defenders[1]}
+        t.meta |= json.loads(json.dumps(LINEAGE))
         t.meta["frozen"] = {k: mirror.sha256(f) for k, f in used.items()}
     t.learners = {"driver": learner()}
     t.save()
@@ -386,6 +391,9 @@ BAD_MANIFESTS = {
     "another driver than the state's": edited(
         lambda m: m["files"].update(driver=m["files"]["defender0"])
     ),
+    "no run id": edited(lambda m: m["meta"].pop("run_id")),
+    "sessions a string": edited(lambda m: m["meta"].update(sessions="s")),
+    "a session past the state": edited(lambda m: m["meta"]["sessions"][0].update(iteration=41)),
     "a pool name a path": edited(lambda m: m["meta"]["pool"].update(driver=["../x.npz"])),
 }
 
@@ -499,9 +507,165 @@ def test_a_checkpoint_from_before_the_hashes_resumes_with_the_files_it_finds(
     monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
     t = saved(TrainerV6, args_for(t9["out"], t9["driver"]))
     shutil.rmtree(laptops["v6"])
-    del t.meta["frozen"]
+    for k in ("frozen", *LINEAGE):
+        del t.meta[k]
     arena_train.Trainer.save(t)
     t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
     t.save()
     manifest, _ = mirror.read(laptops["v6"] / "main")
     assert manifest["meta"]["frozen"]["driver"] == mirror.sha256(t9["driver"])
+
+
+def advance(t: TrainerV6, iteration: int) -> None:
+    name = f"driver_{iteration:05d}.npz"
+    policy(t.dir / "snapshots" / name, float(iteration))
+    t.meta["pool"]["driver"].append(name)
+    t.meta |= {"iteration": iteration, "steps": iteration * 10}
+    t.save()
+
+
+@pytest.fixture
+def places(laptops, t9, tmp_path, monkeypatch):
+    """A run saved at iteration 40 on the T9 and in the laptop copy: resumes it on "t9", or on
+    "laptop" with the T9's run folder out of reach."""
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    saved(TrainerV6, args_for(t9["out"], t9["driver"]))
+    outs = {"t9": t9["out"], "laptop": tmp_path / "laptop_out"}
+    return lambda place: TrainerV6(args_for(outs[place], t9["driver"], "--resume"))
+
+
+def contents(*folders: Path) -> dict[Path, bytes]:
+    return {
+        f: f.read_bytes()
+        for folder in folders for f in folder.rglob("*") if f.is_file() and f.name != "lock"
+    }  # fmt: skip
+
+
+def test_newer_laptop_progress_beats_a_stale_checkpoint_on_the_t9(places, laptops, t9, capsys):
+    advance(places("laptop"), 60)
+    t = places("t9")
+    assert t.meta["iteration"] == 60 and weights(t.pool["driver"]) == [0.5, 60.0]
+    assert "iteration 60" in capsys.readouterr().out
+    assert mirror.read_meta(t9["out"] / "main" / "last.npz")["iteration"] == 60
+    advance(t, 70)
+    assert mirror.read(laptops["v6"] / "main")[0]["meta"]["iteration"] == 70
+
+
+def test_a_checkpoint_newer_than_the_laptop_copy_is_resumed(places, laptops, tmp_path):
+    copy = laptops["v6"] / "main"
+    shutil.copytree(copy, tmp_path / "old")
+    advance(places("t9"), 60)
+    shutil.rmtree(copy)
+    shutil.copytree(tmp_path / "old", copy)
+    t = places("t9")
+    assert t.meta["iteration"] == 60
+    t.save()
+    assert mirror.read(copy)[0]["meta"]["iteration"] == 60
+
+
+@pytest.mark.parametrize(("on_t9", "on_laptop"), [(50, 60), (60, 50), (50, 50)])
+def test_histories_that_went_apart_are_refused(places, laptops, t9, tmp_path, on_t9, on_laptop):
+    copy = laptops["v6"] / "main"
+    shutil.copytree(copy, tmp_path / "old")
+    advance(places("t9"), on_t9)
+    shutil.rmtree(copy)
+    shutil.copytree(tmp_path / "old", copy)
+    advance(places("laptop"), on_laptop)
+    before = contents(copy, t9["out"])
+    with pytest.raises(SystemExit) as e:
+        places("t9")
+    assert e.value.code == mirror.CONFLICT_EXIT
+    assert contents(copy, t9["out"]) == before
+
+
+def test_another_run_of_the_same_name_is_refused(places, laptops, tmp_path):
+    copy = laptops["v6"] / "main"
+    shutil.rmtree(copy)
+    mirror.write(copy, kit(tmp_path / "other", run_id="another run", iteration=60))
+    with pytest.raises(SystemExit) as e:
+        places("t9")
+    assert e.value.code == mirror.CONFLICT_EXIT
+
+
+def test_an_older_save_never_replaces_a_newer_laptop_copy(places, laptops, t9, tmp_path):
+    behind = places("t9")
+    advance(places("laptop"), 60)
+    copy = laptops["v6"] / "main"
+    before = contents(copy)
+    with pytest.raises(SystemExit) as e:
+        advance(behind, 50)
+    assert e.value.code == mirror.CONFLICT_EXIT
+    with pytest.raises(mirror.ConflictError):
+        mirror.write(copy, kit(tmp_path / "older"))
+    assert contents(copy) == before
+
+
+def test_the_second_of_two_trainers_on_one_run_stops_at_its_first_save(places, laptops, t9):
+    first, second = places("t9"), places("t9")
+    advance(first, 50)
+    before = contents(laptops["v6"] / "main")
+    state = (t9["out"] / "main" / "last.npz").read_bytes()
+    with pytest.raises(SystemExit) as e:
+        advance(second, 60)
+    assert e.value.code == mirror.CONFLICT_EXIT
+    assert (t9["out"] / "main" / "last.npz").read_bytes() == state
+    assert contents(laptops["v6"] / "main") == before
+    advance(first, 60)
+
+
+def old_checkpoint(path: Path, iteration: int) -> Path:
+    """A checkpoint as version 6 saved them before runs had ids and hashes."""
+    t = object.__new__(TrainerV6)
+    t.dir = path.parent
+    t.dir.mkdir(parents=True, exist_ok=True)
+    t.meta = {
+        "iteration": iteration, "steps": iteration, "seconds": 1.0, "pool": {"driver": []},
+        "best": {"driver": None},
+    }  # fmt: skip
+    t.learners = {"driver": learner()}
+    arena_train.Trainer.save(t)
+    return path
+
+
+def test_an_old_run_with_its_old_laptop_copy_resumes_and_keeps_its_identity(
+    laptops, t9, monkeypatch
+):
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    last = old_checkpoint(t9["out"] / "main" / "last.npz", 60)
+    spare = laptops["v6"] / "main" / "last.npz"
+    spare.parent.mkdir(parents=True)
+    shutil.copyfile(last, spare)
+    old = last.read_bytes()
+    advance(TrainerV6(args_for(t9["out"], t9["driver"], "--resume")), 70)
+    last.write_bytes(old)
+    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    assert t.meta["iteration"] == 70
+    assert spare.read_bytes() == old
+
+
+def test_an_old_laptop_copy_ahead_of_the_checkpoint_is_not_passed_over(laptops, t9, monkeypatch):
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    old_checkpoint(t9["out"] / "main" / "last.npz", 40)
+    old_checkpoint(laptops["v6"] / "main" / "last.npz", 60)
+    with pytest.raises(SystemExit) as e:
+        TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    assert e.value.code == mirror.CONFLICT_EXIT
+
+
+def test_a_fresh_run_gets_its_own_id(laptops, t9, monkeypatch):
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    monkeypatch.setattr(train_v6, "widen_to_casts", lambda *a, **k: learner())
+    monkeypatch.setattr(train_v6, "calibrate_new", lambda *a: None)
+    env = SimpleNamespace(
+        brain=np.zeros(1), role=np.zeros(1), _obs=np.zeros(1), privileged=lambda: np.zeros(1)
+    )
+    monkeypatch.setattr(TrainerV6, "start_env", lambda self: setattr(self, "env", env))
+    ids = set()
+    for place in ("a", "b"):
+        t = TrainerV6(args_for(t9["out"] / place, t9["driver"]))
+        t.save()
+        ids.add(t.meta["run_id"])
+        t = TrainerV6(args_for(t9["out"] / place, t9["driver"], "--resume"))
+        assert t.meta["run_id"] in ids and len(t.meta["sessions"]) == 2
+        shutil.rmtree(laptops["v6"])
+    assert len(ids) == 2

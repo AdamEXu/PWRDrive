@@ -24,11 +24,13 @@ Every save also keeps on the laptop, in ~/Library/Caches/pwrdrive-v6/RUN, everyt
 loads: the last state, the snapshot it drives beside, version 5's driver and version 2's two
 defenders, with their SHA-256s in `manifest.json` (`mirror`). With the T9 gone, `--resume --out
 FOLDER` on the laptop checks those hashes and resumes from them. Every resume checks the driver,
-the defenders and the snapshot, and takes the laptop's where the original is gone or changed. It
-waits while the machine is
-under heavy thermal pressure, swapping past its limit, short of disk, or, for a run on the T9,
-the T9 is gone. Swap already in use when the run first starts, beyond the 4 GB limit, raises the
-limit to that plus `SWAP_SLACK_MB` for the run.
+the defenders and the snapshot, and takes the laptop's where the original is gone or changed. Of
+the run folder's state and the laptop copy it resumes the one trained on from the other; if
+neither was, or a save would replace such a state, the trainer stops (`mirror.CONFLICT_EXIT`).
+
+The trainer waits while the machine is under heavy thermal pressure, swapping past its limit,
+short of disk, or, for a run on the T9, the T9 is gone. Swap already in use when the run first
+starts, beyond the 4 GB limit, raises the limit to that plus `SWAP_SLACK_MB` for the run.
 """
 
 from __future__ import annotations
@@ -36,9 +38,12 @@ from __future__ import annotations
 import argparse
 import os
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from uuid import uuid4
 
 import mlx.core as mx
 import numpy as np
@@ -185,39 +190,24 @@ class TrainerV6(TrainerV5):
                     "Pass --resume to continue it, or start under another --run."
                 ))  # fmt: skip
         self.dir.mkdir(parents=True, exist_ok=True)
-        if args.resume:
-            try:
-                with mirror.locked(spare):
-                    frozen = self.recover(spare)
-            except mirror.MirrorError as e:
-                mirror.refuse(mirror.UNVERIFIED_EXIT, f"cannot resume {self.dir}: {e}")
-        fresh = not last.exists()
+        tree = self.resume(spare) if args.resume else None
+        fresh = tree is None
         if fresh:
             if args.resume:
                 print(f"nothing to resume in {self.dir} or {spare}; starting fresh", flush=True)
             self.meta = {
                 "iteration": 0, "steps": 0, "seconds": 0.0, "pool": {"driver": []},
-                "best": {"driver": None}, "frozen": self.hash_frozen(),
+                "best": {"driver": None}, "frozen": self.hash_frozen(), "run_id": uuid4().hex,
                 "swap_limit_mb": max(SWAP_LIMIT_MB, swap_used_mb() + SWAP_SLACK_MB),
             }  # fmt: skip
+            self.meta["sessions"] = [mirror.session(self.meta)]
             learner = widen_to_casts(args.init, args.driver, args.lr, args.start_std,
                                      at=ap.V5_EGO_SIZE, count=NEW_INPUTS)  # fmt: skip
             self.learners = {"driver": learner}
         else:
-            digest = mirror.sha256(last)
-            tree, self.meta = read_state(last)
-            self.meta["frozen"] = frozen
             self.learners = {
                 "driver": Learner.restore(tree["driver"], **self.meta["optimizer"]["driver"])
             }
-            self.resumed = {"file": str(last), "sha256": digest} | {
-                k: self.meta[k] for k in ("iteration", "steps", "seconds")
-            }
-            print(
-                f"resuming {last} (sha256 {digest}) at iteration {self.meta['iteration']}, "
-                f"{self.meta['seconds'] / 60:.1f} min",
-                flush=True,
-            )
         self.start_env()
         if fresh:
             mine = (self.env.brain >= 0) & (self.env.role == 0)
@@ -232,33 +222,80 @@ class TrainerV6(TrainerV5):
     def hash_frozen(self) -> dict[str, str]:
         return {k: mirror.sha256(f) for k, f in self.frozen().items()}
 
-    def recover(self, spare: Path) -> dict[str, str] | None:
-        """Make sure that a resume finds all it loads as it was saved: the state, the snapshot it
-        drives beside, version 5's driver and the defenders, each from the laptop copy where the
-        original is gone or changed. Returns the hashes of the driver and defenders, or None if
-        there is nothing to resume."""
-        last, copied = self.dir / "last.npz", (spare / mirror.MANIFEST).exists()
-        if last.exists():
-            manifest = mirror.read_manifest(spare) if copied else None
-            state, meta = last, mirror.read_meta(last)
-        elif copied:
+    def resume(self, spare: Path) -> dict | None:
+        """The state to go on from, and its meta in `self.meta`; None if there is none."""
+        last = self.dir / "last.npz"
+        with self.refusing("resume"), mirror.locked(spare):
+            meta = self.recover(spare)
+            if meta is None:
+                return None
+            digest = mirror.sha256(last)
+            tree, _ = read_state(last)
+        self.meta = meta
+        self.resumed = {"file": str(last), "sha256": digest} | {
+            k: meta[k] for k in ("iteration", "steps", "seconds")
+        }
+        print(
+            f"resuming {last} (sha256 {digest}) at iteration {meta['iteration']}, "
+            f"{meta['seconds'] / 60:.1f} min",
+            flush=True,
+        )
+        meta["sessions"].append(mirror.session(meta))
+        return tree
+
+    @contextmanager
+    def refusing(self, what: str) -> Iterator[None]:
+        try:
+            yield
+        except mirror.ConflictError as e:
+            mirror.refuse(mirror.CONFLICT_EXIT, (
+                f"cannot {what} {self.dir}: {e}. Neither is overwritten: move the one to give up "
+                "elsewhere, then start again with --resume."
+            ))  # fmt: skip
+        except mirror.MirrorError as e:
+            mirror.refuse(mirror.UNVERIFIED_EXIT, f"cannot {what} {self.dir}: {e}")
+
+    def recover(self, spare: Path) -> dict | None:
+        """Put the newer of the run folder's state and the laptop copy's in the run folder, and
+        make sure that a resume finds all it loads as it was saved: the snapshot it drives beside,
+        version 5's driver and the defenders, each from the laptop copy where the original is gone
+        or changed. Returns the state's meta, or None if there is nothing to resume."""
+        last, old = self.dir / "last.npz", spare / "last.npz"
+        manifest = mirror.read_manifest(spare) if (spare / mirror.MANIFEST).exists() else None
+        meta = mirror.read_meta(last) if last.exists() else None
+        if manifest is None and old.exists():
+            self.check_old_copy(old, last, meta)
+        ahead = manifest is not None and (
+            meta is None or not mirror.continues(meta, manifest["meta"])
+        )
+        if ahead:
+            if meta is not None:
+                mirror.check_replaces(manifest["meta"], meta, last)
             manifest, files = mirror.check(spare)
-            state, meta = files["state"], manifest["meta"]
-        elif (spare / "last.npz").exists():
-            raise mirror.MirrorError(
-                f"{spare / 'last.npz'} has no {mirror.MANIFEST} to check it against; copy it into "
-                "the run folder by hand if it is the state to resume"
-            )
-        else:
+            meta = manifest["meta"]
+        if meta is None:
             return None
         kept = manifest["files"] if manifest else {}
         self.recover_mate(spare, meta, kept.get("mate"))
         frozen = meta.get("frozen") or (manifest["meta"]["frozen"] if manifest else None)
-        frozen = self.recover_frozen(spare, frozen, kept)
-        if state != last:
-            mirror.restore(state, kept["state"]["sha256"], last)
-            print(f"recovered {last} from {spare}", flush=True)
-        return frozen
+        meta["frozen"] = self.recover_frozen(spare, frozen, kept)
+        if ahead:
+            mirror.restore(files["state"], kept["state"]["sha256"], last)
+            print(f"recovered {last} from {spare}, at iteration {meta['iteration']}", flush=True)
+        return meta
+
+    def check_old_copy(self, old: Path, last: Path, meta: dict | None) -> None:
+        if meta is None:
+            raise mirror.MirrorError(
+                f"{old} has no {mirror.MANIFEST} to check it against; copy it into the run folder "
+                "by hand if it is the state to resume"
+            )
+        copy = mirror.read_meta(old)
+        if mirror.progress(copy) > mirror.progress(meta):
+            raise mirror.ConflictError(
+                f"{old}, from before laptop copies had a {mirror.MANIFEST}, is at iteration "
+                f"{copy['iteration']}, ahead of {last} at {meta['iteration']}"
+            )
 
     def recover_mate(self, spare: Path, meta: dict, kept: dict | None) -> None:
         if not (names := meta["pool"]["driver"]):
@@ -278,7 +315,9 @@ class TrainerV6(TrainerV5):
                 raise mirror.MirrorError(f"the driver or a defender cannot be read: {e}") from e
         found = {}
         for role, named in self.frozen().items():
-            sources = [named, *(Path(kept[k]["source"]) for k in kept if k == role)]
+            sources = [named]
+            if role in kept:
+                sources.append(Path(kept[role]["source"]))
             found[role] = mirror.find(spare, role, sources, frozen[role])
         self.args.driver = found.pop("driver")
         self.defenders = tuple(found.values())
@@ -329,11 +368,18 @@ class TrainerV6(TrainerV5):
                 self.save()
             time.sleep(20)
 
+    def save(self) -> None:
+        last = self.dir / "last.npz"
+        with self.refusing("save"), mirror.locked(mirror.run_folder(self.laptop, self.args.run)):
+            if last.exists():
+                mirror.check_replaces(self.meta, mirror.read_meta(last), last)
+            super().save()
+
     def mirror(self) -> None:
         files = {"state": self.dir / "last.npz"} | self.frozen()
         if names := self.meta["pool"]["driver"]:
             files["mate"] = self.dir / "snapshots" / names[-1]
-        mirror.write(mirror.run_folder(self.laptop, self.args.run), files)
+        mirror.publish(mirror.run_folder(self.laptop, self.args.run), files)
 
 
 def pick(args: argparse.Namespace) -> None:

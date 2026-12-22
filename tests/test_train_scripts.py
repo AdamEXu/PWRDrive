@@ -42,9 +42,10 @@ def test_a_crash_is_retried_with_an_explicit_resume(tmp_path):
     assert calls == ["train --run main", "train --run main --resume"]
 
 
-def test_a_stale_checkpoint_refusal_ends_the_script_at_once(tmp_path):
-    code, calls = retries(tmp_path, [mirror.STALE_EXIT])
-    assert code == mirror.STALE_EXIT
+@pytest.mark.parametrize("refusal", ["STALE_EXIT", "UNVERIFIED_EXIT", "CONFLICT_EXIT"])
+def test_a_refusal_ends_the_script_at_once(tmp_path, refusal):
+    code, calls = retries(tmp_path, [getattr(mirror, refusal)])
+    assert code == getattr(mirror, refusal)
     assert calls == ["train --run main"]
 
 
