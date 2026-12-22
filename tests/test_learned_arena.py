@@ -14,6 +14,7 @@ from pwrdrive.learned_driving import arena_kernel as ak
 from pwrdrive.learned_driving import contact as ct
 from pwrdrive.learned_driving.arena import ArenaEnv, LegacyObserver, OpponentPool
 from pwrdrive.learned_driving.arena_config import (
+    CMD_QUEUE,
     HELD_OUT_BEHAVIOURS,
     MAX_ROBOTS,
     ArenaConfig,
@@ -472,7 +473,7 @@ def first_motion(delay, jitter, seed=0):
     a = np.zeros((64, MAX_ROBOTS, 3))
     a[:, 0, 0] = 1.0
     K = env._k._replace(decision_ticks=1)
-    for t in range(16):
+    for t in range(2 * CMD_QUEUE):
         # One command, then one tick at a time.
         if t == 0:
             env._k = K
@@ -490,6 +491,21 @@ def test_commands_arrive_after_the_drawn_delay():
     assert (first_motion(6, 0) == 6).all()
     late = first_motion(3, 3)
     assert late.min() == 3 and late.max() <= 6 and len(np.unique(late)) > 1
+
+
+def test_every_accepted_delay_holds_with_a_command_every_tick():
+    longest = CMD_QUEUE - 2
+    for delay in range(longest + 1):
+        assert (first_motion(delay, 0) == delay).all()
+    late = first_motion(10, longest - 10)
+    assert late.min() >= 10 and late.max() <= longest
+
+
+@pytest.mark.parametrize("delay, jitter", [(CMD_QUEUE - 1, 0), (CMD_QUEUE, 0), (10, CMD_QUEUE)])
+def test_a_delay_without_slack_for_a_command_every_tick_is_refused(delay, jitter):
+    with pytest.raises(ValueError, match="delay plus jitter"):
+        late = first_motion(delay, jitter)
+        assert late.min() >= delay, f"obeyed after {late.min():.0f} ticks, not {delay}"
 
 
 def test_200_ms_is_200_ms():
