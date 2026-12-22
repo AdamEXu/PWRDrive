@@ -143,12 +143,31 @@ def test_predict_tflite_preserves_non_640_image_pixels_and_as_bytes():
     out = predict_tflite.decode_detections(boxes, scores, classes, img.shape, scale, left, top)
     assert out == [[1, 0.9, 96.0, 96.0, 192.0, 192.0]]
 
-    # --as-bytes rounds score to 1/256 step and box corners to 640/255 step before pixel rounding
+    raw_box = np.array([[101.2, 202.0, 201.2, 302.0]])
+    step = 640 / 255
+    expected_box = [float(round(round(v / step) * step)) for v in raw_box[0]]
+    assert expected_box == [100.0, 201.0, 201.0, 301.0]
+
     out_bytes = predict_tflite.decode_detections(
-        np.array([[100.0, 200.0, 200.0, 300.0]]), np.array([0.501]), np.array([0]),
+        raw_box, np.array([0.501]), np.array([0]),
         (640, 640, 3), 1.0, 0, 0, as_bytes=("boxes", "scores"),
     )
     assert out_bytes[0][1] == round(round(0.501 * 256) / 256, 5)
+    assert out_bytes[0][2:] == expected_box
+
+    out_boxes_only = predict_tflite.decode_detections(
+        raw_box, np.array([0.501]), np.array([0]),
+        (640, 640, 3), 1.0, 0, 0, as_bytes=("boxes",),
+    )
+    assert out_boxes_only[0][1] == 0.501
+    assert out_boxes_only[0][2:] == expected_box
+
+    out_scores_only = predict_tflite.decode_detections(
+        raw_box, np.array([0.501]), np.array([0]),
+        (640, 640, 3), 1.0, 0, 0, as_bytes=("scores",),
+    )
+    assert out_scores_only[0][1] == round(round(0.501 * 256) / 256, 5)
+    assert out_scores_only[0][2:] == [101.0, 202.0, 201.0, 302.0]
 
 
 def test_queue_sh_driving_pattern_matches_trainers_only():
@@ -188,24 +207,270 @@ def test_queue_sh_driving_pattern_matches_trainers_only():
 def test_committed_candidate_sidecars_are_complete_and_hash_consistent():
     import hashlib
 
+    expected_candidates = {
+        "yolo11s_r2all_s0_fp16.tflite.meta.json",
+        "yolo11s_r2all_s0_int8_mixed.tflite.meta.json",
+        "yolo11n_r23all_s0_masked_int8_mixed.tflite.meta.json",
+    }
     candidates = sorted((TRAIN_DIR / "candidates").glob("*.tflite.meta.json"))
-    assert len(candidates) >= 2
+    assert {p.name for p in candidates} == expected_candidates
     required = {
-        "model", "model_sha256", "weights_sha256", "arm", "seed", "masked",
+        "model", "model_sha256", "weights", "weights_sha256", "arm", "seed", "masked",
         "quantization_mode", "size_bytes", "input_size", "steps", "float_steps", "int8_steps",
         "op_counts_by_dtype", "op_breakdown", "inputs", "outputs", "tool_versions", "eval",
     }
+    bv_root = TRAIN_DIR.parent
+    metas = {}
     for path in candidates:
         raw = path.read_text()
         meta = json.loads(raw, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f"non-JSON constant {c}")))
+        metas[path.name] = meta
         missing = required - set(meta)
         assert not missing, f"{path.name} missing fields: {missing}"
         assert meta["input_size"] == 640
         assert len(meta["inputs"]) == 1 and len(meta["outputs"]) == 3
         assert "val_masked" in meta["eval"] and "mAP50_ci95" in meta["eval"]["val_masked"]
+        assert re.fullmatch(r"[0-9a-f]{64}", meta["model_sha256"])
+        assert re.fullmatch(r"[0-9a-f]{64}", meta["weights_sha256"])
+
+        for model_copy in (
+            bv_root / "results" / "weights" / meta["model"],
+            bv_root / "runs" / "train3" / "export_s6b" / meta["model"],
+        ):
+            if model_copy.exists():
+                assert hashlib.sha256(model_copy.read_bytes()).hexdigest() == meta["model_sha256"]
+
+        weights_path = Path(meta["weights"])
+        if weights_path.exists():
+            assert hashlib.sha256(weights_path.read_bytes()).hexdigest() == meta["weights_sha256"]
+
         if meta["quantization_mode"].startswith("int8"):
+            assert re.fullmatch(r"[0-9a-f]{64}", meta["manifest_sha256"])
             manifest_path = TRAIN_DIR / "calibration" / meta["manifest"]
             assert manifest_path.exists(), f"missing manifest {manifest_path}"
             digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
             assert meta["manifest_sha256"] == digest
+
+    assert (
+        metas["yolo11s_r2all_s0_fp16.tflite.meta.json"]["weights_sha256"]
+        == metas["yolo11s_r2all_s0_int8_mixed.tflite.meta.json"]["weights_sha256"]
+    )
+
+
+def test_predict_preserves_non_640_image_pixels(tmp_path, monkeypatch):
+    import types
+    import predict
+
+    class FakeTensor:
+        def __init__(self, values):
+            self._values = values
+
+        def cpu(self):
+            return self._values
+
+    class FakeBoxes:
+        def __init__(self, cls, conf, xyxy):
+            self.cls = FakeTensor(cls)
+            self.conf = FakeTensor(conf)
+            self.xyxy = FakeTensor(xyxy)
+
+    class FakeResult:
+        def __init__(self, orig_shape, cls, conf, xyxy):
+            self.orig_shape = orig_shape
+            self.boxes = FakeBoxes(cls, conf, xyxy)
+
+    result = FakeResult((600, 960), [1], [0.9123456], [[96.0, 96.0, 192.0, 192.0]])
+    assert predict.format_detections(result) == [[1, 0.91235, 96.0, 96.0, 192.0, 192.0]]
+
+    data_dir = tmp_path / "data"
+    (data_dir / "images" / "val").mkdir(parents=True)
+    cv2.imwrite(str(data_dir / "images" / "val" / "clip_0001.jpg"), np.zeros((600, 960, 3), np.uint8))
+    run_dir = tmp_path / "run_a"
+    (run_dir / "weights").mkdir(parents=True)
+    (run_dir / "weights" / "best.pt").write_bytes(b"")
+    out_dir = tmp_path / "pred_out"
+
+    class FakeYOLO:
+        def __init__(self, _weights):
+            pass
+
+        def predict(self, batch, **_kwargs):
+            assert len(batch) == 1
+            return [result]
+
+    fake_ultralytics = types.ModuleType("ultralytics")
+    fake_ultralytics.YOLO = FakeYOLO
+    monkeypatch.setitem(sys.modules, "ultralytics", fake_ultralytics)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["predict.py", "val", str(out_dir), str(run_dir), "--data", str(data_dir), "--device", "cpu"],
+    )
+    predict.main()
+
+    written = json.loads((out_dir / "run_a.json").read_text())
+    assert written == {"clip_0001.jpg": [[1, 0.91235, 96.0, 96.0, 192.0, 192.0]]}
+
+
+def test_export_rubik_resolves_relative_data_before_chdir(tmp_path, monkeypatch):
+    import types
+    import calibration
+
+    class DummyModule:
+        pass
+
+    class DummyTF(types.ModuleType):
+        float32 = "float32"
+        Module = DummyModule
+
+        @staticmethod
+        def split(*args, **kwargs):
+            return args
+
+        @staticmethod
+        def function(**_kwargs):
+            return lambda fn: fn
+
+        @staticmethod
+        def TensorSpec(*args, **kwargs):
+            return (args, kwargs)
+
+    fake_schema = types.ModuleType("tensorflow.lite.python.schema_py_generated")
+    fake_schema.TensorType = type("TensorType", (), {"UINT8": 3, "FLOAT32": 0})
+    fake_schema.BuiltinOperator = type("BuiltinOperator", (), {})
+    fake_tf = DummyTF("tensorflow")
+    fake_torch = types.ModuleType("torch")
+    fake_torch.nn = types.SimpleNamespace(Module=DummyModule)
+    fake_ultralytics = types.ModuleType("ultralytics")
+    fake_ultralytics.YOLO = object
+    fake_ultralytics_nn = types.ModuleType("ultralytics.nn.modules")
+    fake_ultralytics_nn.C2f = DummyModule
+    fake_ultralytics_tal = types.ModuleType("ultralytics.utils.tal")
+    fake_ultralytics_tal.make_anchors = lambda *a, **k: None
+    fake_litert = types.ModuleType("ai_edge_litert")
+    fake_litert_interp = types.ModuleType("ai_edge_litert.interpreter")
+    fake_litert_interp.Interpreter = object
+
+    for name, mod in {
+        "ai_edge_litert": fake_litert,
+        "ai_edge_litert.interpreter": fake_litert_interp,
+        "onnx": types.ModuleType("onnx"),
+        "onnx2tf": types.ModuleType("onnx2tf"),
+        "tensorflow": fake_tf,
+        "tensorflow.lite": types.ModuleType("tensorflow.lite"),
+        "tensorflow.lite.python": types.ModuleType("tensorflow.lite.python"),
+        "tensorflow.lite.python.schema_py_generated": fake_schema,
+        "tensorflow.lite.tools": types.ModuleType("tensorflow.lite.tools"),
+        "tensorflow.lite.tools.flatbuffer_utils": types.ModuleType("tensorflow.lite.tools.flatbuffer_utils"),
+        "torch": fake_torch,
+        "ultralytics": fake_ultralytics,
+        "ultralytics.nn": types.ModuleType("ultralytics.nn"),
+        "ultralytics.nn.modules": fake_ultralytics_nn,
+        "ultralytics.utils": types.ModuleType("ultralytics.utils"),
+        "ultralytics.utils.tal": fake_ultralytics_tal,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, mod)
+
+    import export_rubik
+
+    proj = tmp_path / "proj"
+    data_dir = proj / "rel_data"
+    (data_dir / "images" / "train").mkdir(parents=True)
+    img_path = data_dir / "images" / "train" / "sample.jpg"
+    cv2.imwrite(str(img_path), np.full((360, 640, 3), 42, np.uint8))
+    manifest_path = proj / "rel_manifest.txt"
+    manifest_path.write_text(f"# test\nimages/train/sample.jpg {calibration.digest(img_path)}\n")
+
+    other_dir = tmp_path / "work"
+    other_dir.mkdir()
+
+    monkeypatch.chdir(proj)
+    resolved_manifest, resolved_data, cal_paths = export_rubik.load_calibration(
+        Path("rel_manifest.txt"), Path("rel_data")
+    )
+    assert resolved_manifest.is_absolute()
+    assert resolved_data.is_absolute()
+    assert all(p.is_absolute() for p in cal_paths)
+
+    monkeypatch.chdir(other_dir)
+    batches = list(export_rubik.calibration_batches(cal_paths))
+    assert len(batches) == 1
+    assert batches[0][0].shape == (1, 640, 640, 3)
+
+
+def test_export_report_bootstrap_matches_score_evaluate_on_tied_quantized_scores():
+    import export_report
+    import score
+
+    q_hi = round(128 / 256, 5)
+    q_lo = round(64 / 256, 5)
+    truth = {
+        "c1_0.jpg": {
+            "cls": np.array([0, 1], int),
+            "box": np.array([[10.0, 10.0, 50.0, 50.0], [100.0, 100.0, 140.0, 140.0]]),
+            "ignore": np.array([[0.0, 200.0, 200.0, 240.0, 240.0]]),
+        },
+        "c1_1.jpg": {
+            "cls": np.array([0], int),
+            "box": np.array([[10.0, 10.0, 50.0, 50.0]]),
+            "ignore": np.zeros((0, 5)),
+        },
+        "c2_0.jpg": {
+            "cls": np.array([0, 1], int),
+            "box": np.array([[10.0, 10.0, 50.0, 50.0], [100.0, 100.0, 140.0, 140.0]]),
+            "ignore": np.zeros((0, 5)),
+        },
+    }
+    pred = {
+        "c1_0.jpg": [
+            [0, q_hi, 10.0, 10.0, 50.0, 50.0],
+            [0, q_hi, 300.0, 300.0, 340.0, 340.0],
+            [0, q_hi, 202.0, 202.0, 238.0, 238.0],
+            [1, q_lo, 100.0, 100.0, 140.0, 140.0],
+        ],
+        "c1_1.jpg": [
+            [0, q_hi, 300.0, 300.0, 340.0, 340.0],
+            [0, q_lo, 10.0, 10.0, 50.0, 50.0],
+        ],
+        "c2_0.jpg": [
+            [0, q_hi, 10.0, 10.0, 50.0, 50.0],
+            [1, q_hi, 300.0, 300.0, 340.0, 340.0],
+        ],
+    }
+
+    threshold = q_lo
+    frames = export_report.outcomes(pred, truth, threshold)
+
+    repeated = ["c1_0.jpg", "c1_1.jpg", "c1_0.jpg"]
+    got = export_report.summary(frames, repeated)
+    ap = score.evaluate(pred, truth, frames=repeated)
+    counts = score.counts(pred, truth, threshold, frames=repeated).sum(0)
+    prec, rec, _ = score.rates(counts)
+    assert got["mAP50"] == pytest.approx(export_report.safe_nanmean(ap[:, 0]), abs=1e-12)
+    assert got["mAP50-95"] == pytest.approx(export_report.safe_nanmean(ap), abs=1e-12)
+    assert got["P"] == pytest.approx(float(prec), abs=1e-12)
+    assert got["R"] == pytest.approx(float(rec), abs=1e-12)
+    assert got["fa_per_img"] == pytest.approx(float(counts[1] / len(repeated)), abs=1e-12)
+
+    s_a, h_a, t_a = frames["c1_0.jpg"][0, 0]
+    s_b, h_b, t_b = frames["c1_1.jpg"][0, 0]
+    s_col = np.concatenate([s_a, s_b])
+    h_col = np.concatenate([h_a, h_b])
+    w_col = np.concatenate([np.full(len(s_a), 2.0), np.full(len(s_b), 1.0)])
+    order = np.argsort(-s_col, kind="stable")
+    tp = np.cumsum((h_col * w_col)[order])
+    recall, precision = tp / (2 * t_a + t_b), tp / np.cumsum(w_col[order])
+    envelope = np.maximum.accumulate(precision[::-1])[::-1]
+    collapsed_ap_c0 = float(np.mean([envelope[i] if i < len(envelope) else 0 for i in np.searchsorted(recall, np.linspace(0, 1, 101))]))
+    assert collapsed_ap_c0 != pytest.approx(float(ap[0, 0]), abs=1e-6)
+
+    for sampled in export_report.draws(truth, rounds=25, seed=0):
+        got_draw = export_report.summary(frames, sampled)
+        ap_draw = score.evaluate(pred, truth, frames=sampled)
+        counts_draw = score.counts(pred, truth, threshold, frames=sampled).sum(0)
+        p_draw, r_draw, _ = score.rates(counts_draw)
+        assert got_draw["mAP50"] == pytest.approx(export_report.safe_nanmean(ap_draw[:, 0]), abs=1e-12)
+        assert got_draw["mAP50-95"] == pytest.approx(export_report.safe_nanmean(ap_draw), abs=1e-12)
+        assert got_draw["P"] == pytest.approx(float(p_draw), abs=1e-12)
+        assert got_draw["R"] == pytest.approx(float(r_draw), abs=1e-12)
+        assert got_draw["fa_per_img"] == pytest.approx(float(counts_draw[1] / len(sampled)), abs=1e-12)
 

@@ -55,6 +55,30 @@ def test_tool_versions_reports_export_stack():
         assert versions.get(key), f"missing tool version for {key}"
 
 
+def test_relative_data_path_survives_chdir():
+    import os
+
+    prev = os.getcwd()
+    with tempfile.TemporaryDirectory() as folder:
+        base = Path(folder)
+        data = base / "rel_data"
+        (data / "images").mkdir(parents=True)
+        img = data / "images" / "a.jpg"
+        cv2.imwrite(str(img), np.zeros((360, 640, 3), np.uint8))
+        manifest = base / "m.txt"
+        manifest.write_text(f"# test\nimages/a.jpg {calibration.digest(img)}\n")
+        work = base / "work"
+        work.mkdir()
+        try:
+            os.chdir(base)
+            _, _, paths = export_rubik.load_calibration(Path("m.txt"), Path("rel_data"))
+            assert all(p.is_absolute() for p in paths)
+            os.chdir(work)
+            assert len(list(export_rubik.calibration_batches(paths))) == 1
+        finally:
+            os.chdir(prev)
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

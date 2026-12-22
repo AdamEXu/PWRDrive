@@ -1,4 +1,4 @@
-"""Write every detection of some trained runs on one split, in pixels of a frame 640 wide. Run inside train/.venv on Side B.
+"""Write every detection of some trained runs on one split, in image-file pixels. Run inside train/.venv on Side B.
 
     .venv/bin/python predict.py val ../runs/train2/pred/val ../runs/train2/main/*_s?
 """
@@ -11,10 +11,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 os.environ.setdefault("YOLO_CONFIG_DIR", str(HERE / ".config"))
 
-from ultralytics import YOLO  # noqa: E402
+
+def format_detections(result):
+    boxes = result.boxes
+    return [
+        [int(c), round(float(s), 5), *(round(float(v), 2) for v in xyxy)]
+        for c, s, xyxy in zip(boxes.cls.cpu(), boxes.conf.cpu(), boxes.xyxy.cpu(), strict=True)
+    ]
 
 
 def main():
+    from ultralytics import YOLO
+
     p = argparse.ArgumentParser()
     p.add_argument("split")
     p.add_argument("out", type=Path)
@@ -38,11 +46,7 @@ def main():
                 model.predict(batch, imgsz=args.imgsz, rect=False, conf=0.001, iou=0.7, max_det=300, device=args.device, verbose=False),
                 strict=True,
             ):
-                boxes, scale = result.boxes, 640 / result.orig_shape[1]
-                found[Path(path).name] = [
-                    [int(c), round(float(s), 5), *(round(float(v) * scale, 2) for v in xyxy)]
-                    for c, s, xyxy in zip(boxes.cls.cpu(), boxes.conf.cpu(), boxes.xyxy.cpu(), strict=True)
-                ]
+                found[Path(path).name] = format_detections(result)
         (args.out / f"{run.name}.json").write_text(json.dumps(found))
         print(run.name, sum(map(len, found.values())), "detections")
 

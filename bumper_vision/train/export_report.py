@@ -65,37 +65,27 @@ def safe_nanmean(values):
     return float(arr[valid].mean()) if valid.any() else float("nan")
 
 
-def summary(frames, weights):
+def summary(frames, sampled_frames):
     ap = np.full((2, len(IOUS)), np.nan)
     for c in (0, 1):
         for k in range(len(IOUS)):
-            scores, hits, w, total = [], [], [], 0.0
-            for f, weight in weights.items():
+            scores, hits, total = [], [], 0
+            for f in sampled_frames:
                 s, h, t = frames[f][c, k]
                 scores.append(s)
                 hits.append(h)
-                w.append(np.full(len(s), weight))
-                total += weight * t
+                total += t
             if not total:
                 continue
-            s, h, w = np.concatenate(scores), np.concatenate(hits), np.concatenate(w)
-            if not len(s):
-                ap[c, k] = 0.0
-                continue
-            order = np.argsort(-s, kind="stable")
-            tp = np.cumsum((h * w)[order])
-            recall, precision = tp / total, tp / np.cumsum(w[order])
-            envelope = np.maximum.accumulate(precision[::-1])[::-1]
-            index = np.searchsorted(recall, np.linspace(0, 1, 101))
-            ap[c, k] = np.mean([envelope[i] if i < len(envelope) else 0 for i in index])
+            s = np.concatenate(scores) if scores else np.empty(0, float)
+            h = np.concatenate(hits) if hits else np.empty(0, int)
+            ap[c, k] = score.average_precision(s, h, total)
     table = np.zeros((2, 3))
     hidden = np.zeros(2)
-    total_frames = 0.0
-    for f, weight in weights.items():
-        total_frames += weight
+    for f in sampled_frames:
         for c in (0, 1):
-            table[c] += weight * np.array(frames[f][c, "at"], float)
-        hidden += weight * np.array(frames[f]["hidden"], float)
+            table[c] += np.array(frames[f][c, "at"], float)
+        hidden += np.array(frames[f]["hidden"], float)
     totals = table.sum(0)
     precision, recall, _ = score.rates(totals)
     return {
@@ -104,7 +94,7 @@ def summary(frames, weights):
         "P": float(precision),
         "R": float(recall),
         "hidden_R": float(hidden[0] / hidden[1]) if hidden[1] > 0 else float("nan"),
-        "fa_per_img": float(totals[1] / max(total_frames, 1.0)),
+        "fa_per_img": float(totals[1] / max(len(sampled_frames), 1)),
     }
 
 
@@ -115,11 +105,11 @@ def draws(truth, rounds, seed=0):
         groups[clip(f)].append(f)
     names = list(groups)
     for _ in range(rounds):
-        weights = defaultdict(float)
-        for i in rng.integers(len(names), size=len(names)):
-            for f in rng.choice(groups[names[i]], len(groups[names[i]])):
-                weights[f] += 1
-        yield dict(weights)
+        yield [
+            f
+            for i in rng.integers(len(names), size=len(names))
+            for f in rng.choice(groups[names[i]], len(groups[names[i]]))
+        ]
 
 
 def clean_json(obj):
@@ -176,16 +166,16 @@ def main():
     gap_keys = ("mAP50", "mAP50-95", "R")
     ci_keys = ("mAP50", "mAP50-95", "P", "R", "hidden_R", "fa_per_img")
     for split in ("val", "test"):
-        whole = {f: 1.0 for f in truth[split]}
+        whole = list(truth[split])
         point = {m: summary(frames[m, split], whole) for m in models}
         abs_draws = defaultdict(list)
         gaps = defaultdict(list)
-        for weights in draws(truth[split], args.rounds):
-            base = summary(frames[args.base, split], weights)
+        for sampled in draws(truth[split], args.rounds):
+            base = summary(frames[args.base, split], sampled)
             for key in ci_keys:
                 abs_draws[args.base, key].append(base[key])
             for m in models[1:]:
-                other = summary(frames[m, split], weights)
+                other = summary(frames[m, split], sampled)
                 for key in ci_keys:
                     abs_draws[m, key].append(other[key])
                 for key in gap_keys:

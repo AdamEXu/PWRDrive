@@ -358,6 +358,12 @@ def write_meta(path, *, weights, manifest, calibration_images, quant_mode, whole
     return meta
 
 
+def load_calibration(manifest, data):
+    manifest = Path(manifest).resolve()
+    data = Path(data).resolve()
+    return manifest, data, read_manifest(manifest, data)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("weights", type=Path)
@@ -379,11 +385,11 @@ def main():
         p.error("--fp16 and --float-only are mutually exclusive")
     if (args.fp16 or args.float_only) and (args.whole or args.float or args.per_tensor):
         p.error("--fp16 / --float-only cannot be combined with INT8 flags (--whole, --float, --per-tensor)")
+    args.data = args.data.resolve()
     if not (args.fp16 or args.float_only):
         if args.manifest is None:
             p.error("--manifest is required for INT8 export")
-        args.manifest = args.manifest.resolve()
-        calibration = read_manifest(args.manifest, args.data)
+        args.manifest, args.data, calibration = load_calibration(args.manifest, args.data)
     else:
         args.manifest = None
         calibration = []
