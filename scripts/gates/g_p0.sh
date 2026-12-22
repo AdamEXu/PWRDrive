@@ -23,9 +23,9 @@ check A-FIX-1   -- uv run python scripts/fixtures.py verify --gate "$GATE"
 check A-BASE-0  -- uv run python scripts/ledger_check.py base-files --baseline a22e8e9 --gate "$GATE"
 check A-BASE-0b -- scripts/gates/inherited.sh "$EVID"
 check A-BASE-1  -- uv run pytest tests/test_golden_session.py --no-skips
-check A-BASE-3  -- uv run python scripts/ledger_check.py run --gate "$GATE" --junit "$EVID/junit.xml"
+check A-BASE-3  -- uv run python scripts/ledger_check.py run --gate "$GATE" --junit "$EVID/junit.xml" --jobs 4
 check A-BASE-6  -- scripts/gates/a_base_6.sh "$EVID" --capture
-check A-BASE-7  -- uv run python scripts/ledger_mutate.py --tranche 1
+check A-BASE-7  -- uv run python scripts/ledger_mutate.py --tranche 1 --jobs 4
 check A-COL-1   -- uv run pytest tests/test_protrusion_collision.py --no-skips -k "not visible"
 check A-BUMP-1  -- uv run python scripts/ledger_check.py run --inventory tests/inventory/bump_37.txt --junit "$EVID/bump.xml"
 check A-COL-V   -- scripts/gates/measure.sh a_col_v "$EVID"

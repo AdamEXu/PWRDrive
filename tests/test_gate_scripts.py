@@ -27,9 +27,9 @@ BLOCK = [
     "uv run python scripts/ledger_check.py base-files --baseline a22e8e9 --gate G-P0",
     "scripts/gates/inherited.sh {EVID}",
     "uv run pytest tests/test_golden_session.py --no-skips",
-    "uv run python scripts/ledger_check.py run --gate G-P0 --junit {EVID}/junit.xml",
+    "uv run python scripts/ledger_check.py run --gate G-P0 --junit {EVID}/junit.xml --jobs 4",
     "scripts/gates/a_base_6.sh {EVID} --capture",
-    "uv run python scripts/ledger_mutate.py --tranche 1",
+    "uv run python scripts/ledger_mutate.py --tranche 1 --jobs 4",
     "uv run pytest tests/test_protrusion_collision.py --no-skips -k not visible",
     "uv run python scripts/ledger_check.py run --inventory tests/inventory/bump_37.txt"
     " --junit {EVID}/bump.xml",
