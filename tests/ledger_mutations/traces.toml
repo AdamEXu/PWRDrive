@@ -1,0 +1,270 @@
+# See scripts/ledger_mutate.py. The rows of the ledger do not name these tests.
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_box_wheel_rays_equal_the_recorded_ones",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''_SUPPORT_TAPER = 0.005'''
+new = '''_SUPPORT_TAPER = 0.05'''
+breaks = "a wheel keeps part of its support 5 cm above the ground, not 5 mm"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)'''
+new = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, -1, gid)'''
+breaks = "the wheel rays see the robot's own box, so a hanging wheel counts as supported"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls",
+  "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[drive]",
+  "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_0p5]",
+  "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[bottom_1p0]",
+  "tests/test_p0_traces.py::test_the_old_box_recording_holds_a_shot_a_capture_and_a_hit_and_resimulates",
+  "tests/test_p0_traces.py::test_the_old_cad_recording_leaves_its_track_at_tick_0_on_the_box_build",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''_SUPPORT_TAPER,
+                0.0,
+                1.0,'''
+new = '''_SUPPORT_TAPER,
+                0.25,
+                1.0,'''
+breaks = "a wheel in the air keeps a quarter of its traction"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_cad_wheel_rays_equal_the_recorded_ones_until_f_split",
+  "tests/test_p0_traces.py::test_cad_support_stays_full_on_the_crest_and_on_the_balls_until_f_split",
+  "tests/test_p0_traces.py::test_no_cad_wheel_ray_ends_on_a_drawn_mesh",
+  "tests/test_p0_traces.py::test_the_old_cad_recording_resimulates_on_the_cad_build_until_f_split",
+  "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[crawl_onto_the_crest]",
+  "tests/test_p0_traces.py::test_a_cad_session_is_the_box_session[full_throttle_no_balls]",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)'''
+new = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, np.array([1, 0, 0, 1, 0, 0], np.uint8), 1, body_id, gid)'''
+breaks = "the rays stop at colliders only: half of the split lands and nobody says so"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_a_cad_session_reaches_the_recorded_states_until_f_split[blue_two]",
+  "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[open_carpet]",
+  "tests/test_p0_traces.py::test_the_rays_and_the_forward_pass_are_the_whole_difference_until_f_split",
+]
+file = "pwrdrive/core/sim.py"
+old = '''wrist_qpos(float(self._wrist.u[i]))
+        mujoco.mj_forward(self._model, self._data)'''
+new = '''wrist_qpos(float(self._wrist.u[i]))'''
+breaks = "the CAD build no longer runs a forward pass after each tick: the other half of the split"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[full_throttle]",
+]
+file = "pwrdrive/core/sim.py"
+old = '''build_model(config, visual=visual)
+        self._data = mujoco.MjData(self._model)'''
+new = '''build_model(config)
+        visual = None
+        self._data = mujoco.MjData(self._model)'''
+breaks = "the two builds are one, as after F-SPLIT, while F-SPLIT is not recorded as landed"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase[strict]",
+  "tests/test_p0_traces.py::test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase[strict_from_reset]",
+  "tests/test_p0_traces.py::test_no_held_command_is_applied_in_a_strict_auto",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''        # The effective command is the oldest queued command (delayed by `depth` ticks).
+        return q[0]'''
+new = '''        return q[-1]'''
+breaks = "commands skip the latency queue, so the one sent before the start no longer leaks"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase[strict_no_auton]",
+]
+file = "pwrdrive/core/sim.py"
+old = '''if self._config.match.strict_auto_lockout:'''
+new = '''if not self._config.match.strict_auto_lockout:'''
+breaks = "a driver without an auton drives through a strict AUTO"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_driver_has_the_robot_again_when_the_strict_auto_is_over",
+]
+file = "pwrdrive/app/cli.py"
+old = '''int(state.match.match_state) == _MATCH_STATE_AUTO'''
+new = '''int(state.match.match_state) >= _MATCH_STATE_AUTO'''
+breaks = "the auton keeps the robot after AUTO"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_without_the_lockout_the_driver_keeps_the_robot_through_auto",
+]
+file = "pwrdrive/app/cli.py"
+old = '''    if config.match.strict_auto_lockout:
+        return [False]'''
+new = '''    if not config.match.strict_auto_lockout:
+        return [False]'''
+breaks = "the sandbox takes the robot away from the driver in AUTO"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_old_box_recording_holds_a_shot_a_capture_and_a_hit_and_resimulates",
+]
+file = "pwrdrive/record/reader.py"
+old = '''intake_active=np.asarray(r["ctrl_intake_active"]'''
+new = '''intake_active=np.asarray(r["ctrl_extake"]'''
+breaks = "the reader hands back the extake column as the intake"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_a_box_recording_made_now_equals_the_old_one",
+]
+file = "pwrdrive/record/schema.py"
+old = '''row["robot_vel"] = np.asarray(state.robot_vel, dtype=np.float64)'''
+new = '''row["robot_vel"] = np.asarray(state.robot_vel, dtype=np.float32)'''
+breaks = "velocities are written in single precision"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_a_box_recording_made_now_equals_the_old_one",
+]
+file = "pwrdrive/record/writer.py"
+old = '''header["match_start_tick"] = int(self.match_start_tick)'''
+new = '''header["match_start_tick"] = int(self.match_start_tick) + 1'''
+breaks = "the header names the tick after the match start"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[fire]",
+]
+file = "pwrdrive/core/intake.py"
+old = '''step = self._feed_speed * _tick_dt()'''
+new = '''step = 0.9 * self._feed_speed * _tick_dt()'''
+breaks = "the feed runs 10% slow, so the preloads leave late"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[capture]",
+]
+file = "pwrdrive/core/intake.py"
+old = '''self._dwell[ball] < ic.dwell_ticks'''
+new = '''self._dwell[ball] <= ic.dwell_ticks'''
+breaks = "a ball has to stay in the mouth one tick longer"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[extake]",
+]
+file = "pwrdrive/core/intake.py"
+old = '''self._extake_cd[i] = ic.extake_interval_ticks'''
+new = '''self._extake_cd[i] = ic.extake_interval_ticks + 1'''
+breaks = "balls are ejected every sixth tick, not every fifth"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_capture_control_stops_driving_with_the_first_ball_0_1_m_from_the_roller",
+]
+file = "tests/scenarios/p0_enable_controls.toml"
+old = '''from = 46'''
+new = '''from = 44'''
+breaks = "the control stops 4 cm early, out of the ball's reach"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_1p0]",
+  "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_2p0]",
+  "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_3p5]",
+  "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[bottom_3p5]",
+  "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[full_throttle_no_balls]",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''brake = np.where(normal > 0.0, self._frame_drag, 0.0) * authority'''
+new = '''brake = np.where(normal > 0.0, 0.5 * self._frame_drag, 0.0) * authority'''
+breaks = "the frame drags half as hard over the bump"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_flightstick_still_turns_the_stored_reports_into_the_stored_controls",
+]
+file = "pwrdrive/control/stick.py"
+old = '''DRIVE_DEADBAND = 0.05'''
+new = '''DRIVE_DEADBAND = 0.06'''
+breaks = "the stick's deadband is 6%"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_flightstick_still_turns_the_stored_reports_into_the_stored_controls",
+]
+file = "pwrdrive/control/flightstick.py"
+old = '''STOW = BUTTON_NAMES.index("Y")'''
+new = '''STOW = BUTTON_NAMES.index("X")'''
+breaks = "the stow button moved"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_recorded_states_still_make_the_recorded_pictures[blue_two]",
+]
+file = "pwrdrive/core/model.py"
+old = '''"fovy": f"{fovy:.5f}"'''
+new = '''"fovy": f"{1.01 * fovy:.5f}"'''
+breaks = "the top-down camera sees 1% more of the field"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_recorded_states_still_make_the_recorded_pictures[red_six]",
+]
+file = "pwrdrive/config/models.py"
+old = '''driver_eye_height: float = 2.20'''
+new = '''driver_eye_height: float = 2.25'''
+breaks = "the driver's eye is 5 cm higher"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_a_cad_session_reaches_the_recorded_states_until_f_split[red_six]",
+]
+file = "pwrdrive/core/sim.py"
+old = '''ang = (-float(turret[i]) + np.pi)'''
+new = '''ang = (float(turret[i]) + np.pi)'''
+breaks = "the drawn turret turns the wrong way"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[turning_over_the_bump]",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''_TREAD_TOUCH = 0.002'''
+new = '''_TREAD_TOUCH = 0.004'''
+breaks = "a wheel 4 mm above the ground still drives"

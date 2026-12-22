@@ -242,14 +242,14 @@ def first_difference(a: np.ndarray, b: np.ndarray) -> int | None:
 
 @contextlib.contextmanager
 def ray_calls():
-    """Every ray cast while this is open: (body it leaves out, geom hit or -1, distance)."""
+    """Every ray cast while this is open: (geom hit or -1, distance)."""
     import mujoco
 
     real, calls = mujoco.mj_ray, []
 
     def cast(model, data, start, direction, groups, static, body, geom, *rest):
         distance = real(model, data, start, direction, groups, static, body, geom, *rest)
-        calls.append((int(body), int(geom[0]), float(distance)))
+        calls.append((int(geom[0]), float(distance)))
         return distance
 
     mujoco.mj_ray = cast
@@ -277,14 +277,12 @@ def play_with_rays(case: Case, build: str, *, ticks: int | None = None) -> tuple
     with ray_calls() as calls:
 
         def each(sim, trace) -> None:
-            by_robot = [[c for c in calls if c[0] == b] for b in sim._body_ids]
-            if [len(rows) for rows in by_robot] != [4] * len(by_robot) or len(calls) != sum(
-                map(len, by_robot)
-            ):
+            if len(calls) != 4 * len(sim._body_ids):
                 raise RuntimeError(f"expected one ray per wheel and tick, saw {len(calls)} rays")
+            by_robot = [calls[4 * i : 4 * i + 4] for i in range(len(sim._body_ids))]
             trace.note(
-                ray_geom=np.array([[name(g) for _, g, _ in rows] for rows in by_robot], np.int32),
-                ray_distance=[[d for *_, d in rows] for rows in by_robot],
+                ray_geom=np.array([[name(g) for g, _ in rows] for rows in by_robot], np.int32),
+                ray_distance=[[d for _, d in rows] for rows in by_robot],
                 support=sim._drivetrain.wheel_support(),
             )
             calls.clear()

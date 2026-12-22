@@ -138,7 +138,9 @@ def held_in_auto(trace) -> list[int]:
 
 @BOX
 @pytest.mark.parametrize(
-    "case, leaked", [("strict", [50, 51]), ("strict_no_auton", [50]), ("strict_from_reset", [1])]
+    "case, leaked",
+    [("strict", [50, 51]), ("strict_no_auton", [50]), ("strict_from_reset", [1])],
+    ids=["strict", "strict_no_auton", "strict_from_reset"],
 )
 def test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase(case, leaked, recorded):
     trace = p0.play_lockout(LOCKOUT[case])
@@ -243,6 +245,7 @@ ENABLED = p0.load_cases("p0_enable_controls")
         ("capture", [162, 185], [55, 57], [], (0.8, 0.9)),
         ("extake", [], [], [0, 5, 10], (0.0, 0.01)),
     ],
+    ids=["fire", "drive", "capture", "extake"],
 )
 def test_an_enabled_robot_repeats_its_control_trace(
     case, fired, captured, extaked, metres, recorded
@@ -280,6 +283,7 @@ BUMP = p0.load_cases("p0_bump_outcomes")
         ("bottom_1p0", 1.0, ("CROSSED", 181)),
         ("bottom_3p5", 3.5, ("CROSSED", 82)),
     ],
+    ids=["top_0p5", "top_1p0", "top_2p0", "top_3p5", "bottom_1p0", "bottom_3p5"],
 )
 def test_a_bump_crossing_ends_as_recorded(case, commanded, outcome, recorded):
     kept, about = recorded("BUMP-OUTCOMES-V1", f"{case}/")
