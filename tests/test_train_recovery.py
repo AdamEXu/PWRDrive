@@ -736,7 +736,7 @@ def test_a_refused_start_writes_nothing(kind, laptops, t9, tmp_path):
     assert contents(tmp_path) == before
 
 
-@pytest.mark.parametrize(("kind", "other"), permutations(KINDS, 2), ids=lambda k: k.name)
+@pytest.mark.parametrize(("kind", "other"), list(permutations(KINDS, 2)), ids=lambda k: k.name)
 def test_another_versions_run_is_refused_wherever_it_is(kind, other, laptops, t9, tmp_path, capsys):
     saved(other, args_for(other, t9["out"], t9["driver"]), t9["defenders"])
     before = contents(tmp_path)
