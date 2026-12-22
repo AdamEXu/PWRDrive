@@ -27,6 +27,48 @@ refuse_another_run() {
     done
 }
 
+# Wait for the GPU lock and take it for the script named $1 ("BRANCH SCRIPT"). It goes with this
+# shell, except that a run that succeeds leaves it in place while $lock.hold exists, for an
+# evaluation; delete both after that. A lock whose script was killed is taken over by the next run
+# of the same script; any other is waited for.
+take_gpu_lock() {
+    claim="driving: $1 pid $$, $(date)"
+    trap 'release_gpu_lock $?' EXIT
+    trap 'exit 1' INT TERM HUP
+    # noclobber creates the file with O_EXCL: of several scripts only one can.
+    until (set -C; echo "$claim" > "$lock") 2>/dev/null; do
+        clear_dead_lock "$1" && continue
+        say "waiting for the GPU lock: $(cat "$lock" 2>/dev/null)"
+        sleep 60
+    done
+}
+
+release_gpu_lock() {
+    [ "$(cat "$lock" 2>/dev/null)" = "$claim" ] || return
+    if [ "$1" -eq 0 ] && [ -e "$lock.hold" ]; then
+        say "lock kept for the evaluation; delete $lock and $lock.hold after it"
+    else
+        rm -f "$lock.hold" "$lock"
+        say "lock released"
+    fi
+}
+
+# One script at a time, or a second one could delete the lock that the first took meanwhile.
+clear_dead_lock() (
+    trap '' INT TERM HUP
+    mkdir "$lock.clearing" 2>/dev/null || exit 1
+    lock_is_dead "$1" && rm "$lock"
+    cleared=$?
+    rmdir "$lock.clearing"
+    exit $cleared
+)
+
+# The hold is looked at last: a script that succeeds makes it before it ends.
+lock_is_dead() {
+    pid=$(sed -n "s|^driving: $1 pid \([0-9][0-9]*\),.*|\1|p" "$lock" 2>/dev/null)
+    [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && [ ! -e "$lock.hold" ]
+}
+
 # Run a trainer; after a crash run it again with --resume, up to 5 runs in all.
 train_with_retries() {
     "$@"

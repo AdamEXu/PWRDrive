@@ -1,10 +1,10 @@
 #!/bin/sh
 # Train version 6 (pwrdrive.learned_driving.train_v6) and pick its driver, holding the GPU lock
-# that the bumper queue waits on. While the hold file exists the lock outlives this script, for
-# the evaluation that follows. Options after the minutes go to the trainer: after a stop, run it
-# again with --resume. The run is always main in the default folder, because the picker reads it
-# there: --run and --out are refused. A trainer that refuses to start ends the script; one that
-# crashes is started again with --resume.
+# that the bumper queue waits on. When it succeeds the lock stays, for the evaluation that follows:
+# delete GPU_LOCK_DRIVING and GPU_LOCK_DRIVING.hold after that. Options after the minutes go to the
+# trainer: after a stop, run it again with --resume. The run is always main in the default folder,
+# because the picker reads it there: --run and --out are refused. A trainer that refuses to start
+# ends the script; one that crashes is started again with --resume.
 #   nohup sh scripts/learned_driving/train_v6.sh 240 > runs/learned_driving/v6/train/main.out 2>&1 &
 #   nohup sh scripts/learned_driving/train_v6.sh 240 --resume >> runs/learned_driving/v6/train/main.out 2>&1 &
 cd "$(dirname "$0")/../.." || exit 1
@@ -13,17 +13,9 @@ refuse_another_run "$@"
 minutes=${1:-240}
 [ $# -ge 1 ] && shift
 lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
-hold=$lock.hold
 
 until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
-while [ -e "$lock" ] && ! grep -q "^driving: feat/driver-v6" "$lock"; do
-    say "waiting for the GPU lock: $(cat "$lock")"
-    sleep 60
-done
-echo "driving: feat/driver-v6 train_v6.sh pid $$, $(date)" > "$lock"
-touch "$hold"
-trap '[ -e "$hold" ] || { rm -f "$lock"; say "lock released"; }' EXIT
-trap 'exit 1' INT TERM HUP
+take_gpu_lock "feat/driver-v6 train_v6.sh"
 while pgrep -f "$TRAINERS" >/dev/null; do
     say "waiting for another GPU training job to finish"
     sleep 30
@@ -42,4 +34,5 @@ if [ ! -e runs/learned_driving/v6/driver.npz ]; then
     say "picking"
     nice -n 15 caffeinate -i uv run python -m $P pick --run main --to runs/learned_driving/v6/driver.npz --threads 6 || exit 1
 fi
+touch "$lock.hold"
 say "done"
