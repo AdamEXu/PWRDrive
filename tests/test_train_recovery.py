@@ -15,7 +15,7 @@ import mlx.core as mx
 import numpy as np
 import pytest
 
-from pwrdrive.learned_driving import mirror, train_2026, train_v5, train_v6
+from pwrdrive.learned_driving import arena_train, mirror, train_2026, train_v5, train_v6
 from pwrdrive.learned_driving.arena_train import Frozen, Learner
 from pwrdrive.learned_driving.train_2026 import Trainer2026
 from pwrdrive.learned_driving.train_v5 import TrainerV5
@@ -71,13 +71,14 @@ def kit(root: Path, state: float = 1.0, mate: str | None = MATE, **meta) -> dict
     root.mkdir(parents=True, exist_ok=True)
     meta = {"iteration": 40, "steps": 123, "seconds": 600.0} | meta
     meta |= {"pool": {"driver": [mate] if mate else []}}
-    np.savez(root / "last.npz", w=np.full(3, state), meta=json.dumps(meta))
     files = {
-        "state": root / "last.npz",
         "driver": policy(root / "driver.npz", 0.5),
         "defender0": policy(root / "defender.npz", 1.0),
         "defender1": policy(root / "defender_lawful.npz", 2.0),
     }
+    meta["frozen"] = {k: mirror.sha256(f) for k, f in files.items()}
+    files["state"] = root / "last.npz"
+    np.savez(files["state"], w=np.full(3, state), meta=json.dumps(meta))
     if mate:
         files["mate"] = policy(root / "snapshots" / mate, 3.0)
     return files
@@ -102,6 +103,9 @@ def saved(cls, args, defenders=None, pool=(MATE,)):
         "iteration": 40, "steps": 123, "seconds": 600.0, "pool": {"driver": list(pool)},
         "best": {"driver": None},
     }  # fmt: skip
+    if cls is TrainerV6:
+        used = {"driver": args.driver, "defender0": t.defenders[0], "defender1": t.defenders[1]}
+        t.meta["frozen"] = {k: mirror.sha256(f) for k, f in used.items()}
     t.learners = {"driver": learner()}
     t.save()
     return t
@@ -379,6 +383,9 @@ BAD_MANIFESTS = {
     "another mate": edited(lambda m: m["files"]["mate"].update(source="/x/driver_00020.npz")),
     "meta not the state's": edited(lambda m: m["meta"].update(iteration=41)),
     "iteration a string": edited(lambda m: m["meta"].update(iteration="40")),
+    "another driver than the state's": edited(
+        lambda m: m["files"].update(driver=m["files"]["defender0"])
+    ),
     "a pool name a path": edited(lambda m: m["meta"]["pool"].update(driver=["../x.npz"])),
 }
 
@@ -411,3 +418,90 @@ def test_a_run_saved_before_its_first_snapshot_has_no_mate(laptops, t9, tmp_path
     shutil.rmtree(t9["root"])
     t = TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume"))
     assert [float(np.array(f.net["w"])[0, 0]) for f in t.pool["driver"]] == [0.5, 0.5]
+
+
+def weights(pool: list[Frozen]) -> list[float]:
+    return [float(np.array(f.net["w"])[0, 0]) for f in pool]
+
+
+@pytest.fixture
+def recovered(laptops, t9, tmp_path):
+    """Options that resume, in a laptop folder, a run whose T9 is gone; it was saved there once."""
+    saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"])
+    shutil.rmtree(t9["root"])
+    TrainerV6(args_for(tmp_path / "recovered", t9["driver"], "--resume")).save()
+    return lambda: args_for(tmp_path / "recovered", t9["driver"], "--resume")
+
+
+def test_a_recovered_run_goes_on_and_restarts_again_and_again(recovered, laptops):
+    for iteration in (50, 60, 70):
+        t = TrainerV6(recovered())
+        assert t.meta["iteration"] == iteration - 10
+        for later in (5, 10):
+            t.draw_pool()
+            assert weights(t.pool["driver"]) == [0.5, 3.0]
+            assert weights(t.pool["defender"]) == [1.0, 2.0]
+            t.meta["iteration"] = iteration - 10 + later
+            t.save()
+        mirror.read(laptops["v6"] / "main")
+
+
+def test_a_restart_brings_back_a_missing_snapshot(recovered, tmp_path):
+    mate = tmp_path / "recovered" / "main" / "snapshots" / MATE
+    for damage in (Path.unlink, lambda f: f.write_bytes(b"damaged")):
+        damage(mate)
+        assert weights(TrainerV6(recovered()).pool["driver"]) == [0.5, 3.0]
+
+
+@pytest.mark.parametrize("role", ["driver", "defender0", "defender1", "mate"])
+def test_a_restart_refuses_when_a_needed_file_is_nowhere(recovered, laptops, tmp_path, role):
+    _, files = mirror.read(laptops["v6"] / "main")
+    files[role].write_bytes(b"damaged")
+    (tmp_path / "recovered" / "main" / "snapshots" / MATE).unlink()
+    with pytest.raises(SystemExit) as e:
+        TrainerV6(recovered())
+    assert e.value.code == mirror.UNVERIFIED_EXIT
+
+
+def test_a_resume_on_the_t9_uses_the_driver_it_was_trained_with(laptops, t9, monkeypatch):
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    saved(TrainerV6, args_for(t9["out"], t9["driver"]))
+    policy(t9["driver"], 9.0)
+    policy(t9["defenders"][1], 9.0)
+    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    assert weights(t.pool["driver"]) == [0.5, 3.0] and weights(t.pool["defender"]) == [1.0, 2.0]
+
+
+def test_a_resume_without_a_laptop_copy_still_checks_the_driver(laptops, t9, monkeypatch):
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    saved(TrainerV6, args_for(t9["out"], t9["driver"]))
+    shutil.rmtree(laptops["v6"])
+    TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    policy(t9["driver"], 9.0)
+    with pytest.raises(SystemExit) as e:
+        TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    assert e.value.code == mirror.UNVERIFIED_EXIT
+
+
+def test_a_save_uses_its_own_copy_of_a_driver_that_changed_since(laptops, t9):
+    t = saved(TrainerV6, args_for(t9["out"], t9["driver"]), t9["defenders"])
+    before = mirror.sha256(t9["driver"])
+    for change in (lambda f: policy(f, 9.0), Path.unlink):
+        change(t9["driver"])
+        t.save()
+        manifest, _ = mirror.read(laptops["v6"] / "main")
+        assert manifest["files"]["driver"]["sha256"] == before
+
+
+def test_a_checkpoint_from_before_the_hashes_resumes_with_the_files_it_finds(
+    laptops, t9, monkeypatch
+):
+    monkeypatch.setattr(TrainerV6, "defenders", t9["defenders"])
+    t = saved(TrainerV6, args_for(t9["out"], t9["driver"]))
+    shutil.rmtree(laptops["v6"])
+    del t.meta["frozen"]
+    arena_train.Trainer.save(t)
+    t = TrainerV6(args_for(t9["out"], t9["driver"], "--resume"))
+    t.save()
+    manifest, _ = mirror.read(laptops["v6"] / "main")
+    assert manifest["meta"]["frozen"]["driver"] == mirror.sha256(t9["driver"])
