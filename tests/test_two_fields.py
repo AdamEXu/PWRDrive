@@ -11,6 +11,7 @@ import pytest
 from pwrdrive.core.bump_shape import bump_shape
 from pwrdrive.config.models import Config
 from pwrdrive.learned_driving.bumper_tick import OLD_BUMP, bumper_record
+from pwrdrive.learned_driving.field import load_field as load_plan
 from pwrdrive.learned_driving.field_mix import jittered_game
 from pwrdrive.learned_driving.human_config import game
 from pwrdrive.sim2d.bumpers import BumperSim, load_bump, load_field
@@ -87,3 +88,10 @@ def test_an_old_recording_is_simulated_on_its_own_field_with_its_own_drag():
     kind = next(c for c in vars(reader).values() if hasattr(c, "rebuild_config"))
     config = kind.rebuild_config(SimpleNamespace(header=SimpleNamespace(config=raw)))
     assert config.field_file == OLD and not config.robot_params.belly_drag_at_contact
+
+
+@pytest.mark.parametrize("bump_mps", [0.0, 1.5])
+@pytest.mark.parametrize("plan", ["rebuilt_2026_plan.toml", "rebuilt_2026_v2_plan.toml"])
+def test_drivers_can_load_both_maps_whether_or_not_they_cross_bumps(plan, bump_mps):
+    arrays = load_plan(FIELDS / plan, bump_mps=bump_mps).arrays
+    assert np.isfinite(arrays.nav_d).all()
