@@ -8,7 +8,6 @@ Every robot has the drivetrain of the MuJoCo simulator and the outline of a real
 from __future__ import annotations
 
 import json
-import math
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
@@ -16,6 +15,7 @@ from pathlib import Path
 import numba as nb
 import numpy as np
 
+from pwrdrive.bump_shape import bump_shape
 from pwrdrive.config.models import DomainRandomization, RobotParams
 from pwrdrive.dynamics import from_robot_params
 
@@ -24,26 +24,24 @@ from .outlines import Detections, Outlines, ground_truth, outlines
 from .robots import Robots, load_robots
 
 REPO = Path(__file__).resolve().parents[2]
-FIELD_2026 = REPO / "assets" / "field" / "rebuilt_2026.toml"
+FIELD_2026 = REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
 BUMP_FIT = Path(__file__).with_name("bump_fit.json")
+BUMP_FIT_OLD = Path(__file__).with_name("bump_fit_old.json")  # for the bump of rebuilt_2026.toml
 TICK = ph.DT * ph.SUBSTEPS
 # A, what MuJoCo's idle robot draws beside the drive motors, less the load the open-circuit voltage
 # was measured under (`Sim.power_state` after a second and a half at rest).
 IDLE_AMPS = 9.4606291
-CREST = 0.05  # m, half the flat top of MuJoCo's bump
-# m, half depth and half width of the real bump: 1.1276 deep, and MuJoCo's is 0.377 too wide.
-REAL_BUMP = (0.5638, 0.5 * (2.2333 - 0.377))
 
 
-def load_bump(path: Path = BUMP_FIT) -> np.ndarray:
-    """The parameters `parity.fit_bump` found, in the order of `physics.BUMP_KEYS`."""
-    found = json.loads(path.read_text())["parameters"]
+def load_bump(lip: float) -> np.ndarray:
+    """The parameters `parity.fit_bump` found for a bump with this lip, in the order of
+    `physics.BUMP_KEYS`. Only the old, wrong bump has none."""
+    found = json.loads((BUMP_FIT if lip > 0.0 else BUMP_FIT_OLD).read_text())["parameters"]
     return np.array([found[k] for k in ph.BUMP_KEYS])
 
 
-def load_field(path: str | Path = FIELD_2026, *, mujoco_bumps: bool = False) -> ph.Field:
-    """The field's structures as MuJoCo collides with them. MuJoCo's bumps are 0.21 m too long and
-    0.38 m too wide; `mujoco_bumps` keeps them so, to compare the two simulators."""
+def load_field(path: str | Path = FIELD_2026) -> ph.Field:
+    """The field's structures as MuJoCo collides with them."""
     from pwrdrive.core.model import trench_legs  # loads MuJoCo, which a trainer does without
 
     with Path(path).open("rb") as fh:
@@ -64,14 +62,13 @@ def load_field(path: str | Path = FIELD_2026, *, mujoco_bumps: bool = False) -> 
     for tr in raw.get("trenches", []):
         boxes += [leg[1:] for leg in trench_legs(tr)]
         gates.append((*tr["center"], tr["depth_x"] / 2, tr["clear_span"] / 2))
-    bumps, height = [], 0.0
+    bumps, height, top, lip = [], 0.0, 0.0, 0.0
     for b in raw.get("bumps", []):
-        height = b["height"]
-        run = height / math.tan(math.radians(b["ramp_angle_deg"]))
-        half = (run + CREST, b["width_y"] / 2) if mujoco_bumps else REAL_BUMP
-        bumps.append((*b["center"], *half))
+        shape = bump_shape(b)
+        height, top, lip = shape.height, shape.top, shape.lip
+        bumps.append((*b["center"], shape.half_depth, b["width_y"] / 2))
     solid = ph.solids([ph.box(*b) for b in boxes + gates])
-    return ph.Field(*solid, len(boxes), np.array(bumps, float).reshape(-1, 4), float(height), CREST)
+    return ph.Field(*solid, len(boxes), np.array(bumps, float).reshape(-1, 4), height, top, lip)
 
 
 def motor() -> ph.Motor:
@@ -114,7 +111,8 @@ class BumperSim:
         self.table = table if table is not None else load_robots()
         self.randomize, self.friction, self.detector = randomize, friction, detector
         self.threads = threads
-        self.motor, self.bump = motor(), bump if bump is not None else load_bump()
+        self.motor = motor()
+        self.bump = bump if bump is not None else load_bump(self.field.lip)
         w, r, f = self.w, self.r, np.zeros
         self.state = ph.State(
             pose=f((w, r, 3)), vel=f((w, r, 3)), az=f((w, r, 4)), set_az=f((w, r, 4)),

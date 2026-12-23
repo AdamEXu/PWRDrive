@@ -70,7 +70,7 @@ class Arena:
             lot = load_field(folder / "open.toml").arrays
             self.F = lot._replace(bound=lot.bound + np.array([0.0, 0.0, 1e3]))
         else:
-            self.F = load_field(folder / "rebuilt_2026_plan.toml", bump_mps=1.5).arrays
+            self.F = load_field(folder / "rebuilt_2026_v2_plan.toml", bump_mps=1.5).arrays
         self.K = arena_kernel_config(ArenaConfig(), dict.fromkeys(("primary", "driver", "defender"),
                                                                   (1.0,)))  # fmt: skip
         rand = ArenaRandomization.nominal()

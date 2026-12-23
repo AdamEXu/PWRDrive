@@ -7,21 +7,24 @@ The arena keeps everything else: its command delays, its rules and scores, its o
 from __future__ import annotations
 
 import math
+import tomllib
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
 from pwrdrive.config.models import RobotParams
 from pwrdrive.sim2d import physics as ph
-from pwrdrive.sim2d.bumpers import CREST, IDLE_AMPS, load_bump, motor
+from pwrdrive.sim2d.bumpers import IDLE_AMPS, load_bump, motor
 from pwrdrive.sim2d.robots import load_robots
 
 from .contact import TOUCH_GAP
 from .geometry import njit
 from .pose_error import MAX_TAGS, tags
 
-# 2026's bump, `assets/field/rebuilt_2026.toml`; no other season's field file has one.
-BUMP_HEIGHT = 0.16542
+BUMP_SHAPE = ("height", "half_top", "lip")
+# `rebuilt_2026_plan.toml` does not say. No other season's field has a bump.
+OLD_BUMP = (0.16542, 0.05, 0.0)
 _RP = RobotParams()
 _A0 = _RP.accel_a0 * _RP.mass / _RP.drive_efficiency
 
@@ -51,6 +54,7 @@ BUMPERS = np.dtype(
         ("on", "i8"), ("detected", "i8"), ("pose_error", "i8"),
         ("tags", "f8", (MAX_TAGS, 3)), ("n_tags", "i8"), ("touch_gap", "f8"), ("kinds", "i8"),
         ("motor", "f8", (len(ph.Motor._fields),)), ("bump", "f8", (len(ph.BUMP_KEYS),)),
+        ("bump_shape", "f8", (len(BUMP_SHAPE),)),
         ("cdf", "f8", (MAX_KINDS,)), ("our_cdf", "f8", (MAX_KINDS,)), ("half", "f8", (MAX_KINDS,)),
         ("mass", "f8", (MAX_KINDS,)), ("moi", "f8", (MAX_KINDS,)),  # NaN: drawn
         ("verts", "f8", (*_ROW, ph.MAX_VERTS, 2)), ("count", "i8", _ROW), ("radius", "f8", _ROW),
@@ -61,11 +65,25 @@ BUMPERS = np.dtype(
 )  # fmt: skip
 
 
+def _bump_shape(field: str | None) -> tuple[float, ...]:
+    raw = {} if field is None else tomllib.loads(Path(field).read_text())
+    for z in raw.get("terrain", []):
+        if z["kind"] == "bump" and "lip" in z:
+            return tuple(z[k] for k in BUMP_SHAPE)
+    return OLD_BUMP
+
+
 @lru_cache(maxsize=16)
 def bumper_record(
-    on: bool, detected: bool, table: str | None = None, tagged_field: str | None = None
+    on: bool,
+    detected: bool,
+    table: str | None = None,
+    tagged_field: str | None = None,
+    *,
+    field: str | None = None,
 ) -> np.ndarray:
-    """`tagged_field`: the field file whose tags `pose_error` sees; None switches that off."""
+    """`tagged_field`: the field file whose tags `pose_error` sees; None switches that off.
+    `field`: the one whose bumps are driven over."""
     out = np.zeros(1, BUMPERS)
     r = out[0]
     r["on"], r["detected"], r["touch_gap"] = on, detected, TOUCH_GAP
@@ -80,7 +98,8 @@ def bumper_record(
         raise ValueError(f"{n} robots in the table, at most {MAX_KINDS}")
     # A robot's top speed is the arena's to draw, and its commands are clipped to it there.
     r["motor"] = motor()._replace(max_vel=1e9, max_omega=1e9)
-    r["bump"], r["kinds"] = load_bump(), n
+    r["bump_shape"] = shape = _bump_shape(field)
+    r["bump"], r["kinds"] = load_bump(shape[2]), n
     r["cdf"] = r["our_cdf"] = 1.0
     r["cdf"][: n - 1] = np.cumsum(t.weight)[:-1]
     r["our_cdf"][: n - 1] = np.cumsum(t.ours)[:-1]
@@ -130,8 +149,8 @@ def bodies(w, F, B, cs):
     M = ph.Motor(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], q[11], q[12],
                  q[13], q[14], q[15], q[16], q[17])  # fmt: skip
     Sh = ph.Shapes(B.verts, B.count, B.radius, B.soft, B.parts, B.reach, B.tall)
-    Fd = ph.Field(F.solid_v, F.solid_h, F.solid_n, F.solid_n.shape[0], F.bump_box, BUMP_HEIGHT,
-                  CREST)  # fmt: skip
+    Fd = ph.Field(F.solid_v, F.solid_h, F.solid_n, F.solid_n.shape[0], F.bump_box, B.bump_shape[0],
+                  B.bump_shape[1], B.bump_shape[2])  # fmt: skip
     crosses = np.ones(n, np.bool_)
     crosses[0] = F.bump_mps > 0.0
     w.b_n[0], w.b_friction[0] = n, w.friction
