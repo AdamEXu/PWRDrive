@@ -107,6 +107,7 @@ from pwrdrive.core.randomize import nominal as nominal_domain
 from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
 from pwrdrive.core.shooting import ShootingSystem, ShotResult
+from pwrdrive.core.substeps import Substeps, why_not
 from pwrdrive.dynamics import (
     FlywheelState,
     PowerParams,
@@ -115,6 +116,8 @@ from pwrdrive.dynamics import (
     from_mechanism_config,
     step_flywheel,
 )
+
+_MJ_STEP = mujoco.mj_step
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -413,6 +416,8 @@ class Sim:
         self._fuel = FuelSystem(self._model, config, self._field)
         self._intake = IntakeSystem(config, self._fuel, self._field)
         self._shooting = ShootingSystem(config, self._fuel, self._field)
+
+        self._fast: Substeps | None = None  # from the first reset on
 
         # Per-robot scoring alliance + config-alliance name (for chute policy / HUD).
         self._robot_alliance: list[Alliance] = [
@@ -758,6 +763,9 @@ class Sim:
         else:
             self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
+        if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
+            self._fast = Substeps(self._model, self._data, self._drivetrain, self._intake.ours)
+            self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
         # error is zero at t=0 by construction and everything after that is accumulation.
@@ -1003,10 +1011,7 @@ class Sim:
             qa = self._qpos_adr[i]
             self._pre_free_qpos[i] = self._data.qpos[qa : qa + 7]
 
-        for _ in range(self._substeps):
-            self._drivetrain.apply_substep(self._data, effective, self._dt)
-            self._intake.apply_substep(self._data, self._dt)
-            mujoco.mj_step(self._model, self._data)
+        self._advance_physics(effective)
 
         # Clear applied forces so a subsequent forward() doesn't double-count.
         self._data.xfrc_applied[:] = 0.0
@@ -1047,6 +1052,21 @@ class Sim:
         # 8) Sensor model, on the post-physics truth (DESIGN §3.5). Physics never reads it.
         self._observe.tick(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
         return st
+
+    def _advance_physics(self, effective: np.ndarray) -> None:
+        # A probe that hooks the drivetrain, or `mj_step`, is called every substep.
+        fast = None if "apply_substep" in vars(self._drivetrain) else self._fast
+        watched = mujoco.mj_step is not _MJ_STEP
+        if fast is not None and not watched:
+            fast.run(effective, self._dt, self._substeps)
+            return
+        for _ in range(self._substeps):
+            if fast is not None:
+                fast.run(effective, self._dt, 1, move=False)
+            else:
+                self._drivetrain.apply_substep(self._data, effective, self._dt)
+                self._intake.apply_substep(self._data, self._dt)
+            mujoco.mj_step(self._model, self._data)
 
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
