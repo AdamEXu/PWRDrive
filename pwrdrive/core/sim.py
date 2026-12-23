@@ -248,6 +248,9 @@ class Controls:
     # (N,) bool or None, untyped for the same reason. A robot without storage shoots what is inside
     # it whatever its `shoot` says; where this is set its balls wait at the muzzle for `shoot`.
     hold = None
+    # (N,) bool or None, untyped for the same reason. Robots whose driver pulls the trigger himself;
+    # the app holds it down for the others (control/trigger.py).
+    fires = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:

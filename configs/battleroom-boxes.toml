@@ -1,4 +1,5 @@
-# configs/battleroom.toml's six robots in box visuals, run as on a real field.
+# configs/battleroom.toml's six robots in box visuals, run as on a real field: the other five
+# all play, as well as [others] says.
 #
 #   uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd
 #
@@ -13,6 +14,9 @@ seed = 0
 practice_mode = true    # the match waits for M (or --auto-start)
 practice_drive = false  # and every robot is disabled until then
 strict_auto_lockout = true
+
+[others]
+strength = 0.5  # the other robots: 0 nearly idle, 0.5 a usual qualification match, 1 strong
 
 [render]
 meshes = false
@@ -37,7 +41,7 @@ start_pose = [14.141, 4.0345, 3.14159265]
 [[robots]]
 name = "red2"
 alliance = "red"
-control = "idle"
+control = "scripted"
 start_pose = [14.141, 6.769, 3.14159265]
 
 # --- BLUE alliance (start at the blue ROBOT STARTING LINE, facing +x / red wall) -----
@@ -56,5 +60,5 @@ start_pose = [2.4, 4.0345, 0.0]
 [[robots]]
 name = "blue2"
 alliance = "blue"
-control = "idle"
+control = "scripted"
 start_pose = [2.4, 6.769, 0.0]

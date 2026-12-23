@@ -1,4 +1,4 @@
-"""The simulator without a window: self-driving on robot 0, the scripted drivers on the rest."""
+"""The simulator without a window: self-driving on robot 0, the simulator's drivers on the rest."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_fro
 from pwrdrive.config import load_config
 from pwrdrive.config.models import Alliance, Config
 from pwrdrive.control.scripted import ScriptedSource
+from pwrdrive.control.trigger import fire_at_once
 from pwrdrive.core.model import load_field
 from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_TOP, Sim
 
@@ -35,12 +36,6 @@ def mirrored(config: Config) -> Config:
             start = field.length - x, field.width - y, math.remainder(yaw + math.pi, math.tau)
         robots.append(r.model_copy(update={"alliance": other[r.alliance], "start_pose": start}))
     return config.model_copy(update={"robots": tuple(robots)})
-
-
-def fire_at_once(controls) -> None:
-    """configs/fsd.toml has the shooter wait for a trigger, so that self-driving decides when a
-    ball leaves. Everyone else holds the trigger down, which is how they always shoot."""
-    controls.shoot[:] = True
 
 
 def apply(pilot: Pilot, controls, state) -> None:
@@ -103,7 +98,7 @@ class Rig:
             self.sim = Sim(self.config)
             self.state = self.sim.reset(seed)
         self.pilot = Pilot(self.config, FieldMap(self.sim.model))
-        self.sources = _build_sources(self.config, None)
+        self.sources = _build_sources(self.config, None, seed=seed)
         self.autons = _build_auton_sources(self.config)
         self.contacts = Contacts(self.sim)
         self.sim.start_match()

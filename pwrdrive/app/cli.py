@@ -26,6 +26,7 @@ import numpy as np
 from pwrdrive.app.pacing import Pacer
 from pwrdrive.config import Config, load_config, render_meshes_explicit
 from pwrdrive.config.models import ControlSource as ControlSourceKind
+from pwrdrive.config.models import OthersConfig
 from pwrdrive.control.flightstick import FlightstickSource, control_map_lines
 from pwrdrive.control.hid import ControllerManager, HidSource
 from pwrdrive.control.scripted import (
@@ -38,6 +39,7 @@ from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
 from pwrdrive.control.stick import HidApi, StickReader
 from pwrdrive.control.trigger import Trigger
 from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
+from pwrdrive.others.crew import Crew, OtherDriver
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
 # source during this window, then hands off to its teleop source (DESIGN §4).
@@ -256,6 +258,7 @@ def _build_sources(
     config: Config,
     keyboard: ControlSource | None,
     manager: ControllerManager | None = None,
+    seed: int | None = None,
 ) -> list[ControlSource]:
     """One control source per robot (DESIGN §4).
 
@@ -263,13 +266,15 @@ def _build_sources(
       * ``human`` whose pad slot has a controller CONNECTED -> that slot's HidSource.
       * any other ``human`` -> the keyboard, first such robot only (so the sim is drivable
         at a desk whether or not hardware is plugged in); the rest idle.
-      * ``scripted`` -> the placeholder policy.
+      * ``scripted`` -> the placeholder policy, or with ``others.strength`` above 0 a driver of
+        ``pwrdrive.others``, dealt from ``seed`` (the config's, unless the sim is reset to another).
       * else -> idle.
 
     Called again whenever the manager's connection set changes, so a pad appearing takes the
     robot over and a pad disappearing hands it back to the keyboard.
     """
     sources: list[ControlSource] = []
+    crew = Crew(config, config.seed if seed is None else seed) if config.others.strength else None
     keyboard_assigned = False
     for i, entry in enumerate(config.robots):
         if entry.control == ControlSourceKind.HUMAN:
@@ -281,6 +286,8 @@ def _build_sources(
                 keyboard_assigned = True
             else:
                 sources.append(IdleSource())
+        elif entry.control == ControlSourceKind.SCRIPTED and crew is not None:
+            sources.append(crew.source(i))
         elif entry.control == ControlSourceKind.SCRIPTED:
             sources.append(ScriptedSource(config.robot_params, str(entry.alliance.value)))
         else:
@@ -340,6 +347,8 @@ def _source_labels(
             labels.append(src.label)
         elif isinstance(src, ScriptedSource):
             labels.append("scripted")
+        elif isinstance(src, OtherDriver):
+            labels.append(src.role)
         else:
             labels.append("idle")
     return labels
@@ -388,10 +397,14 @@ def _controls_from_sources(
             src = auton_sources[i]
             if src is None:
                 continue  # idle auton: leave zeros (robot stands still in AUTO).
+            if isinstance(teleop_src, OtherDriver):
+                src = teleop_src
         else:
             src = teleop_src
         if isinstance(src, (ScriptedSource, AutonShootSource)):
             src.observe(observe_from_state(state, i))
+        elif isinstance(src, OtherDriver):
+            src.observe(state)
         cmd = src.poll()
         controls.chassis[i, 0] = cmd.vx
         controls.chassis[i, 1] = cmd.vy
@@ -401,6 +414,10 @@ def _controls_from_sources(
         controls.shoot[i] = cmd.shoot
         if cmd.stow:
             controls.wrist_cmd[i] = WRIST_CMD_TOP
+        if cmd.aim is not None:
+            if controls.aim is None:
+                controls.aim, controls.fires = np.full((n, 2), np.nan), np.zeros(n, dtype=bool)
+            controls.aim[i], controls.fires[i] = cmd.aim, True
     return controls
 
 
@@ -1362,8 +1379,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="our robot can drive itself: T, or two presses of the flightstick's trim wheel, "
         "turn it on, T or one press off, and driving takes over. With no --config the match "
-        "starts at once with it on, among five scripted robots (configs/fsd.toml); a config with "
+        "starts at once with it on, among five other robots (configs/fsd.toml); a config with "
         "match.practice_drive = false waits for M and for you",
+    )
+    run_p.add_argument(
+        "--others",
+        type=float,
+        metavar="STRENGTH",
+        help="how well the scripted robots play, from 0 (nearly idle) to 1 (strong), instead of "
+        "the config's others.strength",
     )
     run_p.add_argument(
         "--auto-start",
@@ -1465,6 +1489,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.fsd and args.config is None:
         args.config = _REPO_ROOT / "configs" / "fsd.toml"
     config = load_config(args.config)
+    if args.others is not None:
+        if not 0.0 <= args.others <= 1.0:
+            parser.error("--others takes a number from 0 to 1")
+        config = config.model_copy(update={"others": OthersConfig(strength=args.others)})
     if args.practice:
         match = config.match.model_copy(update={"practice_drive": True})
         config = config.model_copy(update={"match": match})

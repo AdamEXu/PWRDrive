@@ -7,10 +7,16 @@ import numpy as np
 from pwrdrive.dash_sim.contract import Drive
 
 
+def fire_at_once(controls) -> None:
+    """Hold the trigger down for every robot whose driver does not pull it himself."""
+    own = getattr(controls, "fires", None)
+    controls.shoot[slice(None) if own is None else ~own] = True
+
+
 class Trigger:
-    """Every other robot holds its trigger down. This one fires while the driver does. It has no
-    hopper, so let go of, it takes nothing more in and shoots what is inside; what it was loaded
-    with before the match waits for the first pull."""
+    """Every other robot holds its trigger down, or has a driver who aims. This one fires while the
+    driver does. It has no hopper, so let go of, it takes nothing more in and shoots what is inside;
+    what it was loaded with before the match waits for the first pull."""
 
     def __init__(self, config, robot: int):
         self.robot = robot
@@ -25,7 +31,7 @@ class Trigger:
         """`base`: who drives while self-driving does not. `engaged`: self-driving does."""
         i = self.robot
         pulled, inside = bool(controls.shoot[i]), bool(state.robot_hopper[i])
-        controls.shoot[:] = True
+        fire_at_once(controls)
         self.refused = False
         if engaged:
             controls.shoot[i] = pulled
