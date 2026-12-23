@@ -1546,8 +1546,8 @@ def test_spawn_validation_does_not_notice_a_robot_inside_a_field_wall():
 @pytest.mark.build("box")
 @pytest.mark.parametrize("yaw", [0.0, np.pi], ids=["hub_ahead", "hub_behind"])
 def test_aim_gate_is_exactly_the_default_tolerance(yaw):
-    """The turret closes about half of its error within the tick that judges it, so the start
-    error is chosen to leave the stated one. Facing away puts the target at the +-pi seam."""
+    """The turret speeds up by 3.4 rad/s within the tick that judges it, which is 0.068 rad, so the
+    start error is chosen to leave the stated one. Facing away puts the target at the +-pi seam."""
     cfg = _blue_cfg(start_pose=(2.5, 4.0345, yaw)).model_copy(update={"fuel": _only_preloads()})
     sim = Sim(cfg)
 
@@ -1563,11 +1563,11 @@ def test_aim_gate_is_exactly_the_default_tolerance(yaw):
         return float(s.robot_turret_err[0]), [(e.kind, *e.data[:1]) for e in shots]
 
     for sign in (1.0, -1.0):
-        error, shots = feed(sign * 0.1576)
+        error, shots = feed(sign * 0.1470)
         assert error == pytest.approx(sign * 0.079, abs=5e-4)
         assert [kind for kind, _ in shots] == ["FIRED"]
 
-        error, shots = feed(sign * 0.1610)
+        error, shots = feed(sign * 0.1490)
         assert error == pytest.approx(sign * 0.081, abs=5e-4)
         assert shots == [("HELD", "aim")]
         sim.step(Controls.zeros(1))

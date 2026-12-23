@@ -1,4 +1,4 @@
-"""Our robot's shooter: the feed, the turret, the launch and the wheel check measured on the real one."""
+"""Our robot's feed, turret, launch and wheel check, as measured on the real one."""
 
 from __future__ import annotations
 

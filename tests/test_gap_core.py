@@ -253,8 +253,8 @@ def test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling(monk
     assert s.tick == 0 and s.sim_time == 0.0 and sim._data.time == 0.0
     assert not s.match.running and s.robot_hopper.tolist() == [3, 3]
 
-    # 135 RPM a metre + 1928, at 2.485 m and 2.405 m from the muzzle to the own HUB.
-    assert s.robot_flywheel_sp == pytest.approx([2263.4, 2252.7], abs=1.0)
+    # 135 RPM a metre + 1928, at 2.593 m and 2.405 m from the muzzle to the own HUB.
+    assert s.robot_flywheel_sp == pytest.approx([2278.0, 2252.7], abs=1.0)
     for wheels, target in zip(s.robot_flywheel_rpm, s.robot_flywheel_sp, strict=True):
         assert wheels == pytest.approx([target, target]), "at speed at once"
     assert s.robot_spun_up.all()

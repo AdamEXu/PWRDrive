@@ -5,8 +5,8 @@ uv run python scripts/sim/shoot_on_the_move.py --show before.json after.json
 
 One robot, no obstacles, balls put in its path so that they reach the muzzle on time. A "burst" is
 five balls as fast as the robot feeds them, the third at the given range. `--root` measures another
-checkout's simulator, `--check` sets how often the wheels' speed is checked. Seeds from 1000 up were not looked at while the aim was
-written.
+checkout's simulator, `--check` sets how often the wheels' speed is checked. Seeds from 1000 up were
+not looked at while the aim was written.
 """
 
 from __future__ import annotations
