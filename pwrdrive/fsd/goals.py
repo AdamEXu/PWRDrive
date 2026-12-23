@@ -133,6 +133,15 @@ class Goals(Passes):
         outside = self.line + WORST < self.depth(x) < PASS_FAR
         return outside and not self.field.trench_at(x, y, 0.3) and self.landing(x, y) is not None
 
+    def can_pass_each(self, xy: np.ndarray) -> np.ndarray:
+        """`can_pass` of every row of `xy`."""
+        x, y, depth = xy[:, 0], xy[:, 1], self.depth(xy[:, 0])
+        ok = (self.line + WORST < depth) & (depth < PASS_FAR)
+        for x0, y0, x1, y1 in self.field.trenches:
+            ok &= ~((x0 - 0.3 < x) & (x < x1 + 0.3) & (y0 < y) & (y < y1))
+        ok[ok] = self.has_landing(xy[ok])
+        return ok
+
     def pass_aim(self, x: float, y: float) -> tuple[float, float]:
         return self.landing(x, y) or self.aside(x, y)
 
@@ -206,13 +215,12 @@ class Goals(Passes):
         for g in avoid:
             ok &= np.hypot(stand[:, 0] - g[0], stand[:, 1] - g[1]) > np.where(wall, 0.5, 1.0)
         if plan is Plan.PASS:
-            for k in np.flatnonzero(ok):
-                x, y = stand[k]
-                ok[k] = all(self.can_pass(x, y + dy) for dy in (0.0, -SHADOW, SHADOW))
+            for dy in (0.0, -SHADOW, SHADOW):
+                ok[ok] = self.can_pass_each(stand[ok] + (0.0, dy))
             if self.can_pass(*start):  # drive through where no pass can be made only at need
                 legs = np.linspace(start, stand[ok], 6)[1:-1]
-                clear = [all(self.can_pass(*q) for q in legs[:, n]) for n in range(ok.sum())]
-                if any(clear):
+                clear = self.can_pass_each(legs.reshape(-1, 2)).reshape(4, -1).all(axis=0)
+                if clear.any():
                     ok[np.flatnonzero(ok)] = clear
         if not ok.any():
             return None

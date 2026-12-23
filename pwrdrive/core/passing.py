@@ -43,6 +43,19 @@ class Passes:
                 return to
         return None
 
+    def has_landing(self, xy: np.ndarray) -> np.ndarray:
+        """Whether there is a `landing` from each row of `xy`."""
+        found = np.zeros(len(xy), bool)
+        for to in self._spots(0.0):
+            arc = np.linspace(xy, np.broadcast_to(to, xy.shape), 40)
+            hit = np.zeros(len(xy), bool)
+            for x0, y0, x1, y1 in self.hubs:
+                over = (arc[..., 0] > x0 - HUB_KEEP) & (arc[..., 0] < x1 + HUB_KEEP)
+                over &= (arc[..., 1] > y0 - HUB_KEEP) & (arc[..., 1] < y1 + HUB_KEEP)
+                hit |= over.any(axis=0)
+            found |= ~hit & (np.hypot(*(xy - to).T) >= SHORTEST) & self.pass_lands(np.array([to]))
+        return found
+
     def next_landing(self, x: float, y: float) -> tuple[float, float]:
         """Where to point while there is no pass from here: at the nearer spot."""
         return self._spots(y)[0]
