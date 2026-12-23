@@ -956,6 +956,17 @@ def run_windowed(
     state = sim.reset(config.seed)
     td_w, td_h = config.render.width, config.render.height
 
+    human_robots = [i for i, e in enumerate(config.robots) if e.control == ControlSourceKind.HUMAN]
+    # What there is to compile, on the first run ever, is compiled before there is a window.
+    import pwrdrive.render.hud  # noqa: F401
+
+    self_driving = None
+    if fsd and human_robots:
+        from pwrdrive.fsd.switch import Switch
+
+        self_driving = Switch(sim, human_robots[0])
+        self_driving.warm_up(state)
+
     screen = pygame.display.set_mode((td_w + (panel_w if show_feeds else 0), td_h))
     pygame.display.set_caption("PWRDrive")
 
@@ -1020,7 +1031,6 @@ def run_windowed(
     # Human-driven robot indices (keyboard/pad). Used for the shot-feedback attribution AND
     # the "YOU" find-your-robot chevron drawn over each of them (reviewer: nothing said which
     # robot was yours). Alliance index per robot for the chevron tint.
-    human_robots = [i for i, e in enumerate(config.robots) if e.control == ControlSourceKind.HUMAN]
     alliance_names = sim.robot_alliance_names
     you_idx = [(i, 0 if alliance_names[i] == "red" else 1) for i in human_robots]
 
@@ -1031,12 +1041,8 @@ def run_windowed(
         sim.robot_alliance_names,
         human_robots,
     )
-    self_driving = trigger = None
-    if fsd and human_robots:
-        from pwrdrive.fsd.switch import Switch
-
-        self_driving = Switch(sim, human_robots[0])
-        self_driving.warm_up(state)
+    trigger = None
+    if self_driving is not None:
         trigger = self_driving.trigger
     elif by_trigger and human_robots:
         from pwrdrive.fakerobot.dash_feed import drive_state
