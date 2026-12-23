@@ -26,7 +26,7 @@ HABITS = dict(
     top=(1.7, 3.6), accel=(1.8, 5.5), react=(0.42, 0.18), look_s=(0.75, 0.25),
     aim=(0.42, 0.13), throw=(1.2, 0.4), grab=(0.7, 1.35), moving_shot=(0.15, 1.5),
     dither=(0.55, 0.04), pause=(1.8, 0.5), patience=(1.8, 0.7), wander=(0.22, 0.04),
-    misjudge=(0.6, 0.12), unclog_s=(6.0, 3.0), room=(1.5, 1.25), hold=(1.4, 2.2),
+    misjudge=(0.6, 0.12), unclog_s=(6.0, 3.0), room=(1.5, 1.25), hold=(1.0, 0.7),
 )  # fmt: skip
 
 # rng: state of the driver's own random numbers. The habits above, one array each. Then what it is
@@ -37,7 +37,7 @@ Mind = namedtuple(
     ["rng", "role", "skill", "way", *HABITS]
     + "look due mode next_mode goal next_goal ball next_ball ban ban_until cmd was_held dry unclog "
     "can err wobble swerve stuck free_until free contact shy_until shy_of prey prey_until "
-    "home_until away_until balk beached start seen seen_at".split(),
+    "home_until away_until balk beached gave start seen seen_at".split(),
 )
 
 
@@ -47,7 +47,7 @@ def mind(worlds: int, robots: int) -> Mind:
     pairs = ("goal", "next_goal", "err", "free")
     whole = ("role", "way", "look", "due", "mode", "next_mode", "ball", "next_ball", "ban",
              "ban_until", "was_held", "dry", "unclog", "can", "stuck", "free_until", "contact",
-             "shy_until", "shy_of", "prey", "prey_until", "home_until", "away_until", "balk", "beached")  # fmt: skip
+             "shy_until", "shy_of", "prey", "prey_until", "home_until", "away_until", "balk", "beached", "gave")  # fmt: skip
     a = {k: f((w, n)) for k in Mind._fields}
     a |= {k: f((w, n, 2)) for k in pairs} | {k: f((w, n), i) for k in whole}
     a |= dict(rng=f((w, n), np.uint64), cmd=f((w, n, 3)), seen=f((w, MEMORY, n, 6)),

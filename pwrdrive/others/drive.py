@@ -31,8 +31,8 @@ REACH = 0.58  # m from its centre to where its intake takes balls
 ARM_AUTO, ARM_TOP = -1, 2  # `Command.arm`: as the intake asks, all the way up
 BIN = 0.5  # m, cells balls are counted in
 CLOSE = 1.2  # m between centres: they touch, or nearly
-APART = 2.1  # m a driver backs off to after a pin, over the 72 in of G418
-PIN_WAIT = 3.2  # s it then leaves the other alone
+APART = 2.9  # m between centres a driver backs off to after a pin: 72 in between them, G418
+PIN_WAIT = 4.5  # s it leaves the other alone from then on, 3 s of it that far away
 RAM = 1.5  # m/s at most towards a robot close by
 CENTRE_KEEP = 0.75  # m short of the centre line a ball for AUTO lies, G403
 NEUTRAL = 1.45  # m beyond the hub's middle: over the bump
@@ -167,6 +167,21 @@ def _passage(M, x, y, margin):
         if x0 - margin < x < x1 + margin and y0 - 0.15 < y < y1 + 0.15:
             return k
     return -1
+
+
+@njit
+def _taken(M, V, Q, w, i, k, x, way):
+    """Whether another robot is in passage k, or comes the other way and gets it first."""
+    x0, y0, x1, y1, _ = M.passage[k]
+    s = 1.0 if V.alliance[w, i] == BLUE else -1.0
+    for j in range(V.pose.shape[1]):
+        ox, oy = _place(M, V, Q, w, i, j, 0.0)
+        off = 0.8 if j > i else 1.1
+        if j == i or not (x0 - off < ox < x1 + off and y0 - 0.5 < oy < y1 + 0.5):
+            continue
+        if (ox - x) * way > 0.0 and s * way * _other(V, Q, w, i, j, 3) < 0.8:
+            return True
+    return False
 
 
 # --- balls ------------------------------------------------------------------------------------
@@ -404,8 +419,11 @@ def _pass_aim(M, Q, w, i, x, y):
             for hx in (M.hub[0], M.length - M.hub[0]):
                 ok &= abs(px - hx) > 1.35 or abs(py - M.hub[1]) > 1.35
         if ok:
-            tx = min(max(tx + Q.throw[w, i] * Q.err[w, i, 0], 0.5), M.zone - 0.2)
-            ty = min(max(ty + 0.7 * Q.throw[w, i] * Q.err[w, i, 1], 0.4), M.width - 0.4)
+            d = math.hypot(tx - x, ty - y)
+            a = math.atan2(ty - y, tx - x) + 0.09 * Q.throw[w, i] * Q.err[w, i, 1]
+            d = min(max(d + 0.7 * Q.throw[w, i] * Q.err[w, i, 0], 2.2), d + 1.2)
+            tx, ty = x + d * math.cos(a), y + d * math.sin(a)
+            ty = min(max(ty, 0.7), M.width - 0.7)
             return tx, ty, abs(ty - M.hub[1]) > 1.2
     return M.hub[0], M.hub[1], False
 
@@ -431,7 +449,7 @@ def _shoot(M, V, Q, C, w, i, x, y, yaw, vx, vy):
         ax, ay, ready = _pass_aim(M, Q, w, i, x, y)
         carries = Q.role[w, i] != FEEDER and _pays(M, V.dark[w], side, V.elapsed[w] + 4.0)
         ready &= not (carries or Q.home_until[w, i] > V.tick[w])
-        ready &= x < M.length - M.hub[0] - 1.2
+        ready &= x < M.length - M.hub[0] - 1.2 and abs(V.vel[w, i, 2]) < 1.5
     Q.can[w, i] = Q.can[w, i] + 1 if ready and held else 0
     shoot = Q.can[w, i] * DT > Q.react[w, i]
     if shoot and Q.unclog[w, i] == 0:
@@ -510,12 +528,14 @@ def _defend(M, V, Q, w, i, x, y):
     if px > M.length - M.zone - 0.4:
         hx = M.length - M.hub[0]
     d = max(math.hypot(hx - px, hy - py), 1e-6)
-    gap = min(1.05, 0.6 * d)
+    yaw = _other(V, Q, w, i, j, 2) + (0.0 if V.alliance[w, i] == BLUE else math.pi)
+    front = ((hx - px) * math.cos(yaw) + (hy - py) * math.sin(yaw)) / d
+    gap = min(1.7 if front > 0.4 else 1.05, 0.6 * d)  # clear of its intake: a broken one is G416
     gx, gy = px + gap * (hx - px) / d, py + gap * (hy - py) / d
-    if V.elapsed[w] > M.end - 31.0:
-        gx = min(gx, M.length - 2.6)
     if _near(M, gx, gy) < 0.6:
         gx, gy = px, py
+    if V.elapsed[w] > M.end - 31.0:
+        gx = min(gx, M.length - 3.7)  # nobody is touched at its tower, G420
     return gx, gy, px, py
 
 
@@ -537,7 +557,7 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
     elif mode == DEFEND:
         gx, gy, px, py = _defend(M, V, Q, w, i, x, y)
         through = Q.prey[w, i]
-        face = math.atan2(py - y, px - x)
+        face = math.atan2(y - py, x - px)
         end = 0.5
     d = math.hypot(gx - x, gy - y)
     v = min(top, math.sqrt(2.0 * 0.6 * accel * max(d - 0.05, 0.0)) + end)
@@ -553,6 +573,8 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
         -Q.wobble[w, i] + Q.wander[w, i] * math.sqrt(2.0 * 0.8 / DT) * _normal(Q, w, i)
     )
     inside = _passage(M, x, y, 0.0) >= 0
+    if tick % 20 == 0:
+        Q.gave[w, i] = max(Q.gave[w, i] - 2, 0)
     k = _passage(M, x + 0.3 * vx, y + 0.3 * vy, 0.9)
     if k >= 0 and (tx - x) * (0.5 * (M.passage[k, 0] + M.passage[k, 2]) - x) < 0 and not inside:
         k = -1
@@ -566,11 +588,14 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
             if not inside and (abs(_wrap(face - yaw)) > 0.2 or abs(aside) > 0.15):
                 a = math.atan2(aside, 0.12 if tx > x else -0.12)
                 v = min(v, 0.4 + 2.0 * abs(aside))
+        waits = Q.gave[w, i] * DT < 5.0
+        if waits and not inside and _taken(M, V, Q, w, i, k, x, 1.0 if tx > x else -1.0):
+            v = 0.0
+            Q.gave[w, i] += 1
+            if Q.gave[w, i] == 100:
+                Q.way[w, i], Q.look[w, i] = 1 - Q.way[w, i], tick
     elif not auto:
         a += Q.wobble[w, i]
-    if inside and M.passage[k if k >= 0 else _passage(M, x, y, 0.0), 4] == 0.0 and v < 1.8:
-        ahead = vx if abs(vx) > 0.4 else tx - x if abs(tx - x) > 0.3 else x - M.hub[0]
-        a, v = 0.0 if ahead > 0.0 else math.pi, 1.8
     if v > 0.05 and not auto and not inside:
         a, v = _dodge(M, V, Q, w, i, x, y, a, v, through)
     if math.isnan(face) and v > 0.5:
@@ -583,6 +608,7 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
     cx, cy = v * math.cos(a), v * math.sin(a)
     if tick < Q.free_until[w, i]:
         cx, cy, turn = Q.free[w, i, 0], Q.free[w, i, 1], 0.4
+    pins = False
     for j in range(n):
         if j == i:
             continue
@@ -591,21 +617,42 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
         far = max(math.hypot(dx, dy), 1e-6)
         s = 1.0 if side == BLUE else -1.0
         away = s * (dx * _other(V, Q, w, i, j, 3) + dy * _other(V, Q, w, i, j, 4)) / far
-        most = RAM + max(away, 0.0)
+        most, off = RAM + max(away, 0.0), 1.2
+        if V.alliance[w, j] != side:
+            yaw_j = _other(V, Q, w, i, j, 2) + (0.0 if side == BLUE else math.pi)
+            if -(dx * math.cos(yaw_j) + dy * math.sin(yaw_j)) / far > 0.5:
+                most, off = max(0.4 + away, -0.8), 1.45
+            if ox > M.length - 2.3 and V.elapsed[w] > M.end - 31.0:
+                most = 0.0  # it may be at its tower, G420
+        most += math.sqrt(0.8 * accel * max(far - off, 0.0))
         if j == Q.shy_of[w, i] and tick < Q.shy_until[w, i] and far < APART:
-            most = -0.8
+            most = -1.6
         to = (cx * dx + cy * dy) / far
-        if far < 1.9 and to > most:
+        if to > most:
             cx, cy = cx - (to - most) * dx / far, cy - (to - most) * dy / far
-        slow = _other(V, Q, w, i, j, 3) ** 2 + _other(V, Q, w, i, j, 4) ** 2 < 0.8**2
-        leans = to > 0.25 or (mode == DEFEND and slow)
+        slow = _other(V, Q, w, i, j, 3) ** 2 + _other(V, Q, w, i, j, 4) ** 2 < 1.0
+        leans = slow and (to > 0.25 or mode == DEFEND)
         if far < CLOSE and V.alliance[w, j] != side and leans:
-            Q.contact[w, i] += 2
+            Q.contact[w, i] += 1
+            pins = True
             if Q.contact[w, i] * DT > Q.hold[w, i]:
                 Q.contact[w, i] = 0
                 Q.shy_of[w, i], Q.shy_until[w, i] = j, tick + int(PIN_WAIT / DT)
                 Q.look[w, i] = tick
-    Q.contact[w, i] = max(Q.contact[w, i] - 1, 0)
+    if _near(M, x, y) < 0.6 and _passage(M, x, y, 0.35) < 0 and tick >= Q.free_until[w, i]:
+        gi = min(max(int(round(x / FINE)), 0), M.near.shape[0] - 1)
+        gj = min(max(int(round(y / FINE)), 0), M.near.shape[1] - 1)
+        into = -(cx * M.off[gi, gj, 0] + cy * M.off[gi, gj, 1]) - 0.3
+        if into > 0.0:
+            cx, cy = cx + into * M.off[gi, gj, 0], cy + into * M.off[gi, gj, 1]
+    on = _passage(M, x, y, 0.1)
+    if on >= 0 and M.passage[on, 4] == 0.0 and tick >= Q.free_until[w, i]:
+        # A robot that stops on the crest may hang there, its wheels off the slopes.
+        ahead = vx if abs(vx) > 0.3 else cx if abs(cx) > 0.3 else x - M.hub[0]
+        cx = math.copysign(max(2.3, cx * math.copysign(1.0, ahead)), ahead)
+        cy = min(max(cy, -0.6), 0.6)
+    if not pins and tick % 4 == 0:
+        Q.contact[w, i] = max(Q.contact[w, i] - 1, 0)
     step = accel * DT
     dx, dy = cx - Q.cmd[w, i, 0], cy - Q.cmd[w, i, 1]
     if cx * cx + cy * cy < Q.cmd[w, i, 0] ** 2 + Q.cmd[w, i, 1] ** 2:
@@ -624,12 +671,15 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
     C.chassis[w, i, 2] = Q.cmd[w, i, 2]
     k = _passage(M, x, y, 0.0) if inside else k
     over = k >= 0 and M.passage[k, 4] == 0.0
+    C.intake[w, i] = mode == GRAB and held < 3 and not over and not C.extake[w, i]
     if over and inside and (Q.stuck[w, i] > 20 or Q.beached[w, i] > 0):
-        Q.beached[w, i] = 1 if math.hypot(vx, vy) < 0.4 else 0
-        C.arm[w, i] = ARM_TOP
+        Q.beached[w, i] = Q.beached[w, i] + 1 if math.hypot(vx, vy) < 0.4 else 0
+        if Q.beached[w, i] % 80 < 40:  # it rocks itself off the crest with its arm
+            C.arm[w, i] = ARM_TOP
+        else:
+            C.intake[w, i] = True
     else:
         Q.beached[w, i] = 0
-    C.intake[w, i] = mode == GRAB and held < 3 and not over and not C.extake[w, i]
 
 
 @njit
