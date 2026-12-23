@@ -18,6 +18,7 @@ from .field_map import CELL, FieldMap
 REACHED_M = 0.35  # m from the robot's centre to the goal
 CRUISE = 2.4  # m/s, what a metre of route is priced at
 MIN_LEG = 1.5  # m, a goal is never chosen closer than this to the one before it
+TURN_PRICE = 2.5  # s for each unit of cosine a turn is sharper than about 70 degrees
 CROWDED = 1.4  # m, another robot this close to a goal makes it a bad one
 CENTER_KEEP = 1.0  # m, how far short of the centre line AUTO keeps us (G403)
 
@@ -46,8 +47,8 @@ class Goals:
         self.field, self.red = field, red
         self.zone_line = zone[0] if red else zone[2]
         mid = field.width / 2.0
-        spots = [(2.7, mid + dy) for dy in (-2.6, -1.5, 0.0, 1.5, 2.6)] + [
-            (1.9, mid + dy) for dy in (-2.0, 2.0)
+        spots = [(2.7, mid + dy) for dy in (-1.6, 0.0, 1.6)] + [
+            (1.9, mid + dy) for dy in (-1.3, 1.3)
         ]
         self.spots = [(field.length - x, field.width - y) if red else (x, y) for x, y in spots]
         home = [field.distances(*s) for s in self.spots]
@@ -62,10 +63,11 @@ class Goals:
         price = dist[cells[:, 0], cells[:, 1]] / CRUISE
         if heading is not None:
             ways = self._first_direction(dist, cells)
-            price += 0.7 * (1.0 - ways @ heading)
+            turn = ways @ heading
+            price += TURN_PRICE * np.where(turn < 0.3, 0.3 - turn, 0.0)
         for r in robots:
-            d = np.minimum(np.hypot(xy[:, 0] - r[0], xy[:, 1] - r[1]),
-                           np.hypot(xy[:, 0] - r[0] - r[2] * 0.8, xy[:, 1] - r[1] - r[3] * 0.8))  # fmt: skip
+            soon = r[:2] + 0.8 * r[2:]
+            d = np.minimum(np.hypot(*(xy - r[:2]).T), np.hypot(*(xy - soon).T))
             price += np.where(d < CROWDED, 4.0, 0.0) + np.where(d < 2.2, 1.0, 0.0)
         return price
 
@@ -103,7 +105,7 @@ class Goals:
         near = np.zeros(len(balls))
         for k in np.flatnonzero(ok):
             near[k] = min((np.hypot(*(balls - balls[k]).T) < 0.5).sum(), 6)
-        worth = -0.35 * near + 0.5 * self.to_zone[cells[:, 0], cells[:, 1]] / CRUISE
+        worth = -1.2 * np.minimum(near, 4) + 0.5 * self.to_zone[cells[:, 0], cells[:, 1]] / CRUISE
         rough = worth + dist[cells[:, 0], cells[:, 1]] / CRUISE
         rough[~ok] = np.inf
         best = np.argsort(rough)[:40]

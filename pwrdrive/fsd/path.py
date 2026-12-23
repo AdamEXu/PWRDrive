@@ -15,6 +15,8 @@ STIFFNESS = 220.0  # bending against staying on the route: corners round over ab
 ACCEL = 3.5  # m/s^2 along the path
 LATERAL = 4.0  # m/s^2 across it
 MIN_CORNER = 0.7  # m/s, through the tightest corner
+ARC = (0.3, 0.5)  # m, radius of the swing where the path doubles back
+START = 1.0  # m/s asked for at once from standing
 
 
 @dataclass(slots=True)
@@ -67,12 +69,41 @@ def _profile(pts, s, cap, v0):
         turn = abs(math.atan2(ax * by - ay * bx, ax * bx + ay * by))
         k = turn / max(0.5 * (math.hypot(ax, ay) + math.hypot(bx, by)), 1e-3)
         v[i] = min(v[i], max(math.sqrt(LATERAL / max(k, 1e-3)), MIN_CORNER))
-    v[0] = max(min(v0, v[0]), 0.6)
+    v[0] = max(min(v0, v[0]), START)
     for i in range(1, n):
         v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2.0 * ACCEL * (s[i] - s[i - 1])))
     for i in range(n - 2, -1, -1):
         v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2.0 * ACCEL * (s[i + 1] - s[i])))
     return v
+
+
+def _turn_wide(second, goal: np.ndarray, came: np.ndarray, radius: float, clear) -> np.ndarray:
+    """A leg from `goal` with an arc in front when it doubles back on the direction the robot
+    `came` in, so that it swings round instead of stopping to reverse."""
+    if len(second) < 4:
+        return second
+    leave = second[min(6, len(second) - 1)] - goal
+    n, m = float(np.hypot(*came)), float(np.hypot(*leave))
+    if n < 1e-6 or m < 1e-6:
+        return second
+    came, leave = came / n, leave / m
+    if came @ leave > -0.2:
+        return second
+    side = np.array([-came[1], came[0]])
+    if side @ leave < 0.0:
+        side = -side
+
+    def arc(side):
+        a = np.radians((40.0, 90.0, 140.0, 180.0))
+        return goal + radius * (np.outer(np.sin(a), came) + np.outer(1.0 - np.cos(a), side))
+
+    room = [min(clear(*q) for q in arc(k * side)) for k in (1.0, -1.0)]
+    pts = arc(side if room[0] >= min(NEED, room[1]) else -side)
+    if max(room) < 0.5:
+        return second
+    ahead = (second - pts[-1]) @ leave > 0.3
+    return np.concatenate((second[:1], pts, second[int(np.argmax(ahead)) :] if ahead.any()
+                           else second[-1:]))  # fmt: skip
 
 
 def make_path(
@@ -90,6 +121,12 @@ def make_path(
     the speed limit of each point. The path passes within `tolerance` of the goal."""
     first = field.descend(to_goal, *pos)
     second = field.descend(to_beyond, *goal)
+    before = first[max(len(first) - 8, 0)] if len(first) > 3 else np.array(pos)
+    second = _turn_wide(second, np.array(goal), np.array(goal) - before, 0.4, field.clearance)
+    speed = math.hypot(*vel)
+    if speed > 0.5:
+        radius = min(max(speed**2 / LATERAL, ARC[0]), ARC[1])
+        first = _turn_wide(first, np.array(pos), np.array(vel), radius, field.clearance)
     route = np.concatenate((np.array([pos]), first[1:-1], np.array([goal]), second[1:],
                             np.array([beyond])))  # fmt: skip
     raw, _ = _resample(route)
@@ -104,7 +141,6 @@ def make_path(
 
     target, weight = raw.copy(), np.full(n, 1.0)
     weight[0], weight[-1] = 1e6, 50.0
-    speed = math.hypot(*vel)
     held = 1
     if speed > 0.4:
         # The robot cannot leave the direction it is moving in at once.

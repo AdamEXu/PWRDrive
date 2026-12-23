@@ -27,6 +27,8 @@ TOLERANCE = 0.2  # m, how near the path passes the goal
 BLOCKED_S = 0.8  # s below BLOCKED_SPEED before the goal is swapped
 BLOCKED_SPEED = 0.2
 UPRIGHT = 0.8
+JAMMED_TICKS = 130  # in our zone with balls aboard and none fired: longer than a ball's way through
+UNCLOG_TICKS = 25
 
 # Points of our outline checked against structures: bumper corners and sides, intake corners.
 OUTLINE = np.array(
@@ -75,6 +77,7 @@ class Drive:
     omega: float = 0.0
     intake: bool = True
     shoot: bool = False
+    extake: bool = False
 
 
 @dataclass(slots=True)
@@ -105,12 +108,14 @@ class Pilot:
         self._ticks = 0
         self._slow = 0
         self._avoid: list[tuple[int, tuple[float, float]]] = []
-        self._yaw_cmd = 0.0
+        self._unfired = self._unclog = 0
 
     def refusal(self, state) -> str:
         """Why self-driving cannot be engaged now, "" when it can."""
         if int(state.match.match_state) == 3:
             return "the match is over, the robot is disabled"
+        if int(state.match.match_state) == 1 and self.config.match.strict_auto_lockout:
+            return "strict AUTO: the robot runs its own routine"
         w, x, y, z = state.robot_quat[self.robot]
         if 1.0 - 2.0 * (x * x + y * y) < UPRIGHT:
             return "the robot has tipped over"
@@ -133,7 +138,8 @@ class Pilot:
 
     def _others(self, state) -> np.ndarray:
         keep = np.arange(len(state.robot_pose)) != self.robot
-        return np.column_stack((state.robot_pose[keep, :2], state.robot_vel[keep, :2])).astype(float)
+        seen = state.robot_pose[keep, :2], state.robot_vel[keep, :2]
+        return np.column_stack(seen).astype(float)
 
     def drive(self, state) -> Drive:
         """The command for this tick. Call once per tick while engaged."""
@@ -156,7 +162,19 @@ class Pilot:
         if self.path is None or self.goal is None or self._ticks % REPLAN_TICKS == 0:
             self._plan(state, x, y, vx, vy, robots)
         self._ticks += 1
-        return self._follow(state, x, y, yaw, robots)
+        out = self._follow(state, x, y, yaw, robots)
+        out.extake = self._clear_jam(state, out.shoot)
+        return out
+
+    def _clear_jam(self, state, firing: bool) -> bool:
+        if state.robot_shot_exit[self.robot] or state.robot_hopper[self.robot] == 0:
+            self._unfired = 0
+        elif firing:
+            self._unfired += 1
+        if self._unfired >= JAMMED_TICKS:
+            self._unfired, self._unclog = 0, UNCLOG_TICKS
+        self._unclog = max(self._unclog - 1, 0)
+        return self._unclog > 0
 
     def _advance(self, state, reached: bool, why: str) -> None:
         self.changes.append(GoalChange(int(state.tick), self.goal, reached, why))

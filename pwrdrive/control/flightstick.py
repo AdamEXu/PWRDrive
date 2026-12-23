@@ -19,6 +19,7 @@ from pwrdrive.control.stick import (
     Hid,
     HidApi,
     Sample,
+    Stick,
     StickReader,
     deadband,
     ns,
@@ -125,6 +126,7 @@ class FlightstickSource:
         self._fallback = fallback
         self._buttons = Buttons()
         self._newest: Sample | None = None
+        self.reports: list[Sample | None] = []  # read by the last poll
 
     def _fresh(self, s: Sample | None) -> bool:
         return s is not None and self._reader.clock() - s.t <= ns(STALE_S)
@@ -139,10 +141,20 @@ class FlightstickSource:
             return "keyboard (no flightstick)" if self._fallback else "no flightstick"
         return "FLIGHTSTICK LOST" if self.lost else "flightstick"
 
+    @property
+    def on_fallback(self) -> bool:
+        return self._reader.reports == 0
+
+    def raw(self) -> Stick:
+        """The deflections before the deadband, centred when the stick is lost."""
+        s = self._newest
+        return self._binding.stick(s) if self._fresh(s) else Stick(0.0, 0.0, 0.0)
+
     def poll(self) -> RobotCommand:
         if self._reader.reports == 0:
             return self._fallback.poll() if self._fallback else RobotCommand()
-        reports, now = self._reader.take(), self._reader.clock()
+        self.reports = reports = self._reader.take()
+        now = self._reader.clock()
         self._buttons.catch_up(reports, now)
         if reports:
             self._newest = reports[-1]

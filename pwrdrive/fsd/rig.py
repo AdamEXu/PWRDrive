@@ -13,7 +13,7 @@ from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_fro
 from pwrdrive.config import load_config
 from pwrdrive.core.sim import Sim
 
-from .field_map import FieldMap
+from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
@@ -30,7 +30,7 @@ def apply(pilot: Pilot, controls, state) -> None:
     d = pilot.drive(state)
     controls.chassis[i] = d.vx, d.vy, d.omega
     controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
-    controls.extake[i], controls.wrist_cmd[i] = False, -1
+    controls.extake[i], controls.wrist_cmd[i] = d.extake, -1
 
 
 class Contacts:
@@ -84,6 +84,7 @@ class Rig:
         self.sim.start_match()
 
     def step(self) -> None:
+        """One 20 ms tick."""
         controls = _controls_from_sources(
             self.sources, self.state, self.config.num_robots, self.autons,
             [True] + [False] * (self.config.num_robots - 1),
@@ -94,10 +95,21 @@ class Rig:
         self.contacts.step(self.state.tick, before)
 
     def place(self, x: float, y: float, yaw: float, vx: float, vy: float, z: float = 0.0) -> None:
-        """Put our robot somewhere else, `z` above the carpet."""
+        """Put our robot somewhere else, `z` above the carpet. Balls lying there go where the robot
+        was, which is clear of them."""
         sim = self.sim
         q, v = sim._qpos_adr[0], sim._qvel_adr[0]  # noqa: SLF001
         d = sim._data  # noqa: SLF001
+        x0, y0, yaw0 = self.state.robot_pose[0]
+        balls = sim.fuel.positions(d)
+        c, s = math.cos(yaw), math.sin(yaw)
+        ox, oy = balls[:, 0] - x, balls[:, 1] - y
+        lx, ly = c * ox + s * oy, c * oy - s * ox
+        under = (lx > -HALF - 0.1) & (lx < REACH + 0.1) & (np.abs(ly) < HALF + 0.1)
+        under &= sim.fuel.state == 0
+        c, s = math.cos(yaw0), math.sin(yaw0)
+        balls[under, 0] = x0 + c * lx[under] - s * ly[under]
+        balls[under, 1] = y0 + s * lx[under] + c * ly[under]
         d.qpos[q : q + 3] = x, y, sim._home_qpos[q + 2] + z  # noqa: SLF001
         d.qpos[q + 3 : q + 7] = math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)
         d.qvel[v : v + 6] = vx, vy, 0.0, 0.0, 0.0, 0.0
