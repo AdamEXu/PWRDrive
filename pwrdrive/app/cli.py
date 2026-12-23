@@ -25,6 +25,7 @@ import numpy as np
 
 from pwrdrive.config import Config, load_config, render_meshes_explicit
 from pwrdrive.config.models import ControlSource as ControlSourceKind
+from pwrdrive.config.models import OthersConfig
 from pwrdrive.control.flightstick import FlightstickSource, control_map_lines
 from pwrdrive.control.hid import ControllerManager, HidSource
 from pwrdrive.control.scripted import (
@@ -1344,8 +1345,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="our robot can drive itself: T, or two presses of the flightstick's trim wheel, "
         "turn it on, T or one press off, and driving takes over. With no --config the match "
-        "starts at once with it on, among five scripted robots (configs/fsd.toml); a config with "
+        "starts at once with it on, among five other robots (configs/fsd.toml); a config with "
         "match.practice_drive = false waits for M and for you",
+    )
+    run_p.add_argument(
+        "--others",
+        type=float,
+        metavar="STRENGTH",
+        help="how well the scripted robots play, from 0 (nearly idle) to 1 (strong), instead of "
+        "the config's others.strength",
     )
     run_p.add_argument(
         "--auto-start",
@@ -1447,6 +1455,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.fsd and args.config is None:
         args.config = _REPO_ROOT / "configs" / "fsd.toml"
     config = load_config(args.config)
+    if args.others is not None:
+        if not 0.0 <= args.others <= 1.0:
+            parser.error("--others takes a number from 0 to 1")
+        config = config.model_copy(update={"others": OthersConfig(strength=args.others)})
     if args.practice:
         match = config.match.model_copy(update={"practice_drive": True})
         config = config.model_copy(update={"match": match})

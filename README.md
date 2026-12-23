@@ -471,6 +471,7 @@ The tunables you'll touch most:
 | `[controls]` | `stick_layout` | Gamepad sticks: `"4765"` (default, LEFT rotate / RIGHT translate) or `"standard"` |
 | `[match]` | `practice_mode`, `practice_drive`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; driving before the match (false = every robot disabled until M, `--practice` overrides); AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
 | `[[robots]]` | `control`, `auton`, `alliance`, `pad`, `start_pose` | Per-robot TELEOP source (`human`/`scripted`/`idle`), AUTO routine (`scripted:auton_shoot`/`idle`), color, controller slot, spawn |
+| `[others]` | `strength` | How well the `scripted` robots play: 0 (the default) nearly idle, 0.5 a usual qualification match (set in `configs/fsd.toml` and `configs/battleroom-boxes.toml`), 1 strong. Above 0 each is a scorer, a feeder or a defender, by the seed. `--others 0.8` sets it for one run |
 | `[render]` | `meshes`, `feeds_on`, `feed_fps` | Real CAD meshes + camera feeds vs. fast primitives |
 
 Run `uv run pwrdrive run --help` for the CLI flags.
@@ -488,6 +489,7 @@ pwrdrive/
               #   intake, shooting, match FSM, scoring. Physics-API only.
   assets/     # GLB→OBJ mesh conversion + MJCF generation; build cache      (DESIGN §1, §5)
   render/     # offscreen renderers over core State: top-down ortho, feeds  (DESIGN §5)
+  others/     # drivers of the other robots: roles, habits, one kernel for all
   control/    # control sources: keyboard, HID hot-plug, scripted           (DESIGN §4)
   record/     # session recording/replay: Parquet writer/reader + schema    (DESIGN §6)
   app/        # the sandbox: window, HUD, realtime loop, CLI, replay

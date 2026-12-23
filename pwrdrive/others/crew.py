@@ -38,7 +38,7 @@ class Crew:
         deal(self.mind, 0, self.view.alliance[0], self.who[0], self.config.others.strength,
              self.seed, self.config.robot_params.max_vel)  # fmt: skip
         part(0, 1, self.map, self.view, self.mind, self.command, self.who & False)
-        self.mind.seen_at[:] = -1
+        self.mind.seen[:], self.mind.seen_at[:] = 0.0, -1
 
     def source(self, robot: int) -> OtherDriver:
         return OtherDriver(self, robot)
