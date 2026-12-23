@@ -18,6 +18,9 @@ from the target; more matches have a defender on it. Time costs 1.5/s, a crash 4
 pays 10 plus 10 times the share of the time limit left. The costs for what the safety filter
 would step in for are priced at the light filter's margins (`shield.LIGHT`).
 
+Training and validation use the physics measured against MuJoCo and the estimated pose
+(`NEW_PHYSICS`, `docs/sim2d_from_mujoco.md`), so their numbers do not compare with version 5's log.
+
 It resumes, keeps its laptop copy and waits for the machine as `train_2026` describes.
 """
 

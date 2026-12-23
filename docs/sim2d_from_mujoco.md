@@ -31,7 +31,7 @@ A trench is its walls. In the arena a robot too tall for it is not stopped; no r
 
 ## Robots
 
-`assets/robots/bumpers.toml` describes its format at the top and holds our robot in three states. `assets/robots/catalogue.toml` holds the other teams' robots, written by `python -m pwrdrive.sim2d.catalogue FOLDER` from the catalogue of published CAD. In the arena robot 0 is ours and every other one is drawn from the whole table, by the world's seed. The outline drawn is what collides, and what `env.outlines()` reports.
+`assets/robots/bumpers.toml` describes its format at the top and holds our robot in three states. `assets/robots/catalogue.toml` holds the other teams' robots, written by `python -m pwrdrive.sim2d.catalogue FOLDER` from the catalogue of published CAD. In the arena robot 0 is ours and every other one is drawn by the world's seed from the whole table except the 11 robots marked `split = "held_out"`, the same ones as in `bumpers.csv` of the camera work. The outline drawn is what collides, and what `env.outlines()` reports.
 
 Parts that reach over a bumper are only there for our own robot. The catalogue has how far they reach but not where along the side.
 
