@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import heapq
 import math
 
 import mujoco
@@ -53,6 +52,25 @@ def away(rects, x, y):
     return (0.0, 0.0) if n < 1e-9 else (gx / n, gy / n)
 
 
+@nb.njit("f8[:](f8[:, :], f8[:, :])", cache=True, error_model="numpy")
+def _clearances(rects, pts):
+    out = np.empty(pts.shape[0])
+    for k in range(pts.shape[0]):
+        out[k] = clearance_at(rects, pts[k, 0], pts[k, 1])
+    return out
+
+
+@nb.njit("b1[:](f8[:, :], f8[:, :], f8)", cache=True)
+def _in_trench(rects, pts, margin):
+    out = np.zeros(pts.shape[0], np.bool_)
+    for k in range(pts.shape[0]):
+        x, y = pts[k]
+        for r in range(rects.shape[0]):
+            x0, y0, x1, y1 = rects[r]
+            out[k] |= x0 - margin < x < x1 + margin and y0 < y < y1
+    return out
+
+
 @njit
 def clearance_grid(rects, length, width):
     nx, ny = int(length / RES) + 3, int(width / RES) + 3
@@ -97,34 +115,60 @@ def _static_cost(clear, kind):
     return out
 
 
+SHELF = 0.1  # no step costs less: both cells of one are priced at 1 or more
+SHELVES = 2048  # more than the dearest step crosses
+
+
 @njit
 def _dijkstra(cost, gi, gj):
+    """Distances on shelves of like length instead of in a heap. The order within a shelf is open,
+    but no shorter way can turn up through a later one, so the result does not depend on it."""
     nx, ny = cost.shape
-    dist = np.full((nx, ny), np.inf)
-    dist[gi, gj] = 0.0
-    heap = [(0.0, gi, gj)]
-    while heap:
-        d, i, j = heapq.heappop(heap)
-        if d > dist[i, j]:
+    w = ny + 2
+    price = np.full((nx + 2) * w, np.inf)
+    dist = np.full((nx + 2) * w, np.inf)
+    for i in range(nx):
+        for j in range(ny):
+            c = cost[i, j]
+            price[(i + 1) * w + j + 1] = min(c, 1e3) if np.isfinite(c) else np.inf
+    shelf = np.full(SHELVES, -1, np.int32)
+    pool = 8 * nx * ny + 1
+    where, behind, at = np.empty(pool, np.int32), np.empty(pool, np.int32), np.empty(pool)
+    straight, across = CELL * math.hypot(1, 0) * 0.5, CELL * math.hypot(1, 1) * 0.5
+    start = (gi + 1) * w + gj + 1
+    dist[start] = 0.0
+    where[0], behind[0], at[0] = start, -1, 0.0
+    shelf[0], used, waiting, now = 0, 1, 1, 0
+    while waiting:
+        e = shelf[now % SHELVES]
+        if e < 0:
+            now += 1
             continue
+        shelf[now % SHELVES] = behind[e]
+        waiting -= 1
+        a, d = where[e], at[e]
+        if d > dist[a]:
+            continue
+        here = price[a]
         for di in range(-1, 2):
             for dj in range(-1, 2):
-                a, b = i + di, j + dj
-                if (di == 0 and dj == 0) or a < 0 or b < 0 or a >= nx or b >= ny:
+                if di == 0 and dj == 0:
                     continue
-                if not np.isfinite(cost[a, b]):
-                    continue
-                if di != 0 and dj != 0 and not (
-                    np.isfinite(cost[i, b]) and np.isfinite(cost[a, j])
-                ):
-                    continue
-                step = CELL * math.hypot(di, dj) * 0.5 * (
-                    min(cost[i, j], 1e3) + min(cost[a, b], 1e3)
-                )
-                if d + step < dist[a, b]:
-                    dist[a, b] = d + step
-                    heapq.heappush(heap, (d + step, a, b))
-    return dist
+                b = a + di * w + dj
+                if di != 0 and dj != 0:
+                    if price[a + dj] == np.inf or price[a + di * w] == np.inf:
+                        continue
+                    to = d + across * (here + price[b])
+                else:
+                    to = d + straight * (here + price[b])
+                if to < dist[b]:
+                    dist[b] = to
+                    n = int(to / SHELF) % SHELVES
+                    where[used], behind[used], at[used] = b, shelf[n], to
+                    shelf[n] = used
+                    used += 1
+                    waiting += 1
+    return dist.reshape(nx + 2, w)[1:-1, 1:-1].copy()
 
 
 @njit
@@ -202,6 +246,7 @@ class FieldMap:
         self.bump_spans = [
             (*np.min(b, axis=0)[:2], *np.max(b, axis=0)[2:]) for b in spans.values()
         ]
+        self.trench_rects = np.array(self.trenches, float).reshape(-1, 4)
         self.near = clearance_grid(self.rects, self.length, self.width)
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
@@ -222,6 +267,9 @@ class FieldMap:
 
     def solid_clearance(self, x: float, y: float) -> float:
         return float(clearance_at(self.solid, x, y))
+
+    def solid_clearances(self, pts: np.ndarray) -> np.ndarray:
+        return _clearances(self.solid, pts)
 
     def make_room(self, x: float, y: float) -> tuple[float, float]:
         """The nearest point with room to stand turned any way, if one is near; else (x, y)."""
@@ -247,3 +295,7 @@ class FieldMap:
         return any(
             x0 - margin < x < x1 + margin and y0 < y < y1 for x0, y0, x1, y1 in self.trenches
         )
+
+    def in_trench(self, pts: np.ndarray, margin: float) -> np.ndarray:
+        """`trench_at` for every point."""
+        return _in_trench(self.trench_rects, pts, margin)

@@ -12,8 +12,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+import numba as nb
+
 from pwrdrive.config.models import Config
 from pwrdrive.core.ballistics import LAUNCH_ELEVATION, G
+from pwrdrive.core.exact import njit, python_hypot
 from pwrdrive.core.match import TICK_DT
 
 _TAN = math.tan(LAUNCH_ELEVATION)
@@ -58,6 +61,41 @@ def _softest(config: Config, launch, robot: int) -> float:
     return SOFTEST / (1.0 - slow) ** 2
 
 
+@njit
+def _off(far, dx, dy, vx, vy, rise, up, muzzle_radius):
+    """(how far short a shot set for `far` falls, seconds in the air, where to, x and y)."""
+    across = far * math.sqrt(G / (2.0 * (far * _TAN - rise)))
+    climb = across * _TAN
+    t = (climb + math.sqrt(max(climb * climb - 2.0 * G * up, 0.0))) / G
+    px, py = dx - vx * t, dy - vy * t
+    return python_hypot(px, py) - muzzle_radius - across * t, t, px, py
+
+
+@njit
+def _reaching(past, near, far, dx, dy, vx, vy, rise, up, muzzle_radius):
+    if _off(near, dx, dy, vx, vy, rise, up, muzzle_radius)[0] <= -past:
+        return near
+    if _off(far, dx, dy, vx, vy, rise, up, muzzle_radius)[0] >= -past:
+        return far
+    low = near
+    for _ in range(24):
+        mid = 0.5 * (low + far)
+        if _off(mid, dx, dy, vx, vy, rise, up, muzzle_radius)[0] > -past:
+            low = mid
+        else:
+            far = mid
+    return mid
+
+
+@nb.njit("UniTuple(f8, 4)(f8, f8, f8, f8, f8, f8, f8, f8, f8, f8)", cache=True, error_model="numpy")
+def _best(near, far, firm, dx, dy, vx, vy, rise, up, muzzle_radius):
+    best = _reaching(0.0, near, far, dx, dy, vx, vy, rise, up, muzzle_radius)
+    if up > 0.0 and best < firm:
+        best = max(best, _reaching(PAST, near, firm, dx, dy, vx, vy, rise, up, muzzle_radius))
+    short, t, px, py = _off(best, dx, dy, vx, vy, rise, up, muzzle_radius)
+    return best, math.atan2(py, px), t, short
+
+
 def _solve(config: Config, launch, softest, x, y, z, yaw, vx, vy, target):
     """(range for the wheels, field azimuth, seconds in the air, how far short it falls)."""
     ox, oy, oz = launch.turret_offset
@@ -65,35 +103,11 @@ def _solve(config: Config, launch, softest, x, y, z, yaw, vx, vy, target):
     dx = target[0] - x - math.cos(yaw) * ox + math.sin(yaw) * oy
     dy = target[1] - y - math.sin(yaw) * ox - math.cos(yaw) * oy
     rise = max(config.shooting.hub_opening_z - muzzle, LOWEST)
-    up = target[2] - muzzle
-
-    def off(far):
-        across = far * math.sqrt(G / (2.0 * (far * _TAN - rise)))
-        climb = across * _TAN
-        t = (climb + math.sqrt(max(climb * climb - 2.0 * G * up, 0.0))) / G
-        px, py = dx - vx * t, dy - vy * t
-        return math.hypot(px, py) - launch.muzzle_radius - across * t, t, math.atan2(py, px)
-
     s = config.shooter
     near = _topping_out(softest, rise)
     far = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, near)
-
-    def reaching(past, far):
-        if off(near)[0] <= -past:
-            return near
-        if off(far)[0] >= -past:
-            return far
-        low = near
-        for _ in range(24):
-            mid = 0.5 * (low + far)
-            low, far = (mid, far) if off(mid)[0] > -past else (low, mid)
-        return mid
-
-    best, firm = reaching(0.0, far), _topping_out(FIRM, rise)
-    if up > 0.0 and best < firm:
-        best = max(best, reaching(PAST, firm))
-    short, t, azimuth = off(best)
-    return best, azimuth, t, short
+    return _best(near, far, _topping_out(FIRM, rise), dx, dy, vx, vy, rise, target[2] - muzzle,
+                 launch.muzzle_radius)  # fmt: skip
 
 
 def shot(

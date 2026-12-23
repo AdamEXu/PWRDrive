@@ -956,6 +956,17 @@ def run_windowed(
     state = sim.reset(config.seed)
     td_w, td_h = config.render.width, config.render.height
 
+    human_robots = [i for i, e in enumerate(config.robots) if e.control == ControlSourceKind.HUMAN]
+    # What there is to compile, on the first run ever, is compiled before there is a window.
+    import pwrdrive.render.hud  # noqa: F401
+
+    self_driving = None
+    if fsd and human_robots:
+        from pwrdrive.fsd.switch import Switch
+
+        self_driving = Switch(sim, human_robots[0])
+        self_driving.warm_up(state)
+
     screen = pygame.display.set_mode((td_w + (panel_w if show_feeds else 0), td_h))
     pygame.display.set_caption("PWRDrive")
 
@@ -1020,7 +1031,6 @@ def run_windowed(
     # Human-driven robot indices (keyboard/pad). Used for the shot-feedback attribution AND
     # the "YOU" find-your-robot chevron drawn over each of them (reviewer: nothing said which
     # robot was yours). Alliance index per robot for the chevron tint.
-    human_robots = [i for i, e in enumerate(config.robots) if e.control == ControlSourceKind.HUMAN]
     alliance_names = sim.robot_alliance_names
     you_idx = [(i, 0 if alliance_names[i] == "red" else 1) for i in human_robots]
 
@@ -1031,12 +1041,8 @@ def run_windowed(
         sim.robot_alliance_names,
         human_robots,
     )
-    self_driving = trigger = None
-    if fsd and human_robots:
-        from pwrdrive.fsd.switch import Switch
-
-        self_driving = Switch(sim, human_robots[0])
-        self_driving.warm_up(state)
+    trigger = None
+    if self_driving is not None:
         trigger = self_driving.trigger
     elif by_trigger and human_robots:
         from pwrdrive.fakerobot.dash_feed import drive_state
@@ -1270,11 +1276,11 @@ def run_windowed(
             pipeline.publish(state, labels=labels, toasts=toasts, overlay=overlay)
             pipeline.check_health()
 
-            # Frames arrive as pygame Surfaces; .convert() once per NEW frame makes the
-            # 50 Hz re-blits of a cached frame cheap (display-format match).
+            # Frames arrive as pygame Surfaces; one that is not in the window's format is converted
+            # once per NEW frame, which makes the 50 Hz re-blits of a cached frame cheap.
             pkt = pipeline.topdown_frames.take()
             if pkt is not None:
-                td_surf = pkt.payload.convert()
+                td_surf = _for_window(pkt.payload, screen)
             if td_surf is not None:
                 screen.blit(td_surf, (0, 0))
 
@@ -1287,7 +1293,7 @@ def run_windowed(
             if show_feeds:
                 ppkt = pipeline.panel_frames.take()
                 if ppkt is not None:
-                    panel_surf = ppkt.payload.convert()
+                    panel_surf = _for_window(ppkt.payload, screen)
                 if help_up:
                     screen.fill((6, 7, 10), (td_w, 0, panel_w, td_h))
                 elif panel_surf is not None:
@@ -1309,6 +1315,11 @@ def run_windowed(
             perception_stack.close()
         pipeline.close()
         pygame.quit()
+
+
+def _for_window(surf, screen):
+    same = surf.get_bitsize() == screen.get_bitsize() and surf.get_masks() == screen.get_masks()
+    return surf if same and not surf.get_flags() else surf.convert()
 
 
 def main(argv: list[str] | None = None) -> int:
