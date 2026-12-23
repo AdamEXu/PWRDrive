@@ -7,7 +7,7 @@ import numpy as np
 from pwrdrive.config.models import Config, ControlSource
 from pwrdrive.control.source import RobotCommand
 
-from .drive import BLUE, RED, Command, View, part
+from .drive import ARM_TOP, BLUE, RED, Command, View, part
 from .field import field_map
 from .mind import ROLES, deal, mind
 
@@ -76,5 +76,5 @@ class OtherDriver:
         x, y = c.aim[0, i].tolist()
         return RobotCommand(
             vx=vx, vy=vy, omega=omega, intake_active=bool(c.intake[0, i]),
-            extake=bool(c.extake[0, i]), shoot=bool(c.shoot[0, i]), aim=(x, y),
+            extake=bool(c.extake[0, i]), stow=bool(c.arm[0, i] == ARM_TOP), shoot=bool(c.shoot[0, i]), aim=(x, y),
         )  # fmt: skip

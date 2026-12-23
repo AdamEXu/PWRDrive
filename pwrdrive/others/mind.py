@@ -37,7 +37,7 @@ Mind = namedtuple(
     ["rng", "role", "skill", "way", *HABITS]
     + "look due mode next_mode goal next_goal ball next_ball ban ban_until cmd was_held dry unclog "
     "can err wobble swerve stuck free_until free contact shy_until shy_of prey prey_until "
-    "home_until start seen seen_at".split(),
+    "home_until away_until balk beached start seen seen_at".split(),
 )
 
 
@@ -47,7 +47,7 @@ def mind(worlds: int, robots: int) -> Mind:
     pairs = ("goal", "next_goal", "err", "free")
     whole = ("role", "way", "look", "due", "mode", "next_mode", "ball", "next_ball", "ban",
              "ban_until", "was_held", "dry", "unclog", "can", "stuck", "free_until", "contact",
-             "shy_until", "shy_of", "prey", "prey_until", "home_until")  # fmt: skip
+             "shy_until", "shy_of", "prey", "prey_until", "home_until", "away_until", "balk", "beached")  # fmt: skip
     a = {k: f((w, n)) for k in Mind._fields}
     a |= {k: f((w, n, 2)) for k in pairs} | {k: f((w, n), i) for k in whole}
     a |= dict(rng=f((w, n), np.uint64), cmd=f((w, n, 3)), seen=f((w, MEMORY, n, 6)),

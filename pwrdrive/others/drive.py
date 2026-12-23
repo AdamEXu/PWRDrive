@@ -28,15 +28,15 @@ RED, BLUE = 0, 1
 AUTO, TELEOP = 1, 2
 HALF = 0.457  # m, half a robot
 REACH = 0.58  # m from its centre to where its intake takes balls
-ARM_IN, ARM_OUT = -1, 0  # `Command.arm`: as the intake asks, down
+ARM_AUTO, ARM_TOP = -1, 2  # `Command.arm`: as the intake asks, all the way up
 BIN = 0.5  # m, cells balls are counted in
-CLOSE = 1.12  # m between centres: they touch
+CLOSE = 1.2  # m between centres: they touch, or nearly
 APART = 2.1  # m a driver backs off to after a pin, over the 72 in of G418
 PIN_WAIT = 3.2  # s it then leaves the other alone
 RAM = 1.5  # m/s at most towards a robot close by
-CENTRE_KEEP = 1.1  # m short of the centre line in AUTO, G403
+CENTRE_KEEP = 0.75  # m short of the centre line a ball for AUTO lies, G403
 NEUTRAL = 1.45  # m beyond the hub's middle: over the bump
-STOCK = 26  # balls on its side at which a feeder comes home to shoot
+STOCK = 14  # balls on its side, away from the walls, at which a feeder comes home to shoot
 
 # pose (w, n, 3), vel (w, n, 3) vx vy omega, z (w, n), held (w, n) balls inside; ball (w, b, 3),
 # kind (w, b); alliance (w, n); tick, state, elapsed, dark (w,): the match, `dark` the alliance
@@ -296,12 +296,16 @@ def _decide(M, V, Q, w, i, x, y, yaw, piles):
                 _intend(Q, w, i, WAIT, x, y, -1)
             return
         lane = 1.35
+        if abs(start - M.hub[1]) < 1.0:  # its partners have the two bumps
+            _fetch(M, V, Q, w, i, x, y, yaw, 0.0, M.zone - 0.1, low, high, piles)
+            return
         if now < 14.5 or x > M.zone:
             _fetch(M, V, Q, w, i, x, y, yaw, out, mid - CENTRE_KEEP, start - lane, start + lane,
                    piles)  # fmt: skip
             if Q.next_ball[w, i] < 0 and held:
                 _home(M, Q, w, i, start)
-        elif not held:
+                return
+        if Q.next_ball[w, i] < 0:
             _fetch(M, V, Q, w, i, x, y, yaw, 0.0, M.zone - 0.1, start - lane, start + lane, piles)
         return
     pays = _pays(M, dark, side, now + 1.5)
@@ -321,14 +325,14 @@ def _decide(M, V, Q, w, i, x, y, yaw, piles):
     if role == FEEDER and soon:
         if tick >= Q.home_until[w, i]:
             stock = 0
-            for a in range(int(M.zone / BIN)):
-                for b in range(piles.shape[1]):
+            for a in range(2, int(M.zone / BIN)):
+                for b in range(1, piles.shape[1] - 1):
                     stock += piles[a, b]
             if stock > STOCK or (now > M.end - 25.0 and stock > 8):
                 Q.home_until[w, i] = tick + int((10.0 + 8.0 * _random(Q, w, i)) / DT)
         stays = tick < Q.home_until[w, i]
     if stays and soon:
-        if x < M.zone + 0.3:
+        if x < M.zone + 0.3 and tick >= Q.away_until[w, i]:
             stock = _fetch(M, V, Q, w, i, x, y, yaw, 0.0, M.zone - 0.05, low, high, piles)
             if stock > 5 or (stock and now > M.end - 7.0):
                 return
@@ -339,6 +343,8 @@ def _decide(M, V, Q, w, i, x, y, yaw, piles):
             _home(M, Q, w, i, y)
             return
         _fetch(M, V, Q, w, i, x, y, yaw, out, mid + 0.6, low, high, piles)
+        if x < out:
+            Q.away_until[w, i] = tick + int(4.0 / DT)
         if held and Q.next_ball[w, i] < 0:
             _home(M, Q, w, i, y)
         return
@@ -410,6 +416,8 @@ def _shoot(M, V, Q, C, w, i, x, y, yaw, vx, vy):
     if held < Q.was_held[w, i]:
         Q.err[w, i, 0], Q.err[w, i, 1] = _normal(Q, w, i), _normal(Q, w, i)
         Q.dry[w, i] = 0
+    if held != Q.was_held[w, i]:
+        Q.balk[w, i] = 0
     Q.was_held[w, i] = held
     reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
     speed = math.hypot(vx, vy)
@@ -430,6 +438,12 @@ def _shoot(M, V, Q, C, w, i, x, y, yaw, vx, vy):
         Q.dry[w, i] += 1
         if Q.dry[w, i] * DT > Q.unclog_s[w, i]:
             Q.unclog[w, i], Q.dry[w, i] = 45, 0
+    if 0 < held < 3 and Q.mode[w, i] == GRAB:
+        gx, gy = Q.goal[w, i, 0] - x, Q.goal[w, i, 1] - y
+        ahead = gx * math.cos(yaw) + gy * math.sin(yaw)
+        Q.balk[w, i] += 0.4 < ahead < 0.72 and abs(gy * math.cos(yaw) - gx * math.sin(yaw)) < 0.35
+        if Q.balk[w, i] * DT > 0.25 * Q.unclog_s[w, i]:
+            Q.unclog[w, i], Q.balk[w, i] = 45, 0
     if Q.unclog[w, i] > 0:
         Q.unclog[w, i] -= 1
         if held == 0:
@@ -547,9 +561,16 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
         v = min(v, 2.6 if kind == 0.0 else 2.0)
         face = 0.0 if abs(_wrap(yaw)) < math.pi / 2.0 else math.pi
         if kind == 1.0:
-            a = math.atan2(3.0 * (0.5 * (y0 + y1) - y), 1.0 if tx > x else -1.0)
+            aside = 0.5 * (y0 + y1) - y
+            a = math.atan2(3.0 * aside, 1.0 if tx > x else -1.0)
+            if not inside and (abs(_wrap(face - yaw)) > 0.2 or abs(aside) > 0.15):
+                a = math.atan2(aside, 0.12 if tx > x else -0.12)
+                v = min(v, 0.4 + 2.0 * abs(aside))
     elif not auto:
         a += Q.wobble[w, i]
+    if inside and M.passage[k if k >= 0 else _passage(M, x, y, 0.0), 4] == 0.0 and v < 1.8:
+        ahead = vx if abs(vx) > 0.4 else tx - x if abs(tx - x) > 0.3 else x - M.hub[0]
+        a, v = 0.0 if ahead > 0.0 else math.pi, 1.8
     if v > 0.05 and not auto and not inside:
         a, v = _dodge(M, V, Q, w, i, x, y, a, v, through)
     if math.isnan(face) and v > 0.5:
@@ -576,7 +597,9 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
         to = (cx * dx + cy * dy) / far
         if far < 1.9 and to > most:
             cx, cy = cx - (to - most) * dx / far, cy - (to - most) * dy / far
-        if far < CLOSE and V.alliance[w, j] != side and to > 0.25:
+        slow = _other(V, Q, w, i, j, 3) ** 2 + _other(V, Q, w, i, j, 4) ** 2 < 0.8**2
+        leans = to > 0.25 or (mode == DEFEND and slow)
+        if far < CLOSE and V.alliance[w, j] != side and leans:
             Q.contact[w, i] += 2
             if Q.contact[w, i] * DT > Q.hold[w, i]:
                 Q.contact[w, i] = 0
@@ -599,7 +622,13 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
     s = 1.0 if side == BLUE else -1.0
     C.chassis[w, i, 0], C.chassis[w, i, 1] = s * Q.cmd[w, i, 0], s * Q.cmd[w, i, 1]
     C.chassis[w, i, 2] = Q.cmd[w, i, 2]
+    k = _passage(M, x, y, 0.0) if inside else k
     over = k >= 0 and M.passage[k, 4] == 0.0
+    if over and inside and (Q.stuck[w, i] > 20 or Q.beached[w, i] > 0):
+        Q.beached[w, i] = 1 if math.hypot(vx, vy) < 0.4 else 0
+        C.arm[w, i] = ARM_TOP
+    else:
+        Q.beached[w, i] = 0
     C.intake[w, i] = mode == GRAB and held < 3 and not over and not C.extake[w, i]
 
 
@@ -610,7 +639,7 @@ def _unstick(M, V, Q, w, i, a, vx, vy, k, inside):
     asks = math.hypot(Q.cmd[w, i, 0], Q.cmd[w, i, 1])
     slow = asks > 0.3 and math.hypot(vx, vy) < 0.15 + 0.12 * asks
     Q.stuck[w, i] = Q.stuck[w, i] + 1 if slow and tick >= Q.free_until[w, i] else 0
-    if Q.stuck[w, i] * DT <= Q.patience[w, i]:
+    if Q.stuck[w, i] * DT <= (0.9 if Q.beached[w, i] else Q.patience[w, i]):
         return
     Q.stuck[w, i] = 0
     Q.free_until[w, i] = tick + int((0.4 + 0.6 * _random(Q, w, i)) / DT)
@@ -670,7 +699,7 @@ def part(first, every, M, V, Q, C, who):
                 continue
             C.chassis[w, i, :] = 0.0
             C.intake[w, i] = C.extake[w, i] = C.shoot[w, i] = False
-            C.arm[w, i] = ARM_IN
+            C.arm[w, i] = ARM_AUTO
             C.aim[w, i, :] = np.nan
             if V.state[w] == AUTO or V.state[w] == TELEOP:
                 _one(M, V, Q, C, w, i, piles)
