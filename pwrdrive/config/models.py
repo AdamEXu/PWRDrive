@@ -1667,7 +1667,10 @@ class Config(BaseModel):
     controls: ControlsConfig = Field(default_factory=ControlsConfig)
     observation: ObservationConfig = Field(default_factory=ObservationConfig)
     dr: DomainRandomization = Field(default_factory=DomainRandomization)
-    robot_sight: RobotSightConfig = Field(default_factory=RobotSightConfig)
+    # Left out of a dump while default, so the config in a default session's header is unchanged.
+    robot_sight: RobotSightConfig = Field(
+        default_factory=RobotSightConfig, exclude_if=lambda sight: sight == RobotSightConfig()
+    )
 
     @property
     def num_robots(self) -> int:
