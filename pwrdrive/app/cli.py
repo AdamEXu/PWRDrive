@@ -1189,8 +1189,8 @@ def run_windowed(
                         sources = _build_sources(config, keyboard=keyboard, manager=manager)
                         auto_human = _auto_human_drive_mask(config, sources)
             labels = _source_labels(config, sources, manager)
-            lost = flightstick is not None and flightstick.lost
-            ux.standing = _STICK_LOST_TOAST if lost else None
+            if flightstick is not None:
+                ux.standing = _STICK_LOST_TOAST if flightstick.lost else None
 
             controls = _controls_from_sources(
                 sources, state, config.num_robots, auton_sources, auto_human
@@ -1210,8 +1210,9 @@ def run_windowed(
                 trigger.apply(controls, state, base)
             if trigger is not None:
                 ux.fire_key = shots.fire_key = _fire_key(sources[trigger.robot])
-                if trigger.refused and ux.standing is None:
-                    ux.standing = _REFUSED_TOAST.format(ux.fire_key)
+                if ux.standing != _STICK_LOST_TOAST:
+                    hint = _REFUSED_TOAST.format(ux.fire_key)
+                    ux.standing = hint if trigger.refused else None
             state = sim.step(controls)
             if self_driving is not None:
                 self_driving.settle(state)
