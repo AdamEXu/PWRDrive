@@ -131,6 +131,8 @@ def body(model, config: Config) -> mp.Body:
     if ours is not None:
         table[mp.P_OUR_ARM, :5] = *ours.collider_solref, *ours.collider_solimp
     table[mp.P_TWO_ARMS] = 0.5 * (table[mp.P_ARM] + table[mp.P_OUR_ARM])
+    if table[mp.P_BALL, 5] != mp.BALL_MU:
+        raise ValueError(f"balls grip with {table[mp.P_BALL, 5]}, the solver has {mp.BALL_MU}")
     half = np.array(box.size)
     return mp.Body(
         half=half, centre=np.array(box.pos), wheel_r=float(wheel.size[0]),

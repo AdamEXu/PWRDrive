@@ -28,6 +28,7 @@ MAX_NEAR = 32  # balls beside one ball
 MAX_BOTS = 160  # balls beside one robot
 MAX_ROWS = 12000
 MAX_LOG = 160
+BALL_MU = 0.6  # checked against the model in `match_field.body`
 MAX_HITS = 24  # contacts of arms, kept for the damage to them
 CELL = 0.3
 ON_STRUCTURE, ON_ROBOT, BY_INTAKE, ON_BUMP = 1, 2, 4, 8  # Bots.touch
@@ -66,7 +67,7 @@ Work = namedtuple(
     "Work",
     "bodies rows U inv_m inv_i index awake busy near near_n near_l pushed push_n push_l fixed "
     "fixed_l head after pts box R log log_i old old_i queue speed counts mouth mouth_n outside "
-    "moved looked",
+    "moved looked pair pair_of pair_seen floor_l",
 )
 
 
@@ -82,11 +83,17 @@ def work(balls: int) -> Work:
         R=f((MAX_ROBOTS, 9)), log=f((MAX_LOG, 8)), log_i=f((MAX_LOG, 6), i), old=f((MAX_LOG, 8)),
         old_i=f((MAX_LOG, 6), i), queue=f(balls, i), speed=f(balls), counts=f(8, i),
         mouth=f((MAX_ROBOTS, MAX_BOTS), i), mouth_n=f(MAX_ROBOTS, i), outside=f((n, 6)), moved=f(n, i),
-        looked=f(MAX_ROWS, i),
+        looked=f(MAX_ROWS, i), pair=f((MAX_ROWS, 23)), pair_of=f((MAX_ROWS, 2), i),
+        pair_seen=f(MAX_ROWS, i), floor_l=f((balls, 4)),
     )  # fmt: skip
 
 
 # --- contact rows ----------------------------------------------------------------------
+
+
+# Numba copies a whole namedtuple for every call, so what is called per contact gets a small one.
+Rows = namedtuple("Rows", "rows bodies U R inv_m inv_i pair pair_of")
+Log = namedtuple("Log", "pts log log_i old old_i counts")
 
 
 @njit
@@ -161,15 +168,88 @@ def _contact(W, k, a, b, n, tran, c, xa, xb, s, warm):
 
 
 @njit
-def solve(W, rows, bodies):
-    """Every impulse f >= 0 obeys J u + R f = target. A row is left alone while neither of its
-    bodies has moved since it was last looked at, so what has settled costs next to nothing."""
-    _solve(W.rows, W.U, W.bodies, W.inv_m, W.inv_i, W.moved, W.looked, rows, bodies, W.counts)
+def _pair(W, m, a, b, tran, nx, ny, nz, gap, ra, rb, im, ii, s, warm):
+    """Contact m, of two balls or of one and something fixed (-1). `ra`, `rb`: from the middle of
+    each to the contact. The four rows of MuJoCo's pyramid share one relative velocity, and
+    pushing along one of them turns neither ball about the others."""
+    if m >= MAX_ROWS:
+        return m
+    U, C = W.U, W.pair
+    imp = impedance(s, gap)
+    mu = s[5]
+    soft = (1.0 - imp) / imp * tran * 2.0 * mu * mu * (1.0 + mu * mu)
+    keep = 1.0 - DT * 2.0 / (s[3] * s[0])
+    push = DT * imp * gap / (s[3] * s[0] * s[1]) ** 2
+    x, y, z, u, v, w = tangents(nx, ny, nz)
+    vx = vy = vz = wx = wy = wz = stiff = turn = 0.0
+    if b >= 0:
+        vx, vy, vz = U[b, 0], U[b, 1], U[b, 2]
+        wx, wy, wz = rb * U[b, 3], rb * U[b, 4], rb * U[b, 5]
+        stiff += im
+        turn += rb * rb * ii
+    if a >= 0:
+        vx, vy, vz = vx - U[a, 0], vy - U[a, 1], vz - U[a, 2]
+        wx, wy, wz = wx + ra * U[a, 3], wy + ra * U[a, 4], wz + ra * U[a, 5]
+        stiff += im
+        turn += ra * ra * ii
+    vx, vy, vz = vx - wy * nz + wz * ny, vy - wz * nx + wx * nz, vz - wx * ny + wy * nx
+    vn = keep * (vx * nx + vy * ny + vz * nz) - push
+    vs, vt = keep * mu * (vx * x + vy * y + vz * z), keep * mu * (vx * u + vy * v + vz * w)
+    turn = mu * (stiff + turn)
+    W.pair_of[m, 0], W.pair_of[m, 1] = a, b
+    C[m, 0], C[m, 1], C[m, 2] = nx, ny, nz
+    C[m, 3], C[m, 4], C[m, 5] = x, y, z
+    C[m, 6], C[m, 7], C[m, 8] = u, v, w
+    C[m, 9], C[m, 10], C[m, 11], C[m, 12] = ra, rb, stiff, turn
+    C[m, 13], C[m, 14] = soft, 1.0 / (stiff + mu * turn + soft)
+    C[m, 15], C[m, 16], C[m, 17], C[m, 18] = vn + vs, vn - vs, vn + vt, vn - vt
+    for j in range(4):
+        C[m, 19 + j] = warm[j]
+    return m + 1
 
 
 @njit
-def _solve(Q, U, who, inv_m, inv_i, moved, looked, rows, bodies, counts):
+def _push(U, C, m, a, b, fn, fs, ft, im, ii):
+    """Impulse (normal, two tangents) of contact m on its balls."""
+    nx, ny, nz = C[m, 0], C[m, 1], C[m, 2]
+    x = fs * C[m, 3] + ft * C[m, 6]
+    y = fs * C[m, 4] + ft * C[m, 7]
+    z = fs * C[m, 5] + ft * C[m, 8]
+    tx, ty, tz = ii * (ny * z - nz * y), ii * (nz * x - nx * z), ii * (nx * y - ny * x)
+    x, y, z = im * (x + fn * nx), im * (y + fn * ny), im * (z + fn * nz)
+    if a >= 0:
+        q = C[m, 9]
+        U[a, 0] -= x
+        U[a, 1] -= y
+        U[a, 2] -= z
+        U[a, 3] -= q * tx
+        U[a, 4] -= q * ty
+        U[a, 5] -= q * tz
+    if b >= 0:
+        q = C[m, 10]
+        U[b, 0] += x
+        U[b, 1] += y
+        U[b, 2] += z
+        U[b, 3] -= q * tx
+        U[b, 4] -= q * ty
+        U[b, 5] -= q * tz
+
+
+@njit
+def solve(W, rows, bodies, pairs):
+    """Every impulse f >= 0 obeys J u + R f = target. A row is left alone while neither of its
+    bodies has moved since it was last looked at, so what has settled costs next to nothing."""
+    _solve(W.rows, W.U, W.bodies, W.inv_m, W.inv_i, W.moved, W.looked, rows, bodies, W.counts,
+           W.pair, W.pair_of, W.pair_seen, pairs)  # fmt: skip
+
+
+@njit
+def _solve(Q, U, who, inv_m, inv_i, moved, looked, rows, bodies, counts, C, of, seen, pairs):
     now = 1
+    im = ii = mu = 0.0
+    if pairs:
+        b = max(of[0, 0], of[0, 1])
+        im, ii, mu = inv_m[b], inv_i[b, 0], BALL_MU
     for b in range(bodies):
         moved[b] = 1
     for sweep in range(SWEEPS + 1):
@@ -211,21 +291,73 @@ def _solve(Q, U, who, inv_m, inv_i, moved, looked, rows, bodies, counts):
                         moved[b] = now
                     looked[k] = now
             if a >= 0:
-                m = inv_m[a] * d
-                U[a, 0] -= m * Q[k, 0]
-                U[a, 1] -= m * Q[k, 1]
-                U[a, 2] -= m * Q[k, 2]
+                g = inv_m[a] * d
+                U[a, 0] -= g * Q[k, 0]
+                U[a, 1] -= g * Q[k, 1]
+                U[a, 2] -= g * Q[k, 2]
                 U[a, 3] -= d * inv_i[a, 0] * Q[k, 3]
                 U[a, 4] -= d * inv_i[a, 1] * Q[k, 4]
                 U[a, 5] -= d * inv_i[a, 2] * Q[k, 5]
             if b >= 0:
-                m = inv_m[b] * d
-                U[b, 0] += m * Q[k, 0]
-                U[b, 1] += m * Q[k, 1]
-                U[b, 2] += m * Q[k, 2]
+                g = inv_m[b] * d
+                U[b, 0] += g * Q[k, 0]
+                U[b, 1] += g * Q[k, 1]
+                U[b, 2] += g * Q[k, 2]
                 U[b, 3] += d * inv_i[b, 0] * Q[k, 6]
                 U[b, 4] += d * inv_i[b, 1] * Q[k, 7]
                 U[b, 5] += d * inv_i[b, 2] * Q[k, 8]
+        for j in range(pairs):
+            m = j if sweep % 2 else pairs - 1 - j
+            a, b = of[m, 0], of[m, 1]
+            f0, f1, f2, f3 = C[m, 19], C[m, 20], C[m, 21], C[m, 22]
+            if sweep == 0:
+                seen[m] = 0
+                if f0 + f1 + f2 + f3 > 0.0:
+                    _push(U, C, m, a, b, f0 + f1 + f2 + f3, mu * (f0 - f1), mu * (f2 - f3), im, ii)
+                continue
+            last = seen[m]
+            if (a < 0 or moved[a] <= last) and (b < 0 or moved[b] <= last):
+                continue
+            counts[5] += 1
+            nx, ny, nz = C[m, 0], C[m, 1], C[m, 2]
+            vx = vy = vz = wx = wy = wz = 0.0
+            if b >= 0:
+                q = C[m, 10]
+                vx, vy, vz = U[b, 0], U[b, 1], U[b, 2]
+                wx, wy, wz = q * U[b, 3], q * U[b, 4], q * U[b, 5]
+            if a >= 0:
+                q = C[m, 9]
+                vx, vy, vz = vx - U[a, 0], vy - U[a, 1], vz - U[a, 2]
+                wx, wy, wz = wx + q * U[a, 3], wy + q * U[a, 4], wz + q * U[a, 5]
+            vx, vy, vz = vx - wy * nz + wz * ny, vy - wz * nx + wx * nz, vz - wx * ny + wy * nx
+            vn = vx * nx + vy * ny + vz * nz
+            vs = mu * (vx * C[m, 3] + vy * C[m, 4] + vz * C[m, 5])
+            vt = mu * (vx * C[m, 6] + vy * C[m, 7] + vz * C[m, 8])
+            stiff, turn, soft, inv = C[m, 11], mu * C[m, 12], C[m, 13], C[m, 14]
+            top = 0.0
+            for _ in range(2):
+                d = max(f0 + (C[m, 15] - vn - vs - soft * f0) * inv, 0.0) - f0
+                f0, vn, vs, top = f0 + d, vn + stiff * d, vs + turn * d, max(top, abs(d))
+                d = max(f1 + (C[m, 16] - vn + vs - soft * f1) * inv, 0.0) - f1
+                f1, vn, vs, top = f1 + d, vn + stiff * d, vs - turn * d, max(top, abs(d))
+                d = max(f2 + (C[m, 17] - vn - vt - soft * f2) * inv, 0.0) - f2
+                f2, vn, vt, top = f2 + d, vn + stiff * d, vt + turn * d, max(top, abs(d))
+                d = max(f3 + (C[m, 18] - vn + vt - soft * f3) * inv, 0.0) - f3
+                f3, vn, vt, top = f3 + d, vn + stiff * d, vt - turn * d, max(top, abs(d))
+            now += 1
+            seen[m] = now
+            d0, d1, d2, d3 = f0 - C[m, 19], f1 - C[m, 20], f2 - C[m, 21], f3 - C[m, 22]
+            if top == 0.0:
+                continue
+            C[m, 19], C[m, 20], C[m, 21], C[m, 22] = f0, f1, f2, f3
+            _push(U, C, m, a, b, d0 + d1 + d2 + d3, mu * (d0 - d1), mu * (d2 - d3), im, ii)
+            if top > ENOUGH * inv:
+                still = False
+                now += 1
+                if a >= 0:
+                    moved[a] = now
+                if b >= 0:
+                    moved[b] = now
         if still and sweep:
             break
     counts[1] += sweep
@@ -486,6 +618,8 @@ def _gather(B, F, Q, D, W, w, n):
         W.near_n[b] = m
         for j in range(3):
             W.fixed[b, j] = -1
+        for j in range(4):
+            W.floor_l[b, j] = 0.0
     return todo
 
 
@@ -505,7 +639,7 @@ def _remember(W, a, b, sa, sb, geom, c, olds):
 
 
 @njit
-def _log(W, D, k, a, b, n, xa, xb, sa, sb, geom, kind, tran, count, olds):
+def _log(W, A, table, k, a, b, n, xa, xb, sa, sb, geom, kind, tran, count, olds):
     """Rows and log entries for the contacts in W.pts between robots, or a robot and the field."""
     warm = np.empty(1)
     for q in range(count):
@@ -517,7 +651,7 @@ def _log(W, D, k, a, b, n, xa, xb, sa, sb, geom, kind, tran, count, olds):
             i[0], i[1], i[2], i[3], i[4], i[5] = a, b, sa, sb, geom, k
             W.log[L, :7] = c
             W.counts[0] = L + 1
-        k = _contact(W, k, a, b, n, tran, c, xa, xb, D.contact[kind], warm)
+        k = _contact(A, k, a, b, n, tran, c, xa, xb, table[kind], warm)
     return k
 
 
@@ -527,8 +661,9 @@ def _arm(B, w, i):
 
 
 @njit
-def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
+def _robots(B, D, Q, W, A, w, n, k, olds, near_fixed, near_n):
     """Contacts of robots with the carpet, the field and each other."""
+    L = Log(W.pts, W.log, W.log_i, W.old, W.old_i, W.counts)
     o0 = np.zeros(3)
     warm = np.empty(1)
     centre, arm = np.empty((MAX_ROBOTS, 3)), np.empty((MAX_ROBOTS, 3))
@@ -551,13 +686,13 @@ def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
                 gap = pz - D.wheel_r
                 sh.put(W.pts, 0, px, py, 0.5 * gap, 0.0, 0.0, 1.0, gap)
                 warm[0] = B.wheel_l[w, i, m]
-                L = W.counts[0]
-                if L < MAX_LOG:
-                    g = W.log_i[L]
+                c = W.counts[0]
+                if c < MAX_LOG:
+                    g = W.log_i[c]
                     g[0], g[1], g[2], g[3], g[4], g[5] = -1, i, 0, WHEEL + m, FLOOR, k
-                    W.log[L, :7] = W.pts[0]
-                    W.counts[0] = L + 1
-                k = _contact(W, k, -1, i, n, tran, W.pts[0], o0, x, D.contact[P_WHEEL], warm)
+                    W.log[c, :7] = W.pts[0]
+                    W.counts[0] = c + 1
+                k = _contact(A, k, -1, i, n, tran, W.pts[0], o0, x, D.contact[P_WHEEL], warm)
             else:
                 B.wheel_l[w, i, m] = 0.0
             for j in range(near_n[i]):
@@ -565,11 +700,13 @@ def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
                 if not Q.robot[o] or pz - D.wheel_r > Q.high[o, 2]:
                     continue
                 c = sh.sphere_box(px, py, pz, D.wheel_r, Q.pos[o], Q.rot[o], Q.half[o], W.pts, 0)
-                k = _log(W, D, k, i, -1, n, x, o0, WHEEL + m, 0, o, P_WHEEL, tran, c, olds)
+                if c:
+                    k = _log(L, A, D.contact, k, i, -1, n, x, o0, WHEEL + m, 0, o, P_WHEEL, tran, c, olds)
         low = centre[i, 2] - (abs(R[6]) * D.half[0] + abs(R[7]) * D.half[1] + abs(R[8]) * D.half[2])
         if low < 0.0:
             c = sh.box_floor(centre[i], R, D.half, W.pts, 0)
-            k = _log(W, D, k, -1, i, n, o0, x, 0, BOX, FLOOR, P_BOX, tran, c, olds)
+            if c:
+                k = _log(L, A, D.contact, k, -1, i, n, o0, x, 0, BOX, FLOOR, P_BOX, tran, c, olds)
         ex = abs(R[0]) * D.half[0] + abs(R[1]) * D.half[1] + abs(R[2]) * D.half[2]
         ey = abs(R[3]) * D.half[0] + abs(R[4]) * D.half[1] + abs(R[5]) * D.half[2]
         ez = centre[i, 2] - low
@@ -580,11 +717,13 @@ def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
                     and centre[i, 1] - ey < hi[1] and centre[i, 1] + ey > lo[1]
                     and centre[i, 2] - ez < hi[2] and centre[i, 2] + ez > lo[2]):  # fmt: skip
                 c = sh.box_box(centre[i], R, D.half, Q.pos[o], Q.rot[o], Q.half[o], W.pts, 0, W.box)
-                k = _log(W, D, k, i, -1, n, x, o0, BOX, 0, o, P_BOX, tran, c, olds)
+                if c:
+                    k = _log(L, A, D.contact, k, i, -1, n, x, o0, BOX, 0, o, P_BOX, tran, c, olds)
             if Q.arm[o] and B.arm_on[w, i]:
                 c = sh.capsule_box(arm[i], axis[i], D.arm_half, D.arm_r, Q.pos[o], Q.rot[o],
                                    Q.half[o], W.pts, 0)  # fmt: skip
-                k = _log(W, D, k, i, -1, n, x, o0, ARM, 0, o, _arm(B, w, i), tran, c, olds)
+                if c:
+                    k = _log(L, A, D.contact, k, i, -1, n, x, o0, ARM, 0, o, _arm(B, w, i), tran, c, olds)
         for j in range(i):
             y = B.pos[w, j]
             dx, dy, dz = x[0] - y[0], x[1] - y[1], x[2] - y[2]
@@ -592,19 +731,23 @@ def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
                 continue
             both = tran + W.inv_m[j]
             c = sh.box_box(centre[j], W.R[j], D.half, centre[i], R, D.half, W.pts, 0, W.box)
-            k = _log(W, D, k, j, i, n, y, x, BOX, BOX, 0, P_BOX, both, c, olds)
+            if c:
+                k = _log(L, A, D.contact, k, j, i, n, y, x, BOX, BOX, 0, P_BOX, both, c, olds)
             if B.arm_on[w, j]:
                 c = sh.capsule_box(arm[j], axis[j], D.arm_half, D.arm_r, centre[i], R, D.half, W.pts, 0)
-                k = _log(W, D, k, j, i, n, y, x, ARM, BOX, 0, _arm(B, w, j), both, c, olds)
+                if c:
+                    k = _log(L, A, D.contact, k, j, i, n, y, x, ARM, BOX, 0, _arm(B, w, j), both, c, olds)
             if B.arm_on[w, i]:
                 c = sh.capsule_box(arm[i], axis[i], D.arm_half, D.arm_r, centre[j], W.R[j], D.half,
                                    W.pts, 0)  # fmt: skip
-                k = _log(W, D, k, i, j, n, x, y, ARM, BOX, 0, _arm(B, w, i), both, c, olds)
+                if c:
+                    k = _log(L, A, D.contact, k, i, j, n, x, y, ARM, BOX, 0, _arm(B, w, i), both, c, olds)
                 if B.arm_on[w, j]:
                     c = sh.capsule_capsule(arm[j], axis[j], arm[i], axis[i], D.arm_half, D.arm_r,
                                            W.pts, 0)  # fmt: skip
                     kind = P_TWO_ARMS if B.ours[w, i] != B.ours[w, j] else _arm(B, w, i)
-                    k = _log(W, D, k, j, i, n, y, x, ARM, ARM, 0, kind, both, c, olds)
+                    if c:
+                        k = _log(L, A, D.contact, k, j, i, n, y, x, ARM, ARM, 0, kind, both, c, olds)
             if abs(dz) > 0.03 or R[8] < 0.995 or W.R[j, 8] < 0.995:
                 for p, r in ((i, j), (j, i)):
                     for m in range(4):
@@ -615,8 +758,9 @@ def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
                         v = B.pos[w, p]
                         c = sh.sphere_box(v[0] + px, v[1] + py, v[2] + pz, D.wheel_r, centre[r],
                                           W.R[r], D.half, W.pts, 0)  # fmt: skip
-                        k = _log(W, D, k, p, r, n, v, B.pos[w, r], WHEEL + m, BOX, 0, P_WHEEL_BOX,
-                                 both, c, olds)  # fmt: skip
+                        if c:
+                            k = _log(L, A, D.contact, k, p, r, n, v, B.pos[w, r], WHEEL + m, BOX, 0, P_WHEEL_BOX,
+                                     both, c, olds)  # fmt: skip
     return k
 
 
@@ -695,8 +839,8 @@ def _pull(B, F, D, W, w, n, i):
 @njit
 def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
     im, ii = 1.0 / D.ball_m, 1.0 / D.ball_i
-    o0 = np.zeros(3)
     U, pts = W.U, W.pts
+    A = Rows(W.rows, W.bodies, U, W.R, W.inv_m, W.inv_i, W.pair, W.pair_of)
     ball = D.contact[P_BALL]
     centre = np.empty(3)
     for i in range(n):
@@ -721,8 +865,7 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
     olds = W.counts[0]
     W.old[:olds], W.old_i[:olds] = W.log[:olds], W.log_i[:olds]
     W.counts[0] = 0
-    k = _robots(B, D, Q, W, w, n, 0, olds, near_fixed, near_n)
-    first_ball_row = k
+    k = _robots(B, D, Q, W, A, w, n, 0, olds, near_fixed, near_n)
     warm = np.empty(1)
     for i in range(n):
         R, x = W.R[i], B.pos[w, i]
@@ -735,7 +878,7 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
             if sh.sphere_box(p[0], p[1], p[2], BALL_R, centre, R, D.half, pts, 0):
                 warm[0] = W.push_l[i, m]
                 W.push_l[i, m] = -1.0 - k
-                k = _contact(W, k, n + q, i, n, W.inv_m[i] + im, pts[0], p, x,
+                k = _contact(A, k, n + q, i, n, W.inv_m[i] + im, pts[0], p, x,
                              D.contact[P_BALL_BOX], warm)  # fmt: skip
                 W.busy[q] = True
             else:
@@ -749,51 +892,55 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
                     if sh.sphere_sphere(x[0] + px, x[1] + py, x[2] + pz, D.wheel_r, p[0], p[1], p[2],
                                         BALL_R, pts, 0):  # fmt: skip
                         warm[0] = 0.0
-                        k = _contact(W, k, i, n + q, n, W.inv_m[i] + im, pts[0], x, p,
+                        k = _contact(A, k, i, n + q, n, W.inv_m[i] + im, pts[0], x, p,
                                      D.contact[P_WHEEL], warm)  # fmt: skip
                         W.busy[q] = True
+    pairs = 0
+    near, near_l, fixed, fixed_l, pos = W.near, W.near_l, W.fixed, W.fixed_l, F.pos
     for q in range(todo):
         b = W.queue[q]
-        p = F.pos[w, b]
+        px, py, pz = pos[w, b, 0], pos[w, b, 1], pos[w, b, 2]
         for m in range(W.near_n[b]):
-            o = W.near[b, m]
-            t = F.pos[w, o]
-            dx, dy, dz = t[0] - p[0], t[1] - p[1], t[2] - p[2]
-            if dx * dx + dy * dy + dz * dz < 4.0 * BALL_R * BALL_R:
-                sh.sphere_sphere(p[0], p[1], p[2], BALL_R, t[0], t[1], t[2], BALL_R, pts, 0)
+            o = near[b, m]
+            dx, dy, dz = pos[w, o, 0] - px, pos[w, o, 1] - py, pos[w, o, 2] - pz
+            far = dx * dx + dy * dy + dz * dz
+            if far < 4.0 * BALL_R * BALL_R:
+                far = max(math.sqrt(far), 1e-12)
                 r = W.index[o]
-                row = k
-                k = _contact(W, k, n + q, n + r if r >= 0 else -1, n, 2.0 * im, pts[0], p, t, ball,
-                             W.near_l[b, m])  # fmt: skip
-                W.near_l[b, m, 0] = -1.0 - row
+                at = pairs
+                pairs = _pair(A, pairs, n + q, n + r if r >= 0 else -1, 2.0 * im, dx / far, dy / far, dz / far,
+                          far - 2.0 * BALL_R, 0.5 * far, 0.5 * far, im, ii, ball, near_l[b, m])  # fmt: skip
+                near_l[b, m, 0] = -1.0 - at
                 W.busy[q] = True
                 if r >= 0:
                     W.busy[r] = True
             else:
-                W.near_l[b, m, 0] = W.near_l[b, m, 1] = 0.0
-                W.near_l[b, m, 2] = W.near_l[b, m, 3] = 0.0
-        mask = Q.cells[_cell(Q, p[0], p[1])]
+                near_l[b, m, 0] = near_l[b, m, 1] = near_l[b, m, 2] = near_l[b, m, 3] = 0.0
+        mask = Q.cells[_cell(Q, px, py)]
         o = 0
         while mask:
-            if mask & np.uint64(1) and p[2] < Q.high[o, 2] + BALL_R:
-                if sh.sphere_box(p[0], p[1], p[2], BALL_R, Q.pos[o], Q.rot[o], Q.half[o], pts, 0):
+            if (mask & np.uint64(1) and pz < Q.high[o, 2] + BALL_R and px < Q.high[o, 0] + BALL_R
+                    and px > Q.low[o, 0] - BALL_R and py < Q.high[o, 1] + BALL_R
+                    and py > Q.low[o, 1] - BALL_R):  # fmt: skip
+                if sh.sphere_box(px, py, pz, BALL_R, Q.pos[o], Q.rot[o], Q.half[o], pts, 0):
                     slot = -1
                     for j in range(3):
-                        if W.fixed[b, j] == o or (W.fixed[b, j] < 0 and slot < 0):
+                        if fixed[b, j] == o or (fixed[b, j] < 0 and slot < 0):
                             slot = j
-                            if W.fixed[b, j] == o:
+                            if fixed[b, j] == o:
                                 break
                     if slot >= 0:
-                        if W.fixed[b, slot] != o:
-                            W.fixed[b, slot] = o
-                            W.fixed_l[b, slot, :] = 0.0
-                        row = k
-                        k = _contact(W, k, n + q, -1, n, im, pts[0], p, o0, ball, W.fixed_l[b, slot])
-                        W.fixed_l[b, slot, 0] = -1.0 - row
+                        if fixed[b, slot] != o:
+                            fixed[b, slot] = o
+                            fixed_l[b, slot, :] = 0.0
+                        at = pairs
+                        gap = pts[0, 6]
+                        pairs = _pair(A, pairs, n + q, -1, im, pts[0, 3], pts[0, 4], pts[0, 5], gap,
+                                  BALL_R + 0.5 * gap, 0.0, im, ii, ball, fixed_l[b, slot])  # fmt: skip
+                        fixed_l[b, slot, 0] = -1.0 - at
                         W.busy[q] = True
             mask >>= np.uint64(1)
             o += 1
-    zero = np.zeros(4)
     s = ball
     mu = s[5]
     damp, spring_k = 2.0 / (s[3] * s[0]), 1.0 / (s[3] * s[0] * s[1]) ** 2
@@ -801,11 +948,13 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
     fall = G * DT
     for q in range(todo):
         u = U[n + q]
-        p = F.pos[w, W.queue[q]]
-        gap = p[2] - BALL_R
+        b = W.queue[q]
+        gap = pos[w, b, 2] - BALL_R
+        arm = BALL_R + 0.5 * gap
         if gap < 0.0 and W.busy[q]:
-            sh.put(pts, 0, p[0], p[1], 0.5 * gap, 0.0, 0.0, 1.0, gap)
-            k = _contact(W, k, -1, n + q, n, im, pts[0], o0, p, ball, zero)
+            at = pairs
+            pairs = _pair(A, pairs, -1, n + q, im, 0.0, 0.0, 1.0, gap, 0.0, arm, im, ii, ball, W.floor_l[b])
+            W.floor_l[b, 0] = -1.0 - at
             u[0] -= slow * u[0]
             u[1] -= slow * u[1]
             u[2] -= slow * u[2] + fall
@@ -818,7 +967,6 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
             continue
         imp = impedance(s, gap)
         soft = (1.0 - imp) / imp * im * 2.0 * mu * mu * (1.0 + mu * mu)
-        arm = BALL_R + 0.5 * gap
         up = vz - DT * (damp * vz + spring_k * imp * gap)
         keep = 1.0 - DT * damp
         across = 1.0 / D.ball_m + arm * arm * ii
@@ -827,12 +975,12 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
         turn = 2.0 * mu / (soft + 2.0 * mu * mu * across)
         dx, dy = turn * (keep * (vx - arm * wy) - gx), turn * (keep * (vy + arm * wx) - gy)
         if press <= 0.0 or abs(dx) > press or abs(dy) > press:
-            sh.put(pts, 0, p[0], p[1], 0.5 * gap, 0.0, 0.0, 1.0, gap)
             keep_u = (u[0], u[1], u[2])
             u[0], u[1], u[2] = vx, vy, vz
-            _contact(W, k, -1, n + q, n, im, pts[0], o0, p, ball, zero)
+            at = pairs
+            pairs = _pair(A, pairs, -1, n + q, im, 0.0, 0.0, 1.0, gap, 0.0, arm, im, ii, ball, W.floor_l[b])
+            W.floor_l[b, 0] = -1.0 - at
             u[0], u[1], u[2] = keep_u
-            k += 4
             continue
         u[0] += im * mu * dx
         u[1] += im * mu * dy
@@ -852,40 +1000,47 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
             _drive(S, P, M, B, D, w, i, f)
         u, R = U[i], W.R[i]
         tx, ty, tz = sh.to_local(R, f[2], f[3], f[4])
-        a, b, c = B.spin[w, i]
+        sx, sy, sz = B.spin[w, i]
         ix, iz = D.tilt_moi * P.mass[w, i], P.moi[w, i]
         u[0] += DT * f[0] / P.mass[w, i]
         u[1] += DT * f[1] / P.mass[w, i]
         u[2] -= fall
-        u[3] += DT * (tx - (iz - ix) * b * c) / ix
-        u[4] += DT * (ty - (ix - iz) * a * c) / ix
+        u[3] += DT * (tx - (iz - ix) * sy * sz) / ix
+        u[4] += DT * (ty - (ix - iz) * sx * sz) / ix
         u[5] += DT * tz / iz
         if pulled and B.ours[w, i]:
             g = W.outside[i]
             for a in range(3):
                 u[a] += DT * g[a] / P.mass[w, i]
                 u[3 + a] += DT * g[3 + a] * W.inv_i[i, a]
-    if k:
-        solve(W, k, n + todo)
-    W.counts[2] += k
+    if k + pairs:
+        solve(W, k, n + todo, pairs)
+    W.counts[2] += k + 4 * pairs
     for i in range(n):
         for m in range(W.push_n[i]):
             if W.push_l[i, m] < 0.0:
                 W.push_l[i, m] = W.rows[int(-W.push_l[i, m]) - 1, 12]
-    if k > first_ball_row:
+    if pairs:
         for q in range(todo):
             b = W.queue[q]
             for m in range(W.near_n[b]):
-                if W.near_l[b, m, 0] < 0.0:
-                    r = int(-W.near_l[b, m, 0]) - 1
-                    for j in range(4):
-                        W.near_l[b, m, j] = W.rows[r + j, 12]
+                _keep(W.pair, near_l[b, m])
             for m in range(3):
-                if W.fixed[b, m] >= 0 and W.fixed_l[b, m, 0] < 0.0:
-                    r = int(-W.fixed_l[b, m, 0]) - 1
-                    for j in range(4):
-                        W.fixed_l[b, m, j] = W.rows[r + j, 12]
+                if fixed[b, m] >= 0:
+                    _keep(W.pair, fixed_l[b, m])
+            _keep(W.pair, W.floor_l[b])
     _finish(P, B, F, D, W, w, n, todo, Q)
+
+
+@njit
+def _keep(C, old):
+    """Impulses of a contact for the next step to start from. -1 - m stands for contact m."""
+    if old[0] < 0.0:
+        m = int(-old[0]) - 1
+        if m < C.shape[0]:
+            old[0], old[1], old[2], old[3] = C[m, 19], C[m, 20], C[m, 21], C[m, 22]
+        else:
+            old[0] = old[1] = old[2] = old[3] = 0.0
 
 
 @njit
