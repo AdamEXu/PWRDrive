@@ -37,7 +37,7 @@ def _events(sim: Sim, kind: str) -> int:
 
 
 def _drive_through_auto(sim: Sim, *, roller: bool, ticks: int = 150):
-    """(metres driven, launches, metres the front ball went inside, current above the drivetrain)."""
+    """(metres driven, launches, metres the front ball went in it, current above the drivetrain)."""
     c = Controls.zeros(1)
     c.chassis[0] = [0.0, 0.6, 0.0]
     c.wrist_cmd[0] = WRIST_CMD_BOTTOM

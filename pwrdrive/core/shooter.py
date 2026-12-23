@@ -148,7 +148,7 @@ class ShooterSystem:
         """Closed-form first-order tracking of a target that ramps across the tick, then the
         clamps on speed and, where there is one, on acceleration. Solving
         e(t) = tau*Tdot + (e0 - tau*Tdot)*exp(-t/tau) instead of Euler-stepping the angle is
-        what makes the residual exactly ``tau * omega`` at any tick rate — see the module doc."""
+        what makes the residual exactly ``tau * omega`` at any tick rate: see the module doc."""
         c = self._c
         tau = c.track_tau
         target_rate = wrap_pi(target - self.turret_target) / self._dt
