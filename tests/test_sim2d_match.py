@@ -2,10 +2,12 @@
 
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
 from pwrdrive.core import aiming
+from pwrdrive.core.model import build_model
 from pwrdrive.sim2d import match_config as mc
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
@@ -13,9 +15,11 @@ from pwrdrive.sim2d.match import MatchSim
 from pwrdrive.sim2d.simref import Sim2d
 from pwrdrive.simref.api import run
 from pwrdrive.simref.behaviours import ALL
+from pwrdrive.simref.behaviours.base import go, scenario
 from pwrdrive.simref.behaviours.matches import match
 from pwrdrive.simref.drivers import config_of
 from pwrdrive.simref.mujoco_sim import MujocoSim
+from pwrdrive.simref.scenario import Robot
 
 SCENE = match("script", 160)
 POSES = np.array([r.pose for r in SCENE.robots])
@@ -115,6 +119,46 @@ def test_one_run_goes_as_in_mujoco(name, condition, ticks, close):
     theirs, ours = run(MujocoSim(), scene), run(Sim2d(), scene)
     np.testing.assert_allclose(ours.ball_pos[:ticks], theirs.ball_pos[:ticks], atol=close)
     np.testing.assert_allclose(ours.pose[:ticks, :, :2], theirs.pose[:ticks, :, :2], atol=close)
+
+
+def nose_to_nose(model, i, j, gap):
+    """How stiff MuJoCo makes each contact of robots i and j, by the parts that touch."""
+    data, found = mujoco.MjData(model), {}
+    for robot, x, turn in ((i, 8.0 - gap / 2, (1, 0, 0, 0)), (j, 8.0 + gap / 2, (0, 0, 0, 1))):
+        at = model.joint(f"robot{robot}_free").qposadr[0]
+        data.qpos[at : at + 2], data.qpos[at + 3 : at + 7] = (x, 4.0), turn
+    mujoco.mj_forward(model, data)
+    for c in data.contact:
+        names = [model.geom(int(g)).name for g in c.geom]
+        if {n.split("_")[0] for n in names} == {f"robot{i}", f"robot{j}"}:
+            found[frozenset(names)] = [*c.solref, *c.solimp[:3]]
+    return found
+
+
+def test_an_intake_is_as_stiff_as_in_mujoco_whoever_carries_it(config):
+    assert config.our_intake.robot == 0
+    empty = dict(pool_size=0, depot_count=0, chute_count=0, preload=0)
+    model = build_model(config.model_copy(update={"fuel": config.fuel.model_copy(update=empty)}))
+    table = MatchSim(config, 1).body.contact[:, :5]
+    for i, two_arms in ((0, mp.P_TWO_ARMS), (2, mp.P_ARM)):
+        arms, close = (nose_to_nose(model, i, 1, gap) for gap in (1.2, 1.0))
+        both = frozenset((f"robot{i}_intake", "robot1_intake"))
+        np.testing.assert_allclose(table[two_arms], arms[both], atol=1e-12)
+        for a, b in ((i, 1), (1, i)):
+            kind = mp.P_OUR_ARM if a == 0 else mp.P_ARM
+            met = close[frozenset((f"robot{a}_intake", f"robot{b}_box"))]
+            np.testing.assert_allclose(table[kind], met, atol=1e-12)
+
+
+@pytest.mark.parametrize("first", [0, 1], ids=["ours and another", "two others"])
+def test_two_robots_nose_to_nose_part_as_in_mujoco(first):
+    aside = [Robot("blue", (1.5, 7.0, 0.0))] * first
+    robots = [*aside, Robot("blue", (6.9, 4.0, 0.0)), Robot("red", (9.3, 4.0, math.pi))]
+    drive = [go(0, first, 3.0, intake=True), go(0, first + 1, -3.0, intake=True)]
+    scene = scenario(60, robots, schedule=drive)
+    theirs, ours = run(MujocoSim(), scene), run(Sim2d(), scene)
+    assert (theirs.touch[:, first] > 0).any()
+    np.testing.assert_allclose(ours.pose[..., :2], theirs.pose[..., :2], atol=0.003)
 
 
 def test_what_the_fuel_map_gets(config):

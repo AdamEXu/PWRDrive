@@ -13,13 +13,15 @@ from . import match_physics as mp
 
 
 def compiled(config: Config):
-    """The model `core.sim.Sim` would build, with one robot and one ball."""
+    """The model `core.sim.Sim` would build, with our robot, another one and one ball."""
     from pwrdrive.core.model import build_model
 
     fuel = config.fuel.model_copy(update=dict(pool_size=1, depot_count=0, chute_count=0, preload=0))
     render = config.render.model_copy(update={"meshes": False})
-    away = RobotEntry(name="robot0", start_pose=(2.0, 1.5, 0.0))
-    update = {"fuel": fuel, "render": render, "robots": (away,)}
+    robots = tuple(RobotEntry(name=f"robot{i}", start_pose=(2.0 + 2 * i, 1.5, 0)) for i in (0, 1))
+    update = {"fuel": fuel, "render": render, "robots": robots}
+    if hasattr(config, "our_intake"):
+        update["our_intake"] = config.our_intake.model_copy(update={"robot": 0})
     return build_model(config.model_copy(update=update))
 
 
@@ -71,10 +73,17 @@ def scene(model) -> mp.Scene:
     )  # fmt: skip
 
 
-def _contact(model, g) -> list[float]:
-    r, i = model.geom_solref[g], model.geom_solimp[g]
-    mu = model.geom_friction[g][0] if model.geom_condim[g] == 3 else 0.0
-    return [r[0], r[1], i[0], i[1], i[2], mu]
+def _contact(model, a: str, b: str) -> list[float]:
+    """What MuJoCo gives a contact of these two geoms, by the rule of its `mj_contactParam`."""
+    a, b = model.geom(a).id, model.geom(b).id
+    first, second = model.geom_priority[[a, b]]
+    if first != second:
+        a = b = a if first > second else b
+    m, n = model.geom_solmix[[a, b]]
+    ref, imp = ((m * v[a] + n * v[b]) / (m + n) for v in (model.geom_solref, model.geom_solimp))
+    slides = max(model.geom_condim[[a, b]]) == 3
+    mu = max(model.geom_friction[[a, b], 0]) if slides else 0.0
+    return [ref[0], ref[1], imp[0], imp[1], imp[2], mu]
 
 
 def arm_joint(config: Config) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -120,15 +129,18 @@ def body(model, config: Config) -> mp.Body:
         p for p in range(model.npair)
         if {int(model.pair_geom1[p]), int(model.pair_geom2[p])} == {box.id, ball.id}
     ]  # fmt: skip
-    table = np.array([_contact(model, g.id) for g in (box, wheel, arm, ball)] + [[0.0] * 6] * 4)
+    meet = {
+        mp.P_BOX: ("robot0_box", "carpet"), mp.P_WHEEL: ("robot0_wheel0", "carpet"),
+        mp.P_BALL: ("fuel0_geom", "carpet"), mp.P_WHEEL_BOX: ("robot0_wheel0", "robot1_box"),
+        mp.P_OUR_ARM: ("robot0_intake", "robot1_box"), mp.P_ARM: ("robot1_intake", "robot0_box"),
+        mp.P_TWO_ARMS: ("robot0_intake", "robot1_intake"),
+    }  # fmt: skip
+    table = np.zeros((8, 6))
+    for kind, geoms in meet.items():
+        table[kind] = _contact(model, *geoms)
     r, i = model.pair_solref[pair[0]], model.pair_solimp[pair[0]]
     table[mp.P_BALL_BOX] = [r[0], r[1], i[0], i[1], i[2], 0.0]
-    table[mp.P_WHEEL_BOX] = 0.5 * (table[mp.P_BOX] + table[mp.P_WHEEL])
     ours = getattr(config, "our_intake", None)
-    table[mp.P_OUR_ARM] = table[mp.P_ARM]
-    if ours is not None:
-        table[mp.P_OUR_ARM, :5] = *ours.collider_solref, *ours.collider_solimp
-    table[mp.P_TWO_ARMS] = 0.5 * (table[mp.P_ARM] + table[mp.P_OUR_ARM])
     if table[mp.P_BALL, 5] != mp.BALL_MU:
         raise ValueError(f"balls grip with {table[mp.P_BALL, 5]}, the solver has {mp.BALL_MU}")
     half = np.array(box.size)
