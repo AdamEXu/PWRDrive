@@ -7,20 +7,22 @@ import math
 
 import numpy as np
 
-from pwrdrive.config.models import Config
+from pwrdrive.config.models import Config, RobotEntry
 
 from . import match_physics as mp
 
 
 def compiled(config: Config):
-    """The model `core.sim.Sim` would build, with one ball."""
+    """The model `core.sim.Sim` would build, with one robot and one ball."""
     from pwrdrive.core.model import build_model
 
     fuel = config.fuel.model_copy(
         update=dict(pool_size=1, depot_count=0, chute_count=0, preload=0)
     )
     render = config.render.model_copy(update={"meshes": False})
-    return build_model(config.model_copy(update={"fuel": fuel, "render": render}))
+    away = RobotEntry(name="robot0", start_pose=(2.0, 1.5, 0.0))
+    update = {"fuel": fuel, "render": render, "robots": (away,)}
+    return build_model(config.model_copy(update=update))
 
 
 def _matrix(q) -> np.ndarray:
@@ -77,6 +79,40 @@ def _contact(model, g) -> list[float]:
     return [r[0], r[1], i[0], i[1], i[2], mu]
 
 
+def arm_joint(config: Config) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What `core.model.intake_collider_pose` turns about the wrist: rotation, centre, offset."""
+    from pwrdrive.core import model as cm
+
+    shift = np.array(cm._INTAKE_T) - (0.0, 0.0, config.robot_params.robot_height / 2.0)
+    return np.array(cm._INTAKE_M), np.array(cm._INTAKE_CENTER), shift
+
+
+def _roller(ours, config: Config) -> np.ndarray:
+    """Middle and axis of our roller in the frame of the wrist joint, `core.model.our_roller_pose`."""
+    from pwrdrive.core.model import wrist_qpos
+
+    if ours is None:
+        return np.zeros((2, 3))
+    M, _, shift = arm_joint(config)
+    q = wrist_qpos(type(config.mechanism)().wrist_u_bottom)
+    c, s = math.cos(q), math.sin(q)
+    turn = M @ np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+    at = np.array([ours.roller_x, 0.0, ours.roller_z - config.robot_params.robot_height / 2.0])
+    return np.array([turn.T @ (at - shift), turn.T @ np.array([0.0, 1.0, 0.0])])
+
+
+def _grip(o, mass: float, inertia: float) -> mp.Grip:
+    if o is None:
+        return mp.Grip(0.0, 0.0, np.zeros(2), *([0.0] * 9), 1.0, 0.0, 0.0)._replace(mass=1.0)
+    return mp.Grip(
+        half_width=o.half_width, radius=o.roller_radius, plate_x=np.array(o.plate_x, float),
+        plate_r=o.plate_radius, surface=o.surface_speed, reverse=o.reverse_speed,
+        force=o.roller_force, mass=o.roller_mass, stiffness=o.stiffness, damping=o.damping,
+        friction=o.friction, centring=o.centring, band=o.centring_band, plate_k=o.plate_stiffness,
+        contact_m=1.0 / (1.0 / mass + mp.BALL_R**2 / inertia),
+    )  # fmt: skip
+
+
 def body(model, config: Config) -> mp.Body:
     rp = config.robot_params
     box, wheel = model.geom("robot0_box"), model.geom("robot0_wheel0")
@@ -86,10 +122,15 @@ def body(model, config: Config) -> mp.Body:
         p for p in range(model.npair)
         if {int(model.pair_geom1[p]), int(model.pair_geom2[p])} == {box.id, ball.id}
     ]  # fmt: skip
-    table = np.array([_contact(model, g.id) for g in (box, wheel, arm, ball)] + [[0.0] * 6] * 2)
+    table = np.array([_contact(model, g.id) for g in (box, wheel, arm, ball)] + [[0.0] * 6] * 4)
     r, i = model.pair_solref[pair[0]], model.pair_solimp[pair[0]]
     table[mp.P_BALL_BOX] = [r[0], r[1], i[0], i[1], i[2], 0.0]
     table[mp.P_WHEEL_BOX] = 0.5 * (table[mp.P_BOX] + table[mp.P_WHEEL])
+    ours = getattr(config, "our_intake", None)
+    table[mp.P_OUR_ARM] = table[mp.P_ARM]
+    if ours is not None:
+        table[mp.P_OUR_ARM, :5] = *ours.collider_solref, *ours.collider_solimp
+    table[mp.P_TWO_ARMS] = 0.5 * (table[mp.P_ARM] + table[mp.P_OUR_ARM])
     half = np.array(box.size)
     return mp.Body(
         half=half, centre=np.array(box.pos), wheel_r=float(wheel.size[0]),
@@ -101,5 +142,6 @@ def body(model, config: Config) -> mp.Body:
         tilt_moi=float(model.body("robot0").inertia[0] / model.body("robot0").mass[0]), contact=table,
         ball_m=float(fuel.mass[0]), ball_i=float(fuel.inertia[0]),
         ball_damping=float(model.dof_damping[model.body_dofadr[fuel.id]]),
-        reach=math.hypot(half[0], half[1]) + 0.02,
+        reach=math.hypot(half[0], half[1]) + 0.02, roller=_roller(ours, config),
+        grip=_grip(ours, float(fuel.mass[0]), float(fuel.inertia[0])),
     )  # fmt: skip
