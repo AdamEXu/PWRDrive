@@ -458,8 +458,8 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
     true_aim = aiming.shot
 
     def aim_off(by=0.0, distance=None):
-        def shot(*args):
-            s = true_aim(*args)
+        def shot(*args, **kwargs):
+            s = true_aim(*args, **kwargs)
             return replace(s, turret=s.turret + by, azimuth=s.azimuth + by,
                            distance=distance or s.distance)  # fmt: skip
 
