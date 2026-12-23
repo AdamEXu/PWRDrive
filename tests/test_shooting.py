@@ -317,7 +317,9 @@ def test_manual_fire_holds_until_trigger():
 def test_manual_fire_full_loop_needs_trigger():
     """End-to-end: with manual_fire, holding no trigger through AUTO scores nothing; the path
     stays full (nothing auto-fired). (Contrast test_all_preloads_auto_fire_and_score.)"""
-    sim = Sim(_blue_cfg(shooting=ShootingConfig(manual_fire=True)))
+    cfg = _blue_cfg(shooting=ShootingConfig(manual_fire=True))
+    storing = cfg.robots[0].model_copy(update={"stores_balls": True})
+    sim = Sim(cfg.model_copy(update={"robots": (storing,)}))
     s = sim.reset(0)
     sim.start_match()
     start = int(s.robot_hopper[0])

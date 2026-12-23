@@ -242,7 +242,7 @@ class FuelSystem:
         the path FIFO. Caller enforces path capacity + jam/transit bookkeeping; the guard here
         allows the IntakeSystem's one extra shove slot on a jammed path (see
         ``IntakeSystem._has_room``) and only catches a genuinely runaway caller."""
-        if len(self.hoppers[robot]) > self._config.mechanism.path_capacity:
+        if len(self.hoppers[robot]) > self._config.path_limit(robot):
             raise FuelTransitionError(f"robot{robot} path full")
         self._transition(ball, FuelState.HOPPERED)
         self.owner[ball] = robot

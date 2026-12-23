@@ -495,9 +495,9 @@ tests = [
 ]
 file = "pwrdrive/core/intake.py"
 old = '''
-        cap = self._mc.path_capacity + (1 if self.jammed_count(robot) else 0)'''
+        cap = self._config.path_limit(robot) + (1 if self.jammed_count(robot) else 0)'''
 new = '''
-        cap = self._mc.path_capacity'''
+        cap = self._config.path_limit(robot)'''
 breaks = "a full jammed path takes no ball that could shove it"
 
 [[mutation]]

@@ -305,9 +305,11 @@ class SessionReader:
         """Reconstruct the resolved ``Config`` from the header (for re-simulation)."""
         from pwrdrive.config.models import Config
 
-        raw = self.header.config
-        if "our_intake" not in raw:  # recorded before our robot had an intake of its own
-            raw = raw | {"our_intake": {"enabled": False}}
+        raw = dict(self.header.config)
+        # Recorded before our robot had an intake of its own, and when it could hold balls.
+        raw.setdefault("our_intake", {"enabled": False})
+        if raw.get("robots") and "stores_balls" not in raw["robots"][0]:
+            raw["robots"] = [r | {"stores_balls": True} for r in raw["robots"]]
         return Config.model_validate(raw)
 
 

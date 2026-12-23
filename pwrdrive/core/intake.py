@@ -298,6 +298,10 @@ class IntakeSystem:
         self._shot_exit = np.zeros(self._n, dtype=bool)
         self._feed_dry = np.zeros(self._n, dtype=np.int32)
 
+        self.flows = np.array([not config.stores_balls(i) for i in range(self._n)])
+        self._ran_loaded = np.zeros(self._n, dtype=bool)
+        self._stopped_loaded = np.zeros(self._n, dtype=bool)
+
     # -- lifecycle ----------------------------------------------------------------------
 
     def reset(self) -> None:
@@ -312,6 +316,7 @@ class IntakeSystem:
         self._shover[:] = -1
         self._shot_exit[:] = False
         self._feed_dry[:] = 0
+        self._ran_loaded[:] = self._stopped_loaded[:] = False
         if self.ours is not None:
             self.ours.reset()
 
@@ -572,6 +577,8 @@ class IntakeSystem:
         # -- 2) resolve shoves, then advance the serial queue -----------------------------
         # A disabled robot's mechanism halts entirely (no advance / jam rolls / fire).
         for i in range(self._n):
+            if self.flows[i]:
+                self._note_stop(i, bool(enabled[i]), rng)
             if not enabled[i]:
                 continue
             self._resolve_shove(i, rng)
@@ -582,6 +589,20 @@ class IntakeSystem:
 
         # -- 3) collect fire requests (front ball at the end, unjammed) -------------------
         return self._collect_fire_requests(tick, enabled)
+
+    def _note_stop(self, robot: int, enabled: bool, rng: np.random.Generator) -> None:
+        """Balls left inside by a forced stop may clog the next start: 1 uniform draw then."""
+        path = self._fuel.hoppers[robot]
+        if not enabled:
+            self._stopped_loaded[robot] |= self._ran_loaded[robot]
+            self._ran_loaded[robot] = False
+            return
+        if self._stopped_loaded[robot] and path:
+            if rng.random() < self._mc.restart_clog_rate:
+                self._path_state[path[0]] = PathState.JAMMED_END
+                self._shover[robot] = -1
+        self._stopped_loaded[robot] = False
+        self._ran_loaded[robot] = any(self._path_state.get(b) is not PathState.STAGED for b in path)
 
     # -- our robot's intake (our_intake.py) ----------------------------------------------
 
@@ -619,7 +640,7 @@ class IntakeSystem:
 
     def _lane_has_room(self, robot: int) -> bool:
         path = self._fuel.hoppers[robot]
-        cap = self._mc.path_capacity + (1 if self.jammed_count(robot) else 0)
+        cap = self._config.path_limit(robot) + (1 if self.jammed_count(robot) else 0)
         return len(path) < cap and (not path or self._s[path[-1]] >= self._pitch)
 
     def _advance_lane(self, robot: int, rng: np.random.Generator) -> None:
@@ -684,7 +705,7 @@ class IntakeSystem:
         of the mouth and extake (the real Unclog) is the only way out.
         """
         path = self._fuel.hoppers[robot]
-        cap = self._mc.path_capacity + (1 if self.jammed_count(robot) else 0)
+        cap = self._config.path_limit(robot) + (1 if self.jammed_count(robot) else 0)
         if len(path) >= cap:
             return False
         return not path or self._s[path[-1]] - self._pitch >= self._s_min - 1e-9

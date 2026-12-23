@@ -7,6 +7,7 @@ verbatim into every session header (DESIGN §6).
 
 from __future__ import annotations
 
+import itertools
 import math
 from enum import StrEnum
 from pathlib import Path
@@ -1142,6 +1143,10 @@ class MechanismConfig(BaseModel):
     # robot has ever demonstrated, and it put a ball through the robot faster than a driver
     # could see it happen.
     transit_time: float = 2.20
+    # ASSUMED. A robot without storage (RobotEntry.stores_balls) that was stopped with balls inside,
+    # by being disabled, starts again with this chance that the front one is stuck. The owner says
+    # only that holding balls "increases chances of a clog"; nothing in the logs measures it.
+    restart_clog_rate: float = Field(default=0.30, ge=0.0, le=1.0)
     # The intestine's actual route through the robot, as a polyline in the robot BODY frame
     # (x forward, z up from body center), mouth first, turret muzzle last. Arc length along
     # it is the queue coordinate: balls occupy the path serially at one fuel diameter of
@@ -1501,6 +1506,10 @@ class RobotEntry(BaseModel):
     # default is robot0 only (see Config.resolved_camera_robots). None here means
     # "unset" -> the default policy applies; an explicit True/False overrides it.
     cameras: bool | None = None
+    # Whether balls may wait inside. Ours has no hopper: what it takes in goes through and is shot,
+    # so Controls.shoot cannot hold a ball back, only stop more from coming in, and as many balls
+    # are inside as fit in the path. None: false for robot 0, which is ours, true for the others.
+    stores_balls: bool | None = None
 
     @property
     def pad_slot(self) -> int | None:
@@ -1666,6 +1675,21 @@ class Config(BaseModel):
     @property
     def num_robots(self) -> int:
         return len(self.robots)
+
+    def stores_balls(self, robot: int) -> bool:
+        own = self.robots[robot].stores_balls
+        return robot != 0 if own is None else own
+
+    @property
+    def in_transit(self) -> int:
+        """Balls that fit in the path nose to tail: 5 in 0.749 m, which is also transit_time over
+        the measured 0.44 s between two shots."""
+        points = self.mechanism.path_points
+        length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
+        return int(length / self.fuel.diameter) + 1
+
+    def path_limit(self, robot: int) -> int:
+        return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit
 
     @property
     def effective_preload(self) -> int:
