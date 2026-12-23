@@ -86,7 +86,7 @@ STARTING_GAMES = ("2026",)
 MEASURED = {
     "2026": "version 3 crashed on 52.8% of 2000 trips among human-like robots with bumps closed "
     "to it; behind the safety filter 2.0%, arriving on 89.5%",
-    "2026_v2": "not measured; its map differs from 2026's by 15 mm at the high trenches",
+    "2026_v2": "not measured; its map has the towers' uprights where 2026's has a block",
     "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%); "
     "behind the safety filter 0.0%, arriving on 99.1%",
 }

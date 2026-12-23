@@ -5,9 +5,9 @@
 
 Hubs, tower uprights and the trench legs are walls. Bumps are zones, which a robot that can cross
 them drives over, slowly. Trench openings are passages, driven under along their length: `under` is
-the height that is free and `roofs` are the arms above. `[[terrain]]` of kind "depot" is a steel edge
-a robot rolls over, and `[[outposts]]` are openings in the wall: the chute balls come out of and the
-one at the floor. `learned_driving.field` reads none of these last four.
+the height that is free and `roofs` are the arms above. `[[depots]]` are the steel edges a robot
+rolls over, and `[[outposts]]` are openings in the wall: the chute balls come out of and the one at
+the floor. `learned_driving.field` reads none of these last four yet.
 """
 
 from __future__ import annotations
@@ -91,8 +91,8 @@ def render(raw: dict) -> str:
                   f"roofs = [{', '.join(_rect(b) for b in roofs)}]"]  # fmt: skip
     for b in solids(raw):
         if b["name"].startswith("depot_"):
-            lines += ["", "[[terrain]]", f'name = "{b["name"]}"', 'kind = "depot"',
-                      f"rect = {_rect(b)}", f"height = {b['at'][2] + b['half'][2]:.4f}"]  # fmt: skip
+            lines += ["", "[[depots]]", f'name = "{b["name"]}"', f"rect = {_rect(b)}",
+                      f"height = {b['at'][2] + b['half'][2]:.4f}"]  # fmt: skip
     walls = {w["name"].removeprefix("alliance_wall_"): w.get("opening") for w in raw["walls"]}
     for o in raw["outposts"]:
         side = o["name"].removeprefix("outpost_")

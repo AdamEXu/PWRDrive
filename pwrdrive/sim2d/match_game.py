@@ -1078,7 +1078,9 @@ def _trench(S, B, G, K, Q, D, w):
 
 
 @njit
-def _queue(F, G, w, end, b):
+def _queue(F, G, X, w, end, b):
+    if X.flat and G.chute_n[w, end] == 0:
+        G.chute_wait[w, end] = max(G.chute_wait[w, end], X.chute_ticks)
     F.state[w, b], F.owner[w, b] = WAITING, -1
     _park(F, w, b)
     G.chute[w, end, G.chute_n[w, end]] = b
@@ -1112,7 +1114,7 @@ def after(S, B, F, G, K, Q, D, w):
             continue
         x, y, z = F.pos[w, b]
         if x < -m or x > X.length + m or y < -m or y > X.width + m or z < -m:
-            _queue(F, G, w, 1 if x >= X.length / 2.0 else 0, b)
+            _queue(F, G, X, w, 1 if x >= X.length / 2.0 else 0, b)
     for end in range(2):
         G.chute_wait[w, end] = max(G.chute_wait[w, end] - 1, 0)
         if G.chute_n[w, end] == 0 or G.chute_wait[w, end] > 0:

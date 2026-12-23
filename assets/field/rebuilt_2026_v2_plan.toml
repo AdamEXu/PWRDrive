@@ -105,39 +105,33 @@ rect = [11.3185, 6.7904, 12.5123, 8.0690]
 under = 0.5652
 roofs = [[11.8389, 6.4856, 11.9919, 8.2890]]
 
-[[terrain]]
+[[depots]]
 name = "depot_blue_bar_front"
-kind = "depot"
 rect = [0.6096, 5.4315, 0.6858, 6.4983]
 height = 0.0286
 
-[[terrain]]
+[[depots]]
 name = "depot_blue_bar_hi"
-kind = "depot"
 rect = [0.0000, 6.4221, 0.6096, 6.4983]
 height = 0.0286
 
-[[terrain]]
+[[depots]]
 name = "depot_blue_bar_lo"
-kind = "depot"
 rect = [0.0000, 5.4315, 0.6096, 5.5077]
 height = 0.0286
 
-[[terrain]]
+[[depots]]
 name = "depot_red_bar_front"
-kind = "depot"
 rect = [15.8552, 1.5707, 15.9314, 2.6375]
 height = 0.0286
 
-[[terrain]]
+[[depots]]
 name = "depot_red_bar_hi"
-kind = "depot"
 rect = [15.9314, 1.5707, 16.5410, 1.6469]
 height = 0.0286
 
-[[terrain]]
+[[depots]]
 name = "depot_red_bar_lo"
-kind = "depot"
 rect = [15.9314, 2.5613, 16.5410, 2.6375]
 height = 0.0286
 
