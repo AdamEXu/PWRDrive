@@ -1154,100 +1154,127 @@
    "seconds": 2.1
   },
   {
-   "key": "4488a2ee4730ef85",
+   "key": "7613db4d97463b18",
    "row": "LOOP-01",
    "file": "pwrdrive/app/cli.py",
-   "breaks": "after a slow tick the loop runs the steps it missed",
+   "breaks": "after a slow tick the loop runs the steps it missed at once",
    "result": "CAUGHT",
    "reason": "",
    "tests": {
-    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+    "tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_loop_pacing.py:40: assert app.steps_after == list(range(1, TOTAL + 2)), \"an iteration did not take one step\"",
-     "message": "AssertionError: an iteration did not take one step\nassert [1, 2, 3, 4, 5, 6, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 50 diff: 56 != 51\n  Use -v to get more diff"
-    },
-    "tests/test_loop_pacing.py::test_the_real_pygame_clock_never_runs_the_sim_ahead_or_makes_up_a_stall": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_loop_pacing.py:60: assert app.steps_after == list(range(1, 62))",
-     "message": "AssertionError: assert [4, 7, 10, 13, 16, 20, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 4 != 1\n  Use -v to get more diff"
+     "line": "tests/test_loop_pacing.py:88: assert app.steps_after == list(range(1, before + after + 2))",
+     "message": "AssertionError: assert [1, 2, 3, 4, 5, 6, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 50 diff: 53 != 51\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+    "pwrdrive/app/cli.py": "4a6c6f353e94798097344df37495053e818a6801d8946c2359c346c2e6547e0f",
+    "tests/test_loop_pacing.py": "3c973ab59570fa5f5f81ebcfeb75e8da00189f40eebd1d0494a8bb144de468f0"
    },
-   "seconds": 6.1
+   "seconds": 1.4
   },
   {
-   "key": "746bfca8d03121f2",
-   "row": "LOOP-01",
-   "file": "pwrdrive/app/cli.py",
-   "breaks": "after a slow tick the loop stops waiting until it is back on time",
-   "result": "CAUGHT",
-   "reason": "",
-   "tests": {
-    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_loop_pacing.py:44: assert started[SLOW:] == [TICK_MS * i + lost_ms for i in range(SLOW, TOTAL + 1)]",
-     "message": "AssertionError: assert [1480.0, 1480..., 1480.0, ...] == [1480, 1500, ...60, 1580, ...]\n  \n  At index 1 diff: 1480.0 != 1500\n  Use -v to get more diff"
-    }
-   },
-   "sha256": {
-    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
-   },
-   "seconds": 2.3
-  },
-  {
-   "key": "c78c1caf82378e76",
+   "key": "a910e84941f71dd1",
    "row": "LOOP-01",
    "file": "pwrdrive/app/cli.py",
    "breaks": "the loop runs at 60 Hz",
    "result": "CAUGHT",
    "reason": "",
    "tests": {
-    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+    "tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_loop_pacing.py:43: assert started[:SLOW] == [TICK_MS * i for i in range(SLOW)]",
-     "message": "AssertionError: assert [0.0, 16.6666...33333334, ...] == [0, 20, 40, 60, 80, 100, ...]\n  \n  At index 1 diff: 16.666666666666668 != 20\n  Use -v to get more diff"
+     "line": "tests/test_loop_pacing.py:92: assert lag[before] == pytest.approx(50, abs=1e-6)",
+     "message": "AssertionError: assert np.float64(53.33333333333326) == 50 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: 53.33333333333326\n  Expected: 50 \u00b1 1.0e-06"
     }
    },
    "sha256": {
-    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+    "pwrdrive/app/cli.py": "4a6c6f353e94798097344df37495053e818a6801d8946c2359c346c2e6547e0f",
+    "tests/test_loop_pacing.py": "3c973ab59570fa5f5f81ebcfeb75e8da00189f40eebd1d0494a8bb144de468f0"
    },
-   "seconds": 2.3
+   "seconds": 1.3
   },
   {
-   "key": "8a25b07e401cfd1e",
+   "key": "8241c67d3530365f",
    "row": "LOOP-01",
-   "file": "pwrdrive/app/cli.py",
-   "breaks": "a loop that is more than a tick late takes two steps per iteration until it is back",
+   "file": "pwrdrive/app/pacing.py",
+   "breaks": "each wait counts from the previous tick, so lost time stays lost",
    "result": "CAUGHT",
    "reason": "",
    "tests": {
-    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+    "tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_loop_pacing.py:40: assert app.steps_after == list(range(1, TOTAL + 2)), \"an iteration did not take one step\"",
-     "message": "AssertionError: an iteration did not take one step\nassert [1, 2, 3, 4, 5, 6, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 50 diff: 52 != 51\n  Use -v to get more diff"
+     "line": "tests/test_loop_pacing.py:94: assert lag[before + 20 :] == pytest.approx(0, abs=1e-6)",
+     "message": "AssertionError: assert array([50., 5...0., 50., 50.]) == 0 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: [50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50.\\n 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50.\\n 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50.\\n 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50. 50.\\n 50. 50. 50. 50. 50. 50. 50. 50. 50.]\n  Expected: 0 \u00b1 1.0e-06"
     },
-    "tests/test_loop_pacing.py::test_the_real_pygame_clock_never_runs_the_sim_ahead_or_makes_up_a_stall": {
+    "tests/test_loop_pacing.py::test_sleeping_too_long_costs_no_time": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_loop_pacing.py:60: assert app.steps_after == list(range(1, 62))",
-     "message": "AssertionError: assert [2, 3, 4, 5, 6, 7, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 2 != 1\n  Use -v to get more diff"
+     "line": "tests/test_loop_pacing.py:48: assert lag.max() < 0.001",
+     "message": "AssertionError: assert np.float64(0.6399999999985084) < 0.001\n +  where np.float64(0.6399999999985084) = <built-in method max of numpy.ndarray object at 0x10391c2d0>()\n +    where <built-in method max of numpy.ndarray object at 0x10391c2d0> = array([0.00000e+00, 1.28000e-04, 2.56000e-04, ..., 6.39744e-01,\\n       6.39872e-01, 6.40000e-01], shape=(5001,)).max"
+    },
+    "tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:57: assert behind(at)[21 + needed :] == pytest.approx(0, abs=1e-6)",
+     "message": "AssertionError: assert array([0.01, ..., 0.01, 0.01]) == 0 \u00b1 1.0e-06\n  \n  comparison failed\n  Obtained: [0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01\\n 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01\\n 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01\\n 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01 0.01\\n 0.01 0.01]\n  Expected: 0 \u00b1 1.0e-06"
     }
    },
    "sha256": {
-    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+    "pwrdrive/app/pacing.py": "eef476f6911b601b69dfcfa63a6c49fd1ceb5b3d8a752ed41bd15a9dfb4a8742",
+    "tests/test_loop_pacing.py": "3c973ab59570fa5f5f81ebcfeb75e8da00189f40eebd1d0494a8bb144de468f0"
    },
-   "seconds": 4.6
+   "seconds": 1.4
+  },
+  {
+   "key": "b5d6b7b862e12adf",
+   "row": "LOOP-01",
+   "file": "pwrdrive/app/pacing.py",
+   "breaks": "after a slow tick the loop does not wait until it is back on time",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:55: assert np.diff(at).min() > SHORTEST - 1e-6",
+     "message": "AssertionError: assert np.float64(0.009999999999990905) > (0.016 - 1e-06)\n +  where np.float64(0.009999999999990905) = <built-in method min of numpy.ndarray object at 0x1059f46f0>()\n +    where <built-in method min of numpy.ndarray object at 0x1059f46f0> = array([0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0....2, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02]).min\n +      where array([0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       "
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/pacing.py": "eef476f6911b601b69dfcfa63a6c49fd1ceb5b3d8a752ed41bd15a9dfb4a8742",
+    "tests/test_loop_pacing.py": "3c973ab59570fa5f5f81ebcfeb75e8da00189f40eebd1d0494a8bb144de468f0"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "13e4de321865e23e",
+   "row": "LOOP-01",
+   "file": "pwrdrive/app/pacing.py",
+   "breaks": "every stall is made up in full, however long",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_loop_pacing.py::test_a_long_stall_is_given_up_except_for_the_bound": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:63: assert behind(at)[-1] == pytest.approx(3.0 - TICK - MAX_BEHIND_S)",
+     "message": "AssertionError: assert np.float64(2.580000000000455) == 2.88 \u00b1 2.9e-06\n  \n  comparison failed\n  Obtained: 2.580000000000455\n  Expected: 2.88 \u00b1 2.9e-06"
+    },
+    "tests/test_loop_pacing.py::test_a_machine_that_cannot_keep_up_runs_evenly_slow_and_owes_only_the_bound": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:70: assert behind(at)[500] - behind(at)[-1] == pytest.approx(MAX_BEHIND_S)",
+     "message": "AssertionError: assert np.float64(0....9999999946567) == 0.1 \u00b1 1.0e-07\n  \n  comparison failed\n  Obtained: 0.39999999999946567\n  Expected: 0.1 \u00b1 1.0e-07"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/pacing.py": "eef476f6911b601b69dfcfa63a6c49fd1ceb5b3d8a752ed41bd15a9dfb4a8742",
+    "tests/test_loop_pacing.py": "3c973ab59570fa5f5f81ebcfeb75e8da00189f40eebd1d0494a8bb144de468f0"
+   },
+   "seconds": 0.6
   }
  ]
 }

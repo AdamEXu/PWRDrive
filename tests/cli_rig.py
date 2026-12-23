@@ -183,7 +183,7 @@ def run_app(argv: list, script: Script, *, limit_s: float = 240.0) -> Session:
     is closed when it ends. The 50 Hz wait is dropped, nothing else. An app that dies fails the
     test: staying up is part of every claim made here."""
     session = Session(SdlKeys(), io.StringIO())
-    real_step, real_clock = Sim.step, pygame.time.Clock
+    real_step = Sim.step
     real_start, real_close = FakeRobotNTServer.start, FakeRobotNTServer.close
     deadline = time.monotonic() + limit_s
     plan = script(session)
@@ -204,11 +204,8 @@ def run_app(argv: list, script: Script, *, limit_s: float = 240.0) -> Session:
         real_close(server)
         session.closed.append(server)
 
-    class Clock:
-        def __init__(self):
-            self._real = real_clock()
-
-        def tick(self, _fps=0):
+    class NoWait:
+        def tick(self, _hz):
             nonlocal done
             if not done:
                 assert time.monotonic() < deadline, f"script did not end in {limit_s} s"
@@ -217,13 +214,12 @@ def run_app(argv: list, script: Script, *, limit_s: float = 240.0) -> Session:
                 except StopIteration:
                     done = True
                     pygame.event.post(pygame.event.Event(pygame.QUIT))
-            return self._real.tick()
 
     with pytest.MonkeyPatch.context() as mp, contextlib.redirect_stdout(session.output):
         mp.setattr(Sim, "step", step)
         mp.setattr(FakeRobotNTServer, "start", start)
         mp.setattr(FakeRobotNTServer, "close", close)
-        mp.setattr(pygame.time, "Clock", Clock)
+        mp.setattr(cli, "Pacer", NoWait)
         if nt_server.NT4_DEFAULT_PORT == 5810:  # a real robot's port: never bound by a test
             mp.setattr(nt_server, "NT4_DEFAULT_PORT", free_port())
         try:

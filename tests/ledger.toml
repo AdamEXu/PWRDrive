@@ -876,16 +876,17 @@ asserts = "ESC ends the loop; recorder closed (file readable), NT port free, wor
 id = "LOOP-01"
 class = "NEW"
 classification = "PRESERVE"
-capability = "Loop paces to 50 Hz with pygame Clock; no catch up, so a slow tick makes the sim run slower than real time"
+capability = "Loop paces to 50 Hz on the wall clock, one step per iteration; a slow tick is made up by slightly short ones, within a bound"
 impl = [
-  "pwrdrive/app/cli.py:1175",
+  "pwrdrive/app/cli.py:1278",
+  "pwrdrive/app/pacing.py:24",
 ]
 existing = []
-note = "The base pacing stays the default of plain `pwrdrive run`. The paced loop is a new flag (SPEC 5.3)."
+note = "The owner asked for real-time pacing in plain `pwrdrive run`, in place of the base's loop that never caught up."
 [[row.new]]
-id = "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up"
+id = "tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result"
 due = "P0"
-asserts = "with an injected 30 ms tick the plain loop does not run extra steps afterwards (the base behaviour, pinned)"
+asserts = "after a tick 50 ms late the loop still takes one step per iteration, is back on time within 20 ticks, and every state is the one of a run with no late tick"
 
 [[row]]
 id = "LOOP-02"
