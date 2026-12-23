@@ -5,8 +5,9 @@
 
 drive: whole matches among the five scripted robots, engaged from the start of TELEOP to the end,
 and the same matches again with the simulator's scripted driver in our robot's place.
-engage: random poses, headings and speeds; engaged at once, given 2 s to get 0.5 m of route
-nearer to its goal.
+engage: random poses, headings and speeds, a third of them standing still; whether each engage is
+accepted, and whether the robot is 0.5 m of route nearer to its goal within 2 s. One that is not
+is followed for 10 s more.
 """
 
 from __future__ import annotations
@@ -36,6 +37,9 @@ WINDOW = 25  # ticks either side of a goal change
 PATH_POINTS = 91
 PROGRESS_M = 0.5
 ENGAGE_TICKS = 100
+FOLLOW_TICKS = 500  # more, for a try that has made no progress by then
+MOVING = 0.3  # m/s
+STANDING = 1 / 3  # of the tries
 FIELD_NAMES = ("guardrail", "alliance_wall", "hub", "tower", "outpost", "bump", "trench", "depot")
 FULL = 3  # balls, all the robot holds
 HARD = 0.3  # m/s, a contact above this is a hit
@@ -269,6 +273,7 @@ def _sample(rig: Rig, rng) -> tuple:
                          for a in np.linspace(0.0, math.tau, 8, endpoint=False)):  # fmt: skip
             continue
         v, way = rng.uniform(0.0, 2.0), rng.uniform(-math.pi, math.pi)
+        v *= rng.random() >= STANDING
         return x, y, yaw, v * math.cos(way), v * math.sin(way)
 
 
@@ -292,6 +297,14 @@ def _another(new, old) -> bool:
     return new.kind is not old.kind or new.distance(*old.xy) > 0.6
 
 
+def _doing(rig: Rig) -> str:
+    p = rig.pilot
+    if p.goal is None:
+        return "no goal, holding still"
+    moving = np.hypot(*rig.state.robot_vel[0, :2]) > SLOW
+    return f"{'driving' if moving else 'standing'} to {p.goal.kind.value}"
+
+
 def engage(seed: int, count: int, record: Path | None, linger: int = 0) -> list[dict]:
     """`linger`: ticks to go on driving after each try is judged, for the film."""
     warnings.simplefilter("ignore")
@@ -306,19 +319,27 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0) -> list[
         x, y, yaw, vx, vy = _sample(rig, rng)
         kind = _place_kind(rig, x, y)
         field = rig.pilot.field
-        rig.place(x, y, yaw, vx, vy, 0.17 if kind == "on a bump" else 0.0)
+        rig.place(x, y, yaw, vx, vy)
         refused = rig.pilot.engage(rig.state)
         rows0 = len(log.rows.get("tick", ()))
-        first, best, reached, goal, top = len(rig.pilot.changes), 0.0, False, None, 0.0
-        for _ in range(0 if refused else ENGAGE_TICKS):
+        first, best, goal, took, moving, trail = len(rig.pilot.changes), 0.0, None, None, None, []
+        for n in range(1, 1 if refused else ENGAGE_TICKS + FOLLOW_TICKS + 1):
             rig.step()
             if record:
                 log.tick()
             px, py = rig.state.robot_pose[0, :2]
-            top = max(top, float(np.hypot(*rig.state.robot_vel[0, :2])))
-            reached |= any(c.reached for c in rig.pilot.changes[first:])
-            if rig.pilot.goal is None or reached:
+            speed = float(np.hypot(*rig.state.robot_vel[0, :2]))
+            if moving is None and speed > MOVING and n > 10:
+                moving = n * DT
+            if n <= ENGAGE_TICKS:
+                trail.append((speed, _doing(rig)))
+            if not rig.pilot.engaged:
                 break
+            if best >= PROGRESS_M or any(c.reached for c in rig.pilot.changes[first:]):
+                took = n * DT
+                break
+            if rig.pilot.goal is None:
+                continue
             if goal is None or _another(rig.pilot.goal, goal):
                 if goal is None:
                     goal, dist = rig.pilot.goal, _to_go(field, rig.pilot.goal)
@@ -327,14 +348,18 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0) -> list[
                     goal, dist = rig.pilot.goal, _to_go(field, rig.pilot.goal)
                     began = _metres(field, dist, px, py)
             best = max(best, began - _metres(field, dist, px, py))
-        good = not refused and (reached or best >= PROGRESS_M)
+        good = took is not None and took <= ENGAGE_TICKS * DT
+        doing = Counter(d for _, d in trail).most_common(2)
         moved = float(np.hypot(*(rig.state.robot_pose[0, :2] - (x, y))))
         for _ in range(linger if rig.pilot.engaged else 0):
             rig.step()
             log.tick()
         rows = len(log.rows.get("tick", ()))
         out.append({"seed": seed, "k": k, "where": kind, "pose": (x, y, yaw), "vel": (vx, vy),
-                    "refused": refused, "ok": bool(good), "progress": best,
+                    "refused": refused, "ok": good, "progress": best, "took": took,
+                    "moving": moving, "off": "" if refused else rig.pilot.why_off,
+                    "mean_speed": float(np.mean([v for v, _ in trail] or [0.0])),
+                    "doing": ", ".join(f"{d} {c * DT:.1f} s" for d, c in doing),
                     "moved": moved, "rows": (rows0, rows)})  # fmt: skip
         if int(rig.state.match.match_state) == 3:
             break
@@ -398,16 +423,29 @@ def report_drive(s: dict, t: dict) -> None:
 
 
 def report_engage(rows: list[dict]) -> None:
-    ok = sum(r["ok"] for r in rows)
-    print(f"\nEngaging: {ok} of {len(rows)} ({100 * ok / len(rows):.1f}%), threshold 95%")
+    def share(name, of, key, need=""):
+        n = sum(map(key, of))
+        print(f"  {name:24s}{n:4d} of {len(of):3d} ({100 * n / max(len(of), 1):.1f}%)  {need}")
+
+    print("\nEngaging")
+    share("accepted", rows, lambda r: not r["refused"], "100%")
+    share("progress within 2 s", rows, lambda r: r["ok"], ">= 95%")
+    share("progress within 12 s", rows, lambda r: r["took"] is not None, "100%")
+    print("  progress within 2 s by start:")
     for kind in sorted({r["where"] for r in rows}):
-        of = [r for r in rows if r["where"] == kind]
-        print(f"  {kind:18s} {sum(r['ok'] for r in of):4d} of {len(of)}")
+        share("  " + kind, [r for r in rows if r["where"] == kind], lambda r: r["ok"])
+    share("  standing still", [r for r in rows if not any(r["vel"])], lambda r: r["ok"])
     for r in rows:
         if not r["ok"]:
             x, y, yaw = r["pose"]
-            why = r["refused"] or f"{r['progress']:.2f} m nearer, moved {r['moved']:.2f} m"
-            print(f"  failed {r['where']}: ({x:.2f}, {y:.2f}, {math.degrees(yaw):.0f} deg) "
+            after = lambda t: "never" if t is None else f"after {t:.1f} s"  # noqa: E731
+            why = f"refused: {r['refused']}" if r["refused"] else (
+                f"moving {after(r['moving'])}, 0.5 m nearer {after(r['took'])}; first 2 s: "
+                f"{r['doing']}, mean {r['mean_speed']:.1f} m/s"
+                + (f"; off: {r['off']}" if r["off"] else "")
+            )  # fmt: skip
+            print(f"  late {r['where']}, seed {r['seed']} try {r['k']}: "
+                  f"({x:.2f}, {y:.2f}, {math.degrees(yaw):.0f} deg) "
                   f"at {math.hypot(*r['vel']):.1f} m/s: {why}")  # fmt: skip
 
 
@@ -430,7 +468,8 @@ def main() -> None:
         seeds = range(args.first_seed, args.first_seed + args.matches)
         drives, scripts = ([], []) if args.part == "engage" else (
             [pool.submit(drive, k, args.seconds, args.record) for k in seeds],
-            [pool.submit(drive, k, args.seconds, None, True) for k in seeds if not args.no_baseline],
+            [] if args.no_baseline
+            else [pool.submit(drive, k, args.seconds, None, True) for k in seeds],
         )  # fmt: skip
         tries = [pool.submit(engage, args.first_seed + i, each, args.record)
                  for i in range(batches)] if args.part != "drive" else []  # fmt: skip

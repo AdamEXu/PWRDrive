@@ -146,7 +146,7 @@ def _cost(track, want, last, cmd, grid, outline, robots, clear0, robot0):
         along = dx * math.cos(want[n, 3]) + dy * math.sin(want[n, 3])
         across = dy * math.cos(want[n, 3]) - dx * math.sin(want[n, 3])
         turn = _wrap(track[k, 2] - want[n, 2])
-        cost += 4.0 * along * along + 12.0 * across * across + 0.35 * turn * turn
+        cost += 4.0 * along * along + 12.0 * across * across + want[n, 5] * turn * turn
     low, near = 1e9, 1e9
     for k in range(1, track.shape[0], 3):
         low = min(low, _outline_clear(grid, outline, track[k, 0], track[k, 1], track[k, 2]))
@@ -173,6 +173,19 @@ def choose(cands, want, az, pose, vel, last, grid, outline, robots):
         if cost < best:
             best, which = cost, n
     return which
+
+
+def way_out(grid, robots, pose) -> np.ndarray | None:
+    """The direction in which the robot, turned as it is, gets the most room; None in the open."""
+    robots = robots * (1.0, 1.0, 1.0, 0.0, 0.0)
+    room = lambda x, y: min(_outline_clear(grid, OUTLINE, x, y, pose[2]),  # noqa: E731
+                            _robots_clear(robots, x, y, pose[2], 0.0))  # fmt: skip
+    if room(pose[0], pose[1]) > MARGIN:
+        return None
+    ways = np.linspace(0.0, math.tau, 24, endpoint=False)
+    ways = np.column_stack((np.cos(ways), np.sin(ways)))
+    return ways[np.argmax([sum(min(room(*(pose[:2] + d * w)), 0.3) for d in (0.1, 0.25, 0.4))
+                           for w in ways])]  # fmt: skip
 
 
 _WAYS = np.radians((0.0, 12.0, -12.0, 30.0, -30.0, 60.0, -60.0, 100.0, -100.0, 180.0))

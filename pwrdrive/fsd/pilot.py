@@ -14,7 +14,7 @@ from pwrdrive.core.model import load_field
 
 from .field_map import FieldMap
 from .goals import FULL, REACHED_M, Goal, Goals, Kind
-from .lookahead import OUTLINE, candidates, choose, steer
+from .lookahead import OUTLINE, candidates, choose, steer, way_out
 from .path import Path, make_path
 
 DT = 0.02
@@ -29,6 +29,9 @@ REACT_S = 0.15  # s before a new command has moved the robot: the wheels steer f
 TOLERANCE = 0.2  # m, how near the path passes the goal
 BLOCKED_S = 0.5  # s below BLOCKED_SPEED before the goal is swapped
 BLOCKED_SPEED = 0.2
+BACK_OUT_TICKS = 25
+BACK_OUT_SPEED = 1.2
+TURN_WEIGHT, SQUARE_WEIGHT = 0.35, 2.0  # of the heading, in the open and at a trench
 TRENCH_AHEAD = 12  # path points
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
@@ -43,6 +46,7 @@ WORTH_WAITING_S = 6.0
 TAKEN = 0.95  # m from its centre: a ball another robot is about to take or stands on
 PUSHED_TICKS = 15  # that a ball in front of the intake is not taken in
 SOON = 30  # ticks before a ball is due from which the robot moves at the firing speed
+
 
 @dataclass(slots=True)
 class Drive:
@@ -81,7 +85,8 @@ class Pilot:
         zone = load_field(self.config.field_file).alliance_zone(alliance)
         self.goals = Goals(self.field, zone, alliance == "red")
         self._ticks = 0
-        self._slow = 0
+        self._slow = self._backing = 0
+        self._way_out = np.zeros(2)
         self._avoid: list[tuple[int, tuple[float, float]]] = []
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
         self._stuck = self._fire = False
@@ -113,7 +118,7 @@ class Pilot:
             return why
         self.engaged, self.why_off = True, ""
         self.goal = self.beyond = self.path = None
-        self._ticks = self._slow = 0
+        self._ticks = self._slow = self._backing = 0
         self._avoid.clear()
         self._unloading = False
         self._wheels = np.zeros(4)
@@ -151,6 +156,9 @@ class Pilot:
             self._advance(state, False, "blocked")
             self.goal = self.beyond = None
             self._slow = 0
+            way = way_out(self.field.near, robots, np.array((x, y, yaw)))
+            if way is not None:
+                self._way_out, self._backing = way, BACK_OUT_TICKS
         if self.path is None or self.goal is None or self._ticks % REPLAN_TICKS == 0:
             self._plan(state, x, y, vx, vy, robots)
         self._ticks += 1
@@ -322,6 +330,9 @@ class Pilot:
         steer(self._wheels, self._before, self._yaw)
         self._before, self._yaw = last, yaw
         shoot = self._fire
+        if self._backing:
+            self._backing -= 1
+            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), 0.0, True, shoot)
         side = self._off_bump(x, y, yaw, vel[0])
         if side:
             return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, True, shoot)
@@ -350,7 +361,8 @@ class Pilot:
         d = p.xy[n] - p.xy[n - 1]
         x, y = (float(np.interp(s, p.s, p.xy[:, c])) for c in (0, 1))
         way = math.atan2(d[1], d[0])
-        return x, y, self._heading(p, k, x, y, yaw), way, round(t / DT) - 1
+        weight = SQUARE_WEIGHT if self._square(p, k, x, y) else TURN_WEIGHT
+        return x, y, self._heading(p, k, x, y, yaw), way, round(t / DT) - 1, weight
 
     def _off_bump(self, x: float, y: float, yaw: float, vx: float) -> float:
         """Which way to drive straight off a bump the robot is on, 0 when it is on none."""

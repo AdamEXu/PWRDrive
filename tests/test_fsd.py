@@ -52,7 +52,7 @@ def test_a_route_out_of_our_zone_takes_a_trench_not_a_bump(field):
 def test_a_path_into_a_wall_is_followed_along_it_without_touching(field):
     wheels, vel, still = np.zeros(4), np.zeros(3), np.zeros(3)
     pose, base = np.array([7.0, 1.0, 0.0]), np.array([2.0, -2.0, 0.0])
-    want = np.array([(7.0 + 2.0 * t, 1.0 - 2.0 * t, 0.0, -math.pi / 4, round(t * 50) - 1)
+    want = np.array([(7.0 + 2.0 * t, 1.0 - 2.0 * t, 0.0, -math.pi / 4, round(t * 50) - 1, 0.35)
                      for t in (0.2, 0.32, 0.44)])  # fmt: skip
     cands = candidates(base, still, 3.5)
     best = cands[choose(cands, want, wheels, pose, vel, still, field.near, OUTLINE, NOBODY)]
@@ -61,11 +61,11 @@ def test_a_path_into_a_wall_is_followed_along_it_without_touching(field):
 
 
 START = {
-    "standing still": (2.4, 4.0, 0.3, 0.0),
-    "on a bump": (4.62, 2.4, 0.7, 0.17),
-    "beside a bump": (5.76, 2.4, 2.0, 0.0),
-    "in a trench mouth, crosswise": (5.5, 7.36, -1.1, 0.0),
-    "against a wall": (8.0, 0.52, 0.0, 0.0),
+    "standing still": (2.4, 4.0, 0.3),
+    "on a bump": (4.62, 2.4, 0.7),
+    "beside a bump": (5.76, 2.4, 2.0),
+    "in a trench mouth, crosswise": (5.5, 7.36, -1.1),
+    "against a wall": (8.0, 0.52, 0.0),
     "touching a robot": None,
 }
 
@@ -85,9 +85,9 @@ def test_engaging_is_accepted_wherever_the_robot_stands_and_it_gets_moving(rig, 
     if place is None:
         x, y, yaw = (float(v) for v in rig.state.robot_pose[1])
         side = 1.0 if y < 4.0 else -1.0
-        place = (x, y + side * 0.915, yaw, 0.0)
-    x, y, yaw, z = place
-    rig.place(x, y, yaw, 0.0, 0.0, z)
+        place = (x, y + side * 0.915, yaw)
+    x, y, yaw = place
+    rig.place(x, y, yaw, 0.0, 0.0)
     assert rig.pilot.engage(rig.state) == ""
     for _ in range(100):
         rig.step()

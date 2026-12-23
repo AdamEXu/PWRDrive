@@ -104,9 +104,15 @@ class Rig:
         self.state = self.sim.step(controls)
         self.contacts.step(self.state.tick, before)
 
-    def place(self, x: float, y: float, yaw: float, vx: float, vy: float, z: float = 0.0) -> None:
-        """Put our robot somewhere else, `z` above the carpet. Balls lying there go where the robot
-        was, which is clear of them."""
+    def _sunk(self) -> bool:
+        """Whether our robot is inside something, which would throw it into the air."""
+        m, d = self.sim.model, self.sim._data  # noqa: SLF001
+        ours = lambda g: m.geom(g).name.startswith("robot0_")  # noqa: E731
+        return any(c.dist < -0.01 and (ours(c.geom1) or ours(c.geom2)) for c in d.contact[: d.ncon])
+
+    def place(self, x: float, y: float, yaw: float, vx: float, vy: float) -> None:
+        """Put our robot somewhere else, as low as it stands clear. Balls lying there go where the
+        robot was, which is clear of them."""
         sim = self.sim
         q, v = sim._qpos_adr[0], sim._qvel_adr[0]  # noqa: SLF001
         d = sim._data  # noqa: SLF001
@@ -120,8 +126,11 @@ class Rig:
         c, s = math.cos(yaw0), math.sin(yaw0)
         balls[under, 0] = x0 + c * lx[under] - s * ly[under]
         balls[under, 1] = y0 + s * lx[under] + c * ly[under]
-        d.qpos[q : q + 3] = x, y, sim._home_qpos[q + 2] + z  # noqa: SLF001
         d.qpos[q + 3 : q + 7] = math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)
         d.qvel[v : v + 6] = vx, vy, 0.0, 0.0, 0.0, 0.0
-        mujoco.mj_forward(sim.model, d)
+        for z in (0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.0):
+            d.qpos[q : q + 3] = x, y, sim._home_qpos[q + 2] + z  # noqa: SLF001
+            mujoco.mj_forward(sim.model, d)
+            if not self._sunk():
+                break
         self.state = sim.state()
