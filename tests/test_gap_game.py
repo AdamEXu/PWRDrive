@@ -238,6 +238,7 @@ def _press_before_the_match(robot: int | None, button: str = "intake_active"):
     return preloads, fired, s.robot_hopper.tolist()
 
 
+@pytest.mark.old_intake
 def test_prematch_intake_on_one_robot_unstages_every_robot_pinned():
     """SUSPECT in the ledger: robot 1's driver touches nothing and loses the AUTO volley."""
     for presser in (0, 1):

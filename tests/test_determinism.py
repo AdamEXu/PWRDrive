@@ -110,6 +110,7 @@ def _feeds(*, shots=True, chute=True, spend: str | None = None) -> _Feeds:
     return out
 
 
+@pytest.mark.old_intake
 @pytest.mark.build("box")
 def test_shooting_and_chute_streams_are_independent():
     sim = Sim(Config(seed=5, fuel=FuelConfig(pool_size=20, depot_count=0, chute_count=8)))

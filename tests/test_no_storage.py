@@ -11,6 +11,7 @@ from pwrdrive.config.models import (
     IntakeConfig,
     MatchConfig,
     MechanismConfig,
+    OurIntakeConfig,
     RobotEntry,
     ShootingConfig,
 )
@@ -30,6 +31,7 @@ def rig(balls: int, manual: bool = True, stores: bool | None = None, **mechanism
         intake=IntakeConfig(capture_rate=1.0, jam_slow_extra=0.0),
         mechanism=MechanismConfig(**(CLEAN | mechanism)),
         shooting=ShootingConfig(manual_fire=manual),
+        our_intake=OurIntakeConfig(enabled=False),
         robots=(RobotEntry(name="ours", control="idle", start_pose=(2.4, 4.0345, 0.0),
                            stores_balls=stores),),
     ))  # fmt: skip

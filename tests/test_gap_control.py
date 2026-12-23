@@ -93,6 +93,7 @@ def test_idle_auton_ends_with_auto():
     assert len(fired) == 2 and min(fired) > AUTO_TICKS
 
 
+@pytest.mark.old_intake
 def test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned():
     """The ledger says no roller in AUTO. Only its current is off: intake.tick picks a ball up and
     throws one out without looking at `enabled`. No design item covers it."""

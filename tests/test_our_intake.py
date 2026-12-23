@@ -14,6 +14,7 @@ from pwrdrive.config.models import (
     MatchConfig,
     OurIntakeConfig,
     RobotEntry,
+    ShootingConfig,
 )
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.sim import Controls, Sim
@@ -25,12 +26,13 @@ REACH = C.roller_x + C.roller_radius + R
 X0, Y0 = 5.9, 4.0345
 
 
-def rig(balls, *others, intake: bool = True, pose=(X0, Y0, 0.0), **ours) -> Sim:
+def rig(balls, *others, intake=True, pose=(X0, Y0, 0.0), manual=False, **ours) -> Sim:
     """Our robot at `pose` with `balls` at (ahead, left, up) of it, all at rest."""
     robots = (RobotEntry(name="ours", control="idle", start_pose=pose, cameras=False), *others)
     sim = Sim(Config(
         fuel=FuelConfig(pool_size=max(len(balls), 1), depot_count=0, chute_count=0, preload=0),
         match=MatchConfig(practice_mode=True),
+        shooting=ShootingConfig(manual_fire=manual),
         our_intake=OurIntakeConfig(enabled=intake, **ours),
         robots=robots,
     ))  # fmt: skip
@@ -230,3 +232,23 @@ def test_it_pushes_a_robot_as_before_with_the_intake_up():
         ends.append(sim.state().robot_pose[:, :2].copy())
     assert np.abs(ends[0] - ends[1]).max() < 1e-9
     assert ends[0][1, 0] < 8.6
+
+
+@pytest.mark.parametrize("let_go", ["intake", "shoot"])
+def test_balls_flow_through_at_the_measured_gap_and_all_leave_after_the_driver_lets_go(let_go):
+    balls = [(0.9 + 0.17 * k, 0.0, R) for k in range(16)]
+    sim = rig(balls, pose=(2.4, 1.2, math.pi / 2), manual=True, jam_rate=0.0, jam_end_rate=0.0)
+    c = controls(sim, 0.0, 0.5)
+    c.shoot[0] = True
+    shots, taken = [], 0
+    for t in range(500):
+        if t == 250:
+            getattr(c, "intake_active" if let_go == "intake" else "shoot")[0] = False
+            taken = 0
+        sim.step(c)
+        taken += len(captured(sim))
+        shots += [t] * sum(getattr(e, "kind", "") == "FIRED" for e in sim.last_events)
+    assert len(shots) >= 8
+    assert np.median(np.diff(shots)) * 0.02 == pytest.approx(0.44, abs=0.05)
+    assert taken == 0
+    assert sim.state().robot_hopper[0] == 0
