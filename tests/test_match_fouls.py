@@ -1103,7 +1103,7 @@ BESIDE = [("blue", (6.6, 6.0, 0.0), 0), ("red", (9.6, 6.0, math.pi / 2), 0)]
     "robots, ticks, drive, at, kind, least",
     [
         pytest.param(ON_RAIL, 340, holds(), 40.0, "G418", 1, id="red pushes back"),
-        pytest.param(ON_RAIL, 460, holds(22, 23, flee=(3, -0.5)), 40.0, "G418", 1, id="in pulses"),
+        pytest.param(ON_RAIL, 460, holds(22, 23, flee=(0, 0)), 40.0, "G418", 1, id="in pulses"),
         pytest.param(ON_RAIL, 640, holds(push=0.29), 40.0, "G418", 1, id="at 0.29 m/s"),
         pytest.param(
             [("blue", (7.6, RAIL, 0.0), 0), ("red", (8.6, RAIL - 0.19, math.pi / 2), 0)],

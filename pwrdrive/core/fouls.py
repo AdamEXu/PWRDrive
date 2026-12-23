@@ -66,6 +66,7 @@ IDLE_MPS, HELD_MPS, TRAPPED_MPS = 0.2, 0.4, 1.2
 IDLE = 0.2  # how much a push at a robot in the open that does not try to move counts
 BEHIND_M, BEHIND_ROBOT_M = 0.6, 0.15
 NEAR_S = 0.3
+REBOUND_S, REBOUND_M = 0.7, 0.3  # still held between two contacts
 PIN_STARTS_S = 1.0
 PIN_LEAK = 0.25
 PIN_S = 3.0  # G418
@@ -676,10 +677,12 @@ def _count_pin(J, Z, w, n, a, b, alliance, pose, held, holds):
 @njit
 def _pins(J, Z, w, n, alliance, pose, vel, cmd):
     holds = np.zeros((n, n))
-    near = round(NEAR_S / DT)
     for a in range(n):
         for b in range(a):
-            if alliance[a] == alliance[b] or J.clock[w] - J.touched[w, a, b] > near:
+            since = (J.clock[w] - J.touched[w, a, b]) * DT
+            if alliance[a] == alliance[b] or since > REBOUND_S:
+                continue
+            if since > 0.1 and gap(Z, pose[a], pose[b]) > REBOUND_M:
                 continue
             on_b, b_trapped = _hold(J, Z, w, n, a, b, alliance, pose, vel, cmd)
             on_a, a_trapped = _hold(J, Z, w, n, b, a, alliance, pose, vel, cmd)
