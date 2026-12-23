@@ -128,11 +128,18 @@ class DashFeed:
         self.recorder: Recorder | None = None
         if record is not None:
             run = info(self.boot, int(sim.config.seed), {}, sys.argv[1:])
-            self.recorder = Recorder(inst, record, run | {"tool": "pwrdrive.fakerobot"})
+            self.recorder = Recorder(inst, record, run | {"tool": "pwrdrive.fakerobot"}, now)
             self.recorder.boot(self.boot, now())
 
-        for s in c.STRUCTS:
-            inst.addSchema(s.type_string, "structschema", s.schema)
+        # inst.addSchema would stamp these with ntcore's own clock.
+        self.schemas = [
+            inst.getRawTopic(f"/.schema/{s.type_string}").publishEx(
+                "structschema", {"retained": True}
+            )
+            for s in c.STRUCTS
+        ]
+        for publisher, s in zip(self.schemas, c.STRUCTS, strict=True):
+            publisher.set(s.schema.encode(), now())
         self.hello = inst.getIntegerArrayTopic(c.HELLO).publish()
         self.state, self.clock = self._raw(c.STATE), self._raw(c.CLOCK)
         self.motion, self.robots = self._raw(c.MOTION), self._raw(c.ROBOTS)
@@ -146,7 +153,7 @@ class DashFeed:
             [],
             ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
         )
-        self.hello.set(c.hello(self.boot, self.caps))
+        self.hello.set(c.hello(self.boot, self.caps), now())
         self.fsd.set(self.last_fsd, now())
 
     def _raw(self, name: str) -> ntcore.RawPublisher:
@@ -256,7 +263,7 @@ class DashFeed:
             self.recorder = None
         if self.driver is not None:
             self.driver.inbox = tuple
-        for handle in (self.hello, self.state, self.clock, self.motion, self.robots, self.fsd,
-                       self.ack, self.cmd, self.path, self.refusal):  # fmt: skip
+        for handle in (*self.schemas, self.hello, self.state, self.clock, self.motion, self.robots,
+                       self.fsd, self.ack, self.cmd, self.path, self.refusal):  # fmt: skip
             if handle is not None:
                 handle.close()
