@@ -35,17 +35,17 @@ PARKED = Robot("blue", (2.0, 6.2, 0.0))  # our robot, out of the way
 def meet(rng, v, turn=0.0, off=0.0, ours=True):
     """The robot drives at `v` towards a ball at the middle of the field, its nose `turn` rad off
     its way, so that the ball meets the intake `off` metres from its middle. A robot that did not
-    slow down would have it at the intake at tick 50."""
-    way = float(rng.choice((-1, 1))) * math.radians(90 + rng.uniform(-35, 35))
+    slow down would have it at the intake at tick 40."""
+    way = float(rng.choice((-1, 1))) * math.radians(90 + rng.uniform(-30, 30))
     yaw = way + turn
     nose = np.array(MID) - (np.array(polar(REACH, yaw)) - np.array(polar(off, yaw + math.pi / 2)))
-    at = nose - np.array(polar(v, way))
+    at = nose - np.array(polar(0.8 * v, way))
     vel = (*polar(v, way), 0.0)
     robots = [Robot("blue", (*at, yaw), vel=vel)]
     k = 0 if ours else 1
     if not ours:
         robots.insert(0, PARKED)
-    stop = 50 + round(50 * 0.8 / max(v, 0.4))
+    stop = 40 + round(50 * 0.8 / max(v, 0.4))
     rows = [go(0, k, *vel[:2], intake=True), go(stop, k, intake=True)]
     return scenario(stop + 60, robots, schedule=rows, balls=[ball(*MID)])
 
@@ -96,7 +96,7 @@ class One:
         out = {"taken in": float(bool(into)), "jams": float((rec.jammed[:, me] > 0).any())}
         if into:
             k = into[0].tick
-            return out | {"taken in after": (k - 50) * DT, "ball pushed before that": far[k - 1]}
+            return out | {"taken in after": (k - 40) * DT, "ball pushed before that": far[k - 1]}
         return out | {"ball's distance from the start if missed": far[-1]}
 
 
@@ -246,13 +246,13 @@ class Flow:
     @staticmethod
     def make(c, rng):
         v = float(c.split()[-2])
-        x0, y0 = BLUE_HUB[0] - 3.1, 0.9 if not c.startswith("pile") else 1.2
+        x0, y0 = BLUE_HUB[0] - 2.7, 0.9 if not c.startswith("pile") else 1.2
         ticks = round(50 * 5.0 / v)
         if c.startswith("pile"):
             balls = hexagon(72, (x0, 3.2), 6, 0.16, 1, rng, math.pi / 2)
         else:
             balls = [
-                ball(x0 + rng.uniform(-0.45, 0.45), 2.0 + 0.2 * k + rng.uniform(-0.05, 0.05))
+                ball(x0 + rng.uniform(-0.45, 0.45), 2.0 + 0.2 * k + rng.uniform(-0.02, 0.02))
                 for k in range(20)
             ]
         robot = Robot("blue", (x0, y0, math.pi / 2))

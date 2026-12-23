@@ -29,11 +29,11 @@ SHARE = ("share", 0.04)
 
 
 def place(rng, r, spread=60.0):
-    """A point `r` metres from the blue hub on its alliance's side, clear of the tower."""
+    """A point `r` metres from the blue hub on its alliance's side, clear of tower and bumps."""
     while True:
         a = math.radians(180 + rng.uniform(-spread, spread))
         x, y = BLUE_HUB[0] + r * math.cos(a), BLUE_HUB[1] + r * math.sin(a)
-        if x > 0.6 and 0.7 < y < WIDTH - 0.7 and not (x < 1.8 and abs(y - 3.75) < 1.3):
+        if 0.65 < x < 3.3 and 0.7 < y < WIDTH - 0.7 and not (x < 1.8 and abs(y - 3.75) < 1.3):
             return x, y
 
 
@@ -163,22 +163,25 @@ class Moving:
     def make(c, rng):
         v, across = MOVES[c]
         side = float(rng.choice((-1, 1)))
-        x, y = BLUE_HUB[0] - 2.8, BLUE_HUB[1] + rng.uniform(-0.3, 0.3)
-        gives = [44, 58, 72]
+        x, y = (
+            BLUE_HUB[0] - (2.8 if across else 2.2 if v > 0 else 2.65),
+            BLUE_HUB[1] + rng.uniform(-0.3, 0.3),
+        )
+        gives = [30, 44, 58]
         if across:
             vx, vy = 0.0, side * v
-            y -= vy * 58 * DT
+            y -= vy * 44 * DT
         else:
             vx, vy = v, 0.0
-            x -= vx * 58 * DT
-            y += side * 1.6
+            x -= vx * 44 * DT
+            y += side * 1.9
         robot = Robot("blue", (x, y, rng.uniform(-0.6, 0.6)), vel=(vx, vy, 0.0))
         return scenario(
             200,
             [robot],
             spare=3,
             gives=[(t, 0, AT_MUZZLE) for t in gives],
-            schedule=[go(0, 0, vx, vy), go(100, 0)],
+            schedule=[go(0, 0, vx, vy), go(80, 0)],
         )
 
     @staticmethod
