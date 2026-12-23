@@ -5,7 +5,9 @@
 
 A ball is offered when the intake's own width passes over it. `pushed` balls were offered or touched,
 not caught, and moved 0.15 m or more. A robot that shows a jam for a second backs its balls out for
-six ticks, as a driver does; `spat` counts the balls that leave that way.
+six ticks, as a driver does; `spat` counts the balls that leave that way. `old` is the intake before
+our_intake.py, with the three balls it could hold. `flow` drives past our hub through loose fuel and
+shoots on the way: the only layout whose shots are aimed at a hub.
 """
 
 from __future__ import annotations
@@ -34,42 +36,37 @@ JAM_TICKS, UNCLOG_TICKS = 50, 6
 
 @dataclass(frozen=True)
 class Case:
-    kind: str  # single, row, pile, wall, corner
+    kind: str  # single, row, loose, pile, wall, wallrow, corner, flow
     speed: float = 1.0
     angle: float = 0.0  # deg, the robot's heading off its way
     offset: float = 0.0  # m, sideways in the robot's frame
-    held: int = 0
-    fire: bool = False
 
 
 def cases() -> list[Case]:
     out = [Case("single", v) for v in (0.3, 0.6, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5)]
     out += [Case("single", 1.5, a) for a in (15.0, 30.0, 45.0, 60.0, 90.0)]
     out += [Case("single", 1.5, 0.0, o) for o in (0.1, 0.2, 0.26, 0.3, 0.36, 0.42)]
-    out += [Case("single", 1.5, 0.0, 0.0, h) for h in (1, 2, 3)]
-    out += [Case("row", v, fire=True) for v in (0.6, 1.0, 1.5, 2.0, 3.0)]
-    out += [Case("loose", v, fire=True) for v in (1.0, 1.5, 2.0, 3.0)]
-    out += [Case("pile", v, fire=True) for v in (0.5, 1.0, 1.5, 2.0)]
-    out += [Case("pile", 1.0, held=h) for h in (0, 1, 2, 3)]
+    out += [Case("row", v) for v in (0.6, 1.0, 1.5, 2.0, 3.0)]
+    out += [Case("loose", v) for v in (1.0, 1.5, 2.0, 3.0)]
+    out += [Case("pile", v) for v in (0.5, 1.0, 1.5, 2.0)]
+    out += [Case("flow", v) for v in (0.5, 1.0, 1.5)]
     out += [Case("wall", 1.0, a, o) for a, o in ((0, 0), (0, 0.2), (0, 0.3), (30, 0), (45, 0))]
-    out += [Case("wallrow", 1.0, 0.0, fire=True)]
+    out += [Case("wallrow", 1.0, 0.0)]
     out += [Case("corner", 1.0, a) for a in (0.0, 45.0)]
     return out
 
 
 def config(case: Case, balls: int, intake: str, seed: int, changes: dict | None = None):
-    from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry, ShootingConfig
+    from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry
 
     more = {}
     if "our_intake" in Config.model_fields:
         more["our_intake"] = {"enabled": intake == "new"} | (changes or {})
-    pool = balls + case.held
     return Config(
         seed=seed, match=MatchConfig(practice_mode=True),
-        fuel=FuelConfig(pool_size=pool, depot_count=0, chute_count=0, preload=case.held),
-        shooting=ShootingConfig(manual_fire=not case.fire),
+        fuel=FuelConfig(pool_size=balls, depot_count=0, chute_count=0, preload=0),
         robots=(RobotEntry(name="ours", alliance="blue", control="idle", cameras=False,
-                           start_pose=start(case)[0]),), **more,
+                           start_pose=start(case)[0], stores_balls=intake == "old"),), **more,
     )  # fmt: skip
 
 
@@ -83,6 +80,8 @@ def start(case: Case) -> tuple[tuple[float, float, float], np.ndarray]:
         if case.angle:
             return (WALL_X - 1.7, SIDE_Y - 1.7, a), np.array((1.0, 1.0)) / math.sqrt(2.0)
         return (WALL_X - FRONT - 1.0, SIDE_Y - 0.47, 0.0), np.array((1.0, 0.0))
+    if case.kind == "flow":
+        return (2.6, 1.0, math.pi / 2), np.array((0.0, 1.0))
     return (5.9, Y0, a), np.array((1.0, 0.0))
 
 
@@ -96,10 +95,11 @@ def layout(case: Case, rng) -> np.ndarray:
     if case.kind == "row":
         off = rng.uniform(-0.2, 0.2, 9)
         return np.column_stack([x + 1.7 + 0.35 * np.arange(9), y + off])
-    if case.kind == "loose":
+    if case.kind in ("loose", "flow"):
+        count, far = (30, 4.8) if case.kind == "loose" else (50, 5.8)
         pts: list = []
-        while len(pts) < 30:
-            p = np.array((x + rng.uniform(1.6, 4.8), y + rng.uniform(-0.75, 0.75)))
+        while len(pts) < count:
+            p = at(rng.uniform(1.6, far), rng.uniform(-0.75, 0.75))
             if all(np.hypot(*(p - q)) > 0.16 for q in pts):
                 pts.append(p)
         return np.array(pts)
@@ -128,7 +128,7 @@ def run(job) -> dict:
 
     balls = layout(case, np.random.default_rng(seed))
     sim = Sim(config(case, len(balls), intake, seed, changes))
-    cap = sim._config.mechanism.path_capacity  # noqa: SLF001
+    cap = sim._config.path_limit(0)  # noqa: SLF001
     sim.reset(seed)
     sim.start_match()
     d, fuel = sim._data, sim.fuel  # noqa: SLF001
@@ -141,17 +141,21 @@ def run(job) -> dict:
     c = Controls.zeros(1)
     c.intake_active[0] = c.shoot[0] = True
     c.chassis[0] = *(case.speed * way), 0.0
-    c.shoot[0] = case.fire
     length = {"single": 1.8 + 0.6 * case.speed, "row": 5.0, "loose": 5.2, "pile": 4.2}.get(case.kind)
     ticks = round((0.6 + length / case.speed if length else 1.6 / case.speed + 3.0) / DT)
+    collecting = round((0.6 + 5.4 / case.speed) / DT) if case.kind == "flow" else ticks
+    ticks = collecting + 250 if case.kind == "flow" else ticks
     offered, took, frames = set(), {}, []
     spat = jams = jam_for = unclog = 0
-    was_jammed, fired, tick_s, inside, open_ticks = 0, 0, [], 0, 0
+    was_jammed, scored, tick_s, inside, open_ticks = 0, 0, [], 0, 0
+    shots: list[int] = []
     waited: dict[int, int] = defaultdict(int)
     cy, sy = math.cos(yaw), math.sin(yaw)
     began = {int(b): balls[k].copy() for k, b in enumerate(free)}
     for t in range(ticks):
         c.extake[0] = unclog > 0
+        if t == collecting:
+            c.chassis[:], c.intake_active[0] = 0.0, False
         unclog = max(unclog - 1, 0)
         t0 = time.perf_counter()
         s = sim.step(c)
@@ -161,7 +165,9 @@ def run(job) -> dict:
             if kind == "CAPTURE":
                 took.setdefault(int(e.data[0]), t)
             spat += kind == "EXTAKE"
-            fired += kind == "FIRED"
+            if kind == "FIRED":
+                shots.append(t)
+            scored += kind == "ARRIVAL" and bool(e.data[2])
         x, y, yw = s.robot_pose[0]
         cy, sy = math.cos(yw), math.sin(yw)
         rel = s.fuel_pos[free, :2] - (x, y)
@@ -190,10 +196,10 @@ def run(job) -> dict:
     span = (times[-1] - times[0]) * DT if len(times) > 1 else 0.0
     out = asdict(case) | {
         "intake": intake, "seed": seed, "offered": len(offered), "caught": len(times),
-        "pushed": len(moved), "jams": jams, "spat": spat, "fired": fired,
+        "pushed": len(moved), "jams": jams, "spat": spat, "fired": len(shots), "scored": scored,
+        "fire_rate": (len(shots) - 1) / ((shots[-1] - shots[0]) * DT) if len(shots) > 2 else math.nan,
         "rate": len(times) / (inside * DT) if inside and case.kind != "single" else math.nan,
         "passed": passed, "open_rate": len(times) / (open_ticks * DT) if open_ticks else math.nan,
-        "burst3": (times[2] - times[0]) * DT if len(times) > 2 else math.nan,
         "span": span, "tick_ms": 1e3 * float(np.median(tick_s)),
     }  # fmt: skip
     if trace:
@@ -204,17 +210,17 @@ def run(job) -> dict:
 def table(rows: list[dict]) -> None:
     group = defaultdict(list)
     for r in rows:
-        group[r["kind"], r["speed"], r["angle"], r["offset"], r["held"], r["fire"], r["intake"]].append(r)
-    print(f"{'layout':8s}{'m/s':>5s}{'deg':>5s}{'aside':>6s}{'held':>5s}{'':>7s}{'offered':>8s}{'caught':>8s}"
+        group[r["kind"], r["speed"], r["angle"], r["offset"], r["intake"]].append(r)
+    print(f"{'layout':8s}{'m/s':>5s}{'deg':>5s}{'aside':>6s}{'':>7s}{'offered':>8s}{'caught':>8s}"
           f"{'share':>7s}{'pushed':>7s}{'jams':>6s}{'spat':>6s}{'balls/s':>8s}"
-          f"{'3 in s':>7s}{'missed with room':>18s}{'balls/s with room':>19s}")
-    for (kind, v, a, o, h, _, who), rs in group.items():
+          f"{'with room':>10s}{'shots/s':>8s}{'fired':>7s}{'scored':>7s}")
+    for (kind, v, a, o, who), rs in group.items():
         m = lambda k: float(np.mean([r[k] for r in rs]))  # noqa: E731
-        ok = [r["burst3"] for r in rs if not math.isnan(r["burst3"])]
-        print(f"{kind:8s}{v:5.1f}{a:5.0f}{o:6.2f}{h:5d}{who:>7s}{m('offered'):8.2f}{m('caught'):8.2f}"
+        some = lambda k: float(np.mean([r[k] for r in rs if r[k] == r[k]] or [math.nan]))  # noqa: E731
+        print(f"{kind:8s}{v:5.1f}{a:5.0f}{o:6.2f}{who:>7s}{m('offered'):8.2f}{m('caught'):8.2f}"
               f"{100 * m('caught') / max(m('offered'), 1e-9):6.0f}%{m('pushed'):7.2f}{m('jams'):6.2f}"
-              f"{m('spat'):6.2f}{m('rate'):8.2f}{np.mean(ok) if ok else math.nan:7.2f}"
-              f"{m('passed'):18.2f}{np.nanmean([r['open_rate'] for r in rs]):19.2f}")
+              f"{m('spat'):6.2f}{some('rate'):8.2f}"
+              f"{some('open_rate'):10.2f}{some('fire_rate'):8.2f}{m('fired'):7.2f}{m('scored'):7.2f}")
 
 
 def main() -> None:
