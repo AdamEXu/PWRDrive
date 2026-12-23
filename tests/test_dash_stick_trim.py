@@ -253,6 +253,7 @@ def test_the_trim_wheel_drives_fsd_on_the_sim_robot():
         r.loop(roll=4)
         assert r.robot.fsd.offense == 20
         assert r.values()[-1].offense == 20
+        r.loop(SETTLE)
         r.loop(roll=-2)
         r.loop(SETTLE)
         assert r.robot.fsd.offense == 10
