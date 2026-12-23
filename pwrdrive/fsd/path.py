@@ -1,0 +1,137 @@
+"""One smooth path from the robot through its goal into the next leg, with speeds on it."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from .field_map import CELL, NEED, FieldMap, away, clearance_at, njit
+
+STEP = 0.1  # m between path points
+LENGTH = 9.0  # m planned ahead at most
+STIFFNESS = 220.0  # bending against staying on the route: corners round over about 0.6 m
+ACCEL = 3.5  # m/s^2 along the path
+LATERAL = 4.0  # m/s^2 across it
+MIN_CORNER = 0.7  # m/s, through the tightest corner
+
+
+@dataclass(slots=True)
+class Path:
+    xy: np.ndarray  # (n, 2)
+    s: np.ndarray  # (n,) arc length
+    v: np.ndarray  # (n,) planned speed
+    via: int  # index of the point nearest the current goal, -1 when beyond the path
+
+
+def _resample(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    seg = np.hypot(*np.diff(points, axis=0).T)
+    keep = np.concatenate(([True], seg > 1e-6))
+    points = points[keep]
+    s = np.concatenate(([0.0], np.cumsum(np.hypot(*np.diff(points, axis=0).T))))
+    n = max(int(min(s[-1], LENGTH) / STEP), 3)
+    at = np.linspace(0.0, min(s[-1], LENGTH), n + 1)
+    return np.column_stack((np.interp(at, s, points[:, 0]), np.interp(at, s, points[:, 1]))), at
+
+
+def _bend(n: int) -> np.ndarray:
+    d2 = np.zeros((n - 2, n))
+    r = np.arange(n - 2)
+    d2[r, r], d2[r, r + 1], d2[r, r + 2] = 1.0, -2.0, 1.0
+    return d2.T @ d2
+
+
+@njit
+def _push(rects, pts, target, weight, first):
+    pushed = 0
+    for i in range(first, pts.shape[0]):
+        c = clearance_at(rects, pts[i, 0], pts[i, 1])
+        if c < NEED:
+            gx, gy = away(rects, pts[i, 0], pts[i, 1])
+            d = min(NEED - c, 0.25)
+            target[i, 0], target[i, 1] = pts[i, 0] + gx * d, pts[i, 1] + gy * d
+            weight[i] = 25.0
+            pushed += 1
+    return pushed
+
+
+@njit
+def _profile(pts, s, cap, v0):
+    n = len(s)
+    v = cap.copy()
+    for i in range(1, n - 1):
+        a, b = max(i - 2, 0), min(i + 2, n - 1)
+        ax, ay = pts[i, 0] - pts[a, 0], pts[i, 1] - pts[a, 1]
+        bx, by = pts[b, 0] - pts[i, 0], pts[b, 1] - pts[i, 1]
+        turn = abs(math.atan2(ax * by - ay * bx, ax * bx + ay * by))
+        k = turn / max(0.5 * (math.hypot(ax, ay) + math.hypot(bx, by)), 1e-3)
+        v[i] = min(v[i], max(math.sqrt(LATERAL / max(k, 1e-3)), MIN_CORNER))
+    v[0] = max(min(v0, v[0]), 0.6)
+    for i in range(1, n):
+        v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2.0 * ACCEL * (s[i] - s[i - 1])))
+    for i in range(n - 2, -1, -1):
+        v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2.0 * ACCEL * (s[i + 1] - s[i])))
+    return v
+
+
+def make_path(
+    field: FieldMap,
+    pos: tuple[float, float],
+    vel: tuple[float, float],
+    goal: tuple[float, float],
+    beyond: tuple[float, float],
+    to_goal: np.ndarray,
+    to_beyond: np.ndarray,
+    cap,
+    tolerance: float,
+) -> Path:
+    """`to_goal` and `to_beyond` are the distance grids of the two goals; `cap(xy, s, via)` gives
+    the speed limit of each point. The path passes within `tolerance` of the goal."""
+    first = field.descend(to_goal, *pos)
+    second = field.descend(to_beyond, *goal)
+    route = np.concatenate((np.array([pos]), first[1:-1], np.array([goal]), second[1:],
+                            np.array([beyond])))  # fmt: skip
+    raw, _ = _resample(route)
+    n = len(raw)
+    gap = np.hypot(raw[:, 0] - goal[0], raw[:, 1] - goal[1])
+    leg = float(np.hypot(*np.diff(np.concatenate((np.array([pos]), first[1:-1],
+                                                  np.array([goal]))), axis=0).T).sum())  # fmt: skip
+    via = int(round(leg / STEP)) if leg < LENGTH else -1
+    if via >= 0:
+        lo, hi = max(via - 4, 0), min(via + 5, n)
+        via = lo + int(np.argmin(gap[lo:hi])) if lo < n else -1
+
+    target, weight = raw.copy(), np.full(n, 1.0)
+    weight[0], weight[-1] = 1e6, 50.0
+    speed = math.hypot(*vel)
+    held = 1
+    if speed > 0.4:
+        # The robot cannot leave the direction it is moving in at once.
+        for i in range(1, min(1 + int(speed * 0.18 / STEP), n - 1)):
+            target[i] = target[0] + np.array(vel) / speed * STEP * i
+            weight[i] = 400.0
+            held = i + 1
+    if via >= held:
+        weight[via] = 40.0
+    bend = STIFFNESS * _bend(n)
+    pts = raw
+    for _ in range(6):
+        pts = np.linalg.solve(bend + np.diag(weight), weight[:, None] * target)
+        again = _push(field.rects, pts, target, weight, held) > 0
+        if via >= held:
+            miss = math.hypot(pts[via, 0] - goal[0], pts[via, 1] - goal[1])
+            if miss > tolerance:
+                target[via], weight[via] = goal, weight[via] * 4.0
+                again = True
+        if not again:
+            break
+    s = np.concatenate(([0.0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))))
+    along = 0.0
+    if speed > 0.1 and s[2] > 1e-6:
+        d = (pts[2] - pts[0]) / max(np.hypot(*(pts[2] - pts[0])), 1e-6)
+        along = max(float(d @ np.array(vel)), 0.0)
+    return Path(pts, s, _profile(pts, s, cap(pts, s, via), along), via)
+
+
+__all__ = ["CELL", "Path", "make_path"]

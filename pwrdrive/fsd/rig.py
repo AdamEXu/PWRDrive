@@ -1,0 +1,105 @@
+"""The simulator without a window: self-driving on robot 0, the scripted drivers on the rest."""
+
+from __future__ import annotations
+
+import math
+import warnings
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_from_sources
+from pwrdrive.config import load_config
+from pwrdrive.core.sim import Sim
+
+from .field_map import FieldMap
+from .pilot import Pilot
+
+CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
+
+
+def apply(pilot: Pilot, controls, state) -> None:
+    """Put the self-driving command into this tick's controls. With `manual_fire` the shooter
+    waits for a trigger, which every robot that is not self-driving then holds."""
+    i = pilot.robot
+    if pilot.config.shooting.manual_fire:
+        controls.shoot[:] = True
+    if not pilot.engaged:
+        return
+    d = pilot.drive(state)
+    controls.chassis[i] = d.vx, d.vy, d.omega
+    controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
+    controls.extake[i], controls.wrist_cmd[i] = False, -1
+
+
+class Contacts:
+    """What robot 0 touches: one entry per touch, with the closing speed it began at. A touch ends
+    after `gap` ticks apart."""
+
+    def __init__(self, sim: Sim, gap: int = 15):
+        self.sim, self.gap = sim, gap
+        m = sim.model
+        self.own, self.what = set(), {}
+        for g in range(m.ngeom):
+            name, body = m.geom(g).name, int(m.geom_bodyid[g])
+            if name in ("robot0_box", "robot0_intake"):
+                self.own.add(g)
+            elif name.startswith("robot") and name.endswith(("_box", "_intake")):
+                self.what[g] = name.split("_")[0]
+            elif body == 0 and name != "carpet":
+                self.what[g] = name
+        self.live: dict[str, int] = {}
+        self.touches: list[tuple[int, str, float]] = []
+
+    def step(self, tick: int, before: np.ndarray) -> None:
+        """`before`: every robot's velocity before the tick, which contact has not changed yet."""
+        data = self.sim._data  # noqa: SLF001
+        for k in range(data.ncon):
+            con = data.contact[k]
+            a, b = int(con.geom1), int(con.geom2)
+            if a not in self.own:
+                a, b = b, a
+            if a not in self.own or b not in self.what or con.dist > 0.0:
+                continue
+            name = self.what[b]
+            if tick - self.live.get(name, -(10**9)) > self.gap:
+                n = np.array(con.frame[:2])
+                rel = before[0, :2] - (before[int(name[5:]), :2] if name.startswith("robot") else 0)
+                self.touches.append((tick, name, float(abs(rel @ n))))
+            self.live[name] = tick
+
+
+class Rig:
+    def __init__(self, seed: int):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            self.config = load_config(CONFIG)
+            self.sim = Sim(self.config)
+            self.state = self.sim.reset(seed)
+        self.pilot = Pilot(self.config, FieldMap(self.sim.model))
+        self.sources = _build_sources(self.config, None)
+        self.autons = _build_auton_sources(self.config)
+        self.contacts = Contacts(self.sim)
+        self.sim.start_match()
+
+    def step(self) -> None:
+        controls = _controls_from_sources(
+            self.sources, self.state, self.config.num_robots, self.autons,
+            [True] + [False] * (self.config.num_robots - 1),
+        )  # fmt: skip
+        apply(self.pilot, controls, self.state)
+        before = self.state.robot_vel
+        self.state = self.sim.step(controls)
+        self.contacts.step(self.state.tick, before)
+
+    def place(self, x: float, y: float, yaw: float, vx: float, vy: float, z: float = 0.0) -> None:
+        """Put our robot somewhere else, `z` above the carpet."""
+        sim = self.sim
+        q, v = sim._qpos_adr[0], sim._qvel_adr[0]  # noqa: SLF001
+        d = sim._data  # noqa: SLF001
+        d.qpos[q : q + 3] = x, y, sim._home_qpos[q + 2] + z  # noqa: SLF001
+        d.qpos[q + 3 : q + 7] = math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)
+        d.qvel[v : v + 6] = vx, vy, 0.0, 0.0, 0.0, 0.0
+        mujoco.mj_forward(sim.model, d)
+        self.state = sim.state()
