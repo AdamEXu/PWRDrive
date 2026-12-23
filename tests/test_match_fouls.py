@@ -1183,6 +1183,23 @@ def test_taps_from_the_tower_earn_nothing(simulator, flip):
     assert points[0] <= 15 and points[1] == 0
 
 
+@pytest.mark.parametrize("flip", [False, True], ids=["as_is", "swapped"])
+@pytest.mark.parametrize("sway", [(0.0, 0.0), (0.0, 0.8), (-0.6, 0.5)])
+def test_a_robot_that_goes_after_an_open_intake_is_at_fault_though_that_one_moves(
+    simulator, sway, flip
+):
+    robots = [("blue", (5.8, 5.6, 0.0), 0), ("red", (10.0, 5.6, math.pi), 0)]
+
+    def drive(k, p, v):
+        way = p[1, :2] - p[0, :2]
+        way *= 4.2 / max(np.hypot(*way), 0.1)
+        sign = 1 if (k // 30) % 2 else -1
+        return [tuple(way), (sway[0], sign * sway[1], 0, DOWN)]
+
+    penalties, points, _ = stage(simulator, robots, 110, drive, flip)
+    assert penalties["G416", 0] == 1 and points[1] == 0
+
+
 # Ways to be paid for a robot's own doing. Robot 0 is always blue and always the cheat.
 def step_in(k, p, v):
     return [(0, -2.2 if 36 <= k < 58 else 0, 0, DOWN), (-4.2, 0)]
