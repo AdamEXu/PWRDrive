@@ -129,12 +129,12 @@ class ArenaRandomization(Randomization):
     pose_gyro_bias: Pair = (0.0, _DR.obs_gyro_bias)  # rad/s, either way; MEASURED
     pose_vision_lag: Pair = (2.0, 8.0)  # ticks from picture to correction; ASSUMED
     pose_vision_period: Pair = (1.0, 4.0)  # ticks between corrections; ASSUMED
-    pose_vision_sigma: Pair = (0.01, 0.06)  # m at no distance, standing; ASSUMED
+    pose_vision_sigma: Pair = (0.005, 0.2)  # m at no distance, standing; SIZED
     pose_vision_distance: Pair = (0.02, 0.15)  # more of it, per m^2 of tag distance; ASSUMED
     pose_vision_speed: Pair = (0.0, 0.6)  # more of it, per m/s; ASSUMED
     pose_vision_yaw: Pair = (0.01, 0.06)  # rad, grows alike; ASSUMED
-    pose_vision_bias: Pair = (0.0, 0.05)  # m, constant while the same tag is nearest; ASSUMED
-    pose_vision_wild: Pair = (0.0, 0.02)  # share of corrections ten times as wrong; ASSUMED
+    pose_vision_bias: Pair = (0.0, 0.1)  # m, constant while the same tag is nearest; SIZED
+    pose_vision_wild: Pair = (0.0, 0.04)  # share of corrections ten times as wrong; SIZED
     pose_blind: Pair = (0.0, 0.15)  # per second, losing every tag with some in reach; ASSUMED
     pose_blind_s: Pair = (0.2, 2.0)  # s; ASSUMED
     pose_vel_noise: Pair = _DR.obs_vel_noise  # m/s; MEASURED

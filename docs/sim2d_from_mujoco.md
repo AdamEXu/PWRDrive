@@ -37,7 +37,7 @@ Parts that reach over a bumper are only there for our own robot. The catalogue h
 
 ## What a driver sees
 
-- `ArenaConfig.pose_error=True`: robots driven by a brain see the estimate of `pose_error.py`, never the true state. Physics, rules and rewards keep the truth. The ranges are the `pose_*` fields of `ArenaRandomization`, each labelled MEASURED or ASSUMED.
+- `ArenaConfig.pose_error=True`: robots driven by a brain see the estimate of `pose_error.py`, never the true state. Physics, rules and rewards keep the truth. The ranges are the `pose_*` fields of `ArenaRandomization`, each labelled MEASURED, SIZED or ASSUMED.
 - `ArenaEnv(detector=...)`: gets `Outlines` and returns `Detections`, which replace the other robots' true positions in the observation. `outlines.ground_truth` is the stand-in and returns the truth.
 - `ArenaEnv(fuel=...)`: gets the environment, returns an array kept as `env.fuel`. The arena has no balls, so there is no true position to replace, and the policy does not read it yet.
 

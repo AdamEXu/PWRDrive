@@ -9,6 +9,9 @@ come; nothing at all while no tag is in view. What is published is late on top o
 
 MEASURED ranges are from the four robot logs of 2026-08-08 (two), "actuallog" and 2026-10-14, or
 from `DomainRandomization`, which gives the logs behind each. ASSUMED ones have no data behind them.
+SIZED ones cannot be read from a log, but together they make the published pose stray from odometry
+as far as it does there: in 0.1 s of moving at 0.5 to 2 m/s, a 95th percentile of 0.026 m in October
+and 0.10 to 0.16 m in August.
 """
 
 from __future__ import annotations
