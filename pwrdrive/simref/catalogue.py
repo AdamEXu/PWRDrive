@@ -58,7 +58,7 @@ CATALOGUE = {
         Entry(
             "a ball is taken in, or not, by speed, angle and offset",
             "core/intake.py:IntakeSystem.approach_rates, core/intake.py:IntakeSystem.tick",
-            "taking in one ball",
+            "taking in one ball, how soon another robot",
         ),
         Entry(
             "a ball that is not taken bounces off the roller",

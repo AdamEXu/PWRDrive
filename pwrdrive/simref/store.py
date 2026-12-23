@@ -24,7 +24,7 @@ from .scenario import save
 
 HERE = Path(__file__).parent / "reference"
 MUJOCO = "pwrdrive.simref.mujoco_sim:MujocoSim"
-CHUNK = 8
+CHUNK = 25
 _sims: dict[tuple[str, str], object] = {}
 
 

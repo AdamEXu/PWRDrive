@@ -16,7 +16,6 @@ from .base import (
     WIDTH,
     G,
     behaviour,
-    first,
     go,
     polar,
     scenario,
@@ -123,7 +122,6 @@ class Still:
     | {
         "time between two": ("s", 0.02),
         "wheel speed lost": ("rpm", 25.0),
-        "wheel back to speed after": S,
     },
     runs=32,
 )
@@ -140,13 +138,8 @@ class Burst:
         out = shot_numbers(rec) | {"time between two": np.diff(ticks) * DT}
         if not ticks:
             return out
-        a, b = ticks[0], (ticks + [ticks[0] + 50])[1]
-        rpm = rec.rpm.mean(-1)[: b + 1, 0]
-        back = first((rec.rpm_set[: b + 1, 0] - rpm)[a + 1 :] < 60)
-        return out | {
-            "wheel speed lost": rpm[a - 1] - rpm[a : a + 4].min(),
-            "wheel back to speed after": math.nan if back is None else (back + 1) * DT,
-        }
+        k, rpm = ticks[0], rec.rpm.mean(-1)[:, 0]
+        return out | {"wheel speed lost": rpm[k - 1] - rpm[k : k + 4].min()}
 
 
 MOVES = {

@@ -10,7 +10,7 @@ ALTERED = [
     ("balls roll 30% less freely", "fuel.linear_damping*1.3", "ball rolling, pushing one ball"),
     ("balls bounce 50% more", "fuel.restitution*1.5", "ball against a wall, ball falling"),
     ("flights take 20% longer", "pwrdrive.core.ballistics:G*0.6944", "standstill, while driving"),
-    ("a fifth of the balls slips through", "intake.capture_rate*0.8", "taking in one ball"),
+    ("intake catches 15% less often", "intake.capture_rate*0.85", "how soon another robot"),
     ("way through the robot 15% slower", "mechanism.transit_time*1.15", "way through"),
     ("turret 30% slower", "shooter.max_rate*0.7", "while turning, standstill"),
     ("hub gives balls back 30% faster", "recirculation.exit_speed*1.3", "hub giving"),

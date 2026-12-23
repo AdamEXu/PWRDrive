@@ -116,6 +116,26 @@ class OtherOne:
 
 
 @behaviour(
+    "how soon another robot takes a ball in",
+    ("1 m/s",),
+    {"taken in after": ("s", 0.005)},
+    runs=1500,
+)
+class OtherSoon:
+    """So many runs because a catch rate 15% off comes to 0.01 s here."""
+
+    @staticmethod
+    def make(c, rng):
+        s = meet(rng, 1.0, ours=False)
+        s.ticks = 75
+        return s
+
+    @staticmethod
+    def measure(rec):
+        return {"taken in after": One.measure(rec).get("taken in after", math.nan)}
+
+
+@behaviour(
     "another robot filling up",
     ("pile, 0.7 m/s", "pile, 1.5 m/s"),
     {
