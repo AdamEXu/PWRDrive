@@ -14,7 +14,7 @@ from pwrdrive.simref import drivers
 from pwrdrive.simref.api import FIELD, FLYING, IN_HUB, WAITING, run
 from pwrdrive.simref.behaviours.base import ball, go, scenario
 from pwrdrive.simref.mujoco_sim import MujocoSim
-from pwrdrive.simref.scenario import ARM_MID, ARM_UP, AT_MUZZLE, Robot
+from pwrdrive.simref.scenario import ARM_DOWN, ARM_MID, ARM_UP, AT_MUZZLE, Robot
 
 HALF = 0.4572
 LOW, HIGH = 0.639, 7.430  # m, the middle of the trench lanes
@@ -97,6 +97,24 @@ def test_a_robot_feels_the_depots_edge(both):
     s = scenario(90, [robot], schedule=[go(0, 0, -1.5, arm=ARM_UP)])
     a, b = (rec.z[:, 0].max() for rec in both(s))
     assert 0.004 < a < 0.03 and a == pytest.approx(b, abs=0.001)
+
+
+def test_a_lowered_intake_passes_over_the_depots_edge(both):
+    robot = Robot("blue", (2.0, 5.965, math.pi))
+    s = scenario(200, [robot], schedule=[go(0, 0, -0.6, arm=ARM_DOWN)])
+    for rec in both(s):
+        assert rec.pose[-1, 0, 0] < 0.8 and rec.damage[-1, 0] < 0.01
+
+
+@pytest.mark.parametrize("way", ((1, 0), (0, 1), (0, -1)))
+def test_the_depots_edge_holds_slow_balls(both, way):
+    x, y = 0.3048 + 0.05 * way[0], 5.9649 + 0.2 * way[1]
+    for speed, held in ((0.5, True), (1.5, False)):
+        b = ball(x, y, vx=speed * way[0], vy=speed * way[1])
+        s = scenario(120, [Robot("blue", (8.0, 1.0, 0.0))], balls=[b])
+        for rec in both(s):
+            bx, by, _ = rec.ball_pos[-1, 0]
+            assert bool(bx < 0.61 and 5.50 < by < 6.43) is held
 
 
 @pytest.mark.parametrize(

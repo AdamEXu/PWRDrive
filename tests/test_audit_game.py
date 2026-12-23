@@ -38,6 +38,7 @@ box = pytest.mark.build("box")
 UP = math.pi / 2
 TICK = 0.02
 CENTRE = (8.2705, 4.0345)
+OLD_FIELD = Config().field_file.with_name("rebuilt_2026.toml")
 MOUTH = 0.58
 FEED_PER_TICK = 0.7487 / 110
 NO_FUEL = FuelConfig(pool_size=0, depot_count=0, chute_count=0, preload=0)
@@ -142,7 +143,7 @@ def test_the_seed_jitters_every_staged_ball_in_both_directions():
     still = FuelConfig(settle_time=0.0)
 
     def staged(seed):
-        s = _sim((2.4, 4.03, 0.0), fuel=still, seed=seed).state()
+        s = _sim((2.4, 4.03, 0.0), fuel=still, seed=seed, field_file=OLD_FIELD).state()
         return s.fuel_pos[s.fuel_state == FuelState.IN_PLAY][:, :2]
 
     one, again, two = staged(1), staged(1), staged(2)
@@ -158,7 +159,7 @@ def test_the_session_starts_at_zero_after_0_4_seconds_of_settling():
     pop = {}
     for settle in (0.4, 0.0):
         fuel = FuelConfig() if settle else FuelConfig(settle_time=0.0)
-        sim = _sim((2.4, 4.03, 0.0), fuel=fuel)
+        sim = _sim((2.4, 4.03, 0.0), fuel=fuel, field_file=OLD_FIELD)
         s = sim.state()
         assert (s.tick, s.sim_time, sim._data.time) == (0, 0.0, 0.0)
         s = sim.step(_controls())

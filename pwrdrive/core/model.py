@@ -156,6 +156,8 @@ WRIST_STOWED = wrist_qpos(_MC.wrist_u_top)  # -2.1237 rad, onto the rear stop
 # (and possibly no built manifest) is present.
 INTAKE_RADIUS = 0.129244  # m, half the CAD cross-section thickness
 INTAKE_TOP = 0.6  # m, no structure that begins higher is in the way of a raised intake
+# m, a lowered intake's plates ride 0.058 up, though the capsule that stands for them does not
+INTAKE_BOTTOM = 0.05
 INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  # m, capsule cylinder half-length along the hinge
 _INTAKE_CENTER = (0.260912, 0.093690, -0.270806)  # m, joint-local roller axis centre
 # index_wrist `attachment_transform_zup` rotation/translation: joint frame -> mesh-root
@@ -521,7 +523,7 @@ def _build_solids(world: ET.Element, fd: FieldData) -> None:
             rgba.get(name.split("_")[0], _FIELD_RGBA),
             1.0,
             quat=f"{w:.9f} 0 {s:.9f} {math.sin(about_z):.9f}",
-            intake=not over,
+            intake=not over and z + half[2] > INTAKE_BOTTOM,
         )
 
 

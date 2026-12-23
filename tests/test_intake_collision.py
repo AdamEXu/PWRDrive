@@ -27,7 +27,7 @@ from pwrdrive.core.sim import (
 _NO_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 # Red alliance wall inner face; the field is the single source (walls carry a build-time
 # outward tunnelling pad, so the face is the authored half, not the collider's).
-_WALL_X = 16.541 - 0.05
+_WALL_X = 16.541
 _BUMPER_HALF_LEN = 0.9144 / 2.0
 
 
