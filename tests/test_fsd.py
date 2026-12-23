@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pygame
@@ -15,8 +16,9 @@ from test_flightstick_app import Session
 from pwrdrive.config import load_config
 from pwrdrive.core.sim import Sim
 from pwrdrive.fsd.field_map import FieldMap
+from pwrdrive.fsd.goals import Plan
 from pwrdrive.fsd.lookahead import OUTLINE, STEPS, candidates, choose, roll
-from pwrdrive.fsd.path import make_path
+from pwrdrive.fsd.path import _turn_wide, make_path
 from pwrdrive.fsd.pilot import Pilot
 from pwrdrive.fsd.rig import CONFIG, Rig
 
@@ -47,6 +49,41 @@ def test_a_route_out_of_our_zone_takes_a_trench_not_a_bump(field):
     p = plan(field, (2.7, 4.0), (0.0, 0.0), (7.0, 5.0), (7.0, 3.0))
     crossing = p.xy[(p.xy[:, 0] > 4.2) & (p.xy[:, 0] < 5.0)]
     assert len(crossing) and all(field.trench_at(*q, 0.0) for q in crossing)
+
+
+def test_how_the_path_swings_round_changes_only_when_the_way_clearly_does():
+    came, goal = np.array([1.0, 0.0]), np.zeros(2)
+
+    def swing(cosine, was, room=(1.0, 1.0)):
+        way = np.array([cosine, math.sqrt(1.0 - cosine**2)])
+        clear = lambda x, y: room[0] if y > 0 else room[1]  # noqa: E731
+        return _turn_wide(np.arange(12)[:, None] * 0.1 * way, goal, came, 0.4, clear, was)[1]
+
+    assert [swing(k, None) for k in (-0.24, -0.13)] == [1, 0]
+    assert [swing(k, 1) for k in (-0.24, -0.13, 0.0)] == [1, 1, 0]
+    assert [swing(k, 0) for k in (-0.24, -0.13, -0.4)] == [0, 0, 1]
+    assert [swing(-0.9, was, (0.55, 0.58)) for was in (None, -1, 0)] == [-1, -1, 0]
+    assert [swing(-0.9, was, (0.55, 0.45)) for was in (1, -1)] == [1, 1]
+    assert swing(-0.9, 1, (0.45, 0.45)) == 0
+
+
+def test_a_chosen_ball_stays_the_goal_unless_another_is_clearly_better(rig):
+    pilot, state = Pilot(rig.sim.config, rig.pilot.field, 0), rig.state
+    robots, start = np.zeros((0, 5)), (7.0, 4.0)
+    dist = pilot.field.distances(*start)
+
+    def pick(near, far, keep=None):
+        pos, fuel = state.fuel_pos.copy(), np.full_like(state.fuel_state, 9)
+        pos[:2], fuel[:2] = [(7.0, 4.0 + near, 0.075), (7.0, 4.0 - far, 0.075)], 0
+        still = np.zeros_like(state.fuel_vel)
+        seen = replace(state, fuel_pos=pos, fuel_state=fuel, fuel_vel=still)
+        return pilot.goals.pickup(start, None, seen, robots, dist, Plan.PASS, False, keep=keep)
+
+    up = pick(2.0, 9.0)
+    assert up.y == 6.0 and pick(2.0, 1.6).y < 4.0
+    assert pick(2.0, 1.6, keep=up).y == 6.0
+    up = pick(3.0, 9.0)
+    assert pick(3.0, 1.6, keep=up).y < 4.0
 
 
 def test_a_path_into_a_wall_is_followed_along_it_without_touching(field):
@@ -130,6 +167,15 @@ def test_engaging_without_anywhere_to_go_is_accepted_and_holds_still(rig, monkey
     monkeypatch.undo()
     d = rig.pilot.drive(rig.state)
     assert rig.pilot.path is not None and math.hypot(d.vx, d.vy) > 0.0
+
+
+def test_a_ball_too_slow_to_leave_the_robot_is_not_let_go(rig):
+    rig.place(6.5, 4.0, 0.0, 0.0, 0.0)
+    pilot, state = Pilot(rig.config, rig.pilot.field), rig.state.copy()
+    pilot.engage(state)
+    state.robot_flywheel_rpm[0] = state.robot_flywheel_sp[0] = 1.0
+    state.robot_z[0] = -3.0
+    assert not pilot._may_fire(state)
 
 
 def test_engaging_is_refused_only_when_self_driving_cannot_run():

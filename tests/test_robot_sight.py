@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from types import SimpleNamespace
 
 import ntcore
@@ -26,7 +27,7 @@ from pwrdrive.config.models import Config, RobotEntry, RobotSightConfig
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.fakerobot.dash_feed import DashFeed
 from pwrdrive.fakerobot.robot_sight import RobotSight, camera_layout, field_outline
-from pwrdrive.fakerobot.robot_tracks import BumperDetection, SightTracker
+from pwrdrive.fakerobot.robot_tracks import COLOURS, BumperDetection, SightTracker
 from pwrdrive.perception.robot_detect import RobotDetection
 
 SIGHT = RobotSightConfig()
@@ -327,6 +328,23 @@ def test_ids_are_unique_never_0_in_order_and_not_reused_within_10_s():
             used[k] = t
         t += 0.3
     assert len(order) > 20 and order == [(253 + k) % 255 + 1 for k in range(len(order))]
+
+
+@pytest.mark.parametrize(("colours", "left"), [((0, 1), 1), ((1, 0), 1), ((1, 2), 2)])
+def test_two_tracks_that_close_in_on_each_other_are_one_robot_unless_of_two_colours(colours, left):
+    def view(x, colour):
+        return [replace(d, alliance=COLOURS[colour]) for d in seen_at((x, 4.0), colour=colour)]
+
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(80):
+        t, gap = 0.04 * k, max(0.9 - 0.01 * k, 0.3)
+        tracker.cycle(t, view(5.0, colours[0]) + view(5.0 + gap, colours[1]), nobody)
+        if k == 10:
+            older = tracker.estimate(t)[0].id
+            assert len(tracker.tracks) == 2
+    ids = [r.id for r in tracker.estimate(t)]
+    assert len(tracker.tracks) == len(ids) == left and older in ids
+    assert set(tracker.memory) == {tr.track_id for tr in tracker.tracks}
 
 
 def test_two_drop_limits():

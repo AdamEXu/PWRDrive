@@ -21,7 +21,7 @@ press and refused engage of the trim wheel, with the reason in words.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -57,7 +57,13 @@ def info(boot_id: int, seed: int, options: Mapping[str, Any], argv: Sequence[str
 class Recorder:
     """Start before the first publisher so that no value goes out unlogged."""
 
-    def __init__(self, inst: ntcore.NetworkTableInstance, path: str | Path, run: Mapping[str, Any]):
+    def __init__(
+        self,
+        inst: ntcore.NetworkTableInstance,
+        path: str | Path,
+        run: Mapping[str, Any],
+        now: Callable[[], int] = ntcore._now,
+    ):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.inst, self.path = inst, path
@@ -65,10 +71,11 @@ class Recorder:
         self.log = wpiutil.DataLogWriter(str(path), header)
         self.entries = [inst.startEntryDataLog(self.log, p, LOG_PREFIX + p) for p in PREFIXES]
         self.connections = inst.startConnectionDataLog(self.log, CONNECTIONS)
-        self.boot_entry = IntegerLogEntry(self.log, BOOT_ID, header)
+        self.now, start = now, now()
+        self.boot_entry = IntegerLogEntry(self.log, BOOT_ID, header, start)
         self.boot_id: int | None = None
-        self.raw_entry = RawLogEntry(self.log, RAW_PATH, "", c.TOPICS[c.PATH].type_string)
-        self.intervention_entry = StringLogEntry(self.log, INTERVENTION)
+        self.raw_entry = RawLogEntry(self.log, RAW_PATH, "", c.TOPICS[c.PATH].type_string, start)
+        self.intervention_entry = StringLogEntry(self.log, INTERVENTION, "", start)
         self.stick_entry: StringLogEntry | None = None
 
     def boot(self, boot_id: int, nt_time_us: int) -> None:
@@ -90,7 +97,7 @@ class Recorder:
 
     def stick(self, nt_time_us: int, text: str) -> None:
         if self.stick_entry is None:
-            self.stick_entry = StringLogEntry(self.log, STICK)
+            self.stick_entry = StringLogEntry(self.log, STICK, "", nt_time_us)
         self.stick_entry.append(text, nt_time_us)
 
     def flush(self) -> None:
@@ -102,7 +109,7 @@ class Recorder:
         self.inst.stopConnectionDataLog(self.connections)
         for entry in (self.boot_entry, self.raw_entry, self.intervention_entry, self.stick_entry):
             if entry is not None:
-                entry.finish()
+                entry.finish(self.now())
         self.log.flush()
         self.log.stop()
 

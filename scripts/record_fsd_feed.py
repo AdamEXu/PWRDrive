@@ -34,6 +34,7 @@ from pwrdrive.fsd.switch import Switch
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "battleroom-boxes.toml"
 TICK_US = 20_000
+START_US = 1_000_000_000
 REPORT_MS = 5
 MS = 1_000_000
 LAP = ((13.6, 2.4), (9.6, 2.4), (8.3, 5.67), (13.6, 5.67))
@@ -98,7 +99,7 @@ class Match:
         self.autons = _build_auton_sources(config)
         self.human_in_auto = _auto_human_drive_mask(config, self.sources)
         self.switch = Switch(self.sim, self.us) if fsd else None
-        self.now = 1_000_000_000
+        self.now = START_US
         self.feed = None
         if inst is not None:
             self.feed = DashFeed(inst, self.sim, now=lambda: self.now, boot=boot, record=out,
@@ -188,7 +189,8 @@ def events(path: Path) -> list[str]:
     paths = [(t, len(v) // c.DASH_PATH_POINT.size) for t, v in log["NT:" + c.PATH].records]
     rows += [(t, f"/dash/path first of a run, {n} points") for (t, n), (_, was) in
              zip(paths, [(0, 0), *paths], strict=False) if n and not was]  # fmt: skip
-    rows += [(t, "/dash/path empty") for t, n in paths if not n]
+    rows += [(t, "/dash/path empty") for (t, n), (_, was) in
+             zip(paths, [(0, 1), *paths], strict=False) if was and not n]  # fmt: skip
     periods, last = [], None
     for t, v in log["NT:" + c.CLOCK].records:
         period = c.unpack_clock(v)[0]
@@ -203,10 +205,11 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path)
     args = p.parse_args()
+    ntcore._setNow(START_US)  # for what ntcore stamps itself, like the start of a log entry
     inst = ntcore.NetworkTableInstance.create()
     match = Match(load_config(CONFIG), inst, out=args.out)
     try:
-        play(match)
+        play(match, lambda _k: ntcore._setNow(match.now))
     finally:
         match.feed.close()
         ntcore.NetworkTableInstance.destroy(inst)
