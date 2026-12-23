@@ -711,7 +711,7 @@ pwrdrive/
   control/    # control sources: keyboard, HID hot-plug, scripted           (DESIGN §4)
   record/     # session recording/replay: Parquet writer/reader + schema    (DESIGN §6)
   app/        # the sandbox: window, HUD, realtime loop, CLI, replay
-assets/field/ # field geometry (rebuilt_2026.toml) + WPILib AprilTag map
+assets/field/ # field geometry (rebuilt_2026_v2.toml; rebuilt_2026.toml is the field of before) + WPILib AprilTag map
 configs/      # checked-in run configs
 scripts/      # perf gates + the Linux headless proof driver
 tests/        # purity, determinism, field-sanity, scoring, record, … contracts
