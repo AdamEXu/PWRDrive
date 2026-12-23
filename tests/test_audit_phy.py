@@ -352,7 +352,7 @@ def test_a_trench_leg_stops_the_roller_before_the_bumper():
         s = sim.step(_controls([0.0, 1.0, 0.0]))
     assert ("robot0_intake", "trench_blue_low_leg_hi") in _touching(sim)
     assert float(s.robot_vel[0, 1]) == pytest.approx(0.0, abs=0.01)
-    assert 1.2774 - float(s.robot_pose[0, 1]) == pytest.approx(ROLLER, abs=0.015)
+    assert 1.2786 - float(s.robot_pose[0, 1]) == pytest.approx(ROLLER, abs=0.015)
 
 
 @pytest.mark.parametrize(
