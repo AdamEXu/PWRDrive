@@ -1071,8 +1071,8 @@ class OurIntakeConfig(BaseModel):
     roller_force: float = 70.0  # N
     roller_mass: float = 0.8  # kg, the turning parts as seen at the surface
     stiffness: float = 1600.0  # N/m, ball and wheels together
-    damping: float = 6.0  # N s/m
-    friction: float = 1.0
+    damping: float = 15.0  # N s/m
+    friction: float = 0.8
     centring: float = 0.5  # sideways share of the surface speed, from the outer mecanum wheels
     centring_band: float = 0.10  # m off the middle over which it builds up
     plate_stiffness: float = 3000.0  # N/m
@@ -1083,8 +1083,8 @@ class OurIntakeConfig(BaseModel):
     grip_speed: float = 2.0  # m/s against the robot; a faster ball bounces off the bumper first
 
     # The lane, over the bumper to the turret. Balls keep one diameter apart in it, so it takes
-    # lane_speed / diameter of them a second. The last diameter runs at the feed MechanismConfig
-    # measured, so the robot shoots no faster than before.
+    # lane_speed / diameter of them a second. The last diameter runs at `turret_feed`, None for the
+    # feed MechanismConfig measured, so that the robot shoots no faster than before.
     lane_points: tuple[tuple[float, float, float], ...] = (
         (0.540, 0.0, -0.175),
         (0.515, 0.0, -0.090),
@@ -1094,6 +1094,7 @@ class OurIntakeConfig(BaseModel):
         (-0.007431, -0.004719, 0.147),
     )
     lane_speed: float = 0.80  # m/s
+    turret_feed: float | None = None  # m/s
     shift_speed: float = 1.2  # m/s, at which a ball taken off the middle joins the lane
 
     jam_rate: float = 0.005  # P(a ball sticks as it enters)

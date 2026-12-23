@@ -627,11 +627,12 @@ class IntakeSystem:
         that. RNG: 1 uniform per jammed ball, 1 per ball that arrives at the turret."""
         c, dt = self.ours.c, _tick_dt()
         length = limit = self._lane.length
+        feed = self._feed_speed if c.turret_feed is None else c.turret_feed
         for b in self._fuel.hoppers[robot]:
             st, s = self._path_state.get(b, PathState.MOVING), self._s[b]
             if st in _JAMMED and rng.random() < dt / c.jam_clear_s:
                 st = self._path_state[b] = PathState.MOVING
-            v = self._feed_speed if s >= length - self._pitch else c.lane_speed
+            v = feed if s >= length - self._pitch else c.lane_speed
             new = s if st is PathState.STAGED or st in _JAMMED else max(s, min(s + v * dt, limit))
             self._s[b], self._ds[b] = new, new - s
             if st is PathState.MOVING and new >= length - 1e-9:
