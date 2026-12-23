@@ -146,7 +146,7 @@ human-driven one. Capability bits: ROBOTS only.
 | `/dash/state` | on change | HUMAN, AUTO while the auton drives, PARKED after the match; our alliance |
 | `/dash/clock` | 1 Hz in a match | seconds left in AUTO or TELEOP |
 | `/dash/motion` | 50 Hz, 5 Hz parked and still | true pose and velocity, `localized` |
-| `/dash/robots` | 10 Hz | the other robots, true |
+| `/dash/robots` | 10 Hz | the other robots as our cameras and a tracker see them (`[robot_sight]`); `--robots-truth` for the exact ones |
 | `/dash/fsd` | once | idle: there is no self-driving |
 | `/dash/ack` | per `/dash/cmd` | nothing is applied: every `fsd.*` 3 (no FSD_CMD capability), `auto.select` 1 |
 

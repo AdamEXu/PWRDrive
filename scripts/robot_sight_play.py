@@ -154,6 +154,8 @@ def measure(seed: int, seconds: float) -> dict:
         gone = {i for i in listed if i not in robot_of}
         count["dropped"] += len(gone)
         listed -= gone
+        for i in gone:
+            follows.pop(i, None)
         for j in range(n):
             seen, known = sight.shown[j] >= 0.05, j in best
             share[j, 0 if seen and known else 1 if seen else 2 if known else 3] += 1
