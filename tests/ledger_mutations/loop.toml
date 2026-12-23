@@ -1,0 +1,710 @@
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+new_h = max(int(td_h * scale) // 2 * 2, 180)'''
+new = '''
+new_h = max(int(min(td_h, avail_h)) // 2 * 2, 180)'''
+breaks = "the picture is squashed: the height is not scaled with the width"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+avail_w = desk_w - _FIT_MARGIN_W - panel_w'''
+new = '''
+avail_w = desk_w - _FIT_MARGIN_W'''
+breaks = "the feed panel hangs off the desktop"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+scale = min(avail_w / td_w, avail_h / td_h, 1.0)'''
+new = '''
+scale = min(avail_w / td_w, 1.0)'''
+breaks = "a low desktop cuts the window off"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    scale = min(avail_w / td_w, avail_h / td_h, 1.0)
+    if scale >= 1.0:'''
+new = '''
+    scale = min(avail_w / td_w, avail_h / td_h)
+    if scale == 1.0:'''
+breaks = "a large desktop blows the window up"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+_FIT_MARGIN_H = 96'''
+new = '''
+_FIT_MARGIN_H = 0'''
+breaks = "no room is left for the title bar and the dock"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"note: {fit_notice}")'''
+new = '''
+        ux.toast("window scaled to fit the display", 0.0)'''
+breaks = "the scaling is not printed"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    config, fit_notice = _fit_window_to_display(config, panel_w)
+    sim = Sim(config, visual=visual)'''
+new = '''
+    sim = Sim(config, visual=visual)
+    config, fit_notice = _fit_window_to_display(config, panel_w)'''
+breaks = "the model is compiled for the size before scaling"
+
+[[mutation]]
+row = "LOOP-03"
+tests = ["tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+_fit_window_to_display(config, panel_w)
+'''
+new = '''
+_fit_window_to_display(config, panel_w if show_feeds else 0)
+'''
+breaks = "a panel that starts closed gets no room"
+
+[[mutation]]
+row = "LOOP-05"
+tests = ["tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app"]
+file = "pwrdrive/control/scripted.py"
+old = '''
+        if not obs.match_running:
+            return RobotCommand()'''
+new = '''
+        if obs.feed_dry < 0:
+            return RobotCommand()'''
+breaks = "a scripted robot drives off before M"
+
+[[mutation]]
+row = "LOOP-05"
+tests = ["tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            src = teleop_src
+'''
+new = '''
+            src = teleop_src if state.match.running else IdleSource()
+'''
+breaks = "the driver is locked out before M"
+why_elsewhere = "the row's other two promises, the driver and the idle robot, are kept where the loop polls the sources"
+
+[[mutation]]
+row = "LOOP-05"
+tests = ["tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app"]
+file = "pwrdrive/app/cli.py"
+old = '''
+int(state.match.match_state) == _MATCH_STATE_AUTO'''
+new = '''
+int(state.match.match_state) <= _MATCH_STATE_AUTO'''
+breaks = "autons start before M"
+why_elsewhere = "the row's other two promises, the driver and the idle robot, are kept where the loop polls the sources"
+
+[[mutation]]
+row = "LOOP-06"
+tests = ["tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        entry.control == ControlSourceKind.HUMAN
+        and isinstance(sources[i], (KeyboardSource, HidSource, FlightstickSource))'''
+new = '''
+        entry.control == ControlSourceKind.HUMAN'''
+breaks = "a human robot with no pad stands dead through AUTO"
+
+[[mutation]]
+row = "LOOP-06"
+tests = ["tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        entry.control == ControlSourceKind.HUMAN
+        and isinstance(sources[i], (KeyboardSource, HidSource, FlightstickSource))'''
+new = '''
+        entry.control == ControlSourceKind.HUMAN
+        and isinstance(sources[i], (KeyboardSource, FlightstickSource))'''
+breaks = "a driver with a live pad loses the robot to the auton in AUTO"
+
+[[mutation]]
+row = "LOOP-06"
+tests = ["tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        entry.control == ControlSourceKind.HUMAN
+        and isinstance(sources[i], (KeyboardSource, HidSource, FlightstickSource))'''
+new = '''
+        entry.control == ControlSourceKind.HUMAN
+        and isinstance(sources[i], (HidSource, FlightstickSource))'''
+breaks = "the keyboard driver loses the robot to the auton in AUTO"
+
+[[mutation]]
+row = "LOOP-06"
+tests = ["tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            if src is None:
+                continue  # idle auton: leave zeros (robot stands still in AUTO).'''
+new = '''
+            if src is None:
+                src = next(s for s in auton_sources if s is not None)'''
+breaks = "auton = \"idle\" runs another robot's auton"
+
+[[mutation]]
+row = "LOOP-09"
+tests = ["tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"]
+file = "pwrdrive/control/hid.py"
+old = '''
+        slot.source.detach()
+'''
+new = '''
+'''
+breaks = "a robot keeps the last stick position of a pad that is gone"
+
+[[mutation]]
+row = "LOOP-09"
+tests = ["tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"]
+file = "pwrdrive/control/hid.py"
+old = '''
+        for s in self._slots:
+            if s.instance_id is None:'''
+new = '''
+        for s in reversed(self._slots):
+            if s.instance_id is None:'''
+breaks = "a new pad takes the last free slot, not the first"
+
+[[mutation]]
+row = "LOOP-09"
+tests = ["tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if hid is not None and hid.connected:'''
+new = '''
+if hid is not None:'''
+breaks = "a robot whose pad is out is not given the keyboard"
+
+[[mutation]]
+row = "LOOP-09"
+tests = ["tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                backend.ingest_pygame_events(events)
+                before = manager.connection_status()
+                manager.process_events()
+'''
+new = '''
+                before = manager.connection_status()
+                manager.process_events()
+                backend.ingest_pygame_events(events)
+'''
+breaks = "a pad is noticed a tick late"
+
+[[mutation]]
+row = "LOOP-09"
+tests = ["tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        sources = _build_sources(config, keyboard=keyboard, manager=manager)
+                        auto_human = _auto_human_drive_mask(config, sources)'''
+new = '''
+                        sources = _build_sources(config, keyboard=None, manager=manager)
+                        auto_human = _auto_human_drive_mask(config, sources)'''
+breaks = "a device change takes the keyboard away"
+
+[[mutation]]
+row = "LOOP-09"
+tests = ["tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                    if manager.connection_status() != before:'''
+new = '''
+                    if len(manager.connection_status()) != len(before):'''
+breaks = "the sources are not rebuilt when a pad comes or goes"
+
+[[mutation]]
+row = "LOOP-10"
+tests = ["tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles"]
+file = "pwrdrive/app/cli.py"
+old = '''
+elif keyboard is not None and not keyboard_assigned:'''
+new = '''
+elif keyboard is not None:'''
+breaks = "the keyboard drives every human robot at once"
+
+[[mutation]]
+row = "LOOP-10"
+tests = ["tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                sources.append(hid)
+'''
+new = '''
+                sources.append(hid)
+                keyboard_assigned = True
+'''
+breaks = "with a pad on the first robot nobody has the keyboard"
+
+[[mutation]]
+row = "LOOP-10"
+tests = ["tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles"]
+file = "pwrdrive/app/cli.py"
+old = '''
+elif keyboard is not None and not keyboard_assigned:'''
+new = '''
+elif keyboard is not None and i == len(config.robots) - 1:'''
+breaks = "the last human robot has the keyboard, not the first"
+
+[[mutation]]
+row = "LOOP-15"
+tests = ["tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            pipeline.check_health()
+'''
+new = '''
+'''
+breaks = "the loop never asks whether the workers live"
+
+[[mutation]]
+row = "LOOP-15"
+tests = ["tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error"]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+        for w in self._workers:
+            if w.error is not None:'''
+new = '''
+        for w in self._workers[:1]:
+            if w.error is not None:'''
+breaks = "only the main view's worker is watched"
+
+[[mutation]]
+row = "LOOP-15"
+tests = ["tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error"]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+raise RuntimeError(f"render worker {w.name!r} died") from w.error'''
+new = '''
+print(f"render worker {w.name!r} died: {w.error}")'''
+breaks = "a dead worker is printed and the picture freezes"
+
+[[mutation]]
+row = "LOOP-15"
+tests = ["tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error"]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+died") from w.error'''
+new = '''
+died") from None'''
+breaks = "the app stops without saying what broke"
+
+[[mutation]]
+row = "LOOP-15"
+tests = ["tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error"]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+            self.error = exc
+'''
+new = '''
+            print(exc)
+'''
+breaks = "the worker swallows its own error"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if reason == "spinup":'''
+new = '''
+if reason == "wheels":'''
+breaks = "the spin up hold has no words of its own"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if reason == "aim":'''
+new = '''
+if reason == "turret":'''
+breaks = "the turret hold has no words of its own"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+'long' if long_m > 0 else 'short''''
+new = '''
+'short' if long_m > 0 else 'long''''
+breaks = "long and short are swapped"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+'left' if left_m > 0 else 'right''''
+new = '''
+'right' if left_m > 0 else 'left''''
+breaks = "left and right are swapped"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if abs(long_m) >= abs(left_m):'''
+new = '''
+if abs(long_m) >= 0.5 * abs(left_m):'''
+breaks = "a miss to the side is reported as long or short"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+self._miss_msg(float(ev.data[1]), float(ev.data[2]))'''
+new = '''
+self._miss_msg(float(ev.data[2]), float(ev.data[1]))'''
+breaks = "the two distances are swapped"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+return f"missed {abs(long_m):.1f} m'''
+new = '''
+return f"missed {abs(long_m):.0f} m'''
+breaks = "the distance is rounded to a metre"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if not math.isfinite(long_m):
+'''
+new = '''
+        if math.isinf(long_m):
+'''
+breaks = "a ball that never got up is given a distance that is not a number"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+_MSG_SECS = 2.5'''
+new = '''
+_MSG_SECS = 1.5'''
+breaks = "the text goes away early"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                if mine and ev.data:
+'''
+new = '''
+                if ev.data:
+'''
+breaks = "the driver is told about another robot's held shot"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if mine and len(ev.data) >= 3:'''
+new = '''
+if len(ev.data) >= 3:'''
+breaks = "the driver is told about another robot's miss"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+self._hub_inactive(state, idx)'''
+new = '''
+self._hub_inactive(state, 1 - idx)'''
+breaks = "the other alliance's hub is asked whether it is active"
+
+[[mutation]]
+row = "LOOP-16"
+tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+shots=shots.snapshot(now, state.tick)'''
+new = '''
+shots=None'''
+breaks = "the text never reaches the screen"
+
+[[mutation]]
+row = "LOOP-18"
+tests = ["tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    pygame.event.pump()
+
+    # HID controller manager'''
+new = '''
+
+    # HID controller manager'''
+breaks = "no pump before the pads are enumerated"
+
+[[mutation]]
+row = "LOOP-18"
+tests = ["tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    pygame.display.set_caption("PWRDrive")
+'''
+new = '''
+    pygame.display.set_caption("PWRDrive")
+    pygame.joystick.init()
+'''
+breaks = "the pads are enumerated before the pump"
+
+[[mutation]]
+row = "LOOP-18"
+tests = ["tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    pygame.display.init()  # app owns video/display init (DESIGN §3.0)'''
+new = '''
+    pygame.init()'''
+breaks = "pygame.init enumerates the pads before there is a window"
+
+[[mutation]]
+row = "LOOP-18"
+tests = ["tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        pygame.event.pump()
+        backend.ingest_pygame_events(
+            pygame.event.get([pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED])
+        )
+'''
+new = '''
+'''
+breaks = "the pads are counted without a pump after the subsystem started"
+
+[[mutation]]
+row = "LOOP-19"
+tests = ["tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            labels = _source_labels(config, sources, manager)
+            if flightstick'''
+new = '''
+            if flightstick'''
+breaks = "the HUD keeps the labels of the launch"
+
+[[mutation]]
+row = "LOOP-19"
+tests = ["tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        sources = _build_sources(config, keyboard=keyboard, manager=manager)
+                        auto_human = _auto_human_drive_mask(config, sources)'''
+new = '''
+                        sources = _build_sources(config, keyboard=keyboard, manager=manager)'''
+breaks = "the AUTO mask is the one of the launch"
+
+[[mutation]]
+row = "LOOP-19"
+tests = ["tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                    if manager.connection_status() != before:'''
+new = '''
+                    if manager.connection_status() != before and state.match.match_state != 1:'''
+breaks = "device changes are ignored in AUTO"
+
+[[mutation]]
+row = "LOOP-19"
+tests = ["tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if isinstance(src, HidSource):
+            labels.append(status.get(i, "pad ?"))'''
+new = '''
+        if isinstance(src, HidSource):
+            labels.append(next(iter(status.values()), "pad ?"))'''
+breaks = "every pad robot shows the first pad's label"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if isinstance(src, (ScriptedSource, AutonShootSource)):
+            src.observe(observe_from_state(state, i))
+        cmd = src.poll()
+'''
+new = '''
+        cmd = src.poll()
+        if isinstance(src, (ScriptedSource, AutonShootSource)):
+            src.observe(observe_from_state(state, i))
+'''
+breaks = "the source is polled first and sees the state of the tick before"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if isinstance(src, (ScriptedSource, AutonShootSource)):
+            src.observe(observe_from_state(state, i))
+        cmd = src.poll()
+'''
+new = '''
+        if isinstance(src, ScriptedSource):
+            src.observe(observe_from_state(state, i))
+        cmd = src.poll()
+'''
+breaks = "autons are never shown the state"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if isinstance(src, (ScriptedSource, AutonShootSource)):
+            src.observe(observe_from_state(state, i))
+        cmd = src.poll()
+'''
+new = '''
+        if isinstance(src, (ScriptedSource, AutonShootSource)) and state.tick % 2 == 0:
+            src.observe(observe_from_state(state, i))
+        cmd = src.poll()
+'''
+breaks = "the state is shown every other tick"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if isinstance(src, (ScriptedSource, AutonShootSource)):
+            src.observe(observe_from_state(state, i))
+        cmd = src.poll()
+'''
+new = '''
+        if isinstance(src, (ScriptedSource, AutonShootSource)):
+            src.observe(observe_from_state(state, 1))
+        cmd = src.poll()
+'''
+breaks = "every source is shown the same robot"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                sources, state, config.num_robots, auton_sources, auto_human
+            )
+            state = sim.step(controls)
+'''
+new = '''
+                sources, shown if frame_i else state, config.num_robots, auton_sources, auto_human
+            )
+            shown = state
+            state = sim.step(controls)
+'''
+breaks = "the sources are shown the state of the tick before the last"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+(DESIGN §3.1).
+                        state = sim.reset(config.seed)
+'''
+new = '''
+(DESIGN §3.1).
+                        sim.reset(config.seed)
+'''
+breaks = "after R the sources see the state from before it for a tick"
+
+[[mutation]]
+row = "RND-18"
+tests = ["tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    for entry in config.robots:
+        if entry.control == ControlSourceKind.HUMAN:
+            return str(entry.alliance.value)'''
+new = '''
+    for entry in reversed(config.robots):
+        if entry.control == ControlSourceKind.HUMAN:
+            return str(entry.alliance.value)'''
+breaks = "the last human robot decides the station"
+
+[[mutation]]
+row = "RND-18"
+tests = ["tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    for entry in config.robots:
+        if entry.control == ControlSourceKind.HUMAN:
+            return str(entry.alliance.value)'''
+new = '''
+    for entry in config.robots:
+        if entry.control != ControlSourceKind.IDLE:
+            return str(entry.alliance.value)'''
+breaks = "a scripted robot decides the station"
+
+[[mutation]]
+row = "RND-18"
+tests = ["tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        driver_alliance=_driver_alliance(config),'''
+new = '''
+        driver_alliance=str(config.robots[0].alliance.value),'''
+breaks = "the live view stands in robot 0's station"
+
+[[mutation]]
+row = "RND-18"
+tests = ["tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot"]
+file = "pwrdrive/app/cli.py"
+old = '''
+DriverViewRenderer(sim, _driver_alliance(config))'''
+new = '''
+DriverViewRenderer(sim, str(config.robots[0].alliance.value))'''
+breaks = "the first picture stands in robot 0's station"
+
+[[mutation]]
+row = "LOOP-20"
+tests = ["tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            src.observe(observe_from_state(state, i))'''
+new = '''
+            current = observe_from_state(state, i)
+            src.observe(getattr(src, "held_back", current))
+            src.held_back = current'''
+breaks = "the phase is right and each source is shown its robot as it was one tick earlier"

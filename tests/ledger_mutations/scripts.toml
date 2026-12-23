@@ -1,0 +1,994 @@
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''TICKS = 180 '''
+new = '''TICKS = 150 '''
+breaks = "every phase is measured over 150 ticks, not 180"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''d2_ticks = 400'''
+new = '''d2_ticks = 100'''
+breaks = "the paced phase lasts 2 s, not 8"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''    sim = Sim(cfg, visual=va)'''
+new = '''    va.field_meshes.clear()
+    sim = Sim(cfg, visual=va)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''    for i in range(6):
+        c.chassis[i, 0]'''
+new = '''    for i in range(1):
+        c.chassis[i, 0]'''
+breaks = "five of the six robots stand still while it measures"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''gate = run_serial(60, 24)'''
+new = '''gate = run_serial(60, 0)'''
+breaks = "the serial figure with four feeds is measured without feeds"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''gate = run_serial(60, 24)'''
+new = '''gate = run_serial(24, 24)'''
+breaks = "the top-down view of the serial figure is drawn at 25 fps"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''e2e = input_age + snap_to_frame + blit_wait'''
+new = '''e2e = input_age + snap_to_frame'''
+breaks = "input-to-screen leaves out the wait for the blit"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''latency_ms.append((time.perf_counter() - pkt.t_capture) * 1e3)'''
+new = '''latency_ms.append((time.perf_counter() - pkt.t_capture) * 1e6)'''
+breaks = "the latency is printed in microseconds as ms"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''statistics.mean(latency_ms) if latency_ms else float("nan")'''
+new = '''statistics.mean(latency_ms) if not latency_ms else float("nan")'''
+breaks = "the latency figure is nan"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''({tri_out / tri_src * 100:.1f}%)'''
+new = '''({tri_src / tri_out * 100:.1f}%)'''
+breaks = "the share of triangles kept is upside down"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''p95 {p95(tick_ms):.2f} ms  max {max(tick_ms):.2f} ms'''
+new = '''p95 {p95(tick_ms):.2f} ms  max {min(tick_ms):.2f} ms'''
+breaks = "the longest tick it prints is the shortest"
+
+[[mutation]]
+row = "PRF-03"
+tests = ["tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline"]
+file = "scripts/step5_perf.py"
+old = '''        pipeline.publish(state)
+        tick_ms.append'''
+new = '''        tick_ms.append'''
+breaks = "the paced phase shows the pipeline no new state"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''Alliance.BLUE if i < 3 else Alliance.RED'''
+new = '''Alliance.BLUE if i < 2 else Alliance.RED'''
+breaks = "the third robot of the blue alliance is red"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''(11.0, 6.0, 2.7),'''
+new = '''(11.0, 5.2, 2.7),'''
+breaks = "one robot stands 0.8 m from where it should"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''for t in range(120):'''
+new = '''for t in range(1):'''
+breaks = "the match has not run when the pictures are taken"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''np.transpose(rgb, (1, 0, 2)))
+    pygame.image.save'''
+new = '''np.transpose(rgb[::-1], (1, 0, 2)))
+    pygame.image.save'''
+breaks = "every picture is saved upside down"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''np.concatenate([tiles[0], tiles[1]], axis=1)'''
+new = '''np.concatenate([tiles[1], tiles[0]], axis=1)'''
+breaks = "the front feeds change places in the grid"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''tiles = [label(feeds[c], c) for c in CAMERA_ORDER]'''
+new = '''tiles = [feeds[c] for c in CAMERA_ORDER]'''
+breaks = "the feeds are not labelled"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''px = int(w * (rx / 16.541))'''
+new = '''px = int(w * (ry / 16.541))'''
+breaks = "the closeup is of a place without robot0"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]"]
+file = "scripts/step5_shots.py"
+old = '''    sim = Sim(cfg, visual=va)'''
+new = '''    va.field_meshes.clear()
+    sim = Sim(cfg, visual=va)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''                    if gray
+'''
+new = '''                    if not gray
+'''
+breaks = "the current camera is in colour and the proposed one is gray"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''else cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)'''
+new = '''else rgb'''
+breaks = "red and blue change places in the colour pictures"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''base_fovy[cam] if fovy is None else fovy'''
+new = '''base_fovy[cam]'''
+breaks = "the proposed camera is rendered with the field of view of the current one"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''camera=cid)'''
+new = '''camera=cam_ids["front_left"])'''
+breaks = "all four cameras show the front left view"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''r.update_scene(sim._data, camera=cid)'''
+new = '''at_origin = mujoco.MjData(m)
+                mujoco.mj_forward(m, at_origin)
+                r.update_scene(at_origin, camera=cid)'''
+breaks = "the pictures are of a scene that nobody posed"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''round(pose[0], 4), round(pose[1], 4)'''
+new = '''round(pose[1], 4), round(pose[0], 4)'''
+breaks = "the manifest swaps x and y"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''_TICKS_PER_CAPTURE = 25'''
+new = '''_TICKS_PER_CAPTURE = 5'''
+breaks = "captures are 5 ticks apart"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''z.write(p, f"{folder}/{p.name}")'''
+new = '''z.write(p, f"current/{p.name}")'''
+breaks = "the zip puts both variants in one folder"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''start_pose=(3.0, 4.0, 0.0), cameras=True'''
+new = '''start_pose=(3.0, 2.5, 0.0), cameras=True'''
+breaks = "the tour starts 1.5 m from where it should"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''cam.lookat[:] = [pose[0] - 0.8, pose[1], 0.6]'''
+new = '''cam.lookat[:] = [START_POSE[0] - 0.8, START_POSE[1], 0.6]'''
+breaks = "the camera does not follow the robot"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''keep = frames[:: args.every]'''
+new = '''keep = frames[: args.every]'''
+breaks = "the GIF holds the first five ticks only"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''if "IN_FLIGHT" not in seen:'''
+new = '''if not seen:'''
+breaks = "an incomplete journey exits as a success"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''INTAKE_TICKS = 150'''
+new = '''INTAKE_TICKS = 60'''
+breaks = "the intake stops before it reaches the first ball"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''START_POSE = (2.90, 6.36, np.pi)'''
+new = '''START_POSE = (2.10, 6.36, np.pi)'''
+breaks = "the robot starts 0.8 m nearer to the depot"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''        image = PIL.Image.fromarray(renderer.render())'''
+new = '''        image = PIL.Image.fromarray(renderer.render()) if tick < 195 else frames[190].copy()'''
+breaks = "the pictures stand still while the ball flies"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''rend.append((t2 - t1) / len(cams))'''
+new = '''rend.append(t2 - t1)'''
+breaks = "the cost of four cameras is printed as that of one"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''per_tick = p_ms + r_ms * len(cams)'''
+new = '''per_tick = p_ms + r_ms'''
+breaks = "the tick with four cameras counts one"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''        for cam in cams:
+            feeds.render(cam)
+        t2'''
+new = '''        for _ in cams:
+            feeds.render(cams[0])
+        t2'''
+breaks = "only the front left camera is measured"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''    sim = Sim(build(), visual=visual)'''
+new = '''    visual.field_meshes.clear()
+    sim = Sim(build(), visual=visual)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''phys.append(t1 - t0)'''
+new = '''phys.append(t2 - t0)'''
+breaks = "the physics figure includes the rendering"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''sim.step(controls(t + 10, n))'''
+new = '''sim.state()'''
+breaks = "the timed ticks run no physics"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]"]
+file = "scripts/perception/render_rate.py"
+old = '''camera_mod.CAMERA_RES = (w, h)'''
+new = '''camera_mod.CAMERA_RES = (h, w)'''
+breaks = "the resolution asked for is turned on its side"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''            mujoco.mj_forward(model, data)
+            ego'''
+new = '''            if step < 8:
+                mujoco.mj_forward(model, data)
+            ego'''
+breaks = "the picture stands still from the ninth frame on"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''(math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2))'''
+new = '''(math.cos(yaw / 2), 0.0, 0.0, -math.sin(yaw / 2))'''
+breaks = "robots are turned the wrong way"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''x, y, yaw = poses[step, i]'''
+new = '''x, y, yaw = poses[max(step - 5, 0), i]'''
+breaks = "robots are drawn where they were a third of a second ago"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''pos_err, ally_ok = err, best.alliance == alliances[i]'''
+new = '''pos_err, ally_ok = err, best.alliance == alliances[0]'''
+breaks = "the alliance is judged against the observer's"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''_table(recs, lambda r: r.gt_range,'''
+new = '''_table(recs, lambda r: r.near_err,'''
+breaks = "the range strata are cut on the detector's error"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''for accel in (1.5, 2.5, 4.0, 6.0):'''
+new = '''for accel in (1.5, 2.5):'''
+breaks = "half of the tracker sweep is missing"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]"]
+file = "scripts/perception/robot_detect_diag.py"
+old = '''visual=build_visual_assets()'''
+new = '''visuals=build_visual_assets()'''
+breaks = "no Sim can be built, and the script passes over every placement in silence"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]"]
+file = "scripts/perception/robot_detect_diag.py"
+old = '''_sim([EGO, opp])'''
+new = '''_sim([EGO, (opp[0], 8.0 - opp[1], opp[2])])'''
+breaks = "opponents stand on the other side of the robot"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]"]
+file = "scripts/perception/robot_detect_diag.py"
+old = '''d_range.append(d.range_m - r_true)'''
+new = '''d_range.append(r_true - d.range_m)'''
+breaks = "the range residual has the wrong sign"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]"]
+file = "scripts/perception/robot_detect_diag.py"
+old = '''< 0.10:'''
+new = '''< 1.0:'''
+breaks = "detections of something else count as the opponent"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]"]
+file = "scripts/perception/robot_detect_diag.py"
+old = '''        fr = FeedRenderer(sim, 0)
+        try:
+            pose'''
+new = '''        sim._data.qpos[sim._qpos_adr[1]] += 1.5
+        __import__("mujoco").mj_forward(sim.model, sim._data)
+        fr = FeedRenderer(sim, 0)
+        try:
+            pose'''
+breaks = "the opponent is drawn 1.5 m from its placement"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''if mode == "overhead" else Lighting(mode=mode)'''
+new = '''if mode == "overhead" else Lighting(mode="overhead")'''
+breaks = "both columns are lit by the overhead rig"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''            M._TAG_EMISSION = em
+'''
+new = '''            M._TAG_EMISSION = old
+'''
+breaks = "the contrast table never switches the emission off"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''old, M._TAG_EMISSION = M._TAG_EMISSION, em'''
+new = '''old, M._TAG_EMISSION = M._TAG_EMISSION, 0.55'''
+breaks = "the range table never switches the emission off"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''TAG_XY[0] - x) - mount.yaw'''
+new = '''TAG_XY[0] - x)'''
+breaks = "the robot points itself, not its camera, at the tag"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''{"est_pose": pose, "geometry_source": geo}'''
+new = '''{"est_pose": (pose[0] + 1.0, *pose[1:]), "geometry_source": geo}'''
+breaks = "the geometry anchors assume a robot 1 m away"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''sim, _ = _sim(mode, [pose])'''
+new = '''sim, _ = _sim(MODES[0], [pose])'''
+breaks = "both depth rows are lit by the headlight"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''{(hi - lo) / max(hi + lo, 1e-6):>10.3f}'''
+new = '''{(hi - lo) / max(hi, 1e-6):>10.3f}'''
+breaks = "the contrast is not Michelson's"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''[_TAG_CORNER_SIGNS * (DEFAULT_TAG_SIZE_M / 2.0)'''
+new = '''[_TAG_CORNER_SIGNS * (DEFAULT_TAG_SIZE_M / 1.9)'''
+breaks = "the reprojection error is taken against a bigger tag"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''    sim = Sim(cfg, visual=visual)'''
+new = '''    sim = Sim(cfg, visual=visual if len(poses) == 1 or poses[1][0] < 10 else visual.no_such_field)'''
+breaks = "the Sim with the opponent 3 m away cannot be built, and the script passes over it in silence"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''pose[0] + c * m.x - s * m.y'''
+new = '''pose[0] + c * m.x + s * m.y'''
+breaks = "cameras are taken to be on the other side of the robot"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''np.linalg.norm(P[:, None, :] - fp[None, :, :], axis=2).min(axis=1)'''
+new = '''np.linalg.norm(P[:, None, :] - fp[None, :, :], axis=2).max(axis=1)'''
+breaks = "a detection is compared with the farthest ball"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''best_fov = err if best_fov is None else min(best_fov, err)'''
+new = '''best_fov = err if best_fov is None else max(best_fov, err)'''
+breaks = "the best error is the worst"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''near = fp[np.linalg.norm(fp - pose[:2], axis=1) < 3.0]'''
+new = '''near = fp[np.linalg.norm(fp - pose[:2], axis=1) < 6.0]'''
+breaks = "the recall within 3 m counts balls 6 m away"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''for i, p in enumerate(poses)'''
+new = '''for i, p in enumerate(poses if len(poses) == 1 else [poses[0], (poses[1][0] + 0.5, *poses[1][1:])])'''
+breaks = "opponents stand 0.5 m from their placement"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''                mujoco.mj_forward(model, data)
+'''
+new = ""
+breaks = "the opponent never moves in the picture"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''C.AR0234_MOUNTS = _variant_mounts(variant)
+    try:'''
+new = '''C.AR0234_MOUNTS = _variant_mounts("as_built")
+    try:'''
+breaks = "the re-aimed fifth camera is never rendered"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''th = math.radians(b)
+                tx'''
+new = '''th = math.radians(-b)
+                tx'''
+breaks = "the sweep runs from right to left"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''np.where(inside, half - np.abs(d), -180.0)'''
+new = '''np.where(inside, half, -180.0)'''
+breaks = "the margin ignores the distance to the edge"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''return hit >= dist - 0.05'''
+new = '''return hit <= dist'''
+breaks = "a free line of sight is reported as blocked"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''n_cam += inside'''
+new = '''n_cam = inside'''
+breaks = "only the last camera counts as coverage"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]"]
+file = "scripts/perception/sim_band_calibration.py"
+old = '''                mujoco.mj_forward(model, data)
+'''
+new = ""
+breaks = "the opponent never moves in the picture"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]"]
+file = "scripts/perception/sim_band_calibration.py"
+old = '''tx, ty = org[0] + r * math.cos(cyaw), org[1] + r * math.sin(cyaw)'''
+new = '''tx, ty = org[0] + 2.5 * math.cos(cyaw), org[1] + 2.5 * math.sin(cyaw)'''
+breaks = "every range is measured at 2.5 m"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]"]
+file = "scripts/perception/sim_band_calibration.py"
+old = '''uc, ys.max() + v0)'''
+new = '''uc, ys.min() + v0)'''
+breaks = "the bottom edge is measured on the top edge"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]"]
+file = "scripts/perception/sim_band_calibration.py"
+old = '''cyaw + math.pi + math.radians(da)'''
+new = '''cyaw + math.pi'''
+breaks = "the aspect is ignored"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]"]
+file = "scripts/perception/sim_band_calibration.py"
+old = '''{t.mean():.4f}  sd'''
+new = '''{np.median(t) + 0.01:.4f}  sd'''
+breaks = "the band height it recommends is not the one it measured"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''    mujoco.mj_forward(scene._sim.model, d)
+'''
+new = ""
+breaks = "the blocker never appears in the picture"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''perp = np.array([-fwd_xy[1], fwd_xy[0]])'''
+new = '''perp = np.array([fwd_xy[1], -fwd_xy[0]])'''
+breaks = "left and right change places"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''        d.qpos[qa + 2] = z
+'''
+new = '''        pass
+'''
+breaks = "the tall blocker stays on the floor"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''(gt + OCC_TOL_M < base_or_inf)'''
+new = '''(gt + 20 * OCC_TOL_M < base_or_inf)'''
+breaks = "only what is 3 m nearer counts as hidden"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''clean_mask = valid_gt & ~occ_mask'''
+new = '''clean_mask = valid_gt'''
+breaks = "the clean region includes what is hidden"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''occ_bgr[occ_mask] = (0, 0, 255)'''
+new = '''occ_bgr[~occ_mask] = (0, 0, 255)'''
+breaks = "the picture marks what is not hidden"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "scripts/depth_exp/e2_occlusion.py"
+old = '''            if not reject and not is_bad:'''
+new = '''            if not reject:'''
+breaks = "the gate's misses are counted as good frames"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''scene.place_robots([(0, x, y, yaw)])'''
+new = '''scene.place_robots([(0, x, y, 0.0)])'''
+breaks = "robots are not turned to their pose"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''rec = records[pi * n_cam + ci]'''
+new = '''rec = records[ci]'''
+breaks = "the second pose is scored on the frames of the first"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''"hz_per_camera": float(n_frames / wall / 4.0)'''
+new = '''"hz_per_camera": float(n_frames / wall)'''
+breaks = "the rate per camera is that of all four"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''tgt = cpos[:2] + fwd[:2] * 1.1'''
+new = '''tgt = cpos[:2] - fwd[:2] * 1.1'''
+breaks = "the blockers stand behind the cameras"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''    d.qpos[qa + 1] = 7.7
+    mujoco.mj_forward(m, d)'''
+new = '''    d.qpos[qa + 1] = 7.7'''
+breaks = "the blockers never appear in the mosaic"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''best_pose = max('''
+new = '''best_pose = min('''
+breaks = "the clean mosaic is taken from the worst pose"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "scripts/depth_exp/e4_multicam.py"
+old = '''(res.latency_ms or 0.0))
+            stages["anchor_fit"]'''
+new = '''1e3 * (res.latency_ms or 0.0))
+            stages["anchor_fit"]'''
+breaks = "the inference time of the live loop is in microseconds"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''    mujoco.mj_forward(scene._sim.model, d)
+'''
+new = ""
+breaks = "the blocker never appears in the picture"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''perp = np.array([-fwd_xy[1], fwd_xy[0]])'''
+new = '''perp = np.array([fwd_xy[1], -fwd_xy[0]])'''
+breaks = "left and right change places"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''geo_anchors = geo.anchors(est_pose, CAM'''
+new = '''geo_anchors = geo.anchors((est_pose[0] + 0.5, *est_pose[1:]), CAM'''
+breaks = "the geometry anchors assume a robot 0.5 m away"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''scene.place_robots([(0, *COPLANAR_POSE)])'''
+new = '''scene.place_robots([(0, *COPLANAR_POSE[:2], 2.094)])'''
+breaks = "the coplanar pose is not the one it reports about"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''return 1.0 - align.n_inliers / align.n_anchors if'''
+new = '''return align.n_inliers / align.n_anchors if'''
+breaks = "the outlier share is the inlier share"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''on_occ = occ_mask[vi, ui]'''
+new = '''on_occ = occ_mask[ui % h, vi]'''
+breaks = "anchors are looked up in the mask with rows and columns swapped"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "scripts/depth_exp/e5_occlusion.py"
+old = '''rel[valid] = (d_geo[valid] - depth_fit[valid]) / d_geo[valid]'''
+new = '''rel[valid] = (depth_fit[valid] - d_geo[valid]) / d_geo[valid] + 0.3'''
+breaks = "what is not nearer than the field counts as an intruder"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "scripts/depth_smoke.py"
+old = '''best = max(CAMERA_ORDER, key=lambda c: counts[c])'''
+new = '''best = CAMERA_ORDER[0]'''
+breaks = "it takes the first camera, not the one with the most tags"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "scripts/depth_smoke.py"
+old = '''return best, counts, grabs[best]'''
+new = '''return best, counts, grabs[CAMERA_ORDER[-1]]'''
+breaks = "the frame is not from the camera it names"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "scripts/depth_smoke.py"
+old = '''anchor_source=source, depth_gt'''
+new = '''anchor_source="truth16", depth_gt'''
+breaks = "both columns are fitted on the true depth"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "scripts/depth_smoke.py"
+old = '''gt_bgr = _colorize_depth_m(rec.depth_gt)'''
+new = '''gt_bgr = _colorize_inv(tru.pred_inv)'''
+breaks = "the true depth panel shows the prediction"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "scripts/depth_smoke.py"
+old = '''_fmt(tru.metrics.get("oracle_absrel"))'''
+new = '''_fmt(tru.metrics.get("oracle_rmse"))'''
+breaks = "the best relative error is an error in metres"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "scripts/depth_smoke.py"
+old = '''rgb_bgr = cv2.cvtColor(rec.rgb, cv2.COLOR_RGB2BGR)'''
+new = '''rgb_bgr = cv2.cvtColor(rec.rgb[:, ::-1], cv2.COLOR_RGB2BGR)'''
+breaks = "the view is mirrored"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]"]
+file = "scripts/export_camera_dataset.py"
+old = '''build_visual_assets(tag_json=_TAG_JSON)'''
+new = '''build_visual_assets(tag_json=_TAG_JSON, include_field=False)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]"]
+file = "scripts/sim/ball_journey.py"
+old = '''build_visual_assets(tag_json=tag if tag.exists() else None)'''
+new = '''build_visual_assets(tag_json=tag, include_field=False)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''visual=build_visual_assets())'''
+new = '''visual=build_visual_assets(include_field=False))'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]"]
+file = "scripts/perception/robot_detect_diag.py"
+old = '''visual=build_visual_assets())'''
+new = '''visual=build_visual_assets(include_field=False))'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]"]
+file = "scripts/perception/lighting_ab.py"
+old = '''build_visual_assets(tag_json=TAG_JSON)'''
+new = '''build_visual_assets(tag_json=TAG_JSON, include_field=False)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]"]
+file = "scripts/perception/measure_detectors.py"
+old = '''visual = build_visual_assets()'''
+new = '''visual = build_visual_assets(include_field=False)'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]"]
+file = "scripts/perception/forward_seam.py"
+old = '''                  visual=build_visual_assets())
+        sim.reset'''
+new = '''                  visual=build_visual_assets(include_field=False))
+        sim.reset'''
+breaks = "the CAD field is missing from the scene"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]"]
+file = "scripts/perception/robot_detect_eval.py"
+old = '''visual=build_visual_assets())'''
+new = '''visual=build_visual_assets(include_field=False))'''
+breaks = "the CAD field is missing from the scene"
+why_elsewhere = "the script gets its scene from a shared builder, and this is it"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]"]
+file = "pwrdrive/perception/depth/harness.py"
+old = '''        visual = _try_build_visual(cfg)
+'''
+new = '''        visual = _try_build_visual(cfg)
+        visual.field_meshes.clear()
+'''
+breaks = "the CAD field is missing from the scene"
+why_elsewhere = "the script gets its scene from a shared builder, and this is it"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]"]
+file = "pwrdrive/perception/depth/harness.py"
+old = '''        visual = _try_build_visual(cfg)
+'''
+new = '''        visual = _try_build_visual(cfg)
+        visual.field_meshes.clear()
+'''
+breaks = "the CAD field is missing from the scene"
+why_elsewhere = "the script gets its scene from a shared builder, and this is it"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]"]
+file = "pwrdrive/perception/depth/harness.py"
+old = '''        visual = _try_build_visual(cfg)
+'''
+new = '''        visual = _try_build_visual(cfg)
+        visual.field_meshes.clear()
+'''
+breaks = "the CAD field is missing from the scene"
+why_elsewhere = "the script gets its scene from a shared builder, and this is it"
+
+[[mutation]]
+row = "PRF-09"
+tests = ["tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]"]
+file = "pwrdrive/perception/depth/harness.py"
+old = '''        visual = _try_build_visual(cfg)
+'''
+new = '''        visual = _try_build_visual(cfg)
+        visual.field_meshes.clear()
+'''
+breaks = "the CAD field is missing from the scene"
+why_elsewhere = "the script gets its scene from a shared builder, and this is it"

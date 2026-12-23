@@ -25,6 +25,7 @@ import numpy as np
 
 from pwrdrive.config import Config, load_config, render_meshes_explicit
 from pwrdrive.config.models import ControlSource as ControlSourceKind
+from pwrdrive.control.flightstick import FlightstickSource, control_map_lines
 from pwrdrive.control.hid import ControllerManager, HidSource
 from pwrdrive.control.scripted import (
     AutonShootSource,
@@ -33,6 +34,7 @@ from pwrdrive.control.scripted import (
     observe_from_state,
 )
 from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
+from pwrdrive.control.stick import HidApi, StickReader
 from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
@@ -57,6 +59,7 @@ _MESH_FALLBACK_TOAST = "no camera feeds: run `make assets` to build CAD meshes"
 # The driver view has no feed panel at all — a driver sees the field, not the robot's
 # cameras. Say that rather than the mesh remedy, which is not the reason here.
 _DRIVER_NO_FEEDS_TOAST = "no feed panel in the driver view (run with --view topdown)"
+_STICK_LOST_TOAST = "FLIGHTSTICK LOST: robot stopped until it is back"
 # Fuller console line (not width-constrained like the on-screen toast).
 _MESH_FALLBACK_CONSOLE = (
     "meshes not built — running primitives (no camera feeds). "
@@ -330,6 +333,8 @@ def _source_labels(
             labels.append(status.get(i, "pad ?"))
         elif isinstance(src, KeyboardSource):
             labels.append("keyboard")
+        elif isinstance(src, FlightstickSource):
+            labels.append(src.label)
         elif isinstance(src, ScriptedSource):
             labels.append("scripted")
         else:
@@ -351,7 +356,7 @@ def _auto_human_drive_mask(config: Config, sources: list[ControlSource]) -> list
 
     return [
         entry.control == ControlSourceKind.HUMAN
-        and isinstance(sources[i], (KeyboardSource, HidSource))
+        and isinstance(sources[i], (KeyboardSource, HidSource, FlightstickSource))
         for i, entry in enumerate(config.robots)
     ]
 
@@ -695,6 +700,7 @@ class AppUxState:
         self._prev_match_state = 0
         self._teleop_flash_until = 0.0
         self._toasts: list[tuple[str, float]] = []  # (msg, expiry_wall_time)
+        self.standing: str | None = None  # shown under the toasts for as long as it is set
 
     def toast(self, msg: str, now: float) -> None:
         """Push a transient UX toast (deduped against the current tail)."""
@@ -737,7 +743,10 @@ class AppUxState:
             teleop_flash=now < self._teleop_flash_until,
             help_visible=self.help_visible,
             feeds_available=self.feeds_available,
-            toasts=tuple(m for (m, _) in self._toasts[-4:]),
+            toasts=(
+                *(m for (m, _) in self._toasts[-4:]),
+                *([self.standing] if self.standing else []),
+            ),
             auton_name=self._auton_name,
             strict_auto=self._strict_auto,
             auto_human=self._auto_human,
@@ -847,6 +856,7 @@ def run_windowed(
     perception: bool = False,
     view: str = "topdown",
     pads: bool = True,
+    stick: StickReader | None = None,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -914,7 +924,8 @@ def run_windowed(
 
     # HID controller manager (joystick subsystem only). Built even with no pads present:
     # it services hot-plug so pads plugged in mid-session get picked up.
-    slot_map = _pad_slot_map(config) if pads else {}
+    # The flightstick is a joystick to SDL too, so with it no pad code may start.
+    slot_map = _pad_slot_map(config) if pads and stick is None else {}
     backend = PygameJoystickBackend()
     manager = (
         ControllerManager(
@@ -938,7 +949,13 @@ def run_windowed(
         manager.process_events()
 
     keyboard = KeyboardSource(config.robot_params)
-    sources = _build_sources(config, keyboard=keyboard, manager=manager)
+    red = _driver_alliance(config) == "red"
+    flightstick = (
+        FlightstickSource(config.robot_params, stick, red=red, fallback=keyboard)
+        if stick is not None
+        else None
+    )
+    sources = _build_sources(config, keyboard=flightstick or keyboard, manager=manager)
     auton_sources = _build_auton_sources(config)
     # Sandbox AUTO driving (DESIGN §4): with strict_auto_lockout off, human-driven robots
     # keep their input through AUTO; others still run their auton. Recomputed when
@@ -974,6 +991,8 @@ def run_windowed(
     _print_control_summary(config, sources, manager)
     if manager is not None:
         _print_control_map(manager)
+    elif flightstick is not None:
+        print("\n".join(control_map_lines(red)))
     elif not pads:
         print("note: controllers disabled (--no-pad); the keyboard drives")
     if mesh_notice is not None:
@@ -1114,6 +1133,8 @@ def run_windowed(
                         sources = _build_sources(config, keyboard=keyboard, manager=manager)
                         auto_human = _auto_human_drive_mask(config, sources)
             labels = _source_labels(config, sources, manager)
+            if flightstick is not None:
+                ux.standing = _STICK_LOST_TOAST if flightstick.lost else None
 
             controls = _controls_from_sources(
                 sources, state, config.num_robots, auton_sources, auto_human
@@ -1216,6 +1237,12 @@ def main(argv: list[str] | None = None) -> int:
         "goes further and skips SDL joystick init entirely)",
     )
     run_p.add_argument(
+        "--flightstick",
+        action="store_true",
+        help="drive with the flightstick (10f5:7055, PC mode), read only and shared; the "
+        "keyboard drives until it is found, and game controllers are ignored",
+    )
+    run_p.add_argument(
         "--auto-start",
         action="store_true",
         help="start the match immediately at reset (skip the M-key PRE_MATCH gate)",
@@ -1296,6 +1323,8 @@ def main(argv: list[str] | None = None) -> int:
     record_path = _resolve_record_path(config, args.record)
 
     if args.headless:
+        if args.flightstick:
+            parser.error("--flightstick needs the window (no --headless)")
         if args.frames is None:
             parser.error("--headless requires --frames")
         if args.perception:
@@ -1332,18 +1361,24 @@ def main(argv: list[str] | None = None) -> int:
     # Windowed: auto-detect meshes+feeds from the CAD build cache when the config didn't
     # pin `render.meshes` (UX deliverable 2a). Explicit config values always win.
     config, mesh_notice = _resolve_meshes(config, render_meshes_explicit(args.config))
-    run_windowed(
-        config,
-        auto_start=args.auto_start,
-        record_path=record_path,
-        mesh_notice=mesh_notice,
-        nt=args.nt or args.perception,
-        nt_port=args.nt_port,
-        cameras_export=args.cameras_export,
-        perception=args.perception,
-        view=args.view,
-        pads=not args.no_pad,
-    )
+    stick = StickReader(HidApi()).start() if args.flightstick else None
+    try:
+        run_windowed(
+            config,
+            auto_start=args.auto_start,
+            record_path=record_path,
+            mesh_notice=mesh_notice,
+            nt=args.nt or args.perception,
+            nt_port=args.nt_port,
+            cameras_export=args.cameras_export,
+            perception=args.perception,
+            view=args.view,
+            pads=not args.no_pad,
+            stick=stick,
+        )
+    finally:
+        if stick is not None:
+            stick.close()
     return 0
 
 

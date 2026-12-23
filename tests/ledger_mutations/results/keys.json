@@ -1,0 +1,1253 @@
+{
+ "package": "keys",
+ "mutations": [
+  {
+   "key": "78008bc9a7156d7b",
+   "row": "KEY-01",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "D drives left, as A does",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:54: assert (cmd == [*expected[mark[0]], 0]).all(), f\"{mark[0]} commanded {cmd[0]}\"",
+     "message": "AssertionError: d commanded [0.  3.5 0. ]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x11a955a70>()\n +    where <built-in method all of numpy.ndarray object at 0x11a955a70> = array([[0. , ... , 3.5, 0. ]]) == [0, -3.5, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "f5f33755a218ddfb",
+   "row": "KEY-01",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "W no longer asks for full speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:54: assert (cmd == [*expected[mark[0]], 0]).all(), f\"{mark[0]} commanded {cmd[0]}\"",
+     "message": "AssertionError: w commanded [2.8 0.  0. ]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x1179a18f0>()\n +    where <built-in method all of numpy.ndarray object at 0x1179a18f0> = array([[2.8, ...8, 0. , 0. ]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "997d4440ba123688",
+   "row": "KEY-01",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "a diagonal is normalised to a 3.5 m/s disc",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:71: assert (app.commands(5, 110) == [3.5, -3.5, 0]).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x16e2edb30>()\n +    where <built-in method all of numpy.ndarray object at 0x16e2edb30> = array([[ 2.47... 0.        ]]) == [3.5, -3.5, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "0596cdf7903be83d",
+   "row": "KEY-01",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the command is right and the robot drives the other way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:61: assert dy < -0.5 and abs(dx) < 0.45 and abs(turned) < 0.01, f\"D moved the robot {dx}, {dy}\"",
+     "message": "AssertionError: D moved the robot 0.3537428521103836, 0.6827240747958427\nassert (np.float64(0.6827240747958427) < -0.5)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "f2e33bd4b628df9e",
+   "row": "KEY-01",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the command is right and the sim caps the diagonal at 3.5 m/s in total",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:74: assert vx > 3.0 and vy < -3.0, f\"W+D reached {vx:.2f}, {vy:.2f} m/s\"",
+     "message": "AssertionError: W+D reached 2.55, -2.43 m/s\nassert (np.float64(2.552045478386919) > 3.0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "02cda10fae4c11b0",
+   "row": "KEY-02",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "Q and LEFT turn clockwise",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
+     "message": "AssertionError: q commanded [ 0.          0.         -7.60507179]\nassert False\n +  where False = <function allclose at 0x104df6030>(array([[ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  ...       , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179],\\n       [ 0.        ,  0.        , -7.60507179]]), [0, 0, 7.605], atol=0.001)\n +    where <function allclose at 0x104df6030> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "5948f73984826d85",
+   "row": "KEY-02",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "E and RIGHT turn counterclockwise",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
+     "message": "AssertionError: e commanded [0.         0.         7.60507179]\nassert False\n +  where False = <function allclose at 0x1214dc0b0>(array([[0.        , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179],\\n       [0.        , 0.      ...  , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179],\\n       [0.        , 0.        , 7.60507179]]), [0, 0, -7.605], atol=0.001)\n +    where <function allclose at 0x1214dc0b0> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "e553868d31b16988",
+   "row": "KEY-02",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "the right arrow turns left",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
+     "message": "AssertionError: left commanded [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1128f24f0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [0, 0, 7.605], atol=0.001)\n +    where <function allclose at 0x1128f24f0> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "23a480906cf2bd26",
+   "row": "KEY-02",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "E does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:97: assert np.allclose(cmd, [0, 0, sign * 7.605], atol=0.001), f\"{name} commanded {cmd[0]}\"",
+     "message": "AssertionError: e commanded [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x115ff60f0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [0, 0, -7.605], atol=0.001)\n +    where <function allclose at 0x115ff60f0> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "e900ee5086dea9b5",
+   "row": "KEY-02",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the command is right and the robot turns the other way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:100: assert 0.4 < sign * turned < 0.8, f\"{name} turned the robot {turned:+.2f} rad\"",
+     "message": "AssertionError: q turned the robot -0.59 rad\nassert 0.4 < (1 * -0.5854332763931527)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "0b66e5ccf76d344a",
+   "row": "KEY-03",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "SPACE is momentary instead of a latch",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_space_second_press_unlatches_the_intake": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:120: assert all(on[80:120]), \"the latch did not outlive the key\"",
+     "message": "AssertionError: the latch did not outlive the key\nassert False\n +  where False = all([False, False, False, False, False, False, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "86483778775dbcf9",
+   "row": "KEY-03",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "holding SPACE toggles the intake every tick",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_space_second_press_unlatches_the_intake": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:119: assert all(on[60:80]), \"holding SPACE must latch once, not flicker\"",
+     "message": "AssertionError: holding SPACE must latch once, not flicker\nassert False\n +  where False = all([True, False, True, False, True, False, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "a7dd75092402bbe2",
+   "row": "KEY-03",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "a second press leaves the intake on",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_space_second_press_unlatches_the_intake": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:121: assert not any(on[120:140]), \"the second press did not unlatch\"",
+     "message": "AssertionError: the second press did not unlatch\nassert not True\n +  where True = any([True, True, True, True, True, True, ...])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "0ed407b15c6933fb",
+   "row": "KEY-04",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "X latches: extake goes on after release",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_x_held_emits_extake_events": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:144: assert held[8:48] == [2] * 40, \"a ball left the path with X released\"",
+     "message": "AssertionError: a ball left the path with X released\nassert [2, 2, 1, 1, 1, 1, ...] == [2, 2, 2, 2, 2, 2, ...]\n  \n  At index 2 diff: 1 != 2\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "4c94a1db016d3c1d",
+   "row": "KEY-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "X never reaches the sim",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_x_held_emits_extake_events": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:143: assert app.kinds(\"EXTAKE\", 0, 8) == [5]",
+     "message": "AssertionError: assert [] == [5]\n  \n  Right contains one more item: 5\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "71da2ccb77a1c765",
+   "row": "KEY-04",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "extake empties the path at one ball per tick",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_x_held_emits_extake_events": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:143: assert app.kinds(\"EXTAKE\", 0, 8) == [5]",
+     "message": "AssertionError: assert [5, 6, 7] == [5]\n  \n  Left contains 2 more items, first extra item: 6\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "d1f80221a94134a0",
+   "row": "KEY-05",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "the release of Z is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:167: assert cmd[:100] == [WRIST_CMD_AUTO] * 100 and cmd[260:] == [WRIST_CMD_AUTO] * 111",
+     "message": "AssertionError: assert ([-1, -1, -1, -1, -1, -1, ...] == [-1, -1, -1, -1, -1, -1, ...]\n  \n  Use -v to get more diff and [2, 2, 2, 2, 2, 2, ...] == [-1, -1, -1, -1, -1, -1, ...]\n  \n  At index 0 diff: 2 != -1\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "74be993f7d4226d2",
+   "row": "KEY-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "Z commands MIDDLE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:164: assert cmd[100:260] == [WRIST_CMD_TOP] * 160",
+     "message": "AssertionError: assert [1, 1, 1, 1, 1, 1, ...] == [2, 2, 2, 2, 2, 2, ...]\n  \n  At index 0 diff: 1 != 2\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "e4e9fcc77b6a264b",
+   "row": "KEY-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the wrist idles at TOP instead of MIDDLE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:168: assert u[-1] == pytest.approx(WRIST_MIDDLE, abs=WRIST_SETTLED)",
+     "message": "AssertionError: assert 0.33165203830111845 == 0.1 \u00b1 0.0139\n  \n  comparison failed\n  Obtained: 0.33165203830111845\n  Expected: 0.1 \u00b1 0.0139"
+    },
+    "tests/test_app_keys.py::test_no_keys_raise_the_wrist_from_bottom_to_middle_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:181: assert u[-1] == pytest.approx(WRIST_MIDDLE, abs=WRIST_SETTLED)",
+     "message": "AssertionError: assert 0.33165203830111845 == 0.1 \u00b1 0.0139\n  \n  comparison failed\n  Obtained: 0.33165203830111845\n  Expected: 0.1 \u00b1 0.0139"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "55f1fb75bc6297a0",
+   "row": "KEY-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "TOP is commanded and the wrist stops at MIDDLE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:165: assert u[259] == pytest.approx(WRIST_TOP, abs=WRIST_SETTLED), \"the wrist never got up\"",
+     "message": "AssertionError: the wrist never got up\nassert 0.0937503218131248 == 0.338 \u00b1 0.0139\n  \n  comparison failed\n  Obtained: 0.0937503218131248\n  Expected: 0.338 \u00b1 0.0139"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "586abea53c9b4dcc",
+   "row": "KEY-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "with no keys the wrist stays down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_no_keys_raise_the_wrist_from_bottom_to_middle_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:181: assert u[-1] == pytest.approx(WRIST_MIDDLE, abs=WRIST_SETTLED)",
+     "message": "AssertionError: assert 0.005 == 0.1 \u00b1 0.0139\n  \n  comparison failed\n  Obtained: 0.005\n  Expected: 0.1 \u00b1 0.0139"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "1ed5c0ed9b1e266f",
+   "row": "KEY-06",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "auto fire waits for F too",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:216: assert len(without.kinds(\"FIRED\")) == 3, \"auto fire must not need F\"",
+     "message": "AssertionError: auto fire must not need F\nassert 0 == 3\n +  where 0 = len([])\n +    where [] = kinds('FIRED')\n +      where kinds = App(clock=<app_rig.VirtualClock object at 0x11388cbc0>, ticks=[Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chas...1, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182], _held=set(), _keys=<app_rig._SdlKeys object at 0x112cfd0a0>).kinds"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "5daa3f96c4710943",
+   "row": "KEY-06",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "manual fire does not wait for F",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:196: assert (\"HELD\", (\"manual\",)) in app.ticks[169].events, \"no ball was waiting for F\"",
+     "message": "AssertionError: no ball was waiting for F\nassert ('HELD', ('manual',)) in []\n +  where [] = Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chassis=array([[0., 0., 0.]]), intake_active=array([False]), extake...6256, 4.0345, 0.5142857142857148, 1),), score_pulse=(False, True), you_markers=((2.4, 5.5585, 1),)), window=(320, 180)).events"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "46a2996495ac3ff8",
+   "row": "KEY-06",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "F does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:198: assert app.kinds(\"FIRED\", 170, 231) == [170], \"one tap fires the one ball that waited\"",
+     "message": "AssertionError: one tap fires the one ball that waited\nassert [] == [170]\n  \n  Right contains one more item: 170\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "7e40c8fd54b7a770",
+   "row": "KEY-06",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "one tap of F fires every later ball",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:198: assert app.kinds(\"FIRED\", 170, 231) == [170], \"one tap fires the one ball that waited\"",
+     "message": "AssertionError: one tap fires the one ball that waited\nassert [170, 193, 216] == [170]\n  \n  Left contains 2 more items, first extra item: 193\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "866086843b220c87",
+   "row": "KEY-06",
+   "file": "pwrdrive/control/keyboard.py",
+   "breaks": "F acts without manual fire: it also runs the intake",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:218: assert first_difference(states(with_f, 0, None), states(without, 0, None)) is None",
+     "message": "AssertionError: assert 'robot_feed_dry differs at tick 1: [1] != [0]' is None\n +  where 'robot_feed_dry differs at tick 1: [1] != [0]' = first_difference([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=True, match_state=1, period=0, s...te=array([0, 0, 0, 0, 0, 1, 1, 1], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1,  0,  0,  0], dtype=int16)), ...], [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=True, match_state=1, period=0, s...te=array([0, 0, 0, 0, 0, 1, 1, 1], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, "
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/keyboard.py": "d85038fbc8ab8a46e7b98007cb6bcc53d4976e3b171b8076f654a024ade14f13",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "cedbab265ba5b90a",
+   "row": "KEY-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "M mid match resets and restarts",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:246: assert np.allclose(elapsed[:compared], np.arange(compared) * 0.02, atol=1e-6), (",
+     "message": "AssertionError: M mid match moved the match clock\nassert False\n +  where False = <function allclose at 0x105e11e70>([0.0, 0.02, 0.04, 0.06, 0.08, 0.1, ...], (array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) * 0.02), atol=1e-06)\n +    where <function allclose at 0x105e11e70> = np.allclose\n +    and   array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) = <built-in function arange>(1250)\n +      where <built-in function arange> = np.arange"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 9.7
+  },
+  {
+   "key": "2fd00e2cd9ac030f",
+   "row": "KEY-07",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "M mid match starts the match clock over",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:246: assert np.allclose(elapsed[:compared], np.arange(compared) * 0.02, atol=1e-6), (",
+     "message": "AssertionError: M mid match moved the match clock\nassert False\n +  where False = <function allclose at 0x1106f5830>([0.0, 0.02, 0.04, 0.06, 0.08, 0.1, ...], (array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) * 0.02), atol=1e-06)\n +    where <function allclose at 0x1106f5830> = np.allclose\n +    and   array([   0,    1,    2, ..., 1247, 1248, 1249], shape=(1250,)) = <built-in function arange>(1250)\n +      where <built-in function arange> = np.arange"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 9.7
+  },
+  {
+   "key": "af68e4866d741712",
+   "row": "KEY-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "after the match M only resets; it takes a second press to start",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:255: assert app.match_states(restart, restart + 1) == [AUTO]",
+     "message": "AssertionError: assert [0] == [1]\n  \n  At index 0 diff: 0 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 18.0
+  },
+  {
+   "key": "8c44844fe22cf0e5",
+   "row": "KEY-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the restarted match uses another seed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:264: assert first_difference(first, second) is None",
+     "message": "AssertionError: assert 'fuel_pos differs at tick 0: [[ 0.25197297  5.582098    0.07498909]\\n [ 0.63265955  5.551064    0.087179  ]\\n [15.9565...[ 2.675969    2.          0.09444334]\\n [ 2.8232934   2.          0.07857057]\\n [ 2.973198    2.          0.07321683]]' is None\n +  where 'fuel_pos differs at tick 0: [[ 0.25197297  5.582098    0.07498909]\\n [ 0.63265955  5.551064    0.087179  ]\\n [15.9565...[ 2.675969    2.          0.09444334]\\n [ 2.8232934   2.          0.07857057]\\n [ 2.973198    2.          0.07321683]]' = first_difference([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.004, m"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "8ed3021850d65038",
+   "row": "KEY-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the restarted match runs the auton from where the last one left it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:264: assert first_difference(first, second) is None",
+     "message": "AssertionError: assert 'robot_pose differs at tick 2: [[2.4    5.5585 0.    ]\\n [2.4    2.     0.    ]] != [[ 2.40000000e+00  5.55850000e+00  0.00000000e+00]\\n [ 2.40014890e+00  2.00000364e+00 -3.91746870e-13]]' is None\n +  where 'robot_pose differs at tick 2: [[2.4    5.5585 0.    ]\\n [2.4    2.     0.    ]] != [[ 2.40000000e+00  5.55850000e+00  0.00000000e+00]\\n [ 2.40014890e+00  2.00000364e+00 -3.91746870e-13]]' = first_difference([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.004, match=MatchStateBlock(running=True, match_state=1, period=0, ...1, 1, 1, 1, 1, 1], dtype=uint8), fuel_own"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 9.9
+  },
+  {
+   "key": "11dba3abde22ac5a",
+   "row": "KEY-07",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the last match's shot message stays up after the restart",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:259: assert app.ticks[restart].overlay.shot_msg is None, \"the last match's shot message stayed\"",
+     "message": "AssertionError: the last match's shot message stayed\nassert 'ball ready at the shooter \u2014 press the trigger (manual_fire is on)' is None\n +  where 'ball ready at the shooter \u2014 press the trigger (manual_fire is on)' = HudOverlayState(pulse=0.9599999999999795, teleop_flash=False, help_visible=False, feeds_available=False, toasts=(), au...ire is on)', muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=((2.4, 5.5585, 1),)).shot_msg\n +    where HudOverlayState(pulse=0.9599999999999795, teleop_flash=False, help_visible=False, feeds_available=False, toasts=(), au...i"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 10.2
+  },
+  {
+   "key": "c88af18f1be3ea48",
+   "row": "KEY-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R uses another seed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:291: assert first_difference(app.resets[:1], app.resets[1:]) is None, \"R used another seed\"",
+     "message": "AssertionError: R used another seed\nassert 'robot_vel differs at tick 0: [[0.        0.        0.0014347 0.        0.        0.       ]] != [[0.        0.        0.0014347 0.        0.        0.       ]]' is None\n +  where 'robot_vel differs at tick 0: [[0.        0.        0.0014347 0.        0.        0.       ]] != [[0.        0.        0.0014347 0.        0.        0.       ]]' = first_difference([State(schema='STATE_SCHEMA_V7', tick=0, sim_time=0.0, match=MatchStateBlock(running=False, match_state=0, period=-1, ... -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1, -1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "43d78b697e09e2f4",
+   "row": "KEY-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R does not re-arm the autons",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:298: assert np.array_equal(first, second), \"the auton did not start over after R\"",
+     "message": "AssertionError: the auton did not start over after R\nassert False\n +  where False = <function array_equal at 0x105ef6e30>(array([[ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  ...9285653,  0.        ],\\n       [-0.07563623, -0.39278386,  0.        ],\\n       [-0.07600655, -0.39271237,  0.        ]]), array([[ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  0.        ,  0.        ],\\n       [ 0.        ,  ...9604972,  0.        ],\\n       [-0.05637477, -0.39600743,  0.        ],\\n       [-0.05666177, -0.39596647,  0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "9012623f1c467745",
+   "row": "KEY-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R keeps the old shot message",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:294: assert app.ticks[r].overlay.shot_msg is None, \"R kept the last run's shot message\"",
+     "message": "AssertionError: R kept the last run's shot message\nassert 'ball ready at the shooter \u2014 press the trigger (manual_fire is on)' is None\n +  where 'ball ready at the shooter \u2014 press the trigger (manual_fire is on)' = HudOverlayState(pulse=0.3600000000000003, teleop_flash=False, help_visible=False, feeds_available=False, toasts=(), au...ire is on)', muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=((2.4, 5.5585, 1),)).shot_msg\n +    where HudOverlayState(pulse=0.3600000000000003, teleop_flash=False, help_visible=False, feeds_available=False, toasts=(), au...ire"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "62b8b66f23c61c2c",
+   "row": "KEY-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:289: assert app.match_states(r, r + 5) == [PRE] * 5",
+     "message": "AssertionError: assert [1, 1, 1, 1, 1] == [0, 0, 0, 0, 0]\n  \n  At index 0 diff: 1 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "c1d269d17a5bfba1",
+   "row": "KEY-08",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R clears the intake latch (the design's P1 fix, which must change this pin)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_leaves_the_intake_latched_pinned": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:320: assert on[r : r + 31] == [True] * 31, \"R cleared the latch\"",
+     "message": "AssertionError: R cleared the latch\nassert [False, False...e, False, ...] == [True, True, ...ue, True, ...]\n  \n  At index 0 diff: False != True\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "180f288d030f03da",
+   "row": "APP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "R applies --auto-start again",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_does_not_reapply_launch_auto_start": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:338: assert app.match_states(r, m) == [PRE] * (m - r)",
+     "message": "AssertionError: assert [1, 1, 1, 1, 1, 1, ...] == [0, 0, 0, 0, 0, 0, ...]\n  \n  At index 0 diff: 1 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "10965952c324e4f1",
+   "row": "APP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "--auto-start does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_r_does_not_reapply_launch_auto_start": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:337: assert app.match_states(0, r) == [AUTO] * r",
+     "message": "AssertionError: assert [0, 0, 0, 0, 0, 0, ...] == [1, 1, 1, 1, 1, 1, ...]\n  \n  At index 0 diff: 0 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "90393b77747c0b0b",
+   "row": "KEY-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "C toggles the panel and leaves the window size",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:368: assert set(windows[closed:opened]) == {(td, height)}, \"C closed the panel, not its column\"",
+     "message": "AssertionError: C closed the panel, not its column\nassert {(800, 270)} == {(480, 270)}\n  \n  Extra items in the left set:\n  (800, 270)\n  Extra items in the right set:\n  (480, 270)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "cdb6e3cce83e930e",
+   "row": "KEY-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the window reopens at half the panel's width",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:369: assert set(windows[opened:]) == {(td + panel_w, height)}",
+     "message": "AssertionError: assert {(640, 270)} == {(800, 270)}\n  \n  Extra items in the left set:\n  (640, 270)\n  Extra items in the right set:\n  (800, 270)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "bf8efb58e979f218",
+   "row": "KEY-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "C closes the panel and cannot open it again",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:369: assert set(windows[opened:]) == {(td + panel_w, height)}",
+     "message": "AssertionError: assert {(480, 270)} == {(800, 270)}\n  \n  Extra items in the left set:\n  (480, 270)\n  Extra items in the right set:\n  (800, 270)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 4.5
+  },
+  {
+   "key": "f34496db92ad7fc5",
+   "row": "KEY-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the toast gives the other view's reason",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:380: assert set(toasts[5:]) == {(\"no feed panel in the driver view (run with --view topdown)\",)}",
+     "message": "AssertionError: assert {('no camera ...CAD meshes',)} == {('no feed pa...w topdown)',)}\n  \n  Extra items in the left set:\n  ('no camera feeds: run `make assets` to build CAD meshes',)\n  Extra items in the right set:\n  ('no feed panel in the driver view (run with --view topdown)',)\n  Use -v to get more diff"
+    },
+    "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:404: assert set(toasts[c : c + 199]) == {(reason,)}",
+     "message": "AssertionError: assert {('no feed pa...w topdown)',)} == {('no camera ...CAD meshes',)}\n  \n  Extra items in the left set:\n  ('no feed panel in the driver view (run with --view topdown)',)\n  Extra items in the right set:\n  ('no camera feeds: run `make assets` to build CAD meshes',)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 7.4
+  },
+  {
+   "key": "c705a9884fa718d6",
+   "row": "KEY-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the toast is gone after 2 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:404: assert set(toasts[c : c + 199]) == {(reason,)}",
+     "message": "AssertionError: assert {(), ('no cam...CAD meshes',)} == {('no camera ...CAD meshes',)}\n  \n  Extra items in the left set:\n  ()\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "b0d35675d9d2c02d",
+   "row": "KEY-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "C in the driver view is silent instead of saying why",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:380: assert set(toasts[5:]) == {(\"no feed panel in the driver view (run with --view topdown)\",)}",
+     "message": "AssertionError: assert {()} == {('no feed pa...w topdown)',)}\n  \n  Extra items in the left set:\n  ()\n  Extra items in the right set:\n  ('no feed panel in the driver view (run with --view topdown)',)\n  Use -v to get more diff"
+    },
+    "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:404: assert set(toasts[c : c + 199]) == {(reason,)}",
+     "message": "AssertionError: assert {()} == {('no feed pa...w topdown)',)}\n  \n  Extra items in the left set:\n  ()\n  Extra items in the right set:\n  ('no feed panel in the driver view (run with --view topdown)',)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 6.4
+  },
+  {
+   "key": "5ae30412fa5439e0",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the recorder is closed after pygame quits",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:472: assert log == [",
+     "message": "AssertionError: assert [('running', ...ue, 0, False)] == [('running', ...ue, 0, False)]\n  \n  At index 1 diff: ('pygame', None, False, False, 1, False) != ('recorder', 47, True, False, 1, True)\n  Left contains one more item: ('pygame', 47, True, True, 0, False)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "2d76a64df25e41bc",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the NT server goes down before the recording is safe",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:472: assert log == [",
+     "message": "AssertionError: assert [('running', ...ue, 0, False)] == [('running', ...ue, 0, False)]\n  \n  At index 1 diff: ('nt', None, False, True, 1, True) != ('recorder', 47, True, False, 1, True)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "f689ea2e1c5badbb",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the NT server is left holding its port",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:472: assert log == [",
+     "message": "AssertionError: assert [('running', ...se, 0, False)] == [('running', ...ue, 0, False)]\n  \n  At index 2 diff: ('workers', 47, True, False, 0, True) != ('nt', 47, True, True, 1, True)\n  Right contains one more item: ('pygame', 47, True, True, 0, False)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "f759e05fc49014a3",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the recording is never finished",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:472: assert log == [",
+     "message": "AssertionError: assert [('running', ...ue, 0, False)] == [('running', ...ue, 0, False)]\n  \n  At index 1 diff: ('nt', None, False, True, 1, True) != ('recorder', 47, True, False, 1, True)\n  Right contains one more item: ('pygame', 47, True, True, 0, False)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "334d3d2ec5a0c84f",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the render workers are left running",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:472: assert log == [",
+     "message": "AssertionError: assert [('running', ...ue, 1, False)] == [('running', ...ue, 0, False)]\n  \n  At index 3 diff: ('pygame', 47, True, True, 1, False) != ('workers', 47, True, True, 0, True)\n  Right contains one more item: ('pygame', 47, True, True, 0, False)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "5d51725bcf15c833",
+   "row": "KEY-11",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "shutdown does not wait for the render workers",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:472: assert log == [",
+     "message": "AssertionError: assert [('running', ...ue, 0, False)] == [('running', ...ue, 0, False)]\n  \n  At index 3 diff: ('workers', 47, True, True, 1, True) != ('workers', 47, True, True, 0, True)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "99fa94865d6ae5ba",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "ESC does not end the loop",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:471: assert n == 47, f\"{how} must end the loop with the iteration that reads it\"",
+     "message": "AssertionError: esc must end the loop with the iteration that reads it\nassert 97 == 47"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "9739d1e760cc066f",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "closing the window does not end the loop",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/app_rig.py:147: assert len(app.steps_after) <= max_ticks, \"the loop did not end\"",
+     "message": "AssertionError: the loop did not end"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 5.8
+  },
+  {
+   "key": "133d48c0e2b34022",
+   "row": "KEY-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "any key ends the loop",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_keys.py:470: assert app.marks.get(\"end\") == 46, \"another key ended the loop\"",
+     "message": "AssertionError: another key ended the loop\nassert None == 46\n +  where None = <built-in method get of dict object at 0x117a45f80>('end')\n +    where <built-in method get of dict object at 0x117a45f80> = {}.get\n +      where {} = App(clock=<app_rig.VirtualClock object at 0x116b92540>, ticks=[Tick(controls=Controls(schema='CONTROL_SCHEMA_V3', chas... dtype=int16))], marks={}, steps_after=[1, 2, 3, 4, 5, 6], _held=set(), _keys=<app_rig._SdlKeys object at 0x116b92840>).marks"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_keys.py": "0ddeca6e3462948b4fd453b3fb04dbdb209ab1272e237a1ba65744679ae695ed"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "4488a2ee4730ef85",
+   "row": "LOOP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "after a slow tick the loop runs the steps it missed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:40: assert app.steps_after == list(range(1, TOTAL + 2)), \"an iteration did not take one step\"",
+     "message": "AssertionError: an iteration did not take one step\nassert [1, 2, 3, 4, 5, 6, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 50 diff: 56 != 51\n  Use -v to get more diff"
+    },
+    "tests/test_loop_pacing.py::test_the_real_pygame_clock_never_runs_the_sim_ahead_or_makes_up_a_stall": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:60: assert app.steps_after == list(range(1, 62))",
+     "message": "AssertionError: assert [4, 7, 10, 13, 16, 20, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 4 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+   },
+   "seconds": 6.1
+  },
+  {
+   "key": "746bfca8d03121f2",
+   "row": "LOOP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "after a slow tick the loop stops waiting until it is back on time",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:44: assert started[SLOW:] == [TICK_MS * i + lost_ms for i in range(SLOW, TOTAL + 1)]",
+     "message": "AssertionError: assert [1480.0, 1480..., 1480.0, ...] == [1480, 1500, ...60, 1580, ...]\n  \n  At index 1 diff: 1480.0 != 1500\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "c78c1caf82378e76",
+   "row": "LOOP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the loop runs at 60 Hz",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:43: assert started[:SLOW] == [TICK_MS * i for i in range(SLOW)]",
+     "message": "AssertionError: assert [0.0, 16.6666...33333334, ...] == [0, 20, 40, 60, 80, 100, ...]\n  \n  At index 1 diff: 16.666666666666668 != 20\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "8a25b07e401cfd1e",
+   "row": "LOOP-01",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a loop that is more than a tick late takes two steps per iteration until it is back",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:40: assert app.steps_after == list(range(1, TOTAL + 2)), \"an iteration did not take one step\"",
+     "message": "AssertionError: an iteration did not take one step\nassert [1, 2, 3, 4, 5, 6, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 50 diff: 52 != 51\n  Use -v to get more diff"
+    },
+    "tests/test_loop_pacing.py::test_the_real_pygame_clock_never_runs_the_sim_ahead_or_makes_up_a_stall": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_loop_pacing.py:60: assert app.steps_after == list(range(1, 62))",
+     "message": "AssertionError: assert [2, 3, 4, 5, 6, 7, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 0 diff: 2 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_loop_pacing.py": "64c7e145aa9194cee9b1ee4a0a194b8b9c31a9ec07e4233934e52c6427dd11f1"
+   },
+   "seconds": 4.6
+  }
+ ]
+}

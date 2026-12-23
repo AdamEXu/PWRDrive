@@ -8,6 +8,7 @@ renderer.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from pwrdrive.app.cli import (
     _MESH_FALLBACK_TOAST,
@@ -254,3 +255,30 @@ def test_inactive_hub_miss_only_for_feedback_robots():
     sf.consume(_shot_events("FIRED", 1, (9, 110)), state, now=1.0)
     sf.consume(_shot_events("ARRIVAL", 1, (9, "B", False)), state, now=2.0)
     assert sf.snapshot(now=2.2, tick=111)["shot_msg"] is None
+
+
+def test_first_run_help_hides_at_exactly_the_default_duration():
+    ux = AppUxState(feeds_available=True)
+    for now in (0.0, 2.5, 4.9, 4.98):
+        ux.observe(0, now=now)
+        assert ux.overlay(now=now).help_visible, f"gone at {now} s"
+    for now in (5.0, 5.1):
+        ux.observe(0, now=now)
+        assert not ux.overlay(now=now).help_visible, f"still up at {now} s"
+
+
+@pytest.mark.build("box")
+def test_the_running_app_shows_the_help_for_its_first_five_seconds():
+    from tests.app_rig import App, box_config
+
+    app, started_ms = App(), 3000.0
+    app.clock.now = started_ms
+
+    def no_key(app):
+        yield 260
+
+    app.run(box_config(), no_key)
+    up = {round((t.at_ms - started_ms) / 1000.0, 2): t.overlay.help_visible for t in app.ticks}
+    assert max(up) > 5.1
+    assert [now for now, shown in up.items() if shown][-1] == 4.98
+    assert [now for now, shown in up.items() if not shown][0] == 5.0

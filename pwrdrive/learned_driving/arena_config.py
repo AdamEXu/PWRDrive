@@ -38,14 +38,18 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.config.models import DomainRandomization
+from pwrdrive.learned_driving.bumper_tick import bumper_record
+
 from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
 from .field import _RP, DEFAULT_FIELD, OUR_HALF, REPO_ROOT
 from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
 
 MAX_ROBOTS = MAX_OTHERS + 1
 MAX_BRAINS = 16
-CMD_QUEUE = 8  # decisions in flight
+CMD_QUEUE = 16  # commands in flight; a live stick sends one every tick
 BRAIN_ROLES = ("primary", "driver", "defender")
+_DR = DomainRandomization()
 
 
 class Lineup(IntEnum):
@@ -112,6 +116,32 @@ class ArenaRandomization(Randomization):
     command_delay: tuple[int, int] = (1, 10)  # 20-200 ms
     command_jitter: tuple[int, int] = (0, 3)  # up to 60 ms more
     bumper_friction: Pair = (0.2, 0.6)  # cloth on cloth; no measurement behind it
+    # Of `ArenaConfig.physics` "mujoco" only, the MuJoCo simulator's own ranges.
+    drive_efficiency: Pair = _DR.drive_efficiency
+    module_spread: Pair = (0.0, _DR.drive_efficiency_module_spread)
+    battery_v_oc: Pair = _DR.battery_v_oc
+    battery_r_pack: Pair = _DR.battery_r_pack
+    module_angle_deg: Pair = (0.0, _DR.module_angle_deg)
+    # Of `ArenaConfig.pose_error` only; `pose_error` says what MEASURED and ASSUMED mean.
+    pose_lag: Pair = (1.0, 4.0)  # ticks; MEASURED: 4 in the three August logs, 1 in October's
+    pose_scale: Pair = _DR.obs_pose_scale  # of travelled distance; MEASURED
+    pose_slip: Pair = (0.0, 0.03)  # m after 1 m, growing with its root; ASSUMED
+    pose_bump_slip: Pair = (2.0, 6.0)  # times that on a bump; ASSUMED
+    pose_hit: Pair = (0.0, 0.05)  # m per m/s that a hit changes the speed by; ASSUMED
+    pose_gyro_bias: Pair = (0.0, _DR.obs_gyro_bias)  # rad/s, either way; MEASURED
+    pose_vision_lag: Pair = (2.0, 8.0)  # ticks from picture to correction; ASSUMED
+    pose_vision_period: Pair = (1.0, 4.0)  # ticks between corrections; ASSUMED
+    pose_vision_sigma: Pair = (0.005, 0.2)  # m at no distance, standing; SIZED
+    pose_vision_distance: Pair = (0.02, 0.15)  # more of it, per m^2 of tag distance; ASSUMED
+    pose_vision_speed: Pair = (0.0, 0.6)  # more of it, per m/s; ASSUMED
+    pose_vision_yaw: Pair = (0.01, 0.06)  # rad, grows alike; ASSUMED
+    pose_vision_bias: Pair = (0.0, 0.1)  # m, constant while the same tag is nearest; SIZED
+    pose_vision_wild: Pair = (0.0, 0.04)  # share of corrections ten times as wrong; SIZED
+    pose_blind: Pair = (0.0, 0.15)  # per second, losing every tag with some in reach; ASSUMED
+    pose_blind_s: Pair = (0.2, 2.0)  # s; ASSUMED
+    pose_vel_noise: Pair = _DR.obs_vel_noise  # m/s; MEASURED
+    pose_gyro_noise: Pair = _DR.obs_gyro_noise  # rad/s; MEASURED
+    pose_start: Pair = (0.0, 0.05)  # m, and half as many rad; ASSUMED
 
     @classmethod
     def nominal(cls) -> ArenaRandomization:
@@ -120,6 +150,11 @@ class ArenaRandomization(Randomization):
             **{f.name: getattr(base, f.name) for f in fields(Randomization)},
             command_jitter=(0, 0),
             bumper_friction=(0.4, 0.4),
+            drive_efficiency=(_RP.drive_efficiency,) * 2,
+            module_spread=(0.0, 0.0),
+            battery_v_oc=(_RP.battery_v_oc,) * 2,
+            battery_r_pack=(_RP.battery_r_pack,) * 2,
+            module_angle_deg=(0.0, 0.0),
         )
 
 
@@ -203,6 +238,15 @@ class ArenaConfig:
     """
 
     field_path: str | Path = DEFAULT_FIELD
+    # What moves the robots: "tracker", the measured acceleration limits on squares, or "mujoco",
+    # `bumper_tick`: the MuJoCo simulator's drivetrain, contact and bumps on the outlines in the
+    # table of real robots `robots` (None: `assets/robots/bumpers.toml`). Under "mujoco" the ranges
+    # drive_tau, drive_gain, accel_a0, accel_droop and other_half_size mean nothing.
+    physics: str = "tracker"
+    robots: str | Path | None = None
+    # Robots driven by a brain are told where their estimator puts them (`pose_error`), with the
+    # pose_* ranges of `ArenaRandomization`, instead of where they are.
+    pose_error: bool = False
     decision_ticks: int = 4
     timeout_s: float = 15.0
     arrive_pos: float = EnvConfig().arrive_pos
@@ -284,7 +328,7 @@ _SHARED = tuple(
     if f.name
     not in (
         "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
-        "human_game", "bump_crossable", "bump_max_mps", "passages", "field_zones",
+        "human_game", "physics", "robots", "pose_error", "bump_crossable", "bump_max_mps", "passages", "field_zones",
     )
 )  # fmt: skip
 _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")
@@ -300,6 +344,7 @@ ArenaKernelConfig = namedtuple(
         *(f"r_{f.name}" for f in fields(ArenaReward)),
         *_CDFS,
         "rand",
+        "bumpers",
         *(f"human_{name}" for name in HumanArrays._fields),
     ),
 )
@@ -317,8 +362,9 @@ def _cdf(weights, size: int, name: str) -> np.ndarray:
 
 
 def arena_kernel_config(
-    cfg: ArenaConfig, brains: dict[str, tuple[float, ...]], humans: HumanArrays | None = None
-):
+    cfg: ArenaConfig, brains: dict[str, tuple[float, ...]], humans: HumanArrays | None = None,
+    *, detected: bool = False,
+):  # fmt: skip
     if cfg.decision_ticks < 1:
         raise ValueError("decision_ticks must be at least 1")
     if len(cfg.lineup_weights) != len(Lineup):
@@ -327,8 +373,8 @@ def arena_kernel_config(
     if np.any(rand[:, 0] > rand[:, 1]):
         raise ValueError("randomization ranges must be (low, high)")
     worst = cfg.randomization.command_delay[1] + cfg.randomization.command_jitter[1]
-    if worst > (CMD_QUEUE - 2) * cfg.decision_ticks:
-        raise ValueError(f"delay plus jitter must fit {CMD_QUEUE - 2} decisions")
+    if worst > CMD_QUEUE - 2:
+        raise ValueError(f"delay plus jitter must be at most {CMD_QUEUE - 2} ticks")
     values = {"timeout_ticks": int(round(cfg.timeout_s / TICK)), "rand": rand}
     for name in _SHARED:
         v = getattr(cfg, name)
@@ -350,6 +396,12 @@ def arena_kernel_config(
         if cfg.human_share > 0:
             raise ValueError("human_share needs a human_game")
         humans = NO_HUMANS
+    if cfg.physics not in ("tracker", "mujoco"):
+        raise ValueError(f"physics must be 'tracker' or 'mujoco', not {cfg.physics!r}")
+    values["bumpers"] = bumper_record(
+        cfg.physics == "mujoco", detected, None if cfg.robots is None else str(cfg.robots),
+        str(cfg.field_path) if cfg.pose_error else None,
+    )
     values |= {f"human_{name}": value for name, value in humans._asdict().items()}
     return ArenaKernelConfig(**values)
 

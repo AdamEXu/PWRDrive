@@ -1,0 +1,9 @@
+{
+  "name": "pwrdrive-revlog-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local install of REV's revlog->wpilog converter for the PWRDrive log pipeline.",
+  "dependencies": {
+    "@rev-robotics/revlog-converter": "1.0.5"
+  }
+}

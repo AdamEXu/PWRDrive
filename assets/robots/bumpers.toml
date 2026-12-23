@@ -1,0 +1,66 @@
+# Bumper outlines of real robots, for the 2D training simulator. Only robots that exist go in here.
+# Our own are here; catalogue.toml has the other teams', converted from their published CAD.
+#
+# Metres, in the robot's frame: origin at the middle of the frame, x forward, y left. One [[robot]]
+# table per robot and state it drives around in.
+#
+#   name      unique
+#   team, season, source    where the numbers come from
+#   frame     [length along x, width along y] of the bare frame
+#   bumper    [length along x, width along y] over the outside of the bumpers
+#   covered   the part of each side that has a bumper on it, as [from, to] pairs. front and rear are
+#             measured along y, left and right along x, both from the middle. What is left out is a
+#             gap: another robot's corner can reach the frame there. A side that is missing here is
+#             covered from end to end, a side with [] has no bumper
+#   blocked   the part of each side's bumper that something in front of it hides from a camera, as
+#             the same pairs. Missing: nothing is hidden
+#   height    top of the robot (optional). 0.5652 or more does not fit under a trench
+#   mass, moi (optional) kg, kg m2. Missing: the simulator's own ranges
+#   weight    how often it is drawn (optional, default 1)
+#
+# [[robot.part]] is something solid that reaches out over the bumper:
+#   outline   its corners seen from above, counter-clockwise, at most 8, convex. Two points: a bar
+#   radius    how far it extends around that outline (optional, default 0)
+#   soft      true if it gives way like an intake, false if it is as stiff as the frame
+
+# RobotParams (config/models.py): frame 0.5842, bumper 0.9144. The intake is the capsule of
+# core/model.py (intake_collider_pose) at the wrist's three set points. From z = 0.157 up it hangs
+# above the bumper; its lower edge at the bottom set point is at the bumper's own height.
+[[robot]]
+name = "4765 intake idle"
+team = 4765
+season = 2026
+weight = 0.3333  # three states of one robot
+source = "pwrdrive/config/models.py RobotParams, core/model.py intake_collider_pose(wrist_u_mid)"
+frame = [0.5842, 0.5842]
+bumper = [0.9144, 0.9144]
+height = 0.5
+[[robot.part]]
+outline = [[0.5084, -0.2073], [0.5084, 0.2085]]
+radius = 0.129244
+soft = true
+
+[[robot]]
+name = "4765 intake down"
+team = 4765
+season = 2026
+weight = 0.3333  # three states of one robot
+source = "pwrdrive/config/models.py RobotParams, core/model.py intake_collider_pose(wrist_u_bottom)"
+frame = [0.5842, 0.5842]
+bumper = [0.9144, 0.9144]
+height = 0.5
+blocked = { front = [[-0.3365, 0.3377]] }
+[[robot.part]]
+outline = [[0.5071, -0.2073], [0.5071, 0.2085]]
+radius = 0.129244
+soft = true
+
+[[robot]]
+name = "4765 intake stowed"
+team = 4765
+season = 2026
+weight = 0.3333  # three states of one robot
+source = "pwrdrive/config/models.py RobotParams; at wrist_u_top the intake is inside the bumper outline"
+frame = [0.5842, 0.5842]
+bumper = [0.9144, 0.9144]
+height = 0.5

@@ -1,0 +1,398 @@
+{
+ "package": "failures",
+ "mutations": [
+  {
+   "key": "8dd0f907a9998eb3",
+   "row": "PHY-04",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "a module turns 180 deg instead of reversing its wheel",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_optimization_is_on_and_bounds_the_excursion_at_90_deg": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:85: assert worst <= np.pi / 2 + 1e-9, f\"module asked for a {np.degrees(worst):.1f} deg move\"",
+     "message": "AssertionError: module asked for a 172.8 deg move\nassert 3.015527377512846 <= ((3.141592653589793 / 2) + 1e-09)\n +  where 3.141592653589793 = np.pi"
+    },
+    "tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:99: assert np.degrees(travel_rev) < 15.0, (",
+     "message": "AssertionError: a 180 deg reversal slewed the azimuth 174.3 deg \u2014 optimizeVector is not being applied\nassert np.float64(174.3210861520524) < 15.0\n +  where np.float64(174.3210861520524) = <ufunc 'degrees'>(3.042476909006007)\n +    where <ufunc 'degrees'> = np.degrees"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "ca385c82129f7c66",
+   "row": "PHY-04",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "modules stop steering 12 deg short, so a 90 deg turn does not complete",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:111: assert np.degrees(travel_turn) > 70.0, (",
+     "message": "AssertionError: a 90 deg direction change only moved the azimuth 66.4 deg\nassert np.float64(66.35846707553641) > 70.0\n +  where np.float64(66.35846707553641) = <ufunc 'degrees'>(1.158173737044363)\n +    where <ufunc 'degrees'> = np.degrees"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "1b817c7b4d04d2c7",
+   "row": "PHY-03",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "modules may steer at twice the identified 350 deg/s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_azimuth_rate_never_exceeds_the_identified_ceiling": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:137: assert worst[40.0] == pytest.approx(7.0, abs=0.01)",
+     "message": "AssertionError: assert 14.003088512997456 == 7.0 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 14.003088512997456\n  Expected: 7.0 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "d456e97561067529",
+   "row": "PHY-03",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "force points along the commanded heading, not the wheel's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:168: assert vx.max() > 0.5, f\"no along-wheel lurch (peak vx {vx.max():.3f} m/s)\"",
+     "message": "AssertionError: no along-wheel lurch (peak vx 0.000 m/s)\nassert np.float64(2.157106057998187e-16) > 0.5\n +  where np.float64(2.157106057998187e-16) = <built-in method max of numpy.ndarray object at 0x11236b210>()\n +    where <built-in method max of numpy.ndarray object at 0x11236b210> = array([0.00000000e+00, 1.09671167e-17, 2.04977957e-17, 2.88714742e-17,\\n       3.64101887e-17, 4.33265279e-17, 4.976141...967e-16,\\n       2.15709959e-16, 2.15709954e-16, 2.15709955e-16, 2.15709958e-16,\\n       2.15709960e-16, 2.15709960e-16]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "cc86b86cb606638a",
+   "row": "PHY-03",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "reset leaves the modules where the last run turned them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_module_state_resets_with_the_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:238: assert theta.max() == pytest.approx(0.0) and theta.min() == pytest.approx(0.0)",
+     "message": "AssertionError: assert (np.float64(0.6790330490974066) == 0.0 \u00b1 1.0e-12\n  \n  comparison failed\n  Obtained: 0.6790330490974066\n  Expected: 0.0 \u00b1 1.0e-12)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "269f6d913bf1b531",
+   "row": "PHY-03",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the supply current limit lets 5 % too much through",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_aligned_module_force_is_the_torque_law_and_nothing_else": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:221: assert worst < 1e-9, f\"applied stator current differs from the torque law by {worst:.3e} A\"",
+     "message": "AssertionError: applied stator current differs from the torque law by 1.643e+00 A\nassert 1.6429861351400206 < 1e-09"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "c111609c6c1b1547",
+   "row": "PHY-04",
+   "file": "tests/test_module_azimuth.py",
+   "breaks": "the start pose of the baseline, where the intake hits the hub or a trench leg",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:44: assert other == \"carpet\", f\"{robot[0]} touched {other} at tick {tick}\"",
+     "message": "AssertionError: robot0_intake touched trench_blue_high_leg_lo at tick 55\nassert 'trench_blue_high_leg_lo' == 'carpet'\n  \n  - carpet\n  + trench_blue_high_leg_lo"
+    },
+    "tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:44: assert other == \"carpet\", f\"{robot[0]} touched {other} at tick {tick}\"",
+     "message": "AssertionError: robot0_box touched guardrail_high_y at tick 67\nassert 'guardrail_high_y' == 'carpet'\n  \n  - carpet\n  + guardrail_high_y"
+    },
+    "tests/test_module_azimuth.py::test_module_state_resets_with_the_sim": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:44: assert other == \"carpet\", f\"{robot[0]} touched {other} at tick {tick}\"",
+     "message": "AssertionError: robot0_intake touched hub_blue at tick 20\nassert 'hub_blue' == 'carpet'\n  \n  - carpet\n  + hub_blue"
+    }
+   },
+   "sha256": {
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "3b670a3067bd9253",
+   "row": "PHY-03",
+   "file": "tests/test_module_azimuth.py",
+   "breaks": "the start pose of the baseline's sideways run, where the intake hits hub_blue at tick 54",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:44: assert other == \"carpet\", f\"{robot[0]} touched {other} at tick {tick}\"",
+     "message": "AssertionError: robot0_intake touched hub_blue at tick 54\nassert 'hub_blue' == 'carpet'\n  \n  - carpet\n  + hub_blue"
+    }
+   },
+   "sha256": {
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "bba9712ae221b1ba",
+   "row": "-",
+   "file": "pwrdrive/sim2d/world.py",
+   "breaks": "the 2D robot never turns",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_sim2d_parity.py::test_two_simulators_agree_within_their_own_error": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_sim2d_parity.py:332: assert worst_w < 0.6, worst_w",
+     "message": "AssertionError: 1.2857626987184445\nassert 1.2857626987184445 < 0.6"
+    }
+   },
+   "sha256": {
+    "pwrdrive/sim2d/world.py": "9813a37b0b7bcc3e8e48aa3622f33ef19016d1cdc78d104e4a3118883745e500",
+    "tests/test_sim2d_parity.py": "c494377efd0008b8966e86e3be07d81ef031747578e032c26a5e7d6016acd2ed"
+   },
+   "seconds": 6.4
+  },
+  {
+   "key": "884d25b1bac62d7a",
+   "row": "-",
+   "file": "pwrdrive/dash_sim/server.py",
+   "breaks": "a running simulator never says hello",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_dash_sim_nt.py::test_hello_and_types": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_dash_sim_nt.py:97: pytest.fail(f\"no /dash/hello in {STARTUP_S:.0f} s from a compiled, running\"",
+     "message": "Failed: no /dash/hello in 90 s from a compiled, running simulator at load 333:\n2026-12-22 06:17:27,858 INFO t=52.00 s: FSD engaged, FsdValue(status=<Status.DRIVING: 1>, trip=<Trip.NONE: 0>, offense=0, x_cm=0, y_cm=0, heading_mrad=-32768, ended=<Ended.NONE: 0>)\n2026-12-22 06:17:30,296 INFO FSD arrived at (3.04, 3.92), t=54.2 s\n2026-12-22 06:17:34,651 INFO t=58.00 s: FSD -> HUMAN\n2026-12-22 06:17:34,651 INFO t=58.00 s: FSD ended DRIVER_TAKEOVER\n2026-12-22 06:17:37,183 INFO learned driver so far: 3 arrived, 0 crashed, 0 timed out; safety filter stepped in at 191 of 300 decisions; 30 of 440 paths "
+    }
+   },
+   "sha256": {
+    "pwrdrive/dash_sim/server.py": "a942ec1a925cfb88639921d3346efcb4a307ad849d65a15f6da88f6728c2df70",
+    "tests/test_dash_sim_nt.py": "317c1dad740151db2687aafaa141a040be8e002addba560d4be4b04f343dde12"
+   },
+   "seconds": 97.6
+  },
+  {
+   "key": "03765f0766746396",
+   "row": "-",
+   "file": "pwrdrive/dash_sim/__main__.py",
+   "breaks": "the simulator refuses to start with its driver present",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_dash_sim_nt.py::test_hello_and_types": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_dash_sim_nt.py:51: pytest.fail(f\"the simulator cannot start, exit {done.returncode}:\\n{tail(log)}\")",
+     "message": "Failed: the simulator cannot start, exit 1:\n/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/ledger-mutate-0wpyhm69/copy1/tree/runs/learned_driving/v3/driver.npz is missing; see the README section 'Dashboard simulator'"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dash_sim/__main__.py": "f922e5b448b33d1866c4a8fdd840eac662a0bec19901066dbd98475f3b1bbe08",
+    "tests/test_dash_sim_nt.py": "317c1dad740151db2687aafaa141a040be8e002addba560d4be4b04f343dde12"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "8aeb3515554289fc",
+   "row": "LIB-05",
+   "file": "pwrdrive/perception/depth/align.py",
+   "breaks": "the robust fit is a plain least squares fit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_depth_geometry.py::test_occluding_robot_is_rejected_as_outliers": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_depth_geometry.py:116: assert abs(res.scale - S_TRUE) / S_TRUE < 0.05",
+     "message": "AssertionError: assert (0.04805192914097478 / 0.5) < 0.05\n +  where 0.04805192914097478 = abs((0.4519480708590252 - 0.5))\n +    where 0.4519480708590252 = AlignResult(scale=0.4519480708590252, shift=0.10179882294383942, n_anchors=200, n_inliers=170, residual_rms=0.05948789...  True,\\n        True,  True,  True,  True,  True,  True,  True,  True, False,\\n       False, False]), ok=True, flags=[]).scale"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/align.py": "65a1bb6d49c8cd71fa1aaa79f2834df82ec3dffa2a47513c5970cd114b86897e",
+    "tests/test_depth_geometry.py": "e22442a98cb4f07afc34b3c2b8bcfbe86398fc43acd5a680075221178d88b866"
+   },
+   "seconds": 11.5
+  },
+  {
+   "key": "19ed48189e61526e",
+   "row": "LIB-05",
+   "file": "pwrdrive/perception/depth/align.py",
+   "breaks": "anchors on the robot count as inliers, because Huber weights never reach zero",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_depth_geometry.py::test_occluding_robot_is_rejected_as_outliers": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_depth_geometry.py:118: assert not (on_robot & res.inlier_mask).any()",
+     "message": "AssertionError: assert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x70d2c53b10>()\n +    where <built-in method any of numpy.ndarray object at 0x70d2c53b10> = (array([False, False, False, False, False, False, False, False, False,\\n       False, False, False, False, False, False,...False, False, False, False,\\n       False, False, False, False, False, False, False, False, False,\\n       False, False]) & array([ True,  True,  True,  True,  True,  True,  True,  True,  True,\\n        True,  True,  True,  True,  True,  True,... True,  True,  True,  True,\\n     "
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/align.py": "65a1bb6d49c8cd71fa1aaa79f2834df82ec3dffa2a47513c5970cd114b86897e",
+    "tests/test_depth_geometry.py": "e22442a98cb4f07afc34b3c2b8bcfbe86398fc43acd5a680075221178d88b866"
+   },
+   "seconds": 12.9
+  },
+  {
+   "key": "2af2ed05bf9c5330",
+   "row": "LIB-05",
+   "file": "pwrdrive/perception/depth/align.py",
+   "breaks": "the fit now reports a frame with many outliers as unusable",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_depth_geometry.py::test_today_a_robot_on_a_third_of_the_anchors_biases_the_fit_and_no_flag_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_depth_geometry.py:136: assert res.ok",
+     "message": "AssertionError: assert False\n +  where False = AlignResult(scale=0.3750701465580965, shift=0.1599287905835182, n_anchors=200, n_inliers=177, residual_rms=0.111489632...True,  True,  True,  True,  True,  True,  True,  True,  True,\\n        True,  True]), ok=False, flags=['many_outliers']).ok"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/align.py": "65a1bb6d49c8cd71fa1aaa79f2834df82ec3dffa2a47513c5970cd114b86897e",
+    "tests/test_depth_geometry.py": "e22442a98cb4f07afc34b3c2b8bcfbe86398fc43acd5a680075221178d88b866"
+   },
+   "seconds": 13.4
+  },
+  {
+   "key": "60b7bec073671ea5",
+   "row": "PRF-02",
+   "file": "tests/test_perf_step5.py",
+   "breaks": "timing is accepted at load 39",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_perf_step5.py::test_a_busy_machine_fails_the_timing_tests_and_gives_its_load": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_perf_step5.py:72: with pytest.raises(pytest.fail.Exception, match=r\"TOO BUSY.* 4\\.1 before .*under 4\"):",
+     "message": "Failed: DID NOT RAISE Failed"
+    }
+   },
+   "sha256": {
+    "tests/test_perf_step5.py": "3f1f52970d3a65847a66f5e832b840c9764dd508e0cac66953b0ef3c455aec91"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "5a12f7e4d04edb5c",
+   "row": "PHY-03",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the steer loop is 10 % faster than identified",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_azimuth_closes_on_its_command_at_4_per_second": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:145: assert [turned[10], turned[20], turned[30]] == pytest.approx([49.6, 71.8, 81.8], abs=0.3)",
+     "message": "AssertionError: assert [np.float64(5...901479888532)] == approx([49.6 ..., 81.8 \u00b1 0.3])\n  \n  comparison failed. Mismatched elements: 3 / 3:\n  Max absolute difference: 2.77367395691801\n  Max relative difference: 0.05295931614802511\n  Index | Obtained          | Expected  \n  0     | 52.37367395691801 | 49.6 \u00b1 0.3\n  1     | 74.39009524230411 | 71.8 \u00b1 0.3\n  2     | 83.51901479888532 | 81.8 \u00b1 0.3"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "3dcaf384e7019d08",
+   "row": "PHY-03",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the ceiling is 361 deg/s instead of 350",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_module_azimuth.py::test_azimuth_rate_never_exceeds_the_identified_ceiling": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_module_azimuth.py:137: assert worst[40.0] == pytest.approx(7.0, abs=0.01)",
+     "message": "AssertionError: assert 7.2192682186483665 == 7.0 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 7.2192682186483665\n  Expected: 7.0 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_module_azimuth.py": "1ac03ef8fe4804804e74e6d949a6722e613d1974d83fd4ee0de949eab2d83e43"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "ddc42e728bf64e26",
+   "row": "-",
+   "file": "pwrdrive/sim2d/world.py",
+   "breaks": "the 2D robot accelerates at a third of its force",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_sim2d_parity.py::test_two_simulators_agree_within_their_own_error": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_sim2d_parity.py:331: assert worst_v < 0.8, worst_v",
+     "message": "AssertionError: 0.89793610705383\nassert 0.89793610705383 < 0.8"
+    }
+   },
+   "sha256": {
+    "pwrdrive/sim2d/world.py": "9813a37b0b7bcc3e8e48aa3622f33ef19016d1cdc78d104e4a3118883745e500",
+    "tests/test_sim2d_parity.py": "c494377efd0008b8966e86e3be07d81ef031747578e032c26a5e7d6016acd2ed"
+   },
+   "seconds": 7.3
+  }
+ ]
+}

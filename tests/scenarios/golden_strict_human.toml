@@ -1,0 +1,12 @@
+id = "G-STRICT-HUMAN"
+ticks = 400
+pad = true
+timeline = [
+  [10, "plug"],
+  [50, "axis", 1, -0.83397],
+  [100, "tap", "m"],
+  [180, "axis", 1, 0.0],
+]
+
+[config.match]
+strict_auto_lockout = true

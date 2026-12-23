@@ -1,0 +1,6 @@
+id = "G-AUTOSTART-CONTROL"
+ticks = 250
+timeline = [
+  [150, "down", "w"],
+  [170, "up", "w"],
+]

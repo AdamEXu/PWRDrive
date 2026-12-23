@@ -1,0 +1,1286 @@
+{
+ "package": "loop",
+ "mutations": [
+  {
+   "key": "3e7c4d8d28273724",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the picture is squashed: the height is not scaled with the width",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:187: assert window == (1104, 620), \"room for the closed feed panel was not kept\"",
+     "message": "AssertionError: room for the closed feed panel was not kept\nassert (1104, 804) == (1104, 620)\n  \n  At index 1 diff: 804 != 620\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 4.8
+  },
+  {
+   "key": "87e86b19df63497c",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the feed panel hangs off the desktop",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:187: assert window == (1104, 620), \"room for the closed feed panel was not kept\"",
+     "message": "AssertionError: room for the closed feed panel was not kept\nassert (1424, 800) == (1104, 620)\n  \n  At index 0 diff: 1424 != 1104\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 4.6
+  },
+  {
+   "key": "0ec308b32b0b901a",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a low desktop cuts the window off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:174: assert window == (1172, 660), \"a low desktop\"",
+     "message": "AssertionError: a low desktop\nassert (1600, 900) == (1172, 660)\n  \n  At index 0 diff: 1600 != 1172\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "0c7cb8174a07a2a8",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a large desktop blows the window up",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:171: assert window == (1600, 900) and notices == [], f\"on a {roomy} desktop\"",
+     "message": "AssertionError: on a (2560, 1440) desktop\nassert ((2388, 1344) == (1600, 900)\n  \n  At index 0 diff: 2388 != 1600\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "ff183c6dce2ccc31",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "no room is left for the title bar and the dock",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:174: assert window == (1172, 660), \"a low desktop\"",
+     "message": "AssertionError: a low desktop\nassert (1344, 756) == (1172, 660)\n  \n  At index 0 diff: 1344 != 1172\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "2a3ad223e1cc623b",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the scaling is not printed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:176: assert notices == [",
+     "message": "AssertionError: assert [] == ['note: windo...d panel 0px)']\n  \n  Right contains one more item: 'note: window scaled to fit the display: top-down 1600x900 -> 1172x660 (desktop 1920x756, feed panel 0px)'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "5ab65f3f7ec081ff",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the model is compiled for the size before scaling",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:159: assert window[1] == drawn.height",
+     "message": "AssertionError: assert 660 == 900\n +  where 900 = RenderConfig(width=1600, height=900, fps=5, margin=0.5, meshes=False, driver_eye_height=2.2, driver_hfov_deg=100.0, fe...='overhead', cols=4, rows=2, height=9.0, diffuse=0.12, ambient=0.25, shadows=False, shadow_casters=8, shadowsize=2048)).height"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "b2b4eb1d45031f52",
+   "row": "LOOP-03",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a panel that starts closed gets no room",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_window_scaled_size_and_notice_under_a_small_desktop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:187: assert window == (1104, 620), \"room for the closed feed panel was not kept\"",
+     "message": "AssertionError: room for the closed feed panel was not kept\nassert (1424, 800) == (1104, 620)\n  \n  At index 0 diff: 1424 != 1104\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 4.0
+  },
+  {
+   "key": "bac988b832188276",
+   "row": "LOOP-05",
+   "file": "pwrdrive/control/scripted.py",
+   "breaks": "a scripted robot drives off before M",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:221: assert not commands(app, robot, 0, m).any(), f\"robot {robot} was commanded before M\"",
+     "message": "AssertionError: robot 1 was commanded before M\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x121f2a310>()\n +    where <built-in method any of numpy.ndarray object at 0x121f2a310> = array([[3.28294814, 1.21336371, 0.        ],\\n       [3.28294814, 1.21336371, 0.        ],\\n       [3.28281631, 1.213720...42, 1.20665895, 0.        ],\\n       [3.28629111, 1.20428017, 0.        ],\\n       [3.28694626, 1.20249087, 0.        ]]).any\n +      where array([[3.28294814, 1.21336371, 0.        ],\\n       [3.28294814, 1.21336371, 0.        ],\\n       [3.28281631,"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/scripted.py": "ee97f9733d14b931ebc37de0b4ade92aed77aecc66109efbcd130a2feee21b9c",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "d2c73e1475624ed2",
+   "row": "LOOP-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the driver is locked out before M",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:218: assert (commands(app, 0, 5, m) == FORWARD).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x148da1350>()\n +    where <built-in method all of numpy.ndarray object at 0x148da1350> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "f4408795413500f7",
+   "row": "LOOP-05",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "autons start before M",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_human_drives_in_pre_match_through_the_app": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:221: assert not commands(app, robot, 0, m).any(), f\"robot {robot} was commanded before M\"",
+     "message": "AssertionError: robot 1 was commanded before M\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x12f9d0b70>()\n +    where <built-in method any of numpy.ndarray object at 0x12f9d0b70> = array([[3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n       [3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n    ...00],\\n       [3.49999977e+00, 1.27175293e-03, 0.00000000e+00],\\n       [3.49999977e+00, 1.28091275e-03, 0.00000000e+00]]).any\n +      where array([[3.50000000e+00, 0.00000000e+00, 0.00000000e+00],\\n       [3.50000000e+00, 0.00000000e+00, 0.00000000e+0"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "dd944e5ead83ef74",
+   "row": "LOOP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a human robot with no pad stands dead through AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:263: assert np.allclose(commands(unplugged, 1, 6, 26), FORWARD, atol=0.001)",
+     "message": "AssertionError: assert False\n +  where False = <function allclose at 0x1084e61f0>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [3.5, 0, 0], atol=0.001)\n +    where <function allclose at 0x1084e61f0> = np.allclose\n +    and   array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n     "
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "a3d513856e673b26",
+   "row": "LOOP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a driver with a live pad loses the robot to the auton in AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:257: assert (commands(plugged, 1) == LEFT).all(), \"a live pad drives before and through AUTO\"",
+     "message": "AssertionError: a live pad drives before and through AUTO\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x126994570>()\n +    where <built-in method all of numpy.ndarray object at 0x126994570> = array([[-0.  ... 0.        ]]) == [0, 3.5, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "7b8994dd0c339785",
+   "row": "LOOP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the keyboard driver loses the robot to the auton in AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:248: assert not commands(app, 0).any(), \"the keyboard robot ran an auton\"",
+     "message": "AssertionError: the keyboard robot ran an auton\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x12f4d20d0>()\n +    where <built-in method any of numpy.ndarray object at 0x12f4d20d0> = array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]...      [ 3.49961616e+00, -5.18339988e-02,  0.00000000e+00],\\n       [ 3.49955790e+00, -5.56283674e-02,  0.00000000e+00]]).any\n +      where array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.000000"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "dbcec93886b51f5b",
+   "row": "LOOP-06",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "auton = \"idle\" runs another robot's auton",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_unplugged_pad_human_falls_back_to_auton_in_sandbox_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:249: assert not commands(app, 2).any(), 'auton = \"idle\" drove'",
+     "message": "AssertionError: auton = \"idle\" drove\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x1215de0d0>()\n +    where <built-in method any of numpy.ndarray object at 0x1215de0d0> = array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]...      [ 3.49871071e+00, -9.49915916e-02,  0.00000000e+00],\\n       [ 3.49866888e+00, -9.65199413e-02,  0.00000000e+00]]).any\n +      where array([[ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00],\\n       [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00]... "
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "55749b1b57915a6f",
+   "row": "LOOP-09",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "a robot keeps the last stick position of a pad that is gone",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:306: assert not len(wrong), f\"{name}: robot {robot} got {got[wrong[0]]} at +{wrong[0]}\"",
+     "message": "AssertionError: pad 1 out: robot 0 got [ 3.5 -0.  -0. ] at +0\nassert not 40\n +  where 40 = len(array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,\\n       17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,\\n       34, 35, 36, 37, 38, 39]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "5bc87b9ab2bd7563",
+   "row": "LOOP-09",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "a new pad takes the last free slot, not the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:306: assert not len(wrong), f\"{name}: robot {robot} got {got[wrong[0]]} at +{wrong[0]}\"",
+     "message": "AssertionError: pad 0 in: robot 0 got [-0.         -0.         -7.60507179] at +0\nassert not 40\n +  where 40 = len(array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,\\n       17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,\\n       34, 35, 36, 37, 38, 39]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "f6d033d42f721490",
+   "row": "LOOP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a robot whose pad is out is not given the keyboard",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:306: assert not len(wrong), f\"{name}: robot {robot} got {got[wrong[0]]} at +{wrong[0]}\"",
+     "message": "AssertionError: no pad: robot 0 got [0. 0. 0.] at +0\nassert not 40\n +  where 40 = len(array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,\\n       17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,\\n       34, 35, 36, 37, 38, 39]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "352f9f2ddfcd6a56",
+   "row": "LOOP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a pad is noticed a tick late",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:306: assert not len(wrong), f\"{name}: robot {robot} got {got[wrong[0]]} at +{wrong[0]}\"",
+     "message": "AssertionError: pad 0 in: robot 1 got [0. 0. 0.] at +0\nassert not 1\n +  where 1 = len(array([0]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "4db0cf61970cc128",
+   "row": "LOOP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a device change takes the keyboard away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:306: assert not len(wrong), f\"{name}: robot {robot} got {got[wrong[0]]} at +{wrong[0]}\"",
+     "message": "AssertionError: pad 0 in: robot 0 got [0. 0. 0.] at +0\nassert not 40\n +  where 40 = len(array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,\\n       17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,\\n       34, 35, 36, 37, 38, 39]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "490e5cbaec9eb88d",
+   "row": "LOOP-09",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the sources are not rebuilt when a pad comes or goes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_mid_session_pad_swap_in_the_real_loop": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:306: assert not len(wrong), f\"{name}: robot {robot} got {got[wrong[0]]} at +{wrong[0]}\"",
+     "message": "AssertionError: pad 0 in: robot 1 got [0. 0. 0.] at +0\nassert not 40\n +  where 40 = len(array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,\\n       17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,\\n       34, 35, 36, 37, 38, 39]))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "9a9dd9a52e1aa7ca",
+   "row": "LOOP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the keyboard drives every human robot at once",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:328: assert (got == command).all(), f\"robot {robot} got {got[0]}, not {command}\"",
+     "message": "AssertionError: robot 2 got [3.5 0.  0. ], not [0, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x109015c50>()\n +    where <built-in method all of numpy.ndarray object at 0x109015c50> = array([[3.5, ...5, 0. , 0. ]]) == [0, 0, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "e9701364166ebb46",
+   "row": "LOOP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "with a pad on the first robot nobody has the keyboard",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:328: assert (got == command).all(), f\"robot {robot} got {got[0]}, not {command}\"",
+     "message": "AssertionError: robot 2 got [0. 0. 0.], not [3.5, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x11bed68b0>()\n +    where <built-in method all of numpy.ndarray object at 0x11bed68b0> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "6280b22d72628993",
+   "row": "LOOP-10",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the last human robot has the keyboard, not the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_second_human_robot_without_a_pad_idles": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:328: assert (got == command).all(), f\"robot {robot} got {got[0]}, not {command}\"",
+     "message": "AssertionError: robot 1 got [0. 0. 0.], not [3.5, 0, 0]\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x143ad9c50>()\n +    where <built-in method all of numpy.ndarray object at 0x143ad9c50> = array([[0., 0...[0., 0., 0.]]) == [3.5, 0, 0]\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "2202d2f2fe2f2b76",
+   "row": "LOOP-15",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the loop never asks whether the workers live",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_app_loop_parity.py:361: with pytest.raises(RuntimeError) as stopped:",
+     "message": "Failed: DID NOT RAISE RuntimeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 6.4
+  },
+  {
+   "key": "9a4b6829be037c28",
+   "row": "LOOP-15",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "only the main view's worker is watched",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_app_loop_parity.py:361: with pytest.raises(RuntimeError) as stopped:",
+     "message": "Failed: DID NOT RAISE RuntimeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 8.2
+  },
+  {
+   "key": "5c22d18283f925af",
+   "row": "LOOP-15",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "a dead worker is printed and the picture freezes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_app_loop_parity.py:361: with pytest.raises(RuntimeError) as stopped:",
+     "message": "Failed: DID NOT RAISE RuntimeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 6.6
+  },
+  {
+   "key": "dc7e6511618478ec",
+   "row": "LOOP-15",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the app stops without saying what broke",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:364: assert stopped.value.__cause__ is broken",
+     "message": "AssertionError: assert None is OSError('the picture could not be drawn')\n +  where None = RuntimeError(\"render worker 'topdown' died\").__cause__\n +    where RuntimeError(\"render worker 'topdown' died\") = <ExceptionInfo RuntimeError(\"render worker 'topdown' died\") tblen=4>.value"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "0405ed59525d883b",
+   "row": "LOOP-15",
+   "file": "pwrdrive/render/pipeline.py",
+   "breaks": "the worker swallows its own error",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_dead_render_worker_stops_the_app_with_an_error": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_app_loop_parity.py:361: with pytest.raises(RuntimeError) as stopped:",
+     "message": "Failed: DID NOT RAISE RuntimeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 6.6
+  },
+  {
+   "key": "b12e822112e2ec7e",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the spin up hold has no words of its own",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:453: assert said == [None] * start + [text] * (end - start) + [None] * (len(said) - end)",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 114 diff: 'holding fire \u2014 spinup' != 'holding fire \u2014 shooter still spinning up; give it a moment'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "4dccda0c3338caed",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the turret hold has no words of its own",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:453: assert said == [None] * start + [text] * (end - start) + [None] * (len(said) - end)",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 114 diff: 'holding fire \u2014 aim' != 'holding fire \u2014 turret still slewing; stop whipping the chassis to let it settle'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "3d525de2d0841b42",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "long and short are swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:474: assert said[:end] == [None] * down[0] + [text] * (end - down[0])",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 202 diff: 'missed 1.4 m long of the hub' != 'missed 1.4 m short of the hub'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "d4b7783d2669d630",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "left and right are swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:474: assert said[:end] == [None] * down[0] + [text] * (end - down[0])",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 167 diff: 'missed 0.7 m left of the hub' != 'missed 0.7 m right of the hub'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "018418200a7c5d9c",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a miss to the side is reported as long or short",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:474: assert said[:end] == [None] * down[0] + [text] * (end - down[0])",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 167 diff: 'missed 0.6 m short of the hub' != 'missed 0.7 m right of the hub'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "c2352920af3f7192",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the two distances are swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:474: assert said[:end] == [None] * down[0] + [text] * (end - down[0])",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 167 diff: 'missed 0.7 m short of the hub' != 'missed 0.7 m right of the hub'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "af9514b22a58e653",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the distance is rounded to a metre",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:474: assert said[:end] == [None] * down[0] + [text] * (end - down[0])",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 202 diff: 'missed 1 m short of the hub' != 'missed 1.4 m short of the hub'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 4.8
+  },
+  {
+   "key": "9f7593b047ed044a",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a ball that never got up is given a distance that is not a number",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:475: assert said[end] == then, f\"after {text}\"",
+     "message": "AssertionError: after missed 0.7 m long of the hub\nassert 'missed nan m...ht of the hub' == 'the ball nev...hort of speed'\n  \n  - the ball never got up to the hub opening \u2014 the wheels were short of speed\n  + missed nan m right of the hub"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 5.6
+  },
+  {
+   "key": "8ef4ecb3e8f241ac",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the text goes away early",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:453: assert said == [None] * start + [text] * (end - start) + [None] * (len(said) - end)",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 208 diff: None != 'holding fire \u2014 shooter still spinning up; give it a moment'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "71015ba53370df0b",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the driver is told about another robot's held shot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:489: assert set(messages(app)) == {None}, \"the driver was told about another robot's shot\"",
+     "message": "AssertionError: the driver was told about another robot's shot\nassert {None, 'holdi...et it settle'} == {None}\n  \n  Extra items in the left set:\n  'holding fire \u2014 shooter still spinning up; give it a moment'\n  'holding fire \u2014 turret still slewing; stop whipping the chassis to let it settle'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 6.1
+  },
+  {
+   "key": "cce3a6210a862f43",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the driver is told about another robot's miss",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:489: assert set(messages(app)) == {None}, \"the driver was told about another robot's shot\"",
+     "message": "AssertionError: the driver was told about another robot's shot\nassert {None, 'misse...t of the hub'} == {None}\n  \n  Extra items in the left set:\n  'missed 5.1 m short of the hub'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "d18db2b07f407df8",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the other alliance's hub is asked whether it is active",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:512: assert set(said[lost_at:]) == {INACTIVE}",
+     "message": "AssertionError: assert {'ball ready ..._fire is on)'} == {\"hub inactiv...it's active)\"}\n  \n  Extra items in the left set:\n  'ball ready at the shooter \u2014 press the trigger (manual_fire is on)'\n  Extra items in the right set:\n  \"hub inactive \u2014 your shift is next (shots don't score until it's active)\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "e8d673f0a827bab7",
+   "row": "LOOP-16",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the text never reaches the screen",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:453: assert said == [None] * start + [text] * (end - start) + [None] * (len(said) - end)",
+     "message": "AssertionError: assert [None, None, ...ne, None, ...] == [None, None, ...ne, None, ...]\n  \n  At index 114 diff: None != 'holding fire \u2014 shooter still spinning up; give it a moment'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "723828d39e3eb903",
+   "row": "LOOP-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "no pump before the pads are enumerated",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:547: assert pumps & set(usb.calls[window:started]), f\"no pump before the pads: {usb.calls}\"",
+     "message": "AssertionError: no pump before the pads: ['pygame.display.init', 'pygame.display.set_mode', 'joystick.init', 'pygame.event.pump', 'pygame.event.get', 'joystick.get_count', 'joystick.open', 'joystick.open', 'pygame.event.get', 'pygame.event.get', 'pygame.event.get']\nassert ({'pygame.event.get', 'pygame.event.pump'} & {'pygame.display.set_mode'})\n +  where {'pygame.display.set_mode'} = set(['pygame.display.set_mode'])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "551114cfc421e68c",
+   "row": "LOOP-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the pads are enumerated before the pump",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:547: assert pumps & set(usb.calls[window:started]), f\"no pump before the pads: {usb.calls}\"",
+     "message": "AssertionError: no pump before the pads: ['pygame.display.init', 'pygame.display.set_mode', 'joystick.init', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', 'pygame.event.get', 'joystick.get_count', 'joystick.open', 'joystick.open', 'pygame.event.get', 'pygame.event.get', 'pygame.event.get']\nassert ({'pygame.event.get', 'pygame.event.pump'} & {'pygame.display.set_mode'})\n +  where {'pygame.display.set_mode'} = set(['pygame.display.set_mode'])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "5aa35da83a58dfae",
+   "row": "LOOP-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "pygame.init enumerates the pads before there is a window",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:540: assert \"pygame.init\" not in usb.calls, \"pygame.init enumerates the pads with no window\"",
+     "message": "AssertionError: pygame.init enumerates the pads with no window\nassert 'pygame.init' not in ['pygame.init', 'pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', ...]\n +  where ['pygame.init', 'pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'pygame.event.pump', ...] = <test_app_loop_parity.Usb object at 0x119f74fe0>.calls"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "29d0d83b86075ca3",
+   "row": "LOOP-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the pads are counted without a pump after the subsystem started",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_event_pump_runs_before_first_hid_enumeration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:548: assert pumps & set(usb.calls[started:counted]), f\"no pump before the count: {usb.calls}\"",
+     "message": "AssertionError: no pump before the count: ['pygame.display.init', 'pygame.display.set_mode', 'pygame.event.pump', 'joystick.init', 'joystick.get_count', 'joystick.open', 'pygame.event.get', 'joystick.open', 'pygame.event.get', 'pygame.event.get']\nassert ({'pygame.event.get', 'pygame.event.pump'} & {'joystick.init'})\n +  where {'joystick.init'} = set(['joystick.init'])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "20178b4c46867688",
+   "row": "LOOP-19",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the HUD keeps the labels of the launch",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:588: assert screen.labels[at : at + 12] == [labels] * 12, f\"the labels after tick {at}\"",
+     "message": "AssertionError: the labels after tick 22\nassert [('keyboard',...0:xbox'), ...] == [('keyboard',... 'idle'), ...]\n  \n  At index 0 diff: ('keyboard', 'pad0:xbox') != ('keyboard', 'idle')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "fa673036b9ab519c",
+   "row": "LOOP-19",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the AUTO mask is the one of the launch",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:591: assert np.allclose(got, command, atol=0.1), f\"{labels}: robot {robot} got {got[0]}\"",
+     "message": "AssertionError: ('keyboard', 'idle'): robot 1 got [0. 0. 0.]\nassert False\n +  where False = <function allclose at 0x1035e0670>(array([[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]), [-3.5, 0, 0], atol=0.1)\n +    where <function allclose at 0x1035e0670> = np.allclose"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "7248888e0badfefa",
+   "row": "LOOP-19",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "device changes are ignored in AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:588: assert screen.labels[at : at + 12] == [labels] * 12, f\"the labels after tick {at}\"",
+     "message": "AssertionError: the labels after tick 22\nassert [('keyboard',...bsent)'), ...] == [('keyboard',... 'idle'), ...]\n  \n  At index 0 diff: ('keyboard', 'idle (pad0 absent)') != ('keyboard', 'idle')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "01b70e644a7e7bb1",
+   "row": "LOOP-19",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "every pad robot shows the first pad's label",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_labels_and_auto_mask_rebuild_on_device_change": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:588: assert screen.labels[at : at + 12] == [labels] * 12, f\"the labels after tick {at}\"",
+     "message": "AssertionError: the labels after tick 46\nassert [('pad0:xbox'...0:xbox'), ...] == [('pad1:xbox'...0:xbox'), ...]\n  \n  At index 0 diff: ('pad0:xbox', 'pad0:xbox') != ('pad1:xbox', 'pad0:xbox')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "8df3d6d1c56002d8",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the source is polled first and sees the state of the tick before",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:647: assert (at, what) == (k, \"observe\"), f\"tick {k} robot {robot}: {what} of tick {at}\"",
+     "message": "AssertionError: tick 0 robot 1: poll of tick 0\nassert (0, 'poll') == (0, 'observe')\n  \n  At index 1 diff: 'poll' != 'observe'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "200b676b46ed82cd",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "autons are never shown the state",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:647: assert (at, what) == (k, \"observe\"), f\"tick {k} robot {robot}: {what} of tick {at}\"",
+     "message": "AssertionError: tick 6 robot 1: poll of tick 6\nassert (6, 'poll') == (6, 'observe')\n  \n  At index 1 diff: 'poll' != 'observe'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "91dcb0be576f104e",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the state is shown every other tick",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:647: assert (at, what) == (k, \"observe\"), f\"tick {k} robot {robot}: {what} of tick {at}\"",
+     "message": "AssertionError: tick 1 robot 1: poll of tick 1\nassert (1, 'poll') == (1, 'observe')\n  \n  At index 1 diff: 'poll' != 'observe'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "c713c69c599d1a22",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "every source is shown the same robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:650: assert [obs.x, obs.y, obs.yaw] == state.robot_pose[robot].tolist(), f\"tick {k}\"",
+     "message": "AssertionError: tick 0\nassert [2.4, 1.3, 0.0] == [14.1, 6.7, 3.141592653589793]\n  \n  At index 0 diff: 2.4 != 14.1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.8
+  },
+  {
+   "key": "dc0c6e62974df7fa",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the sources are shown the state of the tick before the last",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:648: assert isinstance(source, AutonShootSource if phase == AUTO else ScriptedSource)",
+     "message": "AssertionError: assert False\n +  where False = isinstance(<pwrdrive.control.scripted.ScriptedSource object at 0x107348f50>, <class 'pwrdrive.control.scripted.AutonShootSource'>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "01fd361351ed95b1",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "after R the sources see the state from before it for a tick",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:648: assert isinstance(source, AutonShootSource if phase == AUTO else ScriptedSource)",
+     "message": "AssertionError: assert False\n +  where False = isinstance(<pwrdrive.control.scripted.AutonShootSource object at 0x1162c5c10>, <class 'pwrdrive.control.scripted.ScriptedSource'>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "48ce72ea47b36926",
+   "row": "RND-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the last human robot decides the station",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
+     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x13fc7cad0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "98a033ec2b446514",
+   "row": "RND-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "a scripted robot decides the station",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
+     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x11a1acad0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "b57f965eeb87d14e",
+   "row": "RND-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the live view stands in robot 0's station",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
+     "message": "AssertionError: red stands at [(-0.75, np.float64(0.9508341881417679)), (17.291, np.float64(-0.9508341881417678))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x12f148ad0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "afb0d4da3df94c8f",
+   "row": "RND-18",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the first picture stands in robot 0's station",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_driver_view_alliance_follows_the_first_human_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:708: assert all(x > 16.54 and ahead < -0.9 for x, ahead in stands), f\"red stands at {stands}\"",
+     "message": "AssertionError: red stands at [(17.291, np.float64(-0.9508341881417678)), (-0.75, np.float64(0.9508341881417679))]\nassert False\n +  where False = all(<generator object test_driver_view_alliance_follows_the_first_human_robot.<locals>.<genexpr> at 0x11cfa4ad0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "74721eb12a7c252c",
+   "row": "LOOP-20",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the phase is right and each source is shown its robot as it was one tick earlier",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_loop_parity.py::test_scripted_sources_observe_the_current_state_just_before_poll": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_loop_parity.py:652: assert (obs.hopper, obs.feed_dry, obs.match_running) == (",
+     "message": "AssertionError: tick 7 robot 1\nassert (0, 0, True) == (np.int16(0),...nt32(1), True)\n  \n  At index 1 diff: 0 != np.int32(1)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_loop_parity.py": "cde90286ef4cd645a5af3cec806de36a077e96845d6e84ea165c7dbfc9785e68"
+   },
+   "seconds": 2.6
+  }
+ ]
+}

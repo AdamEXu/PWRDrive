@@ -21,6 +21,7 @@ from .contract import Drive, Ended, Safety
 from .fsd import CENTRED, DEADBAND, FsdController, Inputs, Stick, Target
 from .paths import rms_disagreement
 from .perception import Tracker
+from .stick import LiveStick, Trim, deadband
 from .strategy import Strategy
 from .world import Mode, Robot, SimWorld
 
@@ -127,11 +128,7 @@ class DashPublisher:
         for s in c.STRUCTS:
             inst.addSchema(s.type_string, "structschema", s.schema)
 
-        def raw(name: str):
-            t = c.TOPICS[name]
-            opts = ntcore.PubSubOptions(keepDuplicates=t.keep_duplicates)
-            return inst.getRawTopic(name).publish(t.type_string, opts)
-
+        raw = self._raw
         self.hello = inst.getIntegerArrayTopic(c.HELLO).publish()
         self.state, self.clock = raw(c.STATE), raw(c.CLOCK)
         self.motion, self.path = raw(c.MOTION), raw(c.PATH)
@@ -146,6 +143,25 @@ class DashPublisher:
             ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
         )
         self.auto_options.set(list(autos))
+        self.refusal = None
+        self.refusal_seq = 0
+
+    def refuse(self, reason: int, source: int, now: int) -> None:
+        """The topic is published with a boot's first refusal, not before."""
+        if self.refusal is None:
+            self.refusal = self._raw(c.FSD_REFUSAL)
+        self.refusal_seq = (self.refusal_seq + 1) % 256
+        self.refusal.set(c.pack_refusal(self.refusal_seq, reason, source), now)
+
+    def forget_refusals(self) -> None:
+        if self.refusal is not None:
+            self.refusal.close()
+        self.refusal, self.refusal_seq = None, 0
+
+    def _raw(self, name: str):
+        t = c.TOPICS[name]
+        opts = ntcore.PubSubOptions(keepDuplicates=t.keep_duplicates)
+        return self.inst.getRawTopic(name).publish(t.type_string, opts)
 
     def say_hello(self, boot: int, caps: int, major: int = c.CORE_MAJOR) -> None:
         value = c.hello(boot, caps)
@@ -157,6 +173,7 @@ class DashPublisher:
                   self.robots, self.fsd, self.auto_options, self.auto_selected, self.ack,
                   self.cmd):  # fmt: skip
             p.close()
+        self.forget_refusals()
 
 
 class Planner:
@@ -212,6 +229,8 @@ class SimRobot:
         on_raw_path: Callable[[int, np.ndarray], None] | None = None,
         on_strategy: Callable[[int, str], None] | None = None,
         scenario=None,
+        stick: LiveStick | None = None,
+        on_stick: Callable[[int, str], None] | None = None,
     ):
         """`on_others(nt_time_us, robots)` is called every loop with the other robots as they
         truly are. `now` is the NT clock in µs. `on_intervention(nt_time_us, name)` hears every
@@ -220,10 +239,20 @@ class SimRobot:
         learned driver's plan without the filter with every /dash/path and its timestamp, empty
         with an empty path. `on_strategy(nt_time_us, json)` gets the strategist's decision
         (`strategy.Strategy`) at every evaluation while enabled. `scenario`
-        (`scenarios.Scenario`) acts at set times."""
+        (`scenarios.Scenario`) acts at set times. `stick`: our driver is a person on a real
+        stick, who drives in HUMAN, engages FSD's own play with a double press of the trim wheel
+        behind the engage check, takes FSD back with the stick or one press of the wheel, and
+        rolls the wheel to set the stance; without the FSD cap the stick only drives.
+        `on_stick(nt_time_us, text)` hears each double press, cancelling press and refused
+        engage."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
             raise ValueError("FSD is sent only by a robot whose caps declare it")
+        if stick is not None and (scenario is not None or any(
+                m in (Intent.REST, Intent.FSD) for m, _ in options.cycle)):  # fmt: skip
+            raise ValueError("a real stick takes PARKED, AUTO and HUMAN only and no scenario")
+        self.live, self.on_stick = stick, on_stick
         self.world, self.o, self.inst = world, options, inst
+        world.live = stick is not None
         self.on_others, self.now = on_others, now
         self.on_intervention, self.on_raw_path = on_intervention, on_raw_path
         self.on_strategy = on_strategy
@@ -279,7 +308,10 @@ class SimRobot:
         intent = mode_at(self.o.cycle, t)
         if intent != self.intent:
             self._new_stretch(intent, t)
-        stick = self._stick(t, intent)
+        stick = self._stick(t, intent) if self.live is None else self.live()
+        trim = Trim()
+        if self.live is not None and self.caps & c.CAP_FSD:
+            trim = self.live.trim(self.fsd.started_by)
         pressed = self.engage_now or (
             intent == Intent.FSD
             and not self.released
@@ -301,12 +333,17 @@ class SimRobot:
             safety_gave_up=w.mode == Mode.FSD and w.safety_gave_up,
             engage_pressed=pressed,
             planner_cycle=planner_up and (self.loops % c.PATH_LOOPS == 0),
+            engage_checked=trim.engage,
+            cancel_pressed=trim.cancel,
+            stance_nudge=trim.stance,
         )
         before = self.fsd.drive
         step = self.fsd.step(inp, fsd_cmds)
         acks += step.acks
         self._after(step, t, intent)
-        self._apply_to_world(intent)
+        if self.live is not None:
+            self._trimmed(now, t, trim, step)
+        self._apply_to_world(intent, stick)
         event = w.step()
         if event is not None:
             self._report(event)
@@ -322,9 +359,13 @@ class SimRobot:
             self.boot = boot_id()
             self.commands = CommandHandler(self.boot, self.commands.fsd_cmd, self.field)
             self.pub.say_hello(self.boot, self.caps, self.major)
+            self.pub.forget_refusals()
             log.info("fault: new boot_id %d", self.boot)
         for ack in acks:
             self.pub.ack.set(ack, now)
+        if self.caps & c.CAP_REFUSALS:
+            for reason, source in step.refusals:
+                self.pub.refuse(reason, source, now)
         if self._faulty("heartbeat-stop", 30.0, 5.0):
             return
         self._publish(now, t, changed)
@@ -337,7 +378,7 @@ class SimRobot:
     def _new_stretch(self, intent: Intent, t: float) -> None:
         if self.intent is not None:
             log.info("t=%.2f s: %s -> %s", t, self.intent, intent)
-        if self.fsd.engaged and intent in (Intent.HUMAN, Intent.REST):
+        if self.live is None and self.fsd.engaged and intent in (Intent.HUMAN, Intent.REST):
             self.sticks.pushing = True
         self.intent, self.released = intent, False
         self.engage_at = t if intent == Intent.FSD else math.inf
@@ -393,7 +434,21 @@ class SimRobot:
         if step.takeover or not self.fsd.engaged:
             self.sticks.pushing = False
 
-    def _apply_to_world(self, intent: Intent) -> None:
+    def _trimmed(self, now: int, t: float, trim: Trim, step) -> None:
+        if trim.stance:
+            log.info("t=%.2f s: trim wheel: stance %+d, now %d", t, trim.stance, self.fsd.offense)
+        said = ["double press: engage own play"] if trim.engage else []
+        if trim.cancel:
+            said.append("press: cancel")
+        if step.refused is not None:
+            code, why = step.refused
+            said.append(f"engage refused, ack {int(code)} if it had one: {why}")
+        for text in said:
+            log.info("t=%.2f s: trim wheel: %s", t, text)
+            if self.on_stick is not None:
+                self.on_stick(now, text)
+
+    def _apply_to_world(self, intent: Intent, stick: Stick) -> None:
         w, f = self.world, self.fsd
         mode = WORLD_MODE.get(f.drive, Mode.PARKED)
         if mode != w.mode:
@@ -407,7 +462,13 @@ class SimRobot:
                     w.trip_to(*goal, f.target.yaw)
             w.hold = f.hold
         mask = np.zeros(6)
-        if mode == Mode.HUMAN:
+        if mode == Mode.HUMAN and self.live is not None:
+            top = float(w.w["max_speed"][0])
+            for k, (v, scale) in enumerate(((stick.x, top), (stick.y, top),
+                                            (stick.r, w.K.max_omega))):  # fmt: skip
+                if f.mask[k]:
+                    mask[3 + k] = deadband(v, self.live.deadband) * scale
+        elif mode == Mode.HUMAN:
             hands_on = (intent == Intent.HUMAN and self.t >= self.sticks.hands_off_until
                         and self.sticks.scripted(self.t) is None)  # fmt: skip
             if hands_on:
@@ -556,6 +617,8 @@ class SimRobot:
             n[Mode.FSD, "arrived"], n[Mode.FSD, "crashed"], n[Mode.FSD, "timed_out"], steps_in,
             sum(self.world.interventions.values()), self.contacts, self.paths, self.o.measured,
         )  # fmt: skip
+        if self.live is not None:
+            log.info(self.live.summary())
 
     def close(self) -> None:
         self.pub.close()

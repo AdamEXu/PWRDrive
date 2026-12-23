@@ -49,16 +49,18 @@ def _remember_human(w, K):
 
 @njit
 def begin(S, F, K, action, own):
-    begin_masked(S, F, K, action, own, OBEY_ALL)
+    begin_masked(S, F, K, action, own, OBEY_ALL, False)
 
 
 @njit
-def begin_masked(S, F, K, action, own, mask):
+def begin_masked(S, F, K, action, own, mask, live):
     """Commands for the decision that starts now; `action` is robot 0's when the driver has it.
     A human-like driver of robot 0 draws from its own stream `own` (1,), so that the others draw
     the same numbers whoever drives robot 0, and a rollout in which the learned driver has it
     meets the same future as the next one. A human driver's x, y and turn commands are scaled
-    by `mask[:3]` and `mask[3:]` (m/s, rad/s) added: what our robot obeys of the sticks."""
+    by `mask[:3]` and `mask[3:]` (m/s, rad/s) added: what our robot obeys of the sticks. With
+    `live` a person has the sticks and `send_live` sends every tick: the human-like driver of
+    robot 0 only keeps up the intentions its partners go by."""
     w = S[0]
     shared = w.rng
     for i in range(w.n):
@@ -76,14 +78,26 @@ def begin_masked(S, F, K, action, own, mask):
             if i == 0:
                 _remember_human(w, K)
                 shared, w.rng = w.rng, own[0]
+                px, py = w.prev[0, 0], w.prev[0, 1]
             cx, cy, cw = ak.decide(w, F, K, i)
             cw = clip(cw, -K.max_omega, K.max_omega)
             if i == 0:
                 own[0], w.rng = w.rng, shared
+                if live:
+                    w.prev[0, 0], w.prev[0, 1] = px, py
+                    continue
                 w.prev[0, 2] = cw
                 cx, cy = cx * mask[0] + mask[3], cy * mask[1] + mask[4]
                 cw = cw * mask[2] + mask[5]
         ak._send(w, K, i, cx, cy, cw)
+
+
+@njit
+def send_live(S, K, x, y, turn):
+    """A person's command to robot 0 for this tick (m/s, rad/s)."""
+    w = S[0]
+    w.prev[0, 0], w.prev[0, 1], w.prev[0, 2] = x, y, turn
+    ak._send(w, K, 0, x, y, turn)
 
 
 @njit

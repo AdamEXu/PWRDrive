@@ -1,0 +1,14 @@
+id = "G-MANUALFIRE"
+ticks = 500
+timeline = [
+  [20, "down", "f"],
+  [60, "up", "f"],
+  [100, "tap", "m"],
+  [300, "down", "f"],
+  [310, "up", "f"],
+  [400, "down", "f"],
+  [470, "up", "f"],
+]
+
+[config.shooting]
+manual_fire = true

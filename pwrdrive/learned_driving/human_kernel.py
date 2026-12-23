@@ -1063,7 +1063,8 @@ def ways_of(w, F, K, j):
     elif w.ends > 0 and (w.ends - w.tick) * TICK < K.human_late:
         k += 3
     G = FieldArrays(
-        F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
+        F.length, F.width, F.solid_v, F.solid_h, F.solid_n, F.bump_box,
+        F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         K.human_radius, K.human_grown_h[k], K.human_grown_n[k], K.human_nav[k], K.human_nav_d[k],
         F.zone_v, F.zone_h, F.zone_n, np.zeros((0, 9)), F.other_mps, F.other_mps, F.route_mps,
         F.route_accel, F.nav_shut,

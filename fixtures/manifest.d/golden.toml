@@ -1,0 +1,53 @@
+fixture_version = 1
+
+[[fixture]]
+id = "GOLDEN-1-BOX"
+what = "digests of the nine box golden sessions, unmodified code"
+kept = "committed"
+path = "tests/golden/1/box"
+sha256 = "49d1abee7ad4045ea9778a6001916333ce348580fd2aba5613ad45d75743f642"
+bytes = 480032
+source = "captured by scripts/golden_capture.py, two equal runs per scenario"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "{python} scripts/golden_capture.py capture --commit a22e8e9 --physics-build 1 --variant box --goldens-to {out} --traces-to $(mktemp -d)"
+used_by = ["A-BASE-1"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "GOLDEN-1-CADHIST"
+what = "digests of G-KEYS and G-MATCH on the unmodified CAD build: historical, accidental physics"
+kept = "committed"
+path = "tests/golden/1/cadhist_accidental_physics"
+sha256 = "ca741f08ba5a9fe82aebff70cdd36ef014cf1363adf61402a9644b71400d5ca6"
+bytes = 402685
+source = "captured by scripts/golden_capture.py, two equal runs per scenario"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "{python} scripts/golden_capture.py capture --commit a22e8e9 --physics-build 1 --variant cad --goldens-to {out} --traces-to $(mktemp -d)"
+used_by = ["A-BASE-1", "A-G0-1"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "GOLDEN-1-TRACES-BOX"
+what = "poses, commands, hopper, wrist and points per tick of the nine box golden sessions"
+kept = "store"
+path = "golden/1/box"
+sha256 = "7b55b8d729b8249ebea8898bf3248f0642b0a322b44b7845d37e931888735859"
+bytes = 921526
+source = "captured by scripts/golden_capture.py, two equal runs per scenario"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "{python} scripts/golden_capture.py capture --commit a22e8e9 --physics-build 1 --variant box --traces-to {out} --goldens-to $(mktemp -d)"
+used_by = ["A-BASE-1"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "GOLDEN-1-TRACES-CADHIST"
+what = "the same for the two CAD sessions: historical, accidental physics"
+kept = "store"
+path = "golden/1/cad"
+sha256 = "0d8786a8d94a85deec91c32a407ad9a710daa13a35f542b214c98a0796d127fe"
+bytes = 1308452
+source = "captured by scripts/golden_capture.py, two equal runs per scenario"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "{python} scripts/golden_capture.py capture --commit a22e8e9 --physics-build 1 --variant cad --traces-to {out} --goldens-to $(mktemp -d)"
+used_by = ["A-BASE-1", "A-G0-1"]
+needed_from = "G-P0"

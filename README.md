@@ -134,9 +134,9 @@ a 6th robot uses the keyboard.
 ## Dashboard simulator
 
 A fake robot for the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`): an NT4
-server that publishes the `/dash/*` contract (dash/1.1, `caps` 15: FSD, ROBOTS, FSD_CMD and
-PATH_META) as our robot would, on the 2026 field among five human-like robots. A human-like driver
-has our robot in HUMAN, with `/dash/path` the learned driver's grey ghost; in FSD the learned
+server that publishes the `/dash/*` contract (dash/1.2, `caps` 31: FSD, ROBOTS, FSD_CMD,
+PATH_META, REFUSALS) as our robot would, on the 2026 field among five human-like robots. A
+human-like driver has our robot in HUMAN, with `/dash/path` the learned driver's grey ghost; in FSD the learned
 driver (version 3) drives to pickup and scoring spots in turn, or to a target tapped on the
 dashboard. `/dash/path` is the learned driver rolled 3 s forward in the simulator, other robots
 included, and `/dash/path/meta` goes with every path value at the same timestamp: the first
@@ -164,10 +164,16 @@ resting past the deadband is held at zero until it centres. `--scenario NAME` sc
 takeovers, refusals and timeouts (`tap-goto`, `errand`, `takeovers`, `refusals`, `no-route`,
 `covered`, `settle-timeout`, `safety-gave-up`, `auto`); the commands go out on the robot's own `/dash/cmd`.
 `--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown that runs while
-enabled and holds while disabled, `--no-fsd-caps` and `--fault <name>` (see `--help`) test the
-dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST). The contract lives in
+enabled and holds while disabled, `--no-fsd-caps` (`caps` 10) and `--fault <name>` (see `--help`)
+test the dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST). The contract lives in
 `pwrdrive/dash_sim/contract.py`, FSD's rules in `fsd.py` (a pure calculator), the tracker in
 `perception.py`.
+
+`/dash/fsd/refusal` (section 9.6) carries every engage refused in HUMAN: a counter, the reason as
+an ack code (1 not allowed now, 6 the engage check) and the source (0 the driver's own control,
+1 `fsd.goto`, at its ack's timestamp). The counter is 1 for a boot's first refusal and wraps from
+255 to 0; until then the topic is not published. A cancelled check, a replayed nonce, answers 2 to
+5 and anything outside HUMAN publish nothing, and neither does `--no-fsd-caps`.
 
 **Version 3 fails the engage check on most first plans on 2026.** From where the human-like
 driver leaves the robot, a go-to-then-stop tap about 3 m away was refused on 18 of 36 tries, 16
@@ -175,6 +181,58 @@ of them because the filter had to stop or replace the plan to keep it off a stru
 play from a random start was refused 14 times in 19. So the driver's own engage control skips the
 check (a "should" in the spec) unless `--check-driver-engage` is given, or FSD stretches would
 mostly not start.
+
+`--stick` puts a person on our robot: the flightstick (10f5:7055, F2 firmware, PC mode) drives it
+instead of the human-like driver. The stick takes FSD back by the takeover rule (15% for 100 ms,
+50% at once), so `--takeover` and `--scenario` do not apply, and the cycle (default `HUMAN:3600`)
+takes PARKED, AUTO and HUMAN only. The bindings are 2026Rebuilt's `SwerveMoveTeleop` on one
+stick, field relative: forward is -axis 1, left -axis 0, counter-clockwise -axis 2 (the robot
+turns with its left stick), and the driving deadband is the robot's 5%, rescaled to full
+deflection as its `LocalMath.deadband` does (`--stick-deadband`). No button drives: on the robot
+B5 and B6 (0-based 4 and 5) re-zero the driver-relative heading, which a field-relative sim has
+no use for. FSD's takeover rule and no-drift latch read the raw stick, the latch with its own 8%
+deadband. `--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis` move an axis,
+and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one.
+
+The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
+press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.35 s apart
+(`--stick-double-press-s`) engage FSD's own play from HUMAN behind the engage check of a
+`fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
+first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
+lone press does nothing. While FSD is engaged, or an engage check is pending, one press ends it
+with `DRIVER_TAKEOVER` (or cancels the check), whatever started it, and a `fsd.goto` read in the
+same loop is answered 1. Presses come in bursts, each within the window of the one before. A burst
+that has cancelled cannot engage, and the presses right after a burst's own engage do not cancel
+it, but any press cancels what the dashboard started, even between two presses. Both presses of
+an engage must come from one unbroken stream of reports, the second no more than 100 ms ago; a
+cancel counts however late it is read. The stick takes over at any time. With `--no-fsd-caps` the
+wheel does nothing. A refused engage goes out on `/dash/fsd/refusal` with source 0 and
+changes nothing else on NT; the reason in words goes to the log and, with `--record`, to
+`debug/stick`. The dashboard's `fsd.goto` still engages a go-to-then-stop trip.
+Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot
+is PARKED): the wheel is an endless encoder on axis 7 (the Dial, `--stick-trim-axis`) that
+wraps from +1 to -1, its change from report to report is taken the short way round the seam (none
+across a lost stick or 100 ms without a report), added up over the loop, scaled by
+`--stick-stance-gain` (1000 points per unit of axis, a guess until a roll is measured; negative
+reverses it) and sent in whole steps of `--stick-stance-step` (5), the rest carried. The stance
+is echoed on `/dash/fsd` and changes nothing in how FSD drives on this branch. Version 3's own
+play, once engaged, ran 30 s from each of 24 spots our human-like driver left it, with no crash
+and no end; the engage check refused 13 of those 24 starts, all for the safety filter stopping or
+replacing the first plan within 1.5 s.
+
+A thread reads every report (`pwrdrive/dash_sim/stick.py`). Each 20 ms loop takes all of them at
+once, so that axes and presses are of one moment, and drives by the newest, zero input if it is
+older than 100 ms. That command goes to the robot every loop, as on the real one, and is what the
+learned driver sees as the last action when FSD engages. The stick is opened
+shared, so the dashboard reads it at the same time (on macOS hidapi seizes a device unless told
+not to), and only read: nothing in the simulator can send it an output or feature report, as the
+dashboard must stay the stick's only sender. Unplugged, the robot gets zero input, a line on
+stderr says so, and the stick is tried every 0.5 s until reports come again.
+`python -m pwrdrive.dash_sim.stick` prints the report rate, axes and buttons for 5 s.
+
+```sh
+uv run python -m pwrdrive.dash_sim --host 0.0.0.0 --stick
+```
 
 `--record PATH.wpilog` logs the run for replay, through ntcore's own entry data log: every `/dash`
 topic and every `/.schema/struct:*` schema, each value at its NT timestamp (integer µs, the same

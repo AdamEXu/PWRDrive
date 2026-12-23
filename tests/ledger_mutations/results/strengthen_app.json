@@ -1,0 +1,899 @@
+{
+ "package": "strengthen_app",
+ "mutations": [
+  {
+   "key": "bf4c35b939ba7091",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "after the match the driver still drives",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:103: assert (ended.applied[COLLECT + 1 :, DRIVER] == 0.0).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10c38db30>()\n +    where <built-in method all of numpy.ndarray object at 0x10c38db30> = array([[1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]) == 0.0.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 74.1
+  },
+  {
+   "key": "0b1b2a94bc037507",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "after the match the intake still takes the driver's command",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:118: assert ended.amps[stop - 20 :] == pytest.approx(4.8, abs=0.1)",
+     "message": "AssertionError: assert array([-4.7  ...  4.87691285]) == 4.8 \u00b1 0.1\n  \n  comparison failed\n  Obtained: [-4.7        -4.7        -4.7        -4.7        -4.7        -4.7\\n -4.7        -4.7        -4.7        -4.7        -4.7        -4.7\\n -4.7        -4.7        -4.7        -4.7        -4.7        -4.7\\n -4.7        -4.7        -4.7        -4.7        15.         15.\\n 15.         15.         15.         15.         15.         15.\\n 15.         15.         15.         15.         15.         15.\\n 15.         15.         15.         15.         15.         15.\\n 15.         15.         15.     "
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 67.9
+  },
+  {
+   "key": "623c4d510209cbf0",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "after the match unclog still throws the ball out",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_unclog_and_stow_do_nothing_for_a_human_robot_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:135: assert (ended.balls[-UNCLOG:] == 1).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x1123c9230>()\n +    where <built-in method all of numpy.ndarray object at 0x1123c9230> = array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,\\n       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,\\n       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) == 1.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 57.2
+  },
+  {
+   "key": "b3fb2179a70fb69b",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "after the match the driver can still stow the arm",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_unclog_and_stow_do_nothing_for_a_human_robot_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:136: assert ended.arm[-UNCLOG:].max() < 0.1005, \"the arm went above MIDDLE\"",
+     "message": "AssertionError: the arm went above MIDDLE\nassert np.float64(0.28452917074697165) < 0.1005\n +  where np.float64(0.28452917074697165) = <built-in method max of numpy.ndarray object at 0x1074ec990>()\n +    where <built-in method max of numpy.ndarray object at 0x1074ec990> = array([0.09384375, 0.09384375, 0.09432375, 0.09528375, 0.09672375,\\n       0.09864375, 0.10104375, 0.10379007, 0.106729...66, 0.26269439, 0.26584805, 0.26887053, 0.27176691,\\n       0.27454222, 0.27720139, 0.27974922, 0.28219033, 0.28452917]).max"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 42.1
+  },
+  {
+   "key": "a3fde947c8559bd4",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "after the match the ball path runs on and fires the ball in it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:110: assert [k for _, k in ended.events] == [\"CAPTURE\"]",
+     "message": "AssertionError: assert ['CAPTURE', '...D', 'ARRIVAL'] == ['CAPTURE']\n  \n  Left contains 2 more items, first extra item: 'FIRED'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 39.6
+  },
+  {
+   "key": "0cafece3d581de69",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the controls come back one tick after the end of the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:103: assert (ended.applied[COLLECT + 1 :, DRIVER] == 0.0).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10742c450>()\n +    where <built-in method all of numpy.ndarray object at 0x10742c450> = array([[0., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]) == 0.0.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 45.3
+  },
+  {
+   "key": "6633e1da36c29948",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "only every second tick after the match is gated",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:103: assert (ended.applied[COLLECT + 1 :, DRIVER] == 0.0).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10f0e1bf0>()\n +    where <built-in method all of numpy.ndarray object at 0x10f0e1bf0> = array([[0., 0., 0.],\\n       [1., 0., 0.],\\n       [0., 0., 0.],\\n       [1., 0., 0.],\\n       [0., 0., 0.],\\n       [1., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]) == 0.0.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 54.5
+  },
+  {
+   "key": "af7215db98fdc713",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the end of the match stops the scripted robots and not the drivers",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:103: assert (ended.applied[COLLECT + 1 :, DRIVER] == 0.0).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10aef4cf0>()\n +    where <built-in method all of numpy.ndarray object at 0x10aef4cf0> = array([[1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0., 0.],\\n       [1., 0...[0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.],\\n       [0., 0., 0.]]) == 0.0.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 58.6
+  },
+  {
+   "key": "c17c736bd5b50540",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the flywheel stays commanded after the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:116: assert ended.amps[COLLECT] == pytest.approx(-4.7, abs=0.1)",
+     "message": "AssertionError: assert np.float64(-0...1084989171585) == -4.7 \u00b1 0.1\n  \n  comparison failed\n  Obtained: -0.00301084989171585\n  Expected: -4.7 \u00b1 0.1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 51.8
+  },
+  {
+   "key": "d2fc326cb8524c69",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the index motor keeps running under the ball in the path after the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:116: assert ended.amps[COLLECT] == pytest.approx(-4.7, abs=0.1)",
+     "message": "AssertionError: assert np.float64(7.300000000000001) == -4.7 \u00b1 0.1\n  \n  comparison failed\n  Obtained: 7.300000000000001\n  Expected: -4.7 \u00b1 0.1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 41.6
+  },
+  {
+   "key": "59f20eb0428ce9c9",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "a halted path still carries its ball to the muzzle",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:112: assert (ended.ball_at[COLLECT:] == ended.ball_at[last]).all(), \"the ball still moves\"",
+     "message": "AssertionError: the ball still moves\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10a063a50>()\n +    where <built-in method all of numpy.ndarray object at 0x10a063a50> = array([0.27108542, 0.27789185, 0.28469828, 0.29150471, 0.29831115,\\n       0.30511758, 0.31192401, 0.31873044, 0.325536...37, 0.74870737, 0.74870737, 0.74870737, 0.74870737,\\n       0.74870737, 0.74870737, 0.74870737, 0.74870737, 0.74870737]) == np.float64(0.2642789918649194).all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 37.2
+  },
+  {
+   "key": "1f83385e5630fd21",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the end of the match stops scripted robots too",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:149: assert (ended.applied[held, SCRIPTED] == (1.0, 0.0, 0.0)).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x1128b7090>()\n +    where <built-in method all of numpy.ndarray object at 0x1128b7090> = array([[1., 0...[0., 0., 0.]]) == (1.0, 0.0, 0.0)\n      \n      Use -v to get more diff.all"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 28.3
+  },
+  {
+   "key": "b09fed7bf85bd251",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the command queued before the end is dropped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:144: assert ended.applied[COLLECT, DRIVER].tolist() == [1.0, 0.0, 0.0]",
+     "message": "AssertionError: assert [0.0, 0.0, 0.0] == [1.0, 0.0, 0.0]\n  \n  At index 0 diff: 0.0 != 1.0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 34.9
+  },
+  {
+   "key": "76c3ad23e94603db",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the arm of a stopped robot stays down in place of rising to MIDDLE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:145: assert ended.arm[COLLECT] < 0.012 and ended.arm[-1] == pytest.approx(0.095, abs=0.005)",
+     "message": "AssertionError: assert (np.float64(0.00884246170352744) < 0.012 and np.float64(0....4246170352744) == 0.095 \u00b1 0.005\n  \n  comparison failed\n  Obtained: 0.00884246170352744\n  Expected: 0.095 \u00b1 0.005)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 36.8
+  },
+  {
+   "key": "0b38e24352722138",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "the shooter wheels fall to idle speed after the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scripted_robots_running": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:146: assert ended.wheel_setpoint[-1] == pytest.approx(2481.0, abs=15.0)",
+     "message": "AssertionError: assert np.float64(1500.0) == 2481.0 \u00b1 15\n  \n  comparison failed\n  Obtained: 1500.0\n  Expected: 2481.0 \u00b1 15"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 40.2
+  },
+  {
+   "key": "e76d3d577063e7cf",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the pad's control map is not printed at startup",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...d panel 0px)'] == ['control sou...lative)', ...]\n  \n  At index 4 diff: 'note: window scaled to fit the display: top-down 1600x900 -> 1008x566 (desktop 1024x768, feed panel 0px)' != 'controller (switch_pro):'\n  Right contains 6 more items, first extra item: '  RIGHT stick    drive (field-relative)'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 9.3
+  },
+  {
+   "key": "7a532d7a1f03dc6f",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the summary of who drives what is not printed at startup",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:981: assert expected[0] in lines, f\"no summary before the first frame: {lines}\"",
+     "message": "AssertionError: no summary before the first frame: ['controller (switch_pro):', '  RIGHT stick    drive (field-relative)', \"  LEFT stick X   rotate   [4765 layout \u2014 the real robot's]\", '  ZR / R         intake \u2014 TOGGLE on/off (latches, like the DS switch)', '  A / Y          extake / unclog', '  X              hold to stow the intake fully (idles at MID otherwise)', '  ZL / L         manual fire (only with shooting.manual_fire; shooting is otherwise automatic)', 'note: window scaled to fit the display: top-down 1600x900 -> 1008x566 (desktop 1024x768, feed panel 0px)']\nassert 'control sources:'"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "1b53c04dfa7cf98d",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the map shown is the generic one, not the connected pad's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...lative)', ...] == ['control sou...lative)', ...]\n  \n  At index 4 diff: 'controller (generic):' != 'controller (switch_pro):'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 6.9
+  },
+  {
+   "key": "01df9188372aab3f",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the map names the wrong sticks under the 4765 layout",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...lative)', ...] == ['control sou...lative)', ...]\n  \n  At index 5 diff: '  LEFT stick     drive (field-relative)' != '  RIGHT stick    drive (field-relative)'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "68e78303840088fd",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the last line of the map is missing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...lative)', ...] == ['control sou...lative)', ...]\n  \n  At index 10 diff: 'note: window scaled to fit the display: top-down 1600x900 -> 1008x566 (desktop 1024x768, feed panel 0px)' != '  ZL / L         manual fire (only with shooting.manual_fire; shooting is otherwise automatic)'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "89930c4f9ccfc7df",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "no controller detected is said when there is one, and not said when there is none",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...h_pro):', ...] == ['control sou...lative)', ...]\n  \n  At index 4 diff: '  (no controller detected \u2014 plug one in and it takes over live)' != 'controller (switch_pro):'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "b28890c0c288fe6d",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the summary names the configured source, not the one that drives",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...lative)', ...] == ['control sou...lative)', ...]\n  \n  At index 1 diff: \"  R0 ours [blue] <- human  'Nintendo Switch Pro Controller'\" != \"  R0 ours [blue] <- pad0:switch_pro  'Nintendo Switch Pro Controller'\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 9.9
+  },
+  {
+   "key": "982c4bf5dc19438a",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the summary no longer names the pad",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...lative)', ...] == ['control sou...lative)', ...]\n  \n  At index 1 diff: '  R0 ours [blue] <- pad0:switch_pro' != \"  R0 ours [blue] <- pad0:switch_pro  'Nintendo Switch Pro Controller'\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 9.0
+  },
+  {
+   "key": "84e0825e320dbc0e",
+   "row": "LOOP-11",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "only the first robot gets a source line",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_app_e2e.py::test_startup_prints_the_source_summary_and_the_pad_control_map_lines": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_app_e2e.py:983: assert lines[start : start + len(expected)] == expected",
+     "message": "AssertionError: assert ['control sou...switch)', ...] == ['control sou...lative)', ...]\n  \n  At index 2 diff: 'controller (switch_pro):' != '  R1 mate [blue] <- idle'\n  Right contains one more item: '  ZL / L         manual fire (only with shooting.manual_fire; shooting is otherwise automatic)'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_app_e2e.py": "e33f89dc4452f151ceb8466892a4f446748ee947cd115fb8816ce0c71600823a"
+   },
+   "seconds": 8.2
+  },
+  {
+   "key": "2b711792dfc69f7b",
+   "row": "LOOP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the help goes after 2 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:264: assert ux.overlay(now=now).help_visible, f\"gone at {now} s\"",
+     "message": "AssertionError: gone at 2.5 s\nassert False\n +  where False = HudOverlayState(pulse=0.0, teleop_flash=False, help_visible=False, feeds_available=True, toasts=(), auton_name=None, s...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).help_visible\n +    where HudOverlayState(pulse=0.0, teleop_flash=False, help_visible=False, feeds_available=True, toasts=(), auton_name=None, s...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=2.5)\n +      where"
+    },
+    "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:283: assert [now for now, shown in up.items() if shown][-1] == 4.98",
+     "message": "AssertionError: assert 1.98 == 4.98"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "c8fbdd6ba2579883",
+   "row": "LOOP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the help stays longer than 5 s by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:267: assert not ux.overlay(now=now).help_visible, f\"still up at {now} s\"",
+     "message": "AssertionError: still up at 5.0 s\nassert not True\n +  where True = HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).help_visible\n +    where HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=5.0)\n +     "
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "b1f1e5c81fc709d4",
+   "row": "LOOP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the help goes before 5 s by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:264: assert ux.overlay(now=now).help_visible, f\"gone at {now} s\"",
+     "message": "AssertionError: gone at 4.98 s\nassert False\n +  where False = HudOverlayState(pulse=0.9600000000000009, teleop_flash=False, help_visible=False, feeds_available=True, toasts=(), aut...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).help_visible\n +    where HudOverlayState(pulse=0.9600000000000009, teleop_flash=False, help_visible=False, feeds_available=True, toasts=(), aut...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=4.98)\n +      whe"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "f30cb58bc21a3d84",
+   "row": "LOOP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the help never goes by itself",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_first_run_help_hides_at_exactly_the_default_duration": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:267: assert not ux.overlay(now=now).help_visible, f\"still up at {now} s\"",
+     "message": "AssertionError: still up at 5.0 s\nassert not True\n +  where True = HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()).help_visible\n +    where HudOverlayState(pulse=1.0, teleop_flash=False, help_visible=True, feeds_available=True, toasts=(), auton_name=None, st...o_human=False, shot_msg=None, muzzle_flashes=(), tracers=(), hub_pulses=(), score_pulse=(False, False), you_markers=()) = overlay(now=5.0)\n +     "
+    },
+    "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:283: assert [now for now, shown in up.items() if shown][-1] == 4.98",
+     "message": "AssertionError: assert 5.18 == 4.98"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "f69b104c6339719d",
+   "row": "LOOP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the five seconds count from the start of pygame, so a slow start eats them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:283: assert [now for now, shown in up.items() if shown][-1] == 4.98",
+     "message": "AssertionError: assert 1.98 == 4.98"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 2.9
+  },
+  {
+   "key": "355a70341fed31af",
+   "row": "LOOP-12",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the app overrides the default duration",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_ux_app.py::test_the_running_app_shows_the_help_for_its_first_five_seconds": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_ux_app.py:283: assert [now for now, shown in up.items() if shown][-1] == 4.98",
+     "message": "AssertionError: assert 5.18 == 4.98"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_ux_app.py": "72ddfcb23cda827a7f10ffde83e7b08bd1cac31b4670bf24ff670c6f3f994753"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "0579fef7689119bb",
+   "row": "CTL-04",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "on an Xbox or unknown pad the south button stows, not the north one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:592: assert pad.poll().stow is (button == north), f\"button {button}\"",
+     "message": "AssertionError: button 0\nassert True is (0 == 3)\n +  where True = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=True).stow\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=True) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x107083470>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "fa4fae8433c0052f",
+   "row": "CTL-04",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "on a Pro Controller the west button stows, not the north one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:592: assert pad.poll().stow is (button == north), f\"button {button}\"",
+     "message": "AssertionError: button 2\nassert False is (2 == 2)\n +  where False = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False).stow\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x106275190>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "c83bba7f34b77ee1",
+   "row": "CTL-04",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the button does nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:592: assert pad.poll().stow is (button == north), f\"button {button}\"",
+     "message": "AssertionError: button 3\nassert False is (3 == 3)\n +  where False = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False).stow\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x107e54a40>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "8248849fc5bb1968",
+   "row": "CTL-04",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the stow latches: letting go does not bring the arm back",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:594: assert pad.poll().stow is False, f\"button {button} released\"",
+     "message": "AssertionError: button 3 released\nassert True is False\n +  where True = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=True).stow\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=True) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x107798920>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "f699b540027f6a94",
+   "row": "CTL-04",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the stow lasts for the press only, not while the button is held",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:610: assert arm_after(150) == pytest.approx(top, abs=0.02)",
+     "message": "AssertionError: assert 0.0937503218131248 == 0.338 \u00b1 0.02\n  \n  comparison failed\n  Obtained: 0.0937503218131248\n  Expected: 0.338 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "dbcd53e1577f26af",
+   "row": "CTL-04",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "SDL's label row moves the stow of a Pro Controller to its west button",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:592: assert pad.poll().stow is (button == north), f\"button {button}\"",
+     "message": "AssertionError: button 2\nassert False is (2 == 2)\n +  where False = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False).stow\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x109628b60>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 5.4
+  },
+  {
+   "key": "74a7deabdd920236",
+   "row": "CTL-04",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the held button lowers the arm in place of stowing it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_north_face_button_held_stows_to_top": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:610: assert arm_after(150) == pytest.approx(top, abs=0.02)",
+     "message": "AssertionError: assert 0.00884246170352744 == 0.338 \u00b1 0.02\n  \n  comparison failed\n  Obtained: 0.00884246170352744\n  Expected: 0.338 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 5.6
+  },
+  {
+   "key": "f0eb1bd0d156f742",
+   "row": "CTL-07",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "a pad that comes back starts the intake it left running",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_unplug_clears_the_intake_latch": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:642: assert [ours.poll().intake_active for _ in range(3)] == [False] * 3",
+     "message": "AssertionError: assert [True, True, True] == [False, False, False]\n  \n  At index 0 diff: True != False\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "5640525ddc6ea7e2",
+   "row": "CTL-07",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "a trigger held at the unplug swallows the first press after the pad is back",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_a_trigger_already_held_when_the_pad_returns_counts_as_a_press": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:659: assert ours.poll().intake_active",
+     "message": "AssertionError: assert False\n +  where False = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False).intake_active\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x10c53c920>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "6296324364708878",
+   "row": "CTL-07",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "the unplug goes round the source's own clean up",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_unplug_clears_the_intake_latch": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:642: assert [ours.poll().intake_active for _ in range(3)] == [False] * 3",
+     "message": "AssertionError: assert [True, True, True] == [False, False, False]\n  \n  At index 0 diff: True != False\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "8849fb71c57068fc",
+   "row": "CTL-07",
+   "file": "pwrdrive/control/hid.py",
+   "breaks": "one pad unplugged stops the intake of another driver",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_hid.py::test_unplug_clears_the_intake_latch": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_hid.py:643: assert other.poll().intake_active, \"another driver's intake stopped\"",
+     "message": "AssertionError: another driver's intake stopped\nassert False\n +  where False = RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False).intake_active\n +    where RobotCommand(vx=-0.0, vy=-0.0, omega=-0.0, intake_active=False, extake=False, shoot=False, stow=False) = poll()\n +      where poll = <pwrdrive.control.hid.HidSource object at 0x10676ef60>.poll"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
+    "tests/test_hid.py": "fb574117dfcd95d71d591061b817269acc1a6fdd1eae2daf48b03b289bf0e30d"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "383af052aa82ae00",
+   "row": "LOOP-08",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the roller of a halted robot spins",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gating.py::test_human_controls_zeroed_and_mechanism_halts_after_match_end": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gating.py:116: assert ended.amps[COLLECT] == pytest.approx(-4.7, abs=0.1)",
+     "message": "AssertionError: assert np.float64(13.8) == -4.7 \u00b1 0.1\n  \n  comparison failed\n  Obtained: 13.8\n  Expected: -4.7 \u00b1 0.1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_gating.py": "9f3c995f213993299d6e232582a479a577da1e044f17db2c77a13b35ae31e967"
+   },
+   "seconds": 46.1
+  }
+ ]
+}

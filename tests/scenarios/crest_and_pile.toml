@@ -1,0 +1,20 @@
+# One robot crawls onto a bump and strands on its crest. The other is set down on the staged balls.
+[[case]]
+id = "crest_and_pile"
+ticks = 330
+drive = [{ robot = 0, chassis = [0.5, 0.0, 0.0] }]
+place = [{ robot = 1, pose = [8.27, 4.03, 0.0], z = 0.42 }]
+
+[case.config.fuel]
+pool_size = 130
+depot_count = 0
+chute_count = 0
+preload = 0
+
+[[case.config.robots]]
+name = "crest"
+start_pose = [2.4, 2.4, 0.0]
+
+[[case.config.robots]]
+name = "pile"
+start_pose = [2.4, 6.6, 0.0]

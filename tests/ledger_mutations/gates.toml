@@ -1,0 +1,463 @@
+# --- env.sh
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run"]
+file = "scripts/gates/env.sh"
+old = '''git status --porcelain --untracked-files=all'''
+new = '''git status --porcelain --untracked-files=no'''
+breaks = "an untracked file, which pytest or Python may load, does not make the tree dirty"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run"]
+file = "scripts/gates/env.sh"
+old = '''git status --porcelain --untracked-files=all'''
+new = '''git status --porcelain'''
+breaks = "a git setting that hides untracked files hides them from the gate too"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run"]
+file = "scripts/gates/env.sh"
+old = '''grep '^[a-zS]')'''
+new = '''grep '^[a-z]')'''
+breaks = "a change behind git's skip-worktree bit is not seen"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run",
+         "tests/test_gate_scripts.py::test_g_p0_refuses_a_dirty_tree"]
+file = "scripts/gates/env.sh"
+old = '''$(printf '%s\n' "$changes" | head -20)"
+        return 1'''
+new = '''$(printf '%s\n' "$changes" | head -20)"'''
+breaks = "a dirty tree is a warning, and the run starts"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run"]
+file = "scripts/gates/env.sh"
+old = '''unset GATE MACHINE RUN_ID EVID FX
+'''
+new = '''
+'''
+breaks = "after a refusal the variables of an earlier run are still set, and commands write into its folder"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_never_reuses_an_evidence_folder"]
+file = "scripts/gates/env.sh"
+old = '''if ! mkdir "$evidence/$run_id"; then'''
+new = '''if ! mkdir -p "$evidence/$run_id"; then'''
+breaks = "a second run with the same id writes into the first one's folder"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_sets_the_five_variables_and_a_new_evidence_folder"]
+file = "scripts/gates/env.sh"
+old = '''run_id="$(date -u +%Y%m%dT%H%M%SZ)'''
+new = '''run_id="$(date +%Y%m%dT%H%M%SZ)'''
+breaks = "the run id holds local time and calls it UTC"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_sets_the_five_variables_and_a_new_evidence_folder"]
+file = "scripts/gates/env.sh"
+old = '''export GATE="$gate" MACHINE="$machine" RUN_ID="$run_id" EVID="$evidence/$run_id" FX="$fx"'''
+new = '''export GATE="$gate" MACHINE="$machine" RUN_ID="$run_id" EVID="$evidence" FX="$fx"'''
+breaks = "EVID is the gate's folder, so every run of the gate writes into one place"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_evidence_goes_beside_the_fixture_store_unless_told_otherwise"]
+file = "scripts/gates/env.sh"
+old = '''$(dirname "$(dirname "$fx")")/evidence}'''
+new = '''$(dirname "$fx")/evidence}'''
+breaks = "the default evidence folder is inside the fixtures folder"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_what_would_measure_something_else"]
+file = "scripts/gates/env.sh"
+old = '''"${PYTHONPATH:-}${PYTEST_ADDOPTS:-}${PYTEST_PLUGINS:-}"'''
+new = '''"${PYTHONPATH:-}${PYTEST_PLUGINS:-}"'''
+breaks = "PYTEST_ADDOPTS from the caller's shell can deselect the tests of a gate"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_refuses_what_would_measure_something_else"]
+file = "scripts/gates/env.sh"
+old = '''if [ "$(pwd -P)" != "$root" ]; then'''
+new = '''if [ -z "$root" ]; then'''
+breaks = "env.sh of one checkout can be sourced in another folder, whose files the commands then use"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_names_the_machine_from_its_model_and_refuses_another"]
+file = "scripts/gates/env.sh"
+old = '''        *) _gate_refuse "'$model' is neither the M3 Max nor the M1 Pro"
+           return 1 ;;'''
+new = '''        *) machine=m3max ;;'''
+breaks = "any other machine is recorded as the development Mac"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_env_run_instead_of_sourced_starts_no_run"]
+file = "scripts/gates/env.sh"
+old = '''"" | *:file | *:file:*) ;;'''
+new = '''*) ;;'''
+breaks = "running env.sh under zsh makes a run that nobody can use or close"
+
+# --- close.py
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_one_failing_check_fails_the_gate_and_the_others_still_run"]
+file = "scripts/gates/close.py"
+old = '''return "pass" if record["exit_code"] == 0 else "fail"'''
+new = '''return "pass" if record["exit_code"] in (0, 1) else "fail"'''
+breaks = "a check that exits 1, as pytest does when tests fail, is recorded as passed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_check_that_dies_or_cannot_start_is_a_failure"]
+file = "scripts/gates/close.py"
+old = '''return "pass" if record["exit_code"] == 0 else "fail"'''
+new = '''return "pass" if record["exit_code"] <= 0 else "fail"'''
+breaks = "a check killed by a signal is recorded as passed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_check_that_failed_once_stays_failed_when_it_passes_later"]
+file = "scripts/gates/close.py"
+old = '''results = [r["result"] for r in records if r["id"] == check.id]'''
+new = '''results = [r["result"] for r in records if r["id"] == check.id][-1:]'''
+breaks = "a failing check can be repeated until it passes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_check_that_was_left_out_or_killed_midway_fails_the_gate"]
+file = "scripts/gates/close.py"
+old = '''(unmeasured if check.numbers else failed).append(f"{check.id} did not run")'''
+new = '''pass'''
+breaks = "a check that was left out is not missed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_check_that_was_left_out_or_killed_midway_fails_the_gate"]
+file = "scripts/gates/close.py"
+old = '''            records.append(record | {"why": "started and never finished"})
+            continue'''
+new = '''            continue'''
+breaks = "a check that was killed before it had a result is reported as never started, its log unmentioned"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_no_other_command_and_no_word_can_stand_for_a_check"]
+file = "scripts/gates/close.py"
+old = '''if not f"{' '.join(command)} ".startswith(f"{check.runs} "):'''
+new = '''if check.runs not in " ".join(command):'''
+breaks = "a shell line that merely mentions the check's command counts as the check"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_log_edited_after_its_check_fails_the_gate"]
+file = "scripts/gates/close.py"
+old = '''if sha256(log) == record["log_sha256"]:'''
+new = '''if log.exists():'''
+breaks = "a log can be edited between its check and the closing of the run"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_tree_that_changed_during_the_run_fails_the_gate"]
+file = "scripts/gates/close.py"
+old = '''    if head != run.start["commit"]:'''
+new = '''    if not head:'''
+breaks = "a commit made during the run is not noticed, and later checks saw other code"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_tree_that_changed_during_the_run_fails_the_gate"]
+file = "scripts/gates/close.py"
+old = '''"--porcelain", "--no-renames", "--untracked-files=all"'''
+new = '''"--porcelain", "--untracked-files=all"'''
+breaks = "a file moved out of the mutation results into the product counts as a change of the results"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_tree_that_changed_during_the_run_fails_the_gate"]
+file = "scripts/gates/close.py"
+old = '''    return wrong + [line for line in status if line not in ours], ours'''
+new = '''    return wrong, ours'''
+breaks = "product code edited during the run does not fail the gate"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_the_mutation_audit_may_rewrite_its_results_and_the_run_says_so"]
+file = "scripts/gates/close.py"
+old = '''WRITTEN_BY_THE_WALK = ("tests/ledger_mutations/results/",)'''
+new = '''WRITTEN_BY_THE_WALK = ("tests/ledger_mutations/none/",)'''
+breaks = "the walk's own mutation audit makes the gate fail"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/close.py"
+old = '''return "measured" if len(record["numbers"]) >= check.numbers[1] else "not measured"'''
+new = '''return "measured" if record["exit_code"] == 0 else "not measured"'''
+breaks = "a measurement that wrote nothing and exits 0 counts as measured"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden"]
+file = "scripts/gates/close.py"
+old = '''return "measured" if len(record["numbers"]) >= check.numbers[1] else "not measured"'''
+new = '''return "measured" if record["exit_code"] == 0 else "not measured"'''
+breaks = "a MEASURE that exits non-zero keeps the gate from passing"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden"]
+file = "scripts/gates/close.py"
+old = '''{"exit_code": r.get("exit_code"), "says": r.get("measured", [])}'''
+new = '''{"exit_code": 0, "says": r.get("measured", [])}'''
+breaks = "the committed list hides that a MEASURE failed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_run_json_holds_the_hash_of_every_evidence_file"]
+file = "scripts/gates/close.py"
+old = '''for p in sorted(run.evid.rglob("*"))'''
+new = '''for p in sorted(run.evid.glob("*"))'''
+breaks = "the logs and reports in subfolders of the evidence have no hash"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_appending_keeps_every_earlier_entry_byte_for_byte"]
+file = "scripts/gates/close.py"
+old = '''new.write_text(f"{text}{',' if runs else ''}\n{block}{TAIL}")'''
+new = '''new.write_text(f"{HEAD.format(gate)}\n{block}{TAIL}")'''
+breaks = "a new run replaces the list of earlier ones"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_appending_keeps_every_earlier_entry_byte_for_byte"]
+file = "scripts/gates/close.py"
+old = '''    append(ledger, gate, {'''
+new = '''    if result == "pass": append(ledger, gate, {'''
+breaks = "a failed run is not listed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_list_whose_earlier_entries_were_changed_is_refused"]
+file = "scripts/gates/close.py"
+old = '''        if entry.get("previous") != before:'''
+new = '''        if "previous" not in entry:'''
+breaks = "an earlier failure can be edited into a pass, or removed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_closed_run_takes_no_more_checks_and_is_not_closed_twice"]
+file = "scripts/gates/close.py"
+old = '''        if (evid / "run.json").exists():'''
+new = '''        if (evid / "run.json").is_dir():'''
+breaks = "checks can be added to a run whose evidence was already hashed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_run_that_was_never_closed_is_named_by_the_next_one"]
+file = "scripts/gates/close.py"
+old = '''return [p.name for p in others if not (p / "run.json").exists()]'''
+new = '''return [p.name for p in others if (p / "run.json").exists()]'''
+breaks = "a failing run that was abandoned leaves no mark"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_close_needs_the_variables_of_env_sh_and_the_folder_it_made"]
+file = "scripts/gates/close.py"
+old = '''            if start[name] != value:'''
+new = '''            if name not in start:'''
+breaks = "a run can be closed under another gate's name"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else"]
+file = "scripts/gates/close.py"
+old = '''    listing = git("ls-files", "-s", "--", *PHYSICS)'''
+new = '''    listing = git("ls-files", "--", *PHYSICS)'''
+breaks = "the physics digest holds file names only, and stays when the physics changes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else"]
+file = "scripts/gates/close.py"
+old = '''    listing = git("ls-files", "-s", "--", *PHYSICS)'''
+new = '''    listing = git("ls-files", "-s")'''
+breaks = "the physics digest moves with every commit, so equal physics cannot be recognised"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else"]
+file = "scripts/gates/close.py"
+old = '''"pwrdrive/assets",
+           "assets/field")'''
+new = '''"pwrdrive/assets")'''
+breaks = "another field file gives the same physics digest"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/close.py"
+old = '''("rt0_*win.csv", 4)'''
+new = '''("rt0_*win.csv", 1)'''
+breaks = "A-RT-0 counts as measured after one of its four ways"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/close.py"
+old = '''path.stat().st_size > 0 and ('''
+new = '''path.is_file() and ('''
+breaks = "an empty file counts as numbers"
+
+# --- g_p0.sh and measure.sh
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_g_p0_runs_the_block_of_the_spec_in_order_and_passes"]
+file = "scripts/gates/g_p0.sh"
+old = '''--no-skips -k "not visible"'''
+new = '''--no-skips'''
+breaks = "A-COL-1 also runs the visible nodes, which are known to fail and are a MEASURE"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_g_p0_runs_the_block_of_the_spec_in_order_and_passes"]
+file = "scripts/gates/g_p0.sh"
+old = '''scripts/gates/a_base_6.sh "$EVID" --capture'''
+new = '''scripts/gates/a_base_6.sh "$EVID"'''
+breaks = "the log replay is compared at the gate where its baseline is captured"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_g_p0_without_a_script_of_another_package_says_so_and_starts_nothing"]
+file = "scripts/gates/g_p0.sh"
+old = '''for script in inherited.sh measure.sh a_base_6.sh a_rt_0.sh; do'''
+new = '''for script in inherited.sh measure.sh; do'''
+breaks = "a missing script is found only when its turn comes, hours into the run"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_an_interrupted_gate_is_closed_as_failed_and_listed"]
+file = "scripts/gates/g_p0.sh"
+old = '''trap 'trap "" INT TERM HUP; close; exit 1' INT TERM HUP'''
+new = '''trap 'exit 1' INT TERM HUP'''
+breaks = "a gate that was interrupted leaves no entry"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden"]
+file = "scripts/gates/measure.sh"
+old = '''        if word != "PASS":'''
+new = '''        if word == "PASS":'''
+breaks = "the measurement names the good cases and leaves out the bad ones"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/measure.sh"
+old = '''"$name" "$out.unfinished"; then'''
+new = '''"$name" "$out"; then'''
+breaks = "numbers of a measurement that crashed are taken for whole"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass"]
+file = "scripts/gates/measure.sh"
+old = '''    assert verdicts, "not one case"
+'''
+new = ''''''
+breaks = "a measurement of no case at all counts as measured"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_measure_refuses_an_unknown_name_and_numbers_that_exist"]
+file = "scripts/gates/measure.sh"
+old = '''[ ! -e "$out" ] || {'''
+new = '''[ ! -d "$out" ] || {'''
+breaks = "a second measurement overwrites the first one's numbers"
+
+# --- inherited.sh
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_fails_on_one_changed_physics_line_in_the_branch"]
+file = "scripts/gates/inherited.sh"
+old = '''for which in export branch; do'''
+new = '''for which in export; do'''
+breaks = "only the export is run, and changed physics in the branch goes unseen"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_fails_on_one_changed_physics_line_in_the_branch"]
+file = "scripts/gates/inherited.sh"
+old = '''[ "$which" = branch ] || tree="$export_"'''
+new = '''tree="$export_"'''
+breaks = "the run called branch is the export again"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_refuses_an_export_that_is_not_a22e8e9"]
+file = "scripts/gates/inherited.sh"
+old = '''    fail "the exported tree is not $BASELINE's outside tests/ and scripts/"'''
+new = '''    echo "the exported tree is not $BASELINE's outside tests/ and scripts/"'''
+breaks = "an export that differs from a22e8e9 is run all the same"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_fails_when_the_baseline_itself_plays_another_session"]
+file = "scripts/gates/inherited.sh"
+old = '''    [ "$which" = branch ] || tree="$export_"'''
+new = '''    [ "$which" = branch ] || tree="$root"'''
+breaks = "the run called export is the branch, and says nothing of the unmodified code"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_refuses_a_session_that_is_not_compared_whole"]
+file = "scripts/gates/inherited.sh"
+old = '''if not captured or scripted != captured:'''
+new = '''if not captured or not set(scripted) <= set(captured):'''
+breaks = "a session that was cut short or dropped is not missed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_refuses_a_session_that_is_not_compared_whole"]
+file = "scripts/gates/inherited.sh"
+old = '''if not captured or scripted != captured:'''
+new = '''if scripted != captured:'''
+breaks = "with no session at all there is nothing that differs"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_fails_when_a_session_no_longer_does_what_it_is_for"]
+file = "scripts/gates/inherited.sh"
+old = '''{ tail -40 "$out/activity.log"; fail "a session of the export did not do what it is for"; }'''
+new = '''{ tail -40 "$out/activity.log"; echo "a session of the export did not do what it is for"; }'''
+breaks = "sessions in which nothing happened are accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_accepts_a_branch_that_plays_the_session_as_a22e8e9_does"]
+file = "scripts/gates/inherited.sh"
+old = '''git archive "$BASELINE" | tar'''
+new = '''git archive "$BASELINE" pwrdrive assets | tar'''
+breaks = "the export lacks files of a22e8e9, and an honest branch is refused"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_gate_scripts.py::test_inherited_never_writes_over_earlier_evidence"]
+file = "scripts/gates/inherited.sh"
+old = '''mkdir "$out" || fail'''
+new = '''mkdir -p "$out" || fail'''
+breaks = "a second run overwrites the logs of the first"

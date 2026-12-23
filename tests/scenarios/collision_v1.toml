@@ -1,0 +1,1896 @@
+# The collision cases of A-COL-1 and A-COL-V.
+#   kind              robot, clear: class CONTACT. The first contact is the expected pair at speed, or, for
+#                     clear, there is none. ceiling: class ANALYTIC, no MuJoCo contact exists and the
+#                     test's own geometry names the tick of the TRENCH_STRIKE. ball: class BALL
+#   start             x, y, yaw of our robot, in metres and radians, floor plan of rebuilt_2026.toml
+#   first             the first contact that is not carpet or fuel: our part, then the other collider
+#   min_approach_mps  speed along the contact normal just before it, at least this
+#   contact_by_s      that contact happens by then
+#   nose_deg          angle between the nose and the direction of travel at that contact
+#   then              a second pair that must also touch
+#   without           field colliders taken out of the model, to reach what stands behind them
+#   phase, other      field frame commands of our robot and of a second robot
+#   measured_peak_mm  the deepest crossing on the day the case was written
+valid_cases = { CONTACT = 103, ANALYTIC = 4, BALL = 4 }
+
+[[case]]
+id = "wall_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.5
+nose_deg = 0
+rests = true
+measured_peak_mm = 60.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.62
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.1
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_top"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 2.9, 0.0]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.16
+nose_deg = 0
+rests = true
+measured_peak_mm = 21.7
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "wall_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [13.1, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.5
+nose_deg = 0
+rests = true
+measured_peak_mm = 59.1
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.8, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.6, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "guardrail_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.27, 4.4, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 1.56
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.7
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.27, 4.4, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 2.68
+nose_deg = 0
+rests = true
+measured_peak_mm = 64.5
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [0.0, 4.4, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "guardrail_top"
+kind = "robot"
+wrist = "TOP"
+start = [8.27, 4.4, 1.5708]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 4.22
+nose_deg = 0
+rests = true
+measured_peak_mm = 19.8
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [0.0, 4.4, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "guardrail_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [8.27, 4.4, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 1.56
+nose_deg = 0
+rests = true
+measured_peak_mm = 65.0
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.8, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.6, v = [0.0, 4.4, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "hub_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [7.6, 4.03, 0.0]
+first = ["intake", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.6
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "hub_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.6, 4.03, 0.0]
+first = ["intake", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.72
+nose_deg = 0
+rests = true
+measured_peak_mm = 64.0
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "hub_top"
+kind = "robot"
+wrist = "TOP"
+start = [7.6, 4.03, 0.0]
+first = ["box", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.26
+nose_deg = 0
+rests = true
+measured_peak_mm = 19.1
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "hub_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [7.6, 4.03, 0.0]
+first = ["intake", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.6
+nose_deg = 0
+rests = true
+measured_peak_mm = 66.4
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.9, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.7, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "tower_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [15.9, 0.55, 1.5708]
+first = ["intake", "tower_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.44
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.7
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "tower_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [15.9, 0.55, 1.5708]
+first = ["intake", "tower_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.56
+nose_deg = 0
+rests = true
+measured_peak_mm = 64.5
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [0.0, 4.4, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "tower_top"
+kind = "robot"
+wrist = "TOP"
+start = [15.9, 0.55, 1.5708]
+first = ["box", "tower_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.1
+nose_deg = 0
+rests = true
+measured_peak_mm = 19.7
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [0.0, 4.4, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "tower_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [15.9, 0.55, 1.5708]
+first = ["intake", "tower_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.44
+nose_deg = 0
+rests = true
+measured_peak_mm = 64.6
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.75, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.65, v = [0.0, 4.4, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "outpost_behind_wall_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 7.4, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.5
+nose_deg = 0
+rests = true
+measured_peak_mm = 60.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "outpost_behind_wall_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 7.4, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.62
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.1
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "outpost_behind_wall_top"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 7.4, 0.0]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.16
+nose_deg = 0
+rests = true
+measured_peak_mm = 21.7
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "outpost_behind_wall_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [13.1, 7.4, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.5
+nose_deg = 0
+rests = true
+measured_peak_mm = 59.1
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.8, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.6, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "outpost_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 7.4, 0.0]
+without = ["alliance_wall_red"]
+first = ["intake", "outpost_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.52
+nose_deg = 0
+rests = true
+measured_peak_mm = 60.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "outpost_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 7.4, 0.0]
+without = ["alliance_wall_red"]
+first = ["intake", "outpost_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.64
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.0
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "outpost_top"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 7.4, 0.0]
+without = ["alliance_wall_red"]
+first = ["box", "outpost_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.18
+nose_deg = 0
+rests = true
+measured_peak_mm = 21.7
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "outpost_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [13.1, 7.4, 0.0]
+without = ["alliance_wall_red"]
+first = ["intake", "outpost_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.52
+nose_deg = 0
+rests = true
+measured_peak_mm = 58.9
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.8, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.6, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "trench_leg_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.0, 6.63, 0.0]
+first = ["intake", "trench_red_high_leg_lo"]
+min_approach_mps = 3.4
+contact_by_s = 1.48
+nose_deg = 0
+rests = true
+measured_peak_mm = 61.7
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "trench_leg_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.0, 6.63, 0.0]
+first = ["intake", "trench_red_high_leg_lo"]
+min_approach_mps = 3.4
+contact_by_s = 2.6
+nose_deg = 0
+rests = true
+measured_peak_mm = 59.5
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "trench_leg_top"
+kind = "robot"
+wrist = "TOP"
+start = [8.0, 6.63, 0.0]
+first = ["box", "trench_red_high_leg_lo"]
+min_approach_mps = 3.4
+contact_by_s = 4.14
+nose_deg = 0
+rests = true
+measured_peak_mm = 23.4
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "trench_leg_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [8.0, 6.63, 0.0]
+first = ["intake", "trench_red_high_leg_lo"]
+min_approach_mps = 3.4
+contact_by_s = 1.48
+nose_deg = 0
+rests = true
+measured_peak_mm = 68.3
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.7, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.7, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "bump_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.0, 2.4, 0.0]
+first = ["intake", "bump_red_low_ramp_lo"]
+min_approach_mps = 1.37
+contact_by_s = 1.48
+nose_deg = 0
+rests = false
+measured_peak_mm = 39.5
+min_up_z = 0.94
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.5, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "bump_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.0, 2.4, 0.0]
+first = ["wheel", "bump_red_low_ramp_lo"]
+min_approach_mps = 0.86
+contact_by_s = 2.68
+nose_deg = 0
+rests = false
+measured_peak_mm = 40.9
+min_up_z = 0.93
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 1.5, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "bump_top"
+kind = "robot"
+wrist = "TOP"
+start = [8.0, 2.4, 0.0]
+first = ["wheel", "bump_red_low_ramp_lo"]
+min_approach_mps = 0.86
+contact_by_s = 4.16
+nose_deg = 0
+rests = false
+measured_peak_mm = 42.2
+min_up_z = 0.93
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 1.5, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "bump_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [8.0, 2.4, 0.0]
+first = ["wheel", "bump_red_low_ramp_lo"]
+min_approach_mps = 0.86
+contact_by_s = 1.56
+nose_deg = 0
+rests = false
+measured_peak_mm = 41.5
+min_up_z = 0.93
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.78, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.72, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "standing_robot_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [6.8, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 1.46
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 64.9
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.2, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "standing_robot_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [6.8, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 2.58
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 62.4
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.2, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "standing_robot_top"
+kind = "robot"
+wrist = "TOP"
+start = [6.8, 4.03, 0.0]
+first = ["box", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 4.12
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 16.7
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 3.2, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "standing_robot_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [6.8, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 1.46
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 70.8
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.75, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.45, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "oncoming_robot_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [6.3, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 5.93
+contact_by_s = 1.14
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 96.5
+min_up_z = 0.97
+other = { start = [10.3, 4.03, 0.0], phase = [{ for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }, { for_s = 9.0, v = [-4.4, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.2, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "oncoming_robot_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [6.3, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 5.93
+contact_by_s = 2.24
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 97.5
+min_up_z = 0.97
+other = { start = [10.3, 4.03, 0.0], phase = [{ for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }, { for_s = 9.0, v = [-4.4, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.2, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "oncoming_robot_top"
+kind = "robot"
+wrist = "TOP"
+start = [6.3, 4.03, 0.0]
+first = ["box", "robot1_box"]
+min_approach_mps = 6.11
+contact_by_s = 3.76
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 29.7
+min_up_z = 0.97
+other = { start = [10.3, 4.03, 0.0], phase = [{ for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }, { for_s = 9.0, v = [-4.4, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.2, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "oncoming_robot_sweep"
+kind = "robot"
+wrist = "SWEEP"
+start = [6.3, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 5.84
+contact_by_s = 1.14
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 99.9
+min_up_z = 0.97
+other = { start = [10.3, 4.03, 0.0], phase = [{ for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }, { for_s = 9.0, v = [-4.4, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.3, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.9, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "oncoming_robot_nose_to_nose"
+kind = "robot"
+wrist = "MIDDLE"
+start = [6.3, 4.03, 0.0]
+first = ["intake", "robot1_intake"]
+min_approach_mps = 5.8
+contact_by_s = 2.2
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 140.2
+min_up_z = 0.97
+other = { start = [10.3, 4.03, 3.1416], phase = [{ for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }, { for_s = 9.0, v = [-4.4, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.2, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "trench_ceiling_bottom"
+kind = "ceiling"
+wrist = "BOTTOM"
+start = [9.0, 7.4373, 0.0]
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.75, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "trench_ceiling_middle"
+kind = "ceiling"
+wrist = "MIDDLE"
+start = [9.0, 7.4373, 0.0]
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 1.75, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "trench_ceiling_top"
+kind = "ceiling"
+wrist = "TOP"
+start = [9.0, 7.4373, 0.0]
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.2, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "trench_ceiling_sweep"
+kind = "ceiling"
+wrist = "SWEEP"
+start = [10.2, 7.4373, 0.0]
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 0.1, v = [1.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.5, v = [1.0, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "wall_bottom_yaw15"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 2.2, 0.2618]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.5
+nose_deg = 15
+rests = true
+measured_peak_mm = 64.1
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_middle_yaw15"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.2, 0.2618]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.62
+nose_deg = 15
+rests = true
+measured_peak_mm = 62.4
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_top_yaw15"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 2.2, 0.2618]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.14
+nose_deg = 15
+rests = true
+measured_peak_mm = 20.0
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "guardrail_bottom_yaw15"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.27, 4.4, 1.8326]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 1.56
+nose_deg = 15
+rests = true
+measured_peak_mm = 62.8
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.2, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "hub_middle_yaw15"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.6, 4.03, 0.2618]
+first = ["intake", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.7
+nose_deg = 15
+rests = true
+measured_peak_mm = 67.2
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "standing_robot_bottom_yaw15"
+kind = "robot"
+wrist = "BOTTOM"
+start = [6.8, 4.03, 0.2618]
+first = ["intake", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 1.46
+nose_deg = 15
+rests = true
+settle_from = "rest"
+measured_peak_mm = 62.2
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_bottom_yaw30"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 2.2, 0.5236]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.5
+nose_deg = 30
+rests = true
+measured_peak_mm = 59.3
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_middle_yaw30"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.2, 0.5236]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.62
+nose_deg = 30
+rests = true
+measured_peak_mm = 62.0
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_top_yaw30"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 2.2, 0.5236]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.12
+nose_deg = 30
+rests = true
+measured_peak_mm = 25.4
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "guardrail_bottom_yaw30"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.27, 4.4, 2.0944]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 1.56
+nose_deg = 30
+rests = true
+measured_peak_mm = 57.3
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.2, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "hub_middle_yaw30"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.6, 4.03, 0.5236]
+first = ["intake", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.72
+nose_deg = 30
+rests = true
+measured_peak_mm = 60.9
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "standing_robot_bottom_yaw30"
+kind = "robot"
+wrist = "BOTTOM"
+start = [6.8, 4.03, 0.5236]
+first = ["intake", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 1.46
+nose_deg = 30
+rests = true
+settle_from = "rest"
+measured_peak_mm = 54.8
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_bottom_yaw45"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 2.2, 0.7854]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 1.52
+nose_deg = 45
+rests = true
+measured_peak_mm = 22.4
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_middle_yaw45"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.2, 0.7854]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.64
+nose_deg = 45
+rests = true
+measured_peak_mm = 16.4
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_top_yaw45"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 2.2, 0.7854]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 4.12
+nose_deg = 45
+rests = true
+measured_peak_mm = 22.0
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "guardrail_bottom_yaw45"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.27, 4.4, 2.3562]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 1.58
+nose_deg = 45
+rests = true
+measured_peak_mm = 20.4
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.2, v = [0.0, 4.4, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "hub_middle_yaw45"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.6, 4.03, 0.7854]
+first = ["box", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.72
+nose_deg = 45
+rests = true
+measured_peak_mm = 24.2
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "standing_robot_bottom_yaw45"
+kind = "robot"
+wrist = "BOTTOM"
+start = [6.8, 4.03, 0.7854]
+first = ["box", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 1.48
+nose_deg = 45
+rests = false
+measured_peak_mm = 17.5
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.9, 3.1416]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.66
+nose_deg = 180
+rests = true
+measured_peak_mm = 22.2
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "guardrail_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.27, 4.4, 4.7124]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 2.74
+nose_deg = 180
+rests = true
+measured_peak_mm = 24.1
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [0.0, 4.4, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "hub_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.6, 4.03, 3.1416]
+first = ["box", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.76
+nose_deg = 180
+rests = true
+measured_peak_mm = 23.4
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "tower_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [15.6, 0.7, 4.7124]
+first = ["box", "tower_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.56
+nose_deg = 180
+rests = true
+measured_peak_mm = 20.5
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [0.0, 4.4, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "trench_leg_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.0, 6.63, 3.1416]
+first = ["box", "trench_red_high_leg_lo"]
+min_approach_mps = 3.4
+contact_by_s = 2.66
+nose_deg = 180
+rests = true
+measured_peak_mm = 16.9
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "standing_robot_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [6.8, 4.03, 3.1416]
+first = ["box", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 2.64
+nose_deg = 180
+rests = true
+settle_from = "rest"
+measured_peak_mm = 20.9
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "outpost_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 7.4, 3.1416]
+without = ["alliance_wall_red"]
+first = ["box", "outpost_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.68
+nose_deg = 180
+rests = true
+measured_peak_mm = 26.3
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "bump_tail_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.0, 2.9, 3.1416]
+first = ["wheel", "bump_red_low_ramp_lo"]
+min_approach_mps = 0.86
+contact_by_s = 2.68
+nose_deg = 180
+rests = false
+measured_peak_mm = 40.9
+min_up_z = 0.93
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 1.5, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.9, 1.5708]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.72
+nose_deg = 90
+rests = true
+measured_peak_mm = 17.4
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "guardrail_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.27, 4.4, 3.1416]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 3.4
+contact_by_s = 2.8
+nose_deg = 90
+rests = true
+measured_peak_mm = 26.3
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [0.0, 4.4, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "hub_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.6, 4.03, 1.5708]
+first = ["box", "hub_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.82
+nose_deg = 90
+rests = true
+measured_peak_mm = 25.7
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "tower_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [15.1, 0.7, 3.1416]
+first = ["box", "tower_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.62
+nose_deg = 90
+rests = true
+measured_peak_mm = 22.5
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [0.0, 4.4, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "trench_leg_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.0, 6.63, 1.5708]
+first = ["box", "trench_red_high_leg_lo"]
+min_approach_mps = 3.4
+contact_by_s = 2.7
+nose_deg = 90
+rests = false
+measured_peak_mm = 22.0
+min_up_z = 0.94
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "standing_robot_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [6.8, 4.03, 1.5708]
+first = ["box", "robot1_box"]
+min_approach_mps = 3.4
+contact_by_s = 2.68
+nose_deg = 90
+rests = false
+measured_peak_mm = 23.0
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.6, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "outpost_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 7.4, 1.5708]
+without = ["alliance_wall_red"]
+first = ["box", "outpost_red"]
+min_approach_mps = 3.4
+contact_by_s = 2.74
+nose_deg = 90
+rests = true
+measured_peak_mm = 17.5
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "bump_side_first"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.0, 2.9, 1.5708]
+first = ["wheel", "bump_red_low_ramp_lo"]
+min_approach_mps = 0.86
+contact_by_s = 2.72
+nose_deg = 90
+rests = false
+measured_peak_mm = 28.2
+min_up_z = 0.94
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 1.5, v = [4.4, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "guardrail_slide_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [5.9, 7.0, 0.3491]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 0.94
+contact_by_s = 1.06
+nose_deg = 0
+rests = false
+slide_m = 2.0
+measured_peak_mm = 5.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.0, v = [2.8191, 1.0261, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_slide_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [5.9, 7.0, 0.3491]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 0.93
+contact_by_s = 2.18
+nose_deg = 0
+rests = false
+slide_m = 2.0
+measured_peak_mm = 7.2
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.0, v = [2.8191, 1.0261, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "guardrail_slide_top"
+kind = "robot"
+wrist = "TOP"
+start = [5.9, 7.0, 0.3491]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 0.94
+contact_by_s = 3.66
+nose_deg = 0
+rests = false
+slide_m = 2.0
+measured_peak_mm = 5.9
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.0, v = [2.8191, 1.0261, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "guardrail_slide_nose_in_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [5.9, 6.9, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 1.11
+contact_by_s = 0.86
+nose_deg = 60
+rests = false
+slide_m = 2.0
+measured_peak_mm = 23.1
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.3, v = [2.8191, 1.0261, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_slide_nose_in_middle"
+kind = "robot"
+wrist = "MIDDLE"
+start = [5.9, 6.9, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 1.07
+contact_by_s = 1.96
+nose_deg = 60
+rests = false
+slide_m = 2.0
+measured_peak_mm = 21.9
+min_up_z = 0.9
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.3, v = [2.8191, 1.0261, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_slide_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [15.2, 7.0, -0.3491]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 1.07
+contact_by_s = 1.02
+nose_deg = 45
+rests = false
+slide_m = 0.5
+measured_peak_mm = 24.5
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.5, v = [1.0261, -2.8191, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "bump_slide_bottom"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.35, 1.9, 3.1416]
+first = ["intake", "bump_red_low_ramp_hi"]
+min_approach_mps = 0.34
+contact_by_s = 0.62
+nose_deg = 35
+rests = false
+slide_m = 0.5
+measured_peak_mm = 5.6
+min_up_z = 0.95
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.4, v = [-0.6, 1.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_spin_bottom_50mm"
+kind = "clear"
+wrist = "BOTTOM"
+start = [8.27, 7.3326, 1.5708]
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.8, v = [0.0, 0.0, 4.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_spin_bottom_20mm"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.27, 7.3626, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 0.17
+contact_by_s = 0.46
+rests = false
+measured_peak_mm = 5.1
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.8, v = [0.0, 0.0, 4.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_spin_middle_50mm"
+kind = "clear"
+wrist = "MIDDLE"
+start = [8.27, 7.3313, 1.5708]
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 1.8, v = [0.0, 0.0, 4.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "guardrail_spin_middle_20mm"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.27, 7.3613, 1.5708]
+first = ["intake", "guardrail_high_y"]
+min_approach_mps = 0.16
+contact_by_s = 1.54
+rests = false
+measured_peak_mm = 4.9
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 1.8, v = [0.0, 0.0, 4.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_lower_intake_pushing"
+kind = "robot"
+wrist = "TOP"
+start = [14.8, 2.9, 0.0]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 0.96
+contact_by_s = 4.24
+nose_deg = 0
+then = ["intake", "alliance_wall_red"]
+rests = true
+measured_peak_mm = 92.5
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.0, v = [1.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.5, v = [4.4, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "guardrail_lower_intake_at_rest"
+kind = "robot"
+wrist = "TOP"
+start = [8.27, 6.4, 1.5708]
+first = ["box", "guardrail_high_y"]
+min_approach_mps = 0.96
+contact_by_s = 4.16
+nose_deg = 0
+then = ["intake", "guardrail_high_y"]
+rests = true
+measured_peak_mm = 90.1
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.0, v = [0.0, 1.0, 0.0], wrist = "TOP" },
+  { for_s = 2.5, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "corner_red_high"
+kind = "robot"
+wrist = "BOTTOM"
+start = [14.2, 5.6, 0.7854]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 2.5
+contact_by_s = 1.38
+nose_deg = 0
+rests = true
+measured_peak_mm = 13.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [3.1113, 3.1113, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "corner_red_low"
+kind = "robot"
+wrist = "BOTTOM"
+start = [14.2, 2.6, -0.7854]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 2.5
+contact_by_s = 1.38
+nose_deg = 0
+rests = true
+measured_peak_mm = 13.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [3.1113, -3.1113, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "corner_blue_low"
+kind = "robot"
+wrist = "BOTTOM"
+start = [2.4, 2.5, -2.3562]
+first = ["box", "alliance_wall_blue"]
+min_approach_mps = 2.54
+contact_by_s = 1.4
+nose_deg = 0
+rests = true
+measured_peak_mm = 15.4
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [-3.1113, -3.1113, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "corner_blue_high"
+kind = "robot"
+wrist = "BOTTOM"
+start = [2.4, 5.6, 2.3562]
+first = ["box", "alliance_wall_blue"]
+min_approach_mps = 2.54
+contact_by_s = 1.4
+nose_deg = 0
+rests = true
+measured_peak_mm = 16.0
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [-3.1113, 3.1113, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "corner_red_high_square"
+kind = "robot"
+wrist = "BOTTOM"
+start = [14.2, 5.6, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 2.48
+contact_by_s = 1.32
+nose_deg = 45
+rests = true
+measured_peak_mm = 47.8
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [3.1113, 3.1113, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_bottom_1ms"
+kind = "robot"
+wrist = "BOTTOM"
+start = [14.6, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 0.96
+contact_by_s = 1.66
+nose_deg = 0
+rests = true
+measured_peak_mm = 20.4
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 3.0, v = [1.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_middle_1ms"
+kind = "robot"
+wrist = "MIDDLE"
+start = [14.6, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 0.96
+contact_by_s = 2.76
+nose_deg = 0
+rests = true
+measured_peak_mm = 21.3
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.0, v = [1.0, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_top_1ms"
+kind = "robot"
+wrist = "TOP"
+start = [14.6, 2.9, 0.0]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 0.96
+contact_by_s = 4.44
+nose_deg = 0
+rests = true
+measured_peak_mm = 6.8
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 3.0, v = [1.0, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "hub_bottom_1ms"
+kind = "robot"
+wrist = "BOTTOM"
+start = [9.6, 4.03, 0.0]
+first = ["intake", "hub_red"]
+min_approach_mps = 0.96
+contact_by_s = 1.48
+nose_deg = 0
+rests = true
+measured_peak_mm = 20.1
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [1.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "standing_robot_middle_1ms"
+kind = "robot"
+wrist = "MIDDLE"
+start = [8.7, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 0.96
+contact_by_s = 2.22
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 21.9
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.4, v = [1.0, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_bottom_3ms"
+kind = "robot"
+wrist = "BOTTOM"
+start = [13.1, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 2.97
+contact_by_s = 1.56
+nose_deg = 0
+rests = true
+measured_peak_mm = 52.5
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.4, v = [3.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "wall_middle_3ms"
+kind = "robot"
+wrist = "MIDDLE"
+start = [13.1, 2.9, 0.0]
+first = ["intake", "alliance_wall_red"]
+min_approach_mps = 2.97
+contact_by_s = 2.66
+nose_deg = 0
+rests = true
+measured_peak_mm = 51.3
+min_up_z = 0.97
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 2.4, v = [3.0, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "wall_top_3ms"
+kind = "robot"
+wrist = "TOP"
+start = [13.1, 2.9, 0.0]
+first = ["box", "alliance_wall_red"]
+min_approach_mps = 2.97
+contact_by_s = 4.22
+nose_deg = 0
+rests = true
+measured_peak_mm = 20.3
+min_up_z = 0.97
+phase = [
+  { for_s = 2.7, v = [0.0, 0.0, 0.0], wrist = "TOP" },
+  { for_s = 2.4, v = [3.0, 0.0, 0.0], wrist = "TOP" },
+]
+
+[[case]]
+id = "hub_bottom_3ms"
+kind = "robot"
+wrist = "BOTTOM"
+start = [8.5, 4.03, 0.0]
+first = ["intake", "hub_red"]
+min_approach_mps = 2.97
+contact_by_s = 1.36
+nose_deg = 0
+rests = true
+measured_peak_mm = 55.2
+min_up_z = 0.97
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 2.6, v = [3.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "standing_robot_middle_3ms"
+kind = "robot"
+wrist = "MIDDLE"
+start = [7.5, 4.03, 0.0]
+first = ["intake", "robot1_box"]
+min_approach_mps = 2.96
+contact_by_s = 2.38
+nose_deg = 0
+rests = true
+settle_from = "rest"
+measured_peak_mm = 53.1
+min_up_z = 0.97
+other = { start = [10.5, 4.03, 1.5708], phase = [{ for_s = 9.0, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" }] }
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "MIDDLE" },
+  { for_s = 3.4, v = [3.0, 0.0, 0.0], wrist = "MIDDLE" },
+]
+
+[[case]]
+id = "ball_hub"
+kind = "ball"
+ball = { pos = [10.0, 4.03, 0.6], vel = [10.0, 0.0, 1.0] }
+start = [8.27, 1.0, 0.0]
+first = ["ball", "hub_red"]
+min_approach_mps = 9.24
+contact_by_s = 0.34
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "ball_tower"
+kind = "ball"
+ball = { pos = [15.9, 2.0, 0.6], vel = [0.0, 10.0, 1.0] }
+start = [8.27, 1.0, 0.0]
+first = ["ball", "tower_red"]
+min_approach_mps = 9.04
+contact_by_s = 0.38
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "ball_outpost_behind_wall"
+kind = "ball"
+ball = { pos = [15.0, 7.4, 0.6], vel = [10.0, 0.0, 1.0] }
+start = [8.27, 1.0, 0.0]
+first = ["ball", "alliance_wall_red"]
+min_approach_mps = 9.16
+contact_by_s = 0.36
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+]
+
+[[case]]
+id = "ball_outpost"
+kind = "ball"
+ball = { pos = [15.0, 7.4, 0.6], vel = [10.0, 0.0, 1.0] }
+start = [8.27, 1.0, 0.0]
+without = ["alliance_wall_red"]
+first = ["ball", "outpost_red"]
+min_approach_mps = 9.12
+contact_by_s = 0.36
+phase = [
+  { for_s = 1.2, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+]

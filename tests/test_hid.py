@@ -560,3 +560,100 @@ def test_no_pad_connected_falls_back_to_the_keyboard():
     assert _build_sources(config, keyboard=keyboard, manager=manager)[0] is keyboard
     # --no-pad / PWRDRIVE_NO_JOYSTICK build no manager at all; the keyboard still drives.
     assert _build_sources(config, keyboard=keyboard, manager=None)[0] is keyboard
+
+
+# SDL's row for a Pro Controller calls the north button "x", for an Xbox pad "y".
+@pytest.mark.build("box")
+@pytest.mark.parametrize(
+    ("name", "north", "sdl_row"),
+    [
+        ("Xbox Series X Controller", 3, None),
+        ("Nintendo Switch Pro Controller", 2, {"a": "b0", "b": "b1", "x": "b2", "y": "b3",
+                                               "leftshoulder": "b9", "rightshoulder": "b10"}),
+        ("Some Generic Gamepad", 3, None),
+    ],
+)  # fmt: skip
+def test_north_face_button_held_stows_to_top(name, north, sdl_row):
+    from pwrdrive.app.cli import _controls_from_sources
+    from pwrdrive.config.models import Config, FuelConfig, RobotEntry
+    from pwrdrive.core.sim import Sim
+
+    def plugged_in():
+        js = StubJoystick(1, name, trigger_axes=(4, 5) if "Switch" in name else (2, 5))
+        backend = StubBackend(present=[js])
+        backend.sdl_mapping = lambda index: sdl_row
+        manager = ControllerManager(RP, {0: 0}, backend)
+        manager.process_events()
+        return js, manager.source_for_robot(0)
+
+    js, pad = plugged_in()
+    for button in range(12):
+        js.buttons[button] = 1
+        assert pad.poll().stow is (button == north), f"button {button}"
+        js.buttons[button] = 0
+        assert pad.poll().stow is False, f"button {button} released"
+
+    js, pad = plugged_in()
+    no_fuel = FuelConfig(pool_size=0, depot_count=0, chute_count=0, preload=0)
+    sim = Sim(Config(fuel=no_fuel, robots=(RobotEntry(name="r0", control="human"),)))
+    state = sim.reset(0)
+
+    def arm_after(ticks: int) -> float:
+        nonlocal state
+        for _ in range(ticks):
+            state = sim.step(_controls_from_sources([pad], state, 1))
+        return float(sim._wrist.u[0])
+
+    middle, top = 0.100, 0.338
+    assert arm_after(150) == pytest.approx(middle, abs=0.01)
+    js.buttons[north] = 1
+    assert arm_after(150) == pytest.approx(top, abs=0.02)
+    assert arm_after(50) == pytest.approx(top, abs=0.02), "it does not stay there while held"
+    js.buttons[north] = 0
+    assert arm_after(150) == pytest.approx(middle, abs=0.02)
+
+
+def _two_intaking_pads():
+    backend = StubBackend(
+        present=[StubJoystick(1, "Xbox Controller"), StubJoystick(2, "Xbox Controller")]
+    )
+    manager = ControllerManager(RP, {0: 0, 1: 1}, backend)
+    manager.process_events()
+    sources = [manager.source_for_robot(i) for i in (0, 1)]
+    for js, source in zip(backend._present_at_init, sources, strict=True):
+        js.axes[5] = 1.0
+        assert source.poll().intake_active
+        js.axes[5] = -1.0
+        assert source.poll().intake_active, "the intake is not latched"
+    return backend, manager, sources
+
+
+def test_unplug_clears_the_intake_latch():
+    backend, manager, (ours, other) = _two_intaking_pads()
+    backend.unplug(1)
+    manager.process_events()
+    assert not ours.connected and other.connected
+    assert [ours.poll().intake_active for _ in range(3)] == [False] * 3
+
+    back = StubJoystick(7, "Xbox Controller")
+    backend.plug(2, back)
+    manager.process_events()
+    assert ours.connected and manager.source_for_robot(0) is ours
+    assert [ours.poll().intake_active for _ in range(3)] == [False] * 3
+    assert other.poll().intake_active, "another driver's intake stopped"
+
+    back.axes[5] = 1.0
+    assert ours.poll().intake_active, "one press has to start it again"
+
+
+def test_a_trigger_already_held_when_the_pad_returns_counts_as_a_press():
+    backend, manager, (ours, _) = _two_intaking_pads()
+    backend._present_at_init[0].axes[5] = 1.0
+    assert not ours.poll().intake_active
+    backend.unplug(1)
+    manager.process_events()
+    back = StubJoystick(7, "Xbox Controller")
+    back.axes[5] = 1.0
+    backend.plug(2, back)
+    manager.process_events()
+    assert ours.poll().intake_active

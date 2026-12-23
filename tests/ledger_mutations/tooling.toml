@@ -1,0 +1,1039 @@
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_no_skips_turns_every_kind_of_skip_into_a_failure"]
+file = "tests/conftest.py"
+old = '''
+    elif no_skips and report.skipped:'''
+new = '''
+    elif no_skips and report.skipped and call.when == "call":'''
+breaks = "a skip decided before the test starts (skipif, a fixture, no parameters) stays a skip in a gate run"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_no_skips_turns_every_kind_of_skip_into_a_failure", "tests/test_p0_tooling.py::test_a_skipped_module_alone_fails_a_gate_run"]
+file = "tests/conftest.py"
+old = '''
+    if report.skipped and collector.config.getoption("--no-skips"):'''
+new = '''
+    if report.failed and collector.config.getoption("--no-skips"):'''
+breaks = "a module that skips itself at import vanishes from a gate run"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_no_skips_refuses_every_xfail_outside_the_list"]
+file = "tests/conftest.py"
+old = '''
+marked = call.when == "setup" and item.get_closest_marker("xfail")'''
+new = '''
+marked = None'''
+breaks = "an xfail mark whose condition is false is not refused"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_no_skips_refuses_every_xfail_outside_the_list"]
+file = "tests/conftest.py"
+old = '''
+if no_skips and (marked or hasattr(report, "wasxfail")):'''
+new = '''
+if no_skips and marked:'''
+breaks = "a test that passes under an xfail mark added while it runs is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_failing_as_listed_is_xfailed_and_names_its_design_item"]
+file = "tests/conftest.py"
+old = '''
+report.wasxfail = f"{defect.design_item}: {defect.why}"'''
+new = '''
+report.wasxfail = defect.why'''
+breaks = "the report of a known defect no longer names the design item that fixes it"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_failing_as_listed_is_xfailed_and_names_its_design_item"]
+file = "tests/conftest.py"
+old = '''
+item.user_properties.append(("known_defect", defect.design_item))'''
+new = '''
+item.user_properties.append(("known_defect", defect.source))'''
+breaks = "the JUnit file names the list, not the design item"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[passes]"]
+file = "tests/conftest.py"
+old = '''
+    elif call.when == "call":
+        _fail(report, f"{name}: this test'''
+new = '''
+    elif call.when == "never":
+        _fail(report, f"{name}: this test'''
+breaks = "a known defect that passes is taken as fine"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[other_message]"]
+file = "tests/conftest.py"
+old = '''
+if as_listed and re.search(defect.assertion, message):'''
+new = '''
+if as_listed:'''
+breaks = "a known defect may fail with any message"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[crashes]"]
+file = "tests/conftest.py"
+old = '''
+as_listed = call.when == "call" and call.excinfo.errisinstance(FAILURES)'''
+new = '''
+as_listed = call.when == "call"'''
+breaks = "a crash whose text happens to match counts as the known defect"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[breaks_before_it_starts]"]
+file = "tests/conftest.py"
+old = '''
+as_listed = call.when == "call" and call.excinfo.errisinstance(FAILURES)'''
+new = '''
+as_listed = call.excinfo.errisinstance(FAILURES)'''
+breaks = "a known defect that fails in a fixture, before the test, counts as listed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_known_defect_that_does_not_fail_as_listed_breaks_the_run[skips]"]
+file = "tests/conftest.py"
+old = '''
+        _fail(report, f"{name}: skipped, but it must fail: {_skip_reason(report)}")
+'''
+new = '''
+        report.sections.append((name, _skip_reason(report)))
+'''
+breaks = "a known defect that is skipped is taken as fine"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[no_design_item]"]
+file = "tests/conftest.py"
+old = '''
+            if lacking or set(entry) - DEFECT_FIELDS:'''
+new = '''
+            if set(entry) - DEFECT_FIELDS:'''
+breaks = "an entry without a design item is not refused by name"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[gone_test]"]
+file = "tests/conftest.py"
+old = '''
+(file in collected or not path.exists())'''
+new = '''
+not path.exists()'''
+breaks = "an entry for a test that is gone from its file is ignored"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[gone_file]"]
+file = "tests/conftest.py"
+old = '''
+(file in collected or not path.exists())'''
+new = '''
+file in collected'''
+breaks = "an entry for a test file that is gone is ignored"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_bad_entry_in_the_defect_list_stops_the_run[twice]"]
+file = "tests/conftest.py"
+old = '''
+if entry["node"] in defects:'''
+new = '''
+if entry["node"] in DEFECT_FIELDS:'''
+breaks = "the same test listed twice is accepted, the second entry wins"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build"]
+file = "tests/conftest.py"
+old = '''
+            if used != wanted:'''
+new = '''
+            if not used & wanted:'''
+breaks = "a box test that also used a CAD Sim passes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build"]
+file = "tests/conftest.py"
+old = '''
+self.by_fixture[fixturedef] = self._close_scope()'''
+new = '''
+self._close_scope()'''
+breaks = "only the first test of a shared fixture is credited with its Sim"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build"]
+file = "tests/conftest.py"
+old = '''
+                              ("step", events.PY_START)):  # fmt: skip'''
+new = '''
+                              ("reset", events.PY_START)):  # fmt: skip'''
+breaks = "a test that steps a Sim built by an earlier test is reported as using none"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_build_marker_fails_exactly_the_tests_that_used_another_build"]
+file = "tests/conftest.py"
+old = '''
+kind = "both" if len(used) == 2 else'''
+new = '''
+kind = "cad" if len(used) == 2 else'''
+breaks = "a test that used both builds is reported as CAD"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_conftest_neither_imports_nor_wraps_sim"]
+file = "tests/conftest.py"
+old = '''
+        if SIM_MODULE in sys.modules:
+'''
+new = '''
+        importlib.import_module(SIM_MODULE)
+        if SIM_MODULE in sys.modules:
+'''
+breaks = "the conftest imports the simulator before any test sets its environment"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_real_sim_from_boxes_is_reported_as_box"]
+file = "tests/conftest.py"
+old = '''
+"cad" if sim.model.nmesh else "box"'''
+new = '''
+"cad" if sim.model.ngeom else "box"'''
+breaks = "every real Sim is reported as CAD"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_real_sim_with_cad_meshes_is_reported_as_cad"]
+file = "tests/conftest.py"
+old = '''
+"cad" if sim.model.nmesh else "box"'''
+new = '''
+"cad" if sim.model.nskin else "box"'''
+breaks = "every real Sim is reported as box"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_p0_fixture_gives_a_checked_path_or_fails_by_name"]
+file = "tests/conftest.py"
+old = '''
+return tool.verified_path(fixture_id)'''
+new = '''
+return tool.read_manifest().entries[fixture_id].path_here'''
+breaks = "a fixture is handed to a test without checking its content"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly"]
+file = "scripts/ledger_mutate.py"
+old = '''
+            if found != 1:'''
+new = '''
+            if found < 1:'''
+breaks = "a mutation whose text occurs several times is applied to all of them"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        and where[0].startswith("tests/")
+'''
+new = '''
+'''
+breaks = "an assert inside product code counts as the test catching the regression"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_mutation_tool_gives_each_verdict_correctly"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        and not CHILD_CRASH.search(message.partition("\n")[2])
+'''
+new = '''
+'''
+breaks = "a child process that crashed on a NameError counts as caught"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_test_that_skips_unmutated_is_invalid_in_a_tree_without_the_skip_option"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        if not ran or skipped:'''
+new = '''
+        if not ran and not skipped:'''
+breaks = "a test that is skipped unmutated is accepted as passing"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_caught_mutation_records_the_assertion_that_caught_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+entry.lineno + 1, source)'''
+new = '''
+entry.lineno, source)'''
+breaks = "the audit points one line above the assertion that failed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_mutation_tool_never_edits_the_tree"]
+file = "scripts/ledger_mutate.py"
+old = '''
+[*cmd, *tests], cwd=self.root,'''
+new = '''
+[*cmd, *tests], cwd=self.original,'''
+breaks = "the tests run in the working tree, so what they write lands there"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_every_listed_test_must_catch_a_mutation_of_its_own"]
+file = "scripts/ledger_mutate.py"
+old = '''
+ok = ok and counts[CAUGHT] == len(records) and not idle'''
+new = '''
+ok = ok and counts[CAUGHT] == len(records)'''
+breaks = "a listed test that never catches anything does not fail the audit"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_mutation_tool_refuses_a_pwrdrive_from_outside_its_copy"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if done.returncode or not Path(got).resolve().is_relative_to(self.root.resolve()):'''
+new = '''
+if done.returncode:'''
+breaks = "the tool runs although pwrdrive is imported from the editable install"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_change_under_a_numba_cache_is_seen"]
+file = "scripts/ledger_mutate.py"
+old = '''
+fresh = m.file in copy.numba or data_file'''
+new = '''
+fresh = data_file'''
+breaks = "machine code cached before the mutation is reused, so the mutation has no effect"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_run_that_hangs_counts_as_a_crash"]
+file = "scripts/ledger_mutate.py"
+old = '''
+how, message = "crash: timeout", f"killed'''
+new = '''
+how, message = "passed", f"killed'''
+breaks = "a test that hangs is recorded as passed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_audit_table_states_each_result_and_goes_stale_with_the_files"]
+file = "scripts/ledger_mutate.py"
+old = '''
+                if now[file] != sha:'''
+new = '''
+                if now[file] is None:'''
+breaks = "a result older than its test or product file is taken as current"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_audit_table_states_each_result_and_goes_stale_with_the_files"]
+file = "scripts/ledger_mutate.py"
+old = '''
+cells = [f"`{test}`", m.row, m.breaks, caught,'''
+new = '''
+cells = [f"`{test}`", m.row, m.new, caught,'''
+breaks = "the audit shows code in place of what the mutation breaks"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others"]
+file = "scripts/ledger_mutate.py"
+old = '''
+GATE_SAMPLE = 20'''
+new = '''
+GATE_SAMPLE = 10'''
+breaks = "half the extra rows are re-run at a gate"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others"]
+file = "scripts/ledger_mutate.py"
+old = '''
+random.Random(f"{GATE_SEED}:{gate}")'''
+new = '''
+random.Random()'''
+breaks = "the extra rows differ from run to run"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_reruns_the_rows_its_phase_edits_and_twenty_others"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if p == phase}'''
+new = '''
+if p == "P2"}'''
+breaks = "a gate re-runs the rows of another phase"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_verify_accepts_an_intact_store_and_counts_it"]
+file = "scripts/fixtures.py"
+old = '''
+        verified += 1
+'''
+new = '''
+        verified = 1
+'''
+breaks = "the count of verified entries is wrong"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_verify_rejects_one_changed_byte_and_names_it", "tests/test_p0_tooling.py::test_p0_fixture_gives_a_checked_path_or_fails_by_name"]
+file = "scripts/fixtures.py"
+old = '''
+if (sha, size) != (entry.sha256, entry.bytes):
+        raise'''
+new = '''
+if size != entry.bytes:
+        raise'''
+breaks = "a changed file of the same size is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_verify_rejects_a_missing_file_and_names_it"]
+file = "scripts/fixtures.py"
+old = '''
+        raise FixtureError(f"absent: {path}{hint}")'''
+new = '''
+        return path'''
+breaks = "a missing file is reported as ok"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_verify_fails_a_gate_whose_input_is_pending_or_has_no_entry"]
+file = "scripts/fixtures.py"
+old = '''
+raise FixtureError("pending, and this gate needs it")'''
+new = '''
+continue'''
+breaks = "a pending input is not named when its gate fails"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_verify_fails_a_gate_whose_input_is_pending_or_has_no_entry"]
+file = "scripts/fixtures.py"
+old = '''
+manifest.required |= dict.fromkeys(ids, gate)'''
+new = '''
+manifest.required.pop(gate, None)'''
+breaks = "a required input nobody has added goes unnoticed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_folder_hash_changes_with_any_name_or_content_but_not_with_finder_files"]
+file = "scripts/fixtures.py"
+old = '''
+{_hash_file(file)}  {file.relative_to(path).as_posix()}\n'''
+new = '''
+{_hash_file(file)}\n'''
+breaks = "a renamed file does not change a folder's hash"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_folder_hash_changes_with_any_name_or_content_but_not_with_finder_files"]
+file = "scripts/fixtures.py"
+old = '''
+NOT_HASHED = {".DS_Store"}'''
+new = '''
+NOT_HASHED: set[str] = set()'''
+breaks = "opening the folder in Finder breaks its hash"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_install_places_files_and_never_overwrites_others"]
+file = "scripts/fixtures.py"
+old = '''
+        if not target.exists():
+            _copy(source, target)
+            word'''
+new = '''
+        if _missing_from(source, target):
+            _copy(source, target)
+            word'''
+breaks = "install overwrites a file that differs"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_regenerate_compares_with_the_manifest"]
+file = "scripts/fixtures.py"
+old = '''
+{entry.sha256}, {entry.bytes} bytes")  # fmt: skip
+        return 1'''
+new = '''
+{entry.sha256}, {entry.bytes} bytes")  # fmt: skip
+        return 0'''
+breaks = "a regenerated file that differs exits 0"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_add_stores_the_file_and_writes_an_entry_that_verifies"]
+file = "scripts/fixtures.py"
+old = '''
+"sha256": sha, "bytes": size,'''
+new = '''
+"sha256": sha, "bytes": 0,'''
+breaks = "add writes an entry that does not verify"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_fixtures_add_stores_the_file_and_writes_an_entry_that_verifies"]
+file = "scripts/fixtures.py"
+old = '''
+if args.id in read_manifest().entries:'''
+new = '''
+if args.path in read_manifest().entries:'''
+breaks = "an existing id can be added again"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_d2_patch_turns_the_base_files_into_those_of_8e3ade5"]
+file = "fixtures/patches/D-2.patch"
+old = '''
++center = [4.6256, 2.5109]'''
+new = '''
++center = [4.6256, 2.5209]'''
+breaks = "the saved patch gives the bumps another width"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_accepts_a_ledger_that_agrees_with_its_tests"]
+file = "scripts/ledger_check.py"
+old = '''
+return "BYTE" if row.get("byte") else "EXISTING"'''
+new = '''
+return "BYTE" if not row.get("existing") else "BYTE" if row.get("byte") else "BYTE"'''
+breaks = "rows proven by their tests are counted as untouched files"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[class_count]"]
+file = "scripts/ledger_check.py"
+old = '''
+    compare("counts", meta["counts"], {c: classes[c] for c in CLASSES})
+'''
+new = '''
+'''
+breaks = "a wrong class count is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[row_count]"]
+file = "scripts/ledger_check.py"
+old = '''
+    compare("rows", meta["rows"], len(rows))
+'''
+new = '''
+'''
+breaks = "a wrong number of rows is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[new_count]"]
+file = "scripts/ledger_check.py"
+old = '''
+    compare("new_tests", meta["new_tests"], len(news))
+'''
+new = '''
+'''
+breaks = "a wrong number of new tests is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[due_count]"]
+file = "scripts/ledger_check.py"
+old = '''
+    compare("new_tests_due", dict('''
+new = '''
+    compare("new_tests_due", dict(sorted(due.items())) or dict('''
+breaks = "wrong counts per phase are accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[class]"]
+file = "scripts/ledger_check.py"
+old = '''
+        if row["class"] != real:'''
+new = '''
+        if row["class"] not in CLASSES:'''
+breaks = "a row may state a class it does not have"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[byte_proof]"]
+file = "scripts/ledger_check.py"
+old = '''
+        if real == "BYTE" and edits:'''
+new = '''
+        if real == "BYTE" and not row_files(row):'''
+breaks = "a row proven by an untouched file keeps that proof when the file is edited"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_wrong_number_class_or_date[too_late]"]
+file = "scripts/ledger_check.py"
+old = '''
+limit = None if earliest is None else max(0, earliest - 1)'''
+new = '''
+limit = None if earliest is None else max(0, earliest)'''
+breaks = "a test may fall due with the edit it must precede"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_promised_or_existing_test_that_does_not_collect"]
+file = "scripts/ledger_check.py"
+old = '''
+if new["due"] in until(gate) and not exists(new["id"]):'''
+new = '''
+if new["due"] in until(gate)[1:] and not exists(new["id"]):'''
+breaks = "a P0 test that does not exist is not reported at G-P0"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_a_promised_or_existing_test_that_does_not_collect"]
+file = "scripts/ledger_check.py"
+old = '''
+return test in known if "::" in test else (root / test).is_file()'''
+new = '''
+return test in known if "::" not in test else (root / test.partition("::")[0]).parent.is_dir()'''
+breaks = "an existing test that was renamed is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_committed_ledger_is_consistent_with_itself"]
+file = "tests/ledger.toml"
+old = '''
+EXISTING = 91'''
+new = '''
+EXISTING = 92'''
+breaks = "the committed class counts are wrong"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_committed_ledger_is_consistent_with_itself"]
+file = "tests/ledger.toml"
+old = '''
+"pwrdrive/render/pipeline.py" = "P1"'''
+new = '''
+"pwrdrive/render/hud.py" = "P1"'''
+breaks = "a file is edited while rows still count it as untouched"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_committed_baseline_inventories_are_739_and_37_tests"]
+file = "tests/inventory/baseline.txt"
+old = '''
+tests/test_perf.py::test_full_scene_steps_faster_than_1_2x_realtime
+'''
+new = '''
+'''
+breaks = "a baseline test is dropped from the inventory"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_committed_baseline_inventories_are_739_and_37_tests"]
+file = "tests/inventory/bump_37.txt"
+old = '''
+tests/test_bump_terrain.py::test_a_committed_crossing_works_at_every_wrist_pose
+'''
+new = '''
+tests/test_perf.py::test_full_scene_steps_faster_than_1_2x_realtime
+'''
+breaks = "a bump test is swapped for another one"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names"]
+file = "scripts/ledger_check.py"
+old = '''
+if first_edit.get(file) in phases:'''
+new = '''
+if file in first_edit:'''
+breaks = "a file may be edited before its phase"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names"]
+file = "scripts/ledger_check.py"
+old = '''
+if blob == inherited[file]["blob"]:'''
+new = '''
+if path.is_file():'''
+breaks = "an inherited file may drift further"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names"]
+file = "scripts/ledger_check.py"
+old = '''
+return [name for name, body in old.items() if body not in kept]'''
+new = '''
+return [name for name in old if name not in new]'''
+breaks = "a baseline test may be weakened as long as its name stays"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names"]
+file = "scripts/ledger_check.py"
+old = '''
+        if status == "A":'''
+new = '''
+        if status in "AD":'''
+breaks = "a deleted base file is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_gate_run_covers_its_inventory_and_writes_what_happened"]
+file = "scripts/ledger_check.py"
+old = '''
+"build": props.get("sim_build", "none"),'''
+new = '''
+"build": "box",'''
+breaks = "the box and CAD split of a gate run is wrong"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_gate_run_covers_its_inventory_and_writes_what_happened"]
+file = "scripts/ledger_check.py"
+old = '''
+    if out.exists() or junit.exists():'''
+new = '''
+    if out.exists() and not junit.exists():'''
+breaks = "a second gate run overwrites the evidence of the first"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_gate_run_fails_on_a_skip_and_on_a_test_that_did_not_run"]
+file = "scripts/ledger_check.py"
+old = '''
+    problems += [f"did not run: {n}" for n in nodes if n not in seen]
+'''
+new = '''
+'''
+breaks = "tests of the inventory that never ran are not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_gate_run_fails_on_a_skip_and_on_a_test_that_did_not_run"]
+file = "scripts/ledger_check.py"
+old = '''
+"-q", "--no-skips", "-p"'''
+new = '''
+"-q", "-p"'''
+breaks = "a gate run allows skips"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted"]
+file = "scripts/ledger_check.py"
+old = '''
+    lacks("collected", required, set(mine), f"in {gate}.txt")
+'''
+new = '''
+'''
+breaks = "a new test missing from the inventory is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted"]
+file = "scripts/ledger_check.py"
+old = '''
+    lacks("baseline.txt", baseline, now, "collected")
+'''
+new = '''
+'''
+breaks = "a lost baseline test is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_inventory_reports_tests_lost_and_tests_unlisted"]
+file = "scripts/ledger_check.py"
+old = '''
+    lacks("stick_gate0.txt", read_inventory(root, "stick_gate0"), now, "collected")
+'''
+new = '''
+'''
+breaks = "a lost Gate 0 stick test is not reported"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_asks_for_a_mutation_of_each_edited_row_and_each_feature_test_due"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if n.get("kind") == "feature" and n["due"] == phase}'''
+new = '''
+if False}'''
+breaks = "a feature test that falls due at the gate is not asked for"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_gate_asks_for_a_mutation_of_each_edited_row_and_each_feature_test_due"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        elif nodes and not got & nodes:'''
+new = '''
+        elif False:'''
+breaks = "a mutation caught by another row's test counts for the row"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        out[1 if in_first and not late else 2]'''
+new = '''
+        out[1 if in_first else 2]'''
+breaks = "a row with a baseline test due in P1 is asked for at G-P0"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        late = [n for n in new if n.get("kind", "baseline") == "baseline"
+                and n["due"]'''
+new = '''
+        late = [n for n in new if n["due"]'''
+breaks = "a later feature test moves its row to tranche 2"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+exposed = set(ledger["first_edit"]) | set(ledger["inherited"])'''
+new = '''
+exposed = set(ledger["first_edit"])'''
+breaks = "a row of an inherited file is not in tranche 1"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_is_computed_from_the_rows_and_names_those_not_audited"]
+file = "scripts/ledger_mutate.py"
+old = '''
+            problems.append(f"no mutation: {row['id']}")
+'''
+new = '''
+            pass
+'''
+breaks = "a row that nobody has mutated is not named"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_tranche_whose_size_differs_from_the_ledger_is_refused"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if counted != (stated := ledger["meta"]["mutation_tranches"]):'''
+new = '''
+stated = ledger["meta"]["mutation_tranches"]
+    if False:'''
+breaks = "a tranche of the wrong size is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_committed_ledger_has_the_tranches_of_the_design"]
+file = "tests/ledger.toml"
+old = '''
+  "pwrdrive/core/sim.py:824",
+  "tests/test_perf_step5.py:71",
+'''
+new = '''
+  "tests/test_perf_step5.py:71",
+'''
+breaks = "PRF-02 names no product file, so nothing asks for its mutation before G-P0"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if not m.why_elsewhere.strip()'''
+new = '''
+if False'''
+breaks = "a mutation outside its row's impl needs no reason"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+m.why_elsewhere or "NOT JUSTIFIED"'''
+new = '''
+"NOT JUSTIFIED"'''
+breaks = "the audit table does not give the reason"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_outside_its_rows_impl_needs_a_reason_and_the_audit_lists_it"]
+file = "scripts/ledger_mutate.py"
+old = '''
+    problems = target_problems(load_rows(root), every_mutation(root))
+'''
+new = '''
+    problems = []
+'''
+breaks = "the check of the audit accepts a mutation in any file"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_mutation_of_a_row_the_ledger_does_not_have_is_named"]
+file = "scripts/ledger_mutate.py"
+old = '''
+if m.row != "-" and m.row not in rows]'''
+new = '''
+if False]'''
+breaks = "a misspelt row id passes"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list"]
+file = "scripts/ledger_check.py"
+old = '''
+return gate in gates and word in test.lower()'''
+new = '''
+return gate in gates'''
+breaks = "every collision test is left out of G-P0, not only the visible ones"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list"]
+file = "scripts/ledger_check.py"
+old = '''
+return gate in gates and word in'''
+new = '''
+return bool(gates) and word in'''
+breaks = "a measured check never becomes a gate test"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_checks_that_are_only_measured_at_a_gate_stay_out_of_its_list"]
+file = "scripts/ledger_check.py"
+old = '''
+for n in mine if is_measured(n, gate)]'''
+new = '''
+for n in mine if False]'''
+breaks = "a list may hold a check that is known to fail"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_base_files_allows_only_what_the_ledger_names"]
+file = "scripts/ledger_check.py"
+old = '''
+if e["how"] != "restored"
+                         and e["file"]'''
+new = '''
+if e["file"]'''
+breaks = "a file that was taken back to the baseline may differ again"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_a_test_written_by_the_audit_covers_the_row_it_is_entered_for_and_no_other"]
+file = "scripts/ledger_mutate.py"
+old = """*ledger.get("audit_tests", {}).get(row["id"], [])]"""
+new = """*sum(ledger.get("audit_tests", {}).values(), [])]"""
+breaks = "an audit test entered for one row covers every row"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_an_audit_test_that_is_gone_or_entered_for_no_row"]
+file = "scripts/ledger_check.py"
+old = """        if name not in ids:
+            problems.append(f"[audit_tests] no such row: {name}")
+"""
+new = ""
+breaks = "an audit test for a row that does not exist is accepted"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_counts_rejects_an_audit_test_that_is_gone_or_entered_for_no_row"]
+file = "scripts/ledger_check.py"
+old = """{name}: does not collect: {t}" for t in tests if not exists(t)]"""
+new = """{name}: does not collect: {t}" for t in tests if not exists(t) and not t]"""
+breaks = "a strengthened test that was deleted is not missed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_the_timing_tests_run_last_each_after_the_machine_has_settled"]
+file = "scripts/ledger_check.py"
+old = """            settle()
+"""
+new = ""
+breaks = "the timing tests start while the machine is still busy with the tests before them"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_settling_gives_up_so_that_the_timing_test_can_say_the_machine_is_busy"]
+file = "scripts/ledger_check.py"
+old = """limit: float = 3600.0) -> None:
+    \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
+    end = time.monotonic() + limit"""
+new = """limit: float = 3600.0) -> None:
+    \"\"\"The tests before leave a load average above what the timing tests accept.\"\"\"
+    end = time.monotonic() + 10 * limit"""
+breaks = "a gate on a busy machine waits ten times as long as allowed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_mutations_of_the_timing_tests_run_last_and_one_at_a_time_on_a_settled_machine"]
+file = "scripts/ledger_mutate.py"
+old = '''
+            self._run_group(timed, 1, records, before_each=settle)'''
+new = '''
+            self._run_group(timed, 1, records)'''
+breaks = "mutations of the timing tests run on a machine that is still busy with the others"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_mutations_of_the_timing_tests_run_last_and_one_at_a_time_on_a_settled_machine"]
+file = "scripts/ledger_mutate.py"
+old = '''
+        together = [m for m in mutations if m not in timed]
+'''
+new = '''
+        together, timed = mutations, []
+'''
+breaks = "mutations of the timing tests run among the others, four at once"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_only_a_run_of_a_whole_gate_must_hold_every_known_defect"]
+file = "scripts/ledger_check.py"
+old = '''
+    if whole_gate:
+'''
+new = '''
+    if True:
+'''
+breaks = "the bump inventory is asked for known defects it does not hold"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_p0_tooling.py::test_only_a_run_of_a_whole_gate_must_hold_every_known_defect"]
+file = "scripts/ledger_check.py"
+old = '''
+whole_gate=not args.inventory)'''
+new = '''
+whole_gate=False)'''
+breaks = "a gate run accepts an inventory that lost a known defect"

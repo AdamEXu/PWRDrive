@@ -1,0 +1,7 @@
+id = "G-AUTOSTART"
+ticks = 250
+flags = ["--auto-start"]
+timeline = [
+  [150, "down", "w"],
+  [170, "up", "w"],
+]

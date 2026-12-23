@@ -15,11 +15,11 @@ from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry, 
 from pwrdrive.core.sim import Controls, Sim
 
 TICK = 0.02
-SUBSTEPS = 5
+OPEN_LANE = (6.4, 1.0, 0.0)
 _MINIMAL_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 
 
-def _sim(start_pose=(3.0, 4.0345, 0.0), **rp_kwargs) -> Sim:
+def _sim(start_pose=OPEN_LANE, **rp_kwargs) -> Sim:
     cfg = Config(
         seed=0,
         match=MatchConfig(practice_mode=True),
@@ -32,12 +32,27 @@ def _sim(start_pose=(3.0, 4.0345, 0.0), **rp_kwargs) -> Sim:
     return sim
 
 
+def _step_on_carpet(sim: Sim, c: Controls):
+    s = sim.step(c)
+    wheels = 0
+    for contact in sim._data.contact:
+        pair = [sim.model.geom(int(g)).name for g in (contact.geom1, contact.geom2)]
+        robot = [name for name in pair if name.startswith("robot0_")]
+        if len(robot) == 1:
+            other = next(name for name in pair if name not in robot)
+            tick = round((s.sim_time - TICK) / TICK)
+            assert other == "carpet", f"{robot[0]} touched {other} at tick {tick}"
+            wheels += robot[0].startswith("robot0_wheel")
+    assert wheels, "no wheel on the carpet"
+    return s
+
+
 def _drive(sim: Sim, cmd, ticks: int):
     c = Controls.zeros(1)
     c.chassis[0] = cmd
     out = []
     for _ in range(ticks):
-        s = sim.step(c)
+        s = _step_on_carpet(sim, c)
         theta, s_cmd, phi = sim.module_state()
         out.append((s, theta[0].copy(), s_cmd[0].copy(), phi[0].copy()))
     return out
@@ -64,7 +79,7 @@ def test_optimization_is_on_and_bounds_the_excursion_at_90_deg():
     for k in range(200):
         if k % 10 == 0:
             c.chassis[0] = [rng.uniform(-3.5, 3.5), rng.uniform(-3.5, 3.5), rng.uniform(-6.0, 6.0)]
-        sim.step(c)
+        _step_on_carpet(sim, c)
         theta, _, phi = sim.module_state()
         worst = max(worst, float(np.abs((phi - theta + np.pi) % (2 * np.pi) - np.pi).max()))
     assert worst <= np.pi / 2 + 1e-9, f"module asked for a {np.degrees(worst):.1f} deg move"
@@ -89,7 +104,7 @@ def test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does():
     sim = _sim()
     _drive(sim, [0.0, 3.5, 0.0], 80)
     theta0 = sim.module_state()[0][0].copy()
-    turn = _drive(sim, [3.5, 0.0, 0.0], 60)
+    turn = _drive(sim, [3.5, 0.0, 0.0], 40)
     travel_turn = max(
         float(np.abs((th - theta0 + np.pi) % (2 * np.pi) - np.pi).max()) for _, th, _, _ in turn
     )
@@ -99,26 +114,35 @@ def test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does():
 
 
 def test_azimuth_rate_never_exceeds_the_identified_ceiling():
-    """theta_dot = clamp(steer_k * error, +-steer_rate_max), integrated at the 4 ms substep.
-    The bound below is per TICK, i.e. 5 substeps."""
-    rp = RobotParams()
-    sim = _sim()
-    c = Controls.zeros(1)
-    rng = np.random.default_rng(1)
-    prev = sim.module_state()[0][0].copy()
-    worst = 0.0
-    for k in range(300):
-        if k % 7 == 0:
-            c.chassis[0] = [rng.uniform(-3.5, 3.5), rng.uniform(-3.5, 3.5), rng.uniform(-7.6, 7.6)]
-        sim.step(c)
-        th = sim.module_state()[0][0]
-        worst = max(worst, float(np.abs((th - prev + np.pi) % (2 * np.pi) - np.pi).max()))
-        prev = th.copy()
-    limit = rp.steer_rate_max * SUBSTEPS * (TICK / SUBSTEPS)
-    assert worst <= limit + 1e-9, (
-        f"azimuth moved {np.degrees(worst):.1f} deg in one tick, ceiling is "
-        f"{np.degrees(limit):.1f} deg"
-    )
+    """350 deg/s is 7.0 deg a tick. The identified gain of 4 1/s on an error of at most 90 deg
+    peaks at 6.9 deg a tick, below the ceiling, so a tenfold gain is what makes it bind."""
+    worst = {}
+    for steer_k in (4.0, 40.0):
+        sim = _sim(start_pose=(8.3, 4.0, 0.0), steer_k=steer_k)
+        c = Controls.zeros(1)
+        rng = np.random.default_rng(1)
+        prev = sim.module_state()[0][0].copy()
+        worst[steer_k] = 0.0
+        for k in range(300):
+            if k % 7 == 0:
+                c.chassis[0] = [
+                    rng.uniform(-3.5, 3.5), rng.uniform(-3.5, 3.5), rng.uniform(-7.6, 7.6)
+                ]  # fmt: skip
+            _step_on_carpet(sim, c)
+            th = sim.module_state()[0][0]
+            moved = np.degrees(np.abs((th - prev + np.pi) % (2 * np.pi) - np.pi).max())
+            worst[steer_k] = max(worst[steer_k], float(moved))
+            prev = th.copy()
+    assert 6.5 < worst[4.0] < 7.0
+    assert worst[40.0] == pytest.approx(7.0, abs=0.01)
+
+
+def test_azimuth_closes_on_its_command_at_4_per_second():
+    """One tick of latency, then a 90 deg step has 90 exp(-4 t) left."""
+    hist = _drive(_sim(), [0.0, 3.5, 0.0], 31)
+    turned = [np.degrees(theta).mean() for _, theta, _, _ in hist]
+    assert turned[0] == 0.0
+    assert [turned[10], turned[20], turned[30]] == pytest.approx([49.6, 71.8, 81.8], abs=0.3)
 
 
 def test_force_follows_the_wheel_not_the_command():
@@ -129,7 +153,7 @@ def test_force_follows_the_wheel_not_the_command():
     sideways launch the real robot does not have."""
     v = {}
     for model in ("chassis", "module"):
-        sim = _sim(start_pose=(3.0, 1.0, 0.0), drive_model=model)
+        sim = _sim(drive_model=model)
         # 40 -> 110 ticks: under the drive torque law the robot needs ~2 s to converge on
         # 3.5 m/s (it used to ride a 6.2 m/s^2 command envelope and get there in 0.9 s), so
         # 40 ticks no longer reaches the commanded direction. The lurch itself is unchanged.
@@ -171,7 +195,7 @@ def test_aligned_module_force_is_the_torque_law_and_nothing_else():
     sim = _sim(start_pose=(3.0, 1.0, np.pi / 2))
     worst = 0.0
     for _ in range(90):
-        sim.step(_cmd([0.0, 3.5, 0.0]))
+        _step_on_carpet(sim, _cmd([0.0, 3.5, 0.0]))
         theta, s_cmd, _ = sim.module_state()
         v_roll, i_stat, v_bus = sim.module_drive_state()
         assert float(np.abs(theta).max()) < 1e-9, "azimuth moved; the test is not aligned"

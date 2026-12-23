@@ -109,13 +109,13 @@ half = [0.5969, 0.5969, 1.5286]  # CAD base, height
 cost = 1.0
 
 # --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----
-# depth_x/height from CAD bbox, width_y/center y from the CAD crest clipped at the HUB
-# face; ramp angle is the physics overlay. The builder fits two 15deg ramps + a crest.
+# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder
+# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.
 [[bumps]]
 name = "bump_blue_low"
 kind = "ramp_bump"
-center = [4.6256, 2.5109]
-width_y = 1.8534              # CAD crest y-span (drivable skin)
+center = [4.6256, 2.4000]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -124,8 +124,8 @@ cost = 0.0
 [[bumps]]
 name = "bump_blue_high"
 kind = "ramp_bump"
-center = [4.6256, 5.5581]
-width_y = 1.8534              # CAD crest y-span (drivable skin)
+center = [4.6256, 5.6690]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -134,8 +134,8 @@ cost = 0.0
 [[bumps]]
 name = "bump_red_low"
 kind = "ramp_bump"
-center = [11.9154, 2.5109]
-width_y = 1.8534              # CAD crest y-span (drivable skin)
+center = [11.9154, 2.4000]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)
@@ -144,8 +144,8 @@ cost = 0.0
 [[bumps]]
 name = "bump_red_high"
 kind = "ramp_bump"
-center = [11.9154, 5.5581]
-width_y = 1.8534              # CAD crest y-span (drivable skin)
+center = [11.9154, 5.6690]
+width_y = 2.2333              # CAD y-span (incl. beveled toe)
 depth_x = 1.1276              # CAD x-footprint
 height = 0.16542              # CAD crest height
 ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)

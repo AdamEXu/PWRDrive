@@ -1,0 +1,41 @@
+<gate>.json: every closed run of that gate, oldest first, failed ones too. Written only by
+scripts/gates/close.py, which adds at the end and never rewrites what is there: each entry holds the
+hash of the one before it, and a list that was edited is refused. The runs with "result": "pass" are
+the passing ones. Commit the file after each run. Until then the tree is dirty and no run can start.
+
+Run a gate, at the root of a clean checkout:
+
+    PWRDRIVE_REVIEWER="who" scripts/gates/g_p0.sh
+
+or by hand, from bash or zsh:
+
+    source scripts/gates/env.sh G-P0
+    uv run python scripts/gates/close.py check A-FIX-1 -- uv run python scripts/fixtures.py verify --gate $GATE
+    ...
+    uv run python scripts/gates/close.py
+
+A command that is run without `close.py check ID --` is not recorded, and its check counts as not run.
+
+env.sh sets GATE, MACHINE (m3max or m1pro), RUN_ID (UTC time, commit, machine), EVID (this run's own
+new folder, $PWRDRIVE_EVIDENCE/<gate>/<run id>) and FX (the fixture store, $PWRDRIVE_FIXTURES). It
+refuses a dirty tree, another machine, a missing store, and variables that make the checks run other
+code or fewer tests. A refusal leaves all five unset.
+
+EVID holds start.json, checks/NN-<id>.log and .json, whatever the checks write, and run.json: commit,
+physics digest, machine, load, each command as run with its exit code and result, and the sha256 of
+every other file in the folder.
+
+Results of a check
+    pass, fail                PASS checks: exit code 0, or anything else. A check that failed once in a
+                              run stays failed, also when it passes later in the same run.
+    measured, not measured    MEASURE checks: did it write its numbers. What the numbers say and the
+                              exit code are recorded and decide nothing. A line "MEASURED ..." in its
+                              output is copied into run.json and into <gate>.json.
+Results of a run
+    fail                      a PASS check failed or did not run, or the tree changed during the run
+                              (tests/ledger_mutations/results/ may: the mutation audit rewrites it).
+    incomplete                every PASS check passed, and a MEASURE check wrote no numbers.
+    pass                      neither.
+
+Which checks a gate has, how the command of each begins and which files a MEASURE writes is the table
+CHECKS in close.py. A new gate needs its entry there.

@@ -1,0 +1,55 @@
+# A driver holds 2.5 m/s from 50 ticks before the match starts (M), through the app's own polling.
+[config.fuel]
+pool_size = 9
+depot_count = 0
+chute_count = 0
+preload = 3
+
+[[config.robots]]
+name = "driven"
+control = "human"
+start_pose = [1.4, 2.4, 0.0]
+
+[[config.robots]]
+name = "scripted"
+control = "scripted"
+start_pose = [2.4, 5.5, 0.0]
+
+[[case]]
+id = "strict"
+ticks = 1200
+match_start = 50
+held_mps = 2.5
+[case.config.match]
+strict_auto_lockout = true
+
+[[case]]
+id = "strict_no_auton"
+ticks = 300
+match_start = 50
+held_mps = 2.5
+[case.config.match]
+strict_auto_lockout = true
+[[case.config.robots]]
+name = "driven"
+control = "human"
+auton = "idle"
+start_pose = [1.4, 2.4, 0.0]
+
+# The match runs from the reset, so there is no command from before it.
+[[case]]
+id = "strict_from_reset"
+ticks = 300
+held_mps = 2.5
+[case.config.match]
+strict_auto_lockout = true
+practice_mode = false
+
+# The control: without the lockout the driver keeps the robot through AUTO.
+[[case]]
+id = "sandbox"
+ticks = 300
+match_start = 50
+held_mps = 2.5
+[case.config.match]
+strict_auto_lockout = false

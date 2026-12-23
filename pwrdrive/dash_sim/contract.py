@@ -1,8 +1,8 @@
-"""The dashboard's `/dash` contract, dash/1.1: topics, NT types, struct layouts, units and rates.
+"""The dashboard's `/dash` contract, dash/1.2: topics, NT types, struct layouts, units and rates.
 
 Everything the simulator publishes about the contract is here, so that a change to the spec is
-a change to this file. It follows robot-telemetry.md (dash/1.1, 2026-12-20, with its same-day
-follow-ups) and, for 1.0, the robot's reference implementation (2026Rebuilt PR #20).
+a change to this file. It follows robot-telemetry.md (dash/1.2, 2026-12-21) and, for 1.0, the
+robot's reference implementation (2026Rebuilt PR #20).
 """
 
 from __future__ import annotations
@@ -13,14 +13,15 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 CORE_MAJOR = 1
-CORE_MINOR = 1
+CORE_MINOR = 2
 SEASON = 2027
 GAME_REV = 0
 CAP_FSD = 1
 CAP_ROBOTS = 2
 CAP_FSD_CMD = 4
 CAP_PATH_META = 8
-CAPS_ALL = CAP_FSD | CAP_ROBOTS | CAP_FSD_CMD | CAP_PATH_META
+CAP_REFUSALS = 16  # only with CAP_FSD
+CAPS_ALL = CAP_FSD | CAP_ROBOTS | CAP_FSD_CMD | CAP_PATH_META | CAP_REFUSALS
 
 PORT = 5810
 LOOP_S = 0.02
@@ -33,6 +34,7 @@ PATH = "/dash/path"
 PATH_META = "/dash/path/meta"
 ROBOTS = "/dash/robots"
 FSD = "/dash/fsd"
+FSD_REFUSAL = "/dash/fsd/refusal"
 AUTO_OPTIONS = "/dash/auto/options"
 AUTO_SELECTED = "/dash/auto/selected"
 CMD = "/dash/cmd"
@@ -50,6 +52,7 @@ FSD_GOTO = "fsd.goto"
 FSD_CLEAR = "fsd.clear"
 FSD_STANCE = "fsd.stance"
 FSD_COMMANDS = (FSD_GOTO, FSD_CLEAR, FSD_STANCE)
+OFFENSE_MAX = 100
 ROBOTS_LOOPS = 5  # 10 Hz
 MAX_ROBOTS = 8
 
@@ -100,6 +103,11 @@ class Ack(IntEnum):
     WRONG_BOOT_ID = 4
     MALFORMED = 5  # never applied, its nonce not used up; nonce -1 if unreadable
     ENGAGE_REFUSED = 6
+
+
+class Source(IntEnum):
+    OWN_CONTROL = 0
+    CMD = 1
 
 
 class Contact(IntEnum):
@@ -218,8 +226,10 @@ DASH_FSD = StructType(
     "REACHED=5,DISABLED=6,SAFETY_GAVE_UP=7,CLEARED=8} uint8 ended",
     "<BbhhhB",
 )
+DASH_FSD_REFUSAL = StructType("DashFsdRefusal", "uint8 seq;uint8 reason;uint8 source", "<BBB")
 STRUCTS = (
-    DASH_STATE, DASH_CLOCK, DASH_MOTION, DASH_PATH_POINT, DASH_PATH_META, DASH_ROBOT, DASH_FSD
+    DASH_STATE, DASH_CLOCK, DASH_MOTION, DASH_PATH_POINT, DASH_PATH_META, DASH_ROBOT, DASH_FSD,
+    DASH_FSD_REFUSAL,
 )  # fmt: skip
 
 
@@ -241,6 +251,7 @@ TOPICS = {
         Topic(PATH_META, DASH_PATH_META.type_string, keep_duplicates=True),
         Topic(ROBOTS, f"{DASH_ROBOT.type_string}[]", keep_duplicates=True),
         Topic(FSD, DASH_FSD.type_string),
+        Topic(FSD_REFUSAL, DASH_FSD_REFUSAL.type_string, keep_duplicates=True),
         Topic(AUTO_OPTIONS, "string[]"),
         Topic(AUTO_SELECTED, "string"),
         Topic(ACK, "int[]", keep_duplicates=True),
@@ -422,3 +433,11 @@ def pack_fsd(v: FsdValue) -> bytes:
 def unpack_fsd(b: bytes) -> FsdValue:
     byte0, offense, x, y, heading, ended = struct.unpack(DASH_FSD.fmt, b)
     return FsdValue(byte0 & 0x0F, byte0 >> 4, offense, x, y, heading, ended)
+
+
+def pack_refusal(seq: int, reason: int, source: int) -> bytes:
+    return struct.pack(DASH_FSD_REFUSAL.fmt, seq, reason, source)
+
+
+def unpack_refusal(b: bytes) -> tuple[int, int, int]:
+    return struct.unpack(DASH_FSD_REFUSAL.fmt, b)

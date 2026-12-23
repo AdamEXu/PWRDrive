@@ -4,6 +4,7 @@ uv run python -m pwrdrive.dash_sim                     # 127.0.0.1:5810, 2026 fi
 uv run python -m pwrdrive.dash_sim --game 2025 --cycle PARKED:10,HUMAN:20,FSD:40
 uv run python -m pwrdrive.dash_sim --record runs/dash_sim/run.wpilog
 uv run python -m pwrdrive.dash_sim --scenario tap-goto     # see --help for the list
+uv run python -m pwrdrive.dash_sim --stick                 # our flightstick drives
 """
 
 import os
@@ -34,9 +35,22 @@ from .server import (  # noqa: E402
     parse_cycle,
     start_server,
 )
+from .stick import (  # noqa: E402
+    DOUBLE_PRESS_S,
+    STANCE_GAIN,
+    STANCE_STEP,
+    TRIM_AXIS,
+    Binding,
+    HidApi,
+    LiveStick,
+    StickReader,
+    TrimWheel,
+)
 from .world import DEFAULT_DRIVER, GAMES, MEASURED, SimWorld  # noqa: E402
 
 log = logging.getLogger("dash_sim")
+CYCLE = "HUMAN:15,REST:15,FSD:30"
+STICK_CYCLE = "HUMAN:3600"
 
 
 def main() -> None:
@@ -47,9 +61,9 @@ def main() -> None:
     p.add_argument("--driver", default=str(DEFAULT_DRIVER), help="learned driver checkpoint")
     p.add_argument(
         "--cycle",
-        default="HUMAN:15,REST:15,FSD:30",
         help="stretches and seconds, repeated: PARKED, AUTO, HUMAN (driving), REST (enabled, "
-        "hands off: dashboard taps engage), FSD (engaged by the driver's control)",
+        f"hands off: dashboard taps engage), FSD (engaged by the driver's control); default "
+        f"{CYCLE}, with --stick {STICK_CYCLE} and only PARKED, AUTO and HUMAN",
     )
     p.add_argument(
         "--scenario",
@@ -66,8 +80,8 @@ def main() -> None:
     p.add_argument(
         "--takeover",
         choices=sorted(PUSHES),
-        default="fast",
-        help="how our driver takes FSD back when an FSD stretch ends",
+        help="how our driver takes FSD back when an FSD stretch ends (default fast; with "
+        "--stick the stick takes it back)",
     )
     p.add_argument("--seed", type=int, help="world seed; default: new every run")
     p.add_argument("--level", type=int, default=2, choices=(0, 1, 2), help="our human's skill")
@@ -86,7 +100,72 @@ def main() -> None:
     p.add_argument("--seconds", type=float, default=0.0, help="stop after this long; 0 = never")
     p.add_argument("--record", metavar="PATH.wpilog", help="log every /dash topic to a wpilog")
     p.add_argument("--no-shield", action="store_true", help="learned driver without safety filter")
+    g = p.add_argument_group(
+        "flightstick",
+        "--stick: our robot is driven by the flightstick (10f5:7055, F2 firmware, PC mode), read "
+        "only and shared with the dashboard, instead of the simulated driver. A double press of "
+        "the trim wheel (button 14) engages FSD's own play behind fsd.goto's engage check, and "
+        "the dashboard's fsd.goto engages a trip; one press of the wheel or the stick (15% for "
+        "100 ms, 50% at once) takes FSD back. Rolling the wheel (axis 7) sets the stance. Axes "
+        "and buttons are WPILib's, 0-based. The defaults are 2026Rebuilt's: forward -axis 1, "
+        "left -axis 0, counter-clockwise -axis 2; no button drives (B5 and B6 re-zero heading).",
+    )
+    g.add_argument("--stick", action="store_true", help="drive with the real flightstick")
+    g.add_argument("--stick-forward-axis", type=int, default=1, metavar="N")
+    g.add_argument("--stick-strafe-axis", type=int, default=0, metavar="N")
+    g.add_argument("--stick-twist-axis", type=int, default=2, metavar="N")
+    g.add_argument("--stick-flip-forward", action="store_true", help="forward is +axis")
+    g.add_argument("--stick-flip-strafe", action="store_true", help="left is +axis")
+    g.add_argument("--stick-flip-twist", action="store_true", help="counter-clockwise is +axis")
+    g.add_argument(
+        "--stick-double-press-s",
+        type=float,
+        default=DOUBLE_PRESS_S,
+        metavar="S",
+        help=f"longest gap between the two presses that engage (default {DOUBLE_PRESS_S})",
+    )
+    g.add_argument(
+        "--stick-stance-gain",
+        type=float,
+        default=STANCE_GAIN,
+        metavar="G",
+        help=f"stance points per unit of trim wheel roll, axis -1 to 1 (default {STANCE_GAIN:g}; "
+        "negative reverses it)",
+    )
+    g.add_argument(
+        "--stick-stance-step",
+        type=int,
+        default=STANCE_STEP,
+        metavar="N",
+        help=f"the stance moves in steps of N points (default {STANCE_STEP})",
+    )
+    g.add_argument(
+        "--stick-trim-axis",
+        type=int,
+        default=TRIM_AXIS,
+        metavar="N",
+        help=f"the trim wheel's axis (default {TRIM_AXIS}, the Dial)",
+    )
+    g.add_argument(
+        "--stick-deadband",
+        type=float,
+        default=0.05,
+        metavar="F",
+        help="the robot's driving deadband, rescaled (default 0.05); FSD takeover still reads "
+        "the raw stick",
+    )
     args = p.parse_args()
+    if args.stick and (args.scenario or args.takeover):
+        p.error("--stick drives with the real stick: no --scenario or --takeover")
+    try:
+        wheel = TrimWheel(args.stick_double_press_s, args.stick_stance_gain,
+                          args.stick_stance_step, args.stick_trim_axis)  # fmt: skip
+    except ValueError as e:
+        p.error(str(e))
+    if not 0.0 <= args.stick_deadband < 1.0:
+        p.error("--stick-deadband must be at least 0 and below 1")
+    args.takeover = args.takeover or "fast"
+    args.cycle = args.cycle or (STICK_CYCLE if args.stick else CYCLE)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     os.nice(15)
 
@@ -101,6 +180,20 @@ def main() -> None:
     world.warm_up()
     log.info("warmed up in %.1f s", time.monotonic() - started)
     script = scenario(args.scenario) if args.scenario else None
+    live = None
+    if args.stick:
+        binding = Binding(
+            forward=args.stick_forward_axis,
+            strafe=args.stick_strafe_axis,
+            twist=args.stick_twist_axis,
+            flip_forward=args.stick_flip_forward,
+            flip_strafe=args.stick_flip_strafe,
+            flip_twist=args.stick_flip_twist,
+        )
+        live = LiveStick(StickReader(HidApi()).start(), binding, deadband=args.stick_deadband,
+                         wheel=wheel)  # fmt: skip
+        log.info("flightstick drives: %s, driving deadband %.3f, %s", binding, live.deadband,
+                 wheel)  # fmt: skip
     if script is not None:
         log.info("scenario %s: %s", script.name, script.about)
     options = Options(
@@ -121,11 +214,13 @@ def main() -> None:
     boot = boot_id()
     recorder = None
     if args.record:
-        recorder = Recorder(inst, args.record, info(boot, seed, vars(args), sys.argv[1:]))
+        run = {k: v for k, v in vars(args).items() if args.stick or not k.startswith("stick")}
+        recorder = Recorder(inst, args.record, info(boot, seed, run, sys.argv[1:]))
         log.info("recording to %s", args.record)
     clock = Clock()
     hooks = {} if recorder is None else recorder.hooks()
-    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot, scenario=script, **hooks)
+    robot = SimRobot(world, options, inst, now=clock.stamp, boot=boot, scenario=script, stick=live,
+                     **hooks)  # fmt: skip
     if recorder is not None:
         recorder.boot(boot, clock.stamp())
     log.info("NT4 server on %s:%d, seed %d, faults %s", args.host, args.port, seed,
@@ -150,6 +245,8 @@ def main() -> None:
     finally:
         log.info("stopping after %.1f s, %d late loops", robot.t, clock.overruns)
         robot.close()
+        if live is not None:
+            live.reader.close()
         if recorder is not None:
             recorder.close()
         inst.stopServer()

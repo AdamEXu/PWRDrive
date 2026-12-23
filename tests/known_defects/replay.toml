@@ -1,0 +1,5 @@
+[[defect]]
+node = "tests/test_gap_perception.py::test_tag_kill_switch_of_a_windowed_run_leaves_the_tags_in_the_window"
+design_item = "F-SPLIT"
+assertion = 'the window lost tags \[23, 25, 26, 28\]'
+why = "In a windowed run the exporter hides the tag geoms in the model that the display workers draw from (design 3.2, rule 6)."

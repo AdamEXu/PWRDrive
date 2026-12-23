@@ -1,0 +1,5 @@
+[[defect]]
+node = "tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable"
+design_item = "PRF-02 (no fix item yet: question to the designer)"
+assertion = "meshed top-down at 0\\.[45]\\dx realtime \\(< 0\\.9x\\)"
+why = "One top-down frame of the 7.75 M triangle CAD scene takes 44 ms on a quiet development Mac; 0.9x leaves 44 ms for a frame and two ticks."

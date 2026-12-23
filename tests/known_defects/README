@@ -1,0 +1,12 @@
+Tests that assert the wanted behaviour and fail today. One <package>.toml per work package:
+
+    [[defect]]
+    node = "tests/test_x.py::test_y"      exact pytest node id, with its [parameters]
+    design_item = "F-SPLIT"               the named fix that will make it pass
+    assertion = "support reads 1\\.0"      regex searched in "AssertionError: <message>"
+    why = "one sentence"
+
+tests/conftest.py makes each listed test fail exactly that way: it is then reported as xfailed. If it
+passes, is skipped, crashes, or fails with another message, the run fails. An entry without a
+design_item, or for a test that does not exist, stops the run. When the fix lands, remove the entry
+in the same commit. pytest.mark.xfail and pytest.xfail are refused in gate runs (--no-skips).
