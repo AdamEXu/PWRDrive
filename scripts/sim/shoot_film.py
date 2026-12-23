@@ -58,7 +58,7 @@ def record(out: Path, only: str) -> None:
 
     sim, kept = simulator(), {}
     for k, (name, (pose, drive, balls, to, _)) in enumerate(SCENES.items()):
-        if only not in name.lower():
+        if not any(word in name.lower() for word in only.split(",")):
             continue
         q = sim._qpos_adr[0]
         sim._home_qpos[q : q + 2] = pose[:2]
@@ -97,7 +97,7 @@ def record(out: Path, only: str) -> None:
     np.savez_compressed(out, **kept)
 
 
-def film(out: Path, left: Path, right: Path, names: list[str]) -> None:
+def film(out: Path, left: Path, right: Path, names: list[str], only: str) -> None:
     import mujoco
     from PIL import Image, ImageDraw, ImageFont
 
@@ -129,7 +129,7 @@ def film(out: Path, left: Path, right: Path, names: list[str]) -> None:
             s.ngeom += 1
 
     for k, (name, (_, _, _, to, (look, far, az, el))) in enumerate(SCENES.items()):
-        if f"q{k}" not in runs[0]:
+        if not any(word in name.lower() for word in only.split(",")):
             continue
         cam.lookat[:], cam.distance, cam.azimuth, cam.elevation = look, far, az, el
         for t in range(20, len(runs[0][f"q{k}"])):
@@ -166,7 +166,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--record", type=Path)
     p.add_argument("--root")
-    p.add_argument("--only", default="")
+    p.add_argument("--only", default="", help="scenes with one of these words, by comma")
     p.add_argument("--film", type=Path)
     p.add_argument("--left", type=Path)
     p.add_argument("--right", type=Path)
@@ -177,7 +177,7 @@ def main() -> None:
     if a.record:
         record(a.record, a.only)
     if a.film:
-        film(a.film, a.left, a.right, a.names)
+        film(a.film, a.left, a.right, a.names, a.only)
 
 
 if __name__ == "__main__":
