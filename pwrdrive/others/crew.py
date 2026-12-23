@@ -19,7 +19,7 @@ class Crew:
         n, balls = config.num_robots, config.fuel.pool_size
         self.config, self.seed = config, seed
         self.map, self.mind = field_map(config), mind(1, n)
-        self.who = np.array([[r.control == ControlSource.SCRIPTED for r in config.robots]])
+        self.who = np.array([[r.control != ControlSource.HUMAN for r in config.robots]])
         f = np.zeros
         self.view = View(
             pose=f((1, n, 3)), vel=f((1, n, 3)), z=f((1, n)), held=f((1, n), np.int64),

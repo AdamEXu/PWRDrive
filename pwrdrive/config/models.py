@@ -1504,11 +1504,11 @@ class MatchConfig(BaseModel):
 
 
 class OthersConfig(BaseModel):
-    """Who drives the robots with control "scripted" (`pwrdrive/others`).
+    """Who drives the robots no person does (`pwrdrive/others`).
 
-    0 is the drivers there were before: they shoot what they start with and soon stand still. Above
-    that, up to 1, every robot has a role and a driver about this good; 0.5 is an ordinary
-    qualification match."""
+    0 leaves that to each robot's `control`: "scripted" shoots what it starts with and soon stands
+    still, "idle" stands still. Above that, up to 1, both have a role and a driver about this good;
+    0.5 is an ordinary qualification match."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 

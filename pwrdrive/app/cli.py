@@ -266,8 +266,9 @@ def _build_sources(
       * ``human`` whose pad slot has a controller CONNECTED -> that slot's HidSource.
       * any other ``human`` -> the keyboard, first such robot only (so the sim is drivable
         at a desk whether or not hardware is plugged in); the rest idle.
-      * ``scripted`` -> the placeholder policy, or with ``others.strength`` above 0 a driver of
-        ``pwrdrive.others``, dealt from ``seed`` (the config's, unless the sim is reset to another).
+      * not ``human``, with ``others.strength`` above 0 -> a driver of ``pwrdrive.others``, dealt
+        from ``seed`` (the config's, unless the sim is reset to another).
+      * ``scripted`` -> the placeholder policy.
       * else -> idle.
 
     Called again whenever the manager's connection set changes, so a pad appearing takes the
@@ -286,7 +287,7 @@ def _build_sources(
                 keyboard_assigned = True
             else:
                 sources.append(IdleSource())
-        elif entry.control == ControlSourceKind.SCRIPTED and crew is not None:
+        elif crew is not None:
             sources.append(crew.source(i))
         elif entry.control == ControlSourceKind.SCRIPTED:
             sources.append(ScriptedSource(config.robot_params, str(entry.alliance.value)))
@@ -983,6 +984,8 @@ def run_windowed(
 
         self_driving = Switch(sim, human_robots[0])
         self_driving.warm_up(state)
+    if config.others.strength:
+        Crew(config, config.seed)
 
     screen = pygame.display.set_mode((td_w + (panel_w if show_feeds else 0), td_h))
     pygame.display.set_caption("PWRDrive")
@@ -1386,7 +1389,7 @@ def main(argv: list[str] | None = None) -> int:
         "--others",
         type=float,
         metavar="STRENGTH",
-        help="how well the scripted robots play, from 0 (nearly idle) to 1 (strong), instead of "
+        help="how well the other robots play, from 0 (nearly idle) to 1 (strong), instead of "
         "the config's others.strength",
     )
     run_p.add_argument(

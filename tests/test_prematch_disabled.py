@@ -56,8 +56,6 @@ def test_the_owners_battleroom_is_the_battleroom_with_all_six_robots_playing():
     want["render"]["meshes"] = False
     want["robots"][0]["auton"] = "idle"
     want["others"] = {"strength": 0.5}
-    for robot in want["robots"][1:]:
-        robot["control"] = "scripted"
     assert tomllib.loads((CONFIGS / "battleroom-boxes.toml").read_text()) == want
 
 
