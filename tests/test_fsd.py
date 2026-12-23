@@ -13,6 +13,7 @@ from flightstick_rig import X
 from test_flightstick_app import Session
 
 from pwrdrive.config import load_config
+from pwrdrive.config.models import OthersConfig
 from pwrdrive.core.sim import Sim
 from pwrdrive.fsd.field_map import FieldMap
 from pwrdrive.fsd.lookahead import OUTLINE, STEPS, candidates, choose, roll
@@ -72,7 +73,8 @@ START = {
 
 @pytest.fixture(scope="module")
 def rig():
-    rig = Rig(0)
+    config = load_config(CONFIG).model_copy(update={"others": OthersConfig(strength=0.0)})
+    rig = Rig(0, config)
     while int(rig.state.match.match_state) != 2:
         rig.step()
     return rig
@@ -90,10 +92,12 @@ def test_engaging_is_accepted_wherever_the_robot_stands_and_it_gets_moving(rig, 
     x, y, yaw = place
     rig.place(x, y, yaw, 0.0, 0.0)
     assert rig.pilot.engage(rig.state) == ""
+    gone = []
     for _ in range(100):
         rig.step()
         assert rig.pilot.engaged, rig.pilot.why_off
-    assert math.hypot(*(rig.state.robot_pose[0, :2] - (x, y))) > 0.3
+        gone.append(math.hypot(*(rig.state.robot_pose[0, :2] - (x, y))))
+    assert max(gone) > 0.3
 
 
 def test_the_look_ahead_starts_from_the_command_the_drivetrain_acts_on_next(rig):

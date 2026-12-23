@@ -23,6 +23,7 @@ _TAN = math.tan(LAUNCH_ELEVATION)
 # PAST m beyond the middle of the opening, which buys height. Our robot feeds faster than its wheels
 # recover, so its softest shot also allows for what the balls before have cost: `_softest`.
 SOFTEST, FIRM, PAST = 1.005, 1.06, 0.25
+LOWEST = 0.1  # m of climb assumed for a robot thrown into the air, above the hub's opening
 TOO_CLOSE = "too close"
 TOO_FAR = "too far"
 TURNING = "the turret cannot keep up"
@@ -63,7 +64,8 @@ def _solve(config: Config, launch, softest, x, y, z, yaw, vx, vy, target):
     muzzle = z + oz
     dx = target[0] - x - math.cos(yaw) * ox + math.sin(yaw) * oy
     dy = target[1] - y - math.sin(yaw) * ox - math.cos(yaw) * oy
-    rise, up = config.shooting.hub_opening_z - muzzle, target[2] - muzzle
+    rise = max(config.shooting.hub_opening_z - muzzle, LOWEST)
+    up = target[2] - muzzle
 
     def off(far):
         across = far * math.sqrt(G / (2.0 * (far * _TAN - rise)))
@@ -121,7 +123,7 @@ def shot(
     # The wheels trail too, and the ball's speed with them: they are set for a range that makes up
     # for it. `gain`: the share of speed one more metre takes, next to nothing at the softest shot.
     trailing = (soon - distance) / lag * s.rpm_per_m * (s.spinup_tau - TICK_DT)
-    rise = config.shooting.hub_opening_z - z - launch.turret_offset[2]
+    rise = max(config.shooting.hub_opening_z - z - launch.turret_offset[2], LOWEST)
     gain = 1.0 / distance - _TAN / (2.0 * (distance * _TAN - rise))
     wheels = distance + trailing / (s.rpm_per_m * distance + s.rpm_intercept) / max(gain, 0.05)
     hardest = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, distance)

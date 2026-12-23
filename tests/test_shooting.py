@@ -815,8 +815,8 @@ def test_intake_impact_emitted_on_two_robot_hit():
     cfg = Config(
         seed=0,
         robots=(
-            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.0, 4.0, 0.0)),
-            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(4.5, 4.0, 0.0)),
+            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(0.8, 6.0, 0.0)),
+            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(3.0, 6.0, 0.0)),
         ),
     )
     sim = Sim(cfg)

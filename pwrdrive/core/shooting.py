@@ -100,7 +100,8 @@ class ShotEvent:
     a small immutable tuple for the recording stream: ``FIRED`` -> ``(ball, arrival_tick,
     accurate)``, ``ARRIVAL`` -> ``(ball, alliance, scored, accurate)``, ``MISSED`` ->
     ``(ball, short_m, left_m)`` (where the ball crossed the opening plane, relative to the
-    opening centre, in metres along and across the shot line), ``HELD`` -> ``(reason,)``."""
+    opening centre, in metres along and across the shot line), ``HELD`` -> ``(reason,)``,
+    ``PASSED`` -> ``(ball, x, y)`` (where a ball not meant for the hub came down)."""
 
     tick: int
     robot: int
@@ -137,6 +138,7 @@ class _Flight:
     scored: bool | None = None  # set at arrival (always False for a non-scoring flight).
     recirc_tick: int | None = None  # set at arrival.
     done: bool = False  # handed back to physics (a miss) — no longer on the arc.
+    at_hub: bool = True  # False: the turret was aimed at a field point, so this is a pass.
 
 
 class ShootingSystem:
@@ -465,6 +467,10 @@ class ShootingSystem:
             if struck or (fl.arrival_tick is None and vel[2] < 0.0 and pos[2] <= self._sc.handoff_z):
                 self._fuel.recirculate(data, fl.ball, self._clear_of_structures(pos), vel)
                 fl.done = True
+                if not fl.at_hub:
+                    where = (fl.ball, float(pos[0]), float(pos[1]))
+                    events.append(ShotEvent(tick, fl.robot, "PASSED", data=where))
+                    continue
                 off = fl.miss_off if fl.miss_off is not None else np.zeros(2)
                 events.append(
                     ShotEvent(
@@ -596,6 +602,8 @@ class ShootingSystem:
 
         # G407 (manual p65) is a SCORING rule, not an interlock: the ball flies either way.
         in_zone = self._bumper_in_alliance_zone(pose4, robot)
+        aim = self._aim[robot]
+        at_hub = bool(np.isnan(aim[0]) or np.hypot(*(aim - opening[:2])) < AT_HUB_M)
         fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
         self._flights.append(
             _Flight(
@@ -610,9 +618,12 @@ class ShootingSystem:
                 match_start_tick=match_start_tick if match_running else -1,
                 arrival_tick=arrival_tick,
                 miss_off=miss,
+                at_hub=at_hub,
             )
         )
         self._notify_fired(robot, fired)
+        if not at_hub and not passes:
+            return ShotResult.FIRED, (fired, -1, False)
         if self._sc.policy is ShotPolicy.MISS_EJECT and not in_zone and match_running:
             opponent = self._alliance[robot].opponent
             fsm.score.register_foul(opponent, FoulLevel.MAJOR)

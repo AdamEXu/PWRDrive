@@ -16,7 +16,7 @@ MASS, MOI = 57.0, 6.4
 STEER_K, STEER_MAX = 4.0, 6.11  # 1/s, rad/s: how fast a wheel turns to where it is told
 DRIVE_K, SIDE_K = MASS / 4 / 0.078, 400.0  # N per m/s along and across a wheel
 GRIP = 1.2 * MASS * 9.81 / 4  # N
-MARGIN = 0.10  # m kept to structures where there is room
+MARGIN = 0.12  # m kept to structures where there is room
 ROBOT_MARGIN = 0.25
 INTAKE = 0.337
 
@@ -155,7 +155,7 @@ def _cost(track, want, last, cmd, grid, outline, robots, clear0, robot0):
     # Already too close: only getting closer still is held against a candidate.
     end = _outline_clear(grid, outline, track[-1, 0], track[-1, 1], track[-1, 2])
     cost += 40.0 * max(MARGIN - low, 0.0) ** 2 + 4.0 * max(MARGIN - end, 0.0)
-    cost += 60.0 * max(min(0.03, clear0 - 0.005) - low, 0.0)
+    cost += 60.0 * max(min(0.05, clear0 - 0.005) - low, 0.0)
     cost += 4.0 * max(ROBOT_MARGIN - near, 0.0) ** 2
     cost += 15.0 * max(min(0.05, robot0 - 0.01) - near, 0.0)
     cost += 0.004 * ((cmd[0] - last[0]) ** 2 + (cmd[1] - last[1]) ** 2)

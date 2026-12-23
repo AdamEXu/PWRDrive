@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import ctypes
 import io
 import math
@@ -190,7 +191,7 @@ def run_app(argv: list, script: Script, *, limit_s: float = 240.0) -> Session:
 
     def step(sim, controls):
         session.sim = sim
-        session.controls.append(Controls(**{k: np.copy(v) for k, v in vars(controls).items()}))
+        session.controls.append(copy.deepcopy(controls))
         state = real_step(sim, controls)
         session.states.append(state.copy())
         return state

@@ -242,6 +242,12 @@ class Controls:
     # by itself. A robot with a point here fires only while its `shoot` is set. Left without a
     # type so that it is not a field: those are CONTROL_SCHEMA_V3, which the golden sessions pin.
     aim = None
+    # (N,) bool or None, untyped for the same reason. A robot without storage shoots what is inside
+    # it whatever its `shoot` says; where this is set its balls wait at the muzzle for `shoot`.
+    hold = None
+    # (N,) bool or None, untyped for the same reason. Robots whose driver pulls the trigger himself;
+    # the app holds it down for the others (control/trigger.py).
+    fires = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -963,7 +969,7 @@ class Sim:
                     self._tick,
                     pose4_pre,
                     fire_requests,
-                    shoot | flows,
+                    shoot | (flows if gated.hold is None else flows & ~gated.hold),
                     self._fsm,
                     self._rng_shooting,
                     match_running=self._match_running,
@@ -1160,6 +1166,7 @@ class Sim:
         if controls.aim is not None:
             gated.aim = np.array(controls.aim, dtype=float)
             gated.aim[mask] = np.nan
+        gated.hold = controls.hold
         return gated
 
     def _chute_policy(self) -> None:

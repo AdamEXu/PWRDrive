@@ -1508,6 +1508,18 @@ class MatchConfig(BaseModel):
     strict_auto_lockout: bool = False
 
 
+class OthersConfig(BaseModel):
+    """Who drives the robots with control "scripted" (`pwrdrive/others`).
+
+    0 is the drivers there were before: they shoot what they start with and soon stand still. Above
+    that, up to 1, every robot has a role and a driver about this good; 0.5 is an ordinary
+    qualification match."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    strength: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
 class RobotEntry(BaseModel):
     """Per-robot config entry: control source + alliance (DESIGN §7).
 
@@ -1771,6 +1783,10 @@ class Config(BaseModel):
     recirculation: RecirculationConfig = Field(default_factory=RecirculationConfig)
     chute: ChuteConfig = Field(default_factory=ChuteConfig)
     match: MatchConfig = Field(default_factory=MatchConfig)
+    # Left out of a dump while default, like robot_sight: older recordings have the older drivers.
+    others: OthersConfig = Field(
+        default_factory=OthersConfig, exclude_if=lambda others: others == OthersConfig()
+    )
     robots: tuple[RobotEntry, ...] = (
         RobotEntry(name="robot0", alliance=Alliance.BLUE, control=ControlSource.HUMAN),
     )
@@ -1797,6 +1813,9 @@ class Config(BaseModel):
         points = self.mechanism.path_points
         length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
         return int(length / self.fuel.diameter) + 1
+
+    def has_our_intake(self, robot: int) -> bool:
+        return self.our_intake.on(robot) and not self.stores_balls(robot)
 
     def path_limit(self, robot: int) -> int:
         return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit

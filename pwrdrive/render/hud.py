@@ -78,6 +78,7 @@ _ACCENT_LOCK = (235, 90, 70)  # red — control locked (AUTO)
 _ACCENT_WARN = (235, 205, 55)  # yellow — match over / attention
 _BANNER_BG = (10, 11, 15)
 _FSD = (80, 220, 255)
+_FSD_PANEL_H = 66
 
 # The keybinding/help overlay text (deliverable 3). One line each; the mechanism-legality
 # lines spell out what the real game requires so a first-time driver isn't guessing.
@@ -95,6 +96,7 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("ESC", "quit"),
 )
 _HELP_FSD = ("T", "self-driving on / off; driving yourself also turns it off")
+_HELP_FIRE = "fire while held, with the intake; let go: it shoots what is inside and stops"
 _HELP_M_DISABLED = "start / restart the match (your robot is disabled until you press it)"
 _HELP_HEADER = "PWRDRIVE — KEYS & RULES"
 # AUTO-behavior footer, per match.strict_auto_lockout (DESIGN §4).
@@ -106,11 +108,17 @@ _HELP_FOOTER_SANDBOX = (
 )
 
 
-def help_lines(practice_drive: bool, fsd: bool = False) -> list[tuple[str, str]]:
+def help_lines(
+    practice_drive: bool, fsd: bool = False, fire_key: str | None = None
+) -> list[tuple[str, str]]:
     lines = [
         (key, _HELP_M_DISABLED if key == "M" and not practice_drive else desc)
         for key, desc in _HELP_LINES
     ]
+    if fire_key:
+        at = next(i for i, (key, _) in enumerate(lines) if not key)
+        lines = [line for line in lines if line[0]]
+        lines.insert(at, (fire_key, _HELP_FIRE))
     if fsd:
         lines.insert(next(i for i, (key, _) in enumerate(lines) if key == "M"), _HELP_FSD)
     return lines
@@ -164,6 +172,7 @@ class HudOverlayState:
     auto_human: bool = False
     # False: every robot is disabled until M starts the match (match.practice_drive).
     practice_drive: bool = True
+    fire_key: str | None = None  # what the driver fires with; None: balls leave by themselves
     # --- shot feedback (never silent again; app-driven from the shooting event stream) ---
     # A one-line refusal/miss reason shown by the robot status area, or None.
     shot_msg: str | None = None
@@ -181,12 +190,17 @@ class HudOverlayState:
     # said which robot was theirs before (reviewer's "which robot is YOU" gap).
     you_markers: tuple = ()
     # Self-driving: the planned path as world points, the current goal and the one after it as
-    # (x, y, label), and one line of status. While it is off only the stance is drawn, and
-    # without `--fsd` not even that.
+    # (x, y, label), one line of status and the items under it, our zone as (x0, x1, width,
+    # alliance_idx), our hub as (x0, y0, x1, y1, on, text) and our robot. While it is off only the
+    # stance is drawn, and without `--fsd` not even that.
     fsd_path: tuple = ()
     fsd_goals: tuple = ()
     fsd_status: str | None = None
     fsd_stance: str | None = None
+    fsd_detail: tuple = ()
+    fsd_zone: tuple = ()
+    fsd_hub: tuple = ()
+    fsd_robot: tuple = ()
 
 
 class HudRenderer:
@@ -397,11 +411,22 @@ class HudRenderer:
         # the sim's own match block, so live/replay/headless all agree.
         self._phase_banner(surf, w, h, m, ov)
 
-        for text, color, y in ((ov.fsd_status, _FSD, h - 74), (ov.fsd_stance, _DIM, h - 40)):
-            if text:
-                width = self._text_w(self._font_small, text) + 24
-                self._panel(surf, (w // 2 - width // 2, y, width, 30))
-                self._blit_text(surf, text, self._font_small, color, (w // 2, y + 4), center=True)
+        if ov.fsd_robot and self._world_marks:
+            self._fsd_robot(surf, w, h, ov.fsd_robot)
+        beside = 616 if source_labels else 476
+        stance_x, stance_y = beside, h - 40
+        if ov.fsd_status:
+            if w - beside >= 560:
+                bottom, room = h - 8, w - 8 - beside
+            else:  # above the robots panel
+                beside, bottom, room = 8, h - 40 - 18 * len(state.robot_hopper), w - 16
+            self._fsd_panel(surf, beside, bottom, room, ov)
+            stance_x, stance_y = beside, bottom - _FSD_PANEL_H - 34
+        if ov.fsd_stance:
+            width = self._text_w(self._font_tiny, ov.fsd_stance) + 24
+            self._panel(surf, (stance_x, stance_y, width, 28))
+            at = stance_x + 12, stance_y + 6
+            self._blit_text(surf, ov.fsd_stance, self._font_tiny, _DIM, at)
 
         # --- persistent "H = help" corner hint -----------------------------------------
         self._blit_text(
@@ -410,6 +435,9 @@ class HudRenderer:
 
         # --- transient toasts (bottom-right): hot-plug + UX notices --------------------
         all_toasts = list(toasts or []) + list(ov.toasts)
+        if all_toasts and ov.fsd_status and w - beside >= 560:
+            self._toast_panel(surf, w - 8, h - 20 - _FSD_PANEL_H, all_toasts)
+            all_toasts = []
         if all_toasts:
             self._toast_panel(surf, w - 8, h - 12, all_toasts)
 
@@ -421,6 +449,25 @@ class HudRenderer:
 
     def _fsd_marks(self, surf, w, h, ov: HudOverlayState) -> None:
         pg = self._pygame
+        if ov.fsd_zone:
+            x0, x1, width, idx = ov.fsd_zone
+            (left, top), (right, bottom) = (
+                self._world_to_px(w, h, x0, width), self._world_to_px(w, h, x1, 0.0)
+            )  # fmt: skip
+            tint = pg.Surface((right - left, bottom - top), pg.SRCALPHA)
+            tint.fill((*_ALLIANCE_COLOR[idx], 45))
+            surf.blit(tint, (left, top))
+            edge = right if x0 == 0.0 else left
+            pg.draw.line(surf, _WHITE, (edge, top), (edge, bottom), 3)
+            self._tag(surf, "OUR ZONE", _WHITE, ((left + right) // 2, top + 60))
+        if ov.fsd_hub:
+            x0, y0, x1, y1, on, text = ov.fsd_hub
+            a, b = self._world_to_px(w, h, x0, y1), self._world_to_px(w, h, x1, y0)
+            color = _ACCENT_GO if on else _DIM
+            pg.draw.rect(surf, color, (a[0] - 4, a[1] - 4, b[0] - a[0] + 8, b[1] - a[1] + 8), 6)
+            mid, y = (a[0] + b[0]) // 2, (a[1] + b[1]) // 2
+            self._tag(surf, "OUR HUB", _WHITE, (mid, y - 22))
+            self._tag(surf, text, color, (mid, y + 2))
         if len(ov.fsd_path) > 1:
             px = [self._world_to_px(w, h, float(x), float(y)) for x, y in ov.fsd_path]
             pg.draw.lines(surf, (10, 30, 40), False, px, 9)
@@ -430,7 +477,38 @@ class HudRenderer:
             color = _FSD if k == 0 else _DIM
             pg.draw.circle(surf, (10, 30, 40), at, 17, 7)
             pg.draw.circle(surf, color, at, 15, 3)
-            self._blit_text(surf, label, self._font_small, color, (at[0], at[1] + 18), center=True)
+            self._tag(surf, label, color, (at[0], at[1] + 20))
+
+    def _fsd_robot(self, surf, w, h, xy) -> None:
+        """Rings our robot, over the panels: they cover the trenches."""
+        pg = self._pygame
+        at = self._world_to_px(w, h, *xy)
+        r = self._world_to_px(w, h, xy[0] + 0.75, 0.0)[0] - at[0]
+        pg.draw.circle(surf, (10, 30, 40), at, r + 2, 7)
+        pg.draw.circle(surf, _FSD, at, r, 3)
+        self._tag(surf, "OUR ROBOT", _FSD, (at[0], at[1] - r - 24))
+
+    def _tag(self, surf, text: str, color, at: tuple[int, int]) -> None:
+        """Small text on its own backing, centred on `at`, for labels over the field."""
+        width = self._text_w(self._font_tiny, text) + 10
+        x = min(max(at[0] - width // 2, 0), surf.get_width() - width)
+        self._panel(surf, (x, at[1], width, 20), 210)
+        self._blit_text(surf, text, self._font_tiny, color, (x + 5, at[1] + 1))
+
+    def _fsd_panel(self, surf, x: int, bottom: int, room: int, ov: HudOverlayState) -> None:
+        """What self-driving does and why."""
+        y = bottom - _FSD_PANEL_H
+        self._panel(surf, (x, y, room, _FSD_PANEL_H), 225)
+        self._pygame.draw.rect(surf, _FSD, (x, y, 5, _FSD_PANEL_H))
+        fonts = (self._font_med, self._font_small, self._font_tiny)
+        font = self._fit_font(ov.fsd_status, fonts, room - 28)
+        self._blit_text(surf, ov.fsd_status, font, _FSD, (x + 16, y + 6))
+        said = ["SELF-DRIVING", *ov.fsd_detail]
+        while len(said) > 1 and self._text_w(fonts[-1], "   ".join(said)) > room - 28:
+            said.pop()
+        line = "   ".join(said)
+        font = self._fit_font(line, fonts[1:], room - 28)
+        self._blit_text(surf, line, font, _WHITE, (x + 16, y + 40))
 
     # -- shot feedback (world marks + reason line) ---------------------------------------
 
@@ -663,7 +741,9 @@ class HudRenderer:
         wrapped: list[tuple[str, list[str]]] = [
             (key, self._wrap(desc, self._font_tiny, desc_w) or [""])
             for key, desc in help_lines(
-                ov is None or ov.practice_drive, ov is not None and ov.fsd_stance is not None
+                ov is None or ov.practice_drive,
+                ov is not None and ov.fsd_stance is not None,
+                None if ov is None else ov.fire_key,
             )
         ]
         line_h = self._font_tiny.get_height() + 2
@@ -721,7 +801,7 @@ class HudRenderer:
         pg = self._pygame
         for pos, idx in enumerate((1, 0)):
             label, rgb = _HUB_INDICATOR.get(int(m.hub_status[idx]), ("--", (90, 90, 90)))
-            bx = cx - 150 + pos * 160
+            bx = cx - 165 + pos * 185
             pg.draw.circle(surf, rgb, (bx + 10, y + 10), 8)
             txt = f"{_ALLIANCE_LABEL[idx]} HUB {label}"
             self._blit_text(surf, txt, self._font_tiny, _WHITE, (bx + 24, y + 2))
