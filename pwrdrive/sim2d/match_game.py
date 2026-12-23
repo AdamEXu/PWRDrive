@@ -33,7 +33,8 @@ Game = namedtuple(
     # robots
     "alliance human auto_idle stores ours fouled wrist wrist_v wrist_sp wrist_cmd wrist_dead "
     "path path_n path_s path_ds path_state path_off shover eject_wait dry left ran stopped "
-    "rpm rpm_set turret turret_to azimuth fire_wait flywheel inrush damage episodes "
+    "rpm rpm_set feeding turret turret_to turret_v azimuth fire_wait flywheel inrush damage "
+    "episodes "
     # balls
     "dwell dwell_by barred barred_by p0 v0 launched arrives returns shot_by counts at_hub",
 )
@@ -59,10 +60,11 @@ Arm = namedtuple(
 )
 Shooter = namedtuple(
     "Shooter",
-    "rpm_per_m rpm_intercept min_rpm max_rpm base_rpm ramp tau coast loss follower band max_rate "
-    "track_tau aim_tolerance park offset muzzle_r wait handoff processing "
-    "eject_foul exit_speed exit_jitter exit_lateral cos sin tan softest firm past",
+    "rpm_per_m rpm_intercept min_rpm max_rpm base_rpm ramp tau coast follower band track_tau "
+    "aim_tolerance park wait handoff processing eject_foul exit_speed exit_jitter exit_lateral cos "
+    "sin tan firm past",
 )
+Launch = namedtuple("Launch", "offset muzzle_r max_rate max_accel loss check_once softest")
 Field = namedtuple(
     "Field",
     "length width hub open_z open_r exits exit_way zone solid outpost chute_at chute_way chute_of "
@@ -73,7 +75,7 @@ Power = namedtuple(
     "roller inrush inrush_s index setpoint ramp tau decay loss limit climber standing scale",
 )
 Damage = namedtuple("Damage", "v_free v_ref j_ref strikes strike_j mass")
-Rules = namedtuple("Rules", "intake ours arm shooter field power damage strict")
+Rules = namedtuple("Rules", "intake ours arm shooter launch field power damage strict")
 
 
 # --- the clock --------------------------------------------------------------------------
@@ -636,25 +638,25 @@ def _topping_out(H, at, rise):
 
 
 @njit
-def _off(H, far, rise, up, dx, dy, vx, vy):
+def _off(H, ahead, far, rise, up, dx, dy, vx, vy):
     """How far short a shot with the wheels set for range `far` falls, its flight time, its way."""
     across = far * math.sqrt(mp.G / (2.0 * (far * H.tan - rise)))
     climb = across * H.tan
     t = (climb + math.sqrt(max(climb * climb - 2.0 * mp.G * up, 0.0))) / mp.G
     px, py = dx - vx * t, dy - vy * t
-    return math.hypot(px, py) - H.muzzle_r - across * t, t, math.atan2(py, px)
+    return math.hypot(px, py) - ahead - across * t, t, math.atan2(py, px)
 
 
 @njit
-def _reaching(H, past, near, far, rise, up, dx, dy, vx, vy):
-    if _off(H, near, rise, up, dx, dy, vx, vy)[0] <= -past:
+def _reaching(H, ahead, past, near, far, rise, up, dx, dy, vx, vy):
+    if _off(H, ahead, near, rise, up, dx, dy, vx, vy)[0] <= -past:
         return near
-    if _off(H, far, rise, up, dx, dy, vx, vy)[0] >= -past:
+    if _off(H, ahead, far, rise, up, dx, dy, vx, vy)[0] >= -past:
         return far
     low = mid = near
     for _ in range(24):
         mid = 0.5 * (low + far)
-        if _off(H, mid, rise, up, dx, dy, vx, vy)[0] > -past:
+        if _off(H, ahead, mid, rise, up, dx, dy, vx, vy)[0] > -past:
             low = mid
         else:
             far = mid
@@ -662,46 +664,50 @@ def _reaching(H, past, near, far, rise, up, dx, dy, vx, vy):
 
 
 @njit
-def _solve(H, open_z, x, y, z, yaw, vx, vy, tx, ty, tz):
+def _solve(H, o, ahead, softest, open_z, x, y, z, yaw, vx, vy, tx, ty, tz):
     """`aiming._solve`: range for the wheels, field azimuth."""
-    c, s, o = math.cos(yaw), math.sin(yaw), H.offset
+    c, s = math.cos(yaw), math.sin(yaw)
     dx, dy = tx - x - c * o[0] + s * o[1], ty - y - s * o[0] - c * o[1]
     rise, up = open_z - z - o[2], tz - z - o[2]
-    near = _topping_out(H, H.softest, rise)
+    near = _topping_out(H, softest, rise)
     far = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, near)
     best, firm = (
-        _reaching(H, 0.0, near, far, rise, up, dx, dy, vx, vy),
+        _reaching(H, ahead, 0.0, near, far, rise, up, dx, dy, vx, vy),
         _topping_out(H, H.firm, rise),
     )
     if up > 0.0 and best < firm:
-        best = max(best, _reaching(H, H.past, near, firm, rise, up, dx, dy, vx, vy))
-    return best, _off(H, best, rise, up, dx, dy, vx, vy)[2]
+        best = max(best, _reaching(H, ahead, H.past, near, firm, rise, up, dx, dy, vx, vy))
+    return best, _off(H, ahead, best, rise, up, dx, dy, vx, vy)[2]
 
 
 @njit
 def aim_at(G, K, w, i, pose, z, vx, vy, spin, aim):
     """`aiming.shot`: the range to set the wheels for, where to send the turret, and where it has to
     point as the ball leaves, both in the robot's frame."""
-    H, X = K.shooter, K.field
+    H, X, L = K.shooter, K.field, K.launch
+    o, ahead, softest = L.offset[i], L.muzzle_r[i], L.softest[i]
     hub, open_z = X.hub[G.alliance[w, i]], X.open_z
     tx, ty, tz = hub[0], hub[1], open_z
     if not at_own_hub(hub, aim):
         tx, ty, tz = aim[0], aim[1], mp.BALL_R
     x, y, yaw = pose
-    distance, azimuth = _solve(H, open_z, x, y, z, yaw, vx, vy, tx, ty, tz)
+    distance, azimuth = _solve(
+        H, o, ahead, softest, open_z, x, y, z, yaw, vx, vy, tx, ty, tz
+    )
     lag = H.track_tau
     soon, later = _solve(
-        H, open_z, x + vx * lag, y + vy * lag, z, yaw + spin * lag, vx, vy, tx, ty, tz
-    )
+        H, o, ahead, softest, open_z, x + vx * lag, y + vy * lag, z, yaw + spin * lag, vx, vy,
+        tx, ty, tz,
+    )  # fmt: skip
     swing = _around(later - azimuth - spin * lag)
     if abs(swing) > H.aim_tolerance:
         swing = 0.0
     trailing = (soon - distance) / lag * H.rpm_per_m * (H.tau - TICK)
-    rise = open_z - z - H.offset[2]
+    rise = open_z - z - o[2]
     gain = 1.0 / distance - H.tan / (2.0 * (distance * H.tan - rise))
     wheels = distance + trailing / (H.rpm_per_m * distance + H.rpm_intercept) / max(gain, 0.05)
     hardest = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, distance)
-    wheels = min(max(wheels, _topping_out(H, H.softest, rise)), hardest)
+    wheels = min(max(wheels, _topping_out(H, softest, rise)), hardest)
     return wheels, _around(azimuth - yaw + swing), _around(azimuth - yaw)
 
 
@@ -717,8 +723,9 @@ def _around(a):
 
 
 @njit
-def _spin(G, H, w, i, d, bearing):
+def _spin(G, H, L, w, i, d, bearing):
     armed = G.path_n[w, i] > 0
+    G.feeding[w, i] &= armed
     to = H.base_rpm
     if armed:
         to = ph.clip(H.rpm_per_m * d + H.rpm_intercept, H.min_rpm, H.max_rpm)
@@ -729,9 +736,16 @@ def _spin(G, H, w, i, d, bearing):
     target = bearing if armed or not H.park else 0.0
     rate = ph.wrap(target - G.turret_to[w, i]) / TICK
     err = ph.wrap(G.turret_to[w, i] - G.turret[w, i])
-    end = H.track_tau * rate + (err - H.track_tau * rate) * math.exp(-TICK / H.track_tau)
+    left = err - H.track_tau * rate
+    end = H.track_tau * rate + left * math.exp(-TICK / H.track_tau)
     want = ph.wrap(target - end - G.turret[w, i]) / TICK
-    G.turret[w, i] = ph.wrap(G.turret[w, i] + ph.clip(want, -H.max_rate, H.max_rate) * TICK)
+    a = L.max_accel[i]
+    if a < math.inf:
+        brake = a * (math.sqrt(TICK * TICK + 2.0 * abs(left) / a) - TICK)
+        want = rate + ph.clip(want - rate, -brake, brake)
+        want = ph.clip(want, G.turret_v[w, i] - a * TICK, G.turret_v[w, i] + a * TICK)
+    want = G.turret_v[w, i] = ph.clip(want, -L.max_rate[i], L.max_rate[i])
+    G.turret[w, i] = ph.wrap(G.turret[w, i] + want * TICK)
     G.turret_to[w, i] = target
 
 
@@ -821,11 +835,12 @@ def exit_speed(H, rpm, setpoint, rise):
 @njit
 def _fire(S, B, F, G, K, w, i, aim):
     """Launch the ball at the muzzle if wheels and turret are ready. True if it left."""
-    H, X = K.shooter, K.field
+    H, X, L = K.shooter, K.field, K.launch
     if G.fire_wait[w, i] > 0:
         return False
     to = G.rpm_set[w, i]
-    if max(abs(to - G.rpm[w, i, 0]), abs(to - G.rpm[w, i, 1])) > H.band:
+    ready = max(abs(to - G.rpm[w, i, 0]), abs(to - G.rpm[w, i, 1])) <= H.band
+    if not ready and not (L.check_once[i] and G.feeding[w, i]):
         return False
     if (abs(ph.wrap(G.turret_to[w, i] - G.turret[w, i])) > H.aim_tolerance
             or abs(ph.wrap(G.turret[w, i] - G.azimuth[w, i])) > H.aim_tolerance):  # fmt: skip
@@ -834,17 +849,18 @@ def _fire(S, B, F, G, K, w, i, aim):
     x, y, yaw = S.pose[w, i]
     c, s = math.cos(yaw), math.sin(yaw)
     az = yaw + G.turret[w, i]
-    o = H.offset
-    px = x + c * o[0] - s * o[1] + H.muzzle_r * math.cos(az)
-    py = y + s * o[0] + c * o[1] + H.muzzle_r * math.sin(az)
+    o = L.offset[i]
+    px = x + c * o[0] - s * o[1] + L.muzzle_r[i] * math.cos(az)
+    py = y + s * o[0] + c * o[1] + L.muzzle_r[i] * math.sin(az)
     pz = B.pos[w, i, 2] + o[2]
     a = G.alliance[w, i]
     hub = X.hub[a]
     v = exit_speed(H, 0.5 * (G.rpm[w, i, 0] + G.rpm[w, i, 1]), to, X.open_z - pz)
     vx, vy = v * H.cos * math.cos(az) + B.vel[w, i, 0], v * H.cos * math.sin(az) + B.vel[w, i, 1]
     vz = v * H.sin
-    G.rpm[w, i, 0] *= 1.0 - H.loss
-    G.rpm[w, i, 1] *= 1.0 - H.loss * H.follower
+    G.rpm[w, i, 0] *= 1.0 - L.loss[i]
+    G.rpm[w, i, 1] *= 1.0 - L.loss[i] * H.follower
+    G.feeding[w, i] = True
     b = _drop(G, w, i, 0)
     G.arrives[w, b] = -1
     disc = vz * vz - 2.0 * mp.G * (X.open_z - pz)
@@ -923,7 +939,7 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
             B.spin[w, i, 2], aim[i],
         )  # fmt: skip
         if not waiting:
-            _spin(G, K.shooter, w, i, d, bearing)
+            _spin(G, K.shooter, K.launch, w, i, d, bearing)
     _flights(S, F, G, K, w)
     t = G.clock[w] * TICK
     last = G.running[w] and SHIFTS[4] <= t < MATCH_S

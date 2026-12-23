@@ -94,15 +94,35 @@ def _shooter(config: Config) -> mg.Shooter:
     return mg.Shooter(
         rpm_per_m=c.rpm_per_m, rpm_intercept=c.rpm_intercept, min_rpm=c.min_rpm, max_rpm=c.max_rpm,
         base_rpm=c.base_rpm, ramp=c.ramp_rpm_per_s, tau=c.spinup_tau, coast=c.coast_decay,
-        loss=c.ball_speed_loss, follower=c.follower_loss_ratio, band=c.spunup_band_rpm,
-        max_rate=c.max_rate, track_tau=c.track_tau, aim_tolerance=c.aim_tolerance,
-        park=c.park_when_empty, offset=np.array(s.turret_offset, float), muzzle_r=s.muzzle_radius,
+        follower=c.follower_loss_ratio, band=c.spunup_band_rpm, track_tau=c.track_tau,
+        aim_tolerance=c.aim_tolerance, park=c.park_when_empty,
         wait=_ticks(1.0 / max(s.fire_rate, 1e-9)),
         handoff=s.handoff_z, processing=_ticks(r.processing_delay),
         eject_foul=s.policy is ShotPolicy.MISS_EJECT, exit_speed=r.exit_speed,
         exit_jitter=r.exit_speed_jitter, exit_lateral=r.exit_lateral_jitter,
-        cos=math.cos(up), sin=math.sin(up), tan=math.tan(up), softest=aiming.SOFTEST,
+        cos=math.cos(up), sin=math.sin(up), tan=math.tan(up),
         firm=aiming.FIRM, past=aiming.PAST,
+    )  # fmt: skip
+
+
+def _launch(config: Config) -> mg.Launch:
+    """What a robot's shooter has of its own, by robot."""
+    common, rows = config.shooter, []
+    for i in range(max(config.num_robots, 1)):
+        at = config.launch(i) if hasattr(config, "launch") else config.shooting
+        own = at is not config.shooting
+        c = at if own else common
+        rows.append(
+            (
+                at.turret_offset, at.muzzle_radius, c.max_rate, c.max_accel if own else math.inf,
+                c.ball_speed_loss, own and c.spinup_check.value == "burst",
+                aiming._softest(config, at, i) if own else aiming.SOFTEST,
+            )
+        )  # fmt: skip
+    offset, *rest, once, softest = zip(*rows, strict=True)
+    return mg.Launch(
+        np.array(offset, float), *(np.array(v, float) for v in rest), np.array(once, bool),
+        np.array(softest, float),
     )  # fmt: skip
 
 
@@ -148,6 +168,7 @@ def rules(config: Config) -> mg.Rules:
     intake = _intake(config, field)
     return mg.Rules(
         intake=intake, ours=_ours(config, intake.feed), arm=_arm(config), shooter=_shooter(config),
+        launch=_launch(config),
         field=_field(config, field),
         power=mg.Power(
             roller=p.roller_i_a, inrush=p.roller_inrush_i_a, inrush_s=p.roller_inrush_s,
@@ -175,9 +196,10 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         wrist_cmd=(float, n), wrist_dead=(float, n), path=(i, n, mg.PATH), path_n=(i, n),
         path_s=(float, n, mg.PATH), path_ds=(float, n, mg.PATH), path_state=(i, n, mg.PATH),
         path_off=(float, n, mg.PATH, 3), shover=(i, n), eject_wait=(i, n), dry=(i, n), left=(b, n),
-        ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), turret=(float, n),
-        turret_to=(float, n), azimuth=(float, n), fire_wait=(i, n), flywheel=(float, n),
-        inrush=(float, n), damage=(float, n), episodes=(float, n, mg.EPISODES, 6),
+        ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), feeding=(b, n),
+        turret=(float, n), turret_to=(float, n), turret_v=(float, n), azimuth=(float, n),
+        fire_wait=(i, n), flywheel=(float, n), inrush=(float, n), damage=(float, n),
+        episodes=(float, n, mg.EPISODES, 6),
         dwell=(np.int32, balls), dwell_by=(np.int8, balls), barred=(np.int32, balls),
         barred_by=(np.int8, balls), p0=(float, balls, 3), v0=(float, balls, 3),
         launched=(np.int32, balls),
