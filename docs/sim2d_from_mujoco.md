@@ -23,7 +23,9 @@ The tests hold the simulator to `tests/fixtures/sim2d_mujoco_reported.json`; `--
 
 ## Bumps and trenches
 
-A bump has no shape in 2D. `physics._bump` applies its effect wheel by wheel with 16 parameters (`BUMP_KEYS`): the pull up and down the slope, the strike of a wheel on the ramp, flight over the crest, lost grip and belly drag. `bump_fit.json` holds them, with the number of MuJoCo crossings they were fitted to and the loss before and after. Position after 4 s is right to 0.05 to 0.12 m in the median and 0.12 to 0.40 m at p95; heading after a diagonal crossing is off by up to 10 degrees in the median and 20 at p95. `belly_at` and `belly_span` ended at the lower end of their ranges, so those two are not determined by the data.
+A bump has no shape in 2D. `physics._bump` applies its effect wheel by wheel with 16 parameters (`BUMP_KEYS`): the pull up and down the slope, the strike of a wheel on the ramp, flight over the crest, lost grip and belly drag. `bump_fit.json` holds them, with the number of MuJoCo crossings they were fitted to and the loss before and after. Position after 4 s is right to 0.03 to 0.14 m in the median and 0.11 to 0.89 m at p95; heading after a diagonal crossing is off by up to 10 degrees in the median and 30 at p95. The largest errors are diagonal crossings that nearly stop on the crest: one simulator gets over, the other does not.
+
+There are two fits. `bump_fit.json` belongs to the bump with the size of the official CAD, game `2026_v2`; `bump_fit_old.json` to the bump of `rebuilt_2026.toml`, game `2026`, which the v3 drivers learned.
 
 `RobotParams.bump_crossable` is False: in the arena our own robot is still stopped by a bump, as it was. MuJoCo lets it cross. Other robots cross with the fitted bump.
 
@@ -43,7 +45,7 @@ Parts that reach over a bumper are only there for our own robot. The catalogue h
 
 ## MuJoCo behaviour not copied
 
-Bump colliders 0.207 m and 0.377 m too long; bumpers without friction (the arena keeps its 0.2 to 0.6, which has no measurement behind it); the intake sinking into robots and walls beyond its soft contact; walls 0.05 m inside the field; start poses inside a wall.
+Bumpers without friction (the arena keeps its 0.2 to 0.6, which has no measurement behind it); the intake sinking into robots and walls beyond its soft contact; walls 0.05 m inside the field; start poses inside a wall.
 
 ## Not simulated
 
