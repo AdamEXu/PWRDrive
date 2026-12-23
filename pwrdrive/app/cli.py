@@ -584,10 +584,9 @@ class ShotFeedback:
 
     @staticmethod
     def _hub_inactive(state, alliance_idx: int) -> bool:
-        """Whether ``alliance_idx``'s hub is INACTIVE right now — the reason a legal shot didn't
-        score. Reads the sim's own hub_active flag, or its hub_status code (4 INACTIVE), from the State MATCH block (state.match.hub_status — the gate-2 review caught this
-        reading a nonexistent top-level field, silenced by a fake test state with the wrong
-        shape); defensive getattr so pre-hub-status fakes still work (treated as active)."""
+        """Whether ``alliance_idx``'s hub is INACTIVE right now: the reason a legal shot didn't
+        score. Reads the MATCH block's hub_active, or its hub_status (4 INACTIVE); a state with
+        neither counts as active."""
         match_block = getattr(state, "match", None)
         active = getattr(match_block, "hub_active", None)
         if active is not None and alliance_idx < len(active):
