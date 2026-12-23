@@ -10,6 +10,7 @@ import numpy as np
 
 from pwrdrive.config.models import Config
 from pwrdrive.core import ballistics
+from pwrdrive.core.match import TICK_DT
 from pwrdrive.core.model import load_field
 
 from .field_map import FieldMap
@@ -39,8 +40,7 @@ TRENCH_AHEAD = 12  # path points
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 UPRIGHT = 0.8
-WAY_THROUGH = 115  # ticks a ball takes from the intake to the muzzle
-NEXT_BALL = 32  # ticks between two balls of a full robot
+LATE = 5, 10  # ticks a ball may take longer than Config.feed_times says: through, after another
 JAMMED_TICKS = 15  # that a ball due to leave has not left
 UNCLOG_TICKS = 6  # one or two balls back out of the intake
 SHIFTS = (55.0, 80.0, 105.0, 130.0)  # s into the match at which a closed hub opens
@@ -93,6 +93,8 @@ class Pilot:
         self._side = 0 if alliance == "red" else 1  # in the match block
         zone = load_field(self.config.field_file).alliance_zone(alliance)
         self.goals = Goals(self.field, zone, alliance == "red")
+        through, gap = (round(t / TICK_DT) for t in self.config.feed_times(robot))
+        self._way_through, self._next_ball = through + LATE[0], gap + LATE[1]
         self._ticks = 0
         self._slow = self._backing = self._shove = 0
         self._way_out = np.zeros(2)
@@ -251,13 +253,13 @@ class Pilot:
         if state.robot_shot_exit[self.robot]:
             self._last_shot, self._aboard, self._stuck = now, self._aboard[1:], False
         if held > len(self._aboard) and self._stuck:
-            self._stuck, self._freed = False, now + WAY_THROUGH  # by then it is pushed out
+            self._stuck, self._freed = False, now + self._way_through  # by then it is pushed out
             pushed = True
         else:
             pushed = False
         self._aboard = self._aboard[:held] + [now] * (held - len(self._aboard))
         self._due = held and max(
-            self._aboard[0] + WAY_THROUGH, self._last_shot + NEXT_BALL, self._freed
+            self._aboard[0] + self._way_through, self._last_shot + self._next_ball, self._freed
         )
         due = held and now > self._due and not self._stuck
         self._fire = bool(
@@ -501,9 +503,9 @@ class Pilot:
         wheels turn at and how the robot moves. Moving sideways to the hub makes shots miss."""
         i, c = self.robot, self.config
         x, y, yaw = (float(v) for v in state.robot_pose[i])
-        ox, oy, oz = c.shooting.turret_offset
+        ox, oy, oz = c.launch(i).turret_offset
         azimuth = yaw + float(state.robot_turret[i])
-        r = c.shooting.muzzle_radius
+        r = c.launch(i).muzzle_radius
         muzzle = np.array((
             x + math.cos(yaw) * ox - math.sin(yaw) * oy + r * math.cos(azimuth),
             y + math.sin(yaw) * ox + math.cos(yaw) * oy + r * math.sin(azimuth),
