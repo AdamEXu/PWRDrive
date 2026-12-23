@@ -504,3 +504,16 @@ def test_the_window_says_whose_hub_it_is_and_why_the_robot_does_what_it_does(rig
     x0, _, x1, _, on, _ = shown["fsd_hub"]
     assert on and x0 < rig.pilot.hub_xy[0] < x1
     assert (shown["fsd_zone"][0] == 0.0) == (rig.side == "blue")
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_it_gets_off_a_bump_crest_that_its_intake_came_to_rest_on(side):
+    rig = at(side, 32.0, False)
+    way = 1.0 if side == "blue" else -1.0
+    rig.place(*ours(side, 4.9, 5.39, -1.57), -0.9 * way, -0.5 * way)
+    for _ in range(200):
+        rig.step()
+        x = ours(side, *rig.state.robot_pose[0])[0]
+        if abs(x - 4.62) > 1.0:
+            return
+    pytest.fail(f"still on the bump, at {x:.2f}")

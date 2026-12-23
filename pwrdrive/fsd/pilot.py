@@ -88,6 +88,7 @@ class Drive:
     shoot: bool = False
     extake: bool = False
     aim: tuple[float, float] | None = None  # where the turret points, None for our hub
+    lift: bool = False  # the intake up: lowered, it can hold the wheels off a bump's crest
 
 
 @dataclass(slots=True)
@@ -140,7 +141,7 @@ class Pilot:
         self._full = self.config.path_limit(self.robot)
         self._holds = self.config.stores_balls(self.robot)
         self._clears_itself = self.config.has_our_intake(self.robot)
-        self._collect = self._waited = self._crosswise = False
+        self._collect = self._waited = self._crosswise = self._lift = False
         self.in_zone = 0  # balls on the floor of our zone
         self._pushed = 0
         self._stuck_at = 0
@@ -261,6 +262,8 @@ class Pilot:
                 self._way_out, self._backing = way, BACK_OUT_TICKS
         waiting = docked or self._waiting()
         self._slow = self._slow + 1 if speed < BLOCKED_SPEED and not waiting else 0
+        on_bump = bool(self._off_bump(x, y, vx, robots))
+        self._lift = on_bump and (self._lift or self._slow * DT >= BLOCKED_S)
         if self._slow * DT >= BLOCKED_S and self.goal is not None:
             if self.point is None:
                 self._avoid.append((state.tick, self.goal.xy))
@@ -278,10 +281,10 @@ class Pilot:
         self._ticks += 1
         if self.path is None:
             return Drive(aim=self._aim)
-        if docked and not self._backing and not self._off_bump(x, y, vx, robots):
+        if docked and not self._backing and not on_bump:
             return replace(self._dock(x, y, yaw, robots), aim=self._aim)
         out = self._follow(state, x, y, yaw, robots)
-        out.aim = self._aim
+        out.aim, out.lift = self._aim, self._lift
         if self.point is not None:
             out.shoot = False
             return out
