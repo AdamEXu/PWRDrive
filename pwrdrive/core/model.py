@@ -154,6 +154,7 @@ WRIST_STOWED = wrist_qpos(_MC.wrist_u_top)  # -2.1237 rad, onto the rear stop
 # from it: the collider must exist on the primitive path too, where no VisualAssets bundle
 # (and possibly no built manifest) is present.
 INTAKE_RADIUS = 0.129244  # m, half the CAD cross-section thickness
+INTAKE_TOP = 0.6  # m, no structure that begins higher is in the way of a raised intake
 INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  # m, capsule cylinder half-length along the hinge
 _INTAKE_CENTER = (0.260912, 0.093690, -0.270806)  # m, joint-local roller axis centre
 # index_wrist `attachment_transform_zup` rotation/translation: joint frame -> mesh-root
@@ -340,6 +341,40 @@ class FieldData:
         cx, cy = h["center"]
         return (float(cx), float(cy), float(opening_z))
 
+    @property
+    def opening_flats(self) -> float:
+        """Half the hub opening's width between two sides of its hexagon, or 0 for a field file in
+        which the opening is a circle and the hub a closed box."""
+        return float(self.raw["hubs"][0].get("opening_flats", 0.0)) / 2.0
+
+    def hub_exits(self, alliance: str, radius: float, inset: float) -> tuple[np.ndarray, np.ndarray]:
+        """Where a ball comes out of each of the four exits, (4, 3), and which way, (4, 2)."""
+        h = self.hub(alliance)
+        if "exits" in h:
+            rows = np.array(h["exits"], float)
+            return rows[:, :3], rows[:, 3:]
+        cx, cy = h["center"]
+        hx, hy, _ = h["half"]
+        way = 1.0 if self.center[0] >= cx else -1.0
+        # One ball further out than the face, so that none starts in a ball that lies there.
+        x = cx + way * (hx + (inset + radius + 2.0 * radius))
+        offsets = np.array([-0.85, -0.3, 0.3, 0.85]) * hy
+        at = np.array([[x, cy + oy, radius + 0.002] for oy in offsets])
+        return at, np.tile([way, 0.0], (4, 1))
+
+    def chute(self, outpost: int, radius: float) -> tuple[np.ndarray, np.ndarray]:
+        """Where the human player's balls come onto the field, (3,), and which way, (2,)."""
+        o = self.raw["outposts"][outpost]
+        if "chute" in o:
+            row = np.array(o["chute"], float)
+            return row[:3], row[3:]
+        cx, cy = o["center"]
+        hx, hy, _ = o["half"]
+        d = np.array(self.center, float) - (cx, cy)
+        d /= float(np.hypot(d[0], d[1]))
+        at = [cx + d[0] * (hx + 3 * radius), cy + d[1] * (hy + 3 * radius), radius + 0.002]
+        return np.array(at), d
+
 
 def load_field(path: str | Path) -> FieldData:
     with Path(path).open("rb") as fh:
@@ -429,16 +464,25 @@ def _build_walls(world: ET.Element, fd: FieldData) -> None:
             out = -1.0 if wy < cy else 1.0
             hy += _WALL_TUNNEL_PAD
             wy += out * _WALL_TUNNEL_PAD
-        _add_box_geom(
-            world,
-            w["name"],
-            (wx, wy),
-            height / 2.0,
-            (hx, hy, height / 2.0),
-            _FIELD_RGBA,
-            w.get("cost", 1.0),
-            intake=True,
-        )
+        parts = [("", wy - hy, wy + hy, 0.0, height)]
+        if "opening" in w:
+            y0, y1, z0, z1 = w["opening"]
+            near, far = ("_corner", "") if y0 < cy else ("", "_corner")
+            parts = [
+                (near, wy - hy, y0, 0.0, height), (far, y1, wy + hy, 0.0, height),
+                ("_sill", y0, y1, 0.0, z0), ("_lintel", y0, y1, z1, height),
+            ]  # fmt: skip
+        for tag, y0, y1, z0, z1 in parts:
+            _add_box_geom(
+                world,
+                w["name"] + tag,
+                (wx, (y0 + y1) / 2.0),
+                (z0 + z1) / 2.0,
+                (hx, (y1 - y0) / 2.0, (z1 - z0) / 2.0),
+                _FIELD_RGBA,
+                w.get("cost", 1.0),
+                intake=True,
+            )
 
 
 def _build_boxes(world: ET.Element, fd: FieldData, key: str, rgba: str) -> None:
@@ -454,6 +498,27 @@ def _build_boxes(world: ET.Element, fd: FieldData, key: str, rgba: str) -> None:
             rgba,
             e.get("cost", 1.0),
             intake=True,
+        )
+
+
+def _build_solids(world: ET.Element, fd: FieldData) -> None:
+    rgba = {"hub": _HUB_RGBA, "trench": _TRENCH_RGBA, "depot": _HUB_RGBA}
+    for b in fd.raw["solids"]["boxes"]:
+        name, (x, y, z), half = b["name"], b["at"], tuple(b["half"])
+        about_y, about_z = (math.radians(a) / 2.0 for a in b.get("turn", (0.0, 0.0)))
+        w, s = (math.cos(about_y), math.sin(about_y)) if about_y else (math.cos(about_z), 0.0)
+        # A raised arm under a trench is `sim._check_trench_strike`'s, not a contact.
+        over = name.endswith(("_ceiling", "_tag")) or z - half[2] > INTAKE_TOP
+        _add_box_geom(
+            world,
+            name,
+            (x, y),
+            z,
+            half,
+            rgba.get(name.split("_")[0], _FIELD_RGBA),
+            1.0,
+            quat=f"{w:.9f} 0 {s:.9f} {math.sin(about_z):.9f}",
+            intake=not over,
         )
 
 
@@ -1547,12 +1612,17 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     )
 
     _build_walls(world, fd)
-    _build_boxes(world, fd, "hubs", _HUB_RGBA)
-    _build_boxes(world, fd, "towers", _FIELD_RGBA)
-    _build_boxes(world, fd, "outposts", _FIELD_RGBA)
-    _build_bumps(world, fd)
-    _build_trenches(world, fd)
-    depot_curb_bodies = _build_depots(world, fd)
+    depot_curb_bodies: list[str] = []
+    if "solids" in fd.raw:
+        _build_bumps(world, fd)
+        _build_solids(world, fd)
+    else:
+        _build_boxes(world, fd, "hubs", _HUB_RGBA)
+        _build_boxes(world, fd, "towers", _FIELD_RGBA)
+        _build_boxes(world, fd, "outposts", _FIELD_RGBA)
+        _build_bumps(world, fd)
+        _build_trenches(world, fd)
+        depot_curb_bodies = _build_depots(world, fd)
 
     # Real-mesh field visuals + AprilTag panels (build step 5). When meshes are on, the
     # primitive field colliders stay (collision-only) but are hidden from rendering

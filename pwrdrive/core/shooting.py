@@ -69,8 +69,8 @@ import numpy as np
 
 from pwrdrive.config.models import Alliance as ConfigAlliance
 from pwrdrive.config.models import Config, ShotPolicy
-from pwrdrive.core import aiming, ballistics
-from pwrdrive.core.fuel import FuelSystem
+from pwrdrive.core import aiming, ballistics, strikes
+from pwrdrive.core.fuel import FuelState, FuelSystem
 from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
 from pwrdrive.core.scoring import Alliance, FoulLevel
@@ -88,6 +88,7 @@ class ShotResult(enum.Enum):
     HELD = "HELD"  # the indexer did NOT feed (ContinuousShooter's two gates, or manual_fire).
 
 
+LID_REACH = 0.05  # m above a ball that rests on the opening, more than it falls in a tick
 AT_HUB_M = 1.0  # m from the middle of the hub: a point aimed at this near is a shot at the hub
 
 
@@ -136,6 +137,7 @@ class _Flight:
     miss_off: np.ndarray | None = None  # (2,) opening-plane offset for a shot that missed.
     scored: bool | None = None  # set at arrival (always False for a non-scoring flight).
     recirc_tick: int | None = None  # set at arrival.
+    strike_t: float = -1.0  # s after launch at which it meets the field; -1 if it does not.
     done: bool = False  # handed back to physics (a miss) — no longer on the arc.
 
 
@@ -169,13 +171,15 @@ class ShootingSystem:
         rate = max(self._sc.fire_rate, 1e-9)
         self._cooldown_ticks = max(1, int(round(1.0 / (rate * TICK_DT))))
 
-        # Precompute the 4 hub base exit poses per alliance name (world frame).
-        self._hub_exits: dict[str, np.ndarray] = {
-            name: self._compute_hub_exits(name) for name in ("blue", "red")
+        self._hub_exits = {
+            name: field.hub_exits(name, self._radius, self._rc.exit_inset)
+            for name in ("blue", "red")
         }
+        self._flat = field.opening_flats
+        self._parts = strikes.NONE
         # (cx, cy, hx, hy, top) for every solid field box a falling ball can bounce off.
         self._solid_boxes: list[tuple[float, float, float, float, float]] = []
-        for key in ("hubs", "towers", "outposts"):
+        for key in () if self._flat else ("hubs", "towers", "outposts"):
             for e in field.raw.get(key, []):
                 cx, cy = e["center"]
                 hx, hy, hz = e["half"]
@@ -186,12 +190,15 @@ class ShootingSystem:
         self.reset()
 
     def bind_model(self, model: mujoco.MjModel, robot_body_ids: list[int]) -> None:
-        """Give the shooter the compiled model (kept for call-site stability)."""
+        """Give the shooter the compiled model, whose boxes a ball in the air can strike."""
         self._model = model
+        if self._flat:
+            self._parts = strikes.parts(model, self._sc.handoff_z - self._radius)
 
     def reset(self) -> None:
         self._cooldown = np.zeros(self._n, dtype=np.int32)
         self._flights: list[_Flight] = []
+        self._loose: dict[int, _Flight] = {}
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
         self._aim = np.full((self._n, 2), np.nan)
@@ -228,37 +235,6 @@ class ShootingSystem:
         return np.array([s.distance for s in shots]), np.array([s.turret for s in shots]), armed
 
     # -- geometry helpers --------------------------------------------------------------
-
-    def _compute_hub_exits(self, alliance_name: str) -> np.ndarray:
-        """The 4 HUB base exit spawn points (world x,y,z), all on the NEUTRAL-facing face.
-
-        Manual p23 (M3): the hub's recirculation exits are at the base of the face that
-        looks onto the NEUTRAL ZONE, so recirculated fuel re-enters the neutral zone (never
-        the shooter's own alliance zone). All 4 exits therefore sit just outside the single
-        neutral-facing face, spread evenly across it (along the face's y-extent). The
-        recirculation picks one uniformly (seeded) and ejects it INTO the neutral zone
-        (direction handled in ``_recirculate``). Order is stable (top -> bottom of the face)
-        for determinism."""
-        h = self._field.hub(alliance_name)
-        cx, cy = h["center"]
-        hx, hy, _ = h["half"]
-        # Push the exit spawn clear of the hub face AND of the fuel that tends to pile up
-        # right at the neutral-facing face: recirculated balls spawn a ball-clearance beyond
-        # the face so a fresh eject does not spawn overlapping a resting ball (which the
-        # solver would otherwise resolve as a violent launch). One diameter of extra
-        # standoff empties the spawn cell without pushing the ball out of the neutral zone.
-        inset = self._rc.exit_inset + self._radius + 2.0 * self._radius
-        z = self._radius + 0.002
-        fx, _ = self._field.center
-        # Neutral-zone direction along x (toward field center from this hub).
-        nx = 1.0 if fx >= cx else -1.0
-        # All 4 exits on the neutral-facing face plane, spread WIDE across the face along y
-        # so the four spawn cells are well separated (avoids exit-on-exit stacking) while
-        # staying within the face's y-extent.
-        face_x = cx + nx * (hx + inset)
-        offsets = np.array([-0.85, -0.3, 0.3, 0.85]) * hy
-        exits = np.array([[face_x, cy + oy, z] for oy in offsets])
-        return exits
 
     def _turret_point(self, pose4: np.ndarray, robot: int) -> np.ndarray:
         """World-frame turret PIVOT for `robot` from its (x,y,z,yaw) pose (CAD: the
@@ -372,6 +348,8 @@ class ShootingSystem:
 
         # 1) Move every ball in the air along its arc; resolve the ones whose arc ended.
         events.extend(self._advance_flights(data, tick, fsm))
+        if self._flat:
+            events.extend(self._take_loose_balls(data, tick, fsm, match_running, match_start_tick))
 
         # 2) Process fire requests, in the order the intake produced them (robot index order).
         for req in fire_requests:
@@ -432,25 +410,9 @@ class ShootingSystem:
             t = (tick - fl.launch_tick) * TICK_DT
 
             if fl.arrival_tick is not None and tick >= fl.arrival_tick:
-                if fl.score:
-                    # Enabled (match-relative) arrival time — the FSM assesses on this, NOT
-                    # the free-running sim time (B2). A pre-match free-drive of any length
-                    # does not shift the assessment window.
-                    t_arrival = max(0, fl.arrival_tick - fl.match_start_tick) * TICK_DT
-                    fl.scored = fsm.register_fuel_arrival(fl.alliance, t_arrival)
-                else:
-                    fl.scored = False
-                fl.recirc_tick = fl.arrival_tick + self._recirc_delay_ticks()
+                events.append(self._arrive(tick, fl, fsm))
                 self._fuel.stow(data, fl.ball)
                 moved = True
-                events.append(
-                    ShotEvent(
-                        tick,
-                        fl.robot,
-                        "ARRIVAL",
-                        data=(fl.ball, fl.alliance.value, bool(fl.scored), True),
-                    )
-                )
                 continue
 
             pos = ballistics.position_at(fl.p0, fl.v0, t)
@@ -458,13 +420,19 @@ class ShootingSystem:
             # A shot that is not going in can still run into the hub tower or a wall on the
             # way past. Hand it to physics at the last point OUTSIDE the structure so it
             # bounces off the face instead of sailing through it.
-            struck = fl.arrival_tick is None and self._inside_structure(pos)
+            if self._flat:
+                struck = 0.0 <= fl.strike_t <= t
+                before = fl.strike_t
+            else:
+                struck = fl.arrival_tick is None and self._inside_structure(pos)
+                before = max(0.0, t - TICK_DT)
             if struck:
-                pos = ballistics.position_at(fl.p0, fl.v0, max(0.0, t - TICK_DT))
-                vel = ballistics.velocity_at(fl.v0, max(0.0, t - TICK_DT))
+                pos = ballistics.position_at(fl.p0, fl.v0, before)
+                vel = ballistics.velocity_at(fl.v0, before)
             if struck or (fl.arrival_tick is None and vel[2] < 0.0 and pos[2] <= self._sc.handoff_z):
                 self._fuel.recirculate(data, fl.ball, self._clear_of_structures(pos), vel)
                 fl.done = True
+                self._loose[fl.ball] = fl
                 off = fl.miss_off if fl.miss_off is not None else np.zeros(2)
                 events.append(
                     ShotEvent(
@@ -480,6 +448,61 @@ class ShootingSystem:
             moved = True
         if moved:
             mujoco.mj_kinematics(self._fuel.model, data)
+        return events
+
+    def _arrive(self, tick: int, fl: _Flight, fsm: MatchFSM) -> ShotEvent:
+        fl.scored = False
+        if fl.score:
+            # Enabled (match-relative) arrival time — the FSM assesses on this, NOT
+            # the free-running sim time (B2). A pre-match free-drive of any length
+            # does not shift the assessment window.
+            t_arrival = max(0, fl.arrival_tick - fl.match_start_tick) * TICK_DT
+            fl.scored = fsm.register_fuel_arrival(fl.alliance, t_arrival)
+        fl.recirc_tick = fl.arrival_tick + self._recirc_delay_ticks()
+        data = (fl.ball, fl.alliance.value, bool(fl.scored), True)
+        return ShotEvent(tick, fl.robot, "ARRIVAL", data=data)
+
+    def _take_loose_balls(
+        self,
+        data: mujoco.MjData,
+        tick: int,
+        fsm: MatchFSM,
+        match_running: bool,
+        match_start_tick: int,
+    ) -> list[ShotEvent]:
+        """Shots that struck something and then dropped into a hub's opening, whoever's it is."""
+        events = []
+        rim = self._sc.hub_opening_z
+        for ball, shot in list(self._loose.items()):
+            if self._fuel.state[ball] != FuelState.IN_PLAY:
+                del self._loose[ball]
+                continue
+            q = self._fuel.qpos_slice(ball).start
+            x, y, z = data.qpos[q : q + 3]
+            if not rim < z < rim + self._radius + LID_REACH:
+                continue
+            for alliance in (Alliance.BLUE, Alliance.RED):
+                name = "blue" if alliance is Alliance.BLUE else "red"
+                cx, cy, _ = self._field.hub_opening_center(name, rim)
+                if not strikes.in_hexagon(x - cx, y - cy, self._flat):
+                    continue
+                del self._loose[ball]
+                self._fuel.drop_in(data, ball)
+                fl = _Flight(
+                    ball=ball,
+                    robot=shot.robot,
+                    alliance=alliance,
+                    alliance_name=name,
+                    p0=shot.p0,
+                    v0=shot.v0,
+                    launch_tick=shot.launch_tick,
+                    score=shot.score and match_running,
+                    match_start_tick=match_start_tick if match_running else -1,
+                    arrival_tick=tick,
+                )
+                events.append(self._arrive(tick, fl, fsm))
+                self._flights.append(fl)
+                break
         return events
 
     @staticmethod
@@ -591,6 +614,15 @@ class ShootingSystem:
         passes, t_open, off = ballistics.opening_pass(
             p0, v0, (opening[0], opening[1]), float(opening[2]), self._sc.opening_radius
         )
+        strike_t = -1.0
+        if self._flat:
+            passes = off is not None and bool(strikes.in_hexagon(off[0], off[1], self._flat))
+            lid = strikes.LIDS[self._alliance_name[robot]] if passes else -1
+            strike_t = strikes.arc_strike(
+                self._parts, *p0, *v0, self._radius, lid, TICK_DT, self._sc.handoff_z
+            )
+            if passes and 0.0 <= strike_t < t_open:
+                passes = False
         arrival_tick = tick + max(1, int(round(t_open / TICK_DT))) if passes else None
         miss = None if passes else self._miss_alongside(p0, opening, off)
 
@@ -610,6 +642,7 @@ class ShootingSystem:
                 match_start_tick=match_start_tick if match_running else -1,
                 arrival_tick=arrival_tick,
                 miss_off=miss,
+                strike_t=strike_t,
             )
         )
         self._notify_fired(robot, fired)
@@ -623,25 +656,16 @@ class ShootingSystem:
         return max(1, int(round(self._rc.processing_delay / TICK_DT)))
 
     def _recirculate(self, data: mujoco.MjData, fl: _Flight, rng: np.random.Generator) -> None:
-        """Eject a flighted ball from a seeded-random one of the 4 hub base exits into the
-        NEUTRAL ZONE (IN_FLIGHT->IN_PLAY; manual p23, M3). RNG: 1 integer (exit) + 2
-        uniforms (jitter). The ejection is PERPENDICULAR to the neutral-facing face — straight
-        across the center line into the neutral zone (+x for a blue hub, -x for red) — so a
-        recirculated ball always re-enters the neutral zone and never the shooter's own
-        alliance zone. Lateral jitter spreads it along y; the modest exit speed keeps its
-        coast inside the neutral zone."""
-        exits = self._hub_exits[fl.alliance_name]
+        """Eject a flighted ball from a seeded-random one of the 4 hub exits into the
+        NEUTRAL ZONE (IN_FLIGHT->IN_PLAY; manual p23, M3), the way that exit points. RNG:
+        1 integer (exit) + 2 uniforms (jitter). Lateral jitter spreads it along y; the modest
+        exit speed keeps its coast inside the neutral zone."""
+        exits, ways = self._hub_exits[fl.alliance_name]
         idx = int(rng.integers(0, 4))
-        pos = exits[idx].copy()
-        # Direction: straight into the neutral zone along x (toward field center from the
-        # hub). nx is +1 for the blue hub (neutral is at larger x) and -1 for red.
-        h = self._field.hub(fl.alliance_name)
-        cx, _ = h["center"]
-        fx, _ = self._field.center
-        nx = 1.0 if fx >= cx else -1.0
+        pos, (wx, wy) = exits[idx].copy(), ways[idx]
         speed = self._rc.exit_speed + self._rc.exit_speed_jitter * rng.uniform(-1.0, 1.0)
         lateral = self._rc.exit_lateral_jitter * rng.uniform(-1.0, 1.0)
-        vel = np.array([nx * speed, lateral, 0.0])
+        vel = np.array([wx * speed, wy * speed + lateral, 0.0])
         self._fuel.recirculate(data, fl.ball, pos, vel)
 
     # -- introspection (HUD / tests) ---------------------------------------------------
