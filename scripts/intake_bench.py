@@ -120,7 +120,8 @@ def layout(case: Case, rng) -> np.ndarray:
     return np.array([(WALL_X - r, y + aim + rng.uniform(-0.01, 0.01))])
 
 
-def run(job) -> dict:
+def run(job, watch=None) -> dict:
+    """`watch(sim, taken, shots)` is called after every tick."""
     case, intake, seed, trace, changes = job
     warnings.simplefilter("ignore")
     from pwrdrive.core.fuel import FuelState
@@ -191,6 +192,8 @@ def run(job) -> dict:
             unclog, jam_for = UNCLOG_TICKS, 0
         if trace:
             frames.append(d.qpos.copy())
+        if watch:
+            watch(sim, len(took), len(shots))
     offered |= {b for b in took if b in began}
     left = offered - set(took)
     passed = sum(waited[b] >= 5 for b in left)

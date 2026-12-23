@@ -912,14 +912,15 @@ def _add_robot(
 def _add_our_intake(body: ET.Element, i: int, c: OurIntakeConfig, box_hz: float) -> None:
     """What box visuals show of core/our_intake.py. Nothing collides with these."""
     look = {"mass": "0", "contype": "0", "conaffinity": "0"}
-    ET.SubElement(body, "geom", look | {
-        "name": f"robot{i}_intake_roller", "type": "cylinder",
-        "size": f"{c.roller_radius} {c.half_width}", "rgba": "0.15 0.75 0.35 1",
-    })  # fmt: skip
-    for k in range(2):
-        ET.SubElement(body, "geom", look | {
-            "name": f"robot{i}_intake_plate{k}", "type": "box", "rgba": "0.20 0.22 0.25 1",
-            "size": f"{(c.plate_x[1] - c.plate_x[0]) / 2} {c.plate_radius} 0.07",
+    roller = {"type": "cylinder", "size": f"{c.roller_radius} {c.half_width}",
+              "rgba": "0.15 0.75 0.35 1"}  # fmt: skip
+    plate = {"type": "box", "size": f"{(c.plate_x[1] - c.plate_x[0]) / 2} {c.plate_radius} 0.07",
+             "rgba": "0.20 0.22 0.25 1"}  # fmt: skip
+    # Placed off the body's own frame: MuJoCo ignores later moves of a geom compiled onto it.
+    for name, pos, quat in our_intake_geoms(c, MechanismConfig().wrist_u_bottom, box_hz):
+        ET.SubElement(body, "geom", look | (roller if name == "intake_roller" else plate) | {
+            "name": f"robot{i}_{name}", "pos": " ".join(f"{v:.9f}" for v in pos),
+            "quat": _quat_str(quat),
         })  # fmt: skip
 
 
