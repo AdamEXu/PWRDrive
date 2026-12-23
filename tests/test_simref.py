@@ -20,7 +20,7 @@ class Toy:
 
     features = frozenset()
 
-    def __init__(self, drag=0.56):
+    def __init__(self, drag=0.4):
         self.drag = drag
 
     def start(self, s):
@@ -70,7 +70,7 @@ def played(sim, name, runs=6):
 
 def test_a_simulator_without_mujoco_can_be_scored(reference):
     near = score(reference, played(Toy(), HAND_MADE))
-    far = score(reference, played(Toy(drag=0.56 * 1.3), HAND_MADE))
+    far = score(reference, played(Toy(drag=0.4 * 1.3), HAND_MADE))
     late = [r for r in near if "4 s" in r.metric]
     assert late and all(r.ok for r in late)
     assert any(not r.ok for r in far if "4 s" in r.metric)
@@ -137,3 +137,24 @@ def test_the_catalogue_points_at_code_and_scenarios_that_exist():
         assert all(line(w) for w in e.where.split(","))
         if not e.measured.startswith("-"):
             assert all(any(part.strip() in n for n in ALL) for part in e.measured.split(","))
+
+
+def test_a_match_is_the_one_the_app_plays():
+    from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_from_sources
+    from pwrdrive.core.sim import Sim
+    from pwrdrive.simref.drivers import config_of
+    from pwrdrive.simref.mujoco_sim import MujocoSim
+
+    match = ALL["the other robots in the first minute"].scenarios("reference", 1)[0]
+    match.ticks = 250
+    rec = run(MujocoSim(), match)
+    config = config_of(match)
+    sim = Sim(config)
+    sim.reset(match.seed)
+    sim.start_match()
+    state = sim.state()
+    sources, autons = _build_sources(config, None), _build_auton_sources(config)
+    for _ in range(match.ticks):
+        state = sim.step(_controls_from_sources(sources, state, len(match.robots), autons))
+    assert np.abs(state.robot_pose[:, :2] - rec.pose[-1][:, :2]).max() < 1e-6
+    assert list(state.robot_hopper) == list(rec.held[-1])

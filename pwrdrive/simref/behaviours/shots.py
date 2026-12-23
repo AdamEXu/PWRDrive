@@ -37,8 +37,10 @@ def place(rng, r, spread=60.0):
 
 
 def launch(rec, tick, ball):
-    k = min(tick + 1, rec.scenario.ticks)  # one tick on, when it has the speed it left with
-    return rec.ball_pos[k, ball], rec.ball_vel[k, ball]
+    """Position one tick after the launch, and the speed there from the next two ticks' positions:
+    MuJoCo's own ball speed in flight has a tick of rolling drag in it."""
+    p, q = rec.ball_pos[tick + 1, ball], rec.ball_pos[tick + 3, ball]
+    return p, (q - p) / (2 * DT) + np.array([0.0, 0.0, G * DT])
 
 
 def crossing(p, v, target):
@@ -66,6 +68,8 @@ def shot_numbers(rec, target=BLUE_HUB):
     rows = flights(rec)
     out = {k: [] for k in SHOT}
     for t, b, end, now in rows:
+        if end is None or end < t + 4:
+            continue
         p, v = launch(rec, t, b)
         long, left = crossing(p, v, target)
         out["goes in"].append(float(now == IN_HUB))
@@ -200,7 +204,7 @@ class Turning:
         robot = Robot("blue", (*place(rng, 2.5, 30), rng.uniform(-math.pi, math.pi)))
         gives = [(t, 0, AT_MUZZLE) for t in range(60, 160, 25)]
         return scenario(
-            220, [robot], spare=4, gives=gives, schedule=[go(0, 0, omega=w), go(170, 0)]
+            320, [robot], spare=4, gives=gives, schedule=[go(0, 0, omega=w), go(170, 0)]
         )
 
     @staticmethod
