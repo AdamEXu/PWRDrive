@@ -1500,11 +1500,10 @@ class Sim:
             severity = speed * min(1.0, ep.j / mc.impact_j_ref)
         delta = severity - ep.credited
         if delta > 0.0:
-            if not self._old:
-                delta = min(delta, 1.0 - float(self._intake_damage[victim]))
             if aggressor >= 0:
                 by_arm = int(other in self._intake_to_robot)
-                self._fouls.harm[0, victim, aggressor, by_arm] += delta
+                whole = 1.0 - float(self._intake_damage[victim])
+                self._fouls.harm[0, victim, aggressor, by_arm] += min(delta, whole)
             self._intake_damage[victim] += delta
             ep.credited = severity
 

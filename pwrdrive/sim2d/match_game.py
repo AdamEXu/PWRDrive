@@ -1025,11 +1025,10 @@ def _hurt(S, B, G, K, J, w):
                 worth *= min(1.0, q[2] / X.j_ref)
             if worth > q[3]:
                 more = worth - q[3]
-                if not K.old:
-                    more = min(more, 1.0 - G.damage[w, i])
-                G.damage[w, i] += more
                 if j >= 0:
-                    J.harm[w, i, j, int(g[3 - side] == mp.ARM)] += more
+                    by_arm = int(g[3 - side] == mp.ARM)
+                    J.harm[w, i, j, by_arm] += min(more, 1.0 - G.damage[w, i])
+                G.damage[w, i] += more
                 q[3] = worth
     for i in range(n):
         for e in range(EPISODES):
