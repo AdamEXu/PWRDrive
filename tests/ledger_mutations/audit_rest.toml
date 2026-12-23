@@ -1577,10 +1577,10 @@ tests = [
 ]
 file = "pwrdrive/record/reader.py"
 old = '''
-        return Config.model_validate(self.header.config)
+        return Config.model_validate(raw)
 '''
 new = '''
-        return Config.model_validate(self.header.config | {"seed": 0})
+        return Config.model_validate(raw | {"seed": 0})
 '''
 breaks = "the rebuilt config forgets the seed"
 

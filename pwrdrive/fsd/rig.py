@@ -12,8 +12,10 @@ import numpy as np
 
 from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_from_sources
 from pwrdrive.config import load_config
+from pwrdrive.config.models import Alliance, Config
 from pwrdrive.control.scripted import ScriptedSource
-from pwrdrive.core.sim import Sim
+from pwrdrive.core.model import load_field
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_TOP, Sim
 
 from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
@@ -21,9 +23,23 @@ from .pilot import Pilot
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
 
 
+def mirrored(config: Config) -> Config:
+    """The same match with the alliances swapped: our robot is red."""
+    field = load_field(config.field_file)
+    other = {Alliance.BLUE: Alliance.RED, Alliance.RED: Alliance.BLUE}
+    robots = []
+    for r in config.robots:
+        start = r.start_pose
+        if start is not None:
+            x, y, yaw = start
+            start = field.length - x, field.width - y, math.remainder(yaw + math.pi, math.tau)
+        robots.append(r.model_copy(update={"alliance": other[r.alliance], "start_pose": start}))
+    return config.model_copy(update={"robots": tuple(robots)})
+
+
 def fire_at_once(controls) -> None:
-    """configs/fsd.toml has the shooter wait for a trigger, so that self-driving can hold its balls
-    until it is home. Everyone else holds the trigger down, which is how they always shoot."""
+    """configs/fsd.toml has the shooter wait for a trigger, so that self-driving decides when a
+    ball leaves. Everyone else holds the trigger down, which is how they always shoot."""
     controls.shoot[:] = True
 
 
@@ -35,7 +51,11 @@ def apply(pilot: Pilot, controls, state) -> None:
     d = pilot.drive(state)
     controls.chassis[i] = d.vx, d.vy, d.omega
     controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
-    controls.extake[i], controls.wrist_cmd[i] = d.extake, -1
+    controls.extake[i] = d.extake
+    controls.wrist_cmd[i] = WRIST_CMD_TOP if d.lift else WRIST_CMD_BOTTOM
+    if controls.aim is None:
+        controls.aim = np.full((len(controls.shoot), 2), np.nan)
+    controls.aim[i] = d.aim or pilot.hub_xy
 
 
 class Contacts:
@@ -76,10 +96,10 @@ class Contacts:
 
 
 class Rig:
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, config: Config | None = None):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            self.config = load_config(CONFIG)
+            self.config = config or load_config(CONFIG)
             self.sim = Sim(self.config)
             self.state = self.sim.reset(seed)
         self.pilot = Pilot(self.config, FieldMap(self.sim.model))

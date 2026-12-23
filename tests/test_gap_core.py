@@ -148,6 +148,7 @@ def _a_turning_robot_hits_with_the_speed_of_the_point_that_hits():
     assert s.robot_intake_damage == pytest.approx([0.0135, 0.0], abs=0.004), "about 40 N s"
 
 
+@pytest.mark.old_intake
 def test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit():
     """The ledger also says two closing robots split the blame by who moved. They do not: the
     robot whose intake is hit takes all of it, at the closing speed of the two."""
@@ -157,6 +158,7 @@ def test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_
     _a_turning_robot_hits_with_the_speed_of_the_point_that_hits()
 
 
+@pytest.mark.old_intake
 def test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned():
     """The field is symmetric, so both crossings are the same one. MuJoCo gives a free body's
     angular velocity in the body's frame and Sim._robot_twist passes it on as the world's: right
@@ -251,8 +253,8 @@ def test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling(monk
     assert s.tick == 0 and s.sim_time == 0.0 and sim._data.time == 0.0
     assert not s.match.running and s.robot_hopper.tolist() == [3, 3]
 
-    # 135 RPM a metre + 1928, at 2.604 m and 2.525 m from the own HUB.
-    assert s.robot_flywheel_sp == pytest.approx([2279.6, 2268.8], abs=1.0)
+    # 135 RPM a metre + 1928, at 2.593 m and 2.405 m from the muzzle to the own HUB.
+    assert s.robot_flywheel_sp == pytest.approx([2278.0, 2252.7], abs=1.0)
     for wheels, target in zip(s.robot_flywheel_rpm, s.robot_flywheel_sp, strict=True):
         assert wheels == pytest.approx([target, target]), "at speed at once"
     assert s.robot_spun_up.all()

@@ -181,6 +181,7 @@ def test_capture_roll_determinism():
     assert captures[0] > 0, "driving the pile with intake on must capture"
 
 
+@pytest.mark.old_intake
 def test_path_capacity_enforced():
     """The flow-through path holds at most ``mechanism.path_capacity`` balls at once. With a
     robot parked ON the pile and shooting disabled, so nothing ever leaves the path, the
@@ -208,10 +209,12 @@ def test_path_capacity_enforced():
     assert (s.fuel_state == FuelState.HOPPERED).sum() == 3
 
 
-def test_extake_returns_ball_to_play(sim: Sim):
+@pytest.mark.old_intake
+def test_extake_returns_ball_to_play():
     """Extake (X = the real Unclog) reverse-ejects the FRONTMOST path ball out the intake.
     Place the robot OUT of its alliance zone so a ready preload doesn't auto-fire away before
     we extake (mechanism rebuild). preload is clamped to path_capacity (3)."""
+    sim = Sim(_cfg())
     s = sim.reset(42)
     n0 = sim.config.effective_preload
     assert s.robot_hopper[0] == n0  # preloads (clamped to path_capacity)

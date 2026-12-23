@@ -1203,6 +1203,7 @@ def run_windowed(
             marks = shots.snapshot(now, state.tick)
             if self_driving is not None:
                 marks |= self_driving.overlay(state)
+            you_markers = marks.pop("you_markers", you_markers)
             overlay = ux.overlay(now, shots=marks, you_markers=you_markers)
 
             # Publish this tick's snapshot; the workers render it (or skip it) on their

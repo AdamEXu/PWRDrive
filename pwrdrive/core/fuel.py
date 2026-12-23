@@ -179,6 +179,10 @@ class FuelSystem:
         """(P, 3) ball positions straight from qpos (parked balls -> parking pose)."""
         return data.qpos[self._qpos0 : self._qpos0 + 7 * self._pool].reshape(self._pool, 7)[:, :3]
 
+    @property
+    def ball_bodies(self) -> np.ndarray:
+        return self._body_ids
+
     def velocities(self, data: mujoco.MjData) -> np.ndarray:
         """(P, 3) ball linear velocities from qvel (parked balls -> zeros)."""
         return data.qvel[self._dof0 : self._dof0 + 6 * self._pool].reshape(self._pool, 6)[:, :3]
@@ -238,7 +242,7 @@ class FuelSystem:
         the path FIFO. Caller enforces path capacity + jam/transit bookkeeping; the guard here
         allows the IntakeSystem's one extra shove slot on a jammed path (see
         ``IntakeSystem._has_room``) and only catches a genuinely runaway caller."""
-        if len(self.hoppers[robot]) > self._config.mechanism.path_capacity:
+        if len(self.hoppers[robot]) > self._config.path_limit(robot):
             raise FuelTransitionError(f"robot{robot} path full")
         self._transition(ball, FuelState.HOPPERED)
         self.owner[ball] = robot

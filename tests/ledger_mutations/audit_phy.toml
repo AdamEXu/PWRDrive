@@ -819,10 +819,10 @@ tests = [
 ]
 file = "pwrdrive/core/sim.py"
 old = '''
-            intake_flags & self._wrist_down,
+            intake_flags & self._wrist_down & ~shut,
 '''
 new = '''
-            intake_flags & self._wrist_down & ~self._intake_destroyed,
+            intake_flags & self._wrist_down & ~shut & ~self._intake_destroyed,
 '''
 breaks = "a destroyed intake stops picking up balls"
 

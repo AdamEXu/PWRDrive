@@ -390,6 +390,8 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
             return
         if bool(drv.state().robot_intake_down[0]):
             down_seen.setdefault("f", drv.frame)
+        if drv.state().robot_hopper[0] > 0:
+            drv.grab("balls_inside")
 
     d.at(5, lambda drv: drv.press(pygame.K_m))
     d.at(8, lambda drv: drv.grab("pre_intake"))
@@ -398,7 +400,6 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
     d.at(10, lambda drv: drv.hold(pygame.K_s, pygame.K_SPACE))
     d.every.append(_watch)
     d.at(210, lambda drv: (drv.release(pygame.K_s, pygame.K_SPACE),
-                           drv.grab("post_intake"),
                            probes.__setitem__("points", int(drv.state().match.match_points[1])),
                            drv.quit()))
     d.run(config)
@@ -413,7 +414,7 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
         (
             np.abs(
                 _region(d.grabs["pre_intake"], row).astype(int)
-                - _region(d.grabs["post_intake"], row).astype(int)
+                - _region(d.grabs["balls_inside"], row).astype(int)
             )
             > 40
         ).sum()

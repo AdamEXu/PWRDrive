@@ -215,9 +215,9 @@ tests = [
 ]
 file = "pwrdrive/core/sim.py"
 old = '''
-            intake_flags & self._wrist_down,'''
+            intake_flags & self._wrist_down & ~shut,'''
 new = '''
-            intake_flags,'''
+            intake_flags & ~shut,'''
 breaks = "the roller captures while the wrist is not down"
 why_elsewhere = "the wrist gate is applied by the caller in Sim.step"
 
@@ -495,9 +495,9 @@ tests = [
 ]
 file = "pwrdrive/core/intake.py"
 old = '''
-        cap = self._mc.path_capacity + (1 if self.jammed_count(robot) else 0)'''
+        cap = self._config.path_limit(robot) + (1 if self.jammed_count(robot) else 0)'''
 new = '''
-        cap = self._mc.path_capacity'''
+        cap = self._config.path_limit(robot)'''
 breaks = "a full jammed path takes no ball that could shove it"
 
 [[mutation]]
@@ -561,9 +561,9 @@ tests = [
 ]
 file = "pwrdrive/core/intake.py"
 old = '''
-            self._s[b] = min(self._path.length, (n - 1) * self._pitch) - k * self._pitch'''
+            self._s[b] = min(self._route(robot).length, (n - 1) * self._pitch) - k * self._pitch'''
 new = '''
-            self._s[b] = self._path.length - k * self._pitch'''
+            self._s[b] = self._route(robot).length - k * self._pitch'''
 breaks = "preloads wait at the muzzle, so the volley leaves on the first tick"
 
 [[mutation]]
@@ -845,9 +845,9 @@ tests = [
 ]
 file = "pwrdrive/core/shooter.py"
 old = '''
-        self.rpm[robot, 1] *= 1.0 - c.ball_speed_loss * c.follower_loss_ratio'''
+        self.rpm[robot, 1] *= 1.0 - loss * self._c.follower_loss_ratio'''
 new = '''
-        self.rpm[robot, 1] *= 1.0 - c.ball_speed_loss'''
+        self.rpm[robot, 1] *= 1.0 - loss'''
 breaks = "the follower wheel dips no deeper than the leader"
 
 [[mutation]]
@@ -1064,10 +1064,12 @@ tests = [
 file = "pwrdrive/core/sim.py"
 old = '''
             self._drivetrain.apply_substep(self._data, effective, self._dt)
+            self._intake.apply_substep(self._data, self._dt)
             mujoco.mj_step(self._model, self._data)
 '''
 new = '''
             self._drivetrain.apply_substep(self._data, effective, self._dt)
+            self._intake.apply_substep(self._data, self._dt)
         mujoco.mj_step(self._model, self._data, self._substeps)
 '''
 breaks = "the drive force is worked out once per tick, not once per substep"

@@ -37,7 +37,7 @@ def _events(sim: Sim, kind: str) -> int:
 
 
 def _drive_through_auto(sim: Sim, *, roller: bool, ticks: int = 150):
-    """(metres driven, launches, metres the front ball went, current above the drivetrain)."""
+    """(metres driven, launches, metres the front ball went in it, current above the drivetrain)."""
     c = Controls.zeros(1)
     c.chassis[0] = [0.0, 0.6, 0.0]
     c.wrist_cmd[0] = WRIST_CMD_BOTTOM
@@ -49,7 +49,8 @@ def _drive_through_auto(sim: Sim, *, roller: bool, ticks: int = 150):
         assert s.match.match_state == 1, "the match must be in AUTO"
         fired += _events(sim, "FIRED")
         if t < 50:
-            fed = _queue(sim)[0] - front
+            if not fired:
+                fed = _queue(sim)[0] - front
             amps.append(float(sim.power_state()[0][0]))
     return float(s.robot_pose[0, 1]) - start, fired, fed, np.array(amps)
 
@@ -93,6 +94,7 @@ def test_idle_auton_ends_with_auto():
     assert len(fired) == 2 and min(fired) > AUTO_TICKS
 
 
+@pytest.mark.old_intake
 def test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned():
     """The ledger says no roller in AUTO. Only its current is off: intake.tick picks a ball up and
     throws one out without looking at `enabled`. No design item covers it."""

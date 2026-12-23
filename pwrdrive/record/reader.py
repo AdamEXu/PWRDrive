@@ -262,13 +262,16 @@ class SessionReader:
         """The ``Controls`` actually applied at ``tick`` (the re-simulation input, §3.1)."""
         r = self._row(tick)
         n = self._n
-        return Controls(
+        aim = np.asarray(r.get("ctrl_aim", np.full(2 * n, np.nan)), dtype=float).reshape(n, 2)
+        controls = Controls(
             chassis=np.asarray(r["ctrl_chassis"], dtype=np.float64).reshape(n, 3),
             intake_active=np.asarray(r["ctrl_intake_active"], dtype=np.bool_).reshape(n),
             extake=np.asarray(r["ctrl_extake"], dtype=np.bool_).reshape(n),
             shoot=np.asarray(r["ctrl_shoot"], dtype=np.bool_).reshape(n),
             wrist_cmd=np.asarray(r["ctrl_wrist_cmd"], dtype=np.int8).reshape(n),
         )
+        controls.aim = None if np.isnan(aim).all() else aim
+        return controls
 
     def iter_controls(self):
         """Yield ``controls_at(t)`` for t in [0, num_ticks) in order (re-simulation feed)."""
@@ -305,7 +308,13 @@ class SessionReader:
         """Reconstruct the resolved ``Config`` from the header (for re-simulation)."""
         from pwrdrive.config.models import Config
 
-        return Config.model_validate(self.header.config)
+        raw = dict(self.header.config)
+        # Recorded before our robot had an intake of its own, and when it could hold balls.
+        raw.setdefault("our_intake", {"enabled": False})
+        raw.setdefault("our_shooter", {"enabled": False})
+        if raw.get("robots") and "stores_balls" not in raw["robots"][0]:
+            raw["robots"] = [r | {"stores_balls": True} for r in raw["robots"]]
+        return Config.model_validate(raw)
 
 
 def _parse_payload(s: str) -> tuple:

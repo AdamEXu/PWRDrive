@@ -11,6 +11,7 @@ from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 pytestmark = [
     pytest.mark.filterwarnings("ignore:.*ALLIANCE ZONE"),
     pytest.mark.build("box"),
+    pytest.mark.old_intake,
 ]
 
 TELEOP, POST = 2, 3
@@ -143,8 +144,8 @@ def test_match_end_leaves_the_queued_command_the_arm_the_shooter_wheels_and_scri
     # Design 4.3 stops all of these for a linked robot only.
     assert ended.applied[COLLECT, DRIVER].tolist() == [1.0, 0.0, 0.0]
     assert ended.arm[COLLECT] < 0.012 and ended.arm[-1] == pytest.approx(0.095, abs=0.005)
-    assert ended.wheel_setpoint[-1] == pytest.approx(2481.0, abs=15.0)
-    assert ended.wheel_rpm[-1] == pytest.approx(2481.0, abs=15.0)
+    assert ended.wheel_setpoint[-1] == pytest.approx(2463.0, abs=15.0)
+    assert ended.wheel_rpm[-1] == pytest.approx(2463.0, abs=15.0)
     held = slice(COLLECT, COLLECT + HOLD)
     assert (ended.applied[held, SCRIPTED] == (1.0, 0.0, 0.0)).all()
     assert ended.x[held, SCRIPTED][-1] - ended.x[COLLECT, SCRIPTED] > 1.9

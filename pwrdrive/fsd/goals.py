@@ -1,31 +1,47 @@
 """Where to go next: hand-written rules, nothing learned.
 
-The robot fills up, drives home, empties itself on the move and goes out again. A pickup goal is a
-ball with others around it, priced by the time a whole load takes from there; a scoring goal is a
-spot in our own alliance zone to drive through while the shooter empties the robot."""
+The robot stores nothing: a ball taken in is launched moments later, so balls are collected where
+they can be launched from. Balls on our side are shot into our hub while it pays; out in the
+neutral zone they are passed to our side. A pickup goal is a ball, priced by the seconds each ball
+costs from there; a scoring goal is a spot in our own alliance zone to drive through."""
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 import numpy as np
 
+from pwrdrive.core import aiming
 from pwrdrive.core.fuel import FuelState
 
-from .field_map import CELL, FieldMap
+from .field_map import CELL, HALF, REACH, FieldMap, njit
+from .field_map import _signed as nearest
+from .field_map import away as away_from
 
 REACHED_M = 0.35  # m from the robot's centre to the goal
 CRUISE = 2.4  # m/s, what a metre of route is priced at
-FULL = 3  # balls, all the robot holds
 MIN_LEG = 1.5  # m, a scoring goal is never chosen closer than this to the one before it
 MIN_PICKUP = 0.8  # m, the same for a pickup goal
-BALL_TIME = 2.0  # s, what fetching one more ball from somewhere else costs
-MUZZLE = 0.15  # m ahead of the robot's centre at most: past the trench roof before it fires
+MUZZLE = 0.15  # m from a trench roof the robot's centre stays while it fires
+INSIDE = 0.10  # m from the line to the nearest bumper when launching at the hub
 TURN_PRICE = 2.5  # s for each unit of cosine a turn is sharper than about 70 degrees
 CROWDED = 1.4  # m, another robot this close to a goal makes it a bad one
 CENTER_KEEP = 1.0  # m, how far short of the centre line AUTO keeps us (G403)
+OPEN = 0.75  # m of clearance from which a ball can be driven over
+STANDOFF = REACH + 0.10  # m from a wall at which the intake takes a ball lying against it
+NOSE_IN = 1.5  # s, what driving up to a wall and back costs
+PASS_DEPTH, PASS_SIDE = 2.9, 2.3  # m from our wall and from the hub's middle: where passes land
+PASS_SHORT, PASS_LONG = 0.7, 2.0  # m a pass may come down before and beyond where it is meant to
+PASS_FAR = 10.2  # m from our wall, the farthest ball fetched for a pass
+ACROSS = 4.0  # s, the price of driving home past where no pass can be made
+SHADOW = 0.6  # m a ball lies clear of where the hub is in the way: the robot moves on with it
+SLOWER = (1.0, 0.8, 0.6, 0.4)  # of the speed it would drive at, tried for a shot
+SHORTEST = 2.0  # m, the shortest pass
+WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
+LANDS = 0.35  # m inside the edges of our zone that a pass must come down
+HUB_KEEP = 0.7  # m a pass stays off both hubs, seen from above: nobody takes it for a shot
 
 
 class Kind(Enum):
@@ -34,11 +50,18 @@ class Kind(Enum):
     POINT = "point"  # given from outside: the robot stops there
 
 
+class Plan(Enum):
+    SCORE = "score"  # shoot the balls on our side
+    PASS = "pass"  # move balls there
+
+
 @dataclass(frozen=True, slots=True)
 class Goal:
     kind: Kind
     x: float
     y: float
+    face: float | None = None  # rad, for a ball against a wall
+    ball: tuple[float, float] | None = None
 
     @property
     def xy(self) -> tuple[float, float]:
@@ -48,24 +71,108 @@ class Goal:
         return math.hypot(self.x - x, self.y - y)
 
 
+@njit
+def _walls(solid, balls):
+    """How far each ball is from the nearest structure, and the direction off it."""
+    out = np.empty((balls.shape[0], 3))
+    for k in range(balls.shape[0]):
+        out[k, 0] = nearest(solid, balls[k, 0], balls[k, 1])[0]
+        out[k, 1], out[k, 2] = away_from(solid, balls[k, 0], balls[k, 1])
+    return out
+
+
+def fastest_shot(
+    config, pose, way, top: float, to, passes=False, robot=0
+) -> tuple[float, aiming.Shot]:
+    """The highest speed up to `top` at which a robot at `pose` (x, y, z, yaw), driving along the
+    unit vector `way`, can launch at the point `to` (x, y, z), into our hub or as a pass, and that
+    shot; `ok` is False when there is none. The one place that knows what the shooter can do: where
+    balls are collected and how fast the robot drives with one due both follow it."""
+    for share in SLOWER:
+        speed = share * top
+        shot = aiming.shot(config, pose, (speed * way[0], speed * way[1], 0.0), to,
+                           PASS_SHORT if passes else None, robot)  # fmt: skip
+        if passes and shot.why == aiming.TOO_CLOSE and shot.miss < PASS_LONG:
+            shot = replace(shot, ok=True, why="")
+        if shot.ok:
+            break
+    return speed, shot
+
+
 class Goals:
-    def __init__(self, field: FieldMap, zone: tuple[float, float, float, float], red: bool):
-        self.field, self.red = field, red
-        self.zone_line = zone[0] if red else zone[2]
-        mid = field.width / 2.0
+    def __init__(self, field: FieldMap, size: tuple[float, float],
+                 zone: tuple[float, float, float, float], red: bool, hubs: np.ndarray):  # fmt: skip
+        """`size`: of the field, wall to wall. `hubs`: the rectangles of both hubs."""
+        self.field, self.red, self.hubs = field, red, hubs
+        self.length, self.width = size
+        self.line = zone[2] - zone[0]
+        self._middle = [(0.5 * (a + c), 0.5 * (b + d)) for a, b, c, d in hubs]
+        mid = self.width / 2.0
         spots = [(2.7, mid + dy) for dy in (-2.8, -1.6, 0.0, 1.6, 2.8)] + [
             (1.9, mid + dy) for dy in (-1.3, 1.3)
         ]
-        self.roof = min(x0 for x0, *_ in field.trenches) - MUZZLE
-        if red:
-            self.roof = field.length + 0.05 - self.roof
-        self.spots = [(field.length - x, field.width - y) if red else (x, y) for x, y in spots]
+        self.outside = max(self.length - r[0] if red else r[2] for r in hubs
+                           if (r[0] > self.length / 2.0) == red)  # fmt: skip
+        self.spots = [(self.length - x, self.width - y) if red else (x, y) for x, y in spots]
         home = [field.distances(*s) for s in self.spots]
         self.to_zone = np.minimum.reduce(home)
 
-    def in_zone(self, x: float) -> bool:
-        """Whether a shot counts (G407: the bumper partly over our zone) and clears the trench."""
-        return x > self.roof if self.red else x < self.roof
+    def depth(self, x):
+        """Metres from our alliance wall."""
+        return self.length - x if self.red else x
+
+    def on_our_half(self, x):
+        """Whether a ball there can be fetched in AUTO (G403)."""
+        return self.depth(x) < self.length / 2.0 - CENTER_KEEP
+
+    def bumpers_in_zone(self, x: float, yaw: float) -> bool:
+        """Whether any part of the bumpers is within our ALLIANCE ZONE."""
+        return self.depth(x) - HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw))) < self.line
+
+    def may_launch(self, x: float, y: float, yaw: float) -> bool:
+        """G407 asks for BUMPERS partially or fully within our ALLIANCE ZONE; this asks for all of
+        them, which leaves nothing to argue about."""
+        reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
+        inside = self.depth(x) + reach < self.line - INSIDE
+        return inside and not self.field.trench_at(x, y, MUZZLE)
+
+    def landing(self, x: float, y: float) -> tuple[float, float] | None:
+        """Where a pass from here comes down: on our side, past the nearer side of the hub if the
+        way there is clear of both hubs, else past the other."""
+        at, mid = self.length - PASS_DEPTH if self.red else PASS_DEPTH, self.width / 2.0
+        for side in (1.0, -1.0) if y > mid else (-1.0, 1.0):
+            to = at, mid + side * PASS_SIDE
+            if math.dist(to, (x, y)) >= SHORTEST and self.pass_lands(np.linspace((x, y), to, 40)):
+                return to
+        return None
+
+    def aside(self, x: float, y: float) -> tuple[float, float]:
+        """Where a ball that has to go now lands when neither the hub nor our side can be had from
+        here: on the floor, away from both hubs."""
+        k = min(range(2), key=lambda k: math.dist(self._middle[k], (x, y)))
+        dx, dy = x - self._middle[k][0], y - self._middle[k][1]
+        far = max(math.hypot(dx, dy), 1e-6)
+        to = x + SHORTEST * dx / far, y + SHORTEST * dy / far
+        return min(max(to[0], LANDS), self.length - LANDS), min(max(to[1], LANDS),
+                                                               self.width - LANDS)  # fmt: skip
+
+    def can_pass(self, x: float, y: float) -> bool:
+        """Whether a robot there, all of it out of our zone, can pass to our side."""
+        outside = self.line + WORST < self.depth(x) < PASS_FAR
+        return outside and not self.field.trench_at(x, y, 0.3) and self.landing(x, y) is not None
+
+    def pass_aim(self, x: float, y: float) -> tuple[float, float]:
+        return self.landing(x, y) or self.aside(x, y)
+
+    def pass_lands(self, arc: np.ndarray) -> bool:
+        """Whether a pass along `arc`, (n, 2) points until it comes down, stays off the hubs and
+        ends well inside our zone."""
+        for x0, y0, x1, y1 in self.hubs:
+            over = (arc[:, 0] > x0 - HUB_KEEP) & (arc[:, 0] < x1 + HUB_KEEP)
+            if (over & (arc[:, 1] > y0 - HUB_KEEP) & (arc[:, 1] < y1 + HUB_KEEP)).any():
+                return False
+        depth, y = self.depth(arc[-1, 0]), arc[-1, 1]
+        return LANDS < depth < self.line - LANDS and LANDS < y < self.width - LANDS
 
     def _price(self, cells, xy, dist, heading, robots):
         """Seconds to each candidate: the route, the turn it asks for, robots near it."""
@@ -93,39 +200,82 @@ class Goals:
                 out[k] = (b - a) / n
         return out
 
-    def pickup(
-        self, start, heading, state, robots, dist, need: int, auto: bool, avoid=()
-    ) -> Goal | None:
-        """The ball from which the `need` balls that fill the robot come home soonest."""
+    def _stands(self, state):
+        """Every ball on the carpet that can be had: the ball, where the robot's centre goes for it
+        and whether that is up against a wall."""
         f = self.field
-        balls = state.fuel_pos[(state.fuel_state == int(FuelState.IN_PLAY))]
-        balls = balls[balls[:, 2] < 0.3][:, :2].astype(float)
+        free = (state.fuel_state == int(FuelState.IN_PLAY)) & (state.fuel_pos[:, 2] < 0.3)
+        balls = state.fuel_pos[free][:, :2].astype(float)
+        speed = np.hypot(*state.fuel_vel[free][:, :2].T)
+        cells = np.clip((balls / CELL).astype(int), 0, (f.nx - 1, f.ny - 1))
+        wall = f.clear[cells[:, 0], cells[:, 1]] <= OPEN
+        off = _walls(f.solid, balls)
+        stand = balls + np.where(wall, STANDOFF - off[:, 0], 0.0)[:, None] * off[:, 1:]
+        cells = np.clip((stand / CELL).astype(int), 0, (f.nx - 1, f.ny - 1))
+        room = f.clear[cells[:, 0], cells[:, 1]]
+        ok = np.where(wall, (room > STANDOFF - 0.06) & (speed < 0.3), room > OPEN)
+        return balls, stand, wall, cells, ok
+
+    def stock(self, state, avoid=()) -> int:
+        """Balls on our side that can be had."""
+        balls, stand, _, _, ok = self._stands(state)
+        for g in avoid:
+            ok &= np.hypot(stand[:, 0] - g[0], stand[:, 1] - g[1]) > 0.5
+        return int((ok & (self.depth(balls[:, 0]) < self.line)).sum())
+
+    def pickup(self, start, heading, state, robots, dist, plan: Plan, auto: bool,
+               avoid=()) -> Goal | None:  # fmt: skip
+        """The ball from which each ball costs the least time; None when there is none to be had."""
+        balls, stand, wall, cells, ok = self._stands(state)
         if len(balls) == 0:
             return None
-        cells = np.clip((balls / CELL).astype(int), 0, (f.nx - 1, f.ny - 1))
-        ok = f.clear[cells[:, 0], cells[:, 1]] > 0.75
-        ok &= np.isfinite(dist[cells[:, 0], cells[:, 1]])
-        ok &= np.hypot(balls[:, 0] - start[0], balls[:, 1] - start[1]) >= MIN_PICKUP
+        route = dist[cells[:, 0], cells[:, 1]] / CRUISE
+        depth = self.depth(balls[:, 0])
+        ok &= np.isfinite(route)
+        ok &= np.hypot(stand[:, 0] - start[0], stand[:, 1] - start[1]) >= np.where(
+            wall, 0.3, MIN_PICKUP)  # fmt: skip
+        if plan is Plan.PASS:
+            ok &= (depth > self.outside + 0.4) & (depth < PASS_FAR)
+        else:
+            ok &= depth < self.line
         if auto:
-            limit = f.length / 2.0
-            ok &= (balls[:, 0] > limit + CENTER_KEEP) if self.red else (
-                balls[:, 0] < limit - CENTER_KEEP)  # fmt: skip
+            ok &= self.on_our_half(balls[:, 0])
         for g in avoid:
-            ok &= np.hypot(balls[:, 0] - g[0], balls[:, 1] - g[1]) > 1.0
+            ok &= np.hypot(stand[:, 0] - g[0], stand[:, 1] - g[1]) > np.where(wall, 0.5, 1.0)
+        if plan is Plan.PASS:
+            for k in np.flatnonzero(ok):
+                x, y = stand[k]
+                ok[k] = all(self.can_pass(x, y + dy) for dy in (0.0, -SHADOW, SHADOW))
+            if self.can_pass(*start):  # drive through where no pass can be made only at need
+                legs = np.linspace(start, stand[ok], 6)[1:-1]
+                clear = [all(self.can_pass(*q) for q in legs[:, n]) for n in range(ok.sum())]
+                if any(clear):
+                    ok[np.flatnonzero(ok)] = clear
         if not ok.any():
             return None
         near = np.zeros(len(balls))
         for k in np.flatnonzero(ok):
             near[k] = min((np.hypot(*(balls - balls[k]).T) < 0.5).sum(), 6)
-        worth = BALL_TIME * np.maximum(need - near, 0.0)
-        worth += self.to_zone[cells[:, 0], cells[:, 1]] / CRUISE - 0.1 * near
-        rough = worth + dist[cells[:, 0], cells[:, 1]] / CRUISE
-        rough[~ok] = np.inf
+        extra = np.where(wall, NOSE_IN, 0.5)
+        got = np.where(wall, np.minimum(near, 1.0 if plan is Plan.PASS else 2.0), near)
+        rough = np.full(len(balls), np.inf)
+        rough[ok] = (extra + route)[ok] / got[ok] - 0.02 * near[ok]
         best = np.argsort(rough)[:40]
         best = best[np.isfinite(rough[best])]
-        price = worth[best] + self._price(cells[best], balls[best], dist, heading, robots)
-        k = best[int(np.argmin(price))]
-        return Goal(Kind.PICKUP, float(balls[k, 0]), float(balls[k, 1]))
+        price = self._price(cells[best], stand[best], dist, heading, robots)
+        k = best[int(np.argmin((extra[best] + price) / got[best] - 0.02 * near[best]))]
+        ball = float(balls[k, 0]), float(balls[k, 1])
+        if not wall[k]:
+            return Goal(Kind.PICKUP, *ball, ball=ball)
+        face = math.atan2(balls[k, 1] - stand[k, 1], balls[k, 0] - stand[k, 0])
+        return Goal(Kind.PICKUP, float(stand[k, 0]), float(stand[k, 1]), face, ball)
+
+    def _crosses(self, dist, xy) -> bool:
+        """Whether the route there leads out of where a pass can be made and back into it."""
+        route = self.field.descend(dist, *xy)[::-6]
+        can = [self.can_pass(*q) for q in route]
+        first = can.index(False) if False in can else len(can)
+        return any(can[first:])
 
     def score(self, start, heading, robots, dist, avoid=()) -> Goal:
         xy = np.array(self.spots)
@@ -134,5 +284,7 @@ class Goals:
         price += np.where(np.hypot(xy[:, 0] - start[0], xy[:, 1] - start[1]) < MIN_LEG, 10.0, 0.0)
         for g in avoid:
             price += np.where(np.hypot(xy[:, 0] - g[0], xy[:, 1] - g[1]) < 1.0, 10.0, 0.0)
+        if self.can_pass(*start):
+            price += [ACROSS if self._crosses(dist, s) else 0.0 for s in self.spots]
         k = int(np.argmin(price))
         return Goal(Kind.SCORE, *self.spots[k])

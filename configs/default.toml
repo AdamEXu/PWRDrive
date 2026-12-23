@@ -73,6 +73,19 @@
 # jam_end_rate = 0.08     # ) a jam NEVER clears on its own -- only a newly intaked ball
 # jam_shover_rate = 0.08  # ) driven into the chain, or X = Unclog, gets it moving again.
 
+# --- Our robot's own shooter (core/shooter.py, docs/our_intake.md) -----------------------
+# Robot 0 only, over what [shooting] and [shooter] say. Its feed is [our_intake] lane_speed and
+# turret_feed: 0.5 s to the launch, 4.6 balls/s from a full supply (that rate is assumed).
+# [our_shooter]
+# enabled = true          # false = the shooter every other robot has
+# turret_offset = [-0.007431, -0.004719, 0.250]  # the ball leaves 0.50 m above the carpet ...
+# muzzle_radius = 0.02    # ... and 0.02 m ahead of the turret's axis
+# max_rate = 30.0         # rad/s
+# max_accel = 170.0       # rad/s^2
+# ball_speed_loss = 0.124
+# spinup_check = "burst"  # "burst": wheel speed checked for the first ball, then not again until
+                          # the robot runs empty, as at CalGames. "ball": before every ball.
+
 # --- Launch geometry + the HUB target (core/shooting.py, core/ballistics.py) ------------
 # There is NO validity gate here. The real robot (ContinuousShooter.java) has no position
 # check, no line-of-sight check and no range check: if the indexer feeds, the ball goes. It

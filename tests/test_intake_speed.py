@@ -19,6 +19,8 @@ from pwrdrive.config.models import Config, FuelConfig, IntakeConfig, RobotEntry
 from pwrdrive.core.intake import IntakeSystem, PathState
 from pwrdrive.core.sim import Controls, Sim
 
+pytestmark = pytest.mark.old_intake
+
 warnings.filterwarnings("ignore")
 
 
