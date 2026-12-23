@@ -25,6 +25,8 @@ import numpy as np
 
 from pwrdrive.perception.depth.truth import TruthRenderer
 
+OPEN_CARPET = (2.4, 5.5585, 0.0)  # x, y, yaw of the lone robot when no config places it
+
 
 @dataclass
 class FrameRecord:
@@ -103,6 +105,8 @@ class StaticScene:
         sim.reset(cfg.seed)
         renderer = TruthRenderer(sim, robot_index=0)
         scene = cls(sim, renderer, robot_index=0)
+        if config is None:
+            scene.place_robots([(0, *OPEN_CARPET)])
         if place_robots:
             scene.place_robots(place_robots)
         return scene

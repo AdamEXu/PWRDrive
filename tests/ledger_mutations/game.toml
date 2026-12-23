@@ -285,8 +285,8 @@ breaks = "condim 6 has the drag on top of the rolling resistance"
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/sim.py"
-old = '''int(round(cc.release_interval / TICK_DT))'''
-new = '''int(round(cc.release_interval / TICK_DT)) + 1'''
+old = '''int(round(self._config.chute.release_interval / TICK_DT))'''
+new = '''int(round(self._config.chute.release_interval / TICK_DT)) + 1'''
 breaks = "a ball every 1.02 s"
 
 [[mutation]]
@@ -335,24 +335,24 @@ breaks = "the off switch does nothing"
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/sim.py"
-old = '''                self._chute_cd[outpost] = interval_ticks'''
-new = '''                self._chute_cd[:] = interval_ticks'''
+old = '''                self._chute_cd[outpost] = self._chute_interval'''
+new = '''                self._chute_cd[:] = self._chute_interval'''
 breaks = "one end waits for the other"
 
 [[mutation]]
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/sim.py"
-old = '''                self._chute_cd[outpost] = interval_ticks'''
-new = '''                self._chute_cd[outpost] = interval_ticks // self._robot_alliance_name.count(oa)'''
+old = '''                self._chute_cd[outpost] = self._chute_interval'''
+new = '''                self._chute_cd[outpost] = self._chute_interval // self._robot_alliance_name.count(oa)'''
 breaks = "two robots get balls twice as fast"
 
 [[mutation]]
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/fuel.py"
-old = '''        o = self._field.raw["outposts"][outpost]'''
-new = '''        o = self._field.raw["outposts"][1 - outpost]'''
+old = '''        return self._field.chute(outpost, self._radius)'''
+new = '''        return self._field.chute(1 - outpost, self._radius)'''
 breaks = "the ball comes in at the other end of the field"
 
 [[mutation]]

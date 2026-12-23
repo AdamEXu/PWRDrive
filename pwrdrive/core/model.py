@@ -35,6 +35,7 @@ _RED_RGBA = "0.867 0.067 0.067 1"
 _BLUE_RGBA = "0.067 0.067 0.867 1"
 _FIELD_RGBA = "0.55 0.55 0.58 1"
 _HUB_RGBA = "0.75 0.65 0.2 1"
+_NET_RGBA = "0.75 0.65 0.15 0.25"
 _BUMP_RGBA = "0.85 0.45 0.15 1"
 _TRENCH_RGBA = "0.4 0.42 0.45 0.9"
 _CARPET_RGBA = "0.2 0.22 0.25 1"
@@ -520,7 +521,7 @@ def _build_solids(world: ET.Element, fd: FieldData) -> None:
             (x, y),
             z,
             half,
-            rgba.get(name.split("_")[0], _FIELD_RGBA),
+            _NET_RGBA if "_net" in name else rgba.get(name.split("_")[0], _FIELD_RGBA),
             1.0,
             quat=f"{w:.9f} 0 {s:.9f} {math.sin(about_z):.9f}",
             intake=not over and z + half[2] > INTAKE_BOTTOM,

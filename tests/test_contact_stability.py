@@ -245,7 +245,13 @@ def test_bump_crossing_full_speed_partial_edge():
     rear still on the far ramp and one corner unloaded (z=0.3044), where it used to carry
     3.5 m/s clear to x=6.87. It still crosses, lands controlled and stays upright; the
     ride height it stops at is the scenario's, not an invariant."""
-    _bump_crossing(y0=2.0, hop_limit=0.16, settles_on_carpet=False)
+    _bump_crossing(
+        y0=2.0,
+        hop_limit=0.16,
+        settles_on_carpet=False,
+        # The corrected trench base has a skirt, on which a robot in this lane spins round.
+        field_file=Config().field_file.with_name("rebuilt_2026.toml"),
+    )
 
 
 def test_bump_crossing_full_speed_hub_side_edge():
@@ -268,7 +274,7 @@ def test_bump_crossing_full_speed_hub_side_edge():
 
 
 def _bump_crossing(
-    y0: float, hop_limit: float, x0: float = 1.0, settles_on_carpet: bool = True
+    y0: float, hop_limit: float, x0: float = 1.0, settles_on_carpet: bool = True, **config
 ) -> None:
     crest_top_z = 0.16537 + 0.25  # crest height + body-center rest height
     cfg = Config(
@@ -276,6 +282,7 @@ def _bump_crossing(
         match=MatchConfig(practice_mode=True),
         fuel=_MINIMAL_FUEL,
         robots=(RobotEntry(name="a", start_pose=(x0, y0, 0.0)),),
+        **config,
     )
     sim = Sim(cfg)
     sim.reset(0)

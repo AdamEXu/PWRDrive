@@ -106,11 +106,11 @@ def test_camera_centers_stay_clear_of_walls_by_near_plane():
     scenarios = [
         # (start pose, chassis cmd (vx, vy, omega), ticks, signed distance to inner face)
         ("ram_low_guardrail", (8.2705, 1.5, 0.0), (0.0, -3.5, 0.0), 150,
-         lambda c: c[1] - 0.05),
+         lambda c: c[1]),
         ("yaw_scrape_low_guardrail", (7.0, 1.5, 0.0), (1.0, -3.5, 1.2), 200,
-         lambda c: c[1] - 0.05),
+         lambda c: c[1]),
         ("ram_alliance_wall_red", (13.0, 5.5, 0.0), (3.5, 0.0, 0.0), 150,
-         lambda c: 16.491 - c[0]),
+         lambda c: 16.541 - c[0]),
     ]
     for name, start, cmd, ticks, dist in scenarios:
         cfg = Config(

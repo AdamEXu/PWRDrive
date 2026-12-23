@@ -38,6 +38,7 @@ from pwrdrive.config import load_config  # noqa: E402
 from pwrdrive.render.hud import hub_schedule_line  # noqa: E402
 
 FIELD_LEN, FIELD_WID, MARGIN = 16.541, 8.069, 0.5
+ROOM_TO_STRAFE = {"start_pose": (2.4, 5.5585, 0.0)}
 
 
 def _dummy_video_available() -> bool:
@@ -283,7 +284,10 @@ def sandbox_session():
     """
     config = load_config(None)
     config = config.model_copy(
-        update={"render": config.render.model_copy(update={"meshes": False})}
+        update={
+            "render": config.render.model_copy(update={"meshes": False}),
+            "robots": (config.robots[0].model_copy(update=ROOM_TO_STRAFE),),
+        }
     )
     d = AppDriver()
     probes: dict[str, object] = {}
@@ -502,6 +506,7 @@ def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
     config = config.model_copy(
         update={
             "render": config.render.model_copy(update={"meshes": False}),
+            "robots": (config.robots[0].model_copy(update=ROOM_TO_STRAFE),),
             "controls": config.controls.model_copy(
                 update={"stick_layout": StickLayout.FRC4765}
             ),

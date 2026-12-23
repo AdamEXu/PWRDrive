@@ -43,7 +43,8 @@ import numpy as np
 from pwrdrive.render.cameras import CAMERA_RES, camera_name
 
 # A pixel within this fraction of the far plane (or beyond) saw no geometry -> invalid.
-_FAR_PLANE_TOL = 1e-3
+# The depth buffer resolves about 0.3 % there.
+_FAR_PLANE_TOL = 1e-2
 
 
 class TruthRenderer:

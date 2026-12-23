@@ -1075,7 +1075,7 @@ row = "PHY-28"
 tests = [
   "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way",
 ]
-file = "pwrdrive/core/model.py"
+file = "pwrdrive/core/field_plan.py"
 old = '''
     half_clear = float(t["clear_span"]) / 2.0
 '''

@@ -29,7 +29,7 @@ HALF_WIDTH = 0.337  # m, the intake's
 FRONT = 0.636  # m, robot centre to the front of the intake
 DT = 0.02
 Y0 = 4.0345
-WALL_X, SIDE_Y = 16.491, 8.0
+WALL_X, SIDE_Y = 16.541, 8.05
 WALL_Y = 0.8  # clear of the depot and the tower
 JAM_TICKS, UNCLOG_TICKS = 50, 6
 

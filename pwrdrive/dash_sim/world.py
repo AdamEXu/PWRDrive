@@ -69,8 +69,8 @@ STAGE_M = (1.4, 1.8, 2.4)  # m from a covered target, nearest first, where our r
 STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # 2026 Game Manual G303 D-E: BUMPERS overlap the ROBOT STARTING LINE without touching a BUMP.
-# The line is 2-in tape centred on the ALLIANCE ZONE edge (rebuilt_2026_v2.toml, blue x 4.0033)
-# whose far edge is flush with the HUB and TRENCH faces. Only the BUMP lanes are used, our
+# The line is 2-in tape round blue x 4.0033, whose far edge ends the ALLIANCE ZONE (4.0284 in
+# rebuilt_2026_v2.toml) and is flush with the HUB and TRENCH faces. Only the BUMP lanes are used, our
 # front bumper on the tape's near edge: 8 cm from the BUMP, which our robot cannot cross, keeps
 # it outside the safety filter's margin at rest. In front of the HUB it would sit inside it,
 # and from a TRENCH opening version 3's first plans are mostly corrected.

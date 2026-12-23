@@ -19,7 +19,7 @@ import pytest
 from app_rig import App, box_config
 
 import pwrdrive.app.cli as cli
-from pwrdrive.config.models import RobotEntry
+from pwrdrive.config.models import Config, RobotEntry
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.render.pipeline import FrameMailbox, snapshot_from_sim, sync_render_data
 from pwrdrive.render.topdown import TopDownRenderer
@@ -210,7 +210,7 @@ def test_driver_view_renders_a_frame_for_each_alliance():
             assert_robots_where_the_driver_sees_them(frame, alliance, poses)
             far = FIELD_L if alliance == "blue" else 0.0
             side = 1.0 if alliance == "blue" else -1.0
-            u, v = driver_pixel(alliance, np.array([(far, FIELD_W / 2 + side * 2.4, 0.6)]))[0]
+            u, v = driver_pixel(alliance, np.array([(far, FIELD_W / 2 + side * 2.8, 0.6)]))[0]
             wall = frame[round(v) - 3 : round(v) + 4, round(u) - 3 : round(u) + 4]
             assert wall.min() > 60, f"{alliance} driver: the far alliance wall is not drawn"
         blocked = painted(frame_with_nothing_hidden(config, alliance), alliance)
@@ -257,7 +257,11 @@ def shots_session(robots: tuple[RobotEntry, ...], *spans: range):
     """One preloaded ball per robot, and for the ticks of ``spans`` what the window showed around
     each robot and hub and in the score digits."""
     render = {"meshes": False, "width": TOP_W, "height": TOP_H, "fps": 1000}
-    config = box_config(render=render, fuel={"preload": 1}).model_copy(update={"robots": robots})
+    # The net of the corrected hub stops shots from the neutral side.
+    old_field = Config().field_file.with_name("rebuilt_2026.toml")
+    config = box_config(render=render, fuel={"preload": 1}).model_copy(
+        update={"robots": robots, "field_file": old_field}
+    )
     screen, shown = Screen(), {}
 
     def script(app):

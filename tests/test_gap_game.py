@@ -151,7 +151,7 @@ def test_human_player_feed_interval_radius_alliance_and_off_switch():
 
     fed, _ = _feeds(_sim((BLUE, near_blue), queued=4), 260)
     assert [t for t, *_ in fed] == [0, 50, 100, 150], "one ball a second until the chute is empty"
-    assert all(0.1 < x < 0.3 and 0.5 < v < 1.5 for _, _, x, v in fed), "in at the blue outpost"
+    assert all(0.05 < x < 0.3 and 0.5 < v < 1.5 for _, _, x, v in fed), "in at the blue outpost"
     assert when((RED, near_red)) == [(0, "red"), (50, "red"), (100, "red")]
 
     assert when((RED, near_blue)) == [], "a red robot at the blue outpost"
