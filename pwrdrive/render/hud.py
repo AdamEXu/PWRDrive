@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import numba as nb
 import numpy as np
 
 # AUTO ends 20 s into the match (match.AUTO_DURATION). Kept as a local literal so the HUD
@@ -204,6 +205,18 @@ class HudOverlayState:
     fsd_robot: tuple = ()
 
 
+_MASKS = (0xFF0000, 0xFF00, 0xFF, 0)  # of the window
+_TEXTS_KEPT = 512
+
+
+@nb.njit("void(u1[:, :, :], u4[:, ::1])", cache=True, nogil=True)
+def _pack(rgb, out):
+    for y in range(rgb.shape[0]):
+        for x in range(rgb.shape[1]):
+            r, g, b = np.uint32(rgb[y, x, 0]), np.uint32(rgb[y, x, 1]), np.uint32(rgb[y, x, 2])
+            out[y, x] = (r << np.uint32(16)) | (g << np.uint32(8)) | b
+
+
 class HudRenderer:
     """Composites the match HUD onto a top-down RGB frame using pygame fonts (offscreen).
 
@@ -236,10 +249,30 @@ class HudRenderer:
         self._field_wid = field_width
         self._margin = margin
         self._world_marks = world_marks
+        self._texts: dict[tuple, object] = {}
         self._font_big = pygame.font.SysFont("monospace", 48, bold=True)
         self._font_med = pygame.font.SysFont("monospace", 26, bold=True)
         self._font_small = pygame.font.SysFont("monospace", 18)
         self._font_tiny = pygame.font.SysFont("monospace", 15)
+
+    def _text(self, font, text: str, color):
+        from pwrdrive.render import FONT_LOCK
+
+        key = font, text, tuple(color)
+        if key not in self._texts:
+            if len(self._texts) >= _TEXTS_KEPT:
+                self._texts.clear()
+            with FONT_LOCK:  # SDL_ttf thread safety: HUD renders on a pipeline worker thread
+                self._texts[key] = font.render(text, True, color)
+        return self._texts[key]
+
+    def _surface(self, frame: np.ndarray):
+        """What `surfarray.make_surface` gives, without holding Python's lock over the pixels."""
+        h, w = frame.shape[:2]
+        surf = self._pygame.Surface((w, h), 0, 32, _MASKS)
+        pixels = np.frombuffer(surf.get_buffer(), np.uint32).reshape(h, -1)
+        _pack(frame, pixels)
+        return surf
 
     def _world_to_px(self, w: int, h: int, x: float, y: float) -> tuple[int, int]:
         """World (x, y) -> frame pixel for the top-down ortho camera (core.model fovy
@@ -261,10 +294,7 @@ class HudRenderer:
         return f"{s // 60}:{s % 60:02d}"
 
     def _blit_text(self, surf, text, font, color, pos, *, right=False, center=False):
-        from pwrdrive.render import FONT_LOCK
-
-        with FONT_LOCK:  # SDL_ttf thread safety: HUD renders on a pipeline worker thread
-            img = font.render(text, True, color)
+        img = self._text(font, text, color)
         rect = img.get_rect()
         if right:
             rect.topright = pos
@@ -354,9 +384,8 @@ class HudRenderer:
         This is the hot path for the decoupled pipeline (render/pipeline.py): the app
         blits the surface as-is, skipping the surface->array->surface round-trip (two
         full-frame copies of a 1600x900 frame, several ms of GIL-holding CPU per frame)."""
-        pg = self._pygame
         h, w = frame.shape[:2]
-        surf = pg.surfarray.make_surface(np.transpose(frame, (1, 0, 2)))
+        surf = self._surface(frame)
 
         m = state.match
         ov = overlay or HudOverlayState()

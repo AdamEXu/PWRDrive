@@ -1270,11 +1270,11 @@ def run_windowed(
             pipeline.publish(state, labels=labels, toasts=toasts, overlay=overlay)
             pipeline.check_health()
 
-            # Frames arrive as pygame Surfaces; .convert() once per NEW frame makes the
-            # 50 Hz re-blits of a cached frame cheap (display-format match).
+            # Frames arrive as pygame Surfaces; one that is not in the window's format is converted
+            # once per NEW frame, which makes the 50 Hz re-blits of a cached frame cheap.
             pkt = pipeline.topdown_frames.take()
             if pkt is not None:
-                td_surf = pkt.payload.convert()
+                td_surf = _for_window(pkt.payload, screen)
             if td_surf is not None:
                 screen.blit(td_surf, (0, 0))
 
@@ -1287,7 +1287,7 @@ def run_windowed(
             if show_feeds:
                 ppkt = pipeline.panel_frames.take()
                 if ppkt is not None:
-                    panel_surf = ppkt.payload.convert()
+                    panel_surf = _for_window(ppkt.payload, screen)
                 if help_up:
                     screen.fill((6, 7, 10), (td_w, 0, panel_w, td_h))
                 elif panel_surf is not None:
@@ -1309,6 +1309,11 @@ def run_windowed(
             perception_stack.close()
         pipeline.close()
         pygame.quit()
+
+
+def _for_window(surf, screen):
+    same = surf.get_bitsize() == screen.get_bitsize() and surf.get_masks() == screen.get_masks()
+    return surf if same and not surf.get_flags() else surf.convert()
 
 
 def main(argv: list[str] | None = None) -> int:
