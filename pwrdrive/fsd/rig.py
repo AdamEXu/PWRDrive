@@ -12,13 +12,29 @@ import numpy as np
 
 from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_from_sources
 from pwrdrive.config import load_config
+from pwrdrive.config.models import Alliance, Config
 from pwrdrive.control.scripted import ScriptedSource
+from pwrdrive.core.model import load_field
 from pwrdrive.core.sim import Sim
 
 from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
+
+
+def mirrored(config: Config) -> Config:
+    """The same match with the alliances swapped: our robot is red."""
+    field = load_field(config.field_file)
+    other = {Alliance.BLUE: Alliance.RED, Alliance.RED: Alliance.BLUE}
+    robots = []
+    for r in config.robots:
+        start = r.start_pose
+        if start is not None:
+            x, y, yaw = start
+            start = field.length - x, field.width - y, math.remainder(yaw + math.pi, math.tau)
+        robots.append(r.model_copy(update={"alliance": other[r.alliance], "start_pose": start}))
+    return config.model_copy(update={"robots": tuple(robots)})
 
 
 def fire_at_once(controls) -> None:
@@ -76,10 +92,10 @@ class Contacts:
 
 
 class Rig:
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, config: Config | None = None):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            self.config = load_config(CONFIG)
+            self.config = config or load_config(CONFIG)
             self.sim = Sim(self.config)
             self.state = self.sim.reset(seed)
         self.pilot = Pilot(self.config, FieldMap(self.sim.model))
