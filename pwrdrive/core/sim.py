@@ -107,7 +107,7 @@ from pwrdrive.core.randomize import nominal as nominal_domain
 from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
 from pwrdrive.core.shooting import ShootingSystem, ShotResult
-from pwrdrive.core.substeps import Substeps, why_not
+from pwrdrive.core.substeps import Substeps, hooked, why_not
 from pwrdrive.dynamics import (
     FlywheelState,
     PowerParams,
@@ -117,7 +117,7 @@ from pwrdrive.dynamics import (
     step_flywheel,
 )
 
-_MJ_STEP, _MJ_RAY = mujoco.mj_step, mujoco.mj_ray
+_MJ_STEP = mujoco.mj_step
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -1054,9 +1054,7 @@ class Sim:
         return st
 
     def _advance_physics(self, effective: np.ndarray) -> None:
-        # A probe that hooks the drivetrain, `mj_ray` or `mj_step` sees each call.
-        hooked = "apply_substep" in vars(self._drivetrain) or mujoco.mj_ray is not _MJ_RAY
-        fast = None if hooked else self._fast
+        fast = None if hooked(self._drivetrain) else self._fast
         watched = mujoco.mj_step is not _MJ_STEP
         if fast is not None and not watched:
             fast.run(effective, self._dt, self._substeps)

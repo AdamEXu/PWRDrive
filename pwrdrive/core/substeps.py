@@ -22,6 +22,7 @@ from mujoco.introspect import ast_nodes, structs
 from numba import types
 from numba.extending import intrinsic
 
+from pwrdrive.core import drivetrain
 from pwrdrive.core.drivetrain import (
     _EPS_V,
     _MIN_GROUND_NZ,
@@ -541,6 +542,15 @@ def why_not(drive: SwerveDrivetrain) -> str:
     if p.drive_ki or not p.steer_optimize or np.ndim(p.steer_delay_ticks):
         return "an integral gain, unoptimized steering or a steer delay per robot"
     return ""
+
+
+_MJ_RAY, _STEP_MODULES = mujoco.mj_ray, drivetrain.step_modules
+
+
+def hooked(drive: SwerveDrivetrain) -> bool:
+    """Whether a probe has put itself in the reference's place and has to see its calls."""
+    replaced = mujoco.mj_ray is not _MJ_RAY or drivetrain.step_modules is not _STEP_MODULES
+    return replaced or "apply_substep" in vars(drive)
 
 
 class Substeps:
