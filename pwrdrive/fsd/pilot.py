@@ -23,6 +23,7 @@ PICKUP_SPEED = 1.5  # above about 1.1 m/s the intake starts to miss balls
 FIRING_SPEED = 1.8
 LOOKAHEAD_S = 0.12  # drivetrain lag
 TURN_RATE = 5.0
+STEER_LAG = 0.08  # s, measured: without it a robot turning at 5 rad/s drives 20 degrees off
 TOLERANCE = 0.2  # m, how near the path passes the goal
 BLOCKED_S = 0.8  # s below BLOCKED_SPEED before the goal is swapped
 BLOCKED_SPEED = 0.2
@@ -252,6 +253,7 @@ class Pilot:
 
     def _follow(self, state, x, y, yaw, robots) -> Drive:
         p = self.path
+        speed = math.hypot(*(float(v) for v in state.robot_vel[self.robot, :2]))
         k = int(np.argmin(np.hypot(p.xy[:15, 0] - x, p.xy[:15, 1] - y)))
         ahead = p.s[k] + max(float(p.v[k]), 0.6) * LOOKAHEAD_S + 0.05
         at = lambda s, col: float(np.interp(s, p.s, col))  # noqa: E731
@@ -267,7 +269,9 @@ class Pilot:
         turn = math.remainder(want - yaw, math.tau)
         if self._before_trench(p, k) and abs(turn) > 0.2:
             v = min(v, 0.8)
-        omega = max(-TURN_RATE, min(TURN_RATE, 6.0 * turn))
+        # Turning from standing takes the wheels' whole grip, so get moving first.
+        rate = TURN_RATE * (1.0 if self._square(p, k, x, y) else max(0.2, min(1.0, speed)))
+        omega = max(-rate, min(rate, 6.0 * turn))
         cx, cy = tx * v - ty * fix, ty * v + tx * fix
         # On a bump already, holding off from it would only keep us there.
         on_bump = _touches(self.field.bumps, OUTLINE, x, y, yaw)
@@ -277,6 +281,8 @@ class Pilot:
             cx, cy = (cx * v, cy * v) if v > 1.0 else (cx, cy)
         walls = self.field.solid if on_bump else self.field.rects
         cx, cy = _hold_off(walls, OUTLINE, x, y, yaw, cx, cy, omega, robots)
+        a = -omega * STEER_LAG
+        cx, cy = cx * math.cos(a) - cy * math.sin(a), cx * math.sin(a) + cy * math.cos(a)
         top = self.config.robot_params.max_vel
         cx, cy = max(-top, min(top, cx)), max(-top, min(top, cy))
         return Drive(cx, cy, omega, True, self.goals.in_zone(x))
@@ -284,12 +290,19 @@ class Pilot:
     def _before_trench(self, p: Path, k: int) -> bool:
         return any(self.field.trench_at(*q, 0.75) for q in p.xy[k : k + 5])
 
+    def _square(self, p: Path, k: int, x, y) -> bool:
+        ahead = p.xy[k : k + TRENCH_AHEAD]
+        return bool(self.field.trench_at(x, y, 0.75)) or any(
+            self.field.trench_at(*q, 0.3) for q in ahead
+        )
+
     def _heading(self, p: Path, k: int, x, y, yaw) -> float:
         """Face along the path; square to a trench, which is too narrow to turn in, either way
         round: backing through beats stopping to turn."""
-        ahead = p.xy[k : k + TRENCH_AHEAD]
-        if self.field.trench_at(x, y, 0.75) or any(self.field.trench_at(*q, 0.3) for q in ahead):
+        if self._square(p, k, x, y):
             return 0.0 if math.cos(yaw) >= 0.0 else math.pi
         i, j = min(k + 2, len(p.xy) - 2), min(k + 6, len(p.xy) - 1)
         d = p.xy[j] - p.xy[i]
-        return math.atan2(d[1], d[0]) if np.hypot(*d) > 0.05 else yaw
+        if np.hypot(*d) <= 0.05:
+            return yaw
+        return math.atan2(d[1], d[0])
