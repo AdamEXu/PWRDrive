@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from pwrdrive.config.models import Config
-from pwrdrive.core import ballistics
+from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.model import load_field
 
 from . import shifts
@@ -24,8 +24,6 @@ from .goals import (
     Kind,
     Plan,
     fastest_shot,
-    hub_shot,
-    in_the_air,
 )
 from .lookahead import OUTLINE, candidates, choose, steer, way_out
 from .path import ACCEL, Path, make_path, straight
@@ -73,7 +71,8 @@ OUT_OF_THE_MOUTH = 4  # ticks more than between two shots before there is room f
 PUSHED_TICKS = 20  # that a ball in front of the intake is not taken in after that
 STUCK_TICKS = 200  # still jammed after this long: the ball that would push has no way in
 SAID_TICKS = 75  # after a shot during which the robot is said to be shooting
-SOON = 45  # ticks before a ball is due from which the robot moves at the firing speed
+SOON = 45  # ticks before a ball is due from which the robot moves no faster than it can shoot
+SHOOTS_WITHIN = 2.5  # m, as far as it gets in that time
 DOCK = 0.6  # m from a given point: the last stretch is driven straight at it
 DOCK_GAIN, DOCK_SPEED, DOCK_TURN = 2.5, 1.0, 4.0  # 1/s, m/s, 1/s
 IN_THE_WAY = 1.3  # m between centres
@@ -147,10 +146,11 @@ class Pilot:
         self._stuck_at = 0
         self._last_shot = self._overdue = self._due = self._unclog = self._freed = 0
         self._wheels, self._sent, self._yaw = np.zeros(4), np.zeros(3), 0.0
+        self._z = 0.25
         self._now = (0.0, 0.0)
         opening = spec.hub_opening_center(alliance, self.config.shooting.hub_opening_z)
         self._hub = tuple(float(v) for v in opening)
-        self._rise = self._hub[2] - self.config.shooting.turret_offset[2]
+        self._floor = 0.5 * self.config.fuel.diameter
 
     @property
     def hub_xy(self) -> tuple[float, float]:
@@ -227,6 +227,7 @@ class Pilot:
         # The state echoes the command the wheels have acted on, which is the one before `_sent`.
         steer(self._wheels, state.robot_last_controls[self.robot].astype(float), self._yaw)
         self._yaw = float(state.robot_pose[self.robot, 2])
+        self._z = float(state.robot_z[self.robot])
         out = self._decide(state)
         self._sent = np.array((out.vx, out.vy, out.omega))
         return out
@@ -366,13 +367,12 @@ class Pilot:
         at = np.concatenate(([0.0], np.cumsum(np.diff(p.s[k:]) / pace)))
         return tuple(float(np.interp(after, at, p.xy[k:, c])) for c in (0, 1))
 
-    def _flight(self, x: float, y: float) -> float:
+    def _flight(self, x: float, y: float, vel=(0.0, 0.0)) -> float:
         """Seconds from the muzzle into our hub."""
-        far = max(math.dist(self._hub[:2], (x, y)), 1.0)
-        return in_the_air(far, self._rise)
+        return aiming.shot(self.config, (x, y, self._z, self._yaw), (*vel, 0.0), self._hub).flight
 
-    def _counts(self, state, x: float, y: float, after: float) -> bool:
-        return shifts.pays(state.match, self._side, after + self._flight(x, y))
+    def _counts(self, state, x: float, y: float, after: float, vel=(0.0, 0.0)) -> bool:
+        return shifts.pays(state.match, self._side, after + self._flight(x, y, vel))
 
     def _useful(self, state, after: float) -> bool:
         """Whether a ball that reaches the muzzle `after` s from now can be launched from where the
@@ -381,12 +381,16 @@ class Pilot:
         x, y = self._ahead(after)
         if after >= to_end:
             return False
-        if self.goals.may_launch(x, y, math.pi / 4):
-            step = np.subtract(self._ahead(after + 0.1), (x, y)) / 0.1
-            vel = step * min(1.0, fastest_shot() / max(float(np.hypot(*step)), 1e-6))
-            can, _ = hub_shot((x, y), tuple(vel), self._hub[:2], self._rise)
-            return can and self._counts(state, x, y, after)
-        return to_end - after > LAST_PASS and self.goals.can_pass(x, y)
+        home = self.goals.may_launch(x, y, math.pi / 4)
+        if not home and (to_end - after <= LAST_PASS or not self.goals.can_pass(x, y)):
+            return False
+        step = np.subtract(self._ahead(after + 0.1), (x, y)) / 0.1
+        pace = float(np.hypot(*step))
+        way = step / max(pace, 1e-6)
+        to = self._hub if home else (*self.goals.landing(x, y), self._floor)
+        yaw = math.atan2(way[1], way[0]) if pace > 0.1 else self._yaw
+        _, shot = fastest_shot(self.config, (x, y, self._z, yaw), way, pace, to, not home)
+        return shot.ok and (not home or shifts.pays(state.match, self._side, after + shot.flight))
 
     def _point(self, state, x: float, y: float, yaw: float) -> None:
         """Turn the turret to where the next ball can be launched at from where it will be ready,
@@ -410,13 +414,10 @@ class Pilot:
         if self._unknown:
             wait = 0.0
         if self._held and wait < SWING_S:
+            vel = tuple(float(v) for v in state.robot_vel[self.robot, :2])
             self._at_hub = g.may_launch(x, y, yaw) and (
-                self._counts(state, x, y, wait) or g.landing(x, y) is None)  # fmt: skip
-        vel = tuple(float(v) for v in state.robot_vel[self.robot, :2])
-        if self._at_hub:
-            _, self._aim = hub_shot((x, y), vel, self._hub[:2], self._rise)
-        else:
-            self._aim = g.pass_aim(x, y, vel, self._rise)
+                self._counts(state, x, y, wait, vel) or g.landing(x, y) is None)  # fmt: skip
+        self._aim = self.hub_xy if self._at_hub else g.pass_aim(x, y)
         self._fire = bool(self._held and self._may_fire(state))
 
     def _across_a_mouth(self, x: float, y: float, yaw: float) -> bool:
@@ -575,17 +576,28 @@ class Pilot:
                 cap[gap < 0.9] = np.minimum(cap[gap < 0.9], PICKUP_SPEED)
                 if g.face is not None:
                     cap[gap < 0.4] = np.minimum(cap[gap < 0.4], WALL_SPEED)
-        if self._at_hub and self._held and state.tick > self._due - SOON:
-            yaw = float(state.robot_pose[self.robot, 2])
-            ways = np.gradient(pts, axis=0)
-            ways /= np.maximum(np.hypot(*ways.T), 1e-6)[:, None]
-            slow = fastest_shot()
-            for k, q in enumerate(pts):
-                fast = tuple(cap[k] * ways[k])
-                if (cap[k] > slow and self.goals.may_launch(*q, yaw)
-                        and not hub_shot(q, fast, self._hub[:2], self._rise)[0]):  # fmt: skip
-                    cap[k] = slow
+        if self._held and state.tick > self._due - SOON:
+            self._slow_to_shoot(pts, cap)
         return cap
+
+    def _slow_to_shoot(self, pts: np.ndarray, cap: np.ndarray) -> None:
+        """Caps the speed at what the ball about to leave can be launched at."""
+        home, yaw = self._at_hub, self._yaw
+        landing = None if home else self.goals.landing(*self._now)
+        if not home and landing is None:
+            return
+        to = self._hub if home else (*landing, self._floor)
+        ways = np.gradient(pts, axis=0)
+        ways /= np.maximum(np.hypot(*ways.T), 1e-6)[:, None]
+        near = np.hypot(*(pts - self._now).T) < SHOOTS_WITHIN
+        for k in np.flatnonzero(near):
+            if home and not self.goals.may_launch(*pts[k], yaw):
+                continue
+            speed, shot = fastest_shot(
+                self.config, (*pts[k], self._z, yaw), ways[k], cap[k], to, not home
+            )
+            if shot.ok:
+                cap[k] = speed
 
     def _field_caps(self, pts: np.ndarray, yaw: float) -> np.ndarray:
         cap = np.full(len(pts), TOP_SPEED)

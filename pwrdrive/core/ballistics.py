@@ -1,14 +1,6 @@
-"""The shot solution, ported from the robot code rather than invented.
+"""The flight of a ball, and the exit speed the wheels give it. The aim is ``aiming.shot``.
 
-Every number and every formula here has a named counterpart in
-``/Users/adam/Developer/FIR/src/2026Rebuilt``:
-
-    ``TURRET_THETA``          TurretConstants.kTurretTheta = 45 deg
-    ``flight_time``           ShooterConstants.DistanceFromTargetToTime
-    ``lead_compensate``       ContinuousAimCommand.GetCompensatedSpeed
-    ``aim_solution``          ContinuousAimCommand.CalculateAimSolution
-
-The rest of the module is the piece the robot code does NOT contain: the map from
+The robot code (``/Users/adam/Developer/FIR/src/2026Rebuilt``) does NOT contain the map from
 flywheel speed to ball exit velocity. See ``muzzle_speed`` for what is known, what is
 assumed, and the one place the robot's own numbers are internally inconsistent.
 
@@ -43,52 +35,7 @@ TURRET_THETA = math.radians(45.0)
 # unscoreable and keeps the 7.9 m shot's apex at 4.3 m instead of 5.3.
 LAUNCH_ELEVATION = math.radians(60.0)
 
-# ShooterConstants.DistanceFromTargetToTime: kOutMultTime * (0.295 d + 0.433) + 0.0.
-FLIGHT_TIME_SLOPE = 0.295
-FLIGHT_TIME_INTERCEPT = 0.433
-
 G = 9.81
-
-
-def flight_time(distance):
-    """ShooterConstants.DistanceFromTargetToTime — the robot's own time-of-flight model.
-
-    It is what ContinuousAimCommand leads the target by. It is NOT a ballistic flight
-    time: at 3.5 m it returns 1.47 s against the 0.97 s the ball actually spends in the air,
-    so the real robot over-leads a moving shot by about 1.5x. That error is ported
-    deliberately — reproducing it is the point of the sim.
-    """
-    return FLIGHT_TIME_SLOPE * np.asarray(distance, dtype=float) + FLIGHT_TIME_INTERCEPT
-
-
-def to_robot_frame(vx, vy, yaw):
-    """Rotate a field-frame vector into the robot frame (ContinuousAimCommand:99-103)."""
-    c, s = np.cos(yaw), np.sin(yaw)
-    return vx * c + vy * s, -vx * s + vy * c
-
-
-def lead_compensate(target_rel, vel_robot, fly_time):
-    """ContinuousAimCommand.GetCompensatedSpeed: target_robot - v_robot * flyTime.
-
-    ``target_rel`` (..., 2) target in the robot frame, ``vel_robot`` (..., 2) chassis
-    velocity in the robot frame, ``fly_time`` (...) from :func:`flight_time`.
-    """
-    t = np.asarray(fly_time, dtype=float)[..., None]
-    return np.asarray(target_rel, dtype=float) - np.asarray(vel_robot, dtype=float) * t
-
-
-def aim_solution(target_rel, vel_robot):
-    """ContinuousAimCommand.CalculateAimSolution -> (turret angle, compensated distance).
-
-    ``target_rel`` (N,2) is the hub in the robot frame (their ``relativeTo(selfPose)``,
-    taken about the ROBOT origin, not the muzzle — that is where the real code takes it).
-    Returns the commanded turret azimuth and the compensated range ContinuousShooter
-    feeds to DistanceFromTargetToVelocity.
-    """
-    target_rel = np.asarray(target_rel, dtype=float)
-    raw = np.linalg.norm(target_rel, axis=-1)
-    comp = lead_compensate(target_rel, vel_robot, flight_time(raw))
-    return np.arctan2(comp[..., 1], comp[..., 0]), np.linalg.norm(comp, axis=-1)
 
 
 def min_descending_range(rise, theta=LAUNCH_ELEVATION):

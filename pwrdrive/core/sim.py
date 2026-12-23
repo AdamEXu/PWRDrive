@@ -972,6 +972,7 @@ class Sim:
                     yaw_rate=self._yaw_rates(),
                     vel=self._robot_planar_vel(),
                     aim=gated.aim,
+                    seen=self._observe.observation().vel,
                     powered=not disabled,
                 )
             )

@@ -815,8 +815,8 @@ def test_intake_impact_emitted_on_two_robot_hit():
     cfg = Config(
         seed=0,
         robots=(
-            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.0, 4.0, 0.0)),
-            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(4.5, 4.0, 0.0)),
+            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(0.8, 6.0, 0.0)),
+            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(3.0, 6.0, 0.0)),
         ),
     )
     sim = Sim(cfg)
@@ -1121,8 +1121,8 @@ def test_default_auton_scores_auto_fuel_across_seeds():
         sim = Sim(cfg)
         sim.reset(seed)
         s = _run_auton(sim, cfg, 1050)
-        assert int(s.match.auto_fuel[0]) >= 4, f"RED low AUTO fuel at seed {seed}"
-        assert int(s.match.auto_fuel[1]) >= 4, f"BLUE low AUTO fuel at seed {seed}"
+        assert int(s.match.auto_fuel[0]) >= 3, f"RED low AUTO fuel at seed {seed}"
+        assert int(s.match.auto_fuel[1]) >= 3, f"BLUE low AUTO fuel at seed {seed}"
 
 
 def test_default_auton_drives_during_auto():

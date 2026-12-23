@@ -8,12 +8,12 @@ costs from there; a scoring goal is a spot in our own alliance zone to drive thr
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 import numpy as np
 
-from pwrdrive.core import ballistics
+from pwrdrive.core import aiming
 from pwrdrive.core.fuel import FuelState
 
 from .field_map import CELL, HALF, REACH, FieldMap, njit
@@ -33,15 +33,11 @@ OPEN = 0.75  # m of clearance from which a ball can be driven over
 STANDOFF = REACH + 0.10  # m from a wall at which the intake takes a ball lying against it
 NOSE_IN = 1.5  # s, what driving up to a wall and back costs
 PASS_DEPTH, PASS_SIDE = 2.9, 2.3  # m from our wall and from the hub's middle: where passes land
-CARRY = 0.7  # m a ball aimed at a point as high as the hub flies on before it is down
+PASS_SHORT, PASS_LONG = 0.7, 2.0  # m a pass may come down before and beyond where it is meant to
 PASS_FAR = 10.2  # m from our wall, the farthest ball fetched for a pass
 ACROSS = 4.0  # s, the price of driving home past where no pass can be made
 SHADOW = 0.6  # m a ball lies clear of where the hub is in the way: the robot moves on with it
-NEAREST = 1.5  # m, the shortest distance the shooter is set for
-# Whether the robot code leads a moving shot by the time its ball is in the air. While it does not,
-# the point it is given is corrected here and the robot slows to FIRING_SPEED for shots at the hub.
-AIMS_WHILE_MOVING = False
-FIRING_SPEED = 1.3  # m/s
+SLOWER = (1.0, 0.8, 0.6, 0.4)  # of the speed it would drive at, tried for a shot
 SHORTEST = 2.0  # m, the shortest pass
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 LANDS = 0.35  # m inside the edges of our zone that a pass must come down
@@ -85,48 +81,20 @@ def _walls(solid, balls):
     return out
 
 
-def in_the_air(far: float, rise: float) -> float:
-    """Seconds until a ball aimed at a point `far` m off and `rise` above the muzzle is there."""
-    speed = float(ballistics.required_speed(far, rise))
-    return far / (speed * math.cos(ballistics.LAUNCH_ELEVATION))
-
-
-def aim_for(start, vel, to, rise: float, carry: float = 0.0) -> tuple[float, float]:
-    """Where a robot moving at `vel` has to point for the ball to come down at `to`. The robot code
-    turns the turret, and sets the wheels, for the point it is given less its own motion over
-    `ballistics.flight_time`, about twice what the ball takes; this works back from there.
-    `carry`: m the ball flies on below the height of the hub's opening."""
-    rx, ry = to[0] - start[0], to[1] - start[1]
-    if AIMS_WHILE_MOVING:
-        far = max(math.hypot(rx, ry), 1e-6)
-        k = max(far - carry, NEAREST) / far
-        return start[0] + k * rx, start[1] + k * ry
-    dx, dy = rx, ry
-    for _ in range(6):
-        d = max(math.hypot(dx, dy), NEAREST)
-        t, k = in_the_air(d, rise), (d + carry) / d
-        dx, dy = rx / k - vel[0] * t, ry / k - vel[1] * t
-    far = math.hypot(dx, dy)
-    if far < NEAREST:
-        dx, dy = (v * NEAREST / max(far, 1e-6) for v in (dx, dy))
-    ax, ay = dx, dy
-    for _ in range(25):
-        t = float(ballistics.flight_time(math.hypot(ax, ay)))
-        ax, ay = dx + vel[0] * t, dy + vel[1] * t
-    return start[0] + ax, start[1] + ay
-
-
-def fastest_shot() -> float:
-    """The speed to slow to for a shot at the hub, in m/s."""
-    return math.inf if AIMS_WHILE_MOVING else FIRING_SPEED
-
-
-def hub_shot(start, vel, hub, rise: float) -> tuple[bool, tuple[float, float]]:
-    """Whether a ball launched at the hub from here, moving like this, can go in, and the point to
-    aim at. The one place that knows: where balls are collected, how fast the robot drives with one
-    due and where the turret points all follow it."""
-    can = math.dist(start, hub) > NEAREST and math.hypot(*vel) < fastest_shot() + 0.01
-    return can, aim_for(start, vel, hub, rise)
+def fastest_shot(config, pose, way, top: float, to, passes=False) -> tuple[float, aiming.Shot]:
+    """The highest speed up to `top` at which a robot at `pose` (x, y, z, yaw), driving along the
+    unit vector `way`, can launch at the point `to` (x, y, z), into our hub or as a pass, and that
+    shot; `ok` is False when there is none. The one place that knows what the shooter can do: where
+    balls are collected and how fast the robot drives with one due both follow it."""
+    for share in SLOWER:
+        speed = share * top
+        shot = aiming.shot(config, pose, (speed * way[0], speed * way[1], 0.0), to,
+                           PASS_SHORT if passes else None)  # fmt: skip
+        if passes and shot.why == aiming.TOO_CLOSE and shot.miss < PASS_LONG:
+            shot = replace(shot, ok=True, why="")
+        if shot.ok:
+            break
+    return speed, shot
 
 
 class Goals:
@@ -191,10 +159,8 @@ class Goals:
         outside = self.line + WORST < self.depth(x) < PASS_FAR
         return outside and not self.field.trench_at(x, y, 0.3) and self.landing(x, y) is not None
 
-    def pass_aim(self, x, y, vel, rise: float) -> tuple[float, float]:
-        """Where to point for a pass to come down at `landing`, or `aside` when there is none.
-        `rise`: how far the hub's opening is above the muzzle."""
-        return aim_for((x, y), vel, self.landing(x, y) or self.aside(x, y), rise, CARRY)
+    def pass_aim(self, x: float, y: float) -> tuple[float, float]:
+        return self.landing(x, y) or self.aside(x, y)
 
     def pass_lands(self, arc: np.ndarray) -> bool:
         """Whether a pass along `arc`, (n, 2) points until it comes down, stays off the hubs and

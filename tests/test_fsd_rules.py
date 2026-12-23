@@ -18,7 +18,7 @@ from pwrdrive.core.shooting import ShotEvent
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd import shifts
 from pwrdrive.fsd.field_map import HALF
-from pwrdrive.fsd.goals import FIRING_SPEED, Plan, aim_for, hub_shot, in_the_air
+from pwrdrive.fsd.goals import Plan, fastest_shot
 from pwrdrive.fsd.rig import Rig, mirrored
 from pwrdrive.fsd.shown import overlay
 from pwrdrive.record import ParquetRecorder, SessionReader
@@ -329,40 +329,40 @@ def test_the_intake_runs_only_for_balls_that_will_be_launched_to_some_use(monkey
         assert pilot._useful(state, 2.2) == use, (spot, clock)
 
 
-def test_what_the_shooter_can_do_decides_where_balls_are_taken_in_and_how_it_drives(monkeypatch):
-    rig = at("blue", 32.0, False)
-    pilot = rig.pilot
+def test_what_the_shooter_can_do_decides_where_balls_are_taken_in(monkeypatch):
+    pilot = at("blue", 32.0, False).pilot
     hub = pilot.hub_xy
-    monkeypatch.setattr(pilot, "_ahead", lambda after: (2.0 + after, 4.0))
     state = SimpleNamespace(match=told(32.0, RED))
-    assert pilot._useful(state, 1.0)
-
-    def not_towards(start, vel, to, rise):
-        return np.dot(vel, np.subtract(to, start)) <= 0.0, tuple(to)
-
-    monkeypatch.setattr("pwrdrive.fsd.pilot.hub_shot", not_towards)
-    assert not pilot._useful(state, 1.0)
+    monkeypatch.setattr(pilot, "_ahead", lambda after: (2.0 + after, 4.0))
+    assert not pilot._useful(state, 1.0)  # too close to the hub by then
     monkeypatch.setattr(pilot, "_ahead", lambda after: (3.0 - after, 4.0))
     assert pilot._useful(state, 1.0)
-    assert not hub_shot((hub[0] - 1.4, hub[1]), (0.0, 0.0), hub, 1.4)[0]
-    assert hub_shot((hub[0] - 2.5, hub[1]), (FIRING_SPEED, 0.0), hub, 1.4)[0]
+
+    def not_away(config, pose, way, top, to, passes=False):
+        return top, SimpleNamespace(ok=np.dot(way, np.subtract(hub, pose[:2])) > 0.0, flight=1.0)
+
+    monkeypatch.setattr("pwrdrive.fsd.pilot.fastest_shot", not_away)
+    assert not pilot._useful(state, 1.0)
 
 
-def led_rightly(target_rel, vel_robot):
-    """`ballistics.aim_solution` of a robot that aims while moving."""
-    rel, vel = np.atleast_2d(target_rel).astype(float), np.atleast_2d(vel_robot)
-    comp = rel.copy()
-    for k in range(len(rel)):
-        for _ in range(12):
-            far = max(math.hypot(*comp[k]), 1.5)
-            comp[k] = rel[k] - vel[k] * in_the_air(far, 1.8288 - 0.147)
-    return np.arctan2(comp[:, 1], comp[:, 0]), np.hypot(comp[:, 0], comp[:, 1])
+def test_it_slows_down_for_a_shot_only_where_the_ball_would_not_go_in():
+    pilot = at("blue", 32.0, False).pilot
+    x, y = pilot.hub_xy
+    for off, way, top, least, most in (
+        (2.2, (1.0, 0.0), 2.4, 0.3, 1.5),
+        (2.2, (0.0, 1.0), 2.4, 2.4, 2.4),
+        (2.2, (-1.0, 0.0), 2.4, 2.4, 2.4),
+        (3.8, (1.0, 0.0), 2.4, 2.4, 2.4),
+    ):
+        speed, shot = fastest_shot(pilot.config, (x - off, y, 0.25, 0.0), way, top, pilot._hub)
+        assert shot.ok and least <= speed <= most, (off, way)
+    assert not fastest_shot(pilot.config, (x - 1.0, y, 0.25, 0.0), (1.0, 0.0), 2.4, pilot._hub)[
+        1
+    ].ok
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_when_the_robot_aims_while_moving_it_no_longer_slows_down_to_shoot(side, monkeypatch):
-    monkeypatch.setattr("pwrdrive.fsd.goals.AIMS_WHILE_MOVING", True)
-    monkeypatch.setattr(ballistics, "aim_solution", led_rightly)
+def test_it_shoots_at_the_speed_it_drives_at(side):
     rig = at(side, 32.0, False)
     rig.side = side
     speeds, own = [], rig.step
@@ -375,8 +375,8 @@ def test_when_the_robot_aims_while_moving_it_no_longer_slows_down_to_shoot(side,
 
     rig.step = step
     seen = Seen(rig, 26.0)
-    assert len(seen.counted) >= 8 and len(seen.wasted) <= 0.1 * len(seen.launched)
-    assert max(speeds) > FIRING_SPEED + 0.1
+    assert len(seen.counted) >= 10 and len(seen.missed) <= 1 and seen.wasted == seen.missed
+    assert max(speeds) > 1.5
 
 
 @pytest.fixture
@@ -446,15 +446,6 @@ def test_a_robot_given_a_point_to_aim_at_fires_only_when_told():
     rig.pilot.engage(rig.state)
     rig.pilot._may_fire = lambda state: False
     assert not list(shots(rig, 4.0)) and rig.state.robot_hopper[0] >= 3
-
-
-@pytest.mark.parametrize("vel", ((0.0, 0.0), (1.3, -1.2), (-1.5, 1.0), (2.0, 1.0)))
-@pytest.mark.parametrize("to", ((3.0, 0.0), (2.0, 2.0), (9.0, 1.0)))
-def test_the_point_aimed_at_brings_the_ball_down_where_it_is_meant_to_go(vel, to):
-    aim, v = np.array(aim_for((0.0, 0.0), vel, to, 1.4)), np.array(vel)
-    angle, far = (float(q[0]) for q in ballistics.aim_solution(aim[None], v[None]))
-    lands = far * np.array((math.cos(angle), math.sin(angle))) + v * in_the_air(far, 1.4)
-    assert np.allclose(lands, to, atol=0.05)
 
 
 def test_a_ball_stuck_in_the_mouth_behind_a_jam_is_spat_out():

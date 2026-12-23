@@ -430,6 +430,7 @@ def run_headless(
     nt_port: int | None = None,
     view: str = "topdown",
     dash: bool = False,
+    robots_truth: bool = False,
 ) -> list[Path]:
     """Run the app loop without a window; save HUD-composited PNG frames of ``view``
     (top-down or driver-station) to out_dir. Returns the saved paths. `auto_start` begins
@@ -466,7 +467,8 @@ def run_headless(
     )
     saved: list[Path] = []
     recorder = _make_recorder(config, record_path)
-    nt_server = _make_nt_server(sim, enabled=nt, port=nt_port, dash=dash)
+    nt_server = _make_nt_server(sim, enabled=nt, port=nt_port, dash=dash,
+                                robots_truth=robots_truth)
 
     try:
         for tick in range(frames):
@@ -863,6 +865,7 @@ def run_windowed(
     stick: StickReader | None = None,
     dash: bool = False,
     fsd: bool = False,
+    robots_truth: bool = False,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -1074,7 +1077,8 @@ def run_windowed(
     # for AdvantageScope / the dashboard. Off the hot path; determinism-neutral. When the
     # perception stack is up IT owns the NT server (so Global/pose is fed by the real EKF).
     nt_server = _make_nt_server(
-        sim, enabled=nt and perception_stack is None, port=nt_port, dash=dash, driver=self_driving
+        sim, enabled=nt and perception_stack is None, port=nt_port, dash=dash,
+        driver=self_driving, robots_truth=robots_truth,
     )
     next_status = _PERCEPTION_STATUS_SECS  # wall-clock status-line cadence (--perception)
 
@@ -1331,7 +1335,13 @@ def main(argv: list[str] | None = None) -> int:
         "--dash",
         action="store_true",
         help="also publish the team dashboard's /dash topics (dash/1.2) on that server: our "
-        "robot's true pose and drive state, the match clock and the other robots (implies --nt)",
+        "robot's true pose and drive state, the match clock and the other robots as our cameras "
+        "and tracker see them (implies --nt)",
+    )
+    run_p.add_argument(
+        "--robots-truth",
+        action="store_true",
+        help="debug: with --dash, list the other robots exactly where they are",
     )
     # --cameras-export: start the perception-in-the-loop sim-side camera export
     # (pwrdrive/perception, Wave C). Renders robot0's 4 cameras at the REAL intrinsics +
@@ -1389,6 +1399,8 @@ def main(argv: list[str] | None = None) -> int:
         match = config.match.model_copy(update={"practice_drive": True})
         config = config.model_copy(update={"match": match})
     record_path = _resolve_record_path(config, args.record)
+    if args.robots_truth and not args.dash:
+        parser.error("--robots-truth needs --dash")
     if args.dash and args.perception:
         parser.error("--dash cannot be combined with --perception, which runs its own NT server")
 
@@ -1426,6 +1438,7 @@ def main(argv: list[str] | None = None) -> int:
             nt_port=args.nt_port,
             view=args.view,
             dash=args.dash,
+            robots_truth=args.robots_truth,
         )
         return 0
 
@@ -1448,6 +1461,7 @@ def main(argv: list[str] | None = None) -> int:
             stick=stick,
             dash=args.dash,
             fsd=args.fsd,
+            robots_truth=args.robots_truth,
         )
     finally:
         if stick is not None:
@@ -1481,7 +1495,8 @@ def _make_recorder(config: Config, record_path):
 
 
 def _make_nt_server(
-    sim, *, enabled: bool, port: int | None, dash: bool = False, driver=None
+    sim, *, enabled: bool, port: int | None, dash: bool = False, driver=None,
+    robots_truth: bool = False,
 ):
     """Start the fake-robot NT4 server if ``--nt`` was passed, else return None.
 
@@ -1495,7 +1510,7 @@ def _make_nt_server(
         from pwrdrive.fakerobot.nt_server import NT4_DEFAULT_PORT, FakeRobotNTServer
 
         server = FakeRobotNTServer(sim, port=port or NT4_DEFAULT_PORT, dash=dash,
-                                   dash_driver=driver)  # fmt: skip
+                                   dash_driver=driver, robots_truth=robots_truth)
         server.start()
         print(f"note: {server.connect_string}")
         if dash:
