@@ -19,9 +19,9 @@ from typing import TYPE_CHECKING, Any
 import mujoco
 import numpy as np
 
-from pwrdrive.bump_shape import bump_shape
 from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
-from pwrdrive.field_plan import trench_legs
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.field_plan import trench_legs
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core

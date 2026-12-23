@@ -17,8 +17,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-from pwrdrive.bump_shape import bump_shape
-from pwrdrive.field_plan import blocks, solids
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.field_plan import blocks, solids
 from pwrdrive.learned_driving.field import REPO_ROOT
 
 SOURCE = REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"

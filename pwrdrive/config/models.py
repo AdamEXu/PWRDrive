@@ -1307,13 +1307,11 @@ class MechanismConfig(BaseModel):
     # (they raise first, so a BOTTOM crossing is a mistake, not a manoeuvre). One sentence
     # from Adam about how often the arm really gets dragged over a bump replaces it.
     bump_strikes_to_destroy: float = 6.0
-    # DERIVED from this model: the normal impulse one full-command crossing at BOTTOM
-    # delivers to the intake collider (59.95 N.s, scripts/sim/bump_census.py --intake). It
-    # is the unit `bump_strikes_to_destroy` counts, so re-measure both together if the bump
-    # geometry or the intake envelope moves. It saturates at every speed (135 N.s at a
-    # 1.0 m/s command down to 60 at 3.5 -- a slow plow grinds three times as long), so only
-    # an ABORTED strike costs less than a full one; no speed exponent is invented, because
-    # nothing measures its shape.
+    # DERIVED from this model: the unit `bump_strikes_to_destroy` counts, the normal impulse of
+    # one full-command crossing at BOTTOM on the bump of rebuilt_2026.toml with the old intake.
+    # On the corrected bump our intake takes 25 N.s at a 3.5 m/s command and 124 at 1.0
+    # (scripts/sim/bump_census.py --intake), and the rate the unit stands for holds: four
+    # crossings leave the arm alive, six do not.
     bump_strike_j_ref: float = 60.0  # N.s
 
 

@@ -1483,7 +1483,7 @@ def field_static_boxes(field_toml: str | None = None) -> list[StaticBox]:
     import tomllib
     from pathlib import Path
 
-    from pwrdrive.field_plan import blocks, tops
+    from pwrdrive.core.field_plan import blocks, tops
 
     if field_toml is None:
         root = Path(__file__).resolve().parents[2]

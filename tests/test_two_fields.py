@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pwrdrive.bump_shape import bump_shape
+from pwrdrive.core.bump_shape import bump_shape
 from pwrdrive.config.models import Config
 from pwrdrive.learned_driving.bumper_tick import OLD_BUMP, bumper_record
 from pwrdrive.learned_driving.field_mix import jittered_game

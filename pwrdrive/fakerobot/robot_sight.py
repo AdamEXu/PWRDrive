@@ -17,7 +17,7 @@ import numpy as np
 from pwrdrive.belief import bumpers as b
 from pwrdrive.belief.bumpers import Noise, Out
 from pwrdrive.config.models import RobotSightConfig
-from pwrdrive.field_plan import blocks, tops
+from pwrdrive.core.field_plan import blocks, tops
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.fakerobot.robot_tracks import COLOURS, BumperDetection, SightTracker
 from pwrdrive.perception.calibration import CAMERA_CALIB

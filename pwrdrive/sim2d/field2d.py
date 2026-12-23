@@ -15,8 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.bump_shape import bump_shape
-from pwrdrive.field_plan import blocks
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.field_plan import blocks
 
 from .dynamics import FLOAT
 
