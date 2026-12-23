@@ -333,7 +333,7 @@ class Eject:
     @staticmethod
     def make(c, rng):
         robot = Robot("blue", (*MID, rng.uniform(-math.pi, math.pi)))
-        gives = [(20 + 14 * k, 0, AT_MOUTH) for k in range(3)]
+        gives = [(57 + 11 * k, 0, AT_MOUTH) for k in range(3)]
         return scenario(
             260,
             [robot],
