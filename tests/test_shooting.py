@@ -508,6 +508,7 @@ def test_the_queue_is_serial_not_parallel_timers():
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.old_intake
 def test_capture_reach_is_the_live_roller_not_a_fixed_forward_box():
     """Capture is a contact test against the intake collider at its CURRENT wrist angle, so
     the same ball resting on the carpet dead ahead is reachable deployed and unreachable at

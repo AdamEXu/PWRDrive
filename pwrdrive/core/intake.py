@@ -640,7 +640,7 @@ class IntakeSystem:
 
     def _lane_has_room(self, robot: int) -> bool:
         path = self._fuel.hoppers[robot]
-        cap = self._config.path_limit(robot) + (1 if self.jammed_count(robot) else 0)
+        cap = self._config.path_limit(robot) + bool(self.jammed_count(robot))
         return len(path) < cap and (not path or self._s[path[-1]] >= self._pitch)
 
     def _advance_lane(self, robot: int, rng: np.random.Generator) -> None:
