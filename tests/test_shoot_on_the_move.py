@@ -33,7 +33,7 @@ def ask(r, toward=0.0, across=0.0, turn=0.0, target=HUB):
 
 def lands(shot, pose, vel, target):
     """Where a ball in the air for `shot.flight` comes down, thrown the way the turret points."""
-    sc, sh = CONFIG.shooting, CONFIG.shooter
+    sc, sh = CONFIG.launch(0), CONFIG.shooter
     x, y, z, yaw = pose
     lag = sh.track_tau * vel[2]
     azimuth = yaw + shot.turret + lag

@@ -280,6 +280,7 @@ def test_spinning_robot_scores_less_than_a_still_one():
                 ),
                 fuel=FuelConfig(preload=3),
                 mechanism=mech,
+                our_intake={"enabled": False},
                 match=MatchConfig(practice_mode=False),
             )
         )
