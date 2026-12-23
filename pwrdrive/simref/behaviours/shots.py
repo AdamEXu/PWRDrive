@@ -26,6 +26,7 @@ from .base import (
 M = ("m", 0.05)
 S = ("s", 0.03)
 SHARE = ("share", 0.04)
+SHOTS = ("balls", 0.4)
 
 
 def place(rng, r, spread=60.0):
@@ -65,8 +66,8 @@ def flights(rec, robot=0):
     return out
 
 
-def shot_numbers(rec, target=BLUE_HUB):
-    rows = flights(rec)
+def shot_numbers(rec, target=BLUE_HUB, rows=None):
+    rows = flights(rec) if rows is None else rows
     out = {k: [] for k in SHOT}
     for t, b, end, now in rows:
         if end is None or end < t + 4:
@@ -193,11 +194,17 @@ class Moving:
         }
 
 
+STOP = 170
+TURNING, STOPPED = "during the turn", "after the stop"
+
+
 @behaviour(
     "shot while turning",
     ("2 rad/s", "5 rad/s"),
-    SHOT | {"shots off in 2 s": ("balls", 0.4), "turret behind by": ("deg", 1.0)},
+    {f"{when}: {k}": v for when in (TURNING, STOPPED) for k, v in ({"shots": SHOTS} | SHOT).items()}
+    | {"shots off in 2 s": SHOTS, "turret behind by": ("deg", 1.0)},
     runs=32,
+    stale=(INTAKE,),
 )
 class Turning:
     @staticmethod
@@ -206,7 +213,7 @@ class Turning:
         robot = Robot("blue", (*place(rng, 2.5, 30), rng.uniform(-math.pi, math.pi)))
         gives = [(t, 0, AT_MUZZLE) for t in range(60, 160, 25)]
         return scenario(
-            320, [robot], spare=4, gives=gives, schedule=[go(0, 0, omega=w), go(170, 0)]
+            320, [robot], spare=4, gives=gives, schedule=[go(0, 0, omega=w), go(STOP, 0)]
         )
 
     @staticmethod
@@ -215,7 +222,14 @@ class Turning:
         k = 80 + np.flatnonzero(rec.held[80:160, 0])
         to = np.arctan2(BLUE_HUB[1] - rec.pose[k, 0, 1], BLUE_HUB[0] - rec.pose[k, 0, 0])
         off = np.degrees(wrap(rec.pose[k, 0, 2] + rec.turret[k, 0] - to))
-        return shot_numbers(rec) | {
+        out = {}
+        for when, part in (
+            (TURNING, [r for r in rows if r[0] <= STOP]),
+            (STOPPED, [r for r in rows if r[0] > STOP]),
+        ):
+            got = {"shots": len(part)} | shot_numbers(rec, rows=part)
+            out |= {f"{when}: {k}": v for k, v in got.items()}
+        return out | {
             "shots off in 2 s": sum(r[0] <= 160 for r in rows),
             "turret behind by": np.abs(off).mean() if len(k) else math.nan,
         }

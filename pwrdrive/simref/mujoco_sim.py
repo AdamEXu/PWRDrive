@@ -138,8 +138,12 @@ class MujocoSim:
         fuel._park_ball(sim._data, b)
         if where == AT_MUZZLE:
             fuel.state[b], fuel.owner[b] = FuelState.HOPPERED, i
-            intake._s[b], intake._path_state[b] = intake.path_length, PathState.READY
-            fuel.hoppers[i].append(b)
+            queue = fuel.hoppers[i]
+            at, state = intake._route(i).length, PathState.READY
+            if queue:
+                at, state = intake._s[queue[-1]] - intake._pitch, PathState.MOVING
+            intake._s[b], intake._path_state[b] = at, state
+            queue.append(b)
         elif intake._has_room(i):
             fuel.state[b] = FuelState.IN_PLAY
             intake._capture_into_path(sim._data, b, i, sim._tick, sim._rng)

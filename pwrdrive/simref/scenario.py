@@ -33,7 +33,8 @@ class Scenario:
     schedule: rows (tick, robot, vx, vy, omega, intake, extake, shoot, arm); a row holds until the
     robot's next one. The command is field-relative.
     gives: rows (tick, robot, AT_MOUTH or AT_MUZZLE); a ball from outside the field appears in the
-    robot: at the mouth as one just taken in, if there is room. When the `spare` balls are used
+    robot: at the mouth as one just taken in, if there is room; at the muzzle ready to leave, or one
+    ball's length behind the last one if any are inside. When the `spare` balls are used
     up the lowest-numbered ball lying on the field is taken.
     aims: rows (tick, robot, x, y); from then on the robot shoots at that point, not at its hub.
     layout "match" stages the 504 balls as the game manual does and ignores `balls`.

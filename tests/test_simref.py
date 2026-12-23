@@ -141,6 +141,21 @@ def test_mujoco_adapter_follows_the_scenario():
     assert np.array_equal(rec.ball_pos, again.ball_pos)
 
 
+@pytest.mark.parametrize("name", ["mujoco_sim:MujocoSim", "2d"])
+def test_balls_given_at_the_muzzle_leave_no_faster_than_the_robot_feeds(name):
+    from pwrdrive.config.models import Config
+    from pwrdrive.simref.api import FLYING, HELD
+    from pwrdrive.simref.scenario import AT_MUZZLE
+    from pwrdrive.simref.store import simulator
+
+    where = "pwrdrive.sim2d.simref:Sim2d" if name == "2d" else f"pwrdrive.simref.{name}"
+    gives = [(60 + 3 * k, 0, AT_MUZZLE) for k in range(4)]
+    s = Scenario("", "", 0, 300, [Robot("blue", (2.0, 4.6, 0.0))], gives=gives, spare=4)
+    left = [c.tick for c in run(simulator(where), s).went(HELD, FLYING, 0)]
+    assert len(left) >= 3
+    assert np.diff(left).min() * 0.02 >= Config().feed_times(0)[1] - 0.02
+
+
 def test_a_robot_with_nothing_to_do_stands_still():
     s = Scenario("", "", 0, 10, [Robot("blue", (8.0, 4.0, 0.0))])
     assert np.allclose(run(Toy(), s).pose[-1], (8.0, 4.0, 0.0))
