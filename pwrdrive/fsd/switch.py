@@ -243,7 +243,7 @@ class Switch:
         """The fields of `HudOverlayState` that show it."""
         n = self.rules.offense
         side = "offense" if n > 0 else "defense" if n < 0 else "neutral"
-        out = {"fsd_stance": f"STANCE {n:+d} {side}: shown only, changes nothing in this build"}
+        out = {"fsd_stance": f"STANCE {n:+d} {side}: changes nothing in this build"}
         if not self.engaged:
             return out
         p = self.pilot
