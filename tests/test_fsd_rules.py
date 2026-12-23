@@ -15,10 +15,12 @@ from pwrdrive.core.intake import PathState
 from pwrdrive.core.match import MatchFSM
 from pwrdrive.core.scoring import Alliance
 from pwrdrive.core.shooting import ShotEvent
+from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd import shifts
 from pwrdrive.fsd.field_map import HALF
 from pwrdrive.fsd.rig import Rig, mirrored
 from pwrdrive.fsd.shown import overlay
+from pwrdrive.record import ParquetRecorder, SessionReader
 
 SIDES = ("blue", "red")
 LENGTH, WIDTH, LINE = 16.541, 8.069, 4.0033
@@ -189,6 +191,33 @@ def test_with_the_hub_off_nothing_is_launched_from_home(side, hub_off):
         assert not at_hub and reaches(side, pose)[0] > LINE
 
 
+def test_a_recording_keeps_where_the_turret_was_pointed(tmp_path):
+    config = alone("blue")
+    sim = Sim(config)
+    kept = ParquetRecorder(config, tmp_path / "s.parquet")
+    states, state = [], sim.reset(9)
+    sim.start_match()
+    for tick in range(130):
+        controls = Controls.zeros(1)
+        if tick >= 20:
+            controls.aim = np.array([[2.0, 7.0]])
+            controls.shoot[:] = tick > 60
+        state = sim.step(controls)
+        kept.record(tick, state, controls, list(sim.last_events))
+        states.append(state)
+    kept.close()
+    reader = SessionReader(tmp_path / "s.parquet")
+    assert np.isnan(reader.controls_at(5).aim).all()
+    assert reader.controls_at(100).aim.tolist() == [[2.0, 7.0]]
+    again = Sim(config)
+    again.reset(9)
+    again.start_match()
+    for was, controls in zip(states, reader.iter_controls(), strict=True):
+        now = again.step(controls)
+        assert np.array_equal(now.fuel_pos, was.fuel_pos)
+    assert states[-1].robot_hopper[0] < 3
+
+
 def test_a_robot_given_a_point_to_aim_at_fires_only_when_told():
     rig = Rig(7, alone("blue"))
     rig.pilot.engage(rig.state)
@@ -199,7 +228,7 @@ def test_a_robot_given_a_point_to_aim_at_fires_only_when_told():
 def test_a_ball_stuck_in_the_mouth_behind_a_jam_is_spat_out():
     rig = Rig(8, alone("blue"))
     intake = rig.sim._intake
-    rig.sim.step(rig_controls(rig))
+    rig.sim.step(Controls.zeros(1))
     front, middle, last = rig.sim.fuel.hoppers[0]
     for ball, s, stuck in ((front, 0.749, PathState.JAMMED_END), (middle, 0.599, PathState.MOVING),
                            (last, -0.106, PathState.JAMMED_INTAKE)):  # fmt: skip
@@ -207,12 +236,6 @@ def test_a_ball_stuck_in_the_mouth_behind_a_jam_is_spat_out():
     rig.state = rig.sim.state()
     rig.pilot.engage(rig.state)
     assert len(list(shots(rig, 20.0))) >= 3
-
-
-def rig_controls(rig):
-    from pwrdrive.core.sim import Controls
-
-    return Controls.zeros(rig.config.num_robots)
 
 
 def test_the_window_says_whose_hub_it_is_and_why_the_robot_does_what_it_does(rig):
