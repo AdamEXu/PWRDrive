@@ -67,6 +67,7 @@ from .train_v5 import (
 
 V6 = REPO_ROOT / "runs" / "learned_driving" / "v6"
 LAPTOP = V5_LAPTOP.with_name("pwrdrive-v6")
+NEW_PHYSICS = {"physics": "mujoco", "pose_error": True}
 LANE_LOITER = 0.35  # of worlds whose route runs through a passage: about a quarter of 2026's
 NEAR_START = 0.12
 DEFENDED = 0.7
@@ -81,7 +82,8 @@ VALIDATION_GAMES = ("2026", "2025", "2024")
 def mixed(game_name: str, **kw) -> ArenaConfig:
     g = game(game_name)
     return ArenaConfig(
-        field_path=g.field_path, human_game=game_name, human_defended=0.5, human_parked=0.1, **kw
+        field_path=g.field_path, human_game=game_name, human_defended=0.5, human_parked=0.1,
+        **NEW_PHYSICS, **kw
     )
 
 
@@ -121,9 +123,9 @@ def validation_scores(
                               at=6 * episodes)  # fmt: skip
     out["2026_moving"] = play("2026", HUMAN_MATCH, mixed("2026", moving_start=1.0), at=7 * episodes)
     out["2025_moving"] = play("2025", HUMAN_MATCH, mixed("2025", moving_start=1.0), at=7 * episodes)
-    out["2025_defended"] = play("2025", Lineup.DEFENDED, None)
-    out["2025_mixed"] = play("2025", Lineup.MIXED, None)
-    out["2025_duel"] = play("2025", Lineup.DUEL, None, defenders=foes[:1])
+    out["2025_defended"] = play("2025", Lineup.DEFENDED, ArenaConfig(**NEW_PHYSICS))
+    out["2025_mixed"] = play("2025", Lineup.MIXED, ArenaConfig(**NEW_PHYSICS))
+    out["2025_duel"] = play("2025", Lineup.DUEL, ArenaConfig(**NEW_PHYSICS), defenders=foes[:1])
     out["2026_defended"] = play("2026", Lineup.DEFENDED, mixed("2026"))
     return out
 
@@ -155,7 +157,7 @@ class TrainerV6(TrainerV5):
             reward=V6_REWARD, human_share=a.human_share, human_defended=a.defended,
             human_parked=0.1, lineup_weights=REST, moving_start=a.moving,
             trench_targets=a.trench_targets, partner_hard_mps=PARTNER_HARD_MPS,
-            lane_loiter=a.lane_loiter, near_start=a.near_start, lane_price=True,
+            lane_loiter=a.lane_loiter, near_start=a.near_start, lane_price=True, **NEW_PHYSICS,
         )  # fmt: skip
 
     def validate(self) -> dict:
