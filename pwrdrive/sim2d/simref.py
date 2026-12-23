@@ -72,14 +72,15 @@ class Sim2d:
                 return
             b = int(lying[0])
         mg._park(F, 0, b)
+        ours, G.ours[0, i] = G.ours[0, i], False  # the kit gives balls by the old intake's way in
         if where == AT_MUZZLE:
-            route = self.sim.rules.ours.lane if G.ours[0, i] else I.path
-            mg._take(F, G, 0, i, b, route.length, mg.READY)
+            mg._take(F, G, 0, i, b, I.path.length, mg.READY)
         elif mg.has_room(G, I, 0, i):
             mg.capture(S, F, G, I, 0, i, b, I.jam_in, 0.0)
         else:
             F.state[0, b], F.owner[0, b] = mp.WAITING, -1
             self.spare.insert(0, b)
+        G.ours[0, i] = ours
 
     def step(self, command: Command) -> Frame:
         for i in np.flatnonzero(command.give):

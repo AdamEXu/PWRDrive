@@ -65,7 +65,8 @@ Grip = namedtuple(
 Work = namedtuple(
     "Work",
     "bodies rows U inv_m inv_i index awake busy near near_n near_l pushed push_n push_l fixed "
-    "fixed_l head after pts box R log log_i old old_i queue speed counts mouth mouth_n outside",
+    "fixed_l head after pts box R log log_i old old_i queue speed counts mouth mouth_n outside "
+    "moved looked",
 )
 
 
@@ -80,7 +81,8 @@ def work(balls: int) -> Work:
         head=f(64 * 32, i), after=f(balls, i), pts=f((24, 7)), box=sh.scratch(),
         R=f((MAX_ROBOTS, 9)), log=f((MAX_LOG, 8)), log_i=f((MAX_LOG, 6), i), old=f((MAX_LOG, 8)),
         old_i=f((MAX_LOG, 6), i), queue=f(balls, i), speed=f(balls), counts=f(8, i),
-        mouth=f((MAX_ROBOTS, MAX_BOTS), i), mouth_n=f(MAX_ROBOTS, i), outside=f((n, 6)),
+        mouth=f((MAX_ROBOTS, MAX_BOTS), i), mouth_n=f(MAX_ROBOTS, i), outside=f((n, 6)), moved=f(n, i),
+        looked=f(MAX_ROWS, i),
     )  # fmt: skip
 
 
@@ -159,57 +161,74 @@ def _contact(W, k, a, b, n, tran, c, xa, xb, s, warm):
 
 
 @njit
-def _apply(W, a, b, q, d):
-    if a >= 0:
-        u, m, i = W.U[a], W.inv_m[a] * d, W.inv_i[a]
-        u[0] -= m * q[0]
-        u[1] -= m * q[1]
-        u[2] -= m * q[2]
-        u[3] -= d * i[0] * q[3]
-        u[4] -= d * i[1] * q[4]
-        u[5] -= d * i[2] * q[5]
-    if b >= 0:
-        u, m, i = W.U[b], W.inv_m[b] * d, W.inv_i[b]
-        u[0] += m * q[0]
-        u[1] += m * q[1]
-        u[2] += m * q[2]
-        u[3] += d * i[0] * q[6]
-        u[4] += d * i[1] * q[7]
-        u[5] += d * i[2] * q[8]
+def solve(W, rows, bodies):
+    """Every impulse f >= 0 obeys J u + R f = target. A row is left alone while neither of its
+    bodies has moved since it was last looked at, so what has settled costs next to nothing."""
+    _solve(W.rows, W.U, W.bodies, W.inv_m, W.inv_i, W.moved, W.looked, rows, bodies, W.counts)
 
 
 @njit
-def solve(W, rows):
-    """Every impulse f >= 0 obeys J u + R f = target."""
-    Q, U, who = W.rows, W.U, W.bodies
-    for k in range(rows):
-        if Q[k, 12] > 0.0:
-            _apply(W, who[k, 0], who[k, 1], Q[k], Q[k, 12])
-    for sweep in range(SWEEPS):
-        worst = 0.0
+def _solve(Q, U, who, inv_m, inv_i, moved, looked, rows, bodies, counts):
+    now = 1
+    for b in range(bodies):
+        moved[b] = 1
+    for sweep in range(SWEEPS + 1):
+        still = True
         for j in range(rows):
-            k = j if sweep % 2 == 0 else rows - 1 - j
-            q = Q[k]
+            k = j if sweep % 2 else rows - 1 - j
             a, b = who[k, 0], who[k, 1]
-            v = 0.0
-            if b >= 0:
-                u = U[b]
-                v += (q[0] * u[0] + q[1] * u[1] + q[2] * u[2] + q[6] * u[3] + q[7] * u[4]
-                      + q[8] * u[5])  # fmt: skip
+            f = Q[k, 12]
+            if sweep == 0:
+                looked[k] = 0
+                d = f
+                if f == 0.0:
+                    continue
+            else:
+                last = looked[k]
+                if (a < 0 or moved[a] <= last) and (b < 0 or moved[b] <= last):
+                    continue
+                v = 0.0
+                if b >= 0:
+                    v += (Q[k, 0] * U[b, 0] + Q[k, 1] * U[b, 1] + Q[k, 2] * U[b, 2]
+                          + Q[k, 6] * U[b, 3] + Q[k, 7] * U[b, 4] + Q[k, 8] * U[b, 5])  # fmt: skip
+                if a >= 0:
+                    v -= (Q[k, 0] * U[a, 0] + Q[k, 1] * U[a, 1] + Q[k, 2] * U[a, 2]
+                          + Q[k, 3] * U[a, 3] + Q[k, 4] * U[a, 4] + Q[k, 5] * U[a, 5])  # fmt: skip
+                new = max(f + (Q[k, 11] - v - Q[k, 10] * f) * Q[k, 9], 0.0)
+                d = new - f
+                counts[4] += 1
+                now += 1
+                looked[k] = now
+                if d == 0.0:
+                    continue
+                Q[k, 12] = new
+                if abs(d) * Q[k, 13] > ENOUGH:
+                    still = False
+                    now += 1
+                    if a >= 0:
+                        moved[a] = now
+                    if b >= 0:
+                        moved[b] = now
+                    looked[k] = now
             if a >= 0:
-                u = U[a]
-                v -= (q[0] * u[0] + q[1] * u[1] + q[2] * u[2] + q[3] * u[3] + q[4] * u[4]
-                      + q[5] * u[5])  # fmt: skip
-            new = max(q[12] + (q[11] - v - q[10] * q[12]) * q[9], 0.0)
-            d = new - q[12]
-            if d == 0.0:
-                continue
-            q[12] = new
-            worst = max(worst, abs(d) * q[13])
-            _apply(W, a, b, q, d)
-        if worst < ENOUGH:
+                m = inv_m[a] * d
+                U[a, 0] -= m * Q[k, 0]
+                U[a, 1] -= m * Q[k, 1]
+                U[a, 2] -= m * Q[k, 2]
+                U[a, 3] -= d * inv_i[a, 0] * Q[k, 3]
+                U[a, 4] -= d * inv_i[a, 1] * Q[k, 4]
+                U[a, 5] -= d * inv_i[a, 2] * Q[k, 5]
+            if b >= 0:
+                m = inv_m[b] * d
+                U[b, 0] += m * Q[k, 0]
+                U[b, 1] += m * Q[k, 1]
+                U[b, 2] += m * Q[k, 2]
+                U[b, 3] += d * inv_i[b, 0] * Q[k, 6]
+                U[b, 4] += d * inv_i[b, 1] * Q[k, 7]
+                U[b, 5] += d * inv_i[b, 2] * Q[k, 8]
+        if still and sweep:
             break
-    W.counts[1] += sweep + 1
+    counts[1] += sweep
 
 
 # --- the drivetrain ---------------------------------------------------------------------
@@ -847,7 +866,7 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
                 u[a] += DT * g[a] / P.mass[w, i]
                 u[3 + a] += DT * g[3 + a] * W.inv_i[i, a]
     if k:
-        solve(W, k)
+        solve(W, k, n + todo)
     W.counts[2] += k
     for i in range(n):
         for m in range(W.push_n[i]):

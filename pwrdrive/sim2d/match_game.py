@@ -942,8 +942,23 @@ def _queue(F, G, w, end, b):
 
 
 @njit
+def _coast(F, D, w):
+    """MuJoCo's own step carries a ball in flight one tick on from where the flight put it."""
+    keep = 1.0 / (1.0 + mp.DT * D.ball_damping / D.ball_m)
+    way = 0.0
+    for k in range(ph.SUBSTEPS):
+        way += mp.DT * keep ** (k + 1)
+    for b in range(F.state.shape[1]):
+        if F.state[w, b] == FLYING:
+            for a in range(3):
+                F.pos[w, b, a] += way * F.vel[w, b, a]
+                F.vel[w, b, a] *= keep**ph.SUBSTEPS
+
+
+@njit
 def after(S, B, F, G, K, Q, D, w):
     n = S.n[w]
+    _coast(F, D, w)
     X = K.field
     _hurt(S, B, G, K, w)
     _trench(S, B, G, K, Q, D, w)
