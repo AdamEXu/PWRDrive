@@ -137,10 +137,11 @@ def run(job) -> dict:
         q, v = fuel.qpos_slice(b), fuel.dof_slice(b)
         d.qpos[q.start : q.start + 3] = *p, 0.075
         d.qvel[v.start : v.stop] = 0.0
-    (_, _, yaw), way = start(case)
+    (x0, y0, yaw), way = start(case)
+    across = np.array((-way[1], way[0]))
     c = Controls.zeros(1)
     c.intake_active[0] = c.shoot[0] = True
-    c.chassis[0] = *(case.speed * way), 0.0
+    seat = int(sim.model.joint("robot0_free").qposadr[0])
     length = {"single": 1.8 + 0.6 * case.speed, "row": 5.0, "loose": 5.2, "pile": 4.2}.get(case.kind)
     ticks = round((0.6 + length / case.speed if length else 1.6 / case.speed + 3.0) / DT)
     collecting = round((0.6 + 5.4 / case.speed) / DT) if case.kind == "flow" else ticks
@@ -154,7 +155,9 @@ def run(job) -> dict:
     began = {int(b): balls[k].copy() for k, b in enumerate(free)}
     for t in range(ticks):
         c.extake[0] = unclog > 0
-        if t == collecting:
+        off = float(across @ (d.qpos[seat : seat + 2] - (x0, y0)))
+        c.chassis[0, :2] = case.speed * way - np.clip(3.0 * off, -0.3, 0.3) * across
+        if t >= collecting:
             c.chassis[:], c.intake_active[0] = 0.0, False
         unclog = max(unclog - 1, 0)
         t0 = time.perf_counter()
