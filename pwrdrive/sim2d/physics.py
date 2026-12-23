@@ -43,9 +43,10 @@ Motor = namedtuple(
 )
 # verts (K, P, V, 2), count (K, P), radius (K, P), soft (K, P), parts (K,), reach (K,), tall (K,)
 Shapes = namedtuple("Shapes", "verts count radius soft parts reach tall")
-# boxes (B, 4) cx cy hx hy; gates (G, 4) solid for a robot too tall for a trench;
-# bumps (Z, 4) cx cy, half length, half width
-Field = namedtuple("Field", "boxes gates bumps bump_height crest")
+# Convex solids: corners anticlockwise (O, MAX_VERTS, 2), outward normals of the faces that start
+# there, corner counts. The first `plain` stop every robot, the rest only one too tall for a trench.
+# bumps (Z, 4): cx cy, half length, half width; crossed along x.
+Field = namedtuple("Field", "solid_v solid_h solid_n plain bumps bump_height crest")
 # What `fit_bump` fits. up, down: share of the weight's pull along the slope that is felt going up
 # and coming down. strike, strike_2: speed lost by a wheel at the foot of the ramp, the second for
 # a robot that already stands on it. crest: the same at the top edges. fly_v, fly_k: m/s above
@@ -60,6 +61,24 @@ BUMP_KEYS = (
 # MuJoCo's contact parameters, `core/model.py`: solref time constant, then solimp dmin, dmax, width.
 RIGID = (0.02, 0.9, 0.95, 0.001)
 SOFT = (0.05, 0.6, 0.95, 0.03)  # the intake
+
+
+def solids(outlines) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """`Field`'s first three arrays from anticlockwise convex outlines."""
+    v, h = np.zeros((len(outlines), MAX_VERTS, 2)), np.zeros((len(outlines), MAX_VERTS, 2))
+    n = np.zeros(len(outlines), np.int64)
+    for o, outline in enumerate(outlines):
+        c = np.asarray(outline, float)
+        if not 3 <= len(c) <= MAX_VERTS:
+            raise ValueError(f"a solid needs 3 to {MAX_VERTS} corners, not {len(c)}")
+        e = np.roll(c, -1, 0) - c
+        n[o], v[o, : len(c)] = len(c), c
+        h[o, : len(c)] = np.stack((e[:, 1], -e[:, 0]), -1) / np.linalg.norm(e, axis=1)[:, None]
+    return v, h, n
+
+
+def box(cx, cy, hx, hy) -> list[tuple[float, float]]:
+    return [(cx + hx, cy - hy), (cx + hx, cy + hy), (cx - hx, cy + hy), (cx - hx, cy - hy)]
 
 
 @njit
@@ -112,6 +131,12 @@ def _command(S, P, M, w, i, cmd, held):
             for k in range(d - 1):
                 S.queue[w, i, k, a] = S.queue[w, i, k + 1, a]
             S.queue[w, i, d - 1, a] = c
+    setpoints(S, M, w, i)
+
+
+@njit
+def setpoints(S, M, w, i):
+    """What the swerve controller asks of each module for the command in `S.eff`."""
     c, s = math.cos(S.pose[w, i, 2]), math.sin(S.pose[w, i, 2])
     ex, ey, ew = S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2]
     bx, by = c * ex + s * ey, -s * ex + c * ey
@@ -300,19 +325,6 @@ def _place(Sh, k, p, x, y, c, s, V, N):
 
 
 @njit
-def _box(b, V, N):
-    cx, cy, hx, hy = b
-    V[0, 0], V[0, 1] = cx + hx, cy - hy
-    V[1, 0], V[1, 1] = cx + hx, cy + hy
-    V[2, 0], V[2, 1] = cx - hx, cy + hy
-    V[3, 0], V[3, 1] = cx - hx, cy - hy
-    N[0, 0], N[0, 1] = 1.0, 0.0
-    N[1, 0], N[1, 1] = 0.0, 1.0
-    N[2, 0], N[2, 1] = -1.0, 0.0
-    N[3, 0], N[3, 1] = 0.0, -1.0
-
-
-@njit
 def _face(Va, Na, na, Vb, nb_):
     best, at = -1e18, 0
     for f in range(na):
@@ -350,9 +362,10 @@ def _nearest(Va, na, Vb, nb_):
 
 
 @njit
-def _add(C, count, a, b, nx, ny, px, py, dist, soft, many):
-    """One contact: normal from a to b, `dist` negative where they overlap."""
-    if dist >= 0.0 or count >= MAX_CONTACTS:
+def _add(C, count, a, b, nx, ny, px, py, dist, soft, many, margin):
+    """One contact: normal from a to b, `dist` negative where they overlap. One within `margin`
+    is noted but pushes nothing."""
+    if dist >= margin or count >= MAX_CONTACTS:
         return count
     c = C[count]
     c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8] = a, b, nx, ny, px, py, dist, soft, many
@@ -361,23 +374,24 @@ def _add(C, count, a, b, nx, ny, px, py, dist, soft, many):
 
 
 @njit
-def _collide(Va, Na, na, ra, Vb, Nb, nb_, rb, a, b, soft, C, count):
+def _collide(Va, Na, na, ra, Vb, Nb, nb_, rb, a, b, soft, margin, C, count):
     """Up to two contacts between two outlines, each grown by its radius."""
     r = ra + rb
     sa, fa = _face(Va, Na, na, Vb, nb_)
-    if sa > r:
+    if sa > r + margin:
         return count
     sb, fb = _face(Vb, Nb, nb_, Va, na)
-    if sb > r:
+    if sb > r + margin:
         return count
     many = 1.0 if r > 0.0 else 2.0  # MuJoCo puts a point at the top and one at the bottom
     if max(sa, sb) > 0.0:
         d, ax, ay, bx, by = _nearest(Va, na, Vb, nb_)
-        if d > r:
+        if d > r + margin:
             return count
         if d > max(sa, sb) + 1e-5 and d > 1e-9:  # corner to corner
             nx, ny = (bx - ax) / d, (by - ay) / d
-            return _add(C, count, a, b, nx, ny, 0.5 * (ax + bx), 0.5 * (ay + by), d - r, soft, many)
+            return _add(C, count, a, b, nx, ny, 0.5 * (ax + bx), 0.5 * (ay + by), d - r, soft, many,
+                        margin)  # fmt: skip
     if sa >= sb - 1e-6:
         VR, NR, nr, f, VI, NI, ni, rr, sign = Va, Na, na, fa, Vb, Nb, nb_, ra, 1.0
     else:
@@ -404,14 +418,22 @@ def _collide(Va, Na, na, ra, Vb, Nb, nb_, rb, a, b, soft, C, count):
         apart = (x - VR[f, 0]) * nx + (y - VR[f, 1]) * ny
         back = 0.5 * (apart - rr + (r - rr))
         count = _add(C, count, a, b, sign * nx, sign * ny, x - back * nx, y - back * ny,
-                     apart - r, soft, many)  # fmt: skip
+                     apart - r, soft, many, margin)  # fmt: skip
         if t1 - t0 < 1e-9:
             break
     return count
 
 
 @njit
-def _find(S, Sh, F, w, near_box, near_bot, C, work):
+def _overlap(C, first, count):
+    for k in range(first, count):  # noqa: SIM110  numba has no any()
+        if C[k, 6] < 0.0:
+            return True
+    return False
+
+
+@njit
+def _find(S, Sh, F, w, margin, near_box, near_bot, C, work):
     """Every contact of one world. `near_*` are this tick's broad phase."""
     V, N = work
     count = 0
@@ -428,13 +450,12 @@ def _find(S, Sh, F, w, near_box, near_bot, C, work):
                 for p in range(Sh.parts[k]):
                     _place(Sh, k, p, x, y, c, s, V[0, p], N[0, p])
                 placed = True
-            nbx = F.boxes.shape[0]
-            _box(F.boxes[o] if o < nbx else F.gates[o - nbx], V[2, 0], N[2, 0])
             for p in range(Sh.parts[k]):
                 before = count
-                count = _collide(V[2, 0], N[2, 0], 4, 0.0, V[0, p], N[0, p], Sh.count[k, p],
-                                 Sh.radius[k, p], -1, i, Sh.soft[k, p], C, count)  # fmt: skip
-                if count > before:
+                count = _collide(F.solid_v[o], F.solid_h[o], F.solid_n[o], 0.0, V[0, p], N[0, p],
+                                 Sh.count[k, p], Sh.radius[k, p], -1 - o, i, Sh.soft[k, p], margin,
+                                 C, count)  # fmt: skip
+                if _overlap(C, before, count):
                     S.touch[w, i] |= SOLID | (PART if Sh.soft[k, p] else 0)
         for j in range(i):
             if not near_bot[i, j]:
@@ -454,8 +475,8 @@ def _find(S, Sh, F, w, near_box, near_bot, C, work):
                     soft = max(Sh.soft[k, p], Sh.soft[kj, q])
                     count = _collide(V[1, q], N[1, q], Sh.count[kj, q], Sh.radius[kj, q],
                                      V[0, p], N[0, p], Sh.count[k, p], Sh.radius[k, p],
-                                     j, i, soft, C, count)  # fmt: skip
-                    if count > before:
+                                     j, i, soft, margin, C, count)  # fmt: skip
+                    if _overlap(C, before, count):
                         S.touch[w, i] |= ROBOT | (PART if Sh.soft[k, p] else 0)
                         S.touch[w, j] |= ROBOT | (PART if Sh.soft[kj, q] else 0)
     return count
@@ -477,6 +498,19 @@ def _aim(S, P, w, C, count):
             uy -= S.vel[w, a, 1] + S.vel[w, a, 2] * rax
             inv += 1.0 / P.mass[w, a]
         closing = -(ux * nx + uy * ny)
+        c[13] = closing if c[6] < 0.0 else 0.0
+        bx = S.vel[w, b, 0] - S.vel[w, b, 2] * rby
+        by = S.vel[w, b, 1] + S.vel[w, b, 2] * rbx
+        c[15] = max(-(bx * nx + by * ny), 0.0)
+        c[14] = max((bx - ux) * nx + (by - uy) * ny, 0.0)
+        c[16] = c[17] = 0.0
+        if a >= 0:
+            dx, dy = S.pose[w, b, 0] - S.pose[w, a, 0], S.pose[w, b, 1] - S.pose[w, a, 1]
+            d = max(math.hypot(dx, dy), 1e-9)
+            c[16] = (S.vel[w, a, 0] * dx + S.vel[w, a, 1] * dy) / d
+            c[17] = -(S.vel[w, b, 0] * dx + S.vel[w, b, 1] * dy) / d
+        if c[6] >= 0.0:
+            continue
         S.hit[w, b] = max(S.hit[w, b], closing)
         if a >= 0:
             S.hit[w, a] = max(S.hit[w, a], closing)
@@ -495,6 +529,8 @@ def _push(S, P, w, C, count, mu):
         moved = 0.0
         for k in range(count):
             c = C[k]
+            if c[6] >= 0.0:
+                continue
             a, b, nx, ny, px, py = int(c[0]), int(c[1]), c[2], c[3], c[4], c[5]
             ib, jb = 1.0 / P.mass[w, b], 1.0 / P.moi[w, b]
             rbx, rby = px - S.pose[w, b, 0], py - S.pose[w, b, 1]
@@ -533,15 +569,18 @@ def _push(S, P, w, C, count, mu):
 def _broad(S, Sh, F, w, near_box, near_bot):
     """Who can touch what within this tick, 0.25 m being further than two robots close in one."""
     any_ = False
-    n, nbx = S.n[w], F.boxes.shape[0]
+    n = S.n[w]
     for i in range(n):
         x, y = S.pose[w, i, 0], S.pose[w, i, 1]
         k = S.kind[w, i]
         r = Sh.reach[k] + 0.15
         for o in range(near_box.shape[1]):
-            b = F.boxes[o] if o < nbx else F.gates[o - nbx]
-            gx, gy = max(abs(x - b[0]) - b[2], 0.0), max(abs(y - b[1]) - b[3], 0.0)
-            hit = gx * gx + gy * gy < r * r and (o < nbx or Sh.tall[k])
+            hit = o < F.plain or Sh.tall[k]
+            for f in range(F.solid_n[o]):
+                if not hit:
+                    break
+                v, h = F.solid_v[o, f], F.solid_h[o, f]
+                hit = (x - v[0]) * h[0] + (y - v[1]) * h[1] < r
             near_box[i, o] = hit
             any_ |= hit
         for j in range(i):
@@ -555,25 +594,57 @@ def _broad(S, Sh, F, w, near_box, near_bot):
 # --- one tick -------------------------------------------------------------------------
 
 
+LOG = 14  # numbers per row of a tick's log: a, b, point, normal, gap, closing speed, what a and b
+# brought to it, their speeds toward each other's centre, impulse, 1 once it has pushed
+
+
 @njit
-def tick(S, P, M, Sh, F, B, w, cmd, held):
+def _note(C, count, L, logged):
+    """Fold a step's contacts into the tick's log: one row per pair, at its fastest closing."""
+    for k in range(count):
+        c = C[k]
+        row = -1
+        for q in range(logged):
+            if L[q, 0] == c[0] and L[q, 1] == c[1]:
+                row = q
+                break
+        if row < 0:
+            if logged >= L.shape[0]:
+                continue
+            row, logged = logged, logged + 1
+            L[row] = 0.0
+            L[row, 6], L[row, 7] = 1e9, -1e9
+        o = L[row]
+        touching = c[6] < 0.0
+        if c[13] > o[7] or (touching and o[13] == 0.0):
+            o[0], o[1], o[2], o[3], o[4], o[5] = c[0], c[1], c[4], c[5], c[2], c[3]
+            o[7], o[8], o[9], o[10], o[11] = c[13], c[14], c[15], c[16], c[17]
+        o[6] = min(o[6], c[6])
+        if touching:
+            o[12] += c[9]
+            o[13] = 1.0
+    return logged
+
+
+@njit
+def substeps(S, P, M, Sh, F, B, w, crosses, margin, L):
+    """One tick under the setpoints already given. `crosses` (n,): who feels the bumps. Contacts
+    nearer than `margin` go into `L` (rows, LOG); returns how many rows that took."""
     n = S.n[w]
+    logged = 0
     grip, f, g = np.empty(4), np.empty(3), np.empty(3)
-    near_box = np.empty((n, F.boxes.shape[0] + F.gates.shape[0]), nb.boolean)
+    near_box = np.empty((n, F.solid_n.shape[0]), nb.boolean)
     near_bot = np.empty((n, n), nb.boolean)
-    C = np.empty((MAX_CONTACTS, 13))
-    work = (np.empty((3, MAX_PARTS, MAX_VERTS, 2)), np.empty((3, MAX_PARTS, MAX_VERTS, 2)))
-    for i in range(n):
-        S.touch[w, i], S.hit[w, i] = 0, 0.0
-        _command(S, P, M, w, i, cmd[i], held[i])
+    C = np.empty((MAX_CONTACTS, 18))
+    work = (np.empty((2, MAX_PARTS, MAX_VERTS, 2)), np.empty((2, MAX_PARTS, MAX_VERTS, 2)))
     close = _broad(S, Sh, F, w, near_box, near_bot)
     for _ in range(SUBSTEPS):
-        count = _find(S, Sh, F, w, near_box, near_bot, C, work) if close else 0
+        count = _find(S, Sh, F, w, margin, near_box, near_bot, C, work) if close else 0
         if count:
             _aim(S, P, w, C, count)
         for i in range(n):
             grip[:] = 0.25 * P.cof[w, i] * P.mass[w, i] * G
-            on = _bump(S, P, M, F, B, w, i, grip, g)
+            on = crosses[i] and _bump(S, P, M, F, B, w, i, grip, g)
             _drive(S, P, M, w, i, grip, f)
             if on:
                 S.touch[w, i] |= BUMP
@@ -583,10 +654,22 @@ def tick(S, P, M, Sh, F, B, w, cmd, held):
             S.vel[w, i, 2] += f[2] / P.moi[w, i] * DT
         if count:
             _push(S, P, w, C, count, P.friction[w])
+            if L.shape[0]:
+                logged = _note(C, count, L, logged)
         for i in range(n):
             S.pose[w, i, 0] += S.vel[w, i, 0] * DT
             S.pose[w, i, 1] += S.vel[w, i, 1] * DT
             S.pose[w, i, 2] = wrap(S.pose[w, i, 2] + S.vel[w, i, 2] * DT)
+    return logged
+
+
+@njit
+def tick(S, P, M, Sh, F, B, w, cmd, held):
+    n = S.n[w]
+    for i in range(n):
+        S.touch[w, i], S.hit[w, i] = 0, 0.0
+        _command(S, P, M, w, i, cmd[i], held[i])
+    substeps(S, P, M, Sh, F, B, w, np.ones(n, nb.boolean), 0.0, np.empty((0, LOG)))
 
 
 @nb.njit(cache=True, parallel=True, error_model="numpy")

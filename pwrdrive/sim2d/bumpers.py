@@ -18,7 +18,6 @@ import numba as nb
 import numpy as np
 
 from pwrdrive.config.models import DomainRandomization, RobotParams
-from pwrdrive.core.model import trench_legs
 from pwrdrive.dynamics import from_robot_params
 
 from . import physics as ph
@@ -45,6 +44,8 @@ def load_bump(path: Path = BUMP_FIT) -> np.ndarray:
 def load_field(path: str | Path = FIELD_2026, *, mujoco_bumps: bool = False) -> ph.Field:
     """The field's structures as MuJoCo collides with them. MuJoCo's bumps are 0.21 m too long and
     0.38 m too wide; `mujoco_bumps` keeps them so, to compare the two simulators."""
+    from pwrdrive.core.model import trench_legs  # loads MuJoCo, which a trainer does without
+
     with Path(path).open("rb") as fh:
         raw = tomllib.load(fh)
     length, width = raw["field"]["length"], raw["field"]["width"]
@@ -69,8 +70,8 @@ def load_field(path: str | Path = FIELD_2026, *, mujoco_bumps: bool = False) -> 
         run = height / math.tan(math.radians(b["ramp_angle_deg"]))
         half = (run + CREST, b["width_y"] / 2) if mujoco_bumps else REAL_BUMP
         bumps.append((*b["center"], *half))
-    four = lambda rows: np.array(rows, float).reshape(-1, 4)  # noqa: E731
-    return ph.Field(four(boxes), four(gates), four(bumps), float(height), CREST)
+    solid = ph.solids([ph.box(*b) for b in boxes + gates])
+    return ph.Field(*solid, len(boxes), np.array(bumps, float).reshape(-1, 4), float(height), CREST)
 
 
 def motor() -> ph.Motor:
