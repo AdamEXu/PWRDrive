@@ -1,0 +1,59 @@
+# configs/battleroom.toml's six robots in box visuals, run as on a real field.
+#
+#   uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash
+#
+# Every robot is disabled until M starts the match, and red0 (ours) stands still through AUTO:
+# set its `auton` to "scripted:auton_shoot" to select a routine. `--practice` allows driving
+# before the match. See configs/battleroom.toml for the start poses and control sources.
+
+seed = 0
+
+[match]
+practice_mode = true    # the match waits for M (or --auto-start)
+practice_drive = false  # and every robot is disabled until then
+strict_auto_lockout = true
+
+[render]
+meshes = false
+feeds_on = true
+feed_fps = 24
+
+# --- RED alliance (start at the red ROBOT STARTING LINE, facing -x / blue wall) ------
+[[robots]]
+name = "red0"
+alliance = "red"
+control = "human"
+auton = "idle"
+pad = "pad0"                    # keyboard fallback if no controllers are plugged in
+start_pose = [14.141, 1.3, 3.14159265]
+
+[[robots]]
+name = "red1"
+alliance = "red"
+control = "scripted"
+start_pose = [14.141, 4.0345, 3.14159265]
+
+[[robots]]
+name = "red2"
+alliance = "red"
+control = "idle"
+start_pose = [14.141, 6.769, 3.14159265]
+
+# --- BLUE alliance (start at the blue ROBOT STARTING LINE, facing +x / red wall) -----
+[[robots]]
+name = "blue0"
+alliance = "blue"
+control = "scripted"
+start_pose = [2.4, 1.3, 0.0]
+
+[[robots]]
+name = "blue1"
+alliance = "blue"
+control = "scripted"
+start_pose = [2.4, 4.0345, 0.0]
+
+[[robots]]
+name = "blue2"
+alliance = "blue"
+control = "idle"
+start_pose = [2.4, 6.769, 0.0]

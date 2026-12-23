@@ -444,6 +444,11 @@ so recordings are self-describing. Point at one with `--config path.toml`.
   actually reach for, all commented out (so it yields the code defaults). Start here.
 - [`configs/battleroom.toml`](configs/battleroom.toml) — a complete, heavily-commented
   6-robot 3v3 setup with meshes + camera feeds on.
+- [`configs/boxes.toml`](configs/boxes.toml),
+  [`configs/battleroom-boxes.toml`](configs/battleroom-boxes.toml): one robot, or the
+  battleroom's six, in box visuals and run as on a real field. Every robot is disabled until
+  **M** starts the match, and ours stands still through AUTO. `--practice` allows driving
+  before the match.
 
 The tunables you'll touch most:
 
@@ -458,7 +463,7 @@ The tunables you'll touch most:
 | `[mechanism]` | `path_capacity`, `transit_time`, `jam_*_rate`, `path_points`, `impact_min_force` | Flow-through "intestine": path size, transit, jam rates, the route through the robot, intake-impact threshold |
 | `[shooting]` | `manual_fire`, `policy`, `turret_offset`, `muzzle_radius`, `hub_opening_z`, `opening_radius`, `fire_rate` | Where the ball leaves from and what it has to hit. No validity gates — the robot code has none |
 | `[controls]` | `stick_layout` | Gamepad sticks: `"4765"` (default, LEFT rotate / RIGHT translate) or `"standard"` |
-| `[match]` | `practice_mode`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
+| `[match]` | `practice_mode`, `practice_drive`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; driving before the match (false = every robot disabled until M, `--practice` overrides); AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
 | `[[robots]]` | `control`, `auton`, `alliance`, `pad`, `start_pose` | Per-robot TELEOP source (`human`/`scripted`/`idle`), AUTO routine (`scripted:auton_shoot`/`idle`), color, controller slot, spawn |
 | `[render]` | `meshes`, `feeds_on`, `feed_fps` | Real CAD meshes + camera feeds vs. fast primitives |
 
