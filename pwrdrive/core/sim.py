@@ -215,7 +215,6 @@ class _ImpactEpisode:
     credited: float  # severity already added to robot_intake_damage
     tick: int  # last tick this pair was seen in contact
     jacked: bool = False  # field geometry bearing UP on the arm — graded on impulse instead
-    share: float = 0.0  # of `v_n`, the other robot's part
 
 
 @dataclass
@@ -1455,11 +1454,9 @@ class Sim:
             n = np.asarray(con.frame[:3], dtype=np.float64)
             norm = float(np.linalg.norm(n))
             cpos = np.asarray(con.pos, dtype=np.float64)
-            rel, share = self._point_vel(victim, cpos), 0.0
+            rel = self._point_vel(victim, cpos)
             if aggressor >= 0:
-                its = self._point_vel(aggressor, cpos)
-                rel = rel - its
-                share = -float(its @ n) / (float(rel @ n) or 1.0)
+                rel = rel - self._point_vel(aggressor, cpos)
             v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.linalg.norm(rel))
             # JACKED: static field geometry bearing on the intake through a near-vertical
             # normal, i.e. the arm levered against its own travel by something it should have
@@ -1467,9 +1464,7 @@ class Sim:
             # loads it horizontally and stays on the closing-speed path, which is what keeps
             # leaning on a wall free however long it lasts.
             jacked = aggressor < 0 and abs(float(n[2]) / norm) >= _JACK_NZ if norm > 1e-9 else False
-            ep = _ImpactEpisode(
-                v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked, share=share
-            )
+            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked)
             self._impact_episodes[key] = ep
             if v_n > mc.impact_v_free:
                 self._intake_impacts[victim] += 1
@@ -1510,7 +1505,6 @@ class Sim:
             if aggressor >= 0:
                 by_arm = int(other in self._intake_to_robot)
                 self._fouls.harm[0, victim, aggressor, by_arm] += delta
-                self._fouls.drive[0, victim, aggressor] += delta * ep.share
             self._intake_damage[victim] += delta
             ep.credited = severity
 

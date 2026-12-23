@@ -396,14 +396,23 @@ def hit(speeds, x=MID, harm=0.5, whose=1, by_arm=False, arms=(0.0, ARM), before=
     return r
 
 
-def strike(r, whose, harm, by_arm=False, share=None):
-    other = 1 - whose
+def strike(r, whose, harm, by_arm=False):
     r.meet(0, 1)
-    if share is None:
-        v = np.abs(r.vel[:, 0])
-        share = v[other] / max(v.sum(), 1e-9)
-    r.book.harm[0, whose, other, int(by_arm)] = harm
-    r.book.drive[0, whose, other] = harm * share
+    r.book.harm[0, whose, 1 - whose, int(by_arm)] = harm
+
+
+def ram_again(r, speed=3.5, harm=0.5, by_arm=False):
+    """Blue 0 backs off and drives at red 1 once more."""
+    r.meet(0, 1, False)
+    home = r.at[0, 0]
+    r.vel[0] = r.cmd[0] = 0.0, 0.0
+    r.at[0, 0] = home - speed * 0.8
+    r.run(1.5)
+    r.vel[0] = r.cmd[0] = speed, 0.0
+    r.run(0.8)
+    strike(r, 1, harm, by_arm)
+    r.vel[0] = 0.0, 0.0
+    return r.run()
 
 
 def test_ramming_an_extended_intake_is_a_major_and_a_yellow_card():
@@ -436,7 +445,7 @@ def test_unless_the_robot_was_already_firmly_against_the_field():
     r.at[:] = (8.0, WALL - 0.93 - 3.5, math.pi / 2), (8.0, WALL, -math.pi / 2)
     r.vel[0] = r.cmd[0] = 0.0, 3.5
     r.run(1.0)
-    strike(r, 1, 0.5, share=1.0)
+    strike(r, 1, 0.5)
     assert ("G416", 0, MAJOR, YELLOW) in r.run()
 
 
@@ -444,10 +453,7 @@ def test_light_damage_is_a_foul_only_when_repeated():
     r = hit((2.0, 0.0), harm=0.1)
     assert r.said == []
     for _ in range(2):
-        r.meet(0, 1, False)
-        r.run(1.0)
-        strike(r, 1, 0.1, share=1.0)
-        r.run()
+        ram_again(r, 2.0, 0.1)
     assert r.said == [("G416", 0, MAJOR, YELLOW)]
 
 
@@ -465,10 +471,8 @@ def test_what_g415_clears_is_not_called_g416(why):
     kw = dict(x=2.0) if why == "own zone" else dict(auto=True, x=MID - 0.3)
     r = hit((3.5, 0.0), by_arm=True, arms=(ARM, 0.0), before=0.3, **kw)
     assert r.said == []
-    r.meet(0, 1, False)
-    r.run(1.0)
-    strike(r, 1, 0.5, True, share=1.0)
-    assert r.run() == [("G416", 0, MAJOR, YELLOW)]  # 7.4.4 G416 D: repeatedly
+    again = ram_again(r, 1.5, by_arm=True)
+    assert again == [("G416", 0, MAJOR, YELLOW)]  # 7.4.4 G416 D: repeatedly
 
 
 @pytest.mark.parametrize("slide", [0.2, 0.4])
@@ -480,7 +484,7 @@ def test_a_robot_that_moves_into_the_path_at_the_last_second_is_paid_nothing(sli
     r.run(1.0 - slide)
     r.vel[1] = r.cmd[1] = 0.0, -2.0
     r.run(slide)
-    strike(r, 1, 1.0, share=1.0)
+    strike(r, 1, 1.0)
     assert r.run() == []
 
 
@@ -490,7 +494,7 @@ def test_a_robot_that_stood_there_long_enough_to_be_seen_is_paid():
     r.at[:] = (MID - 8.0, 4.0, 0.0), (MID + 0.5, 4.2, -math.pi / 2)
     r.vel[0] = r.cmd[0] = 4.0, 0.0
     r.run(1.75)
-    strike(r, 1, 1.0, share=1.0)
+    strike(r, 1, 1.0)
     assert r.run() == [("G416", 0, MAJOR, YELLOW)]
 
 
@@ -502,7 +506,7 @@ def test_a_robot_that_brakes_in_front_of_another_is_paid_nothing():
     r.run(1.4)
     r.vel[1] = 0.0
     r.run(0.24)
-    strike(r, 1, 1.0, share=1.0)
+    strike(r, 1, 1.0)
     assert r.run() == []
 
 
@@ -515,7 +519,7 @@ def test_a_robot_caught_at_the_guardrail_did_not_brake_in_front_of_anyone():
     r.run(0.8)
     r.at[1, 1], r.vel[1] = WALL, 0.0
     r.run(0.38)
-    strike(r, 1, 1.0, share=1.0)
+    strike(r, 1, 1.0)
     assert ("G416", 0, MAJOR, YELLOW) in r.run()
 
 
@@ -528,7 +532,7 @@ def test_two_robots_that_drove_at_each_other_owe_nothing_though_one_braked():
     r.run(0.6)
     r.vel[1] = 0.0
     r.run(0.1)
-    strike(r, 1, 1.0, share=1.0)
+    strike(r, 1, 1.0)
     assert r.run() == []
 
 
@@ -539,7 +543,7 @@ def test_an_intake_lowered_into_a_robot_driving_past_is_paid_nothing():
     r.run(0.8)
     r.arm[1] = ARM
     r.run(0.1)
-    strike(r, 1, 1.0, share=1.0)
+    strike(r, 1, 1.0)
     assert r.run() == []
 
 
@@ -552,7 +556,7 @@ def test_a_robot_that_swerves_into_one_that_moves_is_at_fault():
     way = r.at[1, :2] + (0.0, 0.4) - r.at[0, :2]
     r.vel[0] = 4.0 * way / np.hypot(*way)
     r.run((np.hypot(*way) - 1.0) / 4.0)
-    strike(r, 1, 1.0, share=0.9)
+    strike(r, 1, 1.0)
     assert ("G416", 0, MAJOR, YELLOW) in r.run()
 
 
@@ -563,14 +567,14 @@ def test_a_robot_shoved_into_an_intake_is_not_at_fault():
     r.meet(0, 2)
     r.cmd[2], r.vel[0], r.vel[2] = (4.0, 0.0), (2.2, 0.0), (2.2, 0.0)
     r.run(0.5)
-    strike(r, 1, 0.6, share=1.0)
+    strike(r, 1, 0.6)
     assert [k for k in r.run() if k[1] == 0] == []
 
 
 def test_one_collision_is_one_foul():
     r = hit((4.0, 0.0), harm=0.3)
     for _ in range(5):
-        strike(r, 1, 0.3, share=1.0)
+        strike(r, 1, 0.3)
         r.run()
     assert len(r.said) == 1
 
@@ -578,10 +582,7 @@ def test_one_collision_is_one_foul():
 def test_a_second_yellow_card_is_a_red_one():
     r = hit((4.0, 0.0))
     assert r.book.card[0, 0] == YELLOW
-    r.meet(0, 1, False)
-    r.run(1.0)
-    strike(r, 1, 0.5, share=1.0)
-    r.run()
+    ram_again(r)
     assert r.said[-1] == ("G416", 0, MAJOR, RED_CARD) and r.book.card[0, 0] == RED_CARD
 
 

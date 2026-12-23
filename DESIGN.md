@@ -512,8 +512,8 @@ apply after AUTO 0:00 and match-end 0:00. With flight times of 1.0–2.8 s these
 windows are gameplay-relevant, not corner cases.
 
 **Fouls**: `core/fouls.py`, one definition for this simulator and `sim2d.match`: G403, G405,
-G407, G408, G210 and G415 to G420, with what each means here at its head. On by default, `match.fouls = false`
-turns them off.
+G407, G408, G210 and G415 to G420, with what each means here at its head. On by default,
+`match.fouls = false` turns them off.
 
 ## 4. Control
 

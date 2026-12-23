@@ -13,9 +13,9 @@ G403  crossing the centre line again after AGAIN_S is a new instance. So is anot
 G408  a ball counts as caught in the air within CATCH_S of leaving the hub, or CAMP_S for a robot
       that stands at the exits. That one is strategic, and every FLOW_S of it is an instance.
 G415, G416  HARM of a broken arm. The robot whose own motion makes up FAULT of the closing speed did
-      it, unless the other changed its way within NOTICE_S and that put it in the path, or both had
-      driven at each other. Bumpers against an arm inside the frame, and a robot's harm to its own
-      arm, are no foul.
+      it, unless the two had driven at each other, or the other changed its way within NOTICE_S and
+      that put it in the path of one that was not after it. Bumpers against an arm inside the frame,
+      and a robot's harm to its own arm, are no foul.
 G417  a robot that begins to touch a tipping opponent, or drives on into it for LEAN_S.
 G418  a robot is held when another, or a partner through it, drives into it and it gets nowhere,
       or as good as nowhere against something solid. If both drive, the one with its back free holds
@@ -57,6 +57,7 @@ HARM = 0.25
 FAULT = 0.6
 NOTICE_S = 0.6
 LANE_M = 0.25
+CHASE_MPS = 0.7
 GRAZE_M = 0.08
 OUT_M = 0.02  # an arm this far beyond the bumpers is an extension
 PUSH_MPS = 0.05
@@ -92,7 +93,7 @@ DAMAGED, ACROSS_HIT, TOWER_HIT, ACROSS_PAID = 1, 2, 4, 8  # Book.met
 
 Book = namedtuple(
     "Book",
-    "points count card yellow calls calls_n clock past touched began parted came met harm drive "
+    "points count card yellow calls calls_n clock past touched began parted came met harm "
     "done rams verdict harmed kind across shoved shover shove_way shove_from held pin pin_off "
     "pin_a pin_b tipping lean tipped_by ejects shut opened out out_last flow flow_from tapped",
 )
@@ -105,7 +106,7 @@ def book(worlds: int, robots: int, balls: int = 0) -> Book:
     """`points` (w, 2) received by each alliance; `count` (w, n, KINDS) penalties of each robot;
     `card` (w, n). `calls` (w, MAX_CALLS, 5): this tick's kind, robot, opponent or -1, points, card.
     `harm` (w, n, n, 2): damage done in this tick to the arm of the first by the bumpers and by the
-    arm of the second; `drive` (w, n, n) that damage times the second's part of the closing speed.
+    arm of the second.
     `past` (w, n, PAST, 6): x, y, yaw, vx, vy, arm of each robot, a ring."""
     f, w, n = np.zeros, worlds, max(robots, 1)
     i, b = np.int64, bool
@@ -114,7 +115,7 @@ def book(worlds: int, robots: int, balls: int = 0) -> Book:
         points=f((w, 2), i), count=f((w, n, len(KINDS)), i), card=f((w, n), i),
         yellow=f((w, n), i), calls=f((w, MAX_CALLS, 5), i), calls_n=f(w, i), clock=f(w, i),
         past=f((w, n, PAST, 6)), touched=f(pair, i), began=f(pair, i),
-        parted=f(pair, b), came=f(pair, b), met=f(pair, i), harm=f((*pair, 2)), drive=f(pair),
+        parted=f(pair, b), came=f(pair, b), met=f(pair, i), harm=f((*pair, 2)),
         done=f(pair), rams=f(pair, i), verdict=f(pair, b), harmed=f(pair, i), kind=f(pair, i),
         across=f((w, n), i), shoved=f((w, n), i), shover=f((w, n), i), shove_way=f((w, n, 2)),
         shove_from=f((w, n, 2)), held=f(pair), pin=f(pair, i), pin_off=f(pair, i),
@@ -431,75 +432,91 @@ def _shoves(J, Z, w, n, alliance, pose, vel, cmd, touch):
 
 
 @njit
-def _would_hit(J, Z, w, r, v, pose, arm, first, vx, vy):
+def _would_hit(J, Z, w, r, v, pose, arm, first, vx, vy, moves):
     """Robot r, on the way it took since sample `first` and then straight on, meets v, had v kept
-    the velocity and the arm it had then."""
+    the velocity, or with `moves` 0 the place, and the arm it had then."""
     last = (J.clock[w] - 2) // EVERY
     q = J.past[w, v, first % PAST]
-    spin = 0.0
-    if first > max(last - PAST + 1, 0):
+    qx, qy, spin = q[3] * moves, q[4] * moves, 0.0
+    if moves > 0.0 and first > max(last - PAST + 1, 0):
         turn = q[2] - J.past[w, v, (first - 1) % PAST][2]
         spin = ((turn + math.pi) % (2.0 * math.pi) - math.pi) / (EVERY * DT)
     since = _age(J, w, first)
     p = pose[v]
-    moved = math.hypot(p[0] - q[0] - q[3] * since, p[1] - q[1] - q[4] * since)
+    moved = math.hypot(p[0] - q[0] - qx * since, p[1] - q[1] - qy * since)
     if moved + abs(arm[v] - q[5]) + abs(math.sin(p[2] - q[2] - spin * since)) * Z.half[0] < GRAZE_M:
         return True
     for s in range(first, last + 1):
         p, t = J.past[w, r, s % PAST], (s - first) * EVERY * DT
-        if _gap_with_arms(Z, p[0], p[1], p[2], p[5], q[0] + q[3] * t, q[1] + q[4] * t,
+        if _gap_with_arms(Z, p[0], p[1], p[2], p[5], q[0] + qx * t, q[1] + qy * t,
                           q[2] + spin * t, q[5]) <= 0.0:  # fmt: skip
             return True
     p = pose[r]
     for k in range(9):
         t = 0.05 * k
         u = since + t
-        if _gap_with_arms(Z, p[0] + vx * t, p[1] + vy * t, p[2], arm[r], q[0] + q[3] * u,
-                          q[1] + q[4] * u, q[2] + spin * u, q[5]) <= 0.0:  # fmt: skip
+        if _gap_with_arms(Z, p[0] + vx * t, p[1] + vy * t, p[2], arm[r], q[0] + qx * u,
+                          q[1] + qy * u, q[2] + spin * u, q[5]) <= 0.0:  # fmt: skip
             return True
     return False
 
 
 @njit
+def _before(J, w, r, v):
+    """The latest sample from before the two touched, or -1."""
+    since = J.clock[w] - J.began[w, r, v] if J.touched[w, r, v] == J.clock[w] else 0
+    return _sample(J, w, 6 + min(since, round(NOTICE_S / DT)))
+
+
+@njit
+def _hit(J, w, r, v):
+    """Robot r did FAULT of the closing in, and the two had not driven at each other."""
+    end = _before(J, w, r, v)
+    if end < 0:
+        return True
+    p, q = J.past[w, r, end % PAST], J.past[w, v, end % PAST]
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    d = max(math.hypot(dx, dy), 1e-9)
+    most = 0.0
+    for s in range(max(_sample(J, w, SECOND), 0), end + 1):
+        q = J.past[w, v, s % PAST]
+        most = max(most, -(q[3] * dx + q[4] * dy) / d)
+    mine = (p[3] * dx + p[4] * dy) / d
+    return mine > 0.0 and mine >= FAULT * (mine + most)
+
+
+@njit
 def _could_avoid(J, Z, w, r, v, pose, arm):
     """False if robot v moved into the path of r too late for r to do anything about it."""
-    s = _sample(J, w, 6)
+    s = _before(J, w, r, v)
     if s < 0:
         return True
     now = J.past[w, r, s % PAST]
     vx, vy = now[3], now[4]
     fast = math.hypot(vx, vy)
-    before = J.past[w, r, _sample(J, w, round(NOTICE_S / DT)) % PAST]
-    changed = math.hypot(vx - before[3], vy - before[4])
-    for ago in (60, 30, 25, 20, 15, 10):
-        first = _sample(J, w, ago)
-        if ago == 60 and (changed > 0.8 or _age(J, w, first) < 1.5 * NOTICE_S):
+    back = round(NOTICE_S / DT) // EVERY
+    oldest = max(_sample(J, w, 1 << 20), 0)
+    then = J.past[w, r, max(s - back, oldest) % PAST]
+    changed = math.hypot(vx - then[3], vy - then[4])
+    for ago in range(2 * back, 0, -1):
+        first = s - ago
+        if first < oldest or (ago > back and changed > 0.8):
             continue
-        p = J.past[w, r, min(first, _sample(J, w, 30)) % PAST]
+        p, q = J.past[w, r, min(first, max(s - back, oldest)) % PAST], J.past[w, v, first % PAST]
         dx, dy = now[0] - p[0], now[1] - p[1]
         off = abs(dx * vy - dy * vx) / fast if fast > 0.5 else math.hypot(dx, dy)
-        if off > LANE_M or _would_hit(J, Z, w, r, v, pose, arm, first, vx, vy):
+        if off > LANE_M or _would_hit(J, Z, w, r, v, pose, arm, first, vx, vy, 1.0):
+            continue
+        p = J.past[w, r, first % PAST]
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        closing = ((p[3] - q[3]) * dx + (p[4] - q[4]) * dy) / max(math.hypot(dx, dy), 1e-9)
+        if closing > CHASE_MPS and _would_hit(J, Z, w, r, v, pose, arm, first, vx, vy, 0.0):
             continue
         ux, uy = _facing(Z, pose[r], pose[v])
-        q = J.past[w, v, first % PAST]
         flees = q[3] * ux + q[4] * uy > 0.5
         if not flees or not _something_behind(Z, 0, pose, r, v, ux, uy, BEHIND_M, 0.0):
             return False
     return True
-
-
-@njit
-def _drove_at(J, w, r, v, pose):
-    """The two drove at each other within the last second, whatever v did in the end."""
-    dx, dy = pose[r, 0] - pose[v, 0], pose[r, 1] - pose[v, 1]
-    d = max(math.hypot(dx, dy), 1e-9)
-    mine, other = 0.0, 0.0
-    last = (J.clock[w] - 2) // EVERY
-    for s in range(max(_sample(J, w, SECOND), 0), last + 1):
-        p, q = J.past[w, r, s % PAST], J.past[w, v, s % PAST]
-        mine = max(mine, -(p[3] * dx + p[4] * dy) / d)
-        other = max(other, (q[3] * dx + q[4] * dy) / d)
-    return mine < FAULT * (mine + other)
 
 
 @njit
@@ -509,17 +526,14 @@ def _damage(J, Z, w, v, r, alliance, auto, pose, arm):
     harm = by_box + by_arm
     if harm <= 0.0:
         return
-    share = J.drive[w, v, r] / harm
-    J.harm[w, v, r, :], J.drive[w, v, r] = 0.0, 0.0
+    J.harm[w, v, r, :] = 0.0
     if alliance[r] == alliance[v]:
         return
     c = J.clock[w]
     if (c - J.harmed[w, v, r]) * DT > 0.2:
-        J.verdict[w, v, r] = not _drove_at(J, w, r, v, pose) and _could_avoid(
-            J, Z, w, r, v, pose, arm
-        )
+        J.verdict[w, v, r] = _hit(J, w, r, v) and _could_avoid(J, Z, w, r, v, pose, arm)
     J.harmed[w, v, r] = c
-    if share < FAULT or not J.verdict[w, v, r] or _forced(J, w, r, v, pose, NEAR_S):
+    if not J.verdict[w, v, r] or _forced(J, w, r, v, pose, NEAR_S):
         return
     kind, cleared = G416, False
     if arm[v] <= OUT_M:
@@ -951,7 +965,7 @@ def tick(J, Z, w, n, live, auto, elapsed, alliance, pose, vel, cmd, touch, arm, 
             _at_towers(J, Z, w, n, alliance, pose, touch)
         _catches(J, Z, w, alliance, pose, owner)
     else:
-        J.harm[w], J.drive[w] = 0.0, 0.0
+        J.harm[w] = 0.0
     if now % EVERY == 1:
         s = (now // EVERY) % PAST
         for i in range(n):

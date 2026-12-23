@@ -1002,7 +1002,7 @@ def _hurt(S, B, G, K, J, w):
                 continue
             q = E[w, i, slot]
             if q[0] != key:
-                vx = vy = vz = its = 0.0
+                vx = vy = vz = 0.0
                 for r, sign in ((i, 1.0), (j, -1.0)):
                     if r < 0:
                         continue
@@ -1011,11 +1011,7 @@ def _hurt(S, B, G, K, J, w):
                     vx += sign * (v[0] + s[1] * az - s[2] * ay)
                     vy += sign * (v[1] + s[2] * ax - s[0] * az)
                     vz += sign * (v[2] + s[0] * ay - s[1] * ax)
-                    if r == i:
-                        its = vx * f[3] + vy * f[4] + vz * f[5]
-                along = vx * f[3] + vy * f[4] + vz * f[5]
-                q[0], q[1] = key, abs(along)
-                q[6] = 1.0 - its / along if j >= 0 and along != 0.0 else 0.0
+                q[0], q[1] = key, abs(vx * f[3] + vy * f[4] + vz * f[5])
                 q[2] = q[3] = 0.0
                 q[5] = 1.0 if j < 0 and abs(f[5]) >= 0.5 else 0.0
             q[4] = 1.0
@@ -1034,7 +1030,6 @@ def _hurt(S, B, G, K, J, w):
                 G.damage[w, i] += more
                 if j >= 0:
                     J.harm[w, i, j, int(g[3 - side] == mp.ARM)] += more
-                    J.drive[w, i, j] += more * q[6]
                 q[3] = worth
     for i in range(n):
         for e in range(EPISODES):
