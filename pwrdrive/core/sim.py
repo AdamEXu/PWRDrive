@@ -238,8 +238,9 @@ class Controls:
     # 2.1 s of committed travel and the trench constraint lives entirely in that travel.
     wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
     # (N, 2) field point the turret aims at. None or NaN: the own hub, and a ready ball leaves
-    # by itself. A robot with a point here fires only while its `shoot` is set.
-    aim: np.ndarray | None = None
+    # by itself. A robot with a point here fires only while its `shoot` is set. Not a field:
+    # the fields are CONTROL_SCHEMA_V3, which the golden sessions pin.
+    aim = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -1116,14 +1117,14 @@ class Sim:
             extake=np.asarray(controls.extake, dtype=bool).copy(),
             shoot=np.asarray(controls.shoot, dtype=bool).copy(),
             wrist_cmd=self._wrist_cmd(controls).copy(),
-            aim=None if controls.aim is None else np.array(controls.aim, dtype=float),
         )
         gated.chassis[mask] = 0.0
         gated.intake_active[mask] = False
         gated.extake[mask] = False
         gated.shoot[mask] = False
         gated.wrist_cmd[mask] = WRIST_CMD_AUTO
-        if gated.aim is not None:
+        if controls.aim is not None:
+            gated.aim = np.array(controls.aim, dtype=float)
             gated.aim[mask] = np.nan
         return gated
 
