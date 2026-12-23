@@ -1209,7 +1209,7 @@ def test_the_2d_sim_drives_on_the_robot_params_of_the_3d_sim():
 
 
 REPO = Path(__file__).parents[1]
-FIELD = REPO / "assets" / "field" / "rebuilt_2026.toml"
+FIELD = REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 def _generator(monkeypatch, out: Path, *argv: str) -> int:

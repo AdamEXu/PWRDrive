@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Repo root: pwrdrive/config/models.py -> parents[2] == repo root.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
+_DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 class ConfigError(ValueError):

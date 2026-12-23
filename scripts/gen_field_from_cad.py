@@ -4,7 +4,7 @@ Adam's directive (2026-07): stop hand-authoring / reconciling manual-vs-CAD fiel
 positions — make the converted field CAD the ONE geometric source of truth. This script
 reads the CAD group geometry from the build cache (``assets/build/field``: the manifest
 bboxes + the converted OBJ meshes, already transformed into the WPILib blue-corner Z-up
-frame by ``pwrdrive.assets.pipeline``) and emits ``assets/field/rebuilt_2026.toml`` with
+frame by ``pwrdrive.assets.pipeline``) and emits ``assets/field/rebuilt_2026_v2.toml`` with
 every element's POSITION and SIZE derived from CAD, annotated with provenance.
 
 What is CAD-derived vs. a physics-only overlay:
@@ -13,14 +13,15 @@ What is CAD-derived vs. a physics-only overlay:
     upper trim / backboard / rails do not inflate the collision box — the base slice is the
     structural footprint the robot actually contacts and the plane the AprilTags mount on.
   * PHYSICS-ONLY OVERLAY (not geometry, kept as authored): the ``cost`` pathfinding weight,
-    the BUMP 15deg beveled-ramp construction (angle is behaviour-critical; the wedge shapes
-    are fitted to the CAD footprint + height), the alliance-wall 2.0 m safety-wall height
-    override (intentionally taller than the CAD ~1.99 m polycarb — containment defence), and
-    the carpet friction triple.
+    the alliance-wall 2.0 m safety-wall height override (intentionally taller than the CAD
+    ~1.99 m polycarb — containment defence), and the carpet friction triple.
 
 Manual dimensions are NO LONGER a source — they become the sanity assertions in
 ``tests/test_field.py`` / ``tests/test_meshes.py`` (WARN-with-numbers if a future CAD swap
 drifts beyond tolerance).
+
+``rebuilt_2026.toml`` is the field before its bumps were corrected. Old recordings and the
+learned drivers up to v3 name it, so it stays as it is and nothing generates it any more.
 
 Run:  uv run python -m scripts.gen_field_from_cad          # regenerate the toml
       uv run python -m scripts.gen_field_from_cad --check   # verify the toml is up to date
@@ -30,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -38,7 +40,7 @@ import numpy as np
 _REPO = Path(__file__).resolve().parents[1]
 _BUILD_FIELD = _REPO / "assets" / "build" / "field"
 _MANIFEST = _BUILD_FIELD / "manifest.json"
-_OUT_TOML = _REPO / "assets" / "field" / "rebuilt_2026.toml"
+_OUT_TOML = _REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 # Height below which a group's XY footprint is read as its structural (contact) footprint,
 # so upper trim/backboard/rails on the HUB etc. do not inflate the collision box.
@@ -102,7 +104,8 @@ def build_toml(man: dict) -> str:
         _, mx = _bbox(man, key)
         hub[side] = {"cx": cx, "cy": cy, "sx": sx, "sy": sy, "h": float(mx[2])}
 
-    # BUMP: full bbox (short structure, no trim); ramp construction retained downstream.
+    # BUMP: the group's bbox also spans the frame ends, which stand inside the HUB and the
+    # TRENCH legs. The width is that of the ramp plates, by what lies in the ramps' planes.
     bump = {}
     for name, key in (
         ("bump_blue_low", "GE-26100_Bump_1"),
@@ -111,12 +114,22 @@ def build_toml(man: dict) -> str:
         ("bump_red_high", "GE-26100_Bump_4"),
     ):
         mn, mx = _bbox(man, key)
+        v = _group_verts(man, key)
+        out = np.abs(v[:, 0] - (mn[0] + mx[0]) / 2)
+        depth = float(mx[0] - mn[0])
+        crest = 2.0 * float(out[v[:, 2] > mx[2] - 1e-6].max())
+        lip = float(v[out > depth / 2 - 1e-6, 2].max())
+        slope = (float(mx[2]) - lip) / ((depth - crest) / 2)
+        plate = v[np.abs(v[:, 2] - lip - slope * (depth / 2 - out)) < 1e-4, 1]
+        lo, hi = float(plate.min()), float(plate.max())
         bump[name] = {
             "cx": float((mn[0] + mx[0]) / 2),
-            "cy": float((mn[1] + mx[1]) / 2),
-            "height": float(mx[2] - mn[2]),
-            "depth_x": float(mx[0] - mn[0]),
-            "width_y": float(mx[1] - mn[1]),
+            "cy": (lo + hi) / 2,
+            "height": float(mx[2]),
+            "depth_x": depth,
+            "crest_x": crest,
+            "width_y": hi - lo,
+            "angle": math.degrees(math.atan(slope)),
         }
 
     # TRENCH: split the single per-side group into its two arms by the y-gap, per arm
@@ -152,28 +165,12 @@ def build_toml(man: dict) -> str:
                 if col_zmin > 0.2:
                     ceil_candidates.append(col_zmin)
             ceil_z = min(ceil_candidates) if ceil_candidates else 0.565
-            # Drive-through opening, MEASURED: the longest contiguous run of leg-free
-            # columns, clamped to the carpet. This used to be fabricated as 76% of the arm
-            # span centred on the arm, which is both narrower than the CAD opening and
-            # off-centre from it — the collider then put a full-height leg across carpet
-            # the mesh shows as open, and a robot hit an invisible wall driving the trench.
-            step = 0.02
-            legs = []
-            ys_fine = np.arange(ay_lo, ay_hi, step)
-            for y0 in ys_fine:
-                col = a[(a[:, 1] >= y0) & (a[:, 1] < y0 + step)]
-                legs.append(len(col) >= 3 and float(col[:, 2].min()) <= 0.20)
-            best = cur = best_start = cur_start = 0
-            for i, is_leg in enumerate(legs):
-                if is_leg:
-                    cur = 0
-                    continue
-                cur_start = cur_start if cur else i
-                cur += 1
-                if cur > best:
-                    best, best_start = cur, cur_start
-            clear_lo = max(0.0, float(ys_fine[best_start])) if best else ay_lo
-            clear_hi = min(W, float(ys_fine[best_start]) + best * step) if best else ay_hi
+            # The opening: the widest stretch without a leg. Only one end of an arm has one,
+            # the other is carried by the guardrail.
+            legs = np.sort(a[a[:, 2] <= 0.2][:, 1])
+            edges = np.concatenate(([max(ay_lo, 0.0)], legs, [min(ay_hi, W)]))
+            k = int(np.argmax(np.diff(edges)))
+            clear_lo, clear_hi = float(edges[k]), float(edges[k + 1])
             # `center` is the OPENING centre, not the arm centre: every consumer treats
             # (center, clear_span) as the drive-through gate, so anchoring it here makes
             # them all correct without each having to know the arm is asymmetric.
@@ -238,13 +235,12 @@ def build_toml(man: dict) -> str:
     A("#")
     A(f"# HUB / TOWER / OUTPOST footprints use the CAD BASE SLICE (z < {BASE_Z:.2f} m) so upper")
     A("# trim / backboard / rails do not inflate the collision box; height is the full CAD")
-    A("# bbox height. BUMP wedges are fitted to the CAD footprint + height with the 15deg")
-    A("# beveled-ramp construction retained (physics-critical). Manual dims are now only")
+    A("# bbox height. Manual dims are now only")
     A("# sanity assertions (tests WARN-with-numbers on CAD drift), never the source.")
     A("#")
     A("# PHYSICS-ONLY OVERLAY (kept, not geometry): `cost` pathfinding weights, the alliance-")
     A("# wall 2.0 m safety-wall height (intentionally taller than CAD ~1.99 m polycarb —")
-    A("# containment defence), the BUMP ramp angle, and carpet friction.")
+    A("# containment defence) and carpet friction.")
     A("#")
     A(f"# Frame: WPILib blue-origin, right-handed. x length {L:.3f} m, y width {W:.3f} m, z up.")
     A(f"# Origin at the blue alliance-wall corner. Field center = ({L / 2:.4f}, {W / 2:.4f}).")
@@ -317,19 +313,20 @@ def build_toml(man: dict) -> str:
         A("cost = 1.0")
         A("")
 
-    A("# --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----")
-    A("# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder")
-    A("# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.")
+    A("# --- BUMP x4: the two ramp plates of the CAD ---------------------------------------")
+    A("# The ramps rise at the CAD's own angle to the flat top and end short of the carpet, in")
+    A("# a lip of height - (depth_x - crest_x) / 2 * tan(angle).")
     for nm in ("bump_blue_low", "bump_blue_high", "bump_red_low", "bump_red_high"):
         b = bump[nm]
         A("[[bumps]]")
         A(f'name = "{nm}"')
         A('kind = "ramp_bump"')
         A(f"center = [{_f(b['cx'])}, {_f(b['cy'])}]")
-        A(f"width_y = {_f(b['width_y'])}              # CAD y-span (incl. beveled toe)")
+        A(f"width_y = {_f(b['width_y'])}              # CAD y-span of the ramp plates")
+        A(f"crest_x = {b['crest_x']:.5f}             # CAD x-span of the flat top")
         A(f"depth_x = {_f(b['depth_x'])}              # CAD x-footprint")
         A(f"height = {b['height']:.5f}              # CAD crest height")
-        A("ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)")
+        A(f"ramp_angle_deg = {b['angle']:.2f}       # CAD slope")
         A("cost = 0.0")
         A("")
 
@@ -415,12 +412,12 @@ def main() -> int:
         current = _OUT_TOML.read_text() if _OUT_TOML.exists() else ""
         if current != text:
             print(
-                "rebuilt_2026.toml is STALE — regenerate with "
+                "rebuilt_2026_v2.toml is STALE — regenerate with "
                 "`uv run python -m scripts.gen_field_from_cad`",
                 file=sys.stderr,
             )
             return 1
-        print("rebuilt_2026.toml is up to date with CAD.")
+        print("rebuilt_2026_v2.toml is up to date with CAD.")
         return 0
 
     _OUT_TOML.write_text(text)

@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 import mujoco
 import numpy as np
 
+from pwrdrive.bump_shape import bump_shape
 from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
 
 if TYPE_CHECKING:
@@ -457,65 +458,38 @@ def _build_boxes(world: ET.Element, fd: FieldData, key: str, rgba: str) -> None:
 
 
 def _build_bumps(world: ET.Element, fd: FieldData) -> None:
-    """BUMP: two 15deg inclined ramp boxes meeting the carpet (beveled toe) + a flat
-    crest cap (DESIGN §3.3). Ramps slope along x. Transforms computed from the physical
-    params in the data file."""
+    """BUMP: two inclined plates along x, which end in the toe lip, and a flat crest cap."""
     for b in fd.raw.get("bumps", []):
         cx, cy = b["center"]
-        wy = b["width_y"]
-        h = b["height"]
+        shape = bump_shape(b)
         ang = math.radians(b["ramp_angle_deg"])
         cost = b.get("cost", 0.0)
-
-        slope_len = h / math.sin(ang)  # incline length of one ramp
-        run = h / math.tan(ang)  # horizontal run of one ramp
-        thick = 0.04  # ramp plate thickness
-        hy = wy / 2.0
-        crest_hx = 0.05  # flat crest half-width along x
-
-        # NOTE (deviation from manual footprint, see README/report): two full 15 deg
-        # ramps to h=0.16537 need 2*0.617 m of run > the manual's 1.128 m depth. The
-        # angle and crest height are behavior-critical (drive-over dynamics), so they
-        # are exact and the modeled footprint is 2*run + 2*crest_hx ~= 1.335 m.
-        #
-        # Each ramp is a thin box whose TOP face is the ideal ramp plane: from the toe
-        # exactly at the carpet (beveled toe, no vertical lip) up to the crest top edge
-        # at (cx -/+ crest_hx, h) — flush with the flat crest, no lip to wedge against.
-        # The box center sits half a thickness below the plane midpoint along the
-        # plane's inward normal.
-        dz = (thick / 2.0) * math.cos(ang)
-        dx = (thick / 2.0) * math.sin(ang)
-        lo_mid_x = cx - crest_hx - run / 2.0
-        hi_mid_x = cx + crest_hx + run / 2.0
-        _add_box_geom(
-            world,
-            f"{b['name']}_ramp_lo",
-            (lo_mid_x + dx, cy),
-            h / 2.0 - dz,
-            (slope_len / 2.0, hy, thick / 2.0),
-            _BUMP_RGBA,
-            cost,
-            quat=_quat_about_y(-ang),
-            intake=True,
-        )
-        _add_box_geom(
-            world,
-            f"{b['name']}_ramp_hi",
-            (hi_mid_x - dx, cy),
-            h / 2.0 - dz,
-            (slope_len / 2.0, hy, thick / 2.0),
-            _BUMP_RGBA,
-            cost,
-            quat=_quat_about_y(ang),
-            intake=True,
-        )
-        # Flat crest: top face at exactly z=h, meeting both ramp planes at its edges.
+        thick = 0.04
+        hy = b["width_y"] / 2.0
+        half = (shape.run / math.cos(ang) / 2.0, hy, thick / 2.0)
+        # The plate's top face is the ramp, so its centre lies half a thickness below, along
+        # the ramp's normal.
+        dx, dz = thick / 2.0 * math.sin(ang), thick / 2.0 * math.cos(ang)
+        mid_x = shape.top + shape.run / 2.0 - dx
+        mid_z = (shape.height + shape.lip) / 2.0 - dz
+        for tag, side in (("lo", -1.0), ("hi", 1.0)):
+            _add_box_geom(
+                world,
+                f"{b['name']}_ramp_{tag}",
+                (cx + side * mid_x, cy),
+                mid_z,
+                half,
+                _BUMP_RGBA,
+                cost,
+                quat=_quat_about_y(side * ang),
+                intake=True,
+            )
         _add_box_geom(
             world,
             f"{b['name']}_crest",
             (cx, cy),
-            h - thick / 2.0,
-            (crest_hx, hy, thick / 2.0),
+            shape.height - thick / 2.0,
+            (shape.top, hy, thick / 2.0),
             _BUMP_RGBA,
             cost,
             intake=True,

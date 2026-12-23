@@ -510,16 +510,17 @@ def test_a_sideways_robot_strikes_with_the_end_of_its_roller():
     assert 4.029 - float(after.robot_pose[0, 0]) == pytest.approx(0.337, abs=0.06)
 
 
+# Middles of the CAD's ramp plates, which reach 0.928 m to each side.
 BUMPS = {
-    "bump_blue_low": (4.6256, 2.4000),
-    "bump_blue_high": (4.6256, 5.6690),
-    "bump_red_low": (11.9154, 2.4000),
-    "bump_red_high": (11.9154, 5.6690),
+    "bump_blue_low": (4.6256, 2.5123),
+    "bump_blue_high": (4.6256, 5.5567),
+    "bump_red_low": (11.9154, 2.5123),
+    "bump_red_high": (11.9154, 5.5567),
 }
 
 
 @pytest.mark.parametrize("name", BUMPS)
-def test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step(name):
+def test_the_bump_is_two_15_degree_ramps_to_0_165_from_a_15_mm_lip(name):
     cx, cy = BUMPS[name]
     sim = _sim((8.27, 4.03, 0.0))
     hit = np.zeros(1, dtype=np.int32)
@@ -528,13 +529,14 @@ def test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step(name):
         start, down = np.array([x, y, 1.0]), np.array([0.0, 0.0, -1.0])
         return 1.0 - mujoco.mj_ray(sim.model, sim._data, start, down, None, 1, -1, hit)
 
-    for y in (cy - 1.1, cy, cy + 1.1):
+    for y in (cy - 0.91, cy, cy + 0.91):
         for side in (-1.0, 1.0):
-            assert height(cx + side * 0.03, y) == pytest.approx(0.1654, abs=5e-4), "crest"
-            assert height(cx + side * 0.68, y) == pytest.approx(0.0, abs=5e-4), "past the toe"
-            slope = [height(cx + side * d, y) for d in np.arange(0.06, 0.661, 0.05)]
-            ideal = [0.1654 - math.tan(math.radians(15.0)) * (d - 0.05)
-                     for d in np.arange(0.06, 0.661, 0.05)]  # fmt: skip
+            assert height(cx + side * 0.003, y) == pytest.approx(0.1654, abs=5e-4), "crest"
+            assert height(cx + side * 0.563, y) == pytest.approx(0.0157, abs=5e-4), "lip"
+            assert height(cx + side * 0.565, y) == pytest.approx(0.0, abs=5e-4), "past the toe"
+            slope = [height(cx + side * d, y) for d in np.arange(0.01, 0.561, 0.05)]
+            ideal = [0.1654 - math.tan(math.radians(15.0)) * (d - 0.0041)
+                     for d in np.arange(0.01, 0.561, 0.05)]  # fmt: skip
             assert slope == pytest.approx(ideal, abs=1e-3), f"ramp at side {side:+.0f}, y={y:.2f}"
 
 
@@ -553,10 +555,10 @@ def test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m():
 
 
 TRENCHES = {
-    "trench_blue_low": (4.6256, 0.0500, 1.2774),
-    "trench_blue_high": (4.6256, 6.8056, 8.0190),
-    "trench_red_low": (11.9154, 0.0500, 1.2774),
-    "trench_red_high": (11.9154, 6.8056, 8.0190),
+    "trench_blue_low": (4.6256, 0.0500, 1.2786),
+    "trench_blue_high": (4.6256, 6.7904, 8.0190),
+    "trench_red_low": (11.9154, 0.0500, 1.2786),
+    "trench_red_high": (11.9154, 6.7904, 8.0190),
 }
 
 

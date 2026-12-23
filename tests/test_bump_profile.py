@@ -1,6 +1,6 @@
-"""The bumps' cross-section measured from the field CAD (scripts/measure_bump_profile.py), and how
-far the simulator's colliders are from it. The two tests named f_bump_x and f_bump_y and the one of
-the stored comparison pin today's difference: the commit that lands the fix replaces them."""
+"""The bumps' cross-section measured from the field CAD (scripts/measure_bump_profile.py), the
+colliders of the default field, which have it, and those of rebuilt_2026.toml, which stay wrong
+because old recordings and learned drivers name that file."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ GROUP = dict(zip(BUMPS, (1, 2, 3, 4), strict=True))
 CENTRE_X = {"blue": 4.6256, "red": 11.9154}
 DOWN = np.array([0.0, 0.0, -1.0])
 IN = 0.0254
+OLD_FIELD = REPO / "assets/field/rebuilt_2026.toml"
 
 
 @pytest.fixture(scope="module")
@@ -279,19 +280,28 @@ def test_a_cad_2_cm_out_of_the_field_frame_is_refused(tmp_path, monkeypatch, p0_
         bump.make_profile(p0_fixture("CAD-FIELD-GLB"), REPO / "assets/build/field")
 
 
-# --- the colliders of today -----------------------------------------------------------------
+# --- the colliders ------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def box_field():
+def _compiled(**config):
     from pwrdrive.config.models import Config
     from pwrdrive.core.model import build_model
 
-    model = build_model(Config())
+    model = build_model(Config(**config))
     assert model.nmesh == 0
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     return model, data
+
+
+@pytest.fixture(scope="module")
+def box_field():
+    return _compiled()
+
+
+@pytest.fixture(scope="module")
+def old_field():
+    return _compiled(field_file=OLD_FIELD)
 
 
 def _span(box_field, points: list[tuple[float, float]], axis: int, name: str):
@@ -307,72 +317,57 @@ def _span(box_field, points: list[tuple[float, float]], axis: int, name: str):
 
 
 @pytest.mark.parametrize("name", BUMPS)
-def test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad(
-    stored, box_field, name
-):
-    model, data = box_field
+def test_the_collider_has_the_cads_height_everywhere_along_x(stored, box_field, name):
     kept = stored["bumps"][name]
-    centre = CENTRE_X[name.split("_")[1]]
-    y = kept["sections"][5]["y_m"]
+    centre, y = CENTRE_X[name.split("_")[1]], kept["sections"][5]["y_m"]
     line = [(centre + i * 5e-4, y) for i in range(-1500, 1501)]
     lo, hi = _span(box_field, line, 0, name)
-    assert (lo - kept["toe_lo_x_m"]) * 1e3 == pytest.approx(-103.5, abs=0.6)
-    assert (hi - kept["toe_hi_x_m"]) * 1e3 == pytest.approx(103.5, abs=0.6)
-
-    for offset, collider, above_cad in (
-        (0.0, 165.42, None),
-        (0.049, 165.42, 12.03),
-        (0.054, 164.35, 12.30),
-        (0.300, 98.43, 12.30),
-        (0.560, 28.77, 12.30),
-        (0.566, 27.16, 27.16),
-        (0.660, 1.97, 1.97),
-    ):
-        for x in {centre - offset, centre + offset}:
-            z, geom = _ray_height(model, data, x, y)
-            assert geom.startswith(f"{name}_")
-            assert z == pytest.approx(collider, abs=0.05), f"collider, x = {x:.3f}"
-            if above_cad is not None:
-                i = (x - kept["x_start_m"]) / kept["x_step_m"]
-                there = np.interp(i, np.arange(len(kept["surface_z_mm"])), kept["surface_z_mm"])
-                assert z - there == pytest.approx(above_cad, abs=0.05), f"x = {x:.3f}"
+    assert (lo - kept["toe_lo_x_m"]) * 1e3 == pytest.approx(0.0, abs=0.6)
+    assert (hi - kept["toe_hi_x_m"]) * 1e3 == pytest.approx(0.0, abs=0.6)
+    for offset in (0.0, 0.003, 0.02, 0.05, 0.3, 0.56, 0.57, 0.66):
+        for x in (centre - offset, centre + offset):
+            cad = float(bump.outline_height(kept["outline_xz_m"], np.array([x]))[0]) * 1e3
+            z, _ = _ray_height(*box_field, x, y)
+            assert z == pytest.approx(cad, abs=0.05), f"x = {x:.3f}"
 
 
 @pytest.mark.parametrize("name", BUMPS)
-def test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub(
-    stored, box_field, name
-):
-    """Cut 0.62 m from the bump's centre, where the CAD has carpet: there the collider stands out
-    in front of the TRENCH leg and the HUB, whose faces are at 0.597 m."""
+def test_the_collider_is_as_wide_as_the_cads_ramp_plates(stored, box_field, name):
     kept = stored["bumps"][name]
+    boxes = [box_field[0].geom(f"{name}_{part}") for part in ("ramp_lo", "crest", "ramp_hi")]
+    for box in boxes:
+        ends = box.pos[1] - box.size[1], box.pos[1] + box.size[1]
+        assert ends == pytest.approx((kept["y_lo_m"], kept["y_hi_m"]), abs=1.5e-4)
+    # In front of the HUB and the TRENCH leg, whose faces are at 0.597 m, there is carpet.
     x = CENTRE_X[name.split("_")[1]] - 0.62
-    first = kept["y_lo_m"] - 0.4
-    lo, hi = _span(box_field, [(x, first + i * 5e-4) for i in range(5400)], 1, name)
-    past = ((kept["y_lo_m"] - lo) * 1e3, (hi - kept["y_hi_m"]) * 1e3)
-    leg_then_hub = past if name.endswith("low") else past[::-1]
-    assert leg_then_hub == pytest.approx((300.8, 76.2), abs=0.6)
-    for y in (lo + 0.01, hi - 0.01):
-        z, geom = _ray_height(*box_field, x, y)
-        assert geom == f"{name}_ramp_lo"
-        assert z == pytest.approx(12.69, abs=0.05)
-    i = round((x - kept["x_start_m"]) / kept["x_step_m"])
-    assert [s["z_mm"][i] for s in kept["sections"]] == [0.0] * 11
+    for y in np.arange(kept["y_lo_m"] - 0.4, kept["y_hi_m"] + 0.4, 0.01):
+        assert _ray_height(*box_field, x, y)[0] == pytest.approx(0.0, abs=0.01), f"y = {y:.3f}"
 
 
-def test_the_stored_comparison_is_of_the_present_colliders(p0_fixture, stored, box_field):
-    folder = p0_fixture("BUMP-COLLIDER-P0")
-    kept = json.loads((folder / "comparison.json").read_text())
+def test_no_part_of_the_default_fields_bumps_is_off_the_cad(stored, box_field):
     live = bump.make_comparison(stored, box_field[0], 0.0445)
+    for name in BUMPS:
+        x, y = live["bumps"][name]["F-BUMP-X"], live["bumps"][name]["F-BUMP-Y"]
+        assert x.pop("ramp_angle_deg") == pytest.approx(0.0, abs=0.01)
+        x.pop("surface_highest_above_cad_at_x_m")
+        # At the toe itself the two outlines step 15 mm within a hundredth of a millimetre.
+        for edge in ("surface_highest_above_cad_mm", "surface_deepest_below_cad_mm"):
+            assert abs(x.pop(edge)) < 15.5
+        assert max(map(abs, x.values())) < 0.1, x
+        assert max(abs(y[k]) for k in ("width_y_mm", "y_lo_mm", "y_hi_mm")) < 0.15, y
+
+
+def test_the_old_field_still_has_the_bumps_its_recordings_were_made_on(
+    p0_fixture, stored, old_field
+):
+    kept = json.loads((p0_fixture("BUMP-COLLIDER-P0") / "comparison.json").read_text())
+    live = bump.make_comparison(stored, old_field[0], 0.0445)
     assert kept["wheel_radius_m"] == 0.0445
     for name in BUMPS:
         x, y = kept["bumps"][name]["F-BUMP-X"], kept["bumps"][name]["F-BUMP-Y"]
         assert live["bumps"][name]["F-BUMP-X"] == pytest.approx(x, abs=2e-3)
         assert x["depth_x_mm"] == pytest.approx(207.08, abs=0.01)
         assert x["crest_width_mm"] == pytest.approx(91.84, abs=0.01)
-        assert x["surface_over_the_ramps_mm"] == pytest.approx(12.30, abs=0.01)
-        assert x["wheel_ride_highest_above_cad_mm"] == pytest.approx(20.28, abs=0.02)
-        assert x["surface_highest_above_cad_mm"] == pytest.approx(27.74, abs=0.01)
-        assert abs(x["height_mm"]) < 0.01 and abs(x["ramp_angle_deg"]) < 0.001
         assert y["width_y_mm"] == pytest.approx(377.04, abs=0.01)
         assert live["bumps"][name]["F-BUMP-Y"]["width_y_mm"] == y["width_y_mm"]
 
@@ -394,7 +389,8 @@ def test_two_runs_write_the_same_bytes_and_draw_both_profiles(tmp_path, stored):
         out = tmp_path / seed
         for command in (
             ["profile", out / "bump_profile.json"],
-            ["compare", out / "plots", "--profile", out / "bump_profile.json"],
+            ["compare", out / "plots", "--profile", out / "bump_profile.json",
+             "--field-file", OLD_FIELD],
         ):
             done = subprocess.run(
                 [sys.executable, REPO / "scripts/measure_bump_profile.py", *command],

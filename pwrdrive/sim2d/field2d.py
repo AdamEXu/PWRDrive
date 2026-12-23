@@ -1,4 +1,4 @@
-"""Bake `assets/field/rebuilt_2026.toml` into plan-view collision geometry.
+"""Bake `assets/field/rebuilt_2026_v2.toml` into plan-view collision geometry.
 
 Parsed with `tomllib` directly rather than through `core.model.load_field`: the TOML is
 the source of truth, and sim2d must not pull MuJoCo (or `pwrdrive.config`) into its import
@@ -9,23 +9,19 @@ Everything is world-frame and axis-aligned, so a robot-vs-static test is OBB-vs-
 
 from __future__ import annotations
 
-import math
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.bump_shape import bump_shape
 from pwrdrive.core.model import trench_legs
 
 from .dynamics import FLOAT
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
-
-# The BUMP builder in core/model.py fits two `ramp_angle_deg` ramps plus a flat crest, so
-# the plan-view footprint is 2*run + 2*crest_hx and not the CAD `depth_x`.
-_BUMP_CREST_HX = 0.05
+DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,8 +68,7 @@ def load_field2d(path: str | Path = DEFAULT_FIELD) -> Field2D:
 
     for b in raw.get("bumps", []):
         cx, cy = b["center"]
-        run = float(b["height"]) / math.tan(math.radians(float(b["ramp_angle_deg"])))
-        add(b["name"], float(cx), float(cy), run + _BUMP_CREST_HX, float(b["width_y"]) / 2.0)
+        add(b["name"], float(cx), float(cy), bump_shape(b).half_depth, float(b["width_y"]) / 2.0)
 
     gates: list[tuple[float, float, float, float]] = []
     gate_names: list[str] = []
