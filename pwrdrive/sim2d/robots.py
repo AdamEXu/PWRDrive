@@ -1,5 +1,5 @@
 """Bumper outlines of real robots, from `assets/robots/bumpers.toml`, whose head describes the
-format. What collides and what is observed both come from here."""
+format, and `catalogue.toml`, which `catalogue.py` writes. What collides and what is observed both come from here."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ import numpy as np
 from .physics import MAX_PARTS, MAX_VERTS, Shapes
 
 TABLE = Path(__file__).resolve().parents[2] / "assets" / "robots" / "bumpers.toml"
+CATALOGUE = TABLE.with_name("catalogue.toml")
+OUR_TEAM = 4765
 SIDES = ("front", "left", "rear", "right")
 GAP, SEEN, BLOCKED = 0, 1, 2
 MAX_SPANS = 24
@@ -32,6 +34,7 @@ class Robots:
     mass: np.ndarray  # (K,) NaN where the table does not say
     moi: np.ndarray
     weight: np.ndarray  # (K,) sums to 1
+    ours: np.ndarray  # (K,) weights again, of our own robot alone; all of them if it is not there
 
     def index(self, name: str) -> int:
         return self.names.index(name)
@@ -119,9 +122,10 @@ def _spans(entry: dict):
     return out
 
 
-def load_robots(path: str | Path = TABLE, names=None) -> Robots:
-    with Path(path).open("rb") as fh:
-        table = tomllib.load(fh)["robot"]
+def load_robots(path: str | Path | None = None, names=None) -> Robots:
+    table = []
+    for file in (TABLE, CATALOGUE) if path is None else (path,):
+        table += tomllib.loads(Path(file).read_text())["robot"]
     if names is not None:
         table = [next(e for e in table if e["name"] == n) for n in names]
     n = len(table)
@@ -140,6 +144,8 @@ def load_robots(path: str | Path = TABLE, names=None) -> Robots:
         s = _spans(e)
         spans[k, : len(s)], n_spans[k] = s, len(s)
     weight = np.array([float(e.get("weight", 1.0)) for e in table])
+    ours = weight * np.array([e["team"] == OUR_TEAM for e in table])
+    ours = ours if ours.any() else weight
     optional = lambda key: np.array([float(e.get(key, np.nan)) for e in table])  # noqa: E731
     return Robots(
         names=tuple(e["name"] for e in table),
@@ -147,4 +153,5 @@ def load_robots(path: str | Path = TABLE, names=None) -> Robots:
                       np.nan_to_num(optional("height"), nan=0.0) >= CEILING),
         spans=spans, n_spans=n_spans, size=np.array([e["bumper"] for e in table], float),
         mass=optional("mass"), moi=optional("moi"), weight=weight / weight.sum(),
+        ours=ours / ours.sum(),
     )  # fmt: skip

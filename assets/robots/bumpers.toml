@@ -1,4 +1,5 @@
 # Bumper outlines of real robots, for the 2D training simulator. Only robots that exist go in here.
+# Our own are here; catalogue.toml has the other teams', converted from their published CAD.
 #
 # Metres, in the robot's frame: origin at the middle of the frame, x forward, y left. One [[robot]]
 # table per robot and state it drives around in.
@@ -29,6 +30,7 @@
 name = "4765 intake idle"
 team = 4765
 season = 2026
+weight = 0.3333  # three states of one robot
 source = "pwrdrive/config/models.py RobotParams, core/model.py intake_collider_pose(wrist_u_mid)"
 frame = [0.5842, 0.5842]
 bumper = [0.9144, 0.9144]
@@ -42,6 +44,7 @@ soft = true
 name = "4765 intake down"
 team = 4765
 season = 2026
+weight = 0.3333  # three states of one robot
 source = "pwrdrive/config/models.py RobotParams, core/model.py intake_collider_pose(wrist_u_bottom)"
 frame = [0.5842, 0.5842]
 bumper = [0.9144, 0.9144]
@@ -56,6 +59,7 @@ soft = true
 name = "4765 intake stowed"
 team = 4765
 season = 2026
+weight = 0.3333  # three states of one robot
 source = "pwrdrive/config/models.py RobotParams; at wrist_u_top the intake is inside the bumper outline"
 frame = [0.5842, 0.5842]
 bumper = [0.9144, 0.9144]

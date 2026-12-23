@@ -14,7 +14,7 @@ import numpy as np
 from pwrdrive.config.models import RobotParams
 from pwrdrive.sim2d import physics as ph
 from pwrdrive.sim2d.bumpers import CREST, IDLE_AMPS, load_bump, motor
-from pwrdrive.sim2d.robots import TABLE, load_robots
+from pwrdrive.sim2d.robots import load_robots
 
 from .contact import TOUCH_GAP
 from .geometry import njit
@@ -51,7 +51,7 @@ BUMPERS = np.dtype(
         ("on", "i8"), ("detected", "i8"), ("pose_error", "i8"),
         ("tags", "f8", (MAX_TAGS, 3)), ("n_tags", "i8"), ("touch_gap", "f8"), ("kinds", "i8"),
         ("motor", "f8", (len(ph.Motor._fields),)), ("bump", "f8", (len(ph.BUMP_KEYS),)),
-        ("cdf", "f8", (MAX_KINDS,)), ("half", "f8", (MAX_KINDS,)),
+        ("cdf", "f8", (MAX_KINDS,)), ("our_cdf", "f8", (MAX_KINDS,)), ("half", "f8", (MAX_KINDS,)),
         ("mass", "f8", (MAX_KINDS,)), ("moi", "f8", (MAX_KINDS,)),  # NaN: drawn
         ("verts", "f8", (*_ROW, ph.MAX_VERTS, 2)), ("count", "i8", _ROW), ("radius", "f8", _ROW),
         ("soft", "f8", _ROW), ("parts", "i8", (MAX_KINDS,)), ("reach", "f8", (MAX_KINDS,)),
@@ -74,15 +74,16 @@ def bumper_record(
         r["pose_error"], r["n_tags"], r["tags"][: len(t)] = 1, len(t), t
     if not on:
         return out
-    t = load_robots(table or TABLE)
+    t = load_robots(table)
     n = len(t.names)
     if n > MAX_KINDS:
         raise ValueError(f"{n} robots in the table, at most {MAX_KINDS}")
     # A robot's top speed is the arena's to draw, and its commands are clipped to it there.
     r["motor"] = motor()._replace(max_vel=1e9, max_omega=1e9)
     r["bump"], r["kinds"] = load_bump(), n
-    r["cdf"] = 1.0
+    r["cdf"] = r["our_cdf"] = 1.0
     r["cdf"][: n - 1] = np.cumsum(t.weight)[:-1]
+    r["our_cdf"][: n - 1] = np.cumsum(t.ours)[:-1]
     r["half"][:n], r["mass"][:n], r["moi"][:n] = 0.5 * t.size.max(1), t.mass, t.moi
     for k, a in t.shapes._asdict().items():
         r[k][:n] = a

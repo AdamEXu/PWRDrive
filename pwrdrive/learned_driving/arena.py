@@ -78,7 +78,7 @@ class ArenaEnv:
             raise ValueError("a detector needs real outlines: ArenaConfig(physics='mujoco')")
         self.detector = detector
         self._see_fuel, self.fuel = fuel, None
-        self.robots = load_robots(*([self.config.robots] if self.config.robots else []))
+        self.robots = load_robots(self.config.robots)
         self.num_worlds = n = int(num_worlds)
         self.threads = int(threads)
         self.field = load_field(self.config.field_path, **self.config.field_options)

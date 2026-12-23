@@ -471,7 +471,7 @@ def _equip(w, K, i):
         ranges, noise = np.empty((5, 2)), np.empty((3, 4))
         for k in range(5):
             ranges[k] = K.rand[_TORQUE[k]]
-        kind = _pick(w, B.cdf)
+        kind = _pick(w, B.our_cdf if i == 0 else B.cdf)
         for k in range(12):
             noise[k // 4, k % 4] = _rnd(w)
         equip(w, B, i, kind, ranges, noise)

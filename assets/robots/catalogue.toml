@@ -1,0 +1,427 @@
+# Written by `python -m pwrdrive.sim2d.catalogue`; do not edit. Format: bumpers.toml.
+# Source: frc-cad, 52 robots with all four sides measured in published CAD.
+# Left out: 2022-4276, 2025-695, 2026-1114, 2026-2183, 2026-341, 2026-5907, 2026-5940, 2026-7525.
+# In the CAD something reaches over the bumper, and is not here: 2025-2046, 2025-5940, 2025-9496, 2026-157, 2026-1768, 2026-1833, 2026-201, 2026-316, 2026-359, 2026-3928, 2026-4322, 2026-4458, 2026-48, 2026-4909, 2026-5847, 2026-6672, 2026-7415, 2026-7520, 2026-7769, 2026-971.
+
+[[robot]]
+name = "2022-1086"
+team = 1086
+season = 2022
+source = "https://cad.onshape.com/documents/89a8083ba5c0b6e06bcf6266/w/b213cb4a4cf8fa36a2ae135b/e/fe6ef3a39e9478d3b0e0b0c5"
+frame = [0.7094, 0.762]
+bumper = [0.8745, 0.9271]
+
+[[robot]]
+name = "2022-3636"
+team = 3636
+season = 2022
+source = "https://cad.onshape.com/documents/cd0b0e474e581bdfec4f150d/w/373f57dad67277118d0ce57f/e/dd357f53e6ab22977fc86490"
+frame = [0.6174, 0.6096]
+bumper = [0.7894, 0.7816]
+
+[[robot]]
+name = "2022-3737"
+team = 3737
+season = 2022
+source = "https://drive.google.com/file/d/1LDAS35iw2-6rUHJazYrJKqEGVGmSbJXe/view"
+frame = [0.5778, 0.5778]
+bumper = [0.7546, 0.7556]
+
+[[robot]]
+name = "2022-971"
+team = 971
+season = 2022
+source = "https://drive.google.com/file/d/1uxvK76aKDBNADwnMVxl_oWVrOt-Dhy2k/view"
+frame = [0.8001, 0.7112]
+bumper = [0.9699, 0.8771]
+covered = { front = [[-0.4385, -0.1274], [0.1266, 0.4385]], rear = [[-0.4385, -0.1274], [0.1266, 0.4385]] }
+
+[[robot]]
+name = "2023-1351"
+team = 1351
+season = 2023
+source = "https://drive.google.com/file/d/1kPsPrjOtT9EPIJYy_agw8PhOEmRPA7Kb/view"
+frame = [0.7747, 0.6985]
+bumper = [0.954, 0.8778]
+
+[[robot]]
+name = "2023-1561"
+team = 1561
+season = 2023
+source = "https://www.chiefdelphi.com/uploads/short-url/wcZ0YkOvnbq33bkLLqD6hK16Kk.zip"
+frame = [0.6096, 0.6096]
+bumper = [0.7816, 0.7816]
+
+[[robot]]
+name = "2023-2930"
+team = 2930
+season = 2023
+source = "https://drive.google.com/file/d/1-RHimUhgwWhFFx_4RxFLTzVEJa4CbHRZ/view"
+frame = [0.762, 0.7112]
+bumper = [0.9335, 0.8827]
+covered = { front = [[-0.44135, -0.1816], [0.1804, 0.44135]] }
+
+[[robot]]
+name = "2023-3737"
+team = 3737
+season = 2023
+source = "https://drive.google.com/file/d/11te_XwlT0fNJFfDB7iec37Yp7l76FgbY/view"
+frame = [0.6604, 0.6604]
+bumper = [0.8372, 0.8367]
+covered = { left = [[-0.4186, -0.1004], [0.1016, 0.4186]], right = [[-0.4186, -0.1004], [0.1016, 0.4186]] }
+
+[[robot]]
+name = "2023-6036"
+team = 6036
+season = 2023
+source = "https://drive.google.com/file/d/1NGKDbl50dAI0oS8JyQaHTgHGxmoA06Pc/view"
+frame = [0.6604, 0.6604]
+bumper = [0.8255, 0.8255]
+
+[[robot]]
+name = "2023-695"
+team = 695
+season = 2023
+source = "https://drive.google.com/drive/u/0/folders/1TTBJ3Udoh8VtAJ_OmpfxvGBt6YsrLZ8v"
+frame = [0.6858, 0.762]
+bumper = [0.859, 0.9352]
+covered = { front = [[-0.4676, -0.1794], [0.1806, 0.4676]] }
+
+[[robot]]
+name = "2023-971"
+team = 971
+season = 2023
+source = "https://drive.google.com/file/d/1s7Z9-QYhedi_05lAbziwdVuUnUXy9ubw/view"
+frame = [0.8128, 0.635]
+bumper = [0.9868, 0.8026]
+
+[[robot]]
+name = "2024-3467"
+team = 3467
+season = 2024
+source = "https://cad.onshape.com/documents/2fc7c67cf0caa47d6fd88b44/w/50f8171b9e5f18a6a9f1f1d8/e/6bf3af59f010e7afe9e0d482"
+frame = [0.7967, 0.6604]
+bumper = [0.9524, 0.8255]
+
+[[robot]]
+name = "2024-3737"
+team = 3737
+season = 2024
+source = "https://drive.google.com/file/d/1yJXFcdZgWQJaRmGHb_nTe4l_pQylskT5/view"
+frame = [0.6858, 0.6858]
+bumper = [0.8625, 0.8621]
+
+[[robot]]
+name = "2024-4469"
+team = 4469
+season = 2024
+source = "https://github.com/Team4469/Public-CAD"
+frame = [0.6858, 0.6858]
+bumper = [0.858, 0.858]
+
+[[robot]]
+name = "2024-4828"
+team = 4828
+season = 2024
+source = "https://cad.onshape.com/documents/5f509c0eb99a21f4f3b5c307/w/5a24af5198ae222a44753e9a/e/06cfb02f30d826ebf970c9a0"
+frame = [0.7907, 0.6604]
+bumper = [0.9559, 0.8256]
+
+[[robot]]
+name = "2024-5951"
+team = 5951
+season = 2024
+source = "https://drive.google.com/file/d/1HEfDfLkY6gDCBJVPUDwYwBuv07WcLEsE"
+frame = [0.7874, 0.7239]
+bumper = [0.9464, 0.8956]
+
+[[robot]]
+name = "2024-6328"
+team = 6328
+season = 2024
+source = "https://cad.onshape.com/documents/9835aac8853d62a08e3c07ca/w/f30aeffcca5908da5dfd5c99/e/f183765154c242ac19e7644d"
+frame = [0.762, 0.6604]
+bumper = [0.9411, 0.8395]
+
+[[robot]]
+name = "2025-1153"
+team = 1153
+season = 2025
+source = "https://cad.onshape.com/documents/0c941b8ba82f0478778218c8/w/869934382d3f497294f1e886/e/0accb6313ed5fe4afa0c8d8a"
+frame = [0.762, 0.6604]
+bumper = [0.9398, 0.8382]
+
+[[robot]]
+name = "2025-157"
+team = 157
+season = 2025
+source = "https://cad.onshape.com/documents/65a113ad4843d80cef38fdd8/w/857e7303a959f6a665ef3525/e/8936206023231708ad1c1afd"
+frame = [0.7112, 0.7112]
+bumper = [0.9144, 0.9144]
+
+[[robot]]
+name = "2025-2046"
+team = 2046
+season = 2025
+source = "https://drive.google.com/file/d/1I0K9taomuksYMKQDAjpI5XGw-cMnoTFW/view?usp=sharing"
+frame = [0.6604, 0.6604]
+bumper = [0.8658, 0.8658]
+
+[[robot]]
+name = "2025-3005"
+team = 3005
+season = 2025
+source = "https://cad.onshape.com/documents/be7ecb57773083221899273d/w/3ffbf14ecde31212fdcb4a6a/e/fe6648ecf44d2b65b2b452a4"
+frame = [0.7366, 0.7366]
+bumper = [0.9148, 0.9148]
+
+[[robot]]
+name = "2025-3847"
+team = 3847
+season = 2025
+source = "https://cad.onshape.com/documents/605debf30bd71b8cde35881a/w/157d42623968b94213e2a5a8/e/0042ce6bf899d150bea87d7a"
+frame = [0.7366, 0.7366]
+bumper = [0.9284, 0.9284]
+
+[[robot]]
+name = "2025-4192"
+team = 4192
+season = 2025
+source = "https://cad.onshape.com/documents/e1c3d5fdb731627d303cef4c/w/8e6559f9ed16faf57bf23ed0/e/0e132e03b667471f1c3ee8d3"
+frame = [0.7112, 0.7112]
+bumper = [0.9271, 0.9271]
+
+[[robot]]
+name = "2025-4561"
+team = 4561
+season = 2025
+source = "https://cad.onshape.com/documents/d961a4e3c2e5d964526bacff/w/05ec8541344b5954b95967ef/e/356f303be9fea256e4689dfb"
+frame = [0.6604, 0.6604]
+bumper = [0.8107, 0.8107]
+
+[[robot]]
+name = "2025-4795"
+team = 4795
+season = 2025
+source = "https://cad.onshape.com/documents/5821b00fafae5c3d14502e6b/w/d4d248ca2f1964e935b1d084/e/143b7ba14c391cfece245a40"
+frame = [0.7112, 0.7112]
+bumper = [0.9176, 0.9303]
+
+[[robot]]
+name = "2025-525"
+team = 525
+season = 2025
+source = "https://cad.onshape.com/documents/00996c32c2530410077700ee/w/75b0b0d86b805db76708d293/e/911cf7b98ed12424c8bfaf6c"
+frame = [0.7874, 0.6858]
+bumper = [0.9335, 0.8318]
+
+[[robot]]
+name = "2025-5940"
+team = 5940
+season = 2025
+source = "https://cad.onshape.com/documents/96a5f9f437337066b2987626/w/9644a0c5069d0349ab3cf5a6/e/01df3e1fb18f1f03077c9c5d"
+frame = [0.7366, 0.7366]
+bumper = [0.9171, 0.9171]
+
+[[robot]]
+name = "2025-9432"
+team = 9432
+season = 2025
+source = "https://cad.onshape.com/documents/3f8584ec0b337fcb95287553/w/a1e73a587cbdf56c683bef8d/e/306408c775c59de73892bf56"
+frame = [0.7493, 0.7493]
+bumper = [0.9398, 0.9398]
+
+[[robot]]
+name = "2025-9496"
+team = 9496
+season = 2025
+source = "https://cad.onshape.com/documents/252eb205bc1699323c399c2a/w/52c536258375c75fa1eb94d0/e/9f7ebb6dd6e0f50473c3d0d4"
+frame = [0.762, 0.6858]
+bumper = [0.9334, 0.8572]
+
+[[robot]]
+name = "2025-955"
+team = 955
+season = 2025
+source = "https://cad.onshape.com/documents/e0118a7c3cf53e65a9c1ef78/w/ba6b5352d34b425628f77189/e/72625765dff5d0309f2efc12"
+frame = [0.7112, 0.7112]
+bumper = [0.8795, 0.8795]
+
+[[robot]]
+name = "2026-1156"
+team = 1156
+season = 2026
+source = "https://cad.onshape.com/documents/96bff94aa06158572d9954cd/w/156a28a4c439f1f7e5f3bf04/e/3a4d945dab8b9e666f1c061c"
+frame = [0.6604, 0.7112]
+bumper = [0.8332, 0.8774]
+
+[[robot]]
+name = "2026-157"
+team = 157
+season = 2026
+source = "https://cad.onshape.com/documents/f28149a0dbe38d4ba2c26773/w/e3e65dff62ee3dc07dd95967/e/a9156226728afc2545be13d2"
+frame = [0.6858, 0.6858]
+bumper = [0.8382, 0.8509]
+
+[[robot]]
+name = "2026-1678"
+team = 1678
+season = 2026
+source = "https://1678.onshape.com/documents/acdaaf42764a293a9452326d/w/f887ef4c6a254c09c73344c3/e/a9684fa7665096e977b19c44"
+frame = [0.6858, 0.6858]
+bumper = [0.8128, 0.8191]
+
+[[robot]]
+name = "2026-1768"
+team = 1768
+season = 2026
+source = "https://cad.onshape.com/documents/1d7aacb3a29f34b87ae45925/w/a8253a3979c6079645b4adc6/e/827e613aac03210899b7cdc6"
+frame = [0.6858, 0.6858]
+bumper = [0.8387, 0.8387]
+
+[[robot]]
+name = "2026-1833"
+team = 1833
+season = 2026
+source = "https://cad.onshape.com/documents/11b1fc83786708b81b063e5c/w/a7854643bff51f67974cba0b/e/82ecb4d9374be4387f3eecba"
+frame = [0.6096, 0.762]
+bumper = [0.7853, 0.9377]
+
+[[robot]]
+name = "2026-190"
+team = 190
+season = 2026
+source = "https://frc190.onshape.com/documents/b452dd5a31bf95c6384826fb/v/9a4c2c25c61eed3915122777/e/934f62b4a3bd58acfff00615"
+frame = [0.5842, 0.8001]
+bumper = [0.7049, 0.9334]
+
+[[robot]]
+name = "2026-201"
+team = 201
+season = 2026
+source = "https://cad.onshape.com/documents/26fab4a887866e07164e2325/w/7bf6b0012bb4ffaedd39973d/e/c33d93ec1706a28d1d773081"
+frame = [0.6858, 0.6985]
+bumper = [0.8382, 0.8636]
+
+[[robot]]
+name = "2026-316"
+team = 316
+season = 2026
+source = "https://cad.onshape.com/documents/cd8b73404035ab18fe1b60d0/w/e6ca12871e71f66cff1e4245/e/466b6cb394cbb0f74cdbca28"
+frame = [0.6858, 0.6858]
+bumper = [0.8615, 0.8615]
+
+[[robot]]
+name = "2026-359"
+team = 359
+season = 2026
+source = "https://cad.onshape.com/documents/35224a4c458071af6493e731/w/90f22522cb903c559f49ab11/e/6e5c04726aaa7861a47a10ef"
+frame = [0.6604, 0.7112]
+bumper = [0.8018, 0.8556]
+covered = { rear = [[-0.4278, -0.0022], [0.2178, 0.4278]] }
+
+[[robot]]
+name = "2026-3928"
+team = 3928
+season = 2026
+source = "https://cad.onshape.com/documents/57c9f32575b97450a6090cdb/w/05c87b094e9a536a82f6159e/e/475266d70d4d89294ebea1cd"
+frame = [0.6858, 0.6858]
+bumper = [0.8652, 0.8652]
+
+[[robot]]
+name = "2026-4322"
+team = 4322
+season = 2026
+source = "https://cad.onshape.com/documents/95f806f50e970fb32a3c9990/w/3f309de42e15f651c77dfd24/e/87c1cc7424f75ad809a68c68"
+frame = [0.635, 0.7366]
+bumper = [0.8106, 0.9122]
+
+[[robot]]
+name = "2026-4458"
+team = 4458
+season = 2026
+source = "https://cad.onshape.com/documents/5e5141bd81d9dea2d4d1a2d0/w/fb2628996a8d7ccc51171447/e/fc0eb8928313a0137f8ca45e"
+frame = [0.635, 0.762]
+bumper = [0.8006, 0.9276]
+
+[[robot]]
+name = "2026-48"
+team = 48
+season = 2026
+source = "https://cad.onshape.com/documents/98f73ded090c7e80c7793461/w/ef23bef929c7abf79a52b0d6/e/136a08ee3fd0e9728be3aee1"
+frame = [0.6096, 0.7493]
+bumper = [0.7874, 0.9334]
+
+[[robot]]
+name = "2026-4909"
+team = 4909
+season = 2026
+source = "https://cad.onshape.com/documents/2ec3fd9d4842a38744a521db/w/64d435649570c849ad8770f4/e/823a689cb08434e3ff526614"
+frame = [0.6604, 0.6604]
+bumper = [0.8382, 0.8382]
+
+[[robot]]
+name = "2026-5847"
+team = 5847
+season = 2026
+source = "https://cad.onshape.com/documents/b3b80a0c9175b5a0ee25425b/w/2b07bdefe096281bb4078f86/e/c5bedd0778fb20f3b6c49943"
+frame = [0.6096, 0.762]
+bumper = [0.8001, 0.9589]
+
+[[robot]]
+name = "2026-6672"
+team = 6672
+season = 2026
+source = "https://cad.onshape.com/documents/c8f7278d84c0d231b4ae782c/w/32ba4de6819aba4f14857523/e/4f4804f7c4c66c747eefa67f"
+frame = [0.6286, 0.762]
+bumper = [0.7953, 0.9398]
+
+[[robot]]
+name = "2026-7415"
+team = 7415
+season = 2026
+source = "https://cad.onshape.com/documents/d7e50bc5f2f3accc3e502b3e/w/6c7c691839b17298be38e609/e/a406643d94e0f4b9284c165c"
+frame = [0.5969, 0.7874]
+bumper = [0.7207, 0.9239]
+
+[[robot]]
+name = "2026-7520"
+team = 7520
+season = 2026
+source = "https://cad.onshape.com/documents/9de0e9a4a2faeafaebe8c0af/w/b512b0328cbf16796662a9fc/e/bae9babf24ae6d76d7ecd89d"
+frame = [0.7176, 0.6731]
+bumper = [0.87, 0.8255]
+
+[[robot]]
+name = "2026-7769"
+team = 7769
+season = 2026
+source = "https://ostcse.onshape.com/documents/692fc43a78732f76f6a7fc01/w/68c7f5631809df4361fcb808/e/ae1887b4c2531db24673e5e9"
+frame = [0.635, 0.7366]
+bumper = [0.8176, 0.9192]
+covered = { rear = [[-0.4596, -0.2094], [0.2106, 0.4596]] }
+
+[[robot]]
+name = "2026-9470"
+team = 9470
+season = 2026
+source = "https://cad.onshape.com/documents/df5df9d647afc82eacfe76aa/w/20fc10e9586929e958bf55cb/e/e5fa7af36676060afb455bc2"
+frame = [0.6858, 0.6858]
+bumper = [0.8355, 0.8355]
+
+[[robot]]
+name = "2026-967"
+team = 967
+season = 2026
+source = "https://cad.onshape.com/documents/ded189b090f487d968a15bfe/w/c01e587345dae4c1d9240872/e/b30aa75056a99d802709fd6a"
+frame = [0.635, 0.635]
+bumper = [0.8065, 0.8065]
+covered = { front = [[-0.4032, -0.1767], [0.1792, 0.4032]] }
+
+[[robot]]
+name = "2026-971"
+team = 971
+season = 2026
+source = "https://frc971.onshape.com/documents/cabaa0c1c77517916df80783/w/48cb057db38a03cc202ff44e/e/96844befd4591dac162d657b"
+frame = [0.6223, 0.7493]
+bumper = [0.7874, 0.9144]

@@ -101,5 +101,30 @@ def test_a_gap_in_the_bumper_is_a_gap(tmp_path):
 
 def test_the_table_holds_real_robots_only():
     t = load_robots()
-    assert all(name.startswith("4765 ") for name in t.names) or len(t.names) > 3
+    ours = [n.startswith("4765 ") for n in t.names]
+    assert sum(ours) == 3 and len(t.names) > 30
+    np.testing.assert_allclose(t.ours, np.array(ours) / 3)
+    assert t.weight[ours].sum() == pytest.approx(t.weight[~np.array(ours)][0], rel=1e-3)
     assert (t.size > 0.6).all() and (t.size < 1.2).all()
+
+
+def test_the_arena_draws_our_robot_first_and_any_robot_after_it():
+    from pwrdrive.learned_driving.arena import ArenaEnv
+    from pwrdrive.learned_driving.arena_config import ArenaConfig, Lineup
+    from pwrdrive.learned_driving.human_config import game
+
+    e = ArenaEnv(200, ArenaConfig(field_path=game("2026").field_path, physics="mujoco"), threads=1)
+    e.reset(5, lineups=Lineup.MATCH)
+    kind = e.state["b_kind"][:, 0].copy()
+    here = np.arange(kind.shape[1]) < e.state["n"][:, None]
+    assert set(kind[:, 0]) == {0, 1, 2}
+    assert len(set(kind[here])) > 30
+    e.reset(5, lineups=Lineup.MATCH)
+    np.testing.assert_array_equal(e.state["b_kind"][:, 0], kind)
+
+
+def test_the_catalogue_is_converted_side_by_side():
+    from pwrdrive.sim2d.catalogue import covered
+
+    at = {"length": 1000, "covered": [[0, 200], [210, 300], [600, 1000]]}
+    assert covered("front", at) == [[-0.5, -0.1], [0.2, 0.5]]
