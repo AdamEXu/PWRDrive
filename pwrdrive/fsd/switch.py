@@ -14,6 +14,7 @@ from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 from .field_map import FieldMap
 from .pilot import Pilot
 from .rig import apply, fire_at_once
+from .shown import overlay
 
 
 class Switch:
@@ -89,17 +90,4 @@ class Switch:
 
     def overlay(self, state) -> dict:
         """The fields of `HudOverlayState` that show it."""
-        if not self.engaged:
-            return {}
-        p = self.pilot
-        speed = math.hypot(*state.robot_vel[self.robot, :2])
-        goals = [g for g in (p.goal, p.beyond) if g is not None]
-        doing = "" if p.goal is None else f"to {p.goal.kind.value}"
-        return {
-            "fsd_path": () if p.path is None else tuple(map(tuple, p.path.xy.tolist())),
-            "fsd_goals": tuple(
-                (g.x, g.y, g.kind.value if k == 0 else f"then {g.kind.value}")
-                for k, g in enumerate(goals)
-            ),
-            "fsd_status": f"SELF-DRIVING {doing}   {speed:.1f} m/s   T = off",
-        }
+        return overlay(self.pilot, state) if self.engaged else {}
