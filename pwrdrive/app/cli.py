@@ -61,7 +61,7 @@ _MESH_FALLBACK_TOAST = "no camera feeds: run `make assets` to build CAD meshes"
 # cameras. Say that rather than the mesh remedy, which is not the reason here.
 _DRIVER_NO_FEEDS_TOAST = "no feed panel in the driver view (run with --view topdown)"
 _STICK_LOST_TOAST = "FLIGHTSTICK LOST: robot stopped until it is back"
-_REFUSED_TOAST = "hold {} too: the robot takes balls in only while it fires"
+_REFUSED_TOAST = "hold {} too: intake needs fire"
 # Fuller console line (not width-constrained like the on-screen toast).
 _MESH_FALLBACK_CONSOLE = (
     "meshes not built — running primitives (no camera feeds). "
