@@ -166,7 +166,7 @@ class Moving:
         v, across = MOVES[c]
         side = float(rng.choice((-1, 1)))
         x, y = (
-            BLUE_HUB[0] - (2.8 if across else 2.2 if v > 0 else 2.65),
+            BLUE_HUB[0] - (2.8 if across else 1.95 if v > 0 else 2.65),
             BLUE_HUB[1] + rng.uniform(-0.3, 0.3),
         )
         gives = [30, 44, 58]
@@ -183,7 +183,7 @@ class Moving:
             [robot],
             spare=3,
             gives=[(t, 0, AT_MUZZLE) for t in gives],
-            schedule=[go(0, 0, vx, vy), go(80, 0)],
+            schedule=[go(0, 0, vx, vy), go(72 if vx > 0 else 80, 0)],
         )
 
     @staticmethod
