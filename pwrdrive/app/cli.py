@@ -429,6 +429,7 @@ def run_headless(
     nt: bool = False,
     nt_port: int | None = None,
     view: str = "topdown",
+    dash: bool = False,
 ) -> list[Path]:
     """Run the app loop without a window; save HUD-composited PNG frames of ``view``
     (top-down or driver-station) to out_dir. Returns the saved paths. `auto_start` begins
@@ -465,7 +466,7 @@ def run_headless(
     )
     saved: list[Path] = []
     recorder = _make_recorder(config, record_path)
-    nt_server = _make_nt_server(sim, enabled=nt, port=nt_port)
+    nt_server = _make_nt_server(sim, enabled=nt, port=nt_port, dash=dash)
 
     try:
         for tick in range(frames):
@@ -689,8 +690,10 @@ class AppUxState:
         auton_name: str | None = None,
         strict_auto: bool = True,
         auto_human: bool = False,
+        practice_drive: bool = True,
     ) -> None:
         self.feeds_available = feeds_available
+        self._practice_drive = practice_drive
         self._auton_name = auton_name  # robot0's auton routine (shown in the AUTO banner).
         self._strict_auto = strict_auto  # FMS-parity AUTO lockout vs sandbox driving.
         self._auto_human = auto_human  # robot0 is human-driven through AUTO (sandbox).
@@ -750,6 +753,7 @@ class AppUxState:
             auton_name=self._auton_name,
             strict_auto=self._strict_auto,
             auto_human=self._auto_human,
+            practice_drive=self._practice_drive,
             you_markers=tuple(you_markers),
             **(shots or {}),
         )
@@ -857,6 +861,7 @@ def run_windowed(
     view: str = "topdown",
     pads: bool = True,
     stick: StickReader | None = None,
+    dash: bool = False,
     fsd: bool = False,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
@@ -872,7 +877,8 @@ def run_windowed(
     never physics cadence or determinism.
 
     Keys: WASD translate, Q/E rotate, SPACE intake, X extake, F shoot, M start match,
-    T self-driving on / off (`fsd` starts with it on), ESC quits. HID game controllers
+    ESC quits; with `fsd` T self-driving on / off, which starts on if practice driving is
+    allowed before the match. HID game controllers
     hot-plug live (DESIGN §4): the app owns pygame video;
     the ControllerManager owns the joystick subsystem and assigns pads to `human:pad<n>`
     robot slots, falling a robot back to idle while its pad is unplugged and back to the
@@ -886,6 +892,10 @@ def run_windowed(
     from pwrdrive.core.model import load_field
     from pwrdrive.render.pipeline import RenderPipeline
 
+    if fsd:
+        # Self-driving holds its balls until it is home; everyone else fires at once, as ever.
+        shooting = config.shooting.model_copy(update={"manual_fire": True})
+        config = config.model_copy(update={"shooting": shooting})
     visual = _try_build_visual(config)
 
     # Camera feeds (build step 5): rendered by the pipeline's feed workers for the first
@@ -974,6 +984,7 @@ def run_windowed(
         auton_name=_primary_auton_name(config),
         strict_auto=config.match.strict_auto_lockout,
         auto_human=bool(auto_human and auto_human[0]),
+        practice_drive=config.match.practice_drive,
     )
     # Human-driven robot indices (keyboard/pad). Used for the shot-feedback attribution AND
     # the "YOU" find-your-robot chevron drawn over each of them (reviewer: nothing said which
@@ -989,15 +1000,18 @@ def run_windowed(
         sim.robot_alliance_names,
         human_robots,
     )
-    from pwrdrive.fsd.switch import Switch
+    self_driving = None
+    if fsd and human_robots:
+        from pwrdrive.fsd.switch import Switch
 
-    self_driving = Switch(sim, human_robots[0], fsd) if human_robots else None
+        self_driving = Switch(sim, human_robots[0])
+        self_driving.warm_up(state)
     t_start = pygame.time.get_ticks() / 1000.0
     _print_control_summary(config, sources, manager)
     if manager is not None:
         _print_control_map(manager)
     elif flightstick is not None:
-        print("\n".join(control_map_lines(red)))
+        print("\n".join(control_map_lines(red, fsd=self_driving is not None)))
     elif not pads:
         print("note: controllers disabled (--no-pad); the keyboard drives")
     if mesh_notice is not None:
@@ -1013,8 +1027,8 @@ def run_windowed(
     if auto_start:
         sim.start_match()
 
-    if fsd and self_driving is not None:
-        self_driving.on(state)
+    if self_driving is not None and config.match.practice_drive:
+        self_driving.toggle()
 
     labels = _source_labels(config, sources, manager)
     # Decoupled render pipeline: top-down + HUD worker, 2 feed workers, panel compositor.
@@ -1060,7 +1074,7 @@ def run_windowed(
     # for AdvantageScope / the dashboard. Off the hot path; determinism-neutral. When the
     # perception stack is up IT owns the NT server (so Global/pose is fed by the real EKF).
     nt_server = _make_nt_server(
-        sim, enabled=nt and perception_stack is None, port=nt_port
+        sim, enabled=nt and perception_stack is None, port=nt_port, dash=dash, driver=self_driving
     )
     next_status = _PERCEPTION_STATUS_SECS  # wall-clock status-line cadence (--perception)
 
@@ -1113,7 +1127,7 @@ def run_windowed(
                         if self_driving is not None:
                             self_driving.reset()
                     elif key == pygame.K_t and self_driving is not None:
-                        self_driving.toggle(state)
+                        self_driving.toggle()
                     elif key == pygame.K_c:
                         if panel_robot is not None:
                             # Toggle the camera-feed side panel (step 5 deliverable 5); the
@@ -1160,9 +1174,11 @@ def run_windowed(
                     ux.toast(line, now)
                 self_driving.said.clear()
             state = sim.step(controls)
+            if self_driving is not None:
+                self_driving.settle(state)
             recorder.record(frame_i, state, controls, sim.last_events)
             if nt_server is not None:
-                nt_server.publish(state)
+                nt_server.publish(state, human_in_auto=auto_human)
             if perception_stack is not None:
                 perception_stack.on_tick(state)  # odometry publish + NT (O(1), never blocks)
                 if now >= next_status:
@@ -1172,7 +1188,10 @@ def run_windowed(
             # Advance the UX view-state (TELEOP-flash edge, help auto-hide) + digest this
             # tick's shot events, then build the overlay for this frame.
             ux.observe(int(state.match.match_state), now)
-            shots.consume(sim.last_events, state, now)
+            shot_events = sim.last_events
+            if self_driving is not None:  # only self-driving holds the trigger back
+                shot_events = [e for e in shot_events if tuple(e.data) != ("manual",)]
+            shots.consume(shot_events, state, now)
             you_markers = tuple(
                 (float(state.robot_pose[i, 0]), float(state.robot_pose[i, 1]), a)
                 for i, a in you_idx
@@ -1267,14 +1286,21 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument(
         "--fsd",
         action="store_true",
-        help="start a match with our robot driving itself among five scripted robots "
-        "(configs/fsd.toml unless --config is given). T or the flightstick's wheel turns it off "
-        "and on; driving takes over",
+        help="our robot can drive itself: T, or two presses of the flightstick's trim wheel, "
+        "turn it on, T or one press off, and driving takes over. With no --config the match "
+        "starts at once with it on, among five scripted robots (configs/fsd.toml); a config with "
+        "match.practice_drive = false waits for M and for you",
     )
     run_p.add_argument(
         "--auto-start",
         action="store_true",
         help="start the match immediately at reset (skip the M-key PRE_MATCH gate)",
+    )
+    run_p.add_argument(
+        "--practice",
+        action="store_true",
+        help="drive freely before the match, also with a config that says "
+        "match.practice_drive = false",
     )
     run_p.add_argument(
         "--record",
@@ -1300,6 +1326,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         metavar="PORT",
         help="NT4 server port for --nt (default 5810)",
+    )
+    run_p.add_argument(
+        "--dash",
+        action="store_true",
+        help="also publish the team dashboard's /dash topics (dash/1.2) on that server: our "
+        "robot's true pose and drive state, the match clock and the other robots (implies --nt)",
     )
     # --cameras-export: start the perception-in-the-loop sim-side camera export
     # (pwrdrive/perception, Wave C). Renders robot0's 4 cameras at the REAL intrinsics +
@@ -1353,7 +1385,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.fsd and args.config is None:
         args.config = _REPO_ROOT / "configs" / "fsd.toml"
     config = load_config(args.config)
+    if args.practice:
+        match = config.match.model_copy(update={"practice_drive": True})
+        config = config.model_copy(update={"match": match})
     record_path = _resolve_record_path(config, args.record)
+    if args.dash and args.perception:
+        parser.error("--dash cannot be combined with --perception, which runs its own NT server")
 
     if args.headless:
         if args.flightstick:
@@ -1385,9 +1422,10 @@ def main(argv: list[str] | None = None) -> int:
             out,
             auto_start=True,
             record_path=record_path,
-            nt=args.nt,
+            nt=args.nt or args.dash,
             nt_port=args.nt_port,
             view=args.view,
+            dash=args.dash,
         )
         return 0
 
@@ -1398,16 +1436,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         run_windowed(
             config,
-            auto_start=args.auto_start or args.fsd,
+            auto_start=args.auto_start or (args.fsd and config.match.practice_drive),
             record_path=record_path,
             mesh_notice=mesh_notice,
-            nt=args.nt or args.perception,
+            nt=args.nt or args.dash or args.perception,
             nt_port=args.nt_port,
             cameras_export=args.cameras_export,
             perception=args.perception,
             view=args.view,
             pads=not args.no_pad,
             stick=stick,
+            dash=args.dash,
             fsd=args.fsd,
         )
     finally:
@@ -1441,7 +1480,9 @@ def _make_recorder(config: Config, record_path):
     return rec
 
 
-def _make_nt_server(sim, *, enabled: bool, port: int | None):
+def _make_nt_server(
+    sim, *, enabled: bool, port: int | None, dash: bool = False, driver=None
+):
     """Start the fake-robot NT4 server if ``--nt`` was passed, else return None.
 
     Additive + off the physics hot path: the server consumes ``State`` snapshots on its own
@@ -1453,9 +1494,12 @@ def _make_nt_server(sim, *, enabled: bool, port: int | None):
     try:
         from pwrdrive.fakerobot.nt_server import NT4_DEFAULT_PORT, FakeRobotNTServer
 
-        server = FakeRobotNTServer(sim, port=port or NT4_DEFAULT_PORT)
+        server = FakeRobotNTServer(sim, port=port or NT4_DEFAULT_PORT, dash=dash,
+                                   dash_driver=driver)  # fmt: skip
         server.start()
         print(f"note: {server.connect_string}")
+        if dash:
+            print("note: publishing the dashboard's /dash topics (dash/1.2)")
         return server
     except Exception as exc:  # noqa: BLE001 (observability is optional; never crash the app)
         print(f"note: fake-robot NT server failed to start ({exc}); continuing without --nt")

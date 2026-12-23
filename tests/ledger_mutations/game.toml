@@ -665,8 +665,8 @@ breaks = "an idle auton holds the mechanism for the whole match"
 row = "CTL-14"
 tests = ["tests/test_gap_control.py::test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned"]
 file = "pwrdrive/core/sim.py"
-old = '''            intake_flags & self._wrist_down,'''
-new = '''            intake_flags & self._wrist_down & enabled,'''
+old = '''            intake_flags & self._wrist_down & ~shut,'''
+new = '''            intake_flags & self._wrist_down & ~shut & enabled,'''
 breaks = "the pinned behaviour changes: no ball is taken in"
 
 [[mutation]]
@@ -675,11 +675,11 @@ tests = ["tests/test_gap_control.py::test_idle_auton_still_takes_in_and_spits_ou
 file = "pwrdrive/core/sim.py"
 old = '''            self._tick,
             pose4_pre,
-            intake_flags & self._wrist_down,
+            intake_flags & self._wrist_down & ~shut,
             np.asarray(gated.extake, dtype=bool),'''
 new = '''            self._tick,
             pose4_pre,
-            intake_flags & self._wrist_down,
+            intake_flags & self._wrist_down & ~shut,
             np.asarray(gated.extake, dtype=bool) & enabled,'''
 breaks = "the pinned behaviour changes: no ball is thrown out"
 

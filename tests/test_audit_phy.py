@@ -391,6 +391,7 @@ def _ram_the_wall(sim: Sim, speed: float) -> tuple[float, float]:
     return closing, float(s.robot_intake_damage[0]) - before
 
 
+@pytest.mark.old_intake
 def test_damage_of_a_hit_grows_with_the_square_of_the_speed_above_1_2():
     for speed, damage in ((1.5, 0.030), (2.1, 0.258), (2.9, 0.912)):
         closing, got = _ram_the_wall(_sim((13.2, 6.0, 0.0)), speed)
@@ -398,6 +399,7 @@ def test_damage_of_a_hit_grows_with_the_square_of_the_speed_above_1_2():
         assert got == pytest.approx(damage, abs=0.012), f"a {closing:.2f} m/s hit"
 
 
+@pytest.mark.old_intake
 def test_the_intake_is_destroyed_at_1_0_and_not_before():
     sim = _sim((13.2, 6.0, 0.0))
     _ram_the_wall(sim, 2.9)

@@ -97,6 +97,7 @@ from pwrdrive.core.model import (
     INTAKE_RADIUS,
     build_model,
     intake_collider_pose,
+    our_intake_geoms,
     load_field,
     trench_legs,
 )
@@ -478,6 +479,11 @@ class Sim:
             int(g): i for i, g in enumerate(self._intake_geom) if g >= 0
         }
         self._intake_geom_set = self._intake_geom[self._intake_geom >= 0]
+        ours = config.our_intake
+        names = ("intake_roller", "intake_plate0", "intake_plate1")
+        found = [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{ours.robot}_{n}")
+                 for n in names]  # fmt: skip
+        self._our_intake_geoms = {g: k for k, g in enumerate(found) if g >= 0}
         self._box_hz = config.robot_params.robot_height / 2.0
         # Cumulative damage severity in [0, 1] per collision, and the write-off latch
         # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
@@ -694,6 +700,8 @@ class Sim:
         self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
         self._wrist_down = self._wrist.deployed(self._wrist_p)
         self._flywheel.reset_where(np.ones(self._n, bool), self._power_p)
+        if self._starts_disabled:
+            self._flywheel.rpm[:] = 0.0
         self._accessory_a[:] = 0.0
         self._shots_this_tick[:] = 0.0
         self._drivetrain.reset()
@@ -742,7 +750,10 @@ class Sim:
 
         mujoco.mj_forward(self._model, self._data)
         # Flywheel + turret start from the SETTLED pose, not the pre-settle one.
-        self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
+        if self._starts_disabled:
+            self._shooting.shooter.spin_down()
+        else:
+            self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
@@ -819,6 +830,17 @@ class Sim:
     @property
     def match_running(self) -> bool:
         return self._match_running
+
+    @property
+    def _starts_disabled(self) -> bool:
+        m = self._config.match
+        return m.practice_mode and not m.practice_drive
+
+    @property
+    def disabled_before_match(self) -> bool:
+        """Every robot is disabled: the match has not started and practice driving is off."""
+        waiting = not self._match_running and (self._fsm is None or self._fsm.tick < 0)
+        return self._starts_disabled and waiting
 
     @property
     def fsm(self) -> MatchFSM | None:
@@ -905,15 +927,17 @@ class Sim:
         wp = self._wrist_p
         auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_mid)
         cmd = self._wrist_cmd(gated)
-        self._wrist.command(
-            np.select(
-                [cmd == WRIST_CMD_BOTTOM, cmd == WRIST_CMD_MIDDLE, cmd == WRIST_CMD_TOP],
-                [wp.u_bottom, wp.u_mid, wp.u_top],
-                default=auto_sp,
-            ),
-            wp,
-        )
-        self._wrist.advance(TICK_DT, wp)
+        disabled = self.disabled_before_match
+        if not disabled:
+            self._wrist.command(
+                np.select(
+                    [cmd == WRIST_CMD_BOTTOM, cmd == WRIST_CMD_MIDDLE, cmd == WRIST_CMD_TOP],
+                    [wp.u_bottom, wp.u_mid, wp.u_top],
+                    default=auto_sp,
+                ),
+                wp,
+            )
+            self._wrist.advance(TICK_DT, wp)
         self._wrist_down = self._wrist.deployed(wp)
         # A robot without storage has no way to hold a ball: letting go of the trigger, or of the
         # intake, stops new balls, and the path and the shooter run on until the last one is out.
@@ -948,6 +972,7 @@ class Sim:
                     yaw_rate=self._yaw_rates(),
                     vel=self._robot_planar_vel(),
                     aim=gated.aim,
+                    powered=not disabled,
                 )
             )
             # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
@@ -976,6 +1001,7 @@ class Sim:
 
         for _ in range(self._substeps):
             self._drivetrain.apply_substep(self._data, effective, self._dt)
+            self._intake.apply_substep(self._data, self._dt)
             mujoco.mj_step(self._model, self._data)
 
         # Clear applied forces so a subsequent forward() doesn't double-count.
@@ -1085,7 +1111,8 @@ class Sim:
             (the sandbox default) a HUMAN-teleop robot is exempt from the idle-auton
             zeroing: the human drives through AUTO and their commands pass through.
           * POST_MATCH: robots disable at match end -> human-source robots are zeroed.
-          * PRE_MATCH (practice): everything passes through (free driving).
+          * PRE_MATCH: everything passes through (free driving), unless
+            ``match.practice_drive`` is off: then every robot is zeroed, and brakes to rest.
         """
         # Default: every robot's mechanism is enabled (path advances + auto-fires). A robot
         # whose controls are fully zeroed this period is DISABLED — its flow-through mechanism
@@ -1109,6 +1136,8 @@ class Sim:
                 mask = self._auton_is_idle & ~self._is_human
         elif post_match:
             mask = self._is_human  # driver control disabled at match end.
+        elif self.disabled_before_match:
+            mask = np.ones(self._n, dtype=bool)
         else:
             return controls  # TELEOP / PRE_MATCH: pass through.
 
@@ -1287,6 +1316,11 @@ class Sim:
             pos, quat = intake_collider_pose(float(self._wrist.u[i]), self._box_hz)
             self._model.geom_pos[gid] = pos
             self._model.geom_quat[gid] = quat
+        if self._our_intake_geoms:
+            ours = self._config.our_intake
+            shapes = our_intake_geoms(ours, float(self._wrist.u[ours.robot]), self._box_hz)
+            for gid, k in self._our_intake_geoms.items():
+                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shapes[k]
 
     def _accumulate_intake_damage(self) -> None:
         """Grade every contact the intake collider is making and accrue damage severity.

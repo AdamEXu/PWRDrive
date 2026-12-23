@@ -309,8 +309,9 @@ class SessionReader:
         from pwrdrive.config.models import Config
 
         raw = dict(self.header.config)
+        # Recorded before our robot had an intake of its own, and when it could hold balls.
+        raw.setdefault("our_intake", {"enabled": False})
         if raw.get("robots") and "stores_balls" not in raw["robots"][0]:
-            # Recorded when every robot could hold balls, ours included.
             raw["robots"] = [r | {"stores_balls": True} for r in raw["robots"]]
         return Config.model_validate(raw)
 

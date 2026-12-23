@@ -13,14 +13,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:128: assert carpet_friction() == 0.625",
-     "message": "AssertionError: assert 1.0 == 0.625\n +  where 1.0 = <function test_relative_field_file_resolves_against_config_dir_then_repo.<locals>.carpet_friction at 0x12c8c4ea0>()"
+     "message": "AssertionError: assert 1.0 == 0.625\n +  where 1.0 = <function test_relative_field_file_resolves_against_config_dir_then_repo.<locals>.carpet_friction at 0x7f74f0570360>()"
     }
    },
    "sha256": {
     "pwrdrive/config/loader.py": "5b28d02209c7bafd8a0d1c5ae37038ade0390d8219dfe8b4138554b5f481e1fc",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.2
+   "seconds": 3.3
   },
   {
    "key": "4ba4f320c09e28f4",
@@ -34,14 +34,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:126: assert carpet_friction() == 1.0",
-     "message": "AssertionError: assert 0.25 == 1.0\n +  where 0.25 = <function test_relative_field_file_resolves_against_config_dir_then_repo.<locals>.carpet_friction at 0x12cd50ea0>()"
+     "message": "AssertionError: assert 0.25 == 1.0\n +  where 0.25 = <function test_relative_field_file_resolves_against_config_dir_then_repo.<locals>.carpet_friction at 0x7f28ea330360>()"
     }
    },
    "sha256": {
     "pwrdrive/config/loader.py": "5b28d02209c7bafd8a0d1c5ae37038ade0390d8219dfe8b4138554b5f481e1fc",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.8
+   "seconds": 2.9
   },
   {
    "key": "66efd663e9672322",
@@ -60,9 +60,9 @@
    },
    "sha256": {
     "pwrdrive/config/loader.py": "5b28d02209c7bafd8a0d1c5ae37038ade0390d8219dfe8b4138554b5f481e1fc",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.5
+   "seconds": 2.9
   },
   {
    "key": "8846542f7cc01e2d",
@@ -76,14 +76,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:138: assert \"render.feed_fpz\" in lines",
-     "message": "AssertionError: assert 'render.feed_fpz' in ['Traceback (most recent call last):', '  File \"<frozen runpy>\", line 198, in _run_module_as_main', '  File \"<frozen r...-n7_5iwu1/copy0/tree/pwrdrive/app/cli.py\", line 1432, in <module>', '    sys.exit(main())', '             ^^^^^^', ...]"
+     "message": "AssertionError: assert 'render.feed_fpz' in ['Traceback (most recent call last):', '  File \"<frozen runpy>\", line 198, in _run_module_as_main', '  File \"<frozen r...-91w5pcn6/copy3/tree/pwrdrive/app/cli.py\", line 1432, in <module>', '    sys.exit(main())', '             ^^^^^^', ...]"
     }
    },
    "sha256": {
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.6
+   "seconds": 3.4
   },
   {
    "key": "9846a148f7eba04e",
@@ -97,14 +97,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:139: assert \"sead\" in lines",
-     "message": "AssertionError: assert 'sead' in ['Traceback (most recent call last):', '  File \"<frozen runpy>\", line 198, in _run_module_as_main', '  File \"<frozen r...-n7_5iwu1/copy3/tree/pwrdrive/app/cli.py\", line 1432, in <module>', '    sys.exit(main())', '             ^^^^^^', ...]"
+     "message": "AssertionError: assert 'sead' in ['Traceback (most recent call last):', '  File \"<frozen runpy>\", line 198, in _run_module_as_main', '  File \"<frozen r...-91w5pcn6/copy1/tree/pwrdrive/app/cli.py\", line 1432, in <module>', '    sys.exit(main())', '             ^^^^^^', ...]"
     }
    },
    "sha256": {
     "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.6
+   "seconds": 3.1
   },
   {
    "key": "d7fc5189937fe14f",
@@ -118,14 +118,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:148: assert result.returncode == 2",
-     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pwrdrive.app.cli', '.../folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3787/test_missing_config_exits_2_wi0/absent.toml\\n').returncode"
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'run', '--config', ... stderr='error: config file not found: /tmp/pytest-of-ubuntu/pytest-392/test_missing_config_exits_2_wi0/absent.toml\\n').returncode"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.6
+   "seconds": 3.1
   },
   {
    "key": "71e11cb51813a88f",
@@ -139,14 +139,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:148: assert result.returncode == 2",
-     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pwrdrive.app.cli', '...olders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3788/test_missing_config_exits_2_wi0/absent.toml\\'\\n').returncode"
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'run', '--config', ...rrno 2] No such file or directory: \\'/tmp/pytest-of-ubuntu/pytest-393/test_missing_config_exits_2_wi0/absent.toml\\'\\n').returncode"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.5
+   "seconds": 3.1
   },
   {
    "key": "5a02c13259c1b5d1",
@@ -160,14 +160,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:150: assert result.stderr.splitlines() == [f\"error: config file not found: {missing}\"]",
-     "message": "AssertionError: assert ['error: conf...le not found'] == ['error: conf.../absent.toml']\n  \n  At index 0 diff: 'error: config file not found' != 'error: config file not found: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3789/test_missing_config_exits_2_wi0/absent.toml'\n  Use -v to get more diff"
+     "message": "AssertionError: assert ['error: conf...le not found'] == ['error: conf.../absent.toml']\n  \n  At index 0 diff: 'error: config file not found' != 'error: config file not found: /tmp/pytest-of-ubuntu/pytest-394/test_missing_config_exits_2_wi0/absent.toml'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.5
+   "seconds": 3.1
   },
   {
    "key": "af30b1dcd8d103f2",
@@ -186,9 +186,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.1
+   "seconds": 4.6
   },
   {
    "key": "dd0902aa21a31b88",
@@ -207,9 +207,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.1
+   "seconds": 4.5
   },
   {
    "key": "333ed99a96ecf753",
@@ -228,9 +228,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.5
+   "seconds": 4.0
   },
   {
    "key": "287a00067b3f8f04",
@@ -244,14 +244,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:199: assert _banner_rows(frame) > 0",
-     "message": "AssertionError: assert 0 > 0\n +  where 0 = _banner_rows(array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...    [43, 47, 53],\\n        ...,\\n        [41, 45, 51],\\n        [41, 45, 51],\\n        [41, 45, 51]]], shape=(540, 960, 3)))"
+     "message": "AssertionError: assert 0 > 0\n +  where 0 = _banner_rows(array([[[42, 47, 53],\\n        [42, 47, 53],\\n        [42, 47, 53],\\n        ...,\\n        [40, 44, 50],\\n        [40, 44, ...    [42, 47, 53],\\n        ...,\\n        [41, 45, 51],\\n        [41, 45, 51],\\n        [41, 45, 51]]], shape=(540, 960, 3)))"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 6.8
+   "seconds": 18.0
   },
   {
    "key": "15482422bf67f4be",
@@ -265,14 +265,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:190: assert recording.header.match_start_tick == 0",
-     "message": "AssertionError: assert -1 == 0\n +  where -1 = SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed..., 'created_utc': '2026-12-22T19:29:00.085585+00:00', 'recorded_ticks': 61, 'dropped_ticks': 0, 'match_start_tick': -1}).match_start_tick\n +    where SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed..., 'created_utc': '2026-12-22T19:29:00.085585+00:00', 'recorded_ticks': 61, 'dropped_ticks': 0, 'match_start_tick': -1}) = <pwrdrive.record.reader.SessionReader obj"
+     "message": "AssertionError: assert -1 == 0\n +  where -1 = SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed..., 'created_utc': '2026-12-23T00:48:57.479462+00:00', 'recorded_ticks': 61, 'dropped_ticks': 0, 'match_start_tick': -1}).match_start_tick\n +    where SessionHeader(recording_schema='RECORDING_SCHEMA_V1', state_schema='STATE_SCHEMA_V7', rng_stream_doc_version='6', seed..., 'created_utc': '2026-12-23T00:48:57.479462+00:00', 'recorded_ticks': 61, 'dropped_ticks': 0, 'match_start_tick': -1}) = <pwrdrive.record.reader.SessionReader obj"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 5.3
+   "seconds": 14.4
   },
   {
    "key": "324b79d100e5b0fd",
@@ -291,9 +291,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 5.1
+   "seconds": 14.2
   },
   {
    "key": "9daeee7ebe577a17",
@@ -307,14 +307,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:188: assert recording.num_ticks == 61",
-     "message": "AssertionError: assert 62 == 61\n +  where 62 = <pwrdrive.record.reader.SessionReader object at 0x11fd678c0>.num_ticks"
+     "message": "AssertionError: assert 62 == 61\n +  where 62 = <pwrdrive.record.reader.SessionReader object at 0x7f03605086e0>.num_ticks"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 5.4
+   "seconds": 14.3
   },
   {
    "key": "21e836d41dfa001c",
@@ -328,14 +328,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_cli_main.py:183: assert result.returncode == 0, result.stderr",
-     "message": "AssertionError: objc[10967]: Class SDLApplication is implemented in both /Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/lib/python3.12/site-packages/pygame/.dylibs/libSDL2-2.0.0.dylib (0x104944a68) and /Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/lib/python3.12/site-packages/cv2/.dylibs/libSDL2-2.0.0.dylib (0x118484890). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.\n  objc[10967]: Class SDLAppDelegate is implemented in both /Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/lib/python3.12/site-packages/pygame/"
+     "message": "AssertionError: Traceback (most recent call last):\n    File \"<frozen runpy>\", line 198, in _run_module_as_main\n    File \"<frozen runpy>\", line 88, in _run_code\n    File \"/tmp/ledger-mutate-91w5pcn6/copy3/tree/pwrdrive/app/cli.py\", line 1435, in <module>\n      sys.exit(main())\n               ^^^^^^\n    File \"/tmp/ledger-mutate-91w5pcn6/copy3/tree/pwrdrive/app/cli.py\", line 1352, in main\n      run_headless(\n    File \"/tmp/ledger-mutate-91w5pcn6/copy3/tree/pwrdrive/app/cli.py\", line 462, in run_headless\n      pygame.display.set_mode((config.render.width, config.render.height))\n  pygame.error: non"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 4.3
+   "seconds": 10.3
   },
   {
    "key": "81cf39f75c571f39",
@@ -348,15 +348,15 @@
     "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:251: assert (commands[:, 0] == 0.0).all()",
-     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x12fc7ec70>()\n +    where <built-in method all of numpy.ndarray object at 0x12fc7ec70> = array([[2. , 0.5, 0.6],\\n       [0. , 0. , 0. ],\\n       [0. , 0. , 0. ],\\n       ...,\\n       [2. , 0.5, 0.6],\\n       [2. , 0.5, 0.6],\\n       [2. , 0.5, 0.6]], shape=(1060, 3)) == 0.0.all"
+     "line": "tests/test_cli_main.py:252: assert (commands[:, 0] == 0.0).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7f8d5649aaf0>()\n +    where <built-in method all of numpy.ndarray object at 0x7f8d5649aaf0> = array([[2. , 0.5, 0.6],\\n       [0. , 0. , 0. ],\\n       [0. , 0. , 0. ],\\n       ...,\\n       [2. , 0.5, 0.6],\\n       [2. , 0.5, 0.6],\\n       [2. , 0.5, 0.6]], shape=(1060, 3)) == 0.0.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 15.5
+   "seconds": 55.9
   },
   {
    "key": "199588921648859f",
@@ -369,15 +369,15 @@
     "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:244: assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()",
-     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x700c4df870>()\n +    where <built-in method all of numpy.ndarray object at 0x700c4df870> = array([[0., 0...[0., 0., 0.]]) == [2.0, 0.5, 0.6]\n      \n      Use -v to get more diff.all"
+     "line": "tests/test_cli_main.py:245: assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7fb637757150>()\n +    where <built-in method all of numpy.ndarray object at 0x7fb637757150> = array([[0., 0...[0., 0., 0.]]) == [2.0, 0.5, 0.6]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 8.0
+   "seconds": 26.4
   },
   {
    "key": "7d12392030cfeaa6",
@@ -390,15 +390,15 @@
     "tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:244: assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()",
-     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x127adb810>()\n +    where <built-in method all of numpy.ndarray object at 0x127adb810> = array([[ 2. ,...  0.5, -0.6]]) == [2.0, 0.5, 0.6]\n      \n      Use -v to get more diff.all"
+     "line": "tests/test_cli_main.py:245: assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()",
+     "message": "AssertionError: assert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x7fe34ff57150>()\n +    where <built-in method all of numpy.ndarray object at 0x7fe34ff57150> = array([[ 2. ,...  0.5, -0.6]]) == [2.0, 0.5, 0.6]\n      \n      Use -v to get more diff.all"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 8.1
+   "seconds": 26.3
   },
   {
    "key": "b34533ad8a120985",
@@ -411,15 +411,15 @@
     "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:277: assert app.window().shape == (540, width, 3)",
+     "line": "tests/test_cli_main.py:278: assert app.window().shape == (540, width, 3)",
      "message": "AssertionError: assert (540, 1000, 3) == (540, 960, 3)\n  \n  At index 1 diff: 1000 != 960\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 4.4
+   "seconds": 11.6
   },
   {
    "key": "6405700d79985627",
@@ -432,15 +432,15 @@
     "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:320: assert _error(frame[below_banner], seen.field[below_banner]) < 1.0",
-     "message": "AssertionError: assert 26.475729166666667 < 1.0\n +  where 26.475729166666667 = _error(array([[[45, 49, 56],\\n        [45, 49, 56],\\n        [45, 49, 56],\\n        ...,\\n        [42, 46, 53],\\n        [42, 46, ...    [59, 64, 71],\\n        ...,\\n        [41, 46, 52],\\n        [41, 46, 52],\\n        [41, 45, 52]]], shape=(220, 960, 3)), array([[[ 51,  53,  57],\\n        [ 51,  53,  57],\\n        [ 51,  53,  57],\\n        ...,\\n        [102, 106, 114],\\n     ...3,  36],\\n        ...,\\n        [ 32,  33,  36],\\n        [ 32,  33,  36],\\n        [ 32,  33,  36]]], shape=(220, 960, 3)))"
+     "line": "tests/test_cli_main.py:321: assert _error(frame[below_banner], seen.field[below_banner]) < 1.0",
+     "message": "AssertionError: assert 26.475058396464647 < 1.0\n +  where 26.475058396464647 = _error(array([[[45, 49, 56],\\n        [45, 49, 56],\\n        [45, 49, 56],\\n        ...,\\n        [42, 46, 53],\\n        [42, 46, ...    [59, 64, 71],\\n        ...,\\n        [41, 46, 52],\\n        [41, 46, 52],\\n        [41, 45, 52]]], shape=(220, 960, 3)), array([[[ 50,  52,  57],\\n        [ 50,  52,  57],\\n        [ 50,  52,  57],\\n        ...,\\n        [101, 106, 114],\\n     ...3,  36],\\n        ...,\\n        [ 32,  33,  36],\\n        [ 32,  33,  36],\\n        [ 32,  33,  36]]], shape=(220, 960, 3)))"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 12.1
+   "seconds": 29.1
   },
   {
    "key": "d59e376f7f431eee",
@@ -453,15 +453,15 @@
     "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:277: assert app.window().shape == (540, width, 3)",
+     "line": "tests/test_cli_main.py:278: assert app.window().shape == (540, width, 3)",
      "message": "AssertionError: assert (540, 1000, 3) == (540, 960, 3)\n  \n  At index 1 diff: 1000 != 960\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 5.4
+   "seconds": 13.7
   },
   {
    "key": "ccf4403837e81aa9",
@@ -474,15 +474,15 @@
     "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:306: assert _error(driver.window[marker], driver.field[marker]) < 0.5",
-     "message": "AssertionError: assert 98.2936507936508 < 0.5\n +  where 98.2936507936508 = _error(array([[[255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255,... [ 53,  58,  66],\\n        [ 54,  58,  66],\\n        [ 54,  59,  66],\\n        [ 54,  59,  66],\\n        [ 54,  59,  66]]]), array([[[52, 57, 64],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        ...8, 66],\\n        [53, 58, 66],\\n        [54, 58, 66],\\n        [54, 59, 66],\\n        [54, 59, 66],\\n        [54, 59, 66]]]))"
+     "line": "tests/test_cli_main.py:307: assert _error(driver.window[marker], driver.field[marker]) < 0.5",
+     "message": "AssertionError: assert 98.30820105820106 < 0.5\n +  where 98.30820105820106 = _error(array([[[255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255, 255],\\n        [255, 255,... [ 53,  58,  66],\\n        [ 54,  58,  66],\\n        [ 54,  59,  66],\\n        [ 54,  59,  66],\\n        [ 54,  59,  66]]]), array([[[52, 57, 64],\\n        [52, 57, 64],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        [52, 57, 65],\\n        ...8, 66],\\n        [53, 58, 66],\\n        [54, 58, 66],\\n        [54, 59, 66],\\n        [54, 59, 66],\\n        [54, 59, 66]]]))"
     }
    },
    "sha256": {
     "pwrdrive/render/pipeline.py": "98bc558e7d14c5baf686ad4a9ed9a5f0c626c43ca91d3e0fac81856987069f30",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 10.3
+   "seconds": 24.1
   },
   {
    "key": "7d848b99c9374358",
@@ -495,15 +495,15 @@
     "tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:310: assert _banner_rows(seen.window[:, :960]) > 0",
+     "line": "tests/test_cli_main.py:311: assert _banner_rows(seen.window[:, :960]) > 0",
      "message": "AssertionError: assert 0 > 0\n +  where 0 = _banner_rows(array([[[ 86,  91, 105],\\n        [ 86,  91, 105],\\n        [ 86,  91, 105],\\n        ...,\\n        [ 86,  91, 105],\\n     ...3,  36],\\n        ...,\\n        [ 32,  33,  36],\\n        [ 32,  33,  36],\\n        [ 32,  33,  36]]], shape=(540, 960, 3)))"
     }
    },
    "sha256": {
     "pwrdrive/render/hud.py": "001f496a2d8468fd3f755ff6b742f19d7c666492724ad87703a533501a6b5740",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 9.1
+   "seconds": 19.2
   },
   {
    "key": "918b329e34290451",
@@ -516,15 +516,15 @@
     "tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:342: assert pad.inits == 0",
-     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x169dc41a0>.inits"
+     "line": "tests/test_cli_main.py:343: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x7f5ab0573350>.inits"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 3.1
+   "seconds": 3.4
   },
   {
    "key": "2c7a15014efeb0ac",
@@ -537,15 +537,15 @@
     "tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:342: assert pad.inits == 0",
-     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x1255c5dc0>.inits"
+     "line": "tests/test_cli_main.py:343: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x7f6e289a5b80>.inits"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.8
+   "seconds": 3.4
   },
   {
    "key": "9551df1b64e68d68",
@@ -558,15 +558,15 @@
     "tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:359: assert pad.inits == 0",
-     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x1444aa900>.inits"
+     "line": "tests/test_cli_main.py:360: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x7fe9a5da5910>.inits"
     }
    },
    "sha256": {
     "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.0
+   "seconds": 3.0
   },
   {
    "key": "3fc45147804718e3",
@@ -579,15 +579,15 @@
     "tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:359: assert pad.inits == 0",
-     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x12c0cddc0>.inits"
+     "line": "tests/test_cli_main.py:360: assert pad.inits == 0",
+     "message": "AssertionError: assert 1 == 0\n +  where 1 = <cli_rig.FakePad object at 0x7fef0f9bb6b0>.inits"
     }
    },
    "sha256": {
     "pwrdrive/control/hid.py": "926bc5076791e0451a38842999ca66483870f91433acc900eab0778910e1d01b",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.4
+   "seconds": 3.0
   },
   {
    "key": "7baa1212111e6af0",
@@ -600,15 +600,15 @@
     "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:403: assert path.exists(), \"nothing was recorded\"",
-     "message": "AssertionError: nothing was recorded\nassert False\n +  where False = exists()\n +    where exists = PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3810/test_record_flag_records_throu0/s.parquet').exists"
+     "line": "tests/test_cli_main.py:404: assert path.exists(), \"nothing was recorded\"",
+     "message": "AssertionError: nothing was recorded\nassert False\n +  where False = exists()\n +    where exists = PosixPath('/tmp/pytest-of-ubuntu/pytest-428/test_record_flag_records_throu0/s.parquet').exists"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 3.1
+   "seconds": 3.7
   },
   {
    "key": "adb4d6b3789d877f",
@@ -621,15 +621,15 @@
     "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:405: assert recording.num_ticks == len(app.states)",
-     "message": "AssertionError: assert 91 == 182\n +  where 91 = <pwrdrive.record.reader.SessionReader object at 0x1134044a0>.num_ticks\n +  and   182 = len([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1, -1,  0,  0,  0], dtype=int16)), ...])\n +    where [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1, -"
+     "line": "tests/test_cli_main.py:406: assert recording.num_ticks == len(app.states)",
+     "message": "AssertionError: assert 91 == 182\n +  where 91 = <pwrdrive.record.reader.SessionReader object at 0x7f21ed5bf350>.num_ticks\n +  and   182 = len([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1, -1,  0,  0,  0], dtype=int16)), ...])\n +    where [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,\\n       -1, -1, -1, -1, -1"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 3.5
+   "seconds": 4.1
   },
   {
    "key": "136c1b13d9504e83",
@@ -642,15 +642,15 @@
     "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:413: np.testing.assert_array_equal(getattr(written, name), getattr(given, name), name)",
+     "line": "tests/test_cli_main.py:414: np.testing.assert_array_equal(getattr(written, name), getattr(given, name), name)",
      "message": "AssertionError: \nArrays are not equal\nchassis\nMismatched elements: 1 / 3 (33.3%)\nMismatch at index:\n [0, 0]: 0.0 (ACTUAL), 3.5 (DESIRED)\nMax absolute difference among violations: 3.5\nMax relative difference among violations: 1.\n ACTUAL: array([[0., 0., 0.]])\n DESIRED: array([[3.5, 0. , 0. ]])"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.5
+   "seconds": 3.5
   },
   {
    "key": "592ca7c2ce03848f",
@@ -663,15 +663,15 @@
     "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:418: assert app.states[started - 1].match.match_state == PRE",
+     "line": "tests/test_cli_main.py:419: assert app.states[started - 1].match.match_state == PRE",
      "message": "AssertionError: assert 1 == 0\n +  where 1 = MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=160.0, elapsed=0.0, game_data_latched=False, gam...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])).match_state\n +    where MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=160.0, elapsed=0.0, game_data_latched=False, gam...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])) = State(schema='STATE_SCHEMA_V7', tick=42, sim_t"
     }
    },
    "sha256": {
     "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.6
+   "seconds": 3.7
   },
   {
    "key": "c999e2e39fdd7dbe",
@@ -684,15 +684,15 @@
     "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:430: np.testing.assert_array_equal(getattr(state, name), expected, f\"{name} tick {t}\")",
-     "message": "AssertionError: \nArrays are not equal\nrobot_vel tick 0\nMismatched elements: 1 / 6 (16.7%)\nMismatch at index:\n [0, 2]: 0.001321254318166481 (ACTUAL), 0.0013212543181666005 (DESIRED)\nMax absolute difference among violations: 1.19479079e-16\nMax relative difference among violations: 9.04285252e-14\n ACTUAL: array([[0.      , 0.      , 0.001321, 0.      , 0.      , 0.      ]])\n DESIRED: array([[0.      , 0.      , 0.001321, 0.      , 0.      , 0.      ]])"
+     "line": "tests/test_cli_main.py:431: np.testing.assert_array_equal(getattr(state, name), expected, f\"{name} tick {t}\")",
+     "message": "AssertionError: \nArrays are not equal\nrobot_vel tick 0\nMismatched elements: 1 / 6 (16.7%)\nMismatch at index:\n [0, 2]: 0.0013212543181664823 (ACTUAL), 0.0013212543181664697 (DESIRED)\nMax absolute difference among violations: 1.25767452e-17\nMax relative difference among violations: 9.51879213e-15\n ACTUAL: array([[0.      , 0.      , 0.001321, 0.      , 0.      , 0.      ]])\n DESIRED: array([[0.      , 0.      , 0.001321, 0.      , 0.      , 0.      ]])"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.6
+   "seconds": 3.8
   },
   {
    "key": "d4e5fa7c7e461966",
@@ -705,15 +705,15 @@
     "tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:440: assert re.fullmatch(r\"\\d{8}-\\d{6}_5\\.parquet\", written[0].name)",
-     "message": "AssertionError: assert None\n +  where None = <function fullmatch at 0x100863420>('\\\\d{8}-\\\\d{6}_5\\\\.parquet', '20261222-192927.parquet')\n +    where <function fullmatch at 0x100863420> = re.fullmatch\n +    and   '20261222-192927.parquet' = PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3815/test_record_flag_records_throu0/sessions/20261222-192927.parquet').name"
+     "line": "tests/test_cli_main.py:441: assert re.fullmatch(r\"\\d{8}-\\d{6}_5\\.parquet\", written[0].name)",
+     "message": "AssertionError: assert None\n +  where None = <function fullmatch at 0x7f339f85df80>('\\\\d{8}-\\\\d{6}_5\\\\.parquet', '20261223-005004.parquet')\n +    where <function fullmatch at 0x7f339f85df80> = re.fullmatch\n +    and   '20261223-005004.parquet' = PosixPath('/tmp/pytest-of-ubuntu/pytest-437/test_record_flag_records_throu0/sessions/20261223-005004.parquet').name"
     }
    },
    "sha256": {
     "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.9
+   "seconds": 5.0
   },
   {
    "key": "fb56d334c697d824",
@@ -726,15 +726,15 @@
     "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:465: assert app.servers, \"no NT server was started\"",
-     "message": "AssertionError: no NT server was started\nassert []\n +  where [] = Session(keys=<cli_rig.SdlKeys object at 0x127b58530>, output=<_io.StringIO object at 0x125637b80>, code=None, sim=<pwr...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers"
+     "line": "tests/test_cli_main.py:466: assert app.servers, \"no NT server was started\"",
+     "message": "AssertionError: no NT server was started\nassert []\n +  where [] = Session(keys=<cli_rig.SdlKeys object at 0x7fb885fcb1d0>, output=<_io.StringIO object at 0x7fb8973f3580>, code=None, si...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.7
+   "seconds": 2.9
   },
   {
    "key": "df15bee289d3596a",
@@ -748,14 +748,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
-     "message": "AssertionError: waited 30 s for a server on port 50595"
+     "message": "AssertionError: waited 30 s for a server on port 50435"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 32.3
+   "seconds": 33.4
   },
   {
    "key": "fedb1bf100c50ae3",
@@ -768,15 +768,15 @@
     "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:486: assert without.servers == []",
-     "message": "AssertionError: assert [<pwrdrive.fa... 0x13af23110>] == []\n  \n  Left contains one more item: <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x13af23110>\n  Use -v to get more diff"
+     "line": "tests/test_cli_main.py:487: assert without.servers == []",
+     "message": "AssertionError: assert [<pwrdrive.fa...7feb8df20f80>] == []\n  \n  Left contains one more item: <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7feb8df20f80>\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 3.0
+   "seconds": 5.0
   },
   {
    "key": "6ec0d493c6cc34d1",
@@ -795,9 +795,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 3.4
+   "seconds": 5.5
   },
   {
    "key": "ff7687b28878a33a",
@@ -816,9 +816,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 123.4
+   "seconds": 125.4
   },
   {
    "key": "95b971eebecf92b5",
@@ -831,15 +831,15 @@
     "tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:482: assert not listening(port), \"the server outlived the app\"",
-     "message": "AssertionError: the server outlived the app\nassert not True\n +  where True = listening(51220)"
+     "line": "tests/test_cli_main.py:483: assert not listening(port), \"the server outlived the app\"",
+     "message": "AssertionError: the server outlived the app\nassert not True\n +  where True = listening(41219)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.3
+   "seconds": 3.9
   },
   {
    "key": "6044eed8f397d29a",
@@ -852,15 +852,15 @@
     "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:537: assert app.notes(\"camera export ->\"), \"the export did not start\"",
-     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x12e0d9610>, output=<_io.StringIO object at 0x12bf67b80>, code=None, sim=<pwr...False, False]), shoot=array([False, False, False]), wrist_cmd=array([-1, -1, -1], dtype=int8))], servers=[], closed=[]).notes"
+     "line": "tests/test_cli_main.py:538: assert app.notes(\"camera export ->\"), \"the export did not start\"",
+     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x7ffa7adbfbf0>, output=<_io.StringIO object at 0x7ffa8c1f3580>, code=None, si...False, False]), shoot=array([False, False, False]), wrist_cmd=array([-1, -1, -1], dtype=int8))], servers=[], closed=[]).notes"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 5.0
+   "seconds": 10.2
   },
   {
    "key": "18c831d615ce0a7b",
@@ -873,15 +873,15 @@
     "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:570: assert rate == pytest.approx(30.0, rel=0.05)",
-     "message": "AssertionError: assert 24.000000000000007 == 30.0 \u00b1 1.5\n  \n  comparison failed\n  Obtained: 24.000000000000007\n  Expected: 30.0 \u00b1 1.5"
+     "line": "tests/test_cli_main.py:571: assert rate == pytest.approx(30.0, rel=0.05)",
+     "message": "AssertionError: assert 23.99999999999999 == 30.0 \u00b1 1.5\n  \n  comparison failed\n  Obtained: 23.99999999999999\n  Expected: 30.0 \u00b1 1.5"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 12.2
+   "seconds": 15.2
   },
   {
    "key": "f0c2c5bc03637af4",
@@ -894,15 +894,15 @@
     "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:568: assert clock.slept > 0, \"the export never waited\"",
-     "message": "AssertionError: the export never waited\nassert 0.0 > 0\n +  where 0.0 = <test_cli_main.WorkerClock object at 0x118da7230>.slept"
+     "line": "tests/test_cli_main.py:569: assert clock.slept > 0, \"the export never waited\"",
+     "message": "AssertionError: the export never waited\nassert 0.0 > 0\n +  where 0.0 = <test_cli_main.WorkerClock object at 0x7f6d2dd169f0>.slept"
     }
    },
    "sha256": {
     "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 11.2
+   "seconds": 15.6
   },
   {
    "key": "32504cb6cef23afb",
@@ -915,15 +915,15 @@
     "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:583: assert bent > 1.25 * straight, f\"{camera}: {bent:.2f} exported, {straight:.2f} undistorted\"",
-     "message": "AssertionError: front_left: 1.33 exported, 2.52 undistorted\nassert 1.3301378038194445 > (1.25 * 2.5165342881944444)"
+     "line": "tests/test_cli_main.py:584: assert bent > 1.25 * straight, f\"{camera}: {bent:.2f} exported, {straight:.2f} undistorted\"",
+     "message": "AssertionError: front_left: 1.33 exported, 2.51 undistorted\nassert 1.3250933159722222 > (1.25 * 2.509377170138889)"
     }
    },
    "sha256": {
     "pwrdrive/perception/frame_export.py": "3c01d004c11a1526bed60afd604a7c07290218c108ec07048cdfd510b7538a41",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 10.6
+   "seconds": 14.5
   },
   {
    "key": "c2b3b18e7ba4324e",
@@ -937,14 +937,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
-     "message": "AssertionError: waited 120.0 s for 24 more frames in /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3826/test_cameras_export_flag_write0/frames"
+     "message": "AssertionError: waited 120.0 s for 24 more frames in /tmp/pytest-of-ubuntu/pytest-461/test_cameras_export_flag_write0/frames"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 125.4
+   "seconds": 132.5
   },
   {
    "key": "84fb0c57d9d409a5",
@@ -957,21 +957,21 @@
     "tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:541: assert threads_named(\"cameras-export\"), \"the export worker is gone\"",
+     "line": "tests/test_cli_main.py:542: assert threads_named(\"cameras-export\"), \"the export worker is gone\"",
      "message": "AssertionError: the export worker is gone\nassert []\n +  where [] = threads_named('cameras-export')"
     },
     "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:541: assert threads_named(\"cameras-export\"), \"the export worker is gone\"",
+     "line": "tests/test_cli_main.py:542: assert threads_named(\"cameras-export\"), \"the export worker is gone\"",
      "message": "AssertionError: the export worker is gone\nassert []\n +  where [] = threads_named('cameras-export')"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 12.1
+   "seconds": 27.0
   },
   {
    "key": "06a26b76435d9cc7",
@@ -984,21 +984,21 @@
     "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:650: assert len(app.servers) - len(app.closed) == int(listening(port))",
-     "message": "AssertionError: assert (2 - 0) == 1\n +  where 2 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16dafb920>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16e3a8b90>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16dafb920>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16e3a8b90>] = Session(keys=<cli_rig.SdlKeys object at 0x16dafae10>, output=<_io.StringIO object at 0x16db20ac0>, code=None, sim=<pwr...botNTServer object at 0x16dafb920>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16e3a8b90>], closed=[])."
+     "line": "tests/test_cli_main.py:651: assert len(app.servers) - len(app.closed) == int(listening(port))",
+     "message": "AssertionError: assert (2 - 0) == 1\n +  where 2 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbc38d18e60>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb87779160>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbc38d18e60>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb87779160>] = Session(keys=<cli_rig.SdlKeys object at 0x7fbbd0336d20>, output=<_io.StringIO object at 0x7fbbc79044c0>, code=None, si...erver object at 0x7fbc38d18e60>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb87779160>],"
     },
     "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:650: assert len(app.servers) - len(app.closed) == int(listening(port))",
-     "message": "AssertionError: assert (2 - 0) == 1\n +  where 2 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16e387e60>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x1079e77d0>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x16e387e60>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x1079e77d0>] = Session(keys=<cli_rig.SdlKeys object at 0x1079e9400>, output=<_io.StringIO object at 0x16e30bac0>, code=None, sim=<pwr...botNTServer object at 0x16e387e60>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x1079e77d0>], closed=[])."
+     "line": "tests/test_cli_main.py:651: assert len(app.servers) - len(app.closed) == int(listening(port))",
+     "message": "AssertionError: assert (2 - 0) == 1\n +  where 2 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb87721d30>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb6721d070>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb87721d30>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb6721d070>] = Session(keys=<cli_rig.SdlKeys object at 0x7fbb671de540>, output=<_io.StringIO object at 0x7fbb671bd6c0>, code=None, si...erver object at 0x7fbb87721d30>, <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb6721d070>],"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 25.6
+   "seconds": 58.5
   },
   {
    "key": "5b256c6b059cca98",
@@ -1011,15 +1011,15 @@
     "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:679: assert app.servers, \"the fallback started no NT server\"",
-     "message": "AssertionError: the fallback started no NT server\nassert []\n +  where [] = Session(keys=<cli_rig.SdlKeys object at 0x13346e690>, output=<_io.StringIO object at 0x13349cdc0>, code=None, sim=<pwr...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers"
+     "line": "tests/test_cli_main.py:680: assert app.servers, \"the fallback started no NT server\"",
+     "message": "AssertionError: the fallback started no NT server\nassert []\n +  where [] = Session(keys=<cli_rig.SdlKeys object at 0x7fdaad91d760>, output=<_io.StringIO object at 0x7fdac5bdca00>, code=None, si...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 9.1
+   "seconds": 22.9
   },
   {
    "key": "a0b6d8a0458b2ada",
@@ -1038,9 +1038,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 8.3
+   "seconds": 16.3
   },
   {
    "key": "d8c14be9cbebe7ba",
@@ -1053,15 +1053,15 @@
     "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:691: assert app.notes(\"perception\") == [",
+     "line": "tests/test_cli_main.py:692: assert app.notes(\"perception\") == [",
      "message": "AssertionError: assert ['note: perce...ed to start)'] == ['note: perce...g without it']\n  \n  Left contains one more item: 'note: no perception (autobahn bridge failed to start)'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 11.5
+   "seconds": 21.7
   },
   {
    "key": "f5b2854ee9243827",
@@ -1074,15 +1074,15 @@
     "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:653: assert not listening(port), \"an NT server outlived the app\"",
-     "message": "AssertionError: an NT server outlived the app\nassert not True\n +  where True = listening(55586)"
+     "line": "tests/test_cli_main.py:654: assert not listening(port), \"an NT server outlived the app\"",
+     "message": "AssertionError: an NT server outlived the app\nassert not True\n +  where True = listening(53857)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 8.2
+   "seconds": 13.2
   },
   {
    "key": "e4ec4d4c09db5e15",
@@ -1101,9 +1101,9 @@
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 126.1
+   "seconds": 131.9
   },
   {
    "key": "901721b3f54bf797",
@@ -1122,9 +1122,9 @@
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 126.7
+   "seconds": 132.9
   },
   {
    "key": "bf5fe7d111648698",
@@ -1137,15 +1137,15 @@
     "tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:663: assert len(app.notes(\"perception loop up\")) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = notes('perception loop up')\n +      where notes = Session(keys=<cli_rig.SdlKeys object at 0x14ccdb170>, output=<_io.StringIO object at 0x14cd00ac0>, code=None, sim=<pwr...array([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x14d72a2a0>], closed=[]).notes"
+     "line": "tests/test_cli_main.py:664: assert len(app.notes(\"perception loop up\")) == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = notes('perception loop up')\n +      where notes = Session(keys=<cli_rig.SdlKeys object at 0x7f33ddb1a8a0>, output=<_io.StringIO object at 0x7f33ddbd44c0>, code=None, si...ay([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7f33dcf1d700>], closed=[]).notes"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 9.0
+   "seconds": 14.0
   },
   {
    "key": "fb972413f17ba6c0",
@@ -1158,15 +1158,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:732: assert now[0] == pytest.approx(count * 0.020, rel=0.01)",
+     "line": "tests/test_cli_main.py:733: assert now[0] == pytest.approx(count * 0.020, rel=0.01)",
      "message": "AssertionError: assert 14.062999999999725 == 10.200000000000001 \u00b1 0.102\n  \n  comparison failed\n  Obtained: 14.062999999999725\n  Expected: 10.200000000000001 \u00b1 0.102"
     }
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 9.9
+   "seconds": 18.1
   },
   {
    "key": "1594b48dc189e9b2",
@@ -1179,15 +1179,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:732: assert now[0] == pytest.approx(count * 0.020, rel=0.01)",
+     "line": "tests/test_cli_main.py:733: assert now[0] == pytest.approx(count * 0.020, rel=0.01)",
      "message": "AssertionError: assert 3.863000000000017 == 10.200000000000001 \u00b1 0.102\n  \n  comparison failed\n  Obtained: 3.863000000000017\n  Expected: 10.200000000000001 \u00b1 0.102"
     }
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 7.4
+   "seconds": 18.7
   },
   {
    "key": "d6d3194ab1538922",
@@ -1200,15 +1200,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:735: assert [ln[: ln.index(\"]\") + 1] for ln in lines] == [\"[   5.0s]\", \"[  10.0s]\"]",
+     "line": "tests/test_cli_main.py:736: assert [ln[: ln.index(\"]\") + 1] for ln in lines] == [\"[   5.0s]\", \"[  10.0s]\"]",
      "message": "AssertionError: assert ['[  10.0s]'] == ['[   5.0s]', '[  10.0s]']\n  \n  At index 0 diff: '[  10.0s]' != '[   5.0s]'\n  Right contains one more item: '[  10.0s]'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 7.2
+   "seconds": 20.7
   },
   {
    "key": "1d951605ca3d4aa6",
@@ -1221,15 +1221,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:742: assert speeds[175, 0] == pytest.approx(0.8, abs=1e-3)",
+     "line": "tests/test_cli_main.py:743: assert speeds[175, 0] == pytest.approx(0.8, abs=1e-3)",
      "message": "AssertionError: assert np.float64(-0...5227213041798) == 0.8 \u00b1 0.001\n  \n  comparison failed\n  Obtained: -0.14865227213041798\n  Expected: 0.8 \u00b1 0.001"
     }
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 7.2
+   "seconds": 20.0
   },
   {
    "key": "4ee9b4f56a0c0e5b",
@@ -1242,15 +1242,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:730: assert len(app.states) == count",
-     "message": "AssertionError: assert 425 == 510\n +  where 425 = len([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...te=array([0, 0, 0, 0, 0, 0, 0, 0], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1, -1, -1, -1], dtype=int16)), ...])\n +    where [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...te=array([0, 0, 0, 0, 0, 0, 0, 0], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1, -1, -1, -1], dtype=int16)), ...] = Session(keys=<cli_rig.SdlKeys object at 0x16ff176"
+     "line": "tests/test_cli_main.py:731: assert len(app.states) == count",
+     "message": "AssertionError: assert 425 == 510\n +  where 425 = len([State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...te=array([0, 0, 0, 0, 0, 0, 0, 0], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1, -1, -1, -1], dtype=int16)), ...])\n +    where [State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1,...te=array([0, 0, 0, 0, 0, 0, 0, 0], dtype=uint8), fuel_owner=array([-1, -1, -1, -1, -1, -1, -1, -1], dtype=int16)), ...] = Session(keys=<cli_rig.SdlKeys object at 0x7f4c079"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 6.9
+   "seconds": 18.9
   },
   {
    "key": "e671e2c0403b4cd7",
@@ -1263,15 +1263,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:751: assert all(network.frames.values()), \"a camera never reached its Pi\"",
-     "message": "AssertionError: a camera never reached its Pi\nassert False\n +  where False = all(dict_values([[], [], [], []]))\n +    where dict_values([[], [], [], []]) = <built-in method values of dict object at 0x11edb3f40>()\n +      where <built-in method values of dict object at 0x11edb3f40> = {('192.168.252.3', 5010): [], ('192.168.252.3', 5011): [], ('192.168.252.4', 5010): [], ('192.168.252.4', 5011): []}.values\n +        where {('192.168.252.3', 5010): [], ('192.168.252.3', 5011): [], ('192.168.252.4', 5010): [], ('192.168.252.4', 5011): []} = <cli_rig.PiNetwork object at 0x11f5a4620>.frames"
+     "line": "tests/test_cli_main.py:752: assert all(network.frames.values()), \"a camera never reached its Pi\"",
+     "message": "AssertionError: a camera never reached its Pi\nassert False\n +  where False = all(dict_values([[], [], [], []]))\n +    where dict_values([[], [], [], []]) = <built-in method values of dict object at 0x7fd53e9db6c0>()\n +      where <built-in method values of dict object at 0x7fd53e9db6c0> = {('192.168.252.3', 5010): [], ('192.168.252.3', 5011): [], ('192.168.252.4', 5010): [], ('192.168.252.4', 5011): []}.values\n +        where {('192.168.252.3', 5010): [], ('192.168.252.3', 5011): [], ('192.168.252.4', 5010): [], ('192.168.252.4', 5011): []} = <cli_rig.PiNetwork object at 0x7fd5137bfec0>.frames"
     }
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 37.0
+   "seconds": 47.3
   },
   {
    "key": "7ed006781560cabf",
@@ -1284,15 +1284,15 @@
     "tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:749: assert app.closed == app.servers",
-     "message": "AssertionError: assert [] == [<pwrdrive.fa... 0x12ad95f40>]\n  \n  Right contains one more item: <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x12ad95f40>\n  Use -v to get more diff"
+     "line": "tests/test_cli_main.py:750: assert app.closed == app.servers",
+     "message": "AssertionError: assert [] == [<pwrdrive.fa...7fbb2c5934d0>]\n  \n  Right contains one more item: <pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7fbb2c5934d0>\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/perception/orchestrator.py": "02091d8bfbbac8126a9255a0a123df22fbd30c7562172937333e7607edae8e06",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 7.7
+   "seconds": 19.4
   },
   {
    "key": "33861cf44fc37116",
@@ -1305,15 +1305,15 @@
     "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:797: assert result.returncode == 2",
-     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pwrdrive.app.cli', '...lders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3843/test_replay_missing_file_exits0/absent.parquet\\n').returncode"
+     "line": "tests/test_cli_main.py:798: assert result.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'replay', '/tmp/pyt...derr='error: replay file not found: /tmp/pytest-of-ubuntu/pytest-478/test_replay_missing_file_exits0/absent.parquet\\n').returncode"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.9
+   "seconds": 3.9
   },
   {
    "key": "915fed5a5f749f00",
@@ -1326,15 +1326,15 @@
     "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:797: assert result.returncode == 2",
-     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pwrdrive.app.cli', '...s/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3844/test_replay_missing_file_exits0/absent.header.json\\n').returncode"
+     "line": "tests/test_cli_main.py:798: assert result.returncode == 2",
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pwrdrive.app.cli', 'replay', '/tmp/pyt...dError: missing session header: /tmp/pytest-of-ubuntu/pytest-479/test_replay_missing_file_exits0/absent.header.json\\n').returncode"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.9
+   "seconds": 3.9
   },
   {
    "key": "a460f894363184bb",
@@ -1347,15 +1347,15 @@
     "tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:798: assert result.stderr.splitlines() == [f\"error: replay file not found: {missing}\"]",
-     "message": "AssertionError: assert ['error: repl...le not found'] == ['error: repl...sent.parquet']\n  \n  At index 0 diff: 'error: replay file not found' != 'error: replay file not found: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3845/test_replay_missing_file_exits0/absent.parquet'\n  Use -v to get more diff"
+     "line": "tests/test_cli_main.py:799: assert result.stderr.splitlines() == [f\"error: replay file not found: {missing}\"]",
+     "message": "AssertionError: assert ['error: repl...le not found'] == ['error: repl...sent.parquet']\n  \n  At index 0 diff: 'error: replay file not found' != 'error: replay file not found: /tmp/pytest-of-ubuntu/pytest-480/test_replay_missing_file_exits0/absent.parquet'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 1.9
+   "seconds": 3.8
   },
   {
    "key": "f5a320c4335db046",
@@ -1368,15 +1368,15 @@
     "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:825: assert pygame.display.get_caption()[0] == f\"PWRDrive REPLAY \\N{EM DASH} {file.name}\"",
+     "line": "tests/test_cli_main.py:826: assert pygame.display.get_caption()[0] == f\"PWRDrive REPLAY \\N{EM DASH} {file.name}\"",
      "message": "AssertionError: assert 'PWRDrive REP... west.parquet' == 'PWRDrive REP... east.parquet'\n  \n  - PWRDrive REPLAY \u2014 east.parquet\n  ?                    -\n  + PWRDrive REPLAY \u2014 west.parquet\n  ?                   +"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.5
+   "seconds": 4.9
   },
   {
    "key": "6b2437e18fd28188",
@@ -1389,15 +1389,15 @@
     "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:838: assert (x, y) == pytest.approx(_px(width, height, *pose[:2]), abs=4)",
+     "line": "tests/test_cli_main.py:839: assert (x, y) == pytest.approx(_px(width, height, *pose[:2]), abs=4)",
      "message": "AssertionError: assert (np.float64(4...loat64(353.5)) == approx((629 \u00b1 4, 354 \u00b1 4))\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 149.5\n  Max relative difference: 0.31178310740354537\n  Index | Obtained | Expected\n  0     | 479.5    | 629 \u00b1 4"
     }
    },
    "sha256": {
     "pwrdrive/app/replay.py": "aca321c0e5c29ad0441596d8bcee1c00e614274deedf8f943a0e070886898d9c",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.5
+   "seconds": 4.3
   },
   {
    "key": "ac58185fbb567f29",
@@ -1410,15 +1410,15 @@
     "tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:835: assert len(seen) == 2, \"the replay window never opened\"",
+     "line": "tests/test_cli_main.py:836: assert len(seen) == 2, \"the replay window never opened\"",
      "message": "AssertionError: the replay window never opened\nassert 0 == 2\n +  where 0 = len([])"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 2.3
+   "seconds": 3.5
   },
   {
    "key": "e6bf1fb832e92a5d",
@@ -1431,15 +1431,15 @@
     "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:599: assert first < 0.5 * second, f\"off by {first:.1f} from robot 1, {second:.1f} from robot 2\"",
-     "message": "AssertionError: off by 22.7 from robot 1, 1.9 from robot 2\nassert 22.675690104166666 < (0.5 * 1.9078472222222222)"
+     "line": "tests/test_cli_main.py:600: assert first < 0.5 * second, f\"off by {first:.1f} from robot 1, {second:.1f} from robot 2\"",
+     "message": "AssertionError: off by 22.7 from robot 1, 1.9 from robot 2\nassert 22.676909722222224 < (0.5 * 1.9090928819444444)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 7.9
+   "seconds": 16.8
   },
   {
    "key": "5cd507eac9093745",
@@ -1453,14 +1453,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/cli_rig.py:247: assert time.monotonic() < end, f\"waited {seconds} s for {what}\"",
-     "message": "AssertionError: waited 120.0 s for 5 more frames in /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3850/test_camera_robot_selection_an0/topdown"
+     "message": "AssertionError: waited 120.0 s for 5 more frames in /tmp/pytest-of-ubuntu/pytest-485/test_camera_robot_selection_an0/topdown"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 128.4
+   "seconds": 136.8
   },
   {
    "key": "ed79cab29f364a53",
@@ -1473,15 +1473,15 @@
     "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:623: assert app.notes(\"camera export ->\"), \"the export did not start\"",
-     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x12b975310>, output=<_io.StringIO object at 0x129fbf4c0>, code=None, sim=<pwr...False, False]), shoot=array([False, False, False]), wrist_cmd=array([-1, -1, -1], dtype=int8))], servers=[], closed=[]).notes"
+     "line": "tests/test_cli_main.py:624: assert app.notes(\"camera export ->\"), \"the export did not start\"",
+     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x7f1e5b92fc20>, output=<_io.StringIO object at 0x7f1e6cdf3700>, code=None, si...False, False]), shoot=array([False, False, False]), wrist_cmd=array([-1, -1, -1], dtype=int8))], servers=[], closed=[]).notes"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 14.1
+   "seconds": 27.3
   },
   {
    "key": "12591eb64cfd76f2",
@@ -1494,15 +1494,15 @@
     "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:599: assert first < 0.5 * second, f\"off by {first:.1f} from robot 1, {second:.1f} from robot 2\"",
-     "message": "AssertionError: off by 22.7 from robot 1, 1.9 from robot 2\nassert 22.675234375 < (0.5 * 1.910056423611111)"
+     "line": "tests/test_cli_main.py:600: assert first < 0.5 * second, f\"off by {first:.1f} from robot 1, {second:.1f} from robot 2\"",
+     "message": "AssertionError: off by 22.7 from robot 1, 1.9 from robot 2\nassert 22.677026909722223 < (0.5 * 1.9084635416666667)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 9.5
+   "seconds": 18.4
   },
   {
    "key": "f96a5349a0ffd4b0",
@@ -1515,15 +1515,15 @@
     "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:782: assert len(app.servers) == int(perception or nt), case",
-     "message": "AssertionError: perception=1 export=1 nt=0 network=False\nassert 0 == 1\n +  where 0 = len([])\n +    where [] = Session(keys=<cli_rig.SdlKeys object at 0x12a8be7e0>, output=<_io.StringIO object at 0x12a8ade40>, code=0, sim=<pwrdri...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers\n +  and   1 = int((1))"
+     "line": "tests/test_cli_main.py:783: assert len(app.servers) == int(perception or nt), case",
+     "message": "AssertionError: perception=1 export=1 nt=0 network=False\nassert 0 == 1\n +  where 0 = len([])\n +    where [] = Session(keys=<cli_rig.SdlKeys object at 0x7f21b5b59190>, output=<_io.StringIO object at 0x7f21b5e187c0>, code=0, sim=<...rray([False]), extake=array([False]), shoot=array([False]), wrist_cmd=array([-1], dtype=int8))], servers=[], closed=[]).servers\n +  and   1 = int((1))"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 41.7
+   "seconds": 77.5
   },
   {
    "key": "9882622a3d7e926c",
@@ -1536,15 +1536,15 @@
     "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:782: assert len(app.servers) == int(perception or nt), case",
-     "message": "AssertionError: perception=0 export=1 nt=0 network=True\nassert 1 == 0\n +  where 1 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x12c2a7440>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x12c2a7440>] = Session(keys=<cli_rig.SdlKeys object at 0x12c1de390>, output=<_io.StringIO object at 0x12c282a40>, code=0, sim=<pwrdri...RobotNTServer object at 0x12c2a7440>], closed=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x12c2a7440>]).servers\n +  and   0 = int((0 or 0))"
+     "line": "tests/test_cli_main.py:783: assert len(app.servers) == int(perception or nt), case",
+     "message": "AssertionError: perception=0 export=1 nt=0 network=True\nassert 1 == 0\n +  where 1 = len([<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7efb9a903200>])\n +    where [<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7efb9a903200>] = Session(keys=<cli_rig.SdlKeys object at 0x7efc8562fe90>, output=<_io.StringIO object at 0x7efbc97d84c0>, code=0, sim=<...TServer object at 0x7efb9a903200>], closed=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7efb9a903200>]).servers\n +  and   0 = int((0 or 0))"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 14.5
+   "seconds": 26.6
   },
   {
    "key": "cc6732844b6e732f",
@@ -1557,15 +1557,15 @@
     "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:537: assert app.notes(\"camera export ->\"), \"the export did not start\"",
-     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x127e8d9a0>, output=<_io.StringIO object at 0x13075a080>, code=None, sim=<pwr...rray([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x70f9ccb710>], closed=[]).notes"
+     "line": "tests/test_cli_main.py:538: assert app.notes(\"camera export ->\"), \"the export did not start\"",
+     "message": "AssertionError: the export did not start\nassert []\n +  where [] = notes('camera export ->')\n +    where notes = Session(keys=<cli_rig.SdlKeys object at 0x7f65c3a04dd0>, output=<_io.StringIO object at 0x7f65c3a45540>, code=None, si...ay([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7f65c3a11e20>], closed=[]).notes"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 42.8
+   "seconds": 75.5
   },
   {
    "key": "625db11d9be5b2d0",
@@ -1578,15 +1578,15 @@
     "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:769: assert len(app.notes(\"perception loop up\")) == int(pis), out",
-     "message": "AssertionError: PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3856/test_perception_export_nt_prec0/perception=1_export=1_nt=0_network=True')\nassert 0 == 1\n +  where 0 = len([])\n +    where [] = notes('perception loop up')\n +      where notes = Session(keys=<cli_rig.SdlKeys object at 0x124816450>, output=<_io.StringIO object at 0x1248a56c0>, code=None, sim=<pwr...rray([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x70e02f5ca0>], closed=[]).notes\n +  and   1 = int(True)"
+     "line": "tests/test_cli_main.py:770: assert len(app.notes(\"perception loop up\")) == int(pis), out",
+     "message": "AssertionError: PosixPath('/tmp/pytest-of-ubuntu/pytest-491/test_perception_export_nt_prec0/perception=1_export=1_nt=0_network=True')\nassert 0 == 1\n +  where 0 = len([])\n +    where [] = notes('perception loop up')\n +      where notes = Session(keys=<cli_rig.SdlKeys object at 0x7f63f45a4da0>, output=<_io.StringIO object at 0x7f63c8fe8dc0>, code=None, si...ay([-1], dtype=int8))], servers=[<pwrdrive.fakerobot.nt_server.FakeRobotNTServer object at 0x7f63c905fc50>], closed=[]).notes\n +  and   1 = int(True)"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 33.6
+   "seconds": 56.6
   },
   {
    "key": "42e27b0d91f6337b",
@@ -1599,15 +1599,15 @@
     "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_cli_main.py:784: assert out.exists() == files_get_frames, case",
-     "message": "AssertionError: perception=1 export=1 nt=0 network=True\nassert True == False\n +  where True = exists()\n +    where exists = PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3857/test_perception_export_nt_prec0/perception=1_export=1_nt=0_network=True').exists"
+     "line": "tests/test_cli_main.py:785: assert out.exists() == files_get_frames, case",
+     "message": "AssertionError: perception=1 export=1 nt=0 network=True\nassert True == False\n +  where True = exists()\n +    where exists = PosixPath('/tmp/pytest-of-ubuntu/pytest-492/test_perception_export_nt_prec0/perception=1_export=1_nt=0_network=True').exists"
     }
    },
    "sha256": {
     "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
-    "tests/test_cli_main.py": "45f38558a8e463b226b968133a45dd956668293a0b13fbf684eff7944b44b8f5"
+    "tests/test_cli_main.py": "39d6fc2d82cb0e6d28043538029b8e3ee56527139fe30acaae96da9cd6884566"
    },
-   "seconds": 28.8
+   "seconds": 46.5
   }
  ]
 }

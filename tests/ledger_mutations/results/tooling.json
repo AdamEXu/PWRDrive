@@ -13,14 +13,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:152: assert set(got) == {\"module\", \"test_plain\", \"test_marked\", \"test_fixture\", \"test_empty[NOTSET]\",",
-     "message": "AssertionError: assert {'module', 'test_plain'} == {'module', 't... 'test_plain'}\n  \n  Extra items in the right set:\n  'test_module_mark'\n  'test_marked'\n  'test_fixture'\n  'test_empty[NOTSET]'\n  Use -v to get more diff"
+     "message": "AssertionError: assert {'module', 'test_plain'} == {'module', 't... 'test_plain'}\n  \n  Extra items in the right set:\n  'test_fixture'\n  'test_module_mark'\n  'test_empty[NOTSET]'\n  'test_marked'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.1
+   "seconds": 6.9
   },
   {
    "key": "05357b873a88b14d",
@@ -40,14 +40,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:161: assert project.pytest(\"--no-skips\").returncode == 2",
-     "message": "AssertionError: assert 5 == 2\n +  where 5 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'....py:3: could not import 'a_module_nobody_has': No module named 'a_module_nobody_has'\\n1 skipped in 0.00s\\n\", stderr='').returncode\n +    where CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'....py:3: could not import 'a_module_nobody_has': No module named 'a_module_nobody_has'\\n1 skipped in 0.00s\\n\", stderr='') = pytest('--no-skips')\n +      where pytest = <test"
+     "message": "AssertionError: assert 5 == 2\n +  where 5 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pytest', '-q', '-rA', '-p', 'no:cachep....py:3: could not import 'a_module_nobody_has': No module named 'a_module_nobody_has'\\n1 skipped in 0.01s\\n\", stderr='').returncode\n +    where CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pytest', '-q', '-rA', '-p', 'no:cachep....py:3: could not import 'a_module_nobody_has': No module named 'a_module_nobody_has'\\n1 skipped in 0.01s\\n\", stderr='') = pytest('--no-skips')\n +      where pytest = <test"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 3.0
+   "seconds": 8.1
   },
   {
    "key": "63043c7eef5329e4",
@@ -68,7 +68,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.8
+   "seconds": 7.6
   },
   {
    "key": "a57f47f4b54aa5ad",
@@ -89,7 +89,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.1
+   "seconds": 6.9
   },
   {
    "key": "2f97edc0cdebfdf7",
@@ -103,14 +103,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:233: assert \"F-X: not fixed\" in done.stdout",
-     "message": "AssertionError: assert 'F-X: not fixed' in 'x                                                                                                                    ...=============================================\\nXFAIL tests/test_d.py::test_as_listed - not fixed\\n1 xfailed in 0.03s\\n'\n +  where 'x                                                                                                                    ...=============================================\\nXFAIL tests/test_d.py::test_as_listed - not fixed\\n1 xfailed in 0.03s\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-"
+     "message": "AssertionError: assert 'F-X: not fixed' in 'x                                                                                                                    ...=============================================\\nXFAIL tests/test_d.py::test_as_listed - not fixed\\n1 xfailed in 0.04s\\n'\n +  where 'x                                                                                                                    ...=============================================\\nXFAIL tests/test_d.py::test_as_listed - not fixed\\n1 xfailed in 0.04s\\n' = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.8
+   "seconds": 5.2
   },
   {
    "key": "b9fa6a0d64c99213",
@@ -131,7 +131,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.6
+   "seconds": 5.5
   },
   {
    "key": "2eb86a05d3c69384",
@@ -152,7 +152,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.7
+   "seconds": 3.9
   },
   {
    "key": "5919450c9f32be0d",
@@ -173,7 +173,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.7
+   "seconds": 4.1
   },
   {
    "key": "a2f797f99e8ceb6b",
@@ -194,7 +194,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.4
+   "seconds": 4.0
   },
   {
    "key": "be4be8a18779641b",
@@ -215,7 +215,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.8
+   "seconds": 3.8
   },
   {
    "key": "28ec1b4dd7c2ccc6",
@@ -236,7 +236,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.9
+   "seconds": 3.8
   },
   {
    "key": "f0b27a854a2f2cd5",
@@ -250,14 +250,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:268: assert done.returncode == 4",
-     "message": "AssertionError: assert 3 == 4\n +  where 3 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...^^^^^^^^^^^^^^\\nINTERNALERROR> TypeError: Defect.__init__() missing 1 required positional argument: \\'design_item\\'\\n').returncode"
+     "message": "AssertionError: assert 3 == 4\n +  where 3 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pytest', '-q', '-rA', '-p', 'no:cachep...^^^^^^^^^^^^^^\\nINTERNALERROR> TypeError: Defect.__init__() missing 1 required positional argument: \\'design_item\\'\\n').returncode"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.9
+   "seconds": 3.4
   },
   {
    "key": "16699574b1707df3",
@@ -271,14 +271,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:268: assert done.returncode == 4",
-     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...tests/test_d.py::test_crashes - ValueError: speed was 3\\n3 failed, 1 passed, 1 skipped, 1 error in 0.10s\\n', stderr='').returncode"
+     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pytest', '-q', '-rA', '-p', 'no:cachep...tests/test_d.py::test_crashes - ValueError: speed was 3\\n3 failed, 1 passed, 1 skipped, 1 error in 0.05s\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.0
+   "seconds": 4.7
   },
   {
    "key": "598e78090eb62a6e",
@@ -292,14 +292,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:268: assert done.returncode == 4",
-     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...tests/test_d.py::test_crashes - ValueError: speed was 3\\n3 failed, 1 passed, 1 skipped, 1 error in 0.15s\\n', stderr='').returncode"
+     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pytest', '-q', '-rA', '-p', 'no:cachep...tests/test_d.py::test_crashes - ValueError: speed was 3\\n3 failed, 1 passed, 1 skipped, 1 error in 0.05s\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.8
+   "seconds": 4.0
   },
   {
    "key": "06526c76125ca4c3",
@@ -313,14 +313,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:268: assert done.returncode == 4",
-     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'pytest', '-q', '-rA'...d.py::test_crashes - ValueError: speed was 3\\n2 failed, 1 passed, 1 skipped, 1 xfailed, 1 error in 0.03s\\n', stderr='').returncode"
+     "message": "AssertionError: assert 1 == 4\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', '-m', 'pytest', '-q', '-rA', '-p', 'no:cachep...d.py::test_crashes - ValueError: speed was 3\\n2 failed, 1 passed, 1 skipped, 1 xfailed, 1 error in 0.10s\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.6
+   "seconds": 3.7
   },
   {
    "key": "d31c5d0a26c87734",
@@ -334,14 +334,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:341: assert outcome == (\"FAILED\" if \"wrong\" in test else \"PASSED\"), (test, done.stdout)",
-     "message": "AssertionError: ('test_wrong_both', '.......FF.FF                                                                                     ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  4 failed, 8 passed in 0.14s\n  ')\nassert 'PASSED' == 'FAILED'\n  \n  - FAILED\n  + PASSED"
+     "message": "AssertionError: ('test_wrong_both', '.......FF.FF                                                                                     ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  4 failed, 8 passed in 0.07s\n  ')\nassert 'PASSED' == 'FAILED'\n  \n  - FAILED\n  + PASSED"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.8
+   "seconds": 4.2
   },
   {
    "key": "d3939d5f9405f285",
@@ -355,14 +355,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:341: assert outcome == (\"FAILED\" if \"wrong\" in test else \"PASSED\"), (test, done.stdout)",
-     "message": "AssertionError: ('test_box_again', '.F.FF..FFFFF                                                                                      ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  8 failed, 4 passed in 0.11s\n  ')\nassert 'FAILED' == 'PASSED'\n  \n  - PASSED\n  + FAILED"
+     "message": "AssertionError: ('test_box_again', '.F.FF..FFFFF                                                                                      ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  8 failed, 4 passed in 0.08s\n  ')\nassert 'FAILED' == 'PASSED'\n  \n  - PASSED\n  + FAILED"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.9
+   "seconds": 2.9
   },
   {
    "key": "baed59ac5e3fe58b",
@@ -376,14 +376,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:341: assert outcome == (\"FAILED\" if \"wrong\" in test else \"PASSED\"), (test, done.stdout)",
-     "message": "AssertionError: ('test_steps_a_sim_built_by_an_earlier_test', '......FFFFFF                                                           ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  6 failed, 6 passed in 0.10s\n  ')\nassert 'FAILED' == 'PASSED'\n  \n  - PASSED\n  + FAILED"
+     "message": "AssertionError: ('test_steps_a_sim_built_by_an_earlier_test', '......FFFFFF                                                           ...(\"cad\") or build(\"box\", \"cad\"), not Mark(name=\\'build\\', args=(\\'boxes\\',), kwargs={})\n  6 failed, 6 passed in 0.11s\n  ')\nassert 'FAILED' == 'PASSED'\n  \n  - PASSED\n  + FAILED"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.5
+   "seconds": 2.8
   },
   {
    "key": "28e95edc4f2e265e",
@@ -404,7 +404,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.8
+   "seconds": 2.9
   },
   {
    "key": "107c75a0e88436a7",
@@ -425,7 +425,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.8
+   "seconds": 4.6
   },
   {
    "key": "ffc7f5f9e8817524",
@@ -446,7 +446,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 3.1
+   "seconds": 4.2
   },
   {
    "key": "e1287858e38e39eb",
@@ -467,7 +467,7 @@
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 5.0
+   "seconds": 6.6
   },
   {
    "key": "b8e7aae89bc7162b",
@@ -481,14 +481,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:932: assert \"fixture B: mismatch\" in bad.stdout",
-     "message": "AssertionError: assert 'fixture B: mismatch' in \"FF                                                                                                                   ...ertionError: assert b'brave' == b'bravo'\\nFAILED tests/test_f.py::test_unknown - KeyError: 'NOPE'\\n2 failed in 0.03s\\n\"\n +  where \"FF                                                                                                                   ...ertionError: assert b'brave' == b'bravo'\\nFAILED tests/test_f.py::test_unknown - KeyError: 'NOPE'\\n2 failed in 0.03s\\n\" = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRD"
+     "message": "AssertionError: assert 'fixture B: mismatch' in \"FF                                                                                                                   ...ertionError: assert b'brave' == b'bravo'\\nFAILED tests/test_f.py::test_unknown - KeyError: 'NOPE'\\n2 failed in 0.12s\\n\"\n +  where \"FF                                                                                                                   ...ertionError: assert b'brave' == b'bravo'\\nFAILED tests/test_f.py::test_unknown - KeyError: 'NOPE'\\n2 failed in 0.12s\\n\" = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.ven"
     }
    },
    "sha256": {
     "tests/conftest.py": "da4fee67205ffdf8504cfe0b72d3718b138157a4d577fa26553d189bde01a195",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.6
+   "seconds": 5.5
   },
   {
    "key": "3d0aaab32af97e31",
@@ -509,7 +509,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 9.4
+   "seconds": 18.8
   },
   {
    "key": "9efc6241a3492c9a",
@@ -530,7 +530,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 8.7
+   "seconds": 17.2
   },
   {
    "key": "0bba72ec9c0cb5a2",
@@ -551,7 +551,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 9.0
+   "seconds": 16.9
   },
   {
    "key": "8d149c4383f1944d",
@@ -572,7 +572,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.5
+   "seconds": 6.2
   },
   {
    "key": "cee0e3c1b7187ce7",
@@ -593,7 +593,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 8.6
+   "seconds": 16.1
   },
   {
    "key": "f06c1baf1194d721",
@@ -607,14 +607,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:514: assert after == before",
-     "message": "AssertionError: assert {'pyproject.t...e01a195', ...} == {'pyproject.t...e01a195', ...}\n  \n  Omitting 19 identical items, use -vv to show\n  Left contains 1 more item:\n  {'tests/left_behind.txt': '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881'}\n  Use -v to get more diff"
+     "message": "AssertionError: assert {'pyproject.t...b48d436', ...} == {'pyproject.t...b48d436', ...}\n  \n  Omitting 19 identical items, use -vv to show\n  Left contains 1 more item:\n  {'tests/left_behind.txt': '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881'}\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 4.7
+   "seconds": 7.9
   },
   {
    "key": "cc890171bdfa3a6d",
@@ -628,14 +628,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:528: assert idle.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py',... CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\ncatches no mutation: tests/test_calc.py::test_small_values_pass\\n', stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_mutate.py', '--package', 'idl... CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\ncatches no mutation: tests/test_calc.py::test_small_values_pass\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 3.1
+   "seconds": 5.4
   },
   {
    "key": "5e5d1501599d57f0",
@@ -649,14 +649,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:543: assert done.returncode == 2",
-     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py',...ons: 0 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 1 INVALID\\ncatches no mutation: tests/test_calc.py::test_a\\n', stderr='').returncode"
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_mutate.py', '--package', 'dem...ons: 0 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 1 INVALID\\ncatches no mutation: tests/test_calc.py::test_a\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.2
+   "seconds": 4.1
   },
   {
    "key": "63db7161726bd177",
@@ -677,7 +677,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 8.1
+   "seconds": 18.9
   },
   {
    "key": "0d0b3103f321f570",
@@ -698,7 +698,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.6
   },
   {
    "key": "7cf179a134ae8136",
@@ -712,14 +712,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:607: assert stale.returncode == 1 and f\"stale, {name} changed since\" in stale.stdout",
-     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py', '--check-audit'], returncode=0, stdout='audit is complete and current\\n', stderr='').returncode"
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_mutate.py', '--check-audit'], returncode=0, stdout='audit is complete and current\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.8
+   "seconds": 4.7
   },
   {
    "key": "17dfbfd02e732112",
@@ -740,7 +740,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.7
+   "seconds": 4.8
   },
   {
    "key": "041115c7c315eb12",
@@ -761,7 +761,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.3
+   "seconds": 1.8
   },
   {
    "key": "cfdf52393ce81f7b",
@@ -775,14 +775,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:629: assert chosen(\"G1\") == g1",
-     "message": "AssertionError: assert ['R-00', 'R-0..., 'R-09', ...] == ['R-00', 'R-0..., 'R-05', ...]\n  \n  At index 5 diff: 'R-09' != 'R-05'\n  Use -v to get more diff"
+     "message": "AssertionError: assert ['R-00', 'R-0..., 'R-05', ...] == ['R-00', 'R-0..., 'R-07', ...]\n  \n  At index 5 diff: 'R-05' != 'R-07'\n  Use -v to get more diff"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.8
   },
   {
    "key": "727b7dbed14a7bca",
@@ -803,7 +803,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.1
+   "seconds": 1.5
   },
   {
    "key": "e33c3bd58f8e8b32",
@@ -817,14 +817,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:829: assert done.returncode == 0, done.stdout",
-     "message": "AssertionError: ok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-4167/test_fixtures_verify_accepts_a0/store/logs/a.bin\n  ok       B  f144a6907dc4284d  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-4167/test_fixtures_verify_accepts_a0/store/b.bin\n  verified 1 of the 2 that G-P0 requires\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...-of-adam/pytest-4167/test_fixtures_verify_accepts_"
+     "message": "AssertionError: ok       A  8ed3f6ad685b959e  5 bytes  /tmp/pytest-of-ubuntu/pytest-324/test_fixtures_verify_accepts_a0/store/logs/a.bin\n  ok       B  f144a6907dc4284d  5 bytes  /tmp/pytest-of-ubuntu/pytest-324/test_fixtures_verify_accepts_a0/store/b.bin\n  verified 1 of the 2 that G-P0 requires\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'verify', '--gate', 'G...of-ubuntu/pytest-324/test_fixtures_verify_accepts_a0/store/b.bin\\nverified 1 of the 2 that G-P0 requires\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.5
+   "seconds": 1.9
   },
   {
    "key": "24e56fdd23d579df",
@@ -838,20 +838,20 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:837: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...am/pytest-4168/test_fixtures_verify_rejects_o0/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'verify'], returncode=...ntu/pytest-325/test_fixtures_verify_rejects_o0/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
     },
     "tests/test_p0_tooling.py::test_p0_fixture_gives_a_checked_path_or_fails_by_name": {
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:932: assert \"fixture B: mismatch\" in bad.stdout",
-     "message": "AssertionError: assert 'fixture B: mismatch' in 'FF                                                                                                                   ...test_unknown - Failed: fixture NOPE: no such id in fixtures/MANIFEST.toml or fixtures/manifest.d/\\n2 failed in 0.09s\\n'\n +  where 'FF                                                                                                                   ...test_unknown - Failed: fixture NOPE: no such id in fixtures/MANIFEST.toml or fixtures/manifest.d/\\n2 failed in 0.09s\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRD"
+     "message": "AssertionError: assert 'fixture B: mismatch' in 'FF                                                                                                                   ...test_unknown - Failed: fixture NOPE: no such id in fixtures/MANIFEST.toml or fixtures/manifest.d/\\n2 failed in 0.06s\\n'\n +  where 'FF                                                                                                                   ...test_unknown - Failed: fixture NOPE: no such id in fixtures/MANIFEST.toml or fixtures/manifest.d/\\n2 failed in 0.06s\\n' = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.ven"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.2
+   "seconds": 5.0
   },
   {
    "key": "6d4923a8509090b9",
@@ -865,14 +865,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:846: assert done.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...am/pytest-4169/test_fixtures_verify_rejects_a0/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'verify'], returncode=...ntu/pytest-326/test_fixtures_verify_rejects_a0/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.4
+   "seconds": 2.2
   },
   {
    "key": "97b10c8432d5d586",
@@ -886,14 +886,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:856: assert later.returncode == 1 and re.search(r\"^FAILED +LATER\", later.stdout, re.MULTILINE)",
-     "message": "AssertionError: assert (1 == 1 and None)\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver...-of-adam/pytest-4170/test_fixtures_verify_fails_a_g0/a/store/b.bin\\nverified 2 of the 3 that G1 requires\\n', stderr='').returncode\n +  and   None = <function search at 0x10593b600>('^FAILED +LATER', 'pending  LATER  from G1: not driven yet\\nok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg5...0gn/T/pytest-of-adam/pytest-4170/test_fixtures_verify_fails_a_g0/a/store/b.bin\\nverified 2 of the 3 that"
+     "message": "AssertionError: assert (1 == 1 and None)\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'verify', '--gate', 'G...of-ubuntu/pytest-327/test_fixtures_verify_fails_a_g0/a/store/b.bin\\nverified 2 of the 3 that G1 requires\\n', stderr='').returncode\n +  and   None = <function search at 0x7fc1ddf62160>('^FAILED +LATER', 'pending  LATER  from G1: not driven yet\\nok       A  8ed3f6ad685b959e  5 bytes  /tmp/pytest-of-ubuntu/pytest-327/test.../tmp/pytest-of-ubuntu/pytest-327/test_fixtures_verify_fails_a_g0/a/store/b.bin\\nverified 2 of the 3 t"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.5
+   "seconds": 2.5
   },
   {
    "key": "50827ad35f1df78d",
@@ -907,14 +907,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:858: assert missing.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ver.../pytest-4171/test_fixtures_verify_fails_a_g0/b/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'verify'], returncode=...u/pytest-328/test_fixtures_verify_fails_a_g0/b/store/b.bin\\nverified 2 of the 2 that every gate requires\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 2.7
   },
   {
    "key": "7e9003444b8dbf02",
@@ -935,7 +935,7 @@
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 2.4
   },
   {
    "key": "0b9bf30d88e51bba",
@@ -956,7 +956,7 @@
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 2.2
   },
   {
    "key": "16b837d743b0ccec",
@@ -970,14 +970,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:889: assert refused.returncode == 1 and \"exists with other content\" in refused.stderr",
-     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'ins...gg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-4174/test_fixtures_install_places_f0/checkout/runs/v3/b.bin\\n', stderr='').returncode"
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'install', '/tmp/pytes...dout='placed  C  /tmp/pytest-of-ubuntu/pytest-333/test_fixtures_install_places_f0/checkout/runs/v3/b.bin\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.1
+   "seconds": 2.5
   },
   {
    "key": "fff1ed3952ef4b1d",
@@ -991,14 +991,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:901: assert other.returncode == 1 and \"DIFFERS  OTHER\" in other.stdout",
-     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'reg...e0, 5 bytes; the manifest says 9ccbd3f1b19a1cdfd8d7c6ae48e9e822e2345f5be1a6187b19e41486c6941004, 5 bytes\\n', stderr='').returncode"
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'regenerate', 'OTHER']...e0, 5 bytes; the manifest says 9ccbd3f1b19a1cdfd8d7c6ae48e9e822e2345f5be1a6187b19e41486c6941004, 5 bytes\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.9
+   "seconds": 2.1
   },
   {
    "key": "adde4c1ba69d1490",
@@ -1012,14 +1012,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:912: assert \"verified 3 of the 3\" in done.stdout",
-     "message": "AssertionError: assert 'verified 3 of the 3' in 'ok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest...ys 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, 0 bytes\\nverified 2 of the 3 that G-P0 requires\\n'\n +  where 'ok       A  8ed3f6ad685b959e  5 bytes  /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest...ys 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, 0 bytes\\nverified 2 of the 3 that G-P0 requires\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRD"
+     "message": "AssertionError: assert 'verified 3 of the 3' in 'ok       A  8ed3f6ad685b959e  5 bytes  /tmp/pytest-of-ubuntu/pytest-336/test_fixtures_add_stores_the_f0/store/logs/a....ys 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, 0 bytes\\nverified 2 of the 3 that G-P0 requires\\n'\n +  where 'ok       A  8ed3f6ad685b959e  5 bytes  /tmp/pytest-of-ubuntu/pytest-336/test_fixtures_add_stores_the_f0/store/logs/a....ys 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a, 0 bytes\\nverified 2 of the 3 that G-P0 requires\\n' = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.ven"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.8
+   "seconds": 2.0
   },
   {
    "key": "ca8c2983b325f814",
@@ -1033,14 +1033,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:914: assert again.returncode == 1 and \"LABELS exists\" in again.stderr",
-     "message": "AssertionError: assert (1 == 1 and 'LABELS exists' in 'FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n')\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/fixtures.py', 'add...code=1, stdout='', stderr='FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n').returncode\n +  and   'FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/"
+     "message": "AssertionError: assert (1 == 1 and 'LABELS exists' in 'FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n')\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/fixtures.py', 'add', 'LABELS', '/tmp...code=1, stdout='', stderr='FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n').returncode\n +  and   'FAILED   fixtures/manifest.d/logs.toml: LABELS: already in fixtures/manifest.d/logs.toml\\n' = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts"
     }
    },
    "sha256": {
     "scripts/fixtures.py": "0f5480a3f38b2e2c9fc312e16333cfefdaca2212ceb8c66324d791abfb4df396",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.7
+   "seconds": 2.2
   },
   {
    "key": "ba42ff63d59a974c",
@@ -1061,7 +1061,7 @@
     "fixtures/patches/D-2.patch": "ec27b8a072d6f4d2cd4e02cc363c6c67bcea41200cc1378aac84757c75b6979e",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.8
   },
   {
    "key": "9e6aaa114949add3",
@@ -1079,10 +1079,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.9
+   "seconds": 2.0
   },
   {
    "key": "383841d660e86444",
@@ -1100,10 +1100,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 2.0
   },
   {
    "key": "fd0f6ce9ce440e59",
@@ -1121,10 +1121,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.1
+   "seconds": 2.0
   },
   {
    "key": "94c0cdb6927d5f06",
@@ -1142,10 +1142,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.9
+   "seconds": 1.8
   },
   {
    "key": "0b6d5ff4ec606b1a",
@@ -1163,10 +1163,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.9
   },
   {
    "key": "3e5242767cc9f1bc",
@@ -1184,10 +1184,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.8
   },
   {
    "key": "1ae26723ec092680",
@@ -1205,10 +1205,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.9
   },
   {
    "key": "1da46d63dbda21ae",
@@ -1226,10 +1226,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.6
   },
   {
    "key": "3a6aeb33ac99625e",
@@ -1247,10 +1247,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.8
+   "seconds": 1.3
   },
   {
    "key": "544f03805733f83f",
@@ -1268,10 +1268,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.2
   },
   {
    "key": "353f720648183f60",
@@ -1289,7 +1289,7 @@
     }
    },
    "sha256": {
-    "tests/ledger.toml": "3ba65f00a1d7c874d7d0fc0df8e9d9446931be1473821d712f3885b79f4b8fca",
+    "tests/ledger.toml": "33ff4f6467a60ea9c1866317153ec603cc0229bba2f1120ebc3c49feb7a7535e",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
    "seconds": 1.3
@@ -1310,10 +1310,10 @@
     }
    },
    "sha256": {
-    "tests/ledger.toml": "3ba65f00a1d7c874d7d0fc0df8e9d9446931be1473821d712f3885b79f4b8fca",
+    "tests/ledger.toml": "33ff4f6467a60ea9c1866317153ec603cc0229bba2f1120ebc3c49feb7a7535e",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.3
   },
   {
    "key": "81290d6028d56d5e",
@@ -1334,7 +1334,7 @@
     "tests/inventory/baseline.txt": "793ffc00163a9382308b699935b19aa14fcdd2c5c7dbfa1260a16c27ad9d4ace",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.8
+   "seconds": 1.4
   },
   {
    "key": "0f8782a7d41a6a72",
@@ -1355,7 +1355,7 @@
     "tests/inventory/bump_37.txt": "079351e9dca72b63c870def78bade2a0e0f31d97ec51b5267e6980f8b446b2c7",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.3
   },
   {
    "key": "8bd6b3a3a16e0a12",
@@ -1373,10 +1373,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.5
+   "seconds": 1.3
   },
   {
    "key": "959eebdd61b5d893",
@@ -1394,10 +1394,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.7
+   "seconds": 1.2
   },
   {
    "key": "279aac5e35cd0017",
@@ -1415,10 +1415,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.0
+   "seconds": 1.2
   },
   {
    "key": "5d82d2a2543829b6",
@@ -1436,10 +1436,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.6
+   "seconds": 1.2
   },
   {
    "key": "1674e54b74949ba2",
@@ -1457,10 +1457,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.1
+   "seconds": 2.9
   },
   {
    "key": "d6ec18674f3c2818",
@@ -1474,14 +1474,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:1254: assert again.returncode == 2 and \"never overwrites\" in again.stderr",
-     "message": "AssertionError: assert (1 == 2)\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_check.py', ...olders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-4194/test_gate_run_covers_its_inven0/out/j-files\\'\\n').returncode"
+     "message": "AssertionError: assert (1 == 2)\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_check.py', 'run', '--gate', '...istsError: [Errno 17] File exists: \\'/tmp/pytest-of-ubuntu/pytest-354/test_gate_run_covers_its_inven0/out/j-files\\'\\n').returncode"
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.2
+   "seconds": 3.1
   },
   {
    "key": "2c23a193052d094d",
@@ -1495,14 +1495,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:1286: assert \"did not run: tests/test_d.py::test_d1\" in done.stdout",
-     "message": "AssertionError: assert 'did not run: tests/test_d.py::test_d1' in 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  0 s\\nFAIL  ...ut/j-files/test_c.log\\nWRONG    failure: tests/test_c.py::test_c: --no-skips: skipped: Skipped: no asset\\n2 problems\\n'\n +  where 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  0 s\\nFAIL  ...ut/j-files/test_c.log\\nWRONG    failure: tests/test_c.py::test_c: --no-skips: skipped: Skipped: no asset\\n2 problems\\n' = CompletedProcess(args=['/Users/adam/Deve"
+     "message": "AssertionError: assert 'did not run: tests/test_d.py::test_d1' in 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  1 s\\nFAIL  ...ut/j-files/test_c.log\\nWRONG    failure: tests/test_c.py::test_c: --no-skips: skipped: Skipped: no asset\\n2 problems\\n'\n +  where 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  1 s\\nFAIL  ...ut/j-files/test_c.log\\nWRONG    failure: tests/test_c.py::test_c: --no-skips: skipped: Skipped: no asset\\n2 problems\\n' = CompletedProcess(args=['/home/ubuntu/pwr"
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 3.5
+   "seconds": 8.5
   },
   {
    "key": "8a770849c9aafcc7",
@@ -1516,14 +1516,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:1285: assert \"failure: tests/test_c.py::test_c: --no-skips\" in done.stdout",
-     "message": "AssertionError: assert 'failure: tests/test_c.py::test_c: --no-skips' in 'ok    tests/test_a.py  3 tests  0 s\\nok    tests/test_b.py  2 tests  0 s\\nok    tests/test_d.py  2 tests  0 s\\nok    ..._d1\\nWRONG    did not run: tests/test_d.py::test_d2\\nWRONG    skipped: tests/test_c.py::test_c: no asset\\n3 problems\\n'\n +  where 'ok    tests/test_a.py  3 tests  0 s\\nok    tests/test_b.py  2 tests  0 s\\nok    tests/test_d.py  2 tests  0 s\\nok    ..._d1\\nWRONG    did not run: tests/test_d.py::test_d2\\nWRONG    skipped: tests/test_c.py::test_c: no asset\\n3 problems\\n' = CompletedProcess(args=['/Users/ad"
+     "message": "AssertionError: assert 'failure: tests/test_c.py::test_c: --no-skips' in 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  1 s\\nok    ..._d1\\nWRONG    did not run: tests/test_d.py::test_d2\\nWRONG    skipped: tests/test_c.py::test_c: no asset\\n3 problems\\n'\n +  where 'ok    tests/test_a.py  3 tests  1 s\\nok    tests/test_b.py  2 tests  1 s\\nok    tests/test_d.py  2 tests  1 s\\nok    ..._d1\\nWRONG    did not run: tests/test_d.py::test_d2\\nWRONG    skipped: tests/test_c.py::test_c: no asset\\n3 problems\\n' = CompletedProcess(args=['/home/ubu"
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 3.2
+   "seconds": 8.1
   },
   {
    "key": "c1470f3fe03640e4",
@@ -1541,10 +1541,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.4
   },
   {
    "key": "4fc62aa063525289",
@@ -1562,10 +1562,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.1
+   "seconds": 1.7
   },
   {
    "key": "25fd9bc187983cea",
@@ -1583,10 +1583,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.3
+   "seconds": 2.9
   },
   {
    "key": "73824f183c2cb1a9",
@@ -1607,7 +1607,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 4.0
   },
   {
    "key": "0df5a3d0b8258eba",
@@ -1628,7 +1628,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 3.0
   },
   {
    "key": "0cac8ef4b6593438",
@@ -1649,7 +1649,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.5
+   "seconds": 2.0
   },
   {
    "key": "58cd19c1aab3a6da",
@@ -1670,7 +1670,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.8
   },
   {
    "key": "639672213f5433c7",
@@ -1691,7 +1691,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.4
+   "seconds": 1.8
   },
   {
    "key": "841cfd5f8f318788",
@@ -1712,7 +1712,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.8
   },
   {
    "key": "1bf4ef0b3a0b35cd",
@@ -1726,14 +1726,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:761: assert done.returncode == 2",
-     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py',...s not audited\\nno mutation: EDITED\\nno mutation: INHERITED\\nno mutation: NEW-AT-P0\\nno mutation: FEATURE\\n', stderr='').returncode"
+     "message": "AssertionError: assert 1 == 2\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_mutate.py', '--tranche', '1',...s not audited\\nno mutation: EDITED\\nno mutation: INHERITED\\nno mutation: NEW-AT-P0\\nno mutation: FEATURE\\n', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.7
+   "seconds": 2.1
   },
   {
    "key": "bb1db933108c1404",
@@ -1747,14 +1747,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:768: assert counted == mutate.load_ledger(ROOT)[\"meta\"][\"mutation_tranches\"]",
-     "message": "AssertionError: assert {'tranche_1':...st_due_P1': 7} == {'tranche_1':...st_due_P1': 7}\n  \n  Omitting 1 identical items, use -vv to show\n  Differing items:\n  {'tranche_1': 159} != {'tranche_1': 160}\n  {'tranche_2_files_never_edited': 22} != {'tranche_2_files_never_edited': 21}\n  {'tranche_2': 29} != {'tranche_2': 28}\n  Use -v to get more diff"
+     "message": "AssertionError: assert {'tranche_1':...st_due_P1': 7} == {'tranche_1':...st_due_P1': 7}\n  \n  Omitting 1 identical items, use -vv to show\n  Differing items:\n  {'tranche_1': 159} != {'tranche_1': 160}\n  {'tranche_2': 29} != {'tranche_2': 28}\n  {'tranche_2_files_never_edited': 22} != {'tranche_2_files_never_edited': 21}\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "tests/ledger.toml": "3ba65f00a1d7c874d7d0fc0df8e9d9446931be1473821d712f3885b79f4b8fca",
+    "tests/ledger.toml": "33ff4f6467a60ea9c1866317153ec603cc0229bba2f1120ebc3c49feb7a7535e",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.1
+   "seconds": 1.7
   },
   {
    "key": "a83518271e166eb3",
@@ -1768,14 +1768,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:782: assert \"1 CAUGHT\" in bare.stdout and bare.returncode == 1",
-     "message": "AssertionError: assert ('1 CAUGHT' in 'CAUGHT          R-1      pwrdrive/calc.py: something\\n                caught by tests/test_calc.py::test_clips_at_thr... assert clip(5) == 3\\n1 mutations: 1 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\nwrote tests/MUTATION_AUDIT.md\\n' and 0 == 1)\n +  where 'CAUGHT          R-1      pwrdrive/calc.py: something\\n                caught by tests/test_calc.py::test_clips_at_thr... assert clip(5) == 3\\n1 mutations: 1 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\nwrote tests/MUTATION_AUDIT.md\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PW"
+     "message": "AssertionError: assert ('1 CAUGHT' in 'CAUGHT          R-1      pwrdrive/calc.py: something\\n                caught by tests/test_calc.py::test_clips_at_thr... assert clip(5) == 3\\n1 mutations: 1 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\nwrote tests/MUTATION_AUDIT.md\\n' and 0 == 1)\n +  where 'CAUGHT          R-1      pwrdrive/calc.py: something\\n                caught by tests/test_calc.py::test_clips_at_thr... assert clip(5) == 3\\n1 mutations: 1 CAUGHT, 0 CAUGHT_BY_CRASH, 0 SURVIVED, 0 INVALID\\nwrote tests/MUTATION_AUDIT.md\\n' = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.v"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.6
+   "seconds": 4.2
   },
   {
    "key": "e5f5548afa07c557",
@@ -1796,7 +1796,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 4.0
+   "seconds": 8.3
   },
   {
    "key": "407b9f44a633c42c",
@@ -1810,14 +1810,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:785: assert \"no why_elsewhere: R-1 pwrdrive/calc.py\" in checked.stdout",
-     "message": "AssertionError: assert 'no why_elsewhere: R-1 pwrdrive/calc.py' in 'audit is complete and current\\n'\n +  where 'audit is complete and current\\n' = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py', '--check-audit'], returncode=0, stdout='audit is complete and current\\n', stderr='').stdout"
+     "message": "AssertionError: assert 'no why_elsewhere: R-1 pwrdrive/calc.py' in 'audit is complete and current\\n'\n +  where 'audit is complete and current\\n' = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_mutate.py', '--check-audit'], returncode=0, stdout='audit is complete and current\\n', stderr='').stdout"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.9
+   "seconds": 4.5
   },
   {
    "key": "efff75e755bb7648",
@@ -1831,14 +1831,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:800: assert done.returncode == 1 and \"no such ledger row: R-2\" in done.stdout",
-     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_mutate.py', '--all', '--list'], returncode=0, stdout='', stderr='').returncode"
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_mutate.py', '--all', '--list'], returncode=0, stdout='', stderr='').returncode"
     }
    },
    "sha256": {
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.7
   },
   {
    "key": "781283ffe4d3f03d",
@@ -1856,10 +1856,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.1
+   "seconds": 1.7
   },
   {
    "key": "567652069b55f587",
@@ -1877,10 +1877,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.2
+   "seconds": 1.9
   },
   {
    "key": "bb194d19d235b373",
@@ -1898,10 +1898,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 1.9
   },
   {
    "key": "e2f6c03a1fd3f68d",
@@ -1919,10 +1919,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.4
+   "seconds": 2.4
   },
   {
    "key": "530ec9e2706ed6db",
@@ -1943,7 +1943,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 2.1
   },
   {
    "key": "928bb49aa2864936",
@@ -1961,10 +1961,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.9
+   "seconds": 2.9
   },
   {
    "key": "c4ac6f7f693c4a36",
@@ -1982,10 +1982,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 2.7
   },
   {
    "key": "19d60105f4cc9a60",
@@ -2003,10 +2003,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.7
+   "seconds": 2.5
   },
   {
    "key": "f5fafedf83f7b16e",
@@ -2024,10 +2024,10 @@
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.0
+   "seconds": 2.2
   },
   {
    "key": "1b862b176f38563d",
@@ -2048,7 +2048,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.7
+   "seconds": 2.5
   },
   {
    "key": "c578133de5b5b7fd",
@@ -2069,7 +2069,7 @@
     "scripts/ledger_mutate.py": "f4406e6c10e348b303962454588ae09d138085622e9619481cc04bb7a4a4e190",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 0.8
+   "seconds": 2.5
   },
   {
    "key": "e810c913c44691ef",
@@ -2083,14 +2083,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:1273: assert part.returncode == 0, part.stdout + part.stderr",
-     "message": "AssertionError: ok    tests/test_a.py  3 tests  0 s\n  ok    tests/test_b.py  1 tests  0 s\n  commit: a591ca32e2045908fc468c33d23018f86fc00bc3\n  tests: 4\n  outcomes: {'passed': 4}\n  builds: {'box': 2, 'cad': 1, 'none': 1}\n  known_defects: []\n  seconds: 0.8\n  load_average: {'before': (150.03662109375, 140.84130859375, 114.65625), 'after': (150.03662109375, 140.84130859375, 114.65625)}\n  the tree is not clean: 2 files\n  WRONG    known defect is not in the inventory: tests/test_b.py::test_defect\n  1 problems\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDri"
+     "message": "AssertionError: ok    tests/test_a.py  3 tests  1 s\n  ok    tests/test_b.py  1 tests  1 s\n  commit: 625fb6e6119b93ca4b064a7adfb2c96b81020fba\n  tests: 4\n  outcomes: {'passed': 4}\n  builds: {'box': 2, 'cad': 1, 'none': 1}\n  known_defects: []\n  seconds: 2.0\n  load_average: {'before': (16.60400390625, 9.31494140625, 4.2470703125), 'after': (16.60400390625, 9.31494140625, 4.2470703125)}\n  the tree is not clean: 2 files\n  WRONG    known defect is not in the inventory: tests/test_b.py::test_defect\n  1 problems\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/"
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 2.8
+   "seconds": 7.6
   },
   {
    "key": "9f965fb5875b275c",
@@ -2104,14 +2104,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_p0_tooling.py:1263: assert whole.returncode == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', 'scripts/ledger_check.py', ... 114.65625), 'after': (150.03662109375, 140.84130859375, 114.65625)}\\nthe tree is not clean: 2 files\\nok\\n\", stderr='').returncode"
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=['/home/ubuntu/pwrdrive-p0/tree/.venv/bin/python', 'scripts/ledger_check.py', 'run', '--junit', ....205078125), 'after': (16.60400390625, 9.31494140625, 4.2470703125)}\\nthe tree is not clean: 2 files\\nok\\n\", stderr='').returncode"
     }
    },
    "sha256": {
-    "scripts/ledger_check.py": "80906cd1ebb5d5f107bddf6a3b96244efd41ba78538f49df40d3eca2fccd6dbb",
+    "scripts/ledger_check.py": "09bdcfabb64f8573a0bb6aba7f9415ae2deb00393a0f77e5989af2a1b4bf3b29",
     "tests/test_p0_tooling.py": "113d344611e94d089c6bd7c7a66fd347d5816c29204272d083fc42df759dd43a"
    },
-   "seconds": 1.5
+   "seconds": 5.3
   }
  ]
 }

@@ -13,6 +13,9 @@ CELL = 0.1
 HALF = 0.457  # m, half the bumper square
 REACH = 0.636  # m, robot centre to the front of the deployed intake
 NEED = 0.60  # m, centre clearance the smoothed path is pushed out to
+STAND = 0.75  # m, centre clearance in which the robot can turn right round, intake out
+FITS = 0.48  # m, centre clearance in which it can stand at all
+ROOM_WITHIN = 0.5  # m a given point is moved at most
 OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
 BUMP = 3
@@ -219,6 +222,16 @@ class FieldMap:
 
     def solid_clearance(self, x: float, y: float) -> float:
         return float(clearance_at(self.solid, x, y))
+
+    def make_room(self, x: float, y: float) -> tuple[float, float]:
+        """The nearest point with room to stand turned any way, if one is near; else (x, y)."""
+        if self.clearance(x, y) >= STAND:
+            return x, y
+        i, j = np.nonzero(self.clear >= STAND)
+        spots = np.column_stack(((i + 0.5) * CELL, (j + 0.5) * CELL))
+        gap = np.hypot(spots[:, 0] - x, spots[:, 1] - y)
+        k = int(np.argmin(gap))
+        return (float(spots[k, 0]), float(spots[k, 1])) if gap[k] <= ROOM_WITHIN else (x, y)
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
         return _add_robots(self.static, robots, x, y)

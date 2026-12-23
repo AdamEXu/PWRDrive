@@ -1045,6 +1045,69 @@ class IntakeConfig(BaseModel):
     extake_jitter: float = 0.2  # m/s max |uniform| seeded velocity jitter (x and y)
 
 
+class OurIntakeConfig(BaseModel):
+    """Our robot's own intake (core/our_intake.py), in place of IntakeConfig's for one robot.
+    `enabled = false` restores the old one exactly.
+
+    Sizes stay inside the old roller bar's envelope (front 0.636 m, width 0.674 m), so what the
+    robot fits through and stands off is unchanged. Speeds and rates are those of published 2026
+    robots, see docs/our_intake.md; they are not measurements of ours."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: bool = True
+    robot: int = Field(default=0, ge=0)
+
+    # Geometry in the robot frame with the arm down, z above the carpet.
+    half_width: float = 0.337  # m, between the side plates
+    roller_x: float = 0.598  # m
+    roller_z: float = 0.163  # m, its underside presses a 150 mm ball down by 25 mm
+    roller_radius: float = 0.038  # m
+    plate_x: tuple[float, float] = (0.457, 0.615)  # m, back and front of the side plates
+    plate_radius: float = 0.008  # m
+
+    # Roller drive: surface speed, and what one motor at a 40 A limit pushes at the surface.
+    surface_speed: float = 6.0  # m/s
+    reverse_speed: float = 3.0  # m/s
+    roller_force: float = 70.0  # N
+    roller_mass: float = 0.8  # kg, the turning parts as seen at the surface
+    stiffness: float = 1600.0  # N/m, ball and wheels together
+    damping: float = 15.0  # N s/m
+    friction: float = 0.8
+    centring: float = 0.5  # sideways share of the surface speed, from the outer mecanum wheels
+    centring_band: float = 0.10  # m off the middle over which it builds up
+    plate_stiffness: float = 3000.0  # N/m
+
+    # What the lane inside can take: a ball held against the bumper, near enough to the middle.
+    throat_x: float = 0.55  # m
+    throat_half: float = 0.20  # m
+    grip_speed: float = 2.0  # m/s against the robot; a faster ball bounces off the bumper first
+
+    # The lane, over the bumper to the turret. Balls keep one diameter apart in it, so it takes
+    # lane_speed / diameter of them a second. The last diameter runs at `turret_feed`, None for the
+    # feed MechanismConfig measured, so that the robot shoots no faster than before.
+    lane_points: tuple[tuple[float, float, float], ...] = (
+        (0.540, 0.0, -0.175),
+        (0.515, 0.0, -0.090),
+        (0.440, 0.0, 0.000),
+        (0.250, 0.0, 0.010),
+        (0.080, 0.0, 0.030),
+        (-0.007431, -0.004719, 0.147),
+    )
+    lane_speed: float = 0.80  # m/s
+    turret_feed: float | None = None  # m/s
+    shift_speed: float = 1.2  # m/s, at which a ball taken off the middle joins the lane
+
+    jam_rate: float = 0.005  # P(a ball sticks as it enters)
+    jam_rate_abreast: float = 0.03  # the same with a second ball at the throat
+    jam_end_rate: float = 0.01  # P(it sticks at the turret)
+    jam_clear_s: float = 0.8  # s, mean, in which the running wheels work it loose
+
+    # The bar against walls and robots: a crash bar and not a spring.
+    collider_solref: tuple[float, float] = (0.02, 1.0)
+    collider_solimp: tuple[float, float, float] = (0.9, 0.95, 0.005)
+
+
 class MechanismConfig(BaseModel):
     """Flow-through game-piece path (the "intestine") — the REAL FRC 4765 mechanism.
 
@@ -1395,6 +1458,10 @@ class MatchConfig(BaseModel):
     # not run until the user starts it (M key / --auto-start); free driving is allowed in
     # PRE_MATCH. When False, the match starts automatically at reset (tick 0 = AUTO).
     practice_mode: bool = True
+    # False = every robot is disabled until the match starts, as on a real field. True = the
+    # driver may drive freely in PRE_MATCH. `pwrdrive run --practice` forces it True.
+    # Left out of a dump while True, so the config in a default session's header is unchanged.
+    practice_drive: bool = Field(default=True, exclude_if=bool)
     # AUTO-period human lockout (DESIGN §4). The REAL field's only requirement is that no
     # HUMAN input drives a robot during AUTO — in this sandbox the human IS the point, so
     # the default is False: a human-teleop robot may be driven through AUTO (its input
@@ -1590,6 +1657,7 @@ class Config(BaseModel):
     robot_params: RobotParams = Field(default_factory=RobotParams)
     fuel: FuelConfig = Field(default_factory=FuelConfig)
     intake: IntakeConfig = Field(default_factory=IntakeConfig)
+    our_intake: OurIntakeConfig = Field(default_factory=OurIntakeConfig)
     mechanism: MechanismConfig = Field(default_factory=MechanismConfig)
     shooting: ShootingConfig = Field(default_factory=ShootingConfig)
     shooter: ShooterConfig = Field(default_factory=ShooterConfig)
@@ -1619,6 +1687,32 @@ class Config(BaseModel):
         points = self.mechanism.path_points
         length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
         return int(length / self.fuel.diameter) + 1
+
+    def has_our_intake(self, robot: int) -> bool:
+        own = self.our_intake
+        return own.enabled and own.robot == robot and not self.stores_balls(robot)
+
+    def through_time(self, robot: int) -> float:
+        """Seconds a ball takes from the intake to the muzzle with nothing ahead of it."""
+        if not self.has_our_intake(robot):
+            return self.mechanism.transit_time
+        c, last = self.our_intake, self.fuel.diameter
+        length = sum(math.dist(a, b) for a, b in itertools.pairwise(c.lane_points))
+        feed = self.mechanism_feed if c.turret_feed is None else c.turret_feed
+        return (length - last) / c.lane_speed + last / feed
+
+    @property
+    def mechanism_feed(self) -> float:
+        """m/s along the old path, the measured feed."""
+        points = self.mechanism.path_points
+        length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
+        return length / self.mechanism.transit_time
+
+    def shot_gap(self, robot: int) -> float:
+        """Seconds between two shots of a full path."""
+        c = self.our_intake
+        own = self.has_our_intake(robot) and c.turret_feed is not None
+        return self.fuel.diameter / (c.turret_feed if own else self.mechanism_feed)
 
     def path_limit(self, robot: int) -> int:
         return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit

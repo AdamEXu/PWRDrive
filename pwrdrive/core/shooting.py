@@ -330,6 +330,7 @@ class ShootingSystem:
         yaw_rate: np.ndarray | None = None,
         vel: np.ndarray | None = None,  # (N,2) world chassis velocity (lead comp + ball carry)
         aim: np.ndarray | None = None,  # (N,2) field point to aim at instead of the hub, or NaN
+        powered: bool = True,  # False: flywheels and turrets get no command and stay as they are
     ) -> list[ShotEvent]:
         """Advance shooting by one control tick. Returns the events emitted this tick.
 
@@ -368,7 +369,8 @@ class ShootingSystem:
         self._yaw_rate = omega
         self._aim[:] = np.nan if aim is None else aim
         dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), vel)
-        self.shooter.update(dist, bearing, armed)
+        if powered:
+            self.shooter.update(dist, bearing, armed)
 
         # 1) Move every ball in the air along its arc; resolve the ones whose arc ended.
         events.extend(self._advance_flights(data, tick, fsm))

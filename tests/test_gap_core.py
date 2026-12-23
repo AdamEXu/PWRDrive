@@ -148,6 +148,7 @@ def _a_turning_robot_hits_with_the_speed_of_the_point_that_hits():
     assert s.robot_intake_damage == pytest.approx([0.0135, 0.0], abs=0.004), "about 40 N s"
 
 
+@pytest.mark.old_intake
 def test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit():
     """The ledger also says two closing robots split the blame by who moved. They do not: the
     robot whose intake is hit takes all of it, at the closing speed of the two."""
@@ -157,6 +158,7 @@ def test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_
     _a_turning_robot_hits_with_the_speed_of_the_point_that_hits()
 
 
+@pytest.mark.old_intake
 def test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned():
     """The field is symmetric, so both crossings are the same one. MuJoCo gives a free body's
     angular velocity in the body's frame and Sim._robot_twist passes it on as the world's: right

@@ -143,6 +143,7 @@ from pwrdrive.core.model import (
     FieldData,
     intake_collider_pose,
 )
+from pwrdrive.core.our_intake import OurIntake
 
 
 def _tick_dt() -> float:
@@ -256,6 +257,9 @@ class IntakeSystem:
         self._ylim = (margin, field.width - margin)
 
         self._path = PathGeometry(self._mc.path_points)
+        c = config.our_intake
+        self.ours = OurIntake(config, fuel) if c.enabled and c.robot < self._n else None
+        self._lane = PathGeometry(c.lane_points)
         self._pitch = config.fuel.diameter  # centre-to-centre spacing of queued balls.
         self._feed_speed = self._path.length / max(self._mc.transit_time, 1e-6)
         # A ball may hang one pitch out of the mouth (it is the shover, half-ingested);
@@ -313,6 +317,15 @@ class IntakeSystem:
         self._shot_exit[:] = False
         self._feed_dry[:] = 0
         self._ran_loaded[:] = self._stopped_loaded[:] = False
+        if self.ours is not None:
+            self.ours.reset()
+
+    def _route(self, robot: int) -> PathGeometry:
+        return self._lane if self.ours is not None and robot == self.ours.robot else self._path
+
+    def apply_substep(self, data: mujoco.MjData, dt: float) -> None:
+        if self.ours is not None:
+            self.ours.apply_substep(data, dt)
 
     def on_dribbled(self, robot: int, ball: int) -> None:
         """The ShootingSystem dribble-ejected ``ball`` out of ``robot``'s turret (an invalid
@@ -343,7 +356,7 @@ class IntakeSystem:
         n = len(balls)
         for k, b in enumerate(balls):
             self._path_state[b] = PathState.STAGED
-            self._s[b] = min(self._path.length, (n - 1) * self._pitch) - k * self._pitch
+            self._s[b] = min(self._route(robot).length, (n - 1) * self._pitch) - k * self._pitch
 
     def release_staged(self, tick: int) -> None:
         """Begin transit for every STAGED preload ball (call at MATCH START — the AUTO volley
@@ -483,6 +496,10 @@ class IntakeSystem:
 
         # -- 1) capture / extake (per robot, index order) ---------------------------------
         for i in range(self._n):
+            if self.ours is not None and i == self.ours.robot:
+                u = 0.0 if wrist_u is None else float(wrist_u[i])
+                self._our_tick(data, bool(intake_active[i]), bool(extake[i] and enabled[i]), u, rng)
+                continue
             rx, ry, rz, yaw = robot_pose[i]
 
             if extake[i]:
@@ -562,9 +579,13 @@ class IntakeSystem:
         for i in range(self._n):
             if self.flows[i]:
                 self._note_stop(i, bool(enabled[i]), rng)
-            if enabled[i]:
-                self._resolve_shove(i, rng)
+            if not enabled[i]:
+                continue
+            self._resolve_shove(i, rng)
+            if self.ours is None or i != self.ours.robot:
                 self._advance_queue(i, rng)
+            elif not extake[i]:
+                self._advance_lane(i, rng)
 
         # -- 3) collect fire requests (front ball at the end, unjammed) -------------------
         return self._collect_fire_requests(tick, enabled)
@@ -582,6 +603,93 @@ class IntakeSystem:
                 self._shover[robot] = -1
         self._stopped_loaded[robot] = False
         self._ran_loaded[robot] = any(self._path_state.get(b) is not PathState.STAGED for b in path)
+
+    # -- our robot's intake (our_intake.py) ----------------------------------------------
+
+    def _our_tick(
+        self, data: mujoco.MjData, active: bool, extake: bool, wrist_u: float, rng
+    ) -> None:
+        """Hand the balls the roller holds at the throat to the lane, or run both backwards. RNG:
+        1 uniform per ball taken in, 2 per ball let out."""
+        ours = self.ours
+        i, c = ours.robot, ours.c
+        ours.command(data, -1.0 if extake else float(active), wrist_u)
+        if extake:
+            self._reverse_lane(data, rng)
+            return
+        if not active or ours.speed < 0.25 * c.surface_speed:
+            return
+        mouth = ours.mouth(data)
+        held = np.flatnonzero(mouth.gripped)
+        for k in held[np.argsort(np.abs(mouth.pos[held, 1]), kind="stable")]:
+            ball = int(mouth.ids[k])
+            if (self._recapture_cd[ball] > 0 and self._recapture_robot[ball] == i) or not (
+                self._lane_has_room(i)
+            ):
+                continue
+            s = max(self._lane.nearest_s(mouth.pos[k]), 0.0)
+            path = self._fuel.hoppers[i]
+            if path:
+                s = min(s, self._s[path[-1]] - self._pitch)
+            self._fuel.capture(data, ball, i)
+            self._s[ball] = s
+            ours.offset[ball] = mouth.pos[k] - self._lane.point_at(s)
+            stuck = rng.random() < (c.jam_rate_abreast if len(held) > 1 else c.jam_rate)
+            self._path_state[ball] = PathState.JAMMED_INTAKE if stuck else PathState.MOVING
+            self._shover[i] = ball
+
+    def _lane_has_room(self, robot: int) -> bool:
+        path = self._fuel.hoppers[robot]
+        cap = self._config.path_limit(robot) + bool(self.jammed_count(robot))
+        return len(path) < cap and (not path or self._s[path[-1]] >= self._pitch)
+
+    def _advance_lane(self, robot: int, rng: np.random.Generator) -> None:
+        """`_advance_queue` for our lane: quick up to the last ball length, the measured feed over
+        that. RNG: 1 uniform per jammed ball, 1 per ball that arrives at the turret."""
+        c, dt = self.ours.c, _tick_dt()
+        length = limit = self._lane.length
+        feed = self._feed_speed if c.turret_feed is None else c.turret_feed
+        for b in self._fuel.hoppers[robot]:
+            st, s = self._path_state.get(b, PathState.MOVING), self._s[b]
+            if st in _JAMMED and rng.random() < dt / c.jam_clear_s:
+                st = self._path_state[b] = PathState.MOVING
+            v = feed if s >= length - self._pitch else c.lane_speed
+            new = s if st is PathState.STAGED or st in _JAMMED else max(s, min(s + v * dt, limit))
+            self._s[b], self._ds[b] = new, new - s
+            if st is PathState.MOVING and new >= length - 1e-9:
+                stuck = s < length - 1e-9 and rng.random() < c.jam_end_rate
+                self._path_state[b] = PathState.JAMMED_END if stuck else PathState.READY
+            limit = new - self._pitch
+
+    def _reverse_lane(self, data: mujoco.MjData, rng: np.random.Generator) -> None:
+        """The whole column backs out at lane speed, which also frees what was stuck. The ball at
+        the mouth leaves once nothing lies in its place."""
+        ours = self.ours
+        i, step = ours.robot, ours.c.lane_speed * _tick_dt()
+        path = self._fuel.hoppers[i]
+        if not path:
+            return
+        back = min(step, self._s[path[-1]])
+        for b in path:
+            self._s[b] -= back
+            self._ds[b] = -back
+            self._path_state[b] = PathState.MOVING
+        ball = path[-1]
+        if self._s[ball] > 1e-9:
+            return
+        p0, rot = ours.frame(data)
+        at = p0 + rot @ (self._lane.point_at(0.0) + ours.offset.get(ball, 0.0))
+        loose = self._fuel.positions(data)[self._fuel.state == FuelState.IN_PLAY]
+        if len(loose) and np.linalg.norm(loose - at, axis=1).min() < 0.95 * self._pitch:
+            return
+        ic = self._ic
+        v = np.array((ic.extake_speed + rng.uniform(-ic.extake_jitter, ic.extake_jitter),
+                      rng.uniform(-ic.extake_jitter, ic.extake_jitter), 0.0))  # fmt: skip
+        self._fuel.extake_back(data, i, at, data.qvel[ours._v : ours._v + 3] + rot @ v)
+        for held in (self._path_state, self._s, self._ds, ours.offset):
+            held.pop(ball, None)
+        if self._shover[i] == ball:
+            self._shover[i] = -1
 
     # -- capture into the flow-through path --------------------------------------------
 
@@ -771,6 +879,9 @@ class IntakeSystem:
             if not path:
                 continue
             placed = True
+            if self.ours is not None and i == self.ours.robot:
+                self._place_in_lane(data, robot_vel[i])
+                continue
             yaw = robot_pose[i, 3]
             c, s = np.cos(yaw), np.sin(yaw)
             for b in path:
@@ -790,6 +901,26 @@ class IntakeSystem:
             # on the 504-ball scene, and no renderer needs the constraint solve.
             mujoco.mj_kinematics(self._fuel.model, data)
 
+    def _place_in_lane(self, data: mujoco.MjData, base_vel: np.ndarray) -> None:
+        ours, dt = self.ours, _tick_dt()
+        p0, rot = ours.frame(data)
+        for b in self._fuel.hoppers[ours.robot]:
+            off = ours.offset.get(b)
+            shift = np.zeros(3)
+            if off is not None:
+                far = float(np.linalg.norm(off))
+                left = off * max(1.0 - ours.c.shift_speed * dt / max(far, 1e-9), 0.0)
+                shift = left - off
+                ours.offset[b] = left
+                if far <= ours.c.shift_speed * dt:
+                    del ours.offset[b]
+            q, d = self._fuel.qpos_slice(b), self._fuel.dof_slice(b)
+            at = self._lane.point_at(self._s[b]) + (0.0 if off is None else off + shift)
+            data.qpos[q.start : q.start + 3] = p0 + rot @ at
+            v = rot @ (self._lane.tangent_at(self._s[b]) * self._ds.get(b, 0.0) + shift) / dt
+            v[:2] += base_vel
+            data.qvel[d.start : d.start + 3] = v
+
     # -- callbacks from the ShootingSystem (fire outcome) -------------------------------
 
     def on_fired(self, robot: int, ball: int) -> None:
@@ -800,6 +931,8 @@ class IntakeSystem:
         self._path_state.pop(ball, None)
         self._s.pop(ball, None)
         self._ds.pop(ball, None)
+        if self.ours is not None:
+            self.ours.offset.pop(ball, None)
         if self._shover[robot] == ball:
             self._shover[robot] = -1
         self._shot_exit[robot] = True

@@ -157,7 +157,8 @@ class Scenario:
             render["meshes"] = False
         else:
             render.pop("meshes", None)
-        # The sessions were captured when our robot still held balls until the trigger.
+        # The sessions were captured with the old intake, which held balls until the trigger.
+        merged["our_intake"] = {"enabled": False}
         entries = Config.model_validate(merged).robots
         merged["robots"] = [r.model_dump(mode="json", exclude_none=True) for r in entries]
         merged["robots"][0]["stores_balls"] = True

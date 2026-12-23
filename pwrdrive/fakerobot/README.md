@@ -16,6 +16,7 @@ whether `--nt` is on or off (proven by `tests/test_fakerobot.py::test_sim_bit_id
 uv run pwrdrive run --nt                     # windowed sandbox + NT4 server on :5810
 uv run pwrdrive run --nt --nt-port 5810       # explicit port
 uv run pwrdrive run --frames 600 --headless --nt   # headless-friendly (CI / server host)
+uv run pwrdrive run --flightstick --nt --dash      # plus the team dashboard's /dash topics
 ```
 
 On start the app logs the connect string, e.g.:
@@ -133,6 +134,32 @@ The PWRUP dashboard's minimap reads these (dashboard_assets.md §2); they track 
 | `/matchhud/state/robot_heading_rad` | `double` | Robot-0 heading (rad, CCW+). |
 | `/matchhud/state/is_red_alliance` | `boolean` | Robot-0 alliance (drives bumper color; `null` when disconnected on the real one). |
 | `/matchhud/state/match_phase` | `int` | Same MatchState code as above. |
+
+### Team dashboard: `/dash` (`--dash`, `dash_feed.py`)
+
+dash/1.2 with the encoders and publisher settings of `pwrdrive.dash_sim`. Our robot is the first
+human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FSD_CMD and REFUSALS.
+
+| Topic | Sent | From |
+|---|---|---|
+| `/dash/hello` | once | a new `boot_id` per start |
+| `/dash/state` | on change | HUMAN, AUTO while the auton drives, PARKED after the match; our alliance |
+| `/dash/clock` | 1 Hz in a match | seconds left in AUTO or TELEOP |
+| `/dash/motion` | 50 Hz, 5 Hz parked and still | true pose and velocity, `localized` |
+| `/dash/robots` | 10 Hz | the other robots, true |
+| `/dash/fsd` | once, with `--fsd` on change | idle without `--fsd` |
+| `/dash/path` | `--fsd`: 10 Hz while there is a plan | 16 points 0.2 s apart, empty when it ends |
+| `/dash/fsd/refusal` | `--fsd`: per refused engage | reason 1 only: disabled, AUTO or tipped over |
+| `/dash/ack` | per `/dash/cmd` | without `--fsd` nothing is applied: every `fsd.*` 3 (no FSD_CMD capability), `auto.select` 1 |
+
+With `--fsd`, `fsd.goto` drives to a point: from HUMAN it engages, stops there and hands back, and
+while engaged it is an errand. `fsd.clear` ends the trip and does nothing during own play.
+`fsd.stance` is echoed on `/dash/fsd` and changes nothing else. No command engages own play: that is
+T or two presses of the trim wheel. `/dash/path/meta` is not published.
+
+`uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
+records the feed. `uv run python -m scripts.record_fsd_feed OUT.wpilog` records 90 s with
+self-driving engaged twice.
 
 ## Odometry integrator (`odometry.py`)
 

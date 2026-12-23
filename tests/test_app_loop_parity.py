@@ -425,6 +425,7 @@ def opening_offset(app, fired, ball):
     return float(off @ ahead), float(off @ [-ahead[1], ahead[0]])
 
 
+@pytest.mark.old_intake
 @box
 @OUTSIDE_ZONE
 def test_held_and_missed_shot_feedback_wording(monkeypatch):

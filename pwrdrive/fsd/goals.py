@@ -51,6 +51,7 @@ HUB_KEEP = 0.7  # m a pass stays off both hubs, seen from above: nobody takes it
 class Kind(Enum):
     PICKUP = "pickup"
     SCORE = "score"
+    POINT = "point"  # given from outside: the robot stops there
 
 
 class Plan(Enum):

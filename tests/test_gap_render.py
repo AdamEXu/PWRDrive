@@ -298,6 +298,7 @@ def digit_pixels(patch: np.ndarray) -> tuple[int, int]:
     return int(green), int(white)
 
 
+@pytest.mark.old_intake
 @box
 def test_muzzle_flash_hub_pulse_and_score_flash_frames():
     # The driven blue robot fires in AUTO; the red one waits, by its idle auton, for TELEOP.
@@ -359,6 +360,7 @@ def test_muzzle_flash_hub_pulse_and_score_flash_frames():
             assert green == 0 and white > 60, f"{other}'s score flashes for {alliance}'s ball"
 
 
+@pytest.mark.old_intake
 @box
 @pytest.mark.filterwarnings("ignore:.*outside its own blue ALLIANCE ZONE")
 def test_a_ball_that_does_not_count_pulses_the_hub_but_not_the_score():

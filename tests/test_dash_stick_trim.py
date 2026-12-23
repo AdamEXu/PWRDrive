@@ -1,16 +1,14 @@
 import pytest
-from stick_rig import LOOP, MS, PRESS, FakeStick, Planner, Rig, report, wait_for
+from stick_rig import MS, PRESS, SETTLE, FakeStick, Planner, Rig, report, wait_for
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Status, Trip
 from pwrdrive.dash_sim.fsd import CENTRED, FsdController, Inputs, Stick
 from pwrdrive.dash_sim.stick import (
     DOUBLE_PRESS_S,
-    STANCE_GAIN,
     STANCE_STEP,
-    TRIM_AXIS,
-    TRIM_PRESS,
-    Sample,
+    WHEEL_AXIS,
+    WHEEL_BUTTON,
     StickReader,
     Trim,
     TrimState,
@@ -19,42 +17,41 @@ from pwrdrive.dash_sim.stick import (
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, Mode
 
 needs_driver = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
-COUNT = 2.0 / 65535.0
 OWN = Source.OWN_CONTROL
 
 
 def test_the_defaults_are_the_robots_trim_wheel():
     w = TrimWheel()
-    assert (TRIM_PRESS, TRIM_AXIS, DOUBLE_PRESS_S, STANCE_STEP) == (14, 7, 0.35, 5)
-    assert (w.button, w.axis, w.double_press_s, w.gain, w.step) == (14, 7, 0.35, STANCE_GAIN, 5)
-    for bad in ({"double_press_s": 0.0}, {"step": 0}, {"step": 201}, {"axis": 8},
+    assert (WHEEL_BUTTON, WHEEL_AXIS, DOUBLE_PRESS_S, STANCE_STEP) == (14, 7, 0.45, 5)
+    assert (w.button, w.axis, w.double_press_s, w.step) == (14, 7, 0.45, 5)
+    for bad in ({"double_press_s": 0.0}, {"step": 0}, {"step": 201}, {"step": -201}, {"axis": 8},
                 {"button": 32}):  # fmt: skip
         with pytest.raises(ValueError):
             TrimWheel(**bad)
 
 
 def times(state, at, started_by=None):
-    return [state.step([round(t * 1000) * MS], 0.0, started_by) for t in at]
+    return [state.step([round(t * 1000) * MS], 0, started_by) for t in at]
 
 
 def test_a_double_press_engages_and_a_single_press_does_nothing():
     s = TrimState(TrimWheel())
     assert times(s, [10.0]) == [Trim()]
-    assert s.step([], 0.0, None) == Trim()
+    assert s.step([], 0, None) == Trim()
     assert times(s, [10.3]) == [Trim(engage=True)]
     s = TrimState(TrimWheel())
     assert times(s, [10.0, 11.0, 12.0, 12.5]) == [Trim()] * 4
     s = TrimState(TrimWheel())
-    assert s.step([10_000 * MS, 10_100 * MS], 0.0, None) == Trim(engage=True)
+    assert s.step([10_000 * MS, 10_100 * MS], 0, None) == Trim(engage=True)
 
 
 def test_the_window_is_from_press_to_press_and_inclusive():
     s = TrimState(TrimWheel())
-    assert s.step([0, 350 * MS], 0.0, None) == Trim(engage=True)
+    assert s.step([0, 450 * MS], 0, None) == Trim(engage=True)
     s = TrimState(TrimWheel())
-    assert s.step([0, 350 * MS + 1], 0.0, None) == Trim()
+    assert s.step([0, 450 * MS + 1], 0, None) == Trim()
     s = TrimState(TrimWheel())
-    assert times(s, [10.0, 10.351, 10.70]) == [Trim(), Trim(), Trim(engage=True)]
+    assert times(s, [10.0, 10.451, 10.90]) == [Trim(), Trim(), Trim(engage=True)]
     s = TrimState(TrimWheel(double_press_s=0.5))
     assert times(s, [10.0, 10.5]) == [Trim(), Trim(engage=True)]
 
@@ -68,12 +65,12 @@ def test_a_single_press_while_active_cancels_at_once(started_by):
 def test_no_cancel_then_engage_and_no_engage_then_cancel():
     s = TrimState(TrimWheel())
     assert times(s, [10.0], OWN) == [Trim(cancel=True)]
-    assert times(s, [10.2, 10.5, 10.8, 11.2]) == [Trim()] * 4
-    assert times(s, [11.4]) == [Trim(engage=True)]
-    assert times(s, [11.6, 11.9], OWN) == [Trim()] * 2
-    assert times(s, [12.3], OWN) == [Trim(cancel=True)]
+    assert times(s, [10.2, 10.5, 10.8, 11.3]) == [Trim()] * 4
+    assert times(s, [11.5]) == [Trim(engage=True)]
+    assert times(s, [11.7, 12.0], OWN) == [Trim()] * 2
+    assert times(s, [12.5], OWN) == [Trim(cancel=True)]
     s = TrimState(TrimWheel())
-    assert s.step([10_000 * MS, 10_100 * MS, 10_200 * MS], 0.0, None) == Trim(engage=True)
+    assert s.step([10_000 * MS, 10_100 * MS, 10_200 * MS], 0, None) == Trim(engage=True)
     assert times(s, [10.3], OWN) == [Trim()]
 
 
@@ -92,79 +89,27 @@ def test_a_break_in_the_stream_ends_a_burst_that_has_not_cancelled():
     a, b = 10_000 * MS, 10_200 * MS
     for loops in ([[a, None, b]], [[a], [None, b]], [[a, None], [b]], [[a, b, None]]):
         s = TrimState(TrimWheel())
-        assert [s.step(p, 0.0, None) for p in loops] == [Trim()] * len(loops), loops
+        assert [s.step(p, 0, None) for p in loops] == [Trim()] * len(loops), loops
     s = TrimState(TrimWheel())
-    assert s.step([a], 0.0, OWN) == Trim(cancel=True)
-    assert s.step([None, a + 150 * MS, a + 300 * MS], 0.0, None) == Trim()
+    assert s.step([a], 0, OWN) == Trim(cancel=True)
+    assert s.step([None, a + 150 * MS, a + 300 * MS], 0, None) == Trim()
 
 
 def test_a_press_too_old_to_engage_still_cancels():
     a, b = 10_000 * MS, 10_200 * MS
-    assert TrimState(TrimWheel()).step([a, b], 0.0, None, engage_from=b) == Trim(engage=True)
-    assert TrimState(TrimWheel()).step([a, b], 0.0, None, engage_from=b + 1) == Trim()
-    assert TrimState(TrimWheel()).step([a], 0.0, OWN, engage_from=b) == Trim(cancel=True)
-
-
-def wheel(state, positions):
-    """The stance steps of one report a loop, None for a lost stick."""
-    out = []
-    for a in positions:
-        t = 0 if state.before is None else state.before.t + LOOP
-        s = None if a is None else Sample(t, (0.0,) * TRIM_AXIS + (a,), 0)
-        out.append(state.step(*state.follow([s]), None).stance)
-    return out
-
-
-def test_rolling_the_wheel_steps_the_stance_and_carries_the_rest():
-    s = TrimState(TrimWheel(gain=1000.0, step=5))
-    assert wheel(s, [0.0, 0.004, 0.008, 0.012]) == [0, 0, 5, 5]
-    assert s.carry == pytest.approx(2.0)
-    assert wheel(s, [0.002]) == [-5]
-    assert wheel(s, [0.002 - 0.05]) == [-50]
-    s = TrimState(TrimWheel(gain=-1000.0, step=5))
-    assert wheel(s, [0.0, 0.01]) == [0, -10]
-
-
-def test_the_seam_is_crossed_the_short_way():
-    s = TrimState(TrimWheel(gain=1000.0, step=5))
-    assert wheel(s, [0.99, -0.99]) == [0, 20]
-    assert wheel(s, [0.99]) == [-20]
-    assert wheel(s, [1.0, -1.0, -0.995]) == [10, 0, 5]
-
-
-def test_jitter_does_not_creep():
-    s = TrimState(TrimWheel(gain=1000.0, step=5))
-    base = 0.25
-    jitter = [base + (COUNT if k % 2 else 0.0) for k in range(1000)]
-    assert sum(wheel(s, jitter)) == 0
-    s = TrimState(TrimWheel(gain=1e6, step=5))
-    assert sum(wheel(s, [base + k * COUNT for k in range(100)])) == 0
-    assert sum(wheel(s, [base + 2 * k * COUNT for k in range(100)])) > 0
-
-
-def test_a_slow_roll_of_a_count_a_report_is_not_lost():
-    s = TrimState(TrimWheel(gain=1000.0, step=5))
-    total = 0
-    for k in range(200):
-        axes = [(0.0,) * TRIM_AXIS + ((4 * k + i) * COUNT,) for i in range(4)]
-        reports = [Sample(k * LOOP + 5 * i * MS, a, 0) for i, a in enumerate(axes)]
-        total += s.step(*s.follow(reports), None).stance
-    assert total == 20
-
-
-def test_a_gap_in_the_samples_moves_nothing():
-    s = TrimState(TrimWheel(gain=1000.0, step=5))
-    assert wheel(s, [0.0, None, 0.5, 0.51]) == [0, 0, 0, 10]
+    assert TrimState(TrimWheel()).step([a, b], 0, None, engage_from=b) == Trim(engage=True)
+    assert TrimState(TrimWheel()).step([a, b], 0, None, engage_from=b + 1) == Trim()
+    assert TrimState(TrimWheel()).step([a], 0, OWN, engage_from=b) == Trim(cancel=True)
 
 
 def test_every_press_of_every_report_counts():
-    fake = FakeStick()
-    fake.reports.put(report(buttons=PRESS))
-    reader = StickReader(fake, report=lambda _: None, silent_s=60.0).start()
+    fake, now = FakeStick(), [0]
+    reader = StickReader(fake, clock=lambda: now[0], report=lambda _: None, silent_s=60.0).start()
     try:
-        for b in (PRESS, 0, PRESS, 0, 0, PRESS, PRESS, 1 << 4, 1 << 13):
+        for n, b in enumerate((PRESS, PRESS, 0, PRESS, 0, 0, PRESS, PRESS, 1 << 4, 1 << 13), 1):
+            now[0] += 50 * MS
             fake.reports.put(report(buttons=b))
-        assert wait_for(lambda: reader.reports == 10)
+            assert wait_for(lambda n=n: reader.reports == n)
         samples = reader.take()
         assert len(samples) == 10 and reader.take() == []
         pressed, _ = TrimState(TrimWheel()).follow(samples)
@@ -305,10 +250,12 @@ def test_the_trim_wheel_drives_fsd_on_the_sim_robot():
     with Rig(planner) as r:
         r.loop(10)
         assert r.robot.drive == Drive.HUMAN
-        r.loop(roll=0.0205)
+        r.loop(roll=4)
         assert r.robot.fsd.offense == 20
         assert r.values()[-1].offense == 20
-        r.loop(4, roll=-0.0027)
+        r.loop(SETTLE)
+        r.loop(roll=-2)
+        r.loop(SETTLE)
         assert r.robot.fsd.offense == 10
         r.loop(press=True)
         r.loop(30)
@@ -320,7 +267,7 @@ def test_the_trim_wheel_drives_fsd_on_the_sim_robot():
         assert r.robot.fsd.engaged and r.world.mode == Mode.FSD and r.robot.drive == Drive.FSD
         assert r.robot.fsd.value() == c.FsdValue(Status.DRIVING, Trip.NONE, 10)
         assert r.said == ["double press: engage own play"]
-        r.loop(roll=0.0513)
+        r.loop(roll=10)
         assert r.robot.fsd.value().offense == 60 and r.robot.fsd.engaged
         r.loop(press=True)
         assert r.robot.fsd.engaged and len(r.said) == 1

@@ -124,6 +124,7 @@ def test_space_second_press_unlatches_the_intake():
     assert not down[59] and down[119] and not down[199]
 
 
+@pytest.mark.old_intake
 @box
 def test_x_held_emits_extake_events():
     def script(app):
@@ -182,6 +183,7 @@ def test_no_keys_raise_the_wrist_from_bottom_to_middle_pinned():
     assert app.ticks[0].state.robot_intake_down[0] and not app.ticks[-1].state.robot_intake_down[0]
 
 
+@pytest.mark.old_intake
 @box
 def test_f_fires_a_held_ball_only_with_manual_fire_on():
     def tap_then_hold(app):

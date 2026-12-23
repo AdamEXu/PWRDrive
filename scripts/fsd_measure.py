@@ -125,6 +125,7 @@ class Rules:
         for e in events:
             mine, ball = getattr(e, "robot", None) == 0, e.data[0] if e.data else None
             if e.kind == "CAPTURE" and mine:
+                self.count["taken_in"] += 1
                 self.taken[ball] = legal
                 self.from_us[ball] = self.brought.pop(ball, None) is not None
                 self.moving.pop(ball, None)
@@ -149,6 +150,7 @@ class Rules:
                 self.brought.pop(ball, None)
                 self.moving.pop(ball, None)
                 self.count["brought_scored"] += mine and self.from_us.pop(ball, False) and e.data[2]
+                self.count["in_hub"] += mine
                 if mine:
                     was_legal = self.aimed.pop(ball, legal)
                     if e.data[2]:
@@ -219,7 +221,8 @@ class Rules:
             if close:
                 near[min(close)[1]] += 1
         ons = [at for at, on in self.flips if on]
-        keys = ("hub_legal_on", "hub_legal_off", "hub_illegal_on", "hub_illegal_off", "hub_across",
+        keys = ("taken_in", "in_hub",
+                "hub_legal_on", "hub_legal_off", "hub_illegal_on", "hub_illegal_off", "hub_across",
                 "wasted", "wasted_outside", "wasted_hub_off", "wasted_missed", "passes",
                 "passed_off", "pushed_off", "passed_on", "pushed_on", "brought_scored",
                 "inside_left_zone", "left_zone_stuck",
@@ -581,12 +584,14 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0,
 
 
 RULES = {
+    "taken_in": "balls taken in",
+    "in_hub": "balls in our hub",
     "hub_legal_on": "at the hub from our zone, hub on",
     "hub_legal_off": "at the hub from our zone, hub off",
     "hub_illegal_on": "ILLEGAL: at the hub from outside, hub on",
     "hub_illegal_off": "ILLEGAL: at the hub from outside, hub off",
     "hub_across": "at the hub with the bumpers across the line",
-    "credited": "credited",
+    "credited": "  credited",
     "per_minute_on": "  per minute of our hub being on",
     "first_3s": "  in the first 3 s after it comes on",
     "changes_on": "    (times it came on)",
