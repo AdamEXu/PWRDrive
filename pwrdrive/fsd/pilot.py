@@ -794,6 +794,8 @@ class Pilot:
         if self.field.trench_at(x, y, MUZZLE):
             return False
         down = ballistics.descent_time(muzzle[2], v[2], self.config.shooting.handoff_z)
+        if down is None:
+            return False
         t = np.linspace(0.0, down, 40)[:, None]
         return self.goals.pass_lands(muzzle[:2] + v[:2] * t)
 

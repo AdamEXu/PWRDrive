@@ -169,6 +169,15 @@ def test_engaging_without_anywhere_to_go_is_accepted_and_holds_still(rig, monkey
     assert rig.pilot.path is not None and math.hypot(d.vx, d.vy) > 0.0
 
 
+def test_a_ball_too_slow_to_leave_the_robot_is_not_let_go(rig):
+    rig.place(6.5, 4.0, 0.0, 0.0, 0.0)
+    pilot, state = Pilot(rig.config, rig.pilot.field), rig.state.copy()
+    pilot.engage(state)
+    state.robot_flywheel_rpm[0] = state.robot_flywheel_sp[0] = 1.0
+    state.robot_z[0] = -3.0
+    assert not pilot._may_fire(state)
+
+
 def test_engaging_is_refused_only_when_self_driving_cannot_run():
     config = load_config(CONFIG)
     sim = Sim(config)
