@@ -37,6 +37,14 @@ def drive_state(match_state: int, human_in_auto: bool) -> c.Drive:
     return c.Drive.HUMAN
 
 
+def heading_rate(quat: Sequence[float], spin: Sequence[float]) -> float:
+    """``spin`` is a MuJoCo free joint's angular velocity, which is in the body's axes: on a
+    tilted robot its z component is not the rate of the published heading."""
+    w, x, y, z = map(float, quat)
+    left, up = 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)
+    return (float(spin[1]) * left + float(spin[2]) * up) / max(left * left + up * up, 1e-6)
+
+
 def clock_value(match: Any) -> bytes:
     state = int(match.match_state)
     if state == PRE_MATCH:
@@ -108,7 +116,8 @@ class DashFeed:
         self.clock.set(clock_value(state.match), now)
 
         x, y, yaw = map(float, state.robot_pose[self.us])
-        vx, vy, omega = (float(state.robot_vel[self.us, k]) for k in (0, 1, 5))
+        vx, vy = map(float, state.robot_vel[self.us, :2])
+        omega = heading_rate(state.robot_quat[self.us], state.robot_vel[self.us, 3:])
         moving = math.hypot(vx, vy) > c.MOVING_SPEED or abs(omega) > c.MOVING_SPEED
         if drive != c.Drive.PARKED or moving or (self.loops + 1) % c.IDLE_MOTION_LOOPS == 0:
             self.motion.set(c.pack_motion(x, y, yaw, vx, vy, omega, True), now)

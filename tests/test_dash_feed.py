@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 from types import SimpleNamespace
 
+import mujoco
 import ntcore
 import numpy as np
 import pygame
@@ -48,6 +49,19 @@ def every(inst, name: str):
         sendAll=True, keepDuplicates=True, pollStorage=10_000, periodic=0.01
     )
     return inst.getRawTopic(name).subscribe(c.TOPICS[name].type_string, b"", options)
+
+
+def heading(quat) -> float:
+    ahead = np.zeros(3)
+    mujoco.mju_rotVecQuat(ahead, np.array([1.0, 0.0, 0.0]), quat)
+    return math.atan2(ahead[1], ahead[0])
+
+
+def heading_rate(quat, spin, dt: float = 1e-5) -> float:
+    """How fast the heading turns while MuJoCo integrates a free joint's angular velocity."""
+    after = np.array(quat, dtype=float)
+    mujoco.mju_quatIntegrate(after, np.array(spin, dtype=float), dt)
+    return math.remainder(heading(after) - heading(quat), 2 * math.pi) / dt
 
 
 # over the wire
@@ -121,8 +135,10 @@ def test_motion_is_the_sims_pose_on_every_tick(drive):
     assert len(motion) == len(drive.got[c.MOTION]) == len(drive.states)
     for stamp, state in drive.states.items():
         *values, localized = c.unpack_motion(motion[stamp])
-        want = [*state.robot_pose[us], *state.robot_vel[us, [0, 1, 5]]]
-        assert values == pytest.approx(want, abs=1e-5)
+        want = [*state.robot_pose[us], *state.robot_vel[us, :2]]
+        assert values[:5] == pytest.approx(want, abs=1e-5)
+        turning = heading_rate(state.robot_quat[us], state.robot_vel[us, 3:])
+        assert values[5] == pytest.approx(turning, abs=1e-3)
         assert localized is True
     path = np.array([c.unpack_motion(v)[:2] for _, v in drive.got[c.MOTION]])
     assert np.linalg.norm(np.diff(path, axis=0), axis=1).sum() > 8.0, "the robot hardly moved"
@@ -309,6 +325,24 @@ def test_every_shared_topic_is_byte_equal_to_the_2d_publishers(ours):
         hellos = [i.getIntegerArrayTopic(c.HELLO).getEntry([]).get() for i in p.insts]
         assert hellos[0] == c.hello(123456789, c.CAP_ROBOTS)
         assert hellos[0][:5] == hellos[1][:5]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("axis", [(1, 0, 0), (0, 1, 0), (1, -1, 0)])
+@pytest.mark.parametrize("spin", [(0, 0, 2), (1.5, -1, 0), (-1, 2, -3)])
+def test_omega_is_the_rate_of_the_heading_on_a_tilted_robot(axis, spin):
+    tilt, turn, quat = np.zeros(4), np.zeros(4), np.zeros(4)
+    mujoco.mju_axisAngle2Quat(tilt, np.array(axis) / np.linalg.norm(axis), math.radians(15))
+    mujoco.mju_axisAngle2Quat(turn, np.array([0.0, 0.0, 1.0]), 2.0)
+    mujoco.mju_mulQuat(quat, turn, tilt)
+    with Publishers(bare_sim(["blue"])) as p:
+        pose, velocity = np.array([[3.0, 2.0, heading(quat)]]), np.array([[1.0, 0.5, 0.2, *spin]])
+        p.feed.publish(
+            replace(p.state, robot_pose=pose, robot_quat=quat[None], robot_vel=velocity)
+        )
+        *_, vx, vy, omega, _ = c.unpack_motion(p.sent(c.MOTION)[0][0][1])
+    assert (vx, vy) == (1.0, 0.5)
+    assert omega == pytest.approx(heading_rate(quat, spin), abs=1e-3)
 
 
 @pytest.mark.build("box")
