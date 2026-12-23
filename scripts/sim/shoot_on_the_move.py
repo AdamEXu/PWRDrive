@@ -3,8 +3,9 @@
 uv run python scripts/sim/shoot_on_the_move.py --out shots.json --procs 8 --seed 1000
 uv run python scripts/sim/shoot_on_the_move.py --show before.json after.json
 
-One robot, no obstacles, balls put in its path so that they reach the muzzle on time. `--root` measures another checkout's simulator.
-Seeds from 1000 up were not looked at while the aim was written.
+One robot, no obstacles, balls put in its path so that they reach the muzzle on time. `--root`
+measures another checkout's simulator. Seeds from 1000 up were not looked at while the aim was
+written.
 """
 
 from __future__ import annotations
@@ -268,7 +269,8 @@ def main() -> None:
     whole = {}
     for part, (cell, *_) in zip(done, jobs, strict=True):
         whole.setdefault(cell, {**part, "rows": []})["rows"] += part["rows"]
-    a.out.write_text(json.dumps(dict(passing=bool(passing), noisy=a.noisy, cells=list(whole.values()))))
+    kept = dict(passing=bool(passing), noisy=a.noisy, cells=list(whole.values()))
+    a.out.write_text(json.dumps(kept))
 
 
 if __name__ == "__main__":

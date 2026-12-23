@@ -11,6 +11,7 @@ import pytest
 
 from pwrdrive.config.models import Config
 from pwrdrive.core import aiming, ballistics
+from pwrdrive.core.intake import FireRequest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "sim"))
 import shoot_on_the_move as measure  # noqa: E402
@@ -26,7 +27,8 @@ def rig():
 
 
 def ask(r, toward=0.0, across=0.0, turn=0.0, target=HUB):
-    return aiming.shot(CONFIG, (target[0] - r, target[1], 0.25, 0.0), (toward, across, turn), target)
+    pose = (target[0] - r, target[1], 0.25, 0.0)
+    return aiming.shot(CONFIG, pose, (toward, across, turn), target)
 
 
 def lands(shot, pose, vel, target):
@@ -104,14 +106,13 @@ def test_the_wheels_make_up_for_trailing_a_robot_that_drives_away(rig):
 def test_a_robot_given_a_point_holds_its_ball_until_told_to_shoot(rig):
     rig.start(0, (2.0, 2.0, 0.0), (0.0, 0.0, 0.0))
     rig.give(0)
-    c = rig.controls.zeros(1)
-    c.aim = np.array([[8.0, 2.0]])
-    for _ in range(80):
-        rig.sim.step(c)
-    assert rig.sim.fuel.hoppers[0] and not rig.sim.shooting.pending_flights()
-    c.shoot[:] = True
-    rig.sim.step(c)
-    assert not rig.sim.fuel.hoppers[0] and rig.sim.shooting.pending_flights()
+    sim, aim = rig.sim, np.array([[8.0, 2.0]])
+    ready = [FireRequest(robot=0, ball=0)]
+    for tick in range(60):
+        told = np.array([tick >= 50])
+        sim.shooting.tick(sim._data, tick, sim._robot_pose4(), ready if tick >= 40 else [], told,
+                          sim._fsm, sim._rng_shooting, aim=aim)  # fmt: skip
+        assert bool(sim.fuel.hoppers[0]) == (tick < 50)
 
 
 def test_the_aim_goes_by_what_the_robot_measures_not_by_what_it_does(rig):

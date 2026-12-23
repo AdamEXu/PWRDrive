@@ -57,7 +57,7 @@ def record(out: Path, only: str) -> None:
     for k, (name, (pose, drive, balls, to, _)) in enumerate(SCENES.items()):
         if only not in name.lower():
             continue
-        q, v = sim._qpos_adr[0], sim._qvel_adr[0]
+        q = sim._qpos_adr[0]
         sim._home_qpos[q : q + 2] = pose[:2]
         sim._home_qpos[q + 3 : q + 7] = math.cos(pose[2] / 2), 0.0, 0.0, math.sin(pose[2] / 2)
         sim.reset(0)
