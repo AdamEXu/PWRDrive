@@ -49,7 +49,10 @@ def _clear(grid, x, y):
 
 @njit
 def _wrap(a):
-    return (a + math.pi) % (2.0 * math.pi) - math.pi
+    a += math.pi
+    if not 0.0 <= a < 2.0 * math.pi:  # a remainder is slow, and most angles need none
+        a %= 2.0 * math.pi
+    return a - math.pi
 
 
 @njit
