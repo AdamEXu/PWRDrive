@@ -100,7 +100,9 @@ def ready_part(W, first, every, S, B, F, G, K, which, ready):
             continue
         snap = ready and not G.cold[w]
         for i in range(S.n[w]):
-            d, bearing = mg.aim_at(G, K, w, i, S.pose[w, i], 0.0, 0.0, own)
+            d, bearing, G.azimuth[w, i] = mg.aim_at(
+                G, K, w, i, S.pose[w, i], B.pos[w, i, 2], 0.0, 0.0, 0.0, own
+            )
             armed = G.path_n[w, i] > 0
             to = H.base_rpm
             if armed and snap:
@@ -278,13 +280,19 @@ class MatchSim:
         for job in [self._pool.submit(part, self.work[t], t, k, *args) for t in range(k)]:
             job.result()
 
-    def true_fuel(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """What `fuel_map.fast.FastFuelMap.step` takes: every visible ball (worlds, balls, 3), NaN
-        for the others, robot 0's pose (x, y, z, roll, pitch, yaw) and the poses of all robots."""
-        F = self.balls
+    def true_fuel(self, viewer: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """What `fuel_map.fast.FastFuelMap.step` takes for the cameras of robot `viewer`: every ball
+        on the field or in the air (worlds, balls, 3), NaN for the others; its pose (x, y, z, roll,
+        pitch, yaw); the other robots as boxes (x, y, half length, half width, yaw, height)."""
+        F, B, n = self.balls, self.bots, self.robots
         seen = (F.state == mp.FIELD) | (F.state == mp.FLYING)
         balls = np.where(seen[..., None], F.pos, np.nan)
-        return balls, self.pose6(), self.state.pose[:, : self.robots]
+        others = [i for i in range(n) if i != viewer]
+        boxes = np.empty((self.worlds, n - 1, 6))
+        boxes[..., :2], boxes[..., 4] = B.pos[:, others, :2], self.state.pose[:, others, 2]
+        boxes[..., 2:4] = self.body.half[:2]
+        boxes[..., 5] = self.config.robot_params.robot_height
+        return balls, self.pose6(viewer), boxes
 
     def pose6(self, i: int = 0) -> np.ndarray:
         w, x, y, z = np.moveaxis(self.bots.quat[:, i], -1, 0)

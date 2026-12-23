@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 
 import numpy as np
 
@@ -95,7 +94,7 @@ def _shooter(config: Config) -> mg.Shooter:
         loss=c.ball_speed_loss, follower=c.follower_loss_ratio, band=c.spunup_band_rpm,
         max_rate=c.max_rate, track_tau=c.track_tau, aim_tolerance=c.aim_tolerance,
         park=c.park_when_empty, offset=np.array(s.turret_offset, float), muzzle_r=s.muzzle_radius,
-        wait=_ticks(1.0 / max(s.fire_rate, 1e-9)), flight_a=s.flight_a, flight_b=s.flight_b,
+        wait=_ticks(1.0 / max(s.fire_rate, 1e-9)),
         handoff=s.handoff_z, processing=_ticks(r.processing_delay),
         eject_foul=s.policy is ShotPolicy.MISS_EJECT, exit_speed=r.exit_speed,
         exit_jitter=r.exit_speed_jitter, exit_lateral=r.exit_lateral_jitter,
@@ -172,7 +171,7 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         path_s=(float, n, mg.PATH), path_ds=(float, n, mg.PATH), path_state=(i, n, mg.PATH),
         path_off=(float, n, mg.PATH, 3), shover=(i, n), eject_wait=(i, n), dry=(i, n), left=(b, n),
         ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), turret=(float, n),
-        turret_to=(float, n), fire_wait=(i, n), flywheel=(float, n), inrush=(float, n),
+        turret_to=(float, n), azimuth=(float, n), fire_wait=(i, n), flywheel=(float, n), inrush=(float, n),
         damage=(float, n), episodes=(float, n, mg.EPISODES, 6), dwell=(np.int32, balls),
         dwell_by=(np.int8, balls), barred=(np.int32, balls), barred_by=(np.int8, balls),
         p0=(float, balls, 3), v0=(float, balls, 3), launched=(np.int32, balls),

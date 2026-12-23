@@ -874,11 +874,11 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
     W.counts[0] = 0
     k = _robots(B, D, Q, W, A, w, n, 0, olds, near_fixed, near_n)
     warm = np.empty(1)
+    under = math.hypot(D.wheel_z[1], D.wheel_z[1]) + D.wheel_r + BALL_R + 0.02
     for i in range(n):
         R, x = W.R[i], B.pos[w, i]
         cx, cy, cz = sh.to_world(R, D.centre[0], D.centre[1], D.centre[2])
         centre[0], centre[1], centre[2] = x[0] + cx, x[1] + cy, x[2] + cz
-        lifted = x[2] > D.rest + 0.02 or R[8] < 0.998
         for m in range(W.push_n[i]):
             b = W.pushed[i, m]
             p, q = F.pos[w, b], W.index[b]
@@ -890,7 +890,7 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
                 W.busy[q] = True
             else:
                 W.push_l[i, m] = 0.0
-            if lifted:
+            if math.hypot(p[0] - x[0], p[1] - x[1]) < under:
                 for j in range(4):
                     px, py, pz = sh.to_world(
                         R, D.wheel_z[1] * (1 if j < 2 else -1), D.wheel_z[1] * (1 if j % 2 == 0 else -1),

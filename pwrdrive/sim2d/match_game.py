@@ -10,6 +10,9 @@ from collections import namedtuple
 
 import numpy as np
 
+from pwrdrive.core import aiming
+from pwrdrive.core.ballistics import LAUNCH_ELEVATION
+
 from . import match_physics as mp
 from . import match_shapes as sh
 from . import physics as ph
@@ -17,6 +20,8 @@ from .match_physics import BALL_R, FIELD, FLYING, HELD, IN_HUB, WAITING
 
 njit = ph.njit
 TICK = ph.DT * ph.SUBSTEPS
+COS, SIN = math.cos(LAUNCH_ELEVATION), math.sin(LAUNCH_ELEVATION)
+TAN = math.tan(LAUNCH_ELEVATION)
 RED, BLUE = 0, 1
 MOVING, STUCK_IN, STUCK_END, READY, STAGED = range(5)
 PATH = 8  # balls in a robot at most
@@ -33,7 +38,7 @@ Game = namedtuple(
     # robots
     "alliance human auto_idle stores ours fouled wrist wrist_v wrist_sp wrist_cmd wrist_dead "
     "path path_n path_s path_ds path_state path_off shover eject_wait dry left ran stopped "
-    "rpm rpm_set turret turret_to fire_wait flywheel inrush damage episodes "
+    "rpm rpm_set turret turret_to azimuth fire_wait flywheel inrush damage episodes "
     # balls
     "dwell dwell_by barred barred_by p0 v0 launched arrives returns shot_by counts at_hub",
 )
@@ -60,7 +65,7 @@ Arm = namedtuple(
 Shooter = namedtuple(
     "Shooter",
     "rpm_per_m rpm_intercept min_rpm max_rpm base_rpm ramp tau coast loss follower band max_rate "
-    "track_tau aim_tolerance park offset muzzle_r wait flight_a flight_b handoff processing "
+    "track_tau aim_tolerance park offset muzzle_r wait handoff processing "
     "eject_foul exit_speed exit_jitter exit_lateral",
 )
 Field = namedtuple(
@@ -629,14 +634,86 @@ def _amps(G, K, w, i, roller, indexing, climbing, on, shots):
 
 
 @njit
-def aim_at(G, K, w, i, pose, vx, vy, aim):
-    """Distance and robot-frame bearing to shoot at, led for the robot's own speed."""
-    H, hub = K.shooter, K.field.hub[G.alliance[w, i]]
-    own = math.isnan(aim[0])
-    dx, dy = (hub[0] if own else aim[0]) - pose[0], (hub[1] if own else aim[1]) - pose[1]
-    t = H.flight_a * math.hypot(dx, dy) + H.flight_b
-    dx, dy = dx - vx * t, dy - vy * t
-    return math.hypot(dx, dy), ph.wrap(math.atan2(dy, dx) - pose[2])
+def _topping_out(at, rise):
+    return 2.0 * rise / TAN * (at + math.sqrt(at * (at - 1.0)))
+
+
+@njit
+def _off(H, far, rise, up, dx, dy, vx, vy):
+    """How far short a shot with the wheels set for range `far` falls, its flight time, its way."""
+    across = far * math.sqrt(mp.G / (2.0 * (far * TAN - rise)))
+    climb = across * TAN
+    t = (climb + math.sqrt(max(climb * climb - 2.0 * mp.G * up, 0.0))) / mp.G
+    px, py = dx - vx * t, dy - vy * t
+    return math.hypot(px, py) - H.muzzle_r - across * t, t, math.atan2(py, px)
+
+
+@njit
+def _reaching(H, past, near, far, rise, up, dx, dy, vx, vy):
+    if _off(H, near, rise, up, dx, dy, vx, vy)[0] <= -past:
+        return near
+    if _off(H, far, rise, up, dx, dy, vx, vy)[0] >= -past:
+        return far
+    low = mid = near
+    for _ in range(24):
+        mid = 0.5 * (low + far)
+        if _off(H, mid, rise, up, dx, dy, vx, vy)[0] > -past:
+            low = mid
+        else:
+            far = mid
+    return mid
+
+
+@njit
+def _solve(H, open_z, x, y, z, yaw, vx, vy, tx, ty, tz):
+    """`aiming._solve`: range for the wheels, field azimuth."""
+    c, s, o = math.cos(yaw), math.sin(yaw), H.offset
+    dx, dy = tx - x - c * o[0] + s * o[1], ty - y - s * o[0] - c * o[1]
+    rise, up = open_z - z - o[2], tz - z - o[2]
+    near = _topping_out(aiming.SOFTEST, rise)
+    far = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, near)
+    best, firm = _reaching(H, 0.0, near, far, rise, up, dx, dy, vx, vy), _topping_out(aiming.FIRM, rise)
+    if up > 0.0 and best < firm:
+        best = max(best, _reaching(H, aiming.PAST, near, firm, rise, up, dx, dy, vx, vy))
+    return best, _off(H, best, rise, up, dx, dy, vx, vy)[2]
+
+
+@njit
+def aim_at(G, K, w, i, pose, z, vx, vy, spin, aim):
+    """`aiming.shot`: the range to set the wheels for, where to send the turret, and where it has to
+    point as the ball leaves, both in the robot's frame."""
+    H, X = K.shooter, K.field
+    hub, open_z = X.hub[G.alliance[w, i]], X.open_z
+    tx, ty, tz = hub[0], hub[1], open_z
+    if not at_own_hub(hub, aim):
+        tx, ty, tz = aim[0], aim[1], mp.BALL_R
+    x, y, yaw = pose
+    distance, azimuth = _solve(H, open_z, x, y, z, yaw, vx, vy, tx, ty, tz)
+    lag = H.track_tau
+    soon, later = _solve(
+        H, open_z, x + vx * lag, y + vy * lag, z, yaw + spin * lag, vx, vy, tx, ty, tz
+    )
+    swing = _around(later - azimuth - spin * lag)
+    if abs(swing) > H.aim_tolerance:
+        swing = 0.0
+    trailing = (soon - distance) / lag * H.rpm_per_m * (H.tau - TICK)
+    rise = open_z - z - H.offset[2]
+    gain = 1.0 / distance - TAN / (2.0 * (distance * TAN - rise))
+    wheels = distance + trailing / (H.rpm_per_m * distance + H.rpm_intercept) / max(gain, 0.05)
+    hardest = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, distance)
+    wheels = min(max(wheels, _topping_out(aiming.SOFTEST, rise)), hardest)
+    return wheels, _around(azimuth - yaw + swing), _around(azimuth - yaw)
+
+
+@njit
+def at_own_hub(hub, aim):
+    return math.isnan(aim[0]) or math.hypot(aim[0] - hub[0], aim[1] - hub[1]) < 1.0
+
+
+@njit
+def _around(a):
+    """`math.remainder(a, tau)`."""
+    return a - 2.0 * math.pi * np.rint(a / (2.0 * math.pi))
 
 
 @njit
@@ -741,9 +818,6 @@ def exit_speed(H, rpm, setpoint, rise):
     return v * rpm / setpoint if setpoint > 0.0 else 0.0
 
 
-COS, SIN, TAN = math.cos(math.radians(60)), math.sin(math.radians(60)), math.tan(math.radians(60))
-
-
 @njit
 def _fire(S, B, F, G, K, w, i, aim):
     """Launch the ball at the muzzle if wheels and turret are ready. True if it left."""
@@ -753,7 +827,8 @@ def _fire(S, B, F, G, K, w, i, aim):
     to = G.rpm_set[w, i]
     if max(abs(to - G.rpm[w, i, 0]), abs(to - G.rpm[w, i, 1])) > H.band:
         return False
-    if abs(ph.wrap(G.turret_to[w, i] - G.turret[w, i])) > H.aim_tolerance:
+    if (abs(ph.wrap(G.turret_to[w, i] - G.turret[w, i])) > H.aim_tolerance
+            or abs(ph.wrap(G.turret[w, i] - G.azimuth[w, i])) > H.aim_tolerance):  # fmt: skip
         return False
     G.fire_wait[w, i] = H.wait
     x, y, yaw = S.pose[w, i]
@@ -782,7 +857,7 @@ def _fire(S, B, F, G, K, w, i, aim):
     G.v0[w, b, 0], G.v0[w, b, 1], G.v0[w, b, 2] = vx, vy, vz
     G.launched[w, b], G.shot_by[w, b] = G.tick[w], i
     G.counts[w, b] = G.running[w] and home
-    G.at_hub[w, b] = math.isnan(aim[0]) or math.hypot(aim[0] - hub[0], aim[1] - hub[1]) < 1.0
+    G.at_hub[w, b] = at_own_hub(hub, aim)
     F.state[w, b], F.owner[w, b] = FLYING, i
     G.left[w, i] = True
     G.dry[w, i] = 0
@@ -803,6 +878,7 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
     waiting = G.cold[w] and not G.running[w] and G.clock[w] < 0
     active, extake = np.zeros(n, np.bool_), np.zeros(n, np.bool_)
     shoot, on = np.zeros(n, np.bool_), np.zeros(n, np.bool_)
+    aim = np.full((n, 2), np.nan)
     A = K.arm
     for i in range(n):
         off = waiting
@@ -817,6 +893,7 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
             cmd[i, :] = C.chassis[w, i]
             active[i], extake[i], shoot[i] = C.intake[w, i], C.extake[w, i], C.shoot[w, i]
             arm = C.arm[w, i]
+            aim[i] = C.aim[w, i]
         if active[i] and not G.running[w]:
             for j in range(n):
                 for k in range(G.path_n[w, j]):
@@ -835,7 +912,10 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
     _intake_tick(S, B, F, G, K, w, n, active, extake, on, seen)
     for i in range(n):
         G.fire_wait[w, i] = max(G.fire_wait[w, i] - 1, 0)
-        d, bearing = aim_at(G, K, w, i, S.pose[w, i], B.vel[w, i, 0], B.vel[w, i, 1], C.aim[w, i])
+        d, bearing, G.azimuth[w, i] = aim_at(
+            G, K, w, i, S.pose[w, i], B.pos[w, i, 2], B.vel[w, i, 0], B.vel[w, i, 1],
+            B.spin[w, i, 2], aim[i],
+        )  # fmt: skip
         if not waiting:
             _spin(G, K.shooter, w, i, d, bearing)
     _flights(S, F, G, K, w)
@@ -844,8 +924,8 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
     for i in range(n):
         fired = False
         if on[i] and G.path_n[w, i] and G.path_state[w, i, 0] == READY:
-            wanted = shoot[i] or not (G.trigger[w] or not math.isnan(C.aim[w, i, 0]))
-            fired = wanted and _fire(S, B, F, G, K, w, i, C.aim[w, i])
+            wanted = shoot[i] or not (G.trigger[w] or not math.isnan(aim[i, 0]))
+            fired = wanted and _fire(S, B, F, G, K, w, i, aim[i])
         moving = False
         for k in range(G.path_n[w, i]):
             moving |= G.path_state[w, i, k] == MOVING
