@@ -220,6 +220,7 @@ def run_app(argv: list, script: Script, *, limit_s: float = 240.0) -> Session:
         mp.setattr(FakeRobotNTServer, "start", start)
         mp.setattr(FakeRobotNTServer, "close", close)
         mp.setattr(cli, "Pacer", NoWait)
+        mp.setattr(pygame.time, "Clock", NoWait)  # the replay window's
         if nt_server.NT4_DEFAULT_PORT == 5810:  # a real robot's port: never bound by a test
             mp.setattr(nt_server, "NT4_DEFAULT_PORT", free_port())
         try:

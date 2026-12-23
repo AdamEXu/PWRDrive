@@ -1213,7 +1213,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_loop_pacing.py:48: assert lag.max() < 0.001",
-     "message": "AssertionError: assert np.float64(0.6399999999985084) < 0.001\n +  where np.float64(0.6399999999985084) = <built-in method max of numpy.ndarray object at 0x10391c2d0>()\n +    where <built-in method max of numpy.ndarray object at 0x10391c2d0> = array([0.00000e+00, 1.28000e-04, 2.56000e-04, ..., 6.39744e-01,\\n       6.39872e-01, 6.40000e-01], shape=(5001,)).max"
+     "message": "AssertionError: assert np.float64(0.6399999999985084) < 0.001\n +  where np.float64(0.6399999999985084) = <built-in method max of numpy.ndarray object at 0x1041182d0>()\n +    where <built-in method max of numpy.ndarray object at 0x1041182d0> = array([0.00000e+00, 1.28000e-04, 2.56000e-04, ..., 6.39744e-01,\\n       6.39872e-01, 6.40000e-01], shape=(5001,)).max"
     },
     "tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short": {
      "caught": true,
@@ -1240,7 +1240,7 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_loop_pacing.py:55: assert np.diff(at).min() > SHORTEST - 1e-6",
-     "message": "AssertionError: assert np.float64(0.009999999999990905) > (0.016 - 1e-06)\n +  where np.float64(0.009999999999990905) = <built-in method min of numpy.ndarray object at 0x1059f46f0>()\n +    where <built-in method min of numpy.ndarray object at 0x1059f46f0> = array([0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0....2, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02]).min\n +      where array([0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       "
+     "message": "AssertionError: assert np.float64(0.009999999999990905) > (0.016 - 1e-06)\n +  where np.float64(0.009999999999990905) = <built-in method min of numpy.ndarray object at 0x10612c6f0>()\n +    where <built-in method min of numpy.ndarray object at 0x10612c6f0> = array([0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0....2, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       0.02, 0.02, 0.02, 0.02]).min\n +      where array([0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,\\n       "
     }
    },
    "sha256": {

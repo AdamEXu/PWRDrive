@@ -24,6 +24,7 @@ import pygame
 import pytest
 
 import pwrdrive.app.cli as cli
+from pwrdrive.app.pacing import MAX_SPEED_UP
 from pwrdrive.assets import meshes
 from pwrdrive.core import match
 from pwrdrive.core.sim import Sim
@@ -304,8 +305,9 @@ def test_the_loop_is_held_to_50_hz_and_the_wait_is_not_counted_as_work(run, watc
     csv = run(window=window, ticks=60)
     start, work, wait = csv["start_s"] * 1000, csv["iteration_ms"], csv["wait_ms"]
     period = np.diff(start)
-    # The clock counts whole milliseconds, so a period of 20 ms may measure as just over 19.
-    assert start[0] == 0 and (period[1:] >= 18.5).all()
+    assert start[0] == 0
+    assert (period[1:] >= 20 / MAX_SPEED_UP - 1).all(), "a slow tick is made up too fast"
+    assert (start >= 20 * np.arange(60) - 2).all(), "the loop runs ahead of the clock"
     assert wait.max() > 5, "no tick had to wait: too slow to tell"
     left = period - (work + wait)[:-1]
     # The file holds start_s to 0.1 ms.

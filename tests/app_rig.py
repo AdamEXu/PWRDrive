@@ -172,7 +172,7 @@ class App:
             mp.setattr(RenderPipeline, "publish", publish)
             mp.setattr(cli, "Pacer", ScriptedPacer)
             if not real_clock:
-                mp.setattr(pygame.time, "get_ticks", lambda: int(clock.now))
+                mp.setattr(pygame.time, "get_ticks", lambda: int(clock.now + 1e-6))
             self._keys = _SdlKeys()
             try:
                 cli.run_windowed(config, **kwargs)
