@@ -19,7 +19,7 @@ import numpy as np
 from pwrdrive.core.ballistics import G as GRAVITY
 
 from .field import CELL, FINE, GOAL, STEP, TIGHT
-from .mind import DEFEND, DEFENDER, FEEDER, GO, GRAB, MEMORY, SCORER, WAIT
+from .mind import DEFEND, DEFENDER, FEEDER, GO, GRAB, MEMORY, WAIT
 
 njit = nb.njit(cache=True, error_model="numpy")
 
@@ -184,7 +184,7 @@ def _taken(M, V, Q, w, i, k, x, way):
     return False
 
 
-# --- balls ------------------------------------------------------------------------------------
+# --- balls ----------------------------------------------------------------------------------
 
 
 @njit
@@ -249,7 +249,7 @@ def _pick(M, V, Q, w, i, x, y, yaw, x0, x1, y0, y1, piles):
     return at, stock
 
 
-# --- what to do next ----------------------------------------------------------------------------
+# --- what to do next ------------------------------------------------------------------------
 
 
 @njit
@@ -325,8 +325,11 @@ def _decide(M, V, Q, w, i, x, y, yaw, piles):
         return
     pays = _pays(M, dark, side, now + 1.5)
     soon = pays or _pays(M, dark, side, now + 6.0)
-    if role == DEFENDER and now < M.end - 4.0 and _pays(M, dark, 1 - side, now + 2.0) and not (
-        dark >= 0 and now > M.end - 30.0 and pays and Q.home_until[w, i] > tick
+    if (
+        role == DEFENDER
+        and now < M.end - 4.0
+        and _pays(M, dark, 1 - side, now + 2.0)
+        and not (dark >= 0 and now > M.end - 30.0 and pays and Q.home_until[w, i] > tick)
     ):
         if Q.prey[w, i] < 0 or tick >= Q.prey_until[w, i]:
             Q.prey[w, i] = _scout(V, Q, w, i)
@@ -379,7 +382,7 @@ def _look(M, V, Q, w, i, x, y, yaw, piles):
     Q.look[w, i] = Q.due[w, i] + int(Q.look_s[w, i] * (0.7 + 0.6 * _random(Q, w, i)) / DT)
 
 
-# --- the turret ----------------------------------------------------------------------------------
+# --- the turret -----------------------------------------------------------------------------
 
 
 @njit
@@ -421,7 +424,8 @@ def _pass_aim(M, Q, w, i, x, y):
         if ok:
             d = math.hypot(tx - x, ty - y)
             a = math.atan2(ty - y, tx - x) + 0.09 * Q.throw[w, i] * Q.err[w, i, 1]
-            d = min(max(d + 0.7 * Q.throw[w, i] * Q.err[w, i, 0], 2.2), d + 1.2)
+            least = max((x - M.zone + 0.2) / max(-math.cos(a), 0.3), 2.2)
+            d = min(max(d + 0.7 * Q.throw[w, i] * Q.err[w, i, 0], least), d + 1.2)
             tx, ty = x + d * math.cos(a), y + d * math.sin(a)
             ty = min(max(ty, 0.7), M.width - 0.7)
             return tx, ty, abs(ty - M.hub[1]) > 1.2
@@ -472,7 +476,7 @@ def _shoot(M, V, Q, C, w, i, x, y, yaw, vx, vy):
     return ready
 
 
-# --- the sticks ------------------------------------------------------------------------------------
+# --- the sticks -----------------------------------------------------------------------------
 
 
 @njit
@@ -484,7 +488,7 @@ def _dodge(M, V, Q, w, i, x, y, a, v, through):
     px, py, qx, qy = np.empty(n), np.empty(n), np.empty(n), np.empty(n)
     m = 0
     for j in range(n):
-        if j == i or j == through:
+        if j in (i, through):
             continue
         ox, oy = _place(M, V, Q, w, i, j, Q.react[w, i])
         if math.hypot(ox - x, oy - y) < 4.0:
@@ -521,7 +525,7 @@ def _dodge(M, V, Q, w, i, x, y, a, v, through):
 
 @njit
 def _defend(M, V, Q, w, i, x, y):
-    """Where a defender stands: between its man and that robot's hub, never on the way in at speed."""
+    """Where a defender stands: between its man and that robot's hub."""
     j = Q.prey[w, i]
     px, py = _place(M, V, Q, w, i, j, Q.react[w, i] + 0.25)
     hx, hy = M.length - M.hub[0] + 1.6, M.hub[1]
@@ -569,8 +573,8 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
         v = min(v, max(Q.moving_shot[w, i], 0.35 if mode == GRAB else 0.0))
     tx, ty = _toward(M, Q.way[w, i], x, y, gx, gy)
     a = math.atan2(ty - y, tx - x)
-    Q.wobble[w, i] += DT / 0.8 * (
-        -Q.wobble[w, i] + Q.wander[w, i] * math.sqrt(2.0 * 0.8 / DT) * _normal(Q, w, i)
+    Q.wobble[w, i] += (
+        DT / 0.8 * (-Q.wobble[w, i] + Q.wander[w, i] * math.sqrt(2.0 * 0.8 / DT) * _normal(Q, w, i))
     )
     inside = _passage(M, x, y, 0.0) >= 0
     if tick % 20 == 0:

@@ -13,6 +13,7 @@ from flightstick_rig import X
 from test_flightstick_app import Session
 
 from pwrdrive.config import load_config
+from pwrdrive.config.models import OthersConfig
 from pwrdrive.core.sim import Sim
 from pwrdrive.fsd.field_map import FieldMap
 from pwrdrive.fsd.lookahead import OUTLINE, STEPS, candidates, choose, roll
@@ -72,7 +73,8 @@ START = {
 
 @pytest.fixture(scope="module")
 def rig():
-    rig = Rig(0)
+    config = load_config(CONFIG).model_copy(update={"others": OthersConfig(strength=0.0)})
+    rig = Rig(0, config)
     while int(rig.state.match.match_state) != 2:
         rig.step()
     return rig

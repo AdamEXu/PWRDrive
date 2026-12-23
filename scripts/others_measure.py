@@ -1,8 +1,8 @@
 """Whole matches with the drivers of `pwrdrive/others`, one line of JSON each, no window.
 
-    uv run python -m scripts.others_measure 0 1 2 --out DIR                 # self-driving is robot 0
-    uv run python -m scripts.others_measure 0 --alone                       # one of them is
-    uv run python -m scripts.others_measure 0 --strength 0 --keep DIR       # the old ones; states kept
+    uv run python -m scripts.others_measure 0 1 2 --out DIR           # self-driving is robot 0
+    uv run python -m scripts.others_measure 0 --alone                 # one of them is
+    uv run python -m scripts.others_measure 0 --strength 0 --keep DIR # the old ones; states kept
     uv run python -m scripts.others_measure --table DIR/*.json
 
 moving: share of TELEOP over 0.1 m/s. stuck: s told to drive at over 0.5 m/s and under 0.15 m/s for
@@ -176,8 +176,8 @@ def table(files) -> None:
     runs = [json.loads(Path(f).read_text()) for f in files]
     rows = [(r, m) for m in runs for r in m["robots"]]
     print(f"{len(runs)} matches, red {np.mean([m['score'][0] for m in runs]):.0f}, "
-          f"blue {np.mean([m['score'][1] for m in runs]):.0f} points; alliances 10/50/90 %: "
-          f"{np.percentile([m['score'] for m in runs], (10, 50, 90)).round().tolist()}")  # fmt: skip
+          f"blue {np.mean([m['score'][1] for m in runs]):.0f} points; alliances 10/50/90%: "
+          f"{np.percentile([m['score'] for m in runs], (10, 50, 90)).round()}")  # fmt: skip
     print(f"{'role':9s}{'n':>4s}" + "".join(f"{k:>8s}" for k in KEYS)
           + "".join(f"{c:>12s}" for c in CLASSES))  # fmt: skip
     for role in ("ours", "scorer", "feeder", "defender", "old"):

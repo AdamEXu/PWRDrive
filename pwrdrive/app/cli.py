@@ -37,8 +37,8 @@ from pwrdrive.control.scripted import (
 from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
 from pwrdrive.control.stick import HidApi, StickReader
 from pwrdrive.control.trigger import Trigger
-from pwrdrive.others.crew import Crew, OtherDriver
 from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
+from pwrdrive.others.crew import Crew, OtherDriver
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
 # source during this window, then hands off to its teleop source (DESIGN §4).

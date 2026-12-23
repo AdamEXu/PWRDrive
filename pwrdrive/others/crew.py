@@ -76,5 +76,6 @@ class OtherDriver:
         x, y = c.aim[0, i].tolist()
         return RobotCommand(
             vx=vx, vy=vy, omega=omega, intake_active=bool(c.intake[0, i]),
-            extake=bool(c.extake[0, i]), stow=bool(c.arm[0, i] == ARM_TOP), shoot=bool(c.shoot[0, i]), aim=(x, y),
+            extake=bool(c.extake[0, i]), stow=bool(c.arm[0, i] == ARM_TOP),
+            shoot=bool(c.shoot[0, i]), aim=(x, y),
         )  # fmt: skip

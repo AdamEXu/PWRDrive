@@ -91,7 +91,10 @@ def test_the_hub_counts_for_both_until_the_shifts_and_then_in_turn():
     field = field_map(config(0.5))
     counts = [[_pays(field, 0, side, t) for t in (25.0, 45.0, 70.0, 95.0, 120.0, 140.0)]
               for side in (0, 1)]  # fmt: skip
-    assert counts == [[True, False, True, False, True, True], [True, True, False, True, False, True]]
+    assert counts == [
+        [True, False, True, False, True, True],
+        [True, True, False, True, False, True],
+    ]
 
 
 def test_roles_vary_with_the_seed_and_both_alliances_have_a_scorer():
