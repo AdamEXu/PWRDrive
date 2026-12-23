@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -528,12 +529,23 @@ def lock_process(box, name, label=("feat/driver-v5 train_v5.sh",), prelude=""):
         env=box.env | {"PRELUDE": prelude, "NAME": name},
         stdin=subprocess.PIPE,
         text=True,
+        start_new_session=True,
     )
+
+    def gone() -> bool:
+        try:
+            os.killpg(job.pid, signal.SIGKILL)
+        except OSError:
+            return True
+        return False
+
     try:
         yield job
     finally:
+        # With its children: a python that is about to take the lock would take it after this.
         job.kill()
         job.wait()
+        until(gone)
         job.stdin.close()
 
 
@@ -654,7 +666,10 @@ def test_a_remount_while_a_leftover_is_taken_over_makes_no_second_owner(tmp_path
 
 
 def test_a_remount_while_a_claim_is_made_leaves_no_empty_lock(tmp_path):
-    box = Sandbox(tmp_path, [4], on_sleep='cat "$LOCK" >> "$SEEN"; touch "$SEEN"; rm "$LOCK"')
+    box = Sandbox(
+        tmp_path, [4], on_sleep='cat "$LOCK" >> "$SEEN"; touch "$SEEN"; rm "$LOCK"',
+        on_lock='[ -z "$NAME" ] || : > "$SEEN.$NAME.asks"; real "$@"',
+    )  # fmt: skip
     with lock_process(box, "A", prelude=BEFORE_THE_LINK) as first:
         wait_for_marker(box, "A.paused")
         box.remount()
@@ -666,6 +681,8 @@ def test_a_remount_while_a_claim_is_made_leaves_no_empty_lock(tmp_path):
             resume(box, "A")
             settle(box, A=first)
             assert box.lock.read_text() != ""
+            box.seen.with_suffix(".B.asks").unlink()
+            wait_for_marker(box, "B.asks")  # killed at its worst moment
     assert box.run("train_v5.sh", "5")[0] == 4
     assert not box.seen.exists() and not any(box.work.iterdir())
 
