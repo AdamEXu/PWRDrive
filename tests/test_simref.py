@@ -1,6 +1,7 @@
 """The kit that holds another simulator against MuJoCo (pwrdrive/simref)."""
 
 import copy
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -111,6 +112,17 @@ def test_a_scenario_survives_the_file(tmp_path):
     save(tmp_path / "s.gz", [s])
     again = load(tmp_path / "s.gz")[0]
     assert fingerprint([again]) == fingerprint([s])
+
+
+def test_a_fingerprint_ignores_rounding_but_not_a_moved_ball():
+    s = ALL["ball hitting a ball"].scenarios("check", 1)[0]
+    (x, *rest), *others = s.balls
+
+    def print_with(x):
+        return fingerprint([replace(s, balls=[(x, *rest), *others])])
+
+    assert print_with(float(np.nextafter(x, 9.0))) == fingerprint([s])
+    assert print_with(x + 0.001) != fingerprint([s])
 
 
 def test_mujoco_adapter_follows_the_scenario():

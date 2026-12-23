@@ -102,18 +102,23 @@ def compare(name, condition, metric, reference, candidate, rng) -> Result:
     return Result(**row, apart=float(apart[worst]), limit=float(limit[worst]))
 
 
-def score(reference: dict[str, dict], candidate: dict[str, dict]) -> list[Result]:
-    rng, out = np.random.default_rng(0), []
-    for name, got in candidate.items():
-        want = reference.get(name)
-        if want is None:
-            continue
+def check_scenarios(reference: dict[str, dict]) -> None:
+    for name, want in reference.items():
         if name in ALL and want["scenarios"] != fingerprint(
             ALL[name].scenarios(want["split"], want["runs"])
         ):
             raise SystemExit(
                 f"{name}: the scenarios have changed since the reference was made; record it"
             )
+
+
+def score(reference: dict[str, dict], candidate: dict[str, dict]) -> list[Result]:
+    check_scenarios({n: r for n, r in reference.items() if n in candidate})
+    rng, out = np.random.default_rng(0), []
+    for name, got in candidate.items():
+        want = reference.get(name)
+        if want is None:
+            continue
         for c, metrics in want["conditions"].items():
             for metric, runs in metrics.items():
                 other = got["conditions"].get(c, {}).get(metric)

@@ -69,8 +69,17 @@ def _work(where, changes, split, name, condition, seeds, runs, raw):
     return name, condition, out, sorted(absent)
 
 
+def _steady(value):
+    if isinstance(value, float):
+        return round(value, 6) + 0.0
+    if isinstance(value, dict):
+        return {k: _steady(v) for k, v in value.items()}
+    return [_steady(v) for v in value] if isinstance(value, list | tuple) else value
+
+
 def fingerprint(scenarios) -> str:
-    text = json.dumps([s.to_json() for s in scenarios], sort_keys=True)
+    """The same on ARM and x86, whose sines differ in the last digit."""
+    text = json.dumps([_steady(s.to_json()) for s in scenarios], sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 

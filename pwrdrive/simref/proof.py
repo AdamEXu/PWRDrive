@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .score import failures, score, table
+from .score import check_scenarios, failures, score, table
 from .store import HERE, play, read, tell
 
 # What is changed, the change, the behaviours that must notice it.
@@ -26,6 +26,7 @@ def names(parts: str, all_names) -> list[str]:
 
 def prove(only: str | None = None, procs: int = 2, say=tell) -> bool:
     reference, good = read(HERE / "reference"), True
+    check_scenarios(reference)
     chosen = [a for a in ALTERED if not only or names(only, [a[0]])]
     if not chosen:
         raise SystemExit(f"no alteration matches {only!r}")
