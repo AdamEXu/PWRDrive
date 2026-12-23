@@ -257,6 +257,8 @@ def _place_kind(rig: Rig, x, y) -> str:
         return "in a trench"
     if f.kind[f.cell(x, y)] == BUMP:
         return "on a bump"
+    if f.trench_at(x, y, 0.9):
+        return "in a trench mouth"
     if min(np.hypot(*(rig.state.robot_pose[1:, :2] - (x, y)).T)) < 1.3:
         return "against a robot"
     return "near a structure" if f.clearance(x, y) < 0.8 else "open"
