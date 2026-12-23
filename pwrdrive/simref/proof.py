@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .score import score, table
-from .store import HERE, play, read
+from .store import HERE, play, read, tell
 
 # What is changed, the change, the behaviours that must notice it.
 ALTERED = [
@@ -24,7 +24,7 @@ def names(parts: str, all_names) -> list[str]:
     return [n for n in all_names if any(p.strip() in n for p in parts.split(","))]
 
 
-def prove(procs: int = 6, say=print) -> bool:
+def prove(procs: int = 6, say=tell) -> bool:
     reference, good = read(HERE / "reference"), True
     for what, changes, parts in ALTERED:
         hit = names(parts, reference)

@@ -328,7 +328,7 @@ class Pass:
             spare=2,
             gives=[(70, 0, AT_MUZZLE), (90, 0, AT_MUZZLE)],
             aims=[(0, 0, *to)],
-            schedule=[row(0, True), go(110, 0)],
+            schedule=[row(0, True), go(150, 0)],
             notes={"to": to},
         )
 

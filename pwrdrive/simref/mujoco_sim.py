@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib
 import math
 import warnings
-from dataclasses import fields
 
 import mujoco
 import numpy as np
@@ -18,7 +17,7 @@ from .api import BUMP, FLYING, IN_HUB, INTAKE, ROBOT, STRUCTURE, Command, Frame
 from .drivers import config_of
 from .scenario import AT_MUZZLE, Scenario
 
-HAS_AIM = any(f.name == "aim" for f in fields(Controls))
+HAS_AIM = hasattr(Controls, "aim")
 
 
 def altered(config, changes: list[str]):

@@ -12,6 +12,7 @@ import re
 import subprocess
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -25,6 +26,9 @@ HERE = Path(__file__).parent / "reference"
 MUJOCO = "pwrdrive.simref.mujoco_sim:MujocoSim"
 CHUNK = 8
 _sims: dict[tuple[str, str], object] = {}
+
+
+tell = partial(print, flush=True)
 
 
 def slug(text: str) -> str:
@@ -94,7 +98,7 @@ def play(
     procs=6,
     raw=None,
     out: Path | None = None,
-    say=print,
+    say=tell,
 ) -> dict[str, dict]:
     """The numbers of these behaviours, by name. `full`: as many runs as behaviours that wait for
     another branch should have in the end."""
