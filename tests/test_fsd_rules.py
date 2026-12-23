@@ -18,7 +18,7 @@ from pwrdrive.core.shooting import ShotEvent
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd import shifts
 from pwrdrive.fsd.field_map import HALF
-from pwrdrive.fsd.goals import FIRING_SPEED, aim_for, hub_shot, in_the_air
+from pwrdrive.fsd.goals import FIRING_SPEED, Plan, aim_for, hub_shot, in_the_air
 from pwrdrive.fsd.rig import Rig, mirrored
 from pwrdrive.fsd.shown import overlay
 from pwrdrive.record import ParquetRecorder, SessionReader
@@ -438,6 +438,15 @@ def test_a_jam_does_not_keep_it_at_home_while_the_hub_is_off(side):
     for _ in range(13 * 50):
         rig.step()
     assert reaches(side, rig.state.robot_pose[0])[0] > LINE
+
+
+def test_home_and_empty_it_no_longer_says_that_it_passes(rig):
+    pilot, tick = rig.pilot, int(rig.state.tick)
+    pilot._last_pass, pilot._last_score, pilot._held = tick, tick - 500, 0
+    pilot.plan = Plan.SCORE
+    assert not pilot.doing(rig.state)[0].startswith("Passing")
+    pilot.plan = Plan.PASS
+    assert pilot.doing(rig.state)[0].startswith("Passing")
 
 
 def test_the_window_says_whose_hub_it_is_and_why_the_robot_does_what_it_does(rig):
