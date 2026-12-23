@@ -98,10 +98,11 @@ def test_the_aim_is_the_shared_one(config):
         pose = rng.uniform((1.0, 0.5, -3.1), (15.5, 7.5, 3.1))
         vel = rng.uniform(-3.5, 3.5, 3)
         aim = np.full(2, np.nan) if k % 3 else rng.uniform((0, 0), (16, 8))
+        z = 0.13 if k % 5 else rng.uniform(1.0, 2.0)
         hub = hubs[k % 2]
         there = (*hub, high) if mg.at_own_hub(hub, aim) else (*aim, mp.BALL_R)
-        want = aiming.shot(config, (pose[0], pose[1], 0.13, pose[2]), vel, there, robot=0)
-        got = mg.aim_at(game, rules, 0, 0, pose, 0.13, *vel, aim)
+        want = aiming.shot(config, (pose[0], pose[1], z, pose[2]), vel, there, robot=0)
+        got = mg.aim_at(game, rules, 0, 0, pose, z, *vel, aim)
         assert got[0] == pytest.approx(want.distance, abs=1e-9)
         assert abs(math.remainder(got[1] - want.turret, math.tau)) < 1e-9
         assert abs(math.remainder(got[2] - want.azimuth, math.tau)) < 1e-9
