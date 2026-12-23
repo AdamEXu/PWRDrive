@@ -40,9 +40,8 @@ RANGES = {
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
-def _score(S, P, M, Sh, F, B, n_cases, cmd, held, pose, vel, until):
-    """Mean loss per (candidate, case); world w is case w % n_cases of candidate w // n_cases."""
-    out = np.empty(S.pose.shape[0])
+def _score(S, P, M, Sh, F, B, n_cases, cmd, held, pose, vel, until, out):
+    """Writes the mean loss per (candidate, case) to `out`; world w is case w % n_cases of candidate w // n_cases."""
     for w in nb.prange(S.pose.shape[0]):
         k = w % n_cases
         total = 0.0
@@ -53,7 +52,6 @@ def _score(S, P, M, Sh, F, B, n_cases, cmd, held, pose, vel, until):
             ux, uy = S.vel[w, 0, 0] - vel[k, t + 1, 0], S.vel[w, 0, 1] - vel[k, t + 1, 1]
             total += math.hypot(dx, dy) + 0.5 * abs(a) + 0.3 * math.hypot(ux, uy)
         out[w] = total / max(until[k], 1)
-    return out
 
 
 def fit(folder: Path | None, *, generations: int = 160, population: int = 24, seed: int = 0) -> dict:
@@ -71,8 +69,9 @@ def fit(folder: Path | None, *, generations: int = 160, population: int = 24, se
     def score(xs):
         for a, b in zip(sim.state, saved, strict=True):
             a[...] = b
-        s = _score(sim.state, sim.plant, sim.motor, sim.table.shapes, sim.field, xs, n,
-                   cmd[:, :n], held[:, :n], pose, vel, until)  # fmt: skip
+        s = np.empty(n * population)
+        _score(sim.state, sim.plant, sim.motor, sim.table.shapes, sim.field, xs, n,
+                   cmd[:, :n], held[:, :n], pose, vel, until, s)  # fmt: skip
         # The mean of what most crossings do: a few that end up stuck in one simulator and not in
         # the other must not decide the rest.
         return np.minimum(s.reshape(population, n), 0.5).mean(1)
