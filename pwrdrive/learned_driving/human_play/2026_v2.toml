@@ -1,0 +1,4 @@
+# 2026 on the field with its bumps and trench openings corrected. Drivers up to v3 were trained and
+# measured on "2026".
+like = "2026"
+field = "../../../assets/field/rebuilt_2026_v2_plan.toml"

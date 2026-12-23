@@ -15,10 +15,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+from pwrdrive.bump_shape import bump_shape
 from pwrdrive.learned_driving.field import REPO_ROOT
 
-SOURCE = REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
-PLAN = REPO_ROOT / "assets" / "field" / "rebuilt_2026_plan.toml"
+SOURCE = REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
+PLAN = REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2_plan.toml"
 MIN_SIZE = 0.02
 
 
@@ -76,7 +77,7 @@ def render(raw: dict) -> str:
     length, width = raw["field"]["length"], raw["field"]["width"]
     lines = [
         "# 2026 REBUILT, plan view, for pwrdrive/learned_driving. GENERATED from",
-        "# rebuilt_2026.toml by `uv run python -m pwrdrive.dash_sim.field_2026`; do not edit.",
+        "# rebuilt_2026_v2.toml by `uv run python -m pwrdrive.dash_sim.field_2026`; do not edit.",
         "# Frame: WPILib blue origin, metres. Bumps are zones, trench openings passages.",
         'name = "rebuilt_2026"',
         'units = "m"',
@@ -86,10 +87,13 @@ def render(raw: dict) -> str:
         v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
         points = ", ".join(f"[{x:.4f}, {y:.4f}]" for x, y in v)
         lines += ["", "[[obstacles]]", f'name = "{name}"', f"vertices = [{points}]"]
-    for name, x0, y0, x1, y1 in bumps(raw):
+    for b, (name, x0, y0, x1, y1) in zip(raw.get("bumps", []), bumps(raw), strict=True):
         v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
         points = ", ".join(f"[{x:.4f}, {y:.4f}]" for x, y in v)
-        lines += ["", "[[terrain]]", f'name = "{name}"', 'kind = "bump"', f"vertices = [{points}]"]
+        shape = bump_shape(b)
+        lines += ["", "[[terrain]]", f'name = "{name}"', 'kind = "bump"', f"vertices = [{points}]",
+                  f"height = {shape.height:.5f}", f"half_top = {shape.top:.5f}",
+                  f"lip = {shape.lip:.5f}"]  # fmt: skip
     for name, x0, y0, x1, y1 in passages(raw):
         lines += ["", "[[passages]]", f'name = "{name}"', 'axis = "x"',
                   f"rect = [{x0:.4f}, {y0:.4f}, {x1:.4f}, {y1:.4f}]"]  # fmt: skip

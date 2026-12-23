@@ -37,12 +37,12 @@ from pwrdrive.core.sim import (  # noqa: E402
 
 _MINIMAL_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 
-# `bump_blue_low` (assets/field/rebuilt_2026.toml): crest centre and height, and the
+# `bump_blue_low` (assets/field/rebuilt_2026_v2.toml): crest centre and height, and the
 # body-centre height of a robot standing on its wheels on flat carpet.
 CREST_X = 4.6256
 CREST_Z = 0.16542
 REST_Z = 0.25
-# Lanes fully on the bump's 2.2333 m y-span and clear of `hub_blue` (y >= 3.438).
+# Lanes fully on the bump's 1.8563 m y-span and clear of `hub_blue` (y >= 3.438).
 LANES = (1.9, 2.15, 2.4, 2.71, 2.9)
 # Start offsets: where in the approach the robot happens to be when it meets the toe.
 OFFSETS = (0.0, 0.11, 0.23, 0.37)

@@ -1,6 +1,6 @@
 """Trench keep-out geometry for the intake raise-mask (docs/intake_damage_and_trench.md).
 
-Reads the four trench ceiling slabs from assets/field/rebuilt_2026.toml, inflates each by
+Reads the four trench ceiling slabs from assets/field/rebuilt_2026_v2.toml, inflates each by
 the robot's bumper half-diagonal plus the lower-and-clear stopping distance, and reports
 the resulting keep-out footprint at a range of closing speeds.
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-FIELD = ROOT / "assets" / "field" / "rebuilt_2026.toml"
+FIELD = ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 def slabs(raw: dict) -> list[tuple[str, float, float, float, float]]:

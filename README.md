@@ -773,10 +773,11 @@ each has a documented rationale and, where relevant, is flagged for Adam.
   launcher at all; the sim treats it as the calibration it is and models only deviation
   from setpoint.
 - **CAD-vs-manual field element offset.** Where the field GLB and manual dimensions
-  disagree, the sim commits to the manual dims for colliders. Notably the BUMP footprint:
-  the manual's 1.128 m depth is geometrically inconsistent with two full 15° ramps to the
-  0.16537 m crest, so the sim models the angle + height exactly and lets the footprint be
-  ~1.335 m (see `assets/field/rebuilt_2026.toml`).
+  disagree, the sim commits to the manual dims for colliders. The BUMP has no such conflict: CAD
+  and manual both give 1.128 m of depth, 15° ramps and a 0.1654 m crest once the 15 mm lip at the
+  toe is counted. `assets/field/rebuilt_2026_v2.toml`, the default, has it;
+  `rebuilt_2026.toml` has the bumps of before (1.335 m deep, 2.233 m wide, no lip) for old
+  recordings and for drivers trained on its map (`docs/bump_terrain.md` §2.1).
 - **Ball roll uses a viscous tail, not true Coulomb rolling resistance.** The cheap model
   (condim-3 + linear damping on the ball's linear DOFs, tuned to ~3.5 m coast from 2 m/s)
   is used because true condim-6 rolling friction ~doubles solver cost at 500 balls and
