@@ -261,6 +261,26 @@ def test_a_robot_that_slips_behind_a_pushing_one_and_barely_tries_is_not_pinned(
     assert r.run(10.0) == []
 
 
+def test_a_robot_that_drives_into_the_guardrail_itself_is_not_held_by_the_one_it_came_to():
+    r = Referee(BLUE, RED)
+    r.at[:, :2] = (8.0, WALL - 0.92), (6.0, WALL)
+    r.vel[1] = 2.0, 0.0
+    r.run(1.0)
+    r.vel[1] = 0.0
+    r.meet(0, 1)
+    r.cmd[0], r.cmd[1] = (0.0, 1.5), (0.0, 3.0)
+    assert r.run(10.0) == []
+
+
+def test_the_count_waits_while_the_held_robot_holds_the_other():
+    r = pinned()
+    r.run(2.6)
+    r.at[:, 1] = WALL, WALL - 0.92
+    r.cmd[0], r.cmd[1] = (3.0, 0.0), (0.0, 3.0)
+    said = r.run(3.1)
+    assert [k for k in said if k[1] == 0] == [] and said
+
+
 def test_a_robot_shoved_into_an_opponent_holds_nobody():
     r = Referee(RED, BLUE, RED)
     r.at[:] = (8.0, WALL - 1.84, 0.0), (8.0, WALL - 0.92, 0.0), (8.0, WALL, 0.0)

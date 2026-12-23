@@ -66,7 +66,7 @@ SHOVE_MPS = 0.3
 # A robot is fully held up to half of these speeds and not at all from them on.
 IDLE_MPS, HELD_MPS, TRAPPED_MPS = 0.2, 0.4, 1.2
 IDLE = 0.2  # how much a push at a robot in the open that does not try to move counts
-BEHIND_M, BEHIND_ROBOT_M = 0.6, 0.15
+BEHIND_M, BEHIND_ROBOT_M, AGAINST_M = 0.6, 0.15, 0.03
 NEAR_S = 0.3
 REBOUND_S, REBOUND_M = 0.7, 0.3  # still held between two contacts
 PIN_STARTS_S = 1.0
@@ -608,6 +608,24 @@ def _pushed_by_partner(J, w, n, a, ux, uy, alliance, cmd):
 
 
 @njit
+def _wanted(Z, pose, cmd):
+    """The velocity a robot asks for, less what drives it into the field it is against."""
+    x, y = cmd[0], cmd[1]
+    ax, ay = _reach(Z, pose[2])
+    for k in range(Z.solid.shape[0]):
+        x0, x1, y0, y1 = Z.solid[k]
+        if pose[1] + ay > y0 and pose[1] - ay < y1 and (
+                x > 0.0 and -0.05 < x0 - pose[0] - ax < AGAINST_M
+                or x < 0.0 and -0.05 < pose[0] - ax - x1 < AGAINST_M):  # fmt: skip
+            x = 0.0
+        if pose[0] + ax > x0 and pose[0] - ax < x1 and (
+                y > 0.0 and -0.05 < y0 - pose[1] - ay < AGAINST_M
+                or y < 0.0 and -0.05 < pose[1] - ay - y1 < AGAINST_M):  # fmt: skip
+            y = 0.0
+    return x, y
+
+
+@njit
 def _hold(J, Z, w, n, a, b, alliance, pose, vel, cmd):
     """How far robot a prevents b from moving, 0 to 1, and whether b has something behind it."""
     ux, uy = _facing(Z, pose[a], pose[b])
@@ -616,9 +634,10 @@ def _hold(J, Z, w, n, a, b, alliance, pose, vel, cmd):
     if _pushed_by_partner(J, w, n, b, -ux, -uy, alliance, cmd):
         return 0.0, False
     came = J.came[w, a, b] and not _forced(J, w, a, b, pose, 1.0)
-    wants = math.hypot(cmd[b, 0], cmd[b, 1])
+    to_x, to_y = _wanted(Z, pose[b], cmd[b])
+    wants = math.hypot(to_x, to_y)
     tries = wants > SHOVE_MPS
-    back_at_a = tries and -(cmd[b, 0] * ux + cmd[b, 1] * uy) > 0.7 * wants
+    back_at_a = tries and -(to_x * ux + to_y * uy) > 0.7 * wants
     if not pushes and (not came or not tries or back_at_a):
         return 0.0, False
     trapped = _something_behind(Z, n, pose, a, b, ux, uy, BEHIND_M, BEHIND_ROBOT_M)
@@ -634,7 +653,7 @@ def _hold(J, Z, w, n, a, b, alliance, pose, vel, cmd):
     x, y, known = _net(J, w, b, pose, 25)
     if not known:
         x, y = vel[b]
-    if tries and (x * cmd[b, 0] + y * cmd[b, 1]) / wants >= 0.7 * wants:
+    if tries and (x * to_x + y * to_y) / wants >= 0.7 * wants:
         return 0.0, False
     v = min(math.hypot(x, y), math.hypot(vel[b, 0], vel[b, 1]))
     most = TRAPPED_MPS if trapped else HELD_MPS if tries else IDLE_MPS
@@ -718,7 +737,7 @@ def _pins(J, Z, w, n, alliance, pose, vel, cmd):
             pinned, stuck = False, False
             for c in range(n):
                 pinned |= J.pin[w, c, a] > 0 and holds[c, a] > 0.0
-                stuck |= c != b and holds[c, a] >= 1.0
+                stuck |= holds[c, a] >= 1.0
             if pinned:
                 J.pin[w, a, b], J.held[w, a, b] = 0, 0.0
             if pinned or stuck:
