@@ -178,8 +178,9 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), turret=(float, n),
         turret_to=(float, n), azimuth=(float, n), fire_wait=(i, n), flywheel=(float, n),
         inrush=(float, n), damage=(float, n), episodes=(float, n, mg.EPISODES, 6),
-        dwell=(np.int32, balls), dwell_by=(np.int8, balls), barred=(np.int32, balls), barred_by=(np.int8, balls),
-        p0=(float, balls, 3), v0=(float, balls, 3), launched=(np.int32, balls),
+        dwell=(np.int32, balls), dwell_by=(np.int8, balls), barred=(np.int32, balls),
+        barred_by=(np.int8, balls), p0=(float, balls, 3), v0=(float, balls, 3),
+        launched=(np.int32, balls),
         arrives=(np.int32, balls), returns=(np.int32, balls), shot_by=(np.int8, balls),
         counts=(b, balls), at_hub=(b, balls),
     )  # fmt: skip
