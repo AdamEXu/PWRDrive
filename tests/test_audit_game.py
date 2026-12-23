@@ -607,7 +607,8 @@ HALF, CORNER = 0.4572, 0.6466
 def _auto(*robots) -> Sim:
     poses = [(8.27 + over, 1.5 + 2.5 * i, yaw) for i, (_, over, yaw) in enumerate(robots)]
     alliances = [alliance for alliance, _, _ in robots]
-    return _sim(*poses, alliances=alliances, match=MatchConfig(practice_mode=False))
+    match = MatchConfig(practice_mode=False, rules="old")
+    return _sim(*poses, alliances=alliances, match=match)
 
 
 def _fouls(sim: Sim, ticks: int) -> tuple[list, list[int]]:

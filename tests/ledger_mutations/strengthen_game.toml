@@ -340,16 +340,16 @@ breaks = "one second of grace (astra round 1)"
 row = "GAME-27"
 tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
 file = "pwrdrive/core/match.py"
-old = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):'''
-new = '''if AUTO_DURATION <= t_arrival < (AUTO_DURATION + GRACE_WINDOW):'''
+old = '''in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW'''
+new = '''in_auto = t_arrival < AUTO_DURATION + GRACE_WINDOW'''
 breaks = "the boundary tick after AUTO is TELEOP fuel"
 
 [[mutation]]
 row = "GAME-27"
 tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
 file = "pwrdrive/core/match.py"
-old = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):'''
-new = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW + TICK_DT):'''
+old = '''in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW'''
+new = '''in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW + TICK_DT'''
 breaks = "AUTO's grace is one tick longer"
 
 [[mutation]]

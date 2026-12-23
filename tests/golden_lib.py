@@ -160,6 +160,7 @@ class Scenario:
         # The sessions were captured with the old intake, which held balls until the trigger, and
         # with the shooter every robot had.
         merged["our_intake"] = merged["our_shooter"] = {"enabled": False}
+        merged.setdefault("match", {})["rules"] = "old"
         entries = Config.model_validate(merged).robots
         merged["robots"] = [r.model_dump(mode="json", exclude_none=True) for r in entries]
         merged["robots"][0]["stores_balls"] = True

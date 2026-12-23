@@ -764,11 +764,10 @@ def test_missed_shot_still_recirculates():
 
 
 def test_g407_foul_in_miss_eject_mode():
-    """policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR foul is
-    credited to the OPPONENT of the violator (manual Table 6-6)."""
-    sim = Sim(
-        _blue_cfg(start_pose=(8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
-    )
+    """Old match rules: policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR
+    foul is credited to the OPPONENT of the violator (manual Table 6-6)."""
+    cfg = _blue_cfg((8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
+    sim = Sim(cfg.model_copy(update={"match": MatchConfig(rules="old")}))
     sim.reset(0)
     sim.start_match()
     ball = sim._fuel.hoppers[0][0]
@@ -1589,6 +1588,7 @@ def _launches(alliance, x, policy, *, match=True):
         fuel=_only_preloads(),
         mechanism=MechanismConfig(jam_end_rate=0.0),
         shooting=ShootingConfig(policy=policy),
+        match=MatchConfig(rules="old"),
     )
     sim = Sim(cfg)
     sim.reset(0)

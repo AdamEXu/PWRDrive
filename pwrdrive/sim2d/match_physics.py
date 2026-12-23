@@ -45,7 +45,7 @@ P_BOX, P_WHEEL, P_ARM, P_BALL, P_BALL_BOX, P_WHEEL_BOX, P_OUR_ARM, P_TWO_ARMS = 
 Bots = namedtuple(
     "Bots",
     "pos quat vel spin seen seen_z wheel_n frame_n frame_drag total touched support arm_pos "
-    "arm_axis arm_on wheel_l ours roller roller_at roller_axis touch hits hits_i hits_n was_pos "
+    "arm_axis arm_on wheel_l ours roller roller_at roller_axis touch pairs hits hits_i hits_n was_pos "
     "was_quat was_vel was_spin",
 )
 Balls = namedtuple("Balls", "pos vel spin state owner still let_go")
@@ -1231,10 +1231,13 @@ def _report(B, Q, W, w, n):
     m = 0
     for i in range(n):
         B.touch[w, i] = 0
+        B.pairs[w, i, :] = False
     for c in range(W.counts[0]):
         g = W.log_i[c]
         if g[4] == FLOOR or g[2] >= WHEEL or g[3] >= WHEEL:
             continue
+        if g[0] >= 0 and g[1] >= 0:
+            B.pairs[w, g[0], g[1]] = B.pairs[w, g[1], g[0]] = True
         for side in range(2):
             i = g[side]
             if i >= 0:

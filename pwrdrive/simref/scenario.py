@@ -62,10 +62,14 @@ class Scenario:
     engage_tick: int = 1001  # when self-driving is switched on
     ball_every: int = 1  # ticks between two stored ball positions
     needs: tuple[str, ...] = ()
+    rules: str = "old"  # `match.rules`; the reference numbers were taken under the old ones
     notes: dict = field(default_factory=dict)  # what the measurements need to know
 
     def to_json(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if self.rules == "old":  # as the stored scenarios and their fingerprints have it
+            del d["rules"]
+        return d
 
     @classmethod
     def from_json(cls, d: dict) -> Scenario:

@@ -311,6 +311,9 @@ class SessionReader:
         raw.setdefault("our_shooter", {"enabled": False})
         if raw.get("robots") and "stores_balls" not in raw["robots"][0]:
             raw["robots"] = [r | {"stores_balls": True} for r in raw["robots"]]
+        # Recorded before the manual's fouls and the pause after AUTO.
+        if "rules" not in raw.get("match", {}):
+            raw["match"] = raw.get("match", {}) | {"rules": "old"}
         return Config.model_validate(raw)
 
 

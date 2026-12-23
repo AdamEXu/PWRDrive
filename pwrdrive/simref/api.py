@@ -74,6 +74,7 @@ class Frame:
     teleop_fuel: np.ndarray | None = None  # (2,)
     fouls: np.ndarray | None = None  # (2,) points received
     points: np.ndarray | None = None  # (2,)
+    penalties: np.ndarray | None = None  # (N, 9) of each robot so far, by core.fouls.KINDS
 
     @property
     def held(self) -> np.ndarray:
@@ -110,6 +111,7 @@ SHAPES = {
     "teleop_fuel": (2,),
     "fouls": (2,),
     "points": (2,),
+    "penalties": ("N", 9),
 }
 EVERY_TICK = [
     f.name for f in fields(Frame) if f.name not in (*OF_BALLS, "ball_state", "ball_owner")

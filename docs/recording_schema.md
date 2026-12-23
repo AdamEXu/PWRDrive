@@ -57,7 +57,7 @@ The tick-table schema also carries file-level Arrow metadata: `recording_schema`
 | `shift` | int8 | `1..4` during SHIFT1..4, else `0`. |
 | `clock` | float64 | seconds **remaining** in the match (`160 − elapsed`, clamped ≥ 0). |
 | `elapsed` | float64 | elapsed enabled seconds since AUTO start. |
-| `game_data_latched` | bool | game data synthesized yet (latch at AUTO-end + 3 s). |
+| `game_data_latched` | bool | game data synthesized yet (latch at AUTO-end + 3 s, the start of TELEOP). |
 | `game_data` | int8 | `-1` none, `0` RED inactive in SHIFT1, `1` BLUE inactive in SHIFT1. |
 
 ### Per-alliance match arrays — `fixed_size_list`, length `2·K`, order [RED, BLUE]
@@ -146,7 +146,8 @@ From the **match FSM** (`core.match.EventType`):
 | `FUEL_SCORED` | `(alliance, assessed_period, None)` — trailing `None` mirrors the miss-reason slot. |
 | `FUEL_MISSED` | `(alliance, assessed_period_or_None, reason)` — `reason` is `"hub_inactive"` (reached the hub while this alliance's hub was inactive, past the 3 s deactivation grace) or `"out_of_window"` (arrived after match-end + 3 s). Lets the app show *"hub inactive — wait for your shift"* (deliverable 6). |
 | `GAME_DATA_LATCH` | `(game_data_letter, red_auto, blue_auto)` |
-| `G403_FOUL` | `(robot_id, crossing_alliance, beneficiary_alliance)` — an AUTO robot fully across the center line; MAJOR foul (15) credited to the opponent, once per robot per AUTO. |
+| `G403_FOUL` | `(robot_id, crossing_alliance, beneficiary_alliance)` — an AUTO robot fully across the center line; MAJOR foul (15) credited to the opponent, once per robot per AUTO. Only with `match.rules = "old"`; else it is a `FOUL`. |
+| `FOUL` | `(rule, robot_id, alliance, opponent_robot_id_or_-1, points, card)` — a penalty of `core.fouls`: `rule` is `"G403"`..`"G420"`, `points` (5 or 15) go to the other alliance, `card` is `"NONE"`, `"YELLOW"` or `"RED"`. |
 | `MATCH_END` | `()` |
 
 From the **shooting system** (`core.shooting.ShotEvent`):
@@ -156,7 +157,7 @@ From the **shooting system** (`core.shooting.ShotEvent`):
 | `FIRED` | `(ball_id, arrival_tick, goes_in)` — the indexer fed and the ball left the muzzle. `arrival_tick` is the tick its ARC crosses the hub opening plane, or `-1` when the arc does not go in; `goes_in` is the same fact as a bool. Both are decided at release from the launch state — flight is analytic. |
 | `HELD` | `(reason,)` — the indexer did NOT feed. `reason` ∈ `spinup`/`aim` (the two gates in `ContinuousShooter.java:115-120`) or `manual` (`shooting.manual_fire` with no trigger — a sim-only seam). There are no others: the real robot has no position, range or line-of-sight check. |
 | `MISSED` | `(ball_id, long_m, left_m)` — the ball came down without going in, and WHERE it crossed the opening plane relative to the opening centre: metres along the shot line (positive = long) and across it (positive = left). Both `NaN` when the shot never climbed to the opening height at all. The ball is handed back to the physics engine and becomes loose IN_PLAY fuel where it lands. |
-| `FOUL_G407` | `(beneficiary_alliance, 15)` — `shooting.policy=miss_eject`: launching from outside your own ALLIANCE ZONE credits a MAJOR foul to the opponent (manual p65). The ball still flies; G407 is a scoring rule, not an interlock. |
+| `FOUL_G407` | `(beneficiary_alliance, 15)` — a ball launched into the own HUB from outside the own ALLIANCE ZONE: a MAJOR foul (manual p65), with a `FOUL` event of its own. With `match.rules = "old"`, any launch from there under `shooting.policy=miss_eject`. The ball still flies; G407 is a scoring rule, not an interlock. |
 | `ARRIVAL` | `(ball_id, alliance, scored_bool, True)` — the ball fell through the opening. `scored=False` when the hub was inactive or G407 applied. The fourth field is retained for schema stability and is always `True` (a ball that did not go in emits `MISSED`, not `ARRIVAL`). |
 | `RECIRC` | `(ball_id, alliance)` |
 

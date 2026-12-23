@@ -584,16 +584,18 @@ class ShotFeedback:
 
     @staticmethod
     def _hub_inactive(state, alliance_idx: int) -> bool:
-        """Whether ``alliance_idx``'s hub is INACTIVE (or WARNING) right now — the reason a
-        legal shot didn't score. Reads the sim's own hub_status codes (4 INACTIVE, 3 WARNING)
-        from the State MATCH block (state.match.hub_status — the gate-2 review caught this
+        """Whether ``alliance_idx``'s hub is INACTIVE right now — the reason a legal shot didn't
+        score. Reads the sim's own hub_active flag, or its hub_status code (4 INACTIVE), from the State MATCH block (state.match.hub_status — the gate-2 review caught this
         reading a nonexistent top-level field, silenced by a fake test state with the wrong
         shape); defensive getattr so pre-hub-status fakes still work (treated as active)."""
         match_block = getattr(state, "match", None)
+        active = getattr(match_block, "hub_active", None)
+        if active is not None and alliance_idx < len(active):
+            return not bool(active[alliance_idx])
         status = getattr(match_block, "hub_status", None)
         if status is None or alliance_idx >= len(status):
             return False
-        return int(status[alliance_idx]) in (3, 4)  # WARNING or INACTIVE
+        return int(status[alliance_idx]) == 4
 
     def consume(self, events, state, now: float) -> None:
         """Digest this tick's sim events (call once per tick, after ``sim.step``)."""
