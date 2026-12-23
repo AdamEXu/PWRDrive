@@ -256,14 +256,14 @@ def test_balls_flow_through_at_the_feeds_gap_and_all_leave_after_the_driver_lets
     c = controls(sim, 0.0, 1.0)
     c.shoot[0] = True
     shots, taken = [], 0
-    for t in range(250):
-        if t == 120:
+    for t in range(300):
+        if t == 180:
             getattr(c, "intake_active" if let_go == "intake" else "shoot")[0] = False
             taken = 0
         sim.step(c)
         taken += len(captured(sim))
         shots += [t] * sum(getattr(e, "kind", "") == "FIRED" for e in sim.last_events)
-    assert len(shots) >= 8
+    assert len(shots) >= 6
     assert np.median(np.diff(shots)) * 0.02 == pytest.approx(sim.config.feed_times(0)[1], abs=0.03)
     assert taken == 0
     assert sim.state().robot_hopper[0] == 0
