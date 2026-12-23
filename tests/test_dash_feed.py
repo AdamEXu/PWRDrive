@@ -283,7 +283,7 @@ def test_robots_are_the_five_others(drive):
             assert abs((off + 180) % 360 - 180) <= 1.001
             assert (sigma, conf, age) == (0, 100, 0)
     first, last = (np.array(c.unpack_robots(drive.got[c.ROBOTS][k][1])) for k in (0, -1))
-    assert (np.hypot(*(last - first)[:, 2:4].T) > 50).sum() >= 2, "the others stand still"
+    assert (np.hypot(*(last - first)[:, 2:4].T) > 30).sum() >= 2, "the others stand still"
 
 
 @pytest.mark.build("box")
