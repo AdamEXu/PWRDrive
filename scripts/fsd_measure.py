@@ -220,7 +220,8 @@ def _metres(field, dist, x, y) -> float:
     return float(dist[i, j])
 
 
-def engage(seed: int, count: int, record: Path | None) -> list[dict]:
+def engage(seed: int, count: int, record: Path | None, linger: int = 0) -> list[dict]:
+    """`linger`: ticks to go on driving after each try is judged, for the film."""
     warnings.simplefilter("ignore")
     rig, rng = Rig(1000 + seed), np.random.default_rng(seed)
     while rig.state.tick < AUTO_TICKS:
@@ -235,6 +236,7 @@ def engage(seed: int, count: int, record: Path | None) -> list[dict]:
         field = rig.pilot.field
         rig.place(x, y, yaw, vx, vy, 0.17 if kind == "on a bump" else 0.0)
         refused = rig.pilot.engage(rig.state)
+        rows0 = len(log.rows.get("tick", ()))
         first, best, reached, goal, top = len(rig.pilot.changes), 0.0, False, None, 0.0
         for _ in range(0 if refused else ENGAGE_TICKS):
             rig.step()
@@ -255,9 +257,13 @@ def engage(seed: int, count: int, record: Path | None) -> list[dict]:
             best = max(best, began - _metres(field, dist, px, py))
         good = not refused and (reached or best >= PROGRESS_M)
         moved = float(np.hypot(*(rig.state.robot_pose[0, :2] - (x, y))))
+        for _ in range(linger if rig.pilot.engaged else 0):
+            rig.step()
+            log.tick()
+        rows = len(log.rows.get("tick", ()))
         out.append({"seed": seed, "k": k, "where": kind, "pose": (x, y, yaw), "vel": (vx, vy),
                     "refused": refused, "ok": bool(good), "progress": best,
-                    "moved": moved})  # fmt: skip
+                    "moved": moved, "rows": (rows0, rows)})  # fmt: skip
         if int(rig.state.match.match_state) == 3:
             break
     if record:
@@ -322,7 +328,7 @@ def main() -> None:
     p.add_argument("--json", type=Path)
     args = p.parse_args()
     began, out = time.time(), {}
-    batches = max(1, math.ceil(args.poses / 40))
+    batches = max(1, math.ceil(args.poses / 30))
     each = math.ceil(args.poses / batches)
     with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
         drives = [pool.submit(drive, args.first_seed + i, args.seconds, args.record)

@@ -26,6 +26,8 @@ TURN_RATE = 5.0
 TOLERANCE = 0.2  # m, how near the path passes the goal
 BLOCKED_S = 0.8  # s below BLOCKED_SPEED before the goal is swapped
 BLOCKED_SPEED = 0.2
+TRENCH_AHEAD = 12  # path points
+LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 UPRIGHT = 0.8
 JAMMED_TICKS = 130  # in our zone with balls aboard and none fired: longer than a ball's way through
 UNCLOG_TICKS = 25
@@ -35,6 +37,17 @@ OUTLINE = np.array(
     [(HALF, HALF), (HALF, -HALF), (-HALF, HALF), (-HALF, -HALF), (HALF, 0.0), (-HALF, 0.0),
      (0.0, HALF), (0.0, -HALF), (REACH, 0.32), (REACH, -0.32)]
 )  # fmt: skip
+
+
+@njit
+def _touches(rects, outline, x, y, yaw):
+    c, s = math.cos(yaw), math.sin(yaw)
+    for k in range(outline.shape[0]):
+        px = x + c * outline[k, 0] - s * outline[k, 1]
+        py = y + s * outline[k, 0] + c * outline[k, 1]
+        if clearance_at(rects, px, py) <= 0.02:
+            return True
+    return False
 
 
 @njit
@@ -62,7 +75,8 @@ def _hold_off(rects, outline, x, y, yaw, vx, vy, w, robots):
             nx, ny = dx / d, dy / d
             room = d - 1.15
             theirs = max(robots[r, 2] * nx + robots[r, 3] * ny, 0.0)
-            limit = max((math.sqrt(5.0 * room) if room > 0.0 else 0.0) - theirs, -1.2)
+            limit = max((math.sqrt(5.0 * room) if room > 0.0 else 0.0) - theirs,
+                        0.0 if room > 0.4 else -0.8)  # fmt: skip
             toward = -(vx * nx + vy * ny)
             if toward > limit:
                 vx += nx * (toward - limit)
@@ -255,7 +269,14 @@ class Pilot:
             v = min(v, 0.8)
         omega = max(-TURN_RATE, min(TURN_RATE, 6.0 * turn))
         cx, cy = tx * v - ty * fix, ty * v + tx * fix
-        cx, cy = _hold_off(self.field.rects, OUTLINE, x, y, yaw, cx, cy, omega, robots)
+        # On a bump already, holding off from it would only keep us there.
+        on_bump = _touches(self.field.bumps, OUTLINE, x, y, yaw)
+        if on_bump:
+            omega = 0.0
+            v = LEAVE_BUMP / max(math.hypot(cx, cy), 1e-6)
+            cx, cy = (cx * v, cy * v) if v > 1.0 else (cx, cy)
+        walls = self.field.solid if on_bump else self.field.rects
+        cx, cy = _hold_off(walls, OUTLINE, x, y, yaw, cx, cy, omega, robots)
         top = self.config.robot_params.max_vel
         cx, cy = max(-top, min(top, cx)), max(-top, min(top, cy))
         return Drive(cx, cy, omega, True, self.goals.in_zone(x))
@@ -264,8 +285,10 @@ class Pilot:
         return any(self.field.trench_at(*q, 0.75) for q in p.xy[k : k + 5])
 
     def _heading(self, p: Path, k: int, x, y, yaw) -> float:
-        """Face along the path; square to a trench, which is too narrow to turn in."""
-        if self.field.trench_at(x, y, 0.75):
+        """Face along the path; square to a trench, which is too narrow to turn in, either way
+        round: backing through beats stopping to turn."""
+        ahead = p.xy[k : k + TRENCH_AHEAD]
+        if self.field.trench_at(x, y, 0.75) or any(self.field.trench_at(*q, 0.3) for q in ahead):
             return 0.0 if math.cos(yaw) >= 0.0 else math.pi
         i, j = min(k + 2, len(p.xy) - 2), min(k + 6, len(p.xy) - 1)
         d = p.xy[j] - p.xy[i]
