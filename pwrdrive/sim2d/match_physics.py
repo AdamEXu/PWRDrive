@@ -409,6 +409,13 @@ def _begin(S, P, M, B, D, Q, w, i, cmd, held):
         S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2] = x * upright, y * upright, z * upright
         ph.setpoints(S, M, w, i)
         S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2] = x, y, z
+    # Told to drive exactly across its wheels, a module in MuJoCo turns towards the command and does
+    # not reverse instead; here the last bits of the yaw would choose.
+    for m in range(4):
+        off = abs(ph.wrap(S.set_az[w, i, m] - S.az[w, i, m]))
+        if S.set_v[w, i, m] < 0.0 and abs(off - 0.5 * math.pi) < 1e-7:
+            S.set_az[w, i, m] = ph.wrap(S.set_az[w, i, m] + math.pi)
+            S.set_v[w, i, m] = -S.set_v[w, i, m]
     S.pose[w, i, 2] = yaw
     _supported(B, M, D, Q, w, i)
 

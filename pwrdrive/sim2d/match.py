@@ -182,10 +182,7 @@ class MatchSim:
         S.pose[at, :n] = poses
         B.pos[at, :, 2], B.quat[at], B.support[at] = self.body.rest, 0.0, 1.0
         B.pos[at, :n, :2] = poses[..., :2]
-        # A robot told to drive exactly across its wheels may turn them either way, and in MuJoCo it is
-        # the rounding of its yaw that decides. Without this it would always be the same way here.
-        nudge = [np.random.default_rng([int(x), 1]).uniform(-1e-9, 1e-9, n) for x in S.seed[at]]
-        half = (poses[..., 2] + np.array(nudge).reshape(len(at), n)) / 2.0
+        half = poses[..., 2] / 2.0
         B.quat[at, :, 0] = 1.0
         B.quat[at, :n, 0], B.quat[at, :n, 3] = np.cos(half), np.sin(half)
         self._look(at)
