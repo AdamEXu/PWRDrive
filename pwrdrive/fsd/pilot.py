@@ -93,7 +93,7 @@ class Pilot:
         self._side = 0 if alliance == "red" else 1  # in the match block
         zone = load_field(self.config.field_file).alliance_zone(alliance)
         self.goals = Goals(self.field, zone, alliance == "red")
-        through, gap = (round(t / TICK_DT) for t in self.config.feed_times(robot))
+        through, gap = (round(t / TICK_DT) for t in self.config.feed_times(self.robot))
         self._way_through, self._next_ball = through + LATE[0], gap + LATE[1]
         self._ticks = 0
         self._slow = self._backing = self._shove = 0

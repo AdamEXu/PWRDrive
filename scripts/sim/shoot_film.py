@@ -14,9 +14,12 @@ from pathlib import Path
 
 import numpy as np
 
-EARLY, EVERY = 45, 22  # ticks from the path's start to the muzzle, and between two balls
+START, EVERY = 25, 22  # ticks before the first ball is taken in, and of film for each ball
+FONTS = "/System/Library/Fonts/Helvetica.ttc", "/usr/share/fonts/liberation/LiberationSans-Regular.ttf"
 # start (x, y, yaw), drive (vx, vy, yaw rate), balls, camera (look at, distance, azimuth, elevation)
 SCENES = {
+    "Standing, 8 balls one behind another": (
+        (1.4, 2.6, 2.6), (0.0, 0.0, 0.0), 8, None, ((3.0, 3.4, 0.9), 6.5, 118, -20)),
     "Driving towards the hub, 1.5 m/s": (
         (0.75, 6.1, 0.0), (1.3, -0.75, 0.0), 3, None, ((3.2, 4.6, 0.9), 6.5, 62, -22)),
     "Driving across, 2.5 m/s": (
@@ -64,14 +67,14 @@ def record(out: Path, only: str) -> None:
         for b in range(sim.fuel.pool_size):
             sim.fuel._park_ball(sim._data, b)
             sim.fuel.state[b], sim.fuel.owner[b] = FuelState.CHUTE_QUEUED, -1
-        qpos, counts, fired, good, down = [], [], [], 0, set()
+        qpos, counts, fired, good, down, b = [], [], [], 0, set(), 0
         for tick in range(70 + EVERY * balls + 90):
-            b, late = divmod(tick, EVERY)
-            if late == 0 and b < balls:
+            if b < balls and tick >= START and sim.intake._lane_has_room(0):
                 sim.fuel.state[b], sim.fuel.owner[b] = FuelState.HOPPERED, 0
-                sim.intake._s[b] = sim.intake.path_length - EARLY * 0.02 * sim.intake._feed_speed
+                sim.intake._s[b] = 0.0
                 sim.intake._path_state[b] = PathState.MOVING
                 sim.fuel.hoppers[0].append(b)
+                b += 1
             c = Controls.zeros(1)
             driving = 25 <= tick < 45 + EVERY * balls
             c.chassis[0] = drive if driving else 0.0
@@ -82,10 +85,10 @@ def record(out: Path, only: str) -> None:
                 kind = getattr(e, "kind", "")
                 fired += [e.data[0]] if kind == "FIRED" else []
                 good += kind == "ARRIVAL"
-            for b in fired if to else ():
-                x, y, z = sim.fuel.positions(sim._data)[b]
-                if b not in down and z < 0.12:
-                    down.add(b)
+            for ball in fired if to else ():
+                x, y, z = sim.fuel.positions(sim._data)[ball]
+                if ball not in down and z < 0.12:
+                    down.add(ball)
                     good += math.hypot(x - to[0], y - to[1]) < 0.6
             qpos.append(sim._data.qpos.copy())
             counts.append((good, len(fired)))
@@ -108,8 +111,8 @@ def film(out: Path, left: Path, right: Path, names: list[str]) -> None:
             m.geom_size[g, 2], m.geom_pos[g, 2] = top / 2, top / 2
             m.geom_rgba[g] = 0.9, 0.75, 0.15, 0.35
     m.vis.headlight.ambient[:], m.vis.headlight.diffuse[:] = 0.45, 0.5
-    big = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 34)
-    small = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 26)
+    font = next(f for f in FONTS if Path(f).exists())
+    big, small = ImageFont.truetype(font, 34), ImageFont.truetype(font, 26)
     renderer, cam = mujoco.Renderer(m, h, w), mujoco.MjvCamera()
     pipe = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
@@ -126,6 +129,8 @@ def film(out: Path, left: Path, right: Path, names: list[str]) -> None:
             s.ngeom += 1
 
     for k, (name, (_, _, _, to, (look, far, az, el))) in enumerate(SCENES.items()):
+        if f"q{k}" not in runs[0]:
+            continue
         cam.lookat[:], cam.distance, cam.azimuth, cam.elevation = look, far, az, el
         for t in range(20, len(runs[0][f"q{k}"])):
             frame = Image.new("RGB", (2 * w, h + 110), (18, 20, 24))
@@ -147,7 +152,9 @@ def film(out: Path, left: Path, right: Path, names: list[str]) -> None:
                 frame.paste(Image.fromarray(renderer.render()), (side * w, 110))
                 good, shot = run[f"n{k}"][t]
                 word = "within 0.6 m" if to else "in"
-                draw.text((side * w + 24, 62), f"{names[side]}: {good} of {shot} {word}",
+                clock = max(t - START, 0) * 0.02
+                label = f"{names[side]}: {shot} shot, {good} {word}, {clock:.1f} s"
+                draw.text((side * w + 24, 62), label,
                           font=small, fill=(255, 255, 255))  # fmt: skip
             draw.text((24, 14), f"{name}   (0.6x speed)", font=big, fill=(255, 210, 80))
             pipe.stdin.write(frame.tobytes())

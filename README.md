@@ -466,6 +466,7 @@ The tunables you'll touch most:
 | `[fuel]` | `depot_count`, `chute_count`, `preload`, `pool_size` | Staging layout & counts (preload is clamped to `mechanism.path_capacity`; budget uses the clamped value) |
 | `[intake]` | `capture_rate`, `dwell_ticks` | How forgiving/fast capture is |
 | `[mechanism]` | `path_capacity`, `transit_time`, `jam_*_rate`, `path_points`, `impact_min_force` | Flow-through "intestine": path size, transit, jam rates, the route through the robot, intake-impact threshold |
+| `[our_shooter]` | `spinup_check`, `max_rate`, `max_accel`, `turret_offset`, `muzzle_radius` | Our robot's shooter as measured, instead of `[shooting]`'s and `[shooter]`'s |
 | `[shooting]` | `manual_fire`, `policy`, `turret_offset`, `muzzle_radius`, `hub_opening_z`, `opening_radius`, `fire_rate` | Where the ball leaves from and what it has to hit. No validity gates — the robot code has none |
 | `[controls]` | `stick_layout` | Gamepad sticks: `"4765"` (default, LEFT rotate / RIGHT translate) or `"standard"` |
 | `[match]` | `practice_mode`, `practice_drive`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; driving before the match (false = every robot disabled until M, `--practice` overrides); AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |

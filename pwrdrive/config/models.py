@@ -1428,8 +1428,8 @@ class ShooterConfig(BaseModel):
 
 
 class OurShooterConfig(BaseModel):
-    """What our robot's shooter does differently from ShootingConfig and ShooterConfig, measured from
-    its robot code, logs, CAD and match video. `enabled = false` restores the common one."""
+    """What our robot's shooter does differently from ShootingConfig's and ShooterConfig's, measured
+    from its code, logs, CAD and match video. `enabled = false` restores the common one."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 

@@ -250,20 +250,20 @@ def test_it_pushes_a_robot_as_before_with_the_intake_up():
 
 
 @pytest.mark.parametrize("let_go", ["intake", "shoot"])
-def test_balls_flow_through_at_the_measured_gap_and_all_leave_after_the_driver_lets_go(let_go):
+def test_balls_flow_through_at_the_feeds_gap_and_all_leave_after_the_driver_lets_go(let_go):
     balls = [(0.9 + 0.17 * k, 0.0, R) for k in range(16)]
     sim = rig(balls, pose=(2.4, 1.2, math.pi / 2), manual=True, jam_rate=0.0, jam_end_rate=0.0)
-    c = controls(sim, 0.0, 0.5)
+    c = controls(sim, 0.0, 1.0)
     c.shoot[0] = True
     shots, taken = [], 0
-    for t in range(500):
-        if t == 250:
+    for t in range(250):
+        if t == 120:
             getattr(c, "intake_active" if let_go == "intake" else "shoot")[0] = False
             taken = 0
         sim.step(c)
         taken += len(captured(sim))
         shots += [t] * sum(getattr(e, "kind", "") == "FIRED" for e in sim.last_events)
     assert len(shots) >= 8
-    assert np.median(np.diff(shots)) * 0.02 == pytest.approx(0.44, abs=0.05)
+    assert np.median(np.diff(shots)) * 0.02 == pytest.approx(sim.config.feed_times(0)[1], abs=0.03)
     assert taken == 0
     assert sim.state().robot_hopper[0] == 0
