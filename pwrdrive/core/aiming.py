@@ -17,9 +17,11 @@ from pwrdrive.core.ballistics import LAUNCH_ELEVATION, G
 from pwrdrive.core.match import TICK_DT
 
 _TAN = math.tan(LAUNCH_ELEVATION)
-# The softest shot tops out this much above the hub's opening, as a share of the climb from the
-# muzzle: one that only just gets there stays below when the wheels are a few rpm short.
-SPARE_CLIMB = 1.005
+# How high a shot tops out, as a share of the climb from the muzzle to the hub's opening. One that
+# only just gets there stays below when the wheels are a few rpm short: SOFTEST allows for 5 rpm,
+# FIRM for all the 60 at which the robot code lets a ball go. A shot softer than FIRM is aimed up to
+# PAST m beyond the middle of the opening, which buys height.
+SOFTEST, FIRM, PAST = 1.005, 1.06, 0.25
 TOO_CLOSE = "too close"
 TOO_FAR = "too far"
 TURNING = "the turret cannot keep up"
@@ -30,15 +32,16 @@ WHEELS = "the wheels cannot speed up fast enough"
 class Shot:
     ok: bool  # the ball gets there and the robot lets go of it
     why: str  # why not, "" if it is ok
-    miss: float  # m by which the best aim the mechanism has goes past or falls short
+    miss: float  # m past or short of the target with the best aim the mechanism has
     turret: float  # rad in the robot frame, where to point the turret now
     distance: float  # m, the range to set the wheels for now
     rpm: float
     flight: float  # s in the air
 
 
-def _softest(rise: float) -> float:
-    return 2.0 * rise / _TAN * (SPARE_CLIMB + math.sqrt(SPARE_CLIMB * (SPARE_CLIMB - 1.0)))
+def _topping_out(at: float, rise: float) -> float:
+    """The range at which a shot tops out at `at` times `rise`."""
+    return 2.0 * rise / _TAN * (at + math.sqrt(at * (at - 1.0)))
 
 
 def _solve(config: Config, x, y, z, yaw, vx, vy, target):
@@ -57,19 +60,25 @@ def _solve(config: Config, x, y, z, yaw, vx, vy, target):
         return math.hypot(px, py) - c.muzzle_radius - across * t, t, math.atan2(py, px)
 
     s = config.shooter
-    near = _softest(rise)
+    near = _topping_out(SOFTEST, rise)
     far = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, near)
-    short, t, azimuth = off(near)
-    if short <= 0.0:
-        return near, azimuth, t, short
-    short, t, azimuth = off(far)
-    if short >= 0.0:
-        return far, azimuth, t, short
-    for _ in range(24):
-        mid = 0.5 * (near + far)
-        short, t, azimuth = off(mid)
-        near, far = (mid, far) if short > 0.0 else (near, mid)
-    return mid, azimuth, t, short
+
+    def reaching(past, far):
+        if off(near)[0] <= -past:
+            return near
+        if off(far)[0] >= -past:
+            return far
+        low = near
+        for _ in range(24):
+            mid = 0.5 * (low + far)
+            low, far = (mid, far) if off(mid)[0] > -past else (low, mid)
+        return mid
+
+    best, firm = reaching(0.0, far), _topping_out(FIRM, rise)
+    if up > 0.0 and best < firm:
+        best = max(best, reaching(PAST, firm))
+    short, t, azimuth = off(best)
+    return best, azimuth, t, short
 
 
 def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot:
@@ -96,7 +105,7 @@ def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot
     gain = 1.0 / distance - _TAN / (2.0 * (distance * _TAN - rise))
     wheels = distance + trailing / (s.rpm_per_m * distance + s.rpm_intercept) / max(gain, 0.05)
     hardest = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, distance)
-    wheels = min(max(wheels, _softest(rise)), hardest)
+    wheels = min(max(wheels, _topping_out(SOFTEST, rise)), hardest)
     why = ""
     if abs(short) > within:
         why = TOO_FAR if short > 0.0 else TOO_CLOSE
