@@ -361,6 +361,8 @@ class ShootingSystem:
         if robot != self._legal or self.aiming.home:
             return False
         down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
+        if down is None:
+            return True
         t = np.linspace(0.0, down, 40)[:, None]
         return not self._passes.pass_lands(p0[:2] + v0[:2] * t)
 

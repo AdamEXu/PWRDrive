@@ -195,6 +195,23 @@ def test_crossing_the_line_at_speed_with_the_trigger_held(out, omega):
     assert launches >= 6
 
 
+def test_a_waiting_ball_stays_in_while_the_wheels_are_too_slow_to_throw_it_out():
+    sim = by_hand()
+    put(sim, 7.5, 2.4)
+    ref = Referee(sim)
+    while not ref.passed:
+        ref.passed += fire(sim, 1).passed
+    wait = Controls.zeros(1)
+    wait.hold = np.array([True])
+    for _ in range(40):
+        sim.step(wait)
+    sim.shooting.shooter.spin_down()
+    ref = fire(sim, 3)
+    assert ref.passed == 0 and sim.shooting.aiming.held == "stray"
+    ref = fire(sim, 200)
+    assert (ref.scored, ref.passed, ref.illegal) == (0, 2, 0)
+
+
 def test_an_aim_at_the_hub_is_no_way_round_the_rule():
     sim = by_hand()
     put(sim, 7.5, 2.4)
