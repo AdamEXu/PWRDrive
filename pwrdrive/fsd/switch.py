@@ -246,11 +246,14 @@ class Switch:
         the one self-driving would start on if engaged now."""
         if self.engaged:
             self._ghosted = None
-        elif self.base(state) != Drive.HUMAN:
+        elif self.base(state) != Drive.HUMAN or self.pilot.tipped(state):
+            self._ghosted = None
             self.pilot.disengage()
         elif self._ghosted is None or not 0 <= state.tick - self._ghosted < GHOST_TICKS:
             self._ghosted = int(state.tick)
             self.pilot.preview(state)
+        else:
+            self.pilot.refresh(state)
         if self.pilot.path is None:
             return None
         return self.pilot.ahead(state, c.PATH_POINTS, c.PATH_STEP_S)

@@ -9,9 +9,10 @@ are the change of pose since the previous ``/dash/motion`` value, or since the p
 the true robots, over the simulation time between them. Without self-driving no capability bit
 but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the commands go to its rules
 and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. In HUMAN the path is
-the one self-driving would start on if engaged now. ``/dash/path/meta`` is
-not sent: the planner does not predict contacts. The driver does not read this feed: it goes by
-the exact robots whatever ``/dash/robots`` says.
+the one self-driving would start on if engaged now. In AUTO it is empty: the routines steer by
+what they see each tick and follow no trajectory. ``/dash/path/meta`` is not sent: the planner does
+not predict contacts. The driver does not read this feed: it goes by the exact robots whatever
+``/dash/robots`` says.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from pwrdrive.fakerobot.robot_sight import RobotSight
 CAPS = c.CAP_ROBOTS
 FSD_CAPS = CAPS | c.CAP_FSD | c.CAP_FSD_CMD | c.CAP_REFUSALS
 PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
+PLANNED = (c.Drive.HUMAN, c.Drive.FSD, c.Drive.AUTO)
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
 
 
@@ -120,7 +122,7 @@ class DashFeed:
         self.acks: list[list[int]] = []
         self.last_fsd = c.pack_fsd(c.START_FSD)
         self.last_drive: c.Drive | None = None
-        self.path_loop, self.path_sent = 0, False
+        self.path_loop, self.plan_failed = 0, False
         self.refusals = 0
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
@@ -226,15 +228,21 @@ class DashFeed:
             self.refusals = (self.refusals + 1) % 256
             self.refusal.set(c.pack_refusal(self.refusals, reason, source), now)
         changed, self.last_drive = drive != self.last_drive, drive
-        if not changed and self.loops - self.path_loop < c.PATH_LOOPS:
-            return
-        self.path_loop = self.loops
-        points = self.driver.path(state)
-        if points is not None:
-            self.path.set(c.pack_path(points), now)
-        elif self.path_sent:
-            self.path.set(c.pack_path(()), now)
-        self.path_sent = points is not None
+        due = drive in PLANNED and self.loops - self.path_loop >= c.PATH_LOOPS
+        if changed or due:
+            self.path_loop = self.loops
+            self.path.set(c.pack_path(self._plan(state)), now)
+
+    def _plan(self, state: Any) -> Any:
+        try:
+            points = self.driver.path(state)
+        except Exception as exc:  # noqa: BLE001 (the other topics go on)
+            if not self.plan_failed:
+                print(f"note: no /dash/path, the planner failed ({type(exc).__name__}: {exc})")
+            self.plan_failed = True
+            return ()
+        self.plan_failed = False
+        return () if points is None else points
 
     def _robots(self, state: Any) -> list[c.DetectedRobot]:
         if self.sight is not None:
@@ -258,6 +266,9 @@ class DashFeed:
         return [int(x) for x in checked]
 
     def close(self) -> None:
+        if self.path is not None:
+            self.path.set(c.pack_path(()), self.now())
+            self.inst.flush()
         if self.recorder is not None:
             self.recorder.close()
             self.recorder = None

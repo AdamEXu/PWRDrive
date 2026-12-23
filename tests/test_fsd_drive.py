@@ -262,11 +262,12 @@ def test_engaging_without_a_plan_yet_is_accepted_and_holds_still(make, monkeypat
     monkeypatch.setattr(Pilot, "_pick", lambda *a: None)
     b = make().teleop().engage()
     b.run(25)
-    assert b.engaged and b.drive == Drive.FSD and b.log[c.PATH] == []
+    assert b.engaged and b.drive == Drive.FSD and {v for _, v in b.log[c.PATH]} == {b""}
     assert np.abs(b.m.state.robot_last_controls[0]).max() == 0.0
     monkeypatch.undo()
-    b.run(3)
-    assert b.engaged and b.log[c.PATH] and np.abs(b.m.state.robot_last_controls[0]).max() > 0.0
+    b.run(c.PATH_LOOPS)
+    assert b.engaged and b.log[c.PATH][-1][1]
+    assert np.abs(b.m.state.robot_last_controls[0]).max() > 0.0
 
 
 @pytest.mark.build("box")
@@ -389,7 +390,8 @@ def test_the_path_starts_at_the_robot_and_goes_on_whoever_drives(b):
     b.run(60)
     b.press()
     b.run(60)
-    path, motion = b.log[c.PATH], dict(b.log[c.MOTION])
+    human = next(t for t, v in b.log[c.STATE] if c.unpack_state(v)[0] == Drive.HUMAN)
+    path, motion = [(t, v) for t, v in b.log[c.PATH] if t >= human], dict(b.log[c.MOTION])
     for t, v in path:
         points = np.array(c.unpack_path(v))
         assert len(points) == c.PATH_POINTS and len(v) == 8 * c.PATH_POINTS
@@ -433,7 +435,8 @@ def test_a_person_driving_is_not_moved_or_marked_as_self_driving_by_the_path(mak
         assert Drive.FSD not in bench.drives()
         assert {v for _, v in bench.log[c.FSD]} == {c.pack_fsd(c.START_FSD)}
     shown, hidden = logs
-    assert len(shown[c.PATH]) >= 20 and hidden[c.PATH] == []
+    assert len([v for _, v in shown[c.PATH] if v]) >= 20
+    assert {v for _, v in hidden[c.PATH]} == {b""}
     assert {n for n in FEED if shown[n] != hidden[n]} == {c.PATH}
 
 
@@ -441,13 +444,14 @@ def test_a_person_driving_is_not_moved_or_marked_as_self_driving_by_the_path(mak
 def test_there_is_no_path_where_self_driving_cannot_be_engaged(make):
     b = make()
     b.run(30)
-    assert b.log[c.PATH] == [] and b.drive == Drive.PARKED
+    assert [v for _, v in b.log[c.PATH]] == [b""] and b.drive == Drive.PARKED
     b.m.sim.start_match()
     b.run(30)
-    assert b.log[c.PATH] == [] and b.drive == Drive.AUTO
+    assert [v for _, v in b.log[c.PATH]] == [b""] * 7 and b.drive == Drive.AUTO
     b.skip_to(AUTO_DURATION)
     b.run(30)
-    assert b.log[c.PATH][0][0] == b.log[c.STATE][-1][0] and b.drive == Drive.HUMAN
+    first = next(t for t, v in b.log[c.PATH] if v)
+    assert first == b.log[c.STATE][-1][0] and b.drive == Drive.HUMAN
     b.place(*STAND, tilt=2.0)
     b.run(6)
     assert b.log[c.PATH][-1][1] == b""
@@ -473,10 +477,11 @@ def test_a_plan_that_is_lost_is_cleared(b, monkeypatch, engaged):
     if engaged:
         b.engage()
     b.run(20)
+    lost = b.log[c.PATH][-1][0]
     monkeypatch.setattr(type(b.m.switch), "path", lambda *a: None)
     b.run(20)
-    assert b.engaged == engaged and [v for _, v in b.log[c.PATH]].count(b"") == 1
-    assert b.log[c.PATH][-1][1] == b""
+    assert b.engaged == engaged
+    assert [v for t, v in b.log[c.PATH] if t > lost] == [b""] * 4
 
 
 @pytest.mark.build("box")
