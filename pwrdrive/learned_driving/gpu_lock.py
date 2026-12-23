@@ -38,6 +38,7 @@ NOT_OURS = (
     f"another sequence has the GPU, and descriptor {TURN_FD} here is open on the turn without it"
 )
 _held: list[int] = []
+_admitted: threading.Thread | None = None
 _one_at_a_time = threading.Lock()
 
 
@@ -104,7 +105,8 @@ def _turn() -> tuple[int, bool]:
 
 
 def acquire() -> str | None:
-    """None with both locks held until this process ends, or why not. Never raises OSError."""
+    """None with both locks held until this process ends, or why not. Never raises OSError. The
+    thread that was admitted is told None again; every other thread of the process is refused."""
     if not _one_at_a_time.acquire(blocking=False):
         return "another thread of this process is asking for the GPU lock"
     try:
@@ -114,8 +116,11 @@ def acquire() -> str | None:
 
 
 def _acquire() -> str | None:
+    global _admitted
     if _held:
-        return None
+        if _admitted is threading.current_thread():
+            return None
+        return "another thread of this process has the GPU lock"
     mine: list[int] = []
     why: str | None = "unfinished"
     try:
@@ -141,6 +146,7 @@ def _acquire() -> str | None:
         if why is None:
             if handed:
                 os.set_inheritable(TURN_FD, False)
+            _admitted = threading.current_thread()
             _held[:] = [turn, job]
     except OSError as error:
         why = _unusable(error)
@@ -168,6 +174,22 @@ def _refuse(why: str) -> None:
     raise SystemExit(NO_LOCK_EXIT)
 
 
+def _flocked(listing: str) -> list[int]:
+    """The processes in an answer of lsof that have the flock. ValueError unless all of it is whole:
+    each process with a descriptor, each numbered descriptor with its flags, each line ended."""
+    import re
+
+    flags = r"G(0x[0-9a-f]+)(?:;0x[0-9a-f]+)?\n"
+    process = rf"p([0-9]+)\n((?:f[0-9]+\n{flags}|f[a-zA-Z]\S*\n)+)"
+    if not re.fullmatch(f"(?:{process})+", listing):
+        raise ValueError("not an answer of lsof")
+    return [
+        int(pid)
+        for pid, files, _ in re.findall(process, listing)
+        if any(int(flag, 16) & 0x4000 for flag in re.findall(flags, files))
+    ]
+
+
 def holders(name: str) -> list[int] | None:
     """The processes of this account that have DIRS/name open on a descriptor that took its flock.
     None if that cannot be told. Takes no lock. macOS only: elsewhere lsof has no such flag."""
@@ -183,17 +205,33 @@ def holders(name: str) -> list[int] | None:
         )  # fmt: skip
         if done.returncode == 1 and not done.stdout and not done.stderr:
             return []
-        if done.returncode != 0:
-            return None
-        pids, pid = [], 0
-        for field in done.stdout.split():
-            if field[0] == "p":
-                pid = int(field[1:])
-            elif field[0] == "G" and int(field[1:].split(";")[0], 16) & 0x4000 and pid not in pids:
-                pids.append(pid)
+        return _flocked(done.stdout) if done.returncode == 0 else None
     except Exception:
         return None
-    return pids
+
+
+def _processes(pids: list[int]) -> list[str]:
+    """A row for each of them, whatever ps leaves out, cuts short or adds."""
+    try:
+        import subprocess
+
+        columns = "pid=,ppid=,stat=,etime=,time=,command="
+        said = subprocess.run(
+            ["/bin/ps", "-ww", "-o", columns, "-p", ",".join(map(str, pids))],
+            capture_output=True, text=True, errors="replace", timeout=20,
+        ).stdout.split("\n")[:-1]  # fmt: skip
+    except Exception:
+        said = []
+    rows = ["".join(c if c.isprintable() else "?" for c in row.strip()) for row in said]
+    shown = []
+    for pid in pids:
+        of_it = [row for row in rows if row.split(" ", 1)[0] == str(pid)]
+        if len(of_it) == 1 and len(columns := of_it[0].split(None, 5)) == 6:
+            stopped = " STOPPED" if columns[2].startswith("T") else ""
+            shown.append(f"    {of_it[0][:300]}{stopped}")
+        else:
+            shown.append(f"    {pid} (ps says nothing about it: it has ended, or ps failed)")
+    return shown
 
 
 def report() -> str:
@@ -213,29 +251,8 @@ def report() -> str:
                 f"{what}: no process of this account has it (another account's would not show here)"
             )
         else:
-            try:
-                import subprocess
-
-                columns = "pid=,ppid=,stat=,etime=,time=,command="
-                rows = subprocess.run(
-                    ["/bin/ps", "-ww", "-o", columns, "-p", ",".join(map(str, pids))],
-                    capture_output=True, text=True, errors="replace", timeout=20,
-                ).stdout.split("\n")  # fmt: skip
-            except Exception:
-                rows = []
-            rows = [
-                "".join(c if c.isprintable() else "?" for c in row.strip())
-                for row in rows
-                if row.strip()
-            ]
             lines.append(f"{what}: held by (pid, parent, state, age, CPU time, command)")
-            for row in rows or [
-                f"{pid} (ps says nothing about it: it has ended, or ps failed)" for pid in pids
-            ]:
-                stopped = (
-                    " STOPPED" if len(row.split()) > 2 and row.split()[2].startswith("T") else ""
-                )
-                lines.append(f"    {row[:300]}{stopped}")
+            lines += _processes(pids)
     if found[TURN] and found[JOB] == []:
         lines.append(
             "no job is on the GPU: the turn is kept by the processes above, each for as long as its"
@@ -320,14 +337,13 @@ def guarded(path: str) -> bool:
 
     try:
         with open(path, encoding="utf-8") as file:
-            body = ast.parse(file.read()).body
-    except Exception:  # unreadable, not Python, or too deep to parse: not guarded
+            tree = ast.parse(file.read())
+        body = tree.body[ast.get_docstring(tree, clean=False) is not None :]
+        if body and ast.unparse(body[0]).startswith("from __future__ import "):
+            body = body[1:]
+        return bool(body) and ast.unparse(body[0]) in GUARDS
+    except Exception:  # unreadable, not Python, or too deep to parse or to compare: not guarded
         return False
-    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
-        body = body[1:]
-    if body and isinstance(body[0], ast.ImportFrom) and body[0].module == "__future__":
-        body = body[1:]
-    return bool(body) and ast.unparse(body[0]) in GUARDS
 
 
 USAGE = """usage: gpu_lock.py run COMMAND [ARGUMENT...]   wait for the turn, then become COMMAND

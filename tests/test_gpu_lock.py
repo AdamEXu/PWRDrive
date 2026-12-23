@@ -14,6 +14,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -32,6 +33,10 @@ TRAINERS = [
 ]  # fmt: skip
 GUARD = 'if __name__ == "__main__":\n    {}\n\n    gpu_lock.require()\n'
 LONG = 120
+SETUP = (
+    "They are made once with: sudo install -d -o root -g wheel -m 0755 /Library/PWRDrive"
+    " /Library/PWRDrive/gpu-turn /Library/PWRDrive/gpu-job"
+)
 macos = pytest.mark.skipif(sys.platform != "darwin", reason="lsof tells holders on macOS only")
 
 LOOK = """
@@ -151,6 +156,50 @@ fcntl.flock(os.open(sys.argv[1], os.O_RDONLY), fcntl.LOCK_EX | fcntl.LOCK_NB)
 print("up", flush=True)
 time.sleep(300)
 """
+# Asks the kernel, and nothing of the module or of the stand-ins, which processes have a flock on
+# the directory. They are asked in turn, so two overlap only if an earlier one still has it after.
+# A holder's child is the same job: between fork and exec it shares every descriptor.
+OBSERVER = """
+import ctypes, json, os, struct, sys, time
+folder, stop = sys.argv[1:]
+proc = ctypes.CDLL("/usr/lib/libproc.dylib")
+there, buffer = os.stat(folder), ctypes.create_string_buffer(1 << 20)
+
+def read(ask, *args):
+    return max(0, ask(*args, buffer, len(buffer)))
+
+def has_it(pid):
+    size = read(proc.proc_pidinfo, pid, 1, ctypes.c_uint64(0))  # PROC_PIDLISTFDS
+    for fd, kind in list(struct.iter_unpack("iI", buffer.raw[:size])):
+        if kind == 1 and read(proc.proc_pidfdinfo, pid, fd, 1) >= 40:  # vnodes
+            flags, device, inode = struct.unpack_from("I20xI4xQ", buffer)  # vnode_fdinfo
+            if flags & 0x4000 and (device, inode) == (there.st_dev, there.st_ino):  # FHASLOCK
+                return True
+    return False
+
+def parent(pid):
+    size = read(proc.proc_pidinfo, pid, 3, ctypes.c_uint64(0))  # PROC_PIDTBSDINFO
+    return struct.unpack_from("16xI", buffer)[0] if size >= 20 else pid
+
+def mine():
+    size = read(proc.proc_listpids, 4, os.getuid())  # PROC_UID_ONLY
+    return set(struct.unpack(f"{size // 4}i", buffer.raw[:size]))
+
+bystanders = {pid for pid in mine() if not has_it(pid)}
+print("up", flush=True)
+sweeps, seen, overlaps = 0, set(), []
+while not os.path.exists(stop):
+    time.sleep(0.001)
+    pids = mine()
+    bystanders &= pids
+    now = {pid: parent(pid) for pid in pids - bystanders if has_it(pid)}
+    now = [pid for pid in now if now[pid] not in now]
+    if any(has_it(pid) for pid in now[:-1]):
+        overlaps.append(now)
+    seen.update(now)
+    sweeps += 1
+print(json.dumps([sweeps, sorted(seen), overlaps]))
+"""
 # Records every open and every change of a file from the moment the module is loaded.
 WATCHED = """
 import os, sys
@@ -237,7 +286,7 @@ class Box:
         self.module.write_text(text)
         for name, code in (
             ("look", LOOK), ("job", JOB), ("probe", PROBE), ("show", SHOW), ("arrange", ARRANGE),
-            ("holder", HOLDER), ("watched", WATCHED),
+            ("holder", HOLDER), ("watched", WATCHED), ("observer", OBSERVER),
         ):  # fmt: skip
             (self.bin / f"{name}.py").write_text(code)
         self.log = self.bin / "log"
@@ -427,22 +476,37 @@ def test_threads_that_ask_at_once(box):
     code = """
 import os, threading, gpu_lock, look
 sys.setswitchinterval(1e-6)
+others = {"another thread of this process is asking for the GPU lock",
+          "another thread of this process has the GPU lock"}
 for n in range(500):
     gate, said = threading.Barrier(4), []
     def ask():
         gate.wait()
-        said.append(gpu_lock.acquire())
+        said.append((gpu_lock.acquire(), gpu_lock.acquire()))
     threads = [threading.Thread(target=ask) for _ in range(4)]
     [t.start() for t in threads]
     [t.join() for t in threads]
     held = [look.exclusive("gpu-turn"), look.exclusive("gpu-job")]
-    if None not in said or len(said) != 4 or held != [True, True]:
+    admitted = [each for each in said if each[0] is None]
+    refused = {why for each in said if each[0] for why in each}
+    if admitted != [(None, None)] or len(said) != 4 or held != [True, True]:
         sys.exit(f"round {n}: {said} {held}")
+    if not refused <= others or gpu_lock.acquire() not in others:
+        sys.exit(f"round {n}: {said}, or a fifth thread was admitted")
     [os.close(fd) for fd in gpu_lock._held]
     gpu_lock._held.clear()
 """
     threads = box.python(code, pre=["fill"])
     assert threads.wait() == 0, threads.err
+
+
+def test_a_thread_does_not_wait_for_another_that_is_asking():
+    said = []
+    late = threading.Thread(target=lambda: said.append(gpu_lock.acquire()), daemon=True)
+    with gpu_lock._one_at_a_time:
+        late.start()
+        late.join(20)
+        assert said == ["another thread of this process is asking for the GPU lock"]
 
 
 @pytest.mark.parametrize("sh", SHELLS)
@@ -757,7 +821,8 @@ def assert_refused(box: Box, reason: str, job_only: bool = False, pre=()) -> Non
         assert children[-1].wait() == (0 if command[-1] == "status" else 6)
     job, run, held, status = children
     said = [job.err, run.err, status.out] + ([] if job_only else [held.err])
-    assert all(reason in text and "sudo install -d -o root" in text for text in said), said
+    assert all(reason in text for text in said), said
+    assert all(any(row.endswith(SETUP) for row in text.splitlines()) for text in said), said
     assert not box.events("start") and "waiting" not in run.err and box.tree() == before
 
 
@@ -982,6 +1047,60 @@ def test_a_real_trainer_has_both_locks_before_mlx(checkout, module):
     assert (status, seen) == (2, "True True\n") and "usage:" in output, output
 
 
+EVALUATOR = """
+import runpy, types
+from pwrdrive.learned_driving import env
+stand_in = types.SimpleNamespace(spec=None, reset=lambda **_: None, step=None)
+env.DriveEnv = lambda *_, **__: stand_in
+sys.argv[0] = "evaluate"
+runpy.run_module("pwrdrive.learned_driving.evaluate", run_name="__main__")
+"""
+CONTROLLERS = """
+import sys
+class Cpu:
+    def __init__(self, spec): pass
+    def act(self, obs, active):
+        print("acted", flush=True)
+        sys.exit(0)
+class Late(Cpu):
+    def act(self, obs, active):
+        try:
+            import mlx.core
+        except Exception:
+            pass
+        super().act(obs, active)
+"""
+
+
+@pytest.mark.parametrize(("controller", "gpu"), [
+    ("pwrdrive.learned_driving.train:LearnedPolicy", True), ("controllers:Late", True),
+    ("controllers:Cpu", False),
+])  # fmt: skip
+def test_the_evaluator_takes_the_lock_before_a_controller_brings_mlx_in(checkout, controller, gpu):
+    root = checkout.path / "checkout"
+    (root / "controllers.py").write_text(CONTROLLERS)
+
+    def evaluate() -> tuple[int, str, str]:
+        checkout.seen.unlink(missing_ok=True)
+        command = [sys.executable, "-c", "import sys\n" + EVALUATOR, controller]
+        child = checkout.start(command, cwd=root)
+        until(lambda: not child.running())  # the real LearnedPolicy ends in a traceback here
+        seen = checkout.seen.read_text() if checkout.seen.exists() else ""
+        return child.process.returncode, child.out + child.err, seen
+
+    holder = checkout.hold()
+    try:
+        status, output, seen = evaluate()
+    finally:
+        holder.kill()
+    if not gpu:
+        assert (status, output, seen) == (0, "acted\n", "")
+        return
+    assert (status, seen) == (6, "") and "no GPU work: another" in output
+    assert "acted" not in output
+    assert evaluate()[2] == "True True\n"
+
+
 PLOTS = """
 import json
 sys.modules["mlx"] = None
@@ -1028,6 +1147,11 @@ SHAPES = {
     "empty": ("", False),
     "broken": ("def (:\n", False),
     "too deep": ("-" * 200_000 + "1\n", False),
+    "too deep to compare": ("-" * 600 + "1\n", False),
+    "a number": ("42\n" + PACKAGED, False),
+    "bytes": ('b"""Doc."""\n' + PACKAGED, False),
+    "a second docstring": ('"""Doc."""\n"""More."""\n' + PACKAGED, False),
+    "a future of its own": ("from .__future__ import annotations\n" + PACKAGED, False),
 }
 
 
@@ -1132,6 +1256,7 @@ def lsof(code: int = 0, out: str = "", err: str = "", ps: str = ""):
     def run(command, **_):
         if command[0].endswith("lsof"):
             return subprocess.CompletedProcess(command, code, out, err)
+        assert command[:4] == ["/bin/ps", "-ww", "-o", "pid=,ppid=,stat=,etime=,time=,command="]
         return subprocess.CompletedProcess(command, not ps, ps, "")
 
     return run
@@ -1142,6 +1267,12 @@ def lsof(code: int = 0, out: str = "", err: str = "", ps: str = ""):
     (lsof(1), []), (lsof(1, err="lsof: a problem"), None), (lsof(1, "p7\n"), None),
     (lsof(2), None), (lsof(0, "pX\n"), None), (lsof(0, "p7\nf3\nGx\n"), None),
     (lsof(0, "p7\nf3\nG0x4001;0x0\nf4\nG0x4000;0x0\np8\nf3\nG0x1;0x0\n"), [7]),
+    (lsof(0, "p6\nfcwd\np7\nfcwd\nf3\nG0x4001;0x2\n"), [7]), (lsof(0, "p7\nf3\nG0x1;0x0\n"), []),
+    *((lsof(0, broken), None) for broken in (
+        "", "\n", "p7\n", "p7\nf3\n", "p7\nf3\nKbroken\n", "p7\nG0x4000;0x0\n", "f3\nG0x4000;0x0\n",
+        "p7\nfcwd\nG0x4000;0x0\n", "p7\nf3\nG0x4000;0x0", "p7\nf3\nG0x1;0x0\np8\n",
+        "p7\nf3\nG0x1;0x0\nf4\n", "p7\nf3\nG0x1;0x0\nlsof: a problem\n", "p7\nf3\nG0x1;0x0\n\n",
+    )),
 ])  # fmt: skip
 def test_what_lsof_says_is_never_read_as_free_by_mistake(monkeypatch, answer, holders):
     monkeypatch.setattr(subprocess, "run", answer)
@@ -1160,6 +1291,29 @@ def test_what_ps_says_cannot_forge_a_row(monkeypatch):
     report = gpu_lock.report().split("\n")
     assert len(report) == 4 and all(line.isprintable() for line in report)
     assert report[1].startswith(f"    {row}?    1 1 T") and "STOPPED" not in report[1]
+
+
+@macos
+@pytest.mark.parametrize("ps", [
+    "7 1 S 01:00 0:00.01 job\n", "7 1 S 01:00 0:00.01 job\n8 1 S\n",
+    "7 1 S 01:00 0:00.01 job\n9 1 S 01:00 0:00.01 not asked for\n",
+    "7 1 S 01:00 0:00.01 job\n8 1 S 01:0",
+    "7 1 S 01:00 0:00.01 job\n8 1 T 01:00 0:00.01 one\n8 1 S 01:00 0:00.01 two\n",
+    "7 1 S 01:00 0:00.01 job\n8 1 S 01:00 0:00.01 cut sho",
+])  # fmt: skip
+def test_a_holder_that_ps_leaves_out_or_cuts_short_is_still_listed(monkeypatch, ps):
+    listing = "p7\nf3\nG0x4000;0x0\np8\nf3\nG0x4000;0x0\n"
+    monkeypatch.setattr(subprocess, "run", lsof(0, listing, ps=ps))
+    first, second = gpu_lock.report().splitlines()[1:3]
+    assert first == "    7 1 S 01:00 0:00.01 job"
+    assert second == "    8 (ps says nothing about it: it has ended, or ps failed)"
+
+
+@macos
+def test_a_long_command_line_is_shown_up_to_300_characters(monkeypatch):
+    row = "7 1 T 01:00 0:00.01 " + "x" * 400
+    monkeypatch.setattr(subprocess, "run", lsof(0, "p7\nf3\nG0x4000;0x0\n", ps=row + "\n"))
+    assert gpu_lock.report().splitlines()[1] == f"    {row[:300]} STOPPED"
 
 
 def test_no_answer_and_another_platform_are_unknown(monkeypatch):
@@ -1202,12 +1356,13 @@ def test_a_report_takes_no_lock(box, monkeypatch):
 
 CLOCK = """
 import types, gpu_lock
-now, sleeps = 0.0, 0
+now, later = 0.0, [1, 599, 600, 601, 1199, 1200, 1201]
 def sleep(seconds):
-    global now, sleeps
-    now, sleeps = now + 100, sleeps + 1
-    if sleeps == 13:
+    global now
+    print(seconds == gpu_lock.POLL)
+    if not later:
         sys.exit(0)
+    now = later.pop(0)
 gpu_lock.time = types.SimpleNamespace(
     monotonic=lambda: now, sleep=sleep, strftime=lambda _: f"at {now:.0f}")
 gpu_lock.main(["run", "/usr/bin/true"])
@@ -1220,6 +1375,7 @@ def test_a_waiting_run_speaks_every_ten_minutes(box):
     assert child.wait() == 0
     waits = [line for line in child.err.splitlines() if line.startswith("at ")]
     assert waits == [f"at {at} waiting for the GPU" for at in (0, 600, 1200)]
+    assert child.out.split() == ["True"] * 8
     if sys.platform == "darwin":
         assert [r[0] for r in rows(child.err)] == [str(holder.pid)] * 3
 
@@ -1312,33 +1468,80 @@ def test_this_file_starts_children_in_one_place_and_leaves_25_alone():
     assert not {"gpu_lock.run", "gpu_lock.main", "gpu_lock.held", "gpu_lock._turn"} & set(calls)
 
 
+def observe(box: Box):
+    """Starts the observer of the job lock, before the jobs: what runs already and has no flock is
+    not looked at again. What is returned ends it and gives what it saw."""
+    stop = box.path / "observed"
+    observer = box.start(box.py("observer", box.job_dir, stop))
+    until(lambda: observer.out)
+
+    def result() -> tuple[int, list[int], list[list[int]]]:
+        stop.touch()
+        assert observer.wait() == 0, observer.err
+        return json.loads(observer.out.removeprefix("up\n"))
+
+    return result
+
+
+SHARED = """
+import fcntl, os, time
+fd = os.open(sys.argv[1], os.O_RDONLY)
+if sys.argv[2] != "opens":
+    fcntl.flock(fd, fcntl.LOCK_SH)
+print("up", flush=True)
+while sys.argv[2] == "forks":
+    os.waitpid(os.fork() or os._exit(time.sleep(0.02) or 0), 0)
+time.sleep(300)
+"""
+
+
+@macos
+@pytest.mark.parametrize(("processes", "holders"), [
+    (["shares", "shares"], 2), (["shares", "forks"], 2), (["shares", "opens"], 1), (["forks"], 1),
+])  # fmt: skip
+def test_the_observer_sees_two_jobs_and_only_jobs(box, processes, holders):
+    children = [box.python(SHARED, box.job_dir, how) for how in processes]
+    until(lambda: all(child.out for child in children))
+    result = observe(box)
+    time.sleep(0.5)
+    sweeps, seen, overlaps = result()
+    assert sweeps > 1 and seen == sorted(child.pid for child in children[:holders])
+    assert {tuple(sorted(pair)) for pair in overlaps} == ({tuple(seen)} if holders == 2 else set())
+
+
 @pytest.mark.parametrize("sh", SHELLS)
 def test_many_sequences_and_jobs_by_hand_with_random_kills(box, sh):
     chance = random.Random(7)
-    launched, starts, killed = [], 0, 0
-    while starts < 400:
+    launched, killed = [], 0
+    observed = observe(box) if sys.platform == "darwin" else None
+
+    def asked() -> int:
+        refusals = sum(child.err.count("no GPU work: ") for child in launched)
+        return len(box.events("start")) + refusals
+
+    while asked() < 400 or killed <= 10:
         n = len(launched)
         if chance.random() < 0.2:
-            count = chance.choice((2, 3))
-            jobs = [shell(box.py("job", f"s{n}", "0.01")) for _ in range(count)]
+            jobs = [shell(box.py("job", f"s{n}", "0.01"))] * chance.choice((2, 3))
             launched.append(box.run("; ".join(jobs), sh))
         else:
-            count = 1
             launched.append(box.job(f"h{n}", "0.01"))
-        starts += count
-        if chance.random() < 0.1:
-            victim = chance.choice(launched[-10:])
-            if victim.running():
-                os.kill(victim.pid, chance.choice((signal.SIGTERM, signal.SIGKILL)))
-                killed += 1
+        running = [child for child in launched[-10:] if child.running()]
+        if running and chance.random() < 0.1:
+            os.kill(chance.choice(running).pid, chance.choice((signal.SIGTERM, signal.SIGKILL)))
+            killed += 1
         until(lambda: sum(c.running() for c in launched[-40:]) < 12)
-    codes = [child.wait() for child in launched]
     until(lambda: not any(c.running() or c.leaves for c in launched))
+    if observed:
+        sweeps, seen, overlaps = observed()
+        print(f"{sweeps} looks at the job lock, {len(seen)} holders, {asked()} attempts, {killed=}")
+        assert overlaps == [] and len(seen) > len(box.events("start")) / 2
+    codes = [child.wait() for child in launched]
     spans = {}
     for _, name, _, at, _ in box.events():
         spans.setdefault(name, []).append(float(at))
     spans = sorted((min(times), max(times)) for times in spans.values())
     assert all(after[0] >= before[1] for before, after in zip(spans, spans[1:], strict=False))
-    assert len(box.events("start")) > 50 and codes.count(6) > 20 and killed > 10
+    assert len(box.events("start")) > 50 and codes.count(6) > 20
     assert sum("waiting for the GPU" in child.err for child in launched) > 5
     assert box.outsider() == 0
