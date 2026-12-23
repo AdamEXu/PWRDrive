@@ -55,7 +55,8 @@ class Referee:
 def put(sim, depth: float, y: float, yaw: float = 0.0, vx: float = 0.0) -> None:
     red = sim.robot_alliance_names[0] == "red"
     q, v = sim._qpos_adr[0], sim._qvel_adr[0]
-    sim._data.qpos[q : q + 3] = sim._field.length - depth if red else depth, y, sim._home_qpos[q + 2]
+    x = sim._field.length - depth if red else depth
+    sim._data.qpos[q : q + 3] = x, y, sim._home_qpos[q + 2]
     sim._data.qpos[q + 3 : q + 7] = math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)
     sim._data.qvel[v : v + 6] = -vx if red else vx, 0.0, 0.0, 0.0, 0.0, 0.0
 
