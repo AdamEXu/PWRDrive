@@ -201,8 +201,9 @@ def test_headless_frames_writes_three_pngs_with_hud(tmp_path):
         # Below the banner and above the robot panel the HUD draws nothing.
         assert _error(frame[260:480], field[260:480]) < 0.5
     for a, b in ((0, 1), (1, 2), (0, 2)):
-        assert (fields[a] != fields[b]).any(), "the field did not change between frames"
-        assert (frames[a] != frames[b]).any()
+        for shots in (fields, frames):
+            moved = np.abs(shots[a].astype(int) - shots[b]).max()
+            assert moved > 25, "the field did not change between frames"
 
 
 def _banner_rows(frame: np.ndarray) -> int:

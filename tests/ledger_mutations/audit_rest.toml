@@ -1864,3 +1864,27 @@ new = '''
         if controls.chassis.shape != (self._n, 3):
 '''
 breaks = "every tick takes 20 ms longer: physics is at best at real time"
+
+[[mutation]]
+row = "REC-05"
+tests = ["tests/test_record_replay.py::test_replay_frame_hash_identical"]
+file = "pwrdrive/app/replay.py"
+old = '''
+            qpos_full[a : a + 3] = state.fuel_pos[b]
+'''
+new = '''
+            qpos_full[a : a + 3] = state.fuel_pos[b] + np.random.uniform(-0.02, 0.02, 3)
+'''
+breaks = "the balls of a replay are up to 2 cm off, elsewhere at every replay"
+
+[[mutation]]
+row = "REC-05"
+tests = ["tests/test_record_replay.py::test_replay_frame_hash_identical"]
+file = "pwrdrive/app/replay.py"
+old = '''
+            qpos_full[a + 3 : a + 7] = state.robot_quat[i]
+'''
+new = '''
+            qpos_full[a + 3 : a + 7] = state.robot_quat[i] + np.random.normal(0, 0.005, 4)
+'''
+breaks = "robots are turned by about half a degree, differently at every replay"

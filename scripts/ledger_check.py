@@ -40,7 +40,7 @@ BUMP_NODES = 37
 STICK_REV = "083b7e0"
 STICK_FILES = ["tests/test_flightstick.py", "tests/test_flightstick_app.py"]
 # These measure speed, so nothing else of the gate may run beside them.
-ALONE = ("tests/test_perf.py", "tests/test_perf_step5.py")
+ALONE = ("tests/test_rt_baseline.py", "tests/test_perf.py", "tests/test_perf_step5.py")
 # Run by scripts/gates/measure.sh at these gates, because they are known to fail there.
 MEASURED = {"tests/test_outline_matches_drawing.py": ("", ("G-P0",)),
             "tests/test_protrusion_collision.py": ("visible", ("G-P0",))}  # fmt: skip
