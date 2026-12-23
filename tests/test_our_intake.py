@@ -17,6 +17,7 @@ from pwrdrive.config.models import (
     ShootingConfig,
 )
 from pwrdrive.core.fuel import FuelState
+from pwrdrive.core.intake import PathState
 from pwrdrive.core.sim import Controls, Sim
 from scripts.intake_bench import Case, run
 
@@ -84,7 +85,7 @@ def test_a_ball_it_does_not_touch_does_not_move(where):
 
 def test_the_robot_takes_the_reaction_of_every_force_on_a_ball():
     sim = rig([(0.62, y, R) for y in (-0.3, -0.12, 0.05, 0.26)])
-    ours, d = sim.intake.ours, sim._data
+    ours, d = sim.intake.ours[0], sim._data
     ours.command(d, 1.0, 0.0)
     ours.speed = C.surface_speed
     d.xfrc_applied[:] = 0.0
@@ -178,7 +179,7 @@ def test_a_ball_is_not_taken_unless_the_roller_runs_inwards(how):
     for _ in range(100):
         sim.step(c)
         assert not captured(sim)
-        assert sim.intake.ours.speed < 0.5
+        assert sim.intake.ours[0].speed < 0.5
 
 
 def test_when_nothing_is_shot_it_fills_up_and_then_takes_no_more():
@@ -210,8 +211,81 @@ def test_only_ours_has_it_and_the_option_takes_it_away():
     names = lambda sim: {sim.model.geom(i).name for i in range(sim.model.ngeom)}  # noqa: E731
     extra = names(with_it) - names(without)
     assert extra and all(n.startswith("robot0_") for n in extra)
-    assert without.intake.ours is None
+    assert not without.intake.ours
     assert not names(without) - names(with_it)
+
+
+def pair(gap=1.28) -> Sim:
+    """Robots 1 and 3, both like ours, nose to nose, and two others elsewhere."""
+    at = [(2.0, 1.0, 0.0), (X0, Y0, 0.0), (14.0, 7.0, 0.0), (X0 + gap, Y0, math.pi)]
+    sides = ("blue", "red", "red", "blue")
+    robots = [RobotEntry(name=f"r{i}", alliance=sides[i], control="idle", start_pose=at[i],
+                         cameras=False) for i in range(4)]  # fmt: skip
+    sure = dict.fromkeys(("jam_rate", "jam_rate_abreast", "jam_end_rate"), 0.0)
+    sim = Sim(Config(
+        fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
+        match=MatchConfig(practice_mode=True),
+        our_intake={"robot": [1, 3]} | sure, our_shooter={"robot": [1, 3]}, robots=tuple(robots),
+    ))  # fmt: skip
+    sim.reset(0)
+    sim.start_match()
+    return sim
+
+
+def put(sim: Sim, ball: int, x: float, y: float) -> None:
+    sim._data.qpos[sim.fuel.qpos_slice(ball).start :][:3] = x, y, R
+    sim._data.qvel[sim.fuel.dof_slice(ball)] = 0.0
+    mujoco.mj_forward(sim.model, sim._data)
+
+
+def test_the_robots_named_have_it_and_no_other():
+    sim = pair()
+    assert set(sim.intake.ours) == {1, 3}
+    drawn = {sim.model.geom(g).name for g in range(sim.model.ngeom)}
+    c, common = sim.config, sim.config.shooting
+    for i in range(4):
+        ours = i in (1, 3)
+        assert (f"robot{i}_intake_roller" in drawn) == ours
+        assert sim.model.geom(f"robot{i}_intake").priority == (4 if ours else 3)
+        assert c.launch(i) is (c.our_shooter if ours else common)
+        assert c.stores_balls(i) != ours and sim.intake.flows[i] == ours
+        assert np.isfinite(sim.shooting.shooter._max_accel[i]) == ours
+        assert (c.feed_times(i)[0] < 1.0) == ours
+
+
+def test_two_rollers_on_one_ball_push_it_together():
+    sim = pair()
+    one, other = sim.intake.ours[1], sim.intake.ours[3]
+    mid = X0 + 0.64
+    put(sim, 0, mid, Y0 + 0.02)
+    d, ball = sim._data, sim.fuel.ball_bodies[0]
+    alone = []
+    for o in (one, other):
+        o.command(d, 1.0, 0.0)
+        o.speed = C.surface_speed
+        d.xfrc_applied[:] = 0.0
+        o.apply_substep(d, 0.004)
+        alone.append(d.xfrc_applied.copy())
+        o.speed = C.surface_speed
+    assert all(np.abs(f[ball, :3]).max() > 1.0 for f in alone)
+    d.xfrc_applied[:] = 0.0
+    for _ in range(3):
+        d.xfrc_applied[[one._body, other._body]] = 0.0
+        one.speed = other.speed = C.surface_speed
+        sim.intake.apply_substep(d, 0.004)
+        np.testing.assert_allclose(d.xfrc_applied, alone[0] + alone[1], atol=1e-12)
+
+
+def test_what_one_spits_out_the_other_takes_in():
+    sim = pair(gap=1.45)
+    sim.fuel.capture(sim._data, 0, 1)
+    sim.intake._s[0], sim.intake._path_state[0] = 0.3, PathState.MOVING
+    c, took = Controls.zeros(4), []
+    c.intake_active[3] = c.extake[1] = True
+    for _ in range(80):
+        sim.step(c)
+        took += [e.robot for e in sim.last_events if getattr(e, "kind", "") == "CAPTURE"]
+    assert took == [3]
 
 
 DRIVES = {

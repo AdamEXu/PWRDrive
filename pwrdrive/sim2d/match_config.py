@@ -38,7 +38,7 @@ def stores_balls(config: Config, robot: int) -> bool:
 
 def is_ours(config: Config, robot: int) -> bool:
     ours = getattr(config, "our_intake", None)
-    return ours is not None and ours.enabled and ours.robot == robot
+    return ours is not None and ours.on(robot)
 
 
 def _intake(config: Config, field) -> mg.Intake:

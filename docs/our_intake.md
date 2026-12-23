@@ -1,8 +1,11 @@
 # Our robot's intake
 
-`core/our_intake.py`, configured by `[our_intake]`. It replaces, for robot 0 only, the capture dice
-of `core/intake.py`. `enabled = false` brings the old intake back exactly;
+`core/our_intake.py`, configured by `[our_intake]`. It replaces, for the robots like ours, the capture
+dice of `core/intake.py`. `enabled = false` brings the old intake back exactly;
 `robots[0].stores_balls = true` does the same for holding balls.
+
+`robot` in `[our_intake]` and `[our_shooter]` says which robots are like ours: 0 by default, or a list,
+`robot = [0, 3, 4]`, of either alliance. Give both the same list. Those robots do not store balls.
 
 ## How it works
 
@@ -50,7 +53,7 @@ Driving past our hub through loose fuel and shooting on the way, balls scored pe
 
 ## The shooter behind it
 
-`[our_shooter]`, robot 0 only; `enabled = false` gives it the common shooter back, except the feed,
+`[our_shooter]`, robot 0 by default; `enabled = false` gives it the common shooter back, except the feed,
 which is `lane_speed` and `turret_feed` in `[our_intake]`.
 
 | | before | now |

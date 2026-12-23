@@ -851,7 +851,7 @@ def _add_robot(
         "rgba": "0.95 0.62 0.10 1",
     }
     ours = config.our_intake
-    if ours.enabled and ours.robot == entry_index:
+    if ours.on(entry_index):
         intake_attrs["priority"] = "4"
         intake_attrs["solref"] = " ".join(map(str, ours.collider_solref))
         intake_attrs["solimp"] = " ".join(map(str, ours.collider_solimp))

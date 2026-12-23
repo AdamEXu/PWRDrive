@@ -57,7 +57,7 @@ class Rig:
                 m.geom_contype[g] = m.geom_conaffinity[g] = 0
         self.sim.shooting._solid_boxes = []
         self.sim._validate_start_poses = lambda: None
-        path, ours = self.sim.intake, self.sim.intake.ours
+        path, ours = self.sim.intake, self.sim.intake.ours.get(0)
         self.feed = path._feed_speed if ours is None else ours.c.turret_feed or path._feed_speed
         self.lane = self.feed if ours is None else ours.c.lane_speed
         self.end = path._route(0).length

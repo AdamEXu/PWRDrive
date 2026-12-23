@@ -479,11 +479,10 @@ class Sim:
             int(g): i for i, g in enumerate(self._intake_geom) if g >= 0
         }
         self._intake_geom_set = self._intake_geom[self._intake_geom >= 0]
-        ours = config.our_intake
         names = ("intake_roller", "intake_plate0", "intake_plate1")
-        found = [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{ours.robot}_{n}")
-                 for n in names]  # fmt: skip
-        self._our_intake_geoms = {g: k for k, g in enumerate(found) if g >= 0}
+        found = {i: [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_{n}")
+                     for n in names] for i in range(self._n)}  # fmt: skip
+        self._our_intake_geoms = {i: gids for i, gids in found.items() if min(gids) >= 0}
         self._box_hz = config.robot_params.robot_height / 2.0
         # Cumulative damage severity in [0, 1] per collision, and the write-off latch
         # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
@@ -1317,11 +1316,10 @@ class Sim:
             pos, quat = intake_collider_pose(float(self._wrist.u[i]), self._box_hz)
             self._model.geom_pos[gid] = pos
             self._model.geom_quat[gid] = quat
-        if self._our_intake_geoms:
-            ours = self._config.our_intake
-            shapes = our_intake_geoms(ours, float(self._wrist.u[ours.robot]), self._box_hz)
-            for gid, k in self._our_intake_geoms.items():
-                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shapes[k]
+        for i, gids in self._our_intake_geoms.items():
+            shapes = our_intake_geoms(self._config.our_intake, float(self._wrist.u[i]), self._box_hz)
+            for gid, shape in zip(gids, shapes, strict=True):
+                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shape
 
     def _accumulate_intake_damage(self) -> None:
         """Grade every contact the intake collider is making and accrue damage severity.
