@@ -36,6 +36,7 @@ from pwrdrive.control.scripted import (
 from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
 from pwrdrive.control.stick import HidApi, StickReader
 from pwrdrive.control.trigger import Trigger
+from pwrdrive.others.crew import Crew, OtherDriver
 from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
@@ -255,6 +256,7 @@ def _build_sources(
     config: Config,
     keyboard: ControlSource | None,
     manager: ControllerManager | None = None,
+    seed: int | None = None,
 ) -> list[ControlSource]:
     """One control source per robot (DESIGN §4).
 
@@ -262,13 +264,15 @@ def _build_sources(
       * ``human`` whose pad slot has a controller CONNECTED -> that slot's HidSource.
       * any other ``human`` -> the keyboard, first such robot only (so the sim is drivable
         at a desk whether or not hardware is plugged in); the rest idle.
-      * ``scripted`` -> the placeholder policy.
+      * ``scripted`` -> the placeholder policy, or with ``others.strength`` above 0 a driver of
+        ``pwrdrive.others``, dealt from ``seed`` (the config's, unless the sim is reset to another).
       * else -> idle.
 
     Called again whenever the manager's connection set changes, so a pad appearing takes the
     robot over and a pad disappearing hands it back to the keyboard.
     """
     sources: list[ControlSource] = []
+    crew = Crew(config, config.seed if seed is None else seed) if config.others.strength else None
     keyboard_assigned = False
     for i, entry in enumerate(config.robots):
         if entry.control == ControlSourceKind.HUMAN:
@@ -280,6 +284,8 @@ def _build_sources(
                 keyboard_assigned = True
             else:
                 sources.append(IdleSource())
+        elif entry.control == ControlSourceKind.SCRIPTED and crew is not None:
+            sources.append(crew.source(i))
         elif entry.control == ControlSourceKind.SCRIPTED:
             sources.append(ScriptedSource(config.robot_params, str(entry.alliance.value)))
         else:
@@ -339,6 +345,8 @@ def _source_labels(
             labels.append(src.label)
         elif isinstance(src, ScriptedSource):
             labels.append("scripted")
+        elif isinstance(src, OtherDriver):
+            labels.append(src.role)
         else:
             labels.append("idle")
     return labels
@@ -387,10 +395,14 @@ def _controls_from_sources(
             src = auton_sources[i]
             if src is None:
                 continue  # idle auton: leave zeros (robot stands still in AUTO).
+            if isinstance(teleop_src, OtherDriver):
+                src = teleop_src
         else:
             src = teleop_src
         if isinstance(src, (ScriptedSource, AutonShootSource)):
             src.observe(observe_from_state(state, i))
+        elif isinstance(src, OtherDriver):
+            src.observe(state)
         cmd = src.poll()
         controls.chassis[i, 0] = cmd.vx
         controls.chassis[i, 1] = cmd.vy
@@ -400,6 +412,10 @@ def _controls_from_sources(
         controls.shoot[i] = cmd.shoot
         if cmd.stow:
             controls.wrist_cmd[i] = WRIST_CMD_TOP
+        if cmd.aim is not None:
+            if controls.aim is None:
+                controls.aim, controls.fires = np.full((n, 2), np.nan), np.zeros(n, dtype=bool)
+            controls.aim[i], controls.fires[i] = cmd.aim, True
     return controls
 
 

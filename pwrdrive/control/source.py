@@ -26,6 +26,8 @@ class RobotCommand:
     # app translates this to Controls.wrist_cmd; the driver-facing intent stays a bool so
     # `control/` keeps no dependency on `core`.
     stow: bool = False
+    # Field point the turret aims at. With one, `shoot` alone says when a ball leaves.
+    aim: tuple[float, float] | None = None
 
 
 @runtime_checkable
