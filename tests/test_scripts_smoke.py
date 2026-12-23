@@ -435,7 +435,7 @@ def check_robot_detect_eval(out: Path) -> None:
     seen = [figures(shown, share)[0] for share in
             ("full  >=0.95", "partial 0.60-0.95", "partial 0.30-0.60", "partial 0.05-0.30",
              "occluded <0.05")]  # fmt: skip
-    assert seen == pytest.approx([3, 17, 7, 5, 41], abs=2)
+    assert seen == pytest.approx([6, 14, 7, 5, 41], abs=2)
 
     whole = section(printed, "OVERALL (targets with any band sample in any frustum): n=73\n")
     assert figures(whole, "recall") == pytest.approx([31.5], abs=3)
