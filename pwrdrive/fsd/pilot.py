@@ -15,7 +15,18 @@ from pwrdrive.core.model import load_field
 
 from . import shifts
 from .field_map import FieldMap
-from .goals import CRUISE, MUZZLE, REACHED_M, Goal, Goals, Kind, Plan, aim_for, in_the_air
+from .goals import (
+    CRUISE,
+    FIRING_SPEED,
+    MUZZLE,
+    REACHED_M,
+    Goal,
+    Goals,
+    Kind,
+    Plan,
+    hub_shot,
+    in_the_air,
+)
 from .lookahead import OUTLINE, candidates, choose, steer, way_out
 from .path import Path, make_path
 
@@ -25,7 +36,6 @@ TOP_SPEED = 3.0
 TRENCH_SPEED = 2.4
 BESIDE_SPEED = 1.0  # as close to a structure as the robot can turn
 PICKUP_SPEED = 1.0  # above this the intake starts to bounce balls away
-FIRING_SPEED = 1.3  # with a ball due at the hub; faster and the shots miss
 IN_THE_HUB = 0.45  # m from the middle of the opening, which is 0.53 m in radius
 TURN_RATE = 5.0
 REACT_S = 0.15  # s before a new command has moved the robot: the wheels steer first
@@ -322,7 +332,10 @@ class Pilot:
         if after >= to_end:
             return False
         if self.goals.may_launch(x, y, math.pi / 4):
-            return self._counts(state, x, y, after)
+            step = np.subtract(self._ahead(after + 0.1), (x, y)) / 0.1
+            vel = step * min(1.0, FIRING_SPEED / max(float(np.hypot(*step)), 1e-6))
+            can, _ = hub_shot((x, y), tuple(vel), self._hub[:2], self._rise)
+            return can and self._counts(state, x, y, after)
         return to_end - after > LAST_PASS and self.goals.can_pass(x, y)
 
     def _point(self, state, x: float, y: float, yaw: float) -> None:
@@ -351,7 +364,7 @@ class Pilot:
                 self._counts(state, x, y, wait) or g.landing(x, y) is None)  # fmt: skip
         vel = tuple(float(v) for v in state.robot_vel[self.robot, :2])
         if self._at_hub:
-            self._aim = aim_for((x, y), vel, self._hub[:2], self._rise)
+            _, self._aim = hub_shot((x, y), vel, self._hub[:2], self._rise)
         else:
             self._aim = g.pass_aim(x, y, vel, self._rise)
         self._fire = bool(self._held and self._may_fire(state))
@@ -494,8 +507,13 @@ class Pilot:
                 cap[mouth] = np.minimum(cap[mouth], BESIDE_SPEED)
         if self._at_hub and self._held and state.tick > self._due - SOON:
             yaw = float(state.robot_pose[self.robot, 2])
-            zone = np.array([self.goals.may_launch(*q, yaw) for q in pts])
-            cap[zone] = np.minimum(cap[zone], FIRING_SPEED)
+            ways = np.gradient(pts, axis=0)
+            ways /= np.maximum(np.hypot(*ways.T), 1e-6)[:, None]
+            for k, q in enumerate(pts):
+                fast = tuple(cap[k] * ways[k])
+                if (cap[k] > FIRING_SPEED and self.goals.may_launch(*q, yaw)
+                        and not hub_shot(q, fast, self._hub[:2], self._rise)[0]):  # fmt: skip
+                    cap[k] = FIRING_SPEED
         return cap
 
     def _follow(self, state, x, y, yaw, robots) -> Drive:

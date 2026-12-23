@@ -18,7 +18,7 @@ from pwrdrive.core.shooting import ShotEvent
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd import shifts
 from pwrdrive.fsd.field_map import HALF
-from pwrdrive.fsd.goals import aim_for, in_the_air
+from pwrdrive.fsd.goals import FIRING_SPEED, aim_for, hub_shot, in_the_air
 from pwrdrive.fsd.rig import Rig, mirrored
 from pwrdrive.fsd.shown import overlay
 from pwrdrive.record import ParquetRecorder, SessionReader
@@ -315,6 +315,25 @@ def test_the_intake_runs_only_for_balls_that_will_be_launched_to_some_use(monkey
         monkeypatch.setattr(pilot, "_ahead", lambda after, spot=spot: spot)
         state = SimpleNamespace(match=told(clock, RED))
         assert pilot._useful(state, 2.2) == use, (spot, clock)
+
+
+def test_what_the_shooter_can_do_decides_where_balls_are_taken_in_and_how_it_drives(monkeypatch):
+    rig = at("blue", 32.0, False)
+    pilot = rig.pilot
+    hub = pilot.hub_xy
+    monkeypatch.setattr(pilot, "_ahead", lambda after: (2.0 + after, 4.0))
+    state = SimpleNamespace(match=told(32.0, RED))
+    assert pilot._useful(state, 1.0)
+
+    def not_towards(start, vel, to, rise):
+        return np.dot(vel, np.subtract(to, start)) <= 0.0, tuple(to)
+
+    monkeypatch.setattr("pwrdrive.fsd.pilot.hub_shot", not_towards)
+    assert not pilot._useful(state, 1.0)
+    monkeypatch.setattr(pilot, "_ahead", lambda after: (3.0 - after, 4.0))
+    assert pilot._useful(state, 1.0)
+    assert not hub_shot((hub[0] - 1.4, hub[1]), (0.0, 0.0), hub, 1.4)[0]
+    assert hub_shot((hub[0] - 2.5, hub[1]), (FIRING_SPEED, 0.0), hub, 1.4)[0]
 
 
 @pytest.fixture

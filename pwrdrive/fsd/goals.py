@@ -38,6 +38,7 @@ PASS_FAR = 10.2  # m from our wall, the farthest ball fetched for a pass
 ACROSS = 4.0  # s, the price of driving home past where no pass can be made
 SHADOW = 0.6  # m a ball lies clear of where the hub is in the way: the robot moves on with it
 NEAREST = 1.5  # m, the shortest distance the shooter is set for
+FIRING_SPEED = 1.3  # m/s, faster and shots at the hub miss
 SHORTEST = 2.0  # m, the shortest pass
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 LANDS = 0.35  # m inside the edges of our zone that a pass must come down
@@ -105,6 +106,14 @@ def aim_for(start, vel, to, rise: float, carry: float = 0.0) -> tuple[float, flo
         t = float(ballistics.flight_time(math.hypot(ax, ay)))
         ax, ay = dx + vel[0] * t, dy + vel[1] * t
     return start[0] + ax, start[1] + ay
+
+
+def hub_shot(start, vel, hub, rise: float) -> tuple[bool, tuple[float, float]]:
+    """Whether a ball launched at the hub from here, moving like this, can go in, and the point to
+    aim at. The one place that knows: where balls are collected, how fast the robot drives with one
+    due and where the turret points all follow it."""
+    can = math.dist(start, hub) > NEAREST and math.hypot(*vel) < FIRING_SPEED + 0.01
+    return can, aim_for(start, vel, hub, rise)
 
 
 class Goals:

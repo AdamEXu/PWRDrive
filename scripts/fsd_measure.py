@@ -56,6 +56,8 @@ HANG_S = 1.0  # s under SLOW on a bump or in a trench mouth
 HUB_M = 1.2  # m from the middle of the opening: a ball that comes down this near was shot at it
 COUNTS_S = 3.0  # s after a hub goes off in which FUEL still counts (section 6.5)
 AT_CHANGE = 6.0  # s either side of a hub change a wasted shot is put down to it
+SLOW = 0.3  # m/s, below which the robot counts as standing
+WAYS = ("towards", "across", "away", "still")
 WAITING = 25  # ticks at the muzzle after which a ball is being held
 
 
@@ -75,6 +77,7 @@ class Rules:
         self.moving: dict[int, str] = {}
         self.aimed: dict[int, bool] = {}  # shots at the hub in the air: launched legally
         self.shot: dict[int, tuple] = {}
+        self.way: dict[int, str] = {}  # how the robot was driving as each left
         self.taken: dict[int, bool] = {}  # balls inside: taken in at home
         self.from_us: dict[int, bool] = {}  # balls we have taken in: brought to our side by us
         self.ready: Counter = Counter()  # ticks each ball inside has been at the muzzle
@@ -85,11 +88,22 @@ class Rules:
     def _ours(self, x):
         return x <= self.zone[2] if self.side else x >= self.zone[0]
 
+    def _driving(self, st) -> str:
+        to = self.hub - st.robot_pose[0, :2]
+        v = st.robot_vel[0, :2].astype(float)
+        speed, closing = float(np.hypot(*v)), float(v @ to / np.hypot(*to))
+        if speed < SLOW:
+            return "still"
+        if abs(closing) < 0.5 * speed:
+            return "across"
+        return "towards" if closing > 0.0 else "away"
+
     def _at_hub(self, ball: int) -> None:
         legal, on, whole = self.shot[ball]
         key = "legal" if legal else "illegal"
         self.count[f"hub_{key}_{'on' if on else 'off'}"] += 1
         self.count["hub_across"] += legal and not whole
+        self.count[f"shots_{self.way[ball]}"] += 1
         self.aimed[ball] = legal
 
     def _waste(self, now: float, why: str) -> None:
@@ -125,6 +139,7 @@ class Rules:
                 self.taken.pop(ball, None)
                 self.ready.pop(ball, None)
                 self.shot[ball] = legal, on, whole
+                self.way[ball] = self._driving(was)
                 if ballistics.opening_pass(fl.p0, fl.v0, self.hub, 1.8288, HUB_M)[0]:
                     self._at_hub(ball)
                 else:
@@ -145,6 +160,7 @@ class Rules:
                     self._at_hub(ball)
                     self.count["passes"] -= 1
                 self.moving.pop(ball, None)
+                self.count[f"missed_{self.way[ball]}"] += 1
                 self._waste(now, "missed" if self.aimed.pop(ball) else "outside")
         self._balls(was, st, on)
         self._inside(st, on, legal, now)
@@ -208,7 +224,8 @@ class Rules:
                 "passed_off", "pushed_off", "passed_on", "pushed_on", "brought_scored",
                 "inside_left_zone", "left_zone_stuck",
                 "inside_hub_off", "hub_off_stuck", "inside_at_end", "held_back",
-                "others_illegal")  # fmt: skip
+                "others_illegal", *(f"{k}_{w}" for w in WAYS for k in ("shots", "missed"))
+                )  # fmt: skip
         return {k: c[k] for k in keys} | {
             "credited": len(self.credited),
             "per_minute_on": round(len(self.credited) / max(minutes, 1e-6), 1),
@@ -593,6 +610,10 @@ RULES = {
     "inside_at_end": "inside at the end of the match",
     "held_back": "at the muzzle for over 0.5 s",
     "others_illegal": "other robots, into their hub from outside",
+    "shots_towards": "shots at the hub, driving towards it", "missed_towards": "  missed",
+    "shots_across": "shots at the hub, driving across", "missed_across": "  missed",
+    "shots_away": "shots at the hub, driving away", "missed_away": "  missed",
+    "shots_still": "shots at the hub, under 0.3 m/s", "missed_still": "  missed",
 }  # fmt: skip
 
 
