@@ -322,6 +322,7 @@ class ShootingSystem:
         match_start_tick: int = 0,
         yaw_rate: np.ndarray | None = None,
         vel: np.ndarray | None = None,  # (N,2) world chassis velocity (lead comp + ball carry)
+        powered: bool = True,  # False: flywheels and turrets get no command and stay as they are
     ) -> list[ShotEvent]:
         """Advance shooting by one control tick. Returns the events emitted this tick.
 
@@ -359,7 +360,8 @@ class ShootingSystem:
         omega = np.zeros(self._n) if yaw_rate is None else np.asarray(yaw_rate, dtype=float)
         self._yaw_rate = omega
         dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), vel)
-        self.shooter.update(dist, bearing, armed)
+        if powered:
+            self.shooter.update(dist, bearing, armed)
 
         # 1) Move every ball in the air along its arc; resolve the ones whose arc ended.
         events.extend(self._advance_flights(data, tick, fsm))

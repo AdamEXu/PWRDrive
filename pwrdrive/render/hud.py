@@ -77,6 +77,7 @@ _ACCENT_GO = (60, 200, 80)  # green — free-drive / TELEOP go
 _ACCENT_LOCK = (235, 90, 70)  # red — control locked (AUTO)
 _ACCENT_WARN = (235, 205, 55)  # yellow — match over / attention
 _BANNER_BG = (10, 11, 15)
+_FSD = (80, 220, 255)
 
 # The keybinding/help overlay text (deliverable 3). One line each; the mechanism-legality
 # lines spell out what the real game requires so a first-time driver isn't guessing.
@@ -93,6 +94,8 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("H / ?", "toggle this help overlay"),
     ("ESC", "quit"),
 )
+_HELP_FSD = ("T", "self-driving on / off; driving yourself also turns it off")
+_HELP_M_DISABLED = "start / restart the match (your robot is disabled until you press it)"
 _HELP_HEADER = "PWRDRIVE — KEYS & RULES"
 # AUTO-behavior footer, per match.strict_auto_lockout (DESIGN §4).
 _HELP_FOOTER_STRICT = (
@@ -101,6 +104,16 @@ _HELP_FOOTER_STRICT = (
 _HELP_FOOTER_SANDBOX = (
     "AUTO (first 20s): YOU keep driving (sandbox). match.strict_auto_lockout=true for FMS parity."
 )
+
+
+def help_lines(practice_drive: bool, fsd: bool = False) -> list[tuple[str, str]]:
+    lines = [
+        (key, _HELP_M_DISABLED if key == "M" and not practice_drive else desc)
+        for key, desc in _HELP_LINES
+    ]
+    if fsd:
+        lines.insert(next(i for i, (key, _) in enumerate(lines) if key == "M"), _HELP_FSD)
+    return lines
 
 
 def hub_schedule_line(game_data_latched: bool, period: int, game_data: int) -> str | None:
@@ -149,6 +162,8 @@ class HudOverlayState:
     # through AUTO (drives the banner wording in sandbox mode).
     strict_auto: bool = True
     auto_human: bool = False
+    # False: every robot is disabled until M starts the match (match.practice_drive).
+    practice_drive: bool = True
     # --- shot feedback (never silent again; app-driven from the shooting event stream) ---
     # A one-line refusal/miss reason shown by the robot status area, or None.
     shot_msg: str | None = None
@@ -165,6 +180,13 @@ class HudOverlayState:
     # just above each so the driver can find their robot at a glance — nothing on the field
     # said which robot was theirs before (reviewer's "which robot is YOU" gap).
     you_markers: tuple = ()
+    # Self-driving: the planned path as world points, the current goal and the one after it as
+    # (x, y, label), and one line of status. While it is off only the stance is drawn, and
+    # without `--fsd` not even that.
+    fsd_path: tuple = ()
+    fsd_goals: tuple = ()
+    fsd_status: str | None = None
+    fsd_stance: str | None = None
 
 
 class HudRenderer:
@@ -328,6 +350,7 @@ class HudRenderer:
         # Muzzle flashes / tracers / hub pulses in field coordinates, mapped through the
         # same ortho framing the top-down camera uses. Drawn first so panels sit on top.
         if self._world_marks:
+            self._fsd_marks(surf, w, h, ov)
             self._shot_marks(surf, w, h, ov)
             # "YOU" chevron over each human-driven robot (find-your-robot marker). Under the
             # panels (like the shot marks) but over the field, so it sits with the robot.
@@ -374,6 +397,12 @@ class HudRenderer:
         # the sim's own match block, so live/replay/headless all agree.
         self._phase_banner(surf, w, h, m, ov)
 
+        for text, color, y in ((ov.fsd_status, _FSD, h - 74), (ov.fsd_stance, _DIM, h - 40)):
+            if text:
+                width = self._text_w(self._font_small, text) + 24
+                self._panel(surf, (w // 2 - width // 2, y, width, 30))
+                self._blit_text(surf, text, self._font_small, color, (w // 2, y + 4), center=True)
+
         # --- persistent "H = help" corner hint -----------------------------------------
         self._blit_text(
             surf, "H = help", self._font_tiny, _DIM, (w - 10, 8), right=True
@@ -389,6 +418,19 @@ class HudRenderer:
             self._help_overlay(surf, w, h, ov)
 
         return surf
+
+    def _fsd_marks(self, surf, w, h, ov: HudOverlayState) -> None:
+        pg = self._pygame
+        if len(ov.fsd_path) > 1:
+            px = [self._world_to_px(w, h, float(x), float(y)) for x, y in ov.fsd_path]
+            pg.draw.lines(surf, (10, 30, 40), False, px, 9)
+            pg.draw.lines(surf, _FSD, False, px, 5)
+        for k, (x, y, label) in enumerate(ov.fsd_goals):
+            at = self._world_to_px(w, h, float(x), float(y))
+            color = _FSD if k == 0 else _DIM
+            pg.draw.circle(surf, (10, 30, 40), at, 17, 7)
+            pg.draw.circle(surf, color, at, 15, 3)
+            self._blit_text(surf, label, self._font_small, color, (at[0], at[1] + 18), center=True)
 
     # -- shot feedback (world marks + reason line) ---------------------------------------
 
@@ -522,15 +564,24 @@ class HudRenderer:
         if state_code == 0:  # PRE-MATCH
             # Pulsing prompt: brightness eased by the app-driven triangle-wave phase.
             g = int(150 + 90 * pulse)
+            headline, until_then, accent = (
+                ("PRESS  M  TO START MATCH", "free drive until then", _ACCENT_GO)
+                if ov.practice_drive
+                else (
+                    "ROBOT DISABLED  ·  PRESS  M  TO START MATCH",
+                    "it cannot move until then",
+                    _ACCENT_LOCK,
+                )
+            )
             self._banner(
                 surf,
                 w,
                 y,
                 [
-                    ("PRESS  M  TO START MATCH", self._font_med, (g, g, 90)),
-                    ("free drive until then  ·  H for help  ·  R resets", self._font_small, _DIM),
+                    (headline, self._font_med, (g, g, 90)),
+                    (f"{until_then}  ·  H for help  ·  R resets", self._font_small, _DIM),
                 ],
-                _ACCENT_GO,
+                accent,
             )
         elif state_code == 1:  # AUTO — lockout (FMS parity) or sandbox driving (DESIGN §4)
             remaining = max(_AUTO_DURATION - float(m.elapsed), 0.0)
@@ -610,7 +661,10 @@ class HudRenderer:
         strict = ov.strict_auto if ov is not None else True
         footer = _HELP_FOOTER_STRICT if strict else _HELP_FOOTER_SANDBOX
         wrapped: list[tuple[str, list[str]]] = [
-            (key, self._wrap(desc, self._font_tiny, desc_w) or [""]) for key, desc in _HELP_LINES
+            (key, self._wrap(desc, self._font_tiny, desc_w) or [""])
+            for key, desc in help_lines(
+                ov is None or ov.practice_drive, ov is not None and ov.fsd_stance is not None
+            )
         ]
         line_h = self._font_tiny.get_height() + 2
         row_gap = 8

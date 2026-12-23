@@ -136,7 +136,7 @@ def test_without_the_fsd_cap_the_wheel_does_nothing_and_the_stick_drives():
         r.loop(3)
         r.loop(press=True)
         for _ in range(20):
-            r.loop(roll=0.02)
+            r.loop(roll=4)
             assert r.robot.drive == Drive.HUMAN and r.world.mode == Mode.HUMAN
         assert r.said == [] and r.robot.fsd.offense == 0 and r.refusals() == []
         r.loop(30, y=1.0)
@@ -287,12 +287,12 @@ def test_every_live_command_arrives_after_the_robots_own_delay(delay):
 
 @needs_driver
 def test_a_roll_between_two_loops_is_followed_report_by_report():
-    with Rig(Planner(), wheel=TrimWheel(gain=50.0)) as r:
+    with Rig(Planner(), wheel=TrimWheel(step=10)) as r:
         r.loop(5)
-        for r.axis in (0.4, 0.8, -0.79):
+        for r.count in (501, 502, 499, 500, 501, 497, 498, 499):
             r.put()
         r.tick()
-        assert r.robot.fsd.offense == 60
+        assert r.robot.fsd.offense == 30
 
 
 @needs_driver
@@ -301,11 +301,11 @@ def test_the_wheel_moved_while_unplugged_does_not_move_the_stance():
         r.loop(5)
         r.unplug()
         r.replug()
-        r.axis = 0.0595
+        r.count += 30
         r.put()
         r.tick()
         assert r.robot.fsd.offense == 0
-        r.loop(roll=0.0205)
+        r.loop(roll=4)
         assert r.robot.fsd.offense == 20
 
 
@@ -314,11 +314,11 @@ def test_a_gap_in_the_reports_between_two_loops_does_not_move_the_stance():
     with Rig(Planner()) as r:
         r.loop(5)
         r.now += 101 * MS
-        r.axis = 0.0595
+        r.count += 30
         r.put()
         r.robot.loop()
         assert r.robot.fsd.offense == 0
-        r.loop(roll=0.0205)
+        r.loop(roll=4)
         assert r.robot.fsd.offense == 20
 
 
@@ -371,15 +371,14 @@ def test_a_sample_is_stale_after_100_ms_and_not_at_100_ms():
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
-def test_gain_and_window_must_be_finite(bad):
-    for field in ("gain", "double_press_s"):
-        with pytest.raises(ValueError, match="finite"):
-            TrimWheel(**{field: bad})
+def test_the_window_must_be_finite(bad):
+    with pytest.raises(ValueError, match="finite"):
+        TrimWheel(double_press_s=bad)
 
 
-@pytest.mark.parametrize("flag", ["--stick-stance-gain", "--stick-double-press-s"])
-def test_the_command_line_refuses_nan(flag):
-    done = subprocess.run([sys.executable, "-m", "pwrdrive.dash_sim", "--stick", f"{flag}=nan"],
+def test_the_command_line_refuses_nan():
+    done = subprocess.run([sys.executable, "-m", "pwrdrive.dash_sim", "--stick",
+                           "--stick-double-press-s=nan"],
                           capture_output=True, text=True, timeout=60)  # fmt: skip
     assert done.returncode == 2 and "finite" in done.stderr, done.stderr
 

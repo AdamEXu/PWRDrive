@@ -31,6 +31,7 @@ make assets                                      # (once) build the CAD meshes �
 
 uv run pwrdrive run                              # window, keyboard-driven (WASD, ESC quits)
 uv run pwrdrive run --config configs/battleroom.toml   # full 6-robot 3v3, HID controllers
+uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd  # self-driving on T or two trim wheel presses
 
 uv run pwrdrive run --record                     # record to sessions/<ts>_<seed>.parquet
 uv run pwrdrive run --record my_run.parquet      # ...to a chosen path
@@ -195,7 +196,7 @@ deadband. `--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis`
 and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one.
 
 The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
-press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.35 s apart
+press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.45 s apart
 (`--stick-double-press-s`) engage FSD's own play from HUMAN behind the engage check of a
 `fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
 first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
@@ -209,16 +210,20 @@ cancel counts however late it is read. The stick takes over at any time. With `-
 wheel does nothing. A refused engage goes out on `/dash/fsd/refusal` with source 0 and
 changes nothing else on NT; the reason in words goes to the log and, with `--record`, to
 `debug/stick`. The dashboard's `fsd.goto` still engages a go-to-then-stop trip.
-Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot
-is PARKED): the wheel is an endless encoder on axis 7 (the Dial, `--stick-trim-axis`) that
-wraps from +1 to -1, its change from report to report is taken the short way round the seam (none
-across a lost stick or 100 ms without a report), added up over the loop, scaled by
-`--stick-stance-gain` (1000 points per unit of axis, a guess until a roll is measured; negative
-reverses it) and sent in whole steps of `--stick-stance-step` (5), the rest carried. The stance
-is echoed on `/dash/fsd` and changes nothing in how FSD drives on this branch. Version 3's own
-play, once engaged, ran 30 s from each of 24 spots our human-like driver left it, with no crash
-and no end; the engage check refused 13 of those 24 starts, all for the safety filter stopping or
-replacing the first plan within 1.5 s.
+The switch bounces, so a press within 40 ms of the last release is not one.
+
+Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot is
+PARKED), by `--stick-stance-step` points a detent (5, so 40 detents from full defense to full
+offense; negative reverses it). UP is defense. The wheel is an endless counter on axis 7 (the Dial,
+`--stick-trim-axis`) that the stick itself miscounts: rolled DOWN it also counts backwards, the more
+the faster. `pwrdrive/trim_wheel.py`, which the MuJoCo simulator's `--flightstick` uses too,
+therefore reads a roll as strokes, which end after 120 ms without a change. A stroke is DOWN if at
+least 30% of its changes are, whatever their sum. DOWN shows as it rolls; UP shows when the stroke
+ends, or after 8 changes if none counted DOWN. A lost stick or 100 ms without a report ends the
+stroke, and what the wheel did meanwhile is not counted. The stance is echoed on `/dash/fsd` and
+changes nothing in how FSD drives on this branch. Version 3's own play, once engaged, ran 30 s from
+each of 24 spots our human-like driver left it, with no crash and no end; the engage check refused
+13 of those 24 starts, all for the safety filter stopping or replacing the first plan within 1.5 s.
 
 A thread reads every report (`pwrdrive/dash_sim/stick.py`). Each 20 ms loop takes all of them at
 once, so that axes and presses are of one moment, and drives by the newest, zero input if it is
@@ -664,6 +669,11 @@ so recordings are self-describing. Point at one with `--config path.toml`.
   actually reach for, all commented out (so it yields the code defaults). Start here.
 - [`configs/battleroom.toml`](configs/battleroom.toml) — a complete, heavily-commented
   6-robot 3v3 setup with meshes + camera feeds on.
+- [`configs/boxes.toml`](configs/boxes.toml),
+  [`configs/battleroom-boxes.toml`](configs/battleroom-boxes.toml): one robot, or the
+  battleroom's six, in box visuals and run as on a real field. Every robot is disabled until
+  **M** starts the match, and ours stands still through AUTO. `--practice` allows driving
+  before the match.
 
 The tunables you'll touch most:
 
@@ -678,7 +688,7 @@ The tunables you'll touch most:
 | `[mechanism]` | `path_capacity`, `transit_time`, `jam_*_rate`, `path_points`, `impact_min_force` | Flow-through "intestine": path size, transit, jam rates, the route through the robot, intake-impact threshold |
 | `[shooting]` | `manual_fire`, `policy`, `turret_offset`, `muzzle_radius`, `hub_opening_z`, `opening_radius`, `fire_rate` | Where the ball leaves from and what it has to hit. No validity gates — the robot code has none |
 | `[controls]` | `stick_layout` | Gamepad sticks: `"4765"` (default, LEFT rotate / RIGHT translate) or `"standard"` |
-| `[match]` | `practice_mode`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
+| `[match]` | `practice_mode`, `practice_drive`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; driving before the match (false = every robot disabled until M, `--practice` overrides); AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
 | `[[robots]]` | `control`, `auton`, `alliance`, `pad`, `start_pose` | Per-robot TELEOP source (`human`/`scripted`/`idle`), AUTO routine (`scripted:auton_shoot`/`idle`), color, controller slot, spawn |
 | `[render]` | `meshes`, `feeds_on`, `feed_fps` | Real CAD meshes + camera feeds vs. fast primitives |
 

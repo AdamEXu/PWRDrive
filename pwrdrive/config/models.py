@@ -1390,6 +1390,10 @@ class MatchConfig(BaseModel):
     # not run until the user starts it (M key / --auto-start); free driving is allowed in
     # PRE_MATCH. When False, the match starts automatically at reset (tick 0 = AUTO).
     practice_mode: bool = True
+    # False = every robot is disabled until the match starts, as on a real field. True = the
+    # driver may drive freely in PRE_MATCH. `pwrdrive run --practice` forces it True.
+    # Left out of a dump while True, so the config in a default session's header is unchanged.
+    practice_drive: bool = Field(default=True, exclude_if=bool)
     # AUTO-period human lockout (DESIGN §4). The REAL field's only requirement is that no
     # HUMAN input drives a robot during AUTO — in this sandbox the human IS the point, so
     # the default is False: a human-teleop robot may be driven through AUTO (its input

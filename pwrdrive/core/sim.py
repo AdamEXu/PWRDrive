@@ -690,6 +690,8 @@ class Sim:
         self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
         self._wrist_down = self._wrist.deployed(self._wrist_p)
         self._flywheel.reset_where(np.ones(self._n, bool), self._power_p)
+        if self._starts_disabled:
+            self._flywheel.rpm[:] = 0.0
         self._accessory_a[:] = 0.0
         self._shots_this_tick[:] = 0.0
         self._drivetrain.reset()
@@ -738,7 +740,10 @@ class Sim:
 
         mujoco.mj_forward(self._model, self._data)
         # Flywheel + turret start from the SETTLED pose, not the pre-settle one.
-        self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
+        if self._starts_disabled:
+            self._shooting.shooter.spin_down()
+        else:
+            self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
@@ -815,6 +820,17 @@ class Sim:
     @property
     def match_running(self) -> bool:
         return self._match_running
+
+    @property
+    def _starts_disabled(self) -> bool:
+        m = self._config.match
+        return m.practice_mode and not m.practice_drive
+
+    @property
+    def disabled_before_match(self) -> bool:
+        """Every robot is disabled: the match has not started and practice driving is off."""
+        waiting = not self._match_running and (self._fsm is None or self._fsm.tick < 0)
+        return self._starts_disabled and waiting
 
     @property
     def fsm(self) -> MatchFSM | None:
@@ -901,15 +917,17 @@ class Sim:
         wp = self._wrist_p
         auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_mid)
         cmd = self._wrist_cmd(gated)
-        self._wrist.command(
-            np.select(
-                [cmd == WRIST_CMD_BOTTOM, cmd == WRIST_CMD_MIDDLE, cmd == WRIST_CMD_TOP],
-                [wp.u_bottom, wp.u_mid, wp.u_top],
-                default=auto_sp,
-            ),
-            wp,
-        )
-        self._wrist.advance(TICK_DT, wp)
+        disabled = self.disabled_before_match
+        if not disabled:
+            self._wrist.command(
+                np.select(
+                    [cmd == WRIST_CMD_BOTTOM, cmd == WRIST_CMD_MIDDLE, cmd == WRIST_CMD_TOP],
+                    [wp.u_bottom, wp.u_mid, wp.u_top],
+                    default=auto_sp,
+                ),
+                wp,
+            )
+            self._wrist.advance(TICK_DT, wp)
         self._wrist_down = self._wrist.deployed(wp)
         fire_requests = self._intake.tick(
             self._data,
@@ -938,6 +956,7 @@ class Sim:
                     match_start_tick=self._match_start_tick,
                     yaw_rate=self._yaw_rates(),
                     vel=self._robot_planar_vel(),
+                    powered=not disabled,
                 )
             )
             # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
@@ -1075,7 +1094,8 @@ class Sim:
             (the sandbox default) a HUMAN-teleop robot is exempt from the idle-auton
             zeroing: the human drives through AUTO and their commands pass through.
           * POST_MATCH: robots disable at match end -> human-source robots are zeroed.
-          * PRE_MATCH (practice): everything passes through (free driving).
+          * PRE_MATCH: everything passes through (free driving), unless
+            ``match.practice_drive`` is off: then every robot is zeroed, and brakes to rest.
         """
         # Default: every robot's mechanism is enabled (path advances + auto-fires). A robot
         # whose controls are fully zeroed this period is DISABLED — its flow-through mechanism
@@ -1099,6 +1119,8 @@ class Sim:
                 mask = self._auton_is_idle & ~self._is_human
         elif post_match:
             mask = self._is_human  # driver control disabled at match end.
+        elif self.disabled_before_match:
+            mask = np.ones(self._n, dtype=bool)
         else:
             return controls  # TELEOP / PRE_MATCH: pass through.
 
