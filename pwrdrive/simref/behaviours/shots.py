@@ -1,16 +1,17 @@
 """Shots, passes and what the hub does with a ball. Balls are put at the muzzle, so nothing here
-depends on the intake."""
+depends on the intake, except for shots in a row: those come through the robot, at its own pace."""
 
 import math
 
 import numpy as np
 
 from ..api import FIELD, FLYING, HELD, IN_HUB
-from ..scenario import AT_MUZZLE, DT, Robot
+from ..scenario import AT_MOUTH, AT_MUZZLE, DT, Robot
 from .base import (
     ALL,
     BLUE_HUB,
     HUB_TOP,
+    INTAKE,
     MID,
     RULES,
     WIDTH,
@@ -128,13 +129,14 @@ class Still:
         "wheel speed lost": ("rpm", 25.0),
     },
     runs=32,
+    stale=(INTAKE,),
 )
 class Burst:
     @staticmethod
     def make(c, rng):
         robot = Robot("blue", (*place(rng, 3.0), rng.uniform(-math.pi, math.pi)))
-        gives = [(70 + 3 * k, 0, AT_MUZZLE) for k in range(8)]
-        return scenario(320, [robot], spare=8, gives=gives)
+        gives = [(70 + 10 * k, 0, AT_MOUTH) for k in range(8)]
+        return scenario(400, [robot], spare=8, gives=gives, schedule=[go(0, 0, intake=True)])
 
     @staticmethod
     def measure(rec):
@@ -314,18 +316,18 @@ class Pass:
     @staticmethod
     def make(c, rng):
         r, v = float(c.split()[0]), 1.5 if "driving" in c else 0.0
-        a = math.pi + math.radians(rng.uniform(-10, 10))
-        x, y = MID[0] + 2.0, 2.0 + rng.uniform(-0.5, 0.5)
+        a = math.pi + math.radians(rng.uniform(0 if v else -10, 10))  # past the hub, not into it
+        x, y = MID[0] + 2.0, 2.2 + rng.uniform(-0.2, 0.2) if v else 2.0 + rng.uniform(-0.5, 0.5)
         to = (x + r * math.cos(a), y + r * math.sin(a))
-        robot = Robot("blue", (x, y - v * 1.6, rng.uniform(-1, 1)), vel=(0.0, v, 0.0))
-        row = lambda t, on: go(t, 0, 0.0, v, shoot=on)  # noqa: E731
+        robot = Robot("blue", (x, y + v * 1.6, rng.uniform(-1, 1)), vel=(0.0, -v, 0.0))
+        row = lambda t, on: go(t, 0, 0.0, -v, shoot=on)  # noqa: E731
         return scenario(
             280,
             [robot],
             spare=2,
             gives=[(70, 0, AT_MUZZLE), (90, 0, AT_MUZZLE)],
             aims=[(0, 0, *to)],
-            schedule=[row(0, True), go(150, 0)],
+            schedule=[row(0, True), go(110 if v else 150, 0)],
             notes={"to": to},
         )
 
