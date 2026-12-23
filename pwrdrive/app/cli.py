@@ -862,6 +862,7 @@ def run_windowed(
     pads: bool = True,
     stick: StickReader | None = None,
     dash: bool = False,
+    fsd: bool = False,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
     state snapshot, blit the newest rendered frames.
@@ -876,7 +877,8 @@ def run_windowed(
     never physics cadence or determinism.
 
     Keys: WASD translate, Q/E rotate, SPACE intake, X extake, F shoot, M start match,
-    ESC quits. HID game controllers hot-plug live (DESIGN §4): the app owns pygame video;
+    T self-driving on / off (`fsd` starts with it on), ESC quits. HID game controllers
+    hot-plug live (DESIGN §4): the app owns pygame video;
     the ControllerManager owns the joystick subsystem and assigns pads to `human:pad<n>`
     robot slots, falling a robot back to idle while its pad is unplugged and back to the
     pad when it returns. Full-field top-down view is the default framing; ``view="driver"``
@@ -993,6 +995,9 @@ def run_windowed(
         sim.robot_alliance_names,
         human_robots,
     )
+    from pwrdrive.fsd.switch import Switch
+
+    self_driving = Switch(sim, human_robots[0], fsd) if human_robots else None
     t_start = pygame.time.get_ticks() / 1000.0
     _print_control_summary(config, sources, manager)
     if manager is not None:
@@ -1013,6 +1018,9 @@ def run_windowed(
 
     if auto_start:
         sim.start_match()
+
+    if fsd and self_driving is not None:
+        self_driving.on(state)
 
     labels = _source_labels(config, sources, manager)
     # Decoupled render pipeline: top-down + HUD worker, 2 feed workers, panel compositor.
@@ -1099,6 +1107,8 @@ def run_windowed(
                             state = sim.reset(config.seed)
                             _reset_auton(auton_sources)
                             shots.reset()
+                            if self_driving is not None:
+                                self_driving.reset()
                         sim.start_match()
                     elif key == pygame.K_r:
                         # Full reset: reseed back to PRE-MATCH (re-arms M). Deterministic —
@@ -1106,6 +1116,10 @@ def run_windowed(
                         state = sim.reset(config.seed)
                         _reset_auton(auton_sources)
                         shots.reset()
+                        if self_driving is not None:
+                            self_driving.reset()
+                    elif key == pygame.K_t and self_driving is not None:
+                        self_driving.toggle(state)
                     elif key == pygame.K_c:
                         if panel_robot is not None:
                             # Toggle the camera-feed side panel (step 5 deliverable 5); the
@@ -1145,6 +1159,12 @@ def run_windowed(
             controls = _controls_from_sources(
                 sources, state, config.num_robots, auton_sources, auto_human
             )
+            if self_driving is not None:
+                self_driving.apply(controls, state, sources[self_driving.robot])
+                for line in self_driving.said:
+                    print(line, flush=True)
+                    ux.toast(line, now)
+                self_driving.said.clear()
             state = sim.step(controls)
             recorder.record(frame_i, state, controls, sim.last_events)
             if nt_server is not None:
@@ -1163,9 +1183,10 @@ def run_windowed(
                 (float(state.robot_pose[i, 0]), float(state.robot_pose[i, 1]), a)
                 for i, a in you_idx
             )
-            overlay = ux.overlay(
-                now, shots=shots.snapshot(now, state.tick), you_markers=you_markers
-            )
+            marks = shots.snapshot(now, state.tick)
+            if self_driving is not None:
+                marks |= self_driving.overlay(state)
+            overlay = ux.overlay(now, shots=marks, you_markers=you_markers)
 
             # Publish this tick's snapshot; the workers render it (or skip it) on their
             # own clocks. Never blocks. A dead worker fails loud, not black.
@@ -1247,6 +1268,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="drive with the flightstick (10f5:7055, PC mode), read only and shared; the "
         "keyboard drives until it is found, and game controllers are ignored",
+    )
+    run_p.add_argument(
+        "--fsd",
+        action="store_true",
+        help="start a match with our robot driving itself among five scripted robots "
+        "(configs/fsd.toml unless --config is given). T or the flightstick's wheel turns it off "
+        "and on; driving takes over",
     )
     run_p.add_argument(
         "--auto-start",
@@ -1337,6 +1365,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.config is not None and not args.config.exists():
         print(f"error: config file not found: {args.config}", file=sys.stderr)
         return 2
+    if args.fsd and args.headless:
+        parser.error("--fsd needs the window; without one use scripts.fsd_measure")
+    if args.fsd and args.config is None:
+        args.config = _REPO_ROOT / "configs" / "fsd.toml"
     config = load_config(args.config)
     if args.practice:
         match = config.match.model_copy(update={"practice_drive": True})
@@ -1389,7 +1421,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         run_windowed(
             config,
-            auto_start=args.auto_start,
+            auto_start=args.auto_start or args.fsd,
             record_path=record_path,
             mesh_notice=mesh_notice,
             nt=args.nt or args.dash or args.perception,
@@ -1400,6 +1432,7 @@ def main(argv: list[str] | None = None) -> int:
             pads=not args.no_pad,
             stick=stick,
             dash=args.dash,
+            fsd=args.fsd,
         )
     finally:
         if stick is not None:

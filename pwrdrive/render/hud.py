@@ -77,6 +77,7 @@ _ACCENT_GO = (60, 200, 80)  # green — free-drive / TELEOP go
 _ACCENT_LOCK = (235, 90, 70)  # red — control locked (AUTO)
 _ACCENT_WARN = (235, 205, 55)  # yellow — match over / attention
 _BANNER_BG = (10, 11, 15)
+_FSD = (80, 220, 255)
 
 # The keybinding/help overlay text (deliverable 3). One line each; the mechanism-legality
 # lines spell out what the real game requires so a first-time driver isn't guessing.
@@ -87,6 +88,7 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("X", "unclog (spit path fuel back out the mouth)"),
     ("", "shooting is AUTOMATIC: intaked fuel fires from YOUR alliance zone;"),
     ("", "no shoot button: a ball leaves as soon as the wheels and turret are ready"),
+    ("T", "self-driving on / off; driving yourself also turns it off"),
     ("M", "start / restart the match (free-drive until you press it)"),
     ("R", "full reset — reseed back to PRE-MATCH (re-arms M for a fresh match)"),
     ("C", "toggle the camera-feed side panel (needs meshes built)"),
@@ -175,6 +177,11 @@ class HudOverlayState:
     # just above each so the driver can find their robot at a glance — nothing on the field
     # said which robot was theirs before (reviewer's "which robot is YOU" gap).
     you_markers: tuple = ()
+    # Self-driving: the planned path as world points, the current goal and the one after it as
+    # (x, y, label), and one line of status. Nothing is drawn while it is off.
+    fsd_path: tuple = ()
+    fsd_goals: tuple = ()
+    fsd_status: str | None = None
 
 
 class HudRenderer:
@@ -338,6 +345,7 @@ class HudRenderer:
         # Muzzle flashes / tracers / hub pulses in field coordinates, mapped through the
         # same ortho framing the top-down camera uses. Drawn first so panels sit on top.
         if self._world_marks:
+            self._fsd_marks(surf, w, h, ov)
             self._shot_marks(surf, w, h, ov)
             # "YOU" chevron over each human-driven robot (find-your-robot marker). Under the
             # panels (like the shot marks) but over the field, so it sits with the robot.
@@ -384,6 +392,13 @@ class HudRenderer:
         # the sim's own match block, so live/replay/headless all agree.
         self._phase_banner(surf, w, h, m, ov)
 
+        if ov.fsd_status:
+            width = self._text_w(self._font_small, ov.fsd_status) + 24
+            self._panel(surf, (w // 2 - width // 2, h - 40, width, 30))
+            self._blit_text(
+                surf, ov.fsd_status, self._font_small, _FSD, (w // 2, h - 36), center=True
+            )
+
         # --- persistent "H = help" corner hint -----------------------------------------
         self._blit_text(
             surf, "H = help", self._font_tiny, _DIM, (w - 10, 8), right=True
@@ -399,6 +414,19 @@ class HudRenderer:
             self._help_overlay(surf, w, h, ov)
 
         return surf
+
+    def _fsd_marks(self, surf, w, h, ov: HudOverlayState) -> None:
+        pg = self._pygame
+        if len(ov.fsd_path) > 1:
+            px = [self._world_to_px(w, h, float(x), float(y)) for x, y in ov.fsd_path]
+            pg.draw.lines(surf, (10, 30, 40), False, px, 9)
+            pg.draw.lines(surf, _FSD, False, px, 5)
+        for k, (x, y, label) in enumerate(ov.fsd_goals):
+            at = self._world_to_px(w, h, float(x), float(y))
+            color = _FSD if k == 0 else _DIM
+            pg.draw.circle(surf, (10, 30, 40), at, 17, 7)
+            pg.draw.circle(surf, color, at, 15, 3)
+            self._blit_text(surf, label, self._font_small, color, (at[0], at[1] + 18), center=True)
 
     # -- shot feedback (world marks + reason line) ---------------------------------------
 
