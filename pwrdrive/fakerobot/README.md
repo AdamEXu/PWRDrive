@@ -146,7 +146,7 @@ human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FS
 | `/dash/state` | on change | HUMAN, AUTO while the auton drives, PARKED after the match; our alliance |
 | `/dash/clock` | 1 Hz in a match | seconds left in AUTO or TELEOP |
 | `/dash/motion` | 50 Hz, 5 Hz parked and still | true pose and velocity, `localized` |
-| `/dash/robots` | 10 Hz | the other robots, true |
+| `/dash/robots` | 10 Hz | the other robots as our cameras and a tracker see them (`[robot_sight]`); `--robots-truth` for the exact ones |
 | `/dash/fsd` | once, with `--fsd` on change | idle without `--fsd` |
 | `/dash/path` | `--fsd`: 10 Hz while there is a plan | 16 points 0.2 s apart, empty when it ends |
 | `/dash/fsd/refusal` | `--fsd`: per refused engage | reason 1 only: disabled, AUTO or tipped over |
@@ -155,7 +155,8 @@ human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FS
 With `--fsd`, `fsd.goto` drives to a point: from HUMAN it engages, stops there and hands back, and
 while engaged it is an errand. `fsd.clear` ends the trip and does nothing during own play.
 `fsd.stance` is echoed on `/dash/fsd` and changes nothing else. No command engages own play: that is
-T or two presses of the trim wheel. `/dash/path/meta` is not published.
+T or two presses of the trim wheel. `/dash/path/meta` is not published. Self-driving itself steers
+by the exact robots, also where `/dash/robots` misses one or puts it elsewhere.
 
 `uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
 records the feed. `uv run python -m scripts.record_fsd_feed OUT.wpilog` records 90 s with
