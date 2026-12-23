@@ -132,3 +132,9 @@ def test_the_aim_goes_by_what_the_robot_measures_not_by_what_it_does(rig):
     assert held == pytest.approx(aiming.shot(CONFIG, pose[0], still[0], HUB).turret)
     assert led == pytest.approx(aiming.shot(CONFIG, pose[0], moving[0], HUB).turret)
     assert led < held - 0.2
+
+
+@pytest.mark.parametrize("z", [0.5, 1.2, 1.4, 2.5])
+def test_a_robot_thrown_above_the_opening_still_gets_an_aim(z):
+    shot = aiming.shot(CONFIG, (HUB[0] - 2.5, HUB[1], z, 0.0), (3.0, 0.0, 1.0), HUB)
+    assert np.isfinite([shot.turret, shot.distance, shot.rpm, shot.miss, shot.flight]).all()
