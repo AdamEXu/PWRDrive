@@ -8,7 +8,7 @@ sharper the detection; the centre is guessed from the visible span, so a hidden 
 Plain arrays in, plain arrays out; no simulator, renderer or global state. All randomness comes
 in as ``noise``. Entry points:
 
-    load_table(csv)                   real bumper descriptions -> ``Table``
+    load_table(csv, split=None)       real bumper descriptions -> ``Table``
     see(...)                          W worlds x C cameras x N robots -> ``out[W, C, N, FIELDS]``
     see_world(...)                    the same for one world, callable from numba code
 
@@ -21,7 +21,9 @@ complete, unobstructed ring):
                                 from above (so the front side runs from right to left)
     cover                       share of the bumper's height that cannot be seen there: 1 for a gap
                                 or something solid in front, less for an open frame
-    what, source                for the reader
+    split                       train or held_out, for ``load_table``; may be missing
+    season, bottom_m, top_m, profile, what, source      for the reader: every bumper is modelled
+                                level and in the BUMPER ZONE, also the raised ones
 """
 
 from __future__ import annotations
@@ -117,11 +119,13 @@ def _period(size: np.ndarray, cover: np.ndarray) -> float:
     return math.pi / 2 if quarter else math.pi if half else 2 * math.pi
 
 
-def load_table(path: str | Path) -> Table:
+def load_table(path: str | Path, split: str | None = None) -> Table:
     sizes: dict[str, tuple[float, float]] = {}
     covers: dict[str, np.ndarray] = {}
     with Path(path).open(newline="") as fh:
         for row in csv.DictReader(fh):
+            if split is not None and row["split"] != split:
+                continue
             name = row["robot"]
             size = float(row["length_m"]), float(row["width_m"])
             if sizes.setdefault(name, size) != size:
@@ -138,7 +142,7 @@ def load_table(path: str | Path) -> Table:
             part = np.clip(inside / np.diff(edge), 0.0, 1.0) * share
             cover[side] = 1.0 - (1.0 - cover[side]) * (1.0 - part)
     if not sizes:
-        raise ValueError(f"{path}: no robots")
+        raise ValueError(f"{path}: no robots" + (f" in split {split}" if split else ""))
     size, cover = np.array(list(sizes.values())), np.array(list(covers.values()))
     period = np.array([_period(s, k) for s, k in zip(size, cover, strict=True)])
     return Table(tuple(sizes), size, cover, period)

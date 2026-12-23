@@ -537,6 +537,9 @@ def test_the_bumper_table(tmp_path):
     assert (gap[0] == 1).sum() == 6 and not gap[1:].any(), "356 of 806 mm open in its front only"
     rear = real.cover[real.names.index("2026-359"), 2]
     assert rear[:8].sum() > 3 and not rear[9:].any(), "a gap towards the left end of its rear"
+    for name, side in (("2023-695", 0), ("2023-2930", 0), ("2022-971", 0), ("2022-971", 2),
+                       ("2023-3737", 1), ("2023-3737", 3), ("2026-7769", 2)):  # fmt: skip
+        assert (real.cover[real.names.index(name), side] == 1).any()
     path = tmp_path / "t.csv"
     head = "robot,length_m,width_m,side,from_m,to_m,cover,what,source\n"
     path.write_text(head + "a,0.8,1.0,front,0.0,0.5,1,gap,x\na,0.8,1.0,rear,0.0,0.5,1,gap,x\n")
@@ -546,6 +549,21 @@ def test_the_bumper_table(tmp_path):
     path.write_text(head + "a,0.8,1.0,front,0.5,0.0,1,gap,x\n")
     with pytest.raises(ValueError, match="bad span"):
         b.load_table(path)
+
+
+def test_the_held_out_robots_are_a_fifth_of_every_season():
+    train, held = (b.load_table(SIGHT.bumpers, split).names for split in ("train", "held_out"))
+    assert sorted(train + held) == sorted(b.load_table(SIGHT.bumpers).names)
+    assert {n for n in train + held if n.startswith("4765")} <= set(train)
+    count = {}
+    for names in (train, held):
+        for n in names:
+            if not n.startswith("4765"):
+                count.setdefault(n[:4], [0, 0])[names is held] += 1
+    assert count == {"2022": [3, 1], "2023": [6, 1], "2024": [8, 2], "2025": [10, 3],
+                     "2026": [18, 4]}  # fmt: skip
+    with pytest.raises(ValueError, match="no robots in split"):
+        b.load_table(SIGHT.bumpers, "none")
 
 
 def test_the_bumper_module_needs_no_simulator():
