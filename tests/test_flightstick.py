@@ -450,6 +450,33 @@ def test_the_reader_ends_quietly_when_the_stick_will_not_close(monkeypatch):
     assert rig.bus.closed == 1 and crashes == [] and not rig.reader._thread.is_alive()
 
 
+@pytest.mark.parametrize("plugged", [True, False])
+def test_the_readers_thread_lets_go_of_hidapi_before_it_ends(plugged):
+    bus = FakeHid()
+    bus.plugged = plugged
+    reader = StickReader(bus.api(), report=lambda _: None).start()
+    assert wait_for(
+        lambda: bus.opened == 1 if plugged else bus.lib.restarts == 2 and bus.lib.running
+    )
+    reader.close()
+    assert bus.closed == bus.opened and not bus.lib.running
+    bus.lib.hid_exit()
+
+
+def test_the_readers_thread_lets_go_of_the_real_hidapi(monkeypatch):
+    monkeypatch.setattr(stick, "PID", 0x0001)
+    api = HidApi(pytest.importorskip("hid"))
+    if api.darwin is None:
+        pytest.skip("only macOS ties hidapi to a thread")
+    said = []
+    reader = StickReader(api, report=said.append).start()
+    assert wait_for(lambda: said)
+    assert api.darwin.share()
+    reader.close()
+    api.darwin._init()
+    assert not api.darwin.shared(), "hidapi was still running after the reader's thread ended"
+
+
 def test_the_report_count_is_read_under_the_readers_lock():
     reader, got = StickReader(FakeHid().api()), []
     with reader._lock:

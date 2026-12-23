@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.app.pacing import Pacer
 from pwrdrive.config import Config, load_config, render_meshes_explicit
 from pwrdrive.config.models import ControlSource as ControlSourceKind
 from pwrdrive.control.flightstick import FlightstickSource, control_map_lines
@@ -944,7 +945,6 @@ def run_windowed(
 
     screen = pygame.display.set_mode((td_w + (panel_w if show_feeds else 0), td_h))
     pygame.display.set_caption("PWRDrive")
-    clock = pygame.time.Clock()
 
     # Turn the run loop once before ANY joystick call. Constructing the ControllerManager
     # below calls backend.init() -> pygame.joystick.init(), which is this process's first
@@ -1116,6 +1116,7 @@ def run_windowed(
     panel_surf = None
     running = True
     frame_i = 0
+    pacer = Pacer()
     try:
         while running:
             now = pygame.time.get_ticks() / 1000.0 - t_start
@@ -1274,7 +1275,7 @@ def run_windowed(
             # by the HUD worker via the overlay — no main-thread SDL_ttf here.)
 
             pygame.display.flip()
-            clock.tick(TICK_HZ)
+            pacer.tick(TICK_HZ)
             frame_i += 1
     finally:
         recorder.close()

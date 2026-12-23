@@ -17,6 +17,7 @@ import pygame
 import pytest
 
 import pwrdrive.app.cli as cli
+from pwrdrive.app.pacing import Pacer
 from pwrdrive.config import load_config
 from pwrdrive.config.models import RobotEntry
 from pwrdrive.core.sim import Controls, Sim, State
@@ -55,17 +56,16 @@ class _SdlKeys:
 
 
 class VirtualClock:
-    """Milliseconds that move only when the loop waits or a test spends them. ``tick`` waits as
-    pygame's Clock does: for what is left of the frame since the previous tick, if anything."""
+    """Milliseconds that move only when the loop waits or a test spends them."""
 
     def __init__(self) -> None:
         self.now = 0.0
-        self._last = 0.0
 
-    def tick(self, fps: int = 0) -> int:
-        self.now = max(self.now, self._last + (1000.0 / fps if fps else 0.0))
-        elapsed, self._last = self.now - self._last, self.now
-        return int(elapsed)
+    def seconds(self) -> float:
+        return self.now / 1000.0
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds * 1000.0
 
 
 @dataclass
@@ -156,20 +156,23 @@ class App:
                     pygame.event.post(pygame.event.Event(pygame.QUIT))
                     wait = max_ticks
 
-        real = pygame.time.Clock() if real_clock else None
+        times = () if real_clock else (clock.seconds, clock.sleep)
 
-        class Clock:
-            def tick(self, fps=0):
+        class ScriptedPacer(Pacer):
+            def __init__(self):
+                super().__init__(*times)
+
+            def tick(self, hz):
                 between_iterations()
-                return real.tick(fps) if real is not None else clock.tick(fps)
+                super().tick(hz)
 
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(Sim, "step", step)
             mp.setattr(Sim, "reset", reset)
             mp.setattr(RenderPipeline, "publish", publish)
-            mp.setattr(pygame.time, "Clock", Clock)
-            if real is None:
-                mp.setattr(pygame.time, "get_ticks", lambda: int(clock.now))
+            mp.setattr(cli, "Pacer", ScriptedPacer)
+            if not real_clock:
+                mp.setattr(pygame.time, "get_ticks", lambda: int(clock.now + 1e-6))
             self._keys = _SdlKeys()
             try:
                 cli.run_windowed(config, **kwargs)
