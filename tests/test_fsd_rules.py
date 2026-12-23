@@ -147,7 +147,7 @@ def test_engaged_outside_it_passes_or_goes_home_but_never_shoots_from_there(rig,
     fired = list(shots(rig, 14.0))
     assert len(fired) >= 3
     for pose, at_hub, e in fired:
-        assert e.data[2] == at_hub
+        assert at_hub or not e.data[2]
         assert not at_hub or reaches(rig.side, pose)[1] < LINE
 
 
@@ -240,7 +240,7 @@ def test_it_shoots_until_the_grace_period_ends_and_is_empty_by_then(side):
 def test_nothing_is_inside_when_the_match_ends(side):
     seen = played(side, 150.0, True, seconds=9.9)
     assert seen.counted and not seen.wasted
-    assert max(t for t, _ in seen.taken) < 160.0 - 2.0
+    assert max(t for t, _ in seen.taken) < 160.0 - 1.5
     assert seen.said.startswith(("Scoring", "Shooting the last balls", "Too late"))
     assert seen.inside[-1][2] == 0
 

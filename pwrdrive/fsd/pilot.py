@@ -505,12 +505,10 @@ class Pilot:
                 self._avoid.append((state.tick, self.goal.xy))
                 self._advance(state, False, "its balls are gone" if gone else "a robot has it")
                 self.goal = self.beyond = None
-        if self.goal is None or self.goal.kind is Kind.SCORE:
+        if self.goal is None:
             heading = np.array((vx, vy)) / speed if speed > 0.5 else None
             here = f.distances(x, y, cost)
-            goal = self._pick((x, y), heading, state, robots, here)
-            if self.goal is None or (goal and goal.kind is Kind.PICKUP):
-                self.goal, self.beyond = goal, None
+            self.goal = self._pick((x, y), heading, state, robots, here)
             if self.goal is None:
                 return
         to_goal = f.distances(*self.goal.xy, cost)
