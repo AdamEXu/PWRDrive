@@ -24,7 +24,7 @@ SPEEDS = (0.0, 1.0, 2.0, 3.0, 4.0)
 WAYS = {"towards": 0.0, "across": 90.0, "away": 180.0}
 TURNS = (1.0, 2.0, 2.5, 3.0)
 PASS_RANGES = (4.0, 5.0, 6.0, 7.0, 8.0)
-GIVE, WAIT, EARLY = 34, 30, 32  # ticks; a ball is put in the path EARLY before it is to go
+GIVE, WAIT, EARLY = 45, 30, 45  # ticks; a ball is put in the path EARLY before it is to go
 WEAVES, CHUNK = 4, 25  # weaving runs for each run of another line; runs in one job
 SENSORS = dict(gyro_noise=0.01, gyro_hold_hz=10.0, vel_noise=0.02, obs_latency_ticks=1)
 
