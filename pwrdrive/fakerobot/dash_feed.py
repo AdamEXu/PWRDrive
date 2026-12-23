@@ -35,8 +35,8 @@ ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
 MAX_SPEED, MAX_SPIN = 15.0, 30.0  # m/s, rad/s: a pose that changed faster was teleported
 
 
-def drive_state(match_state: int, human_in_auto: bool) -> c.Drive:
-    if match_state == POST_MATCH:
+def drive_state(match_state: int, human_in_auto: bool, practice_drive: bool = True) -> c.Drive:
+    if match_state == POST_MATCH or (match_state == PRE_MATCH and not practice_drive):
         return c.Drive.PARKED
     if match_state == AUTO and not human_in_auto:
         return c.Drive.AUTO
@@ -95,6 +95,7 @@ class DashFeed:
             (i for i, r in enumerate(sim.config.robots) if r.control == ControlSource.HUMAN), 0
         )
         self.others = [i for i in range(len(self.alliances)) if i != self.us][: c.MAX_ROBOTS]
+        self.practice_drive = sim.config.match.practice_drive
         self.commands = CommandHandler(self.boot)
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
@@ -131,7 +132,9 @@ class DashFeed:
         """``human_in_auto``: per robot, whether a person keeps driving it through AUTO."""
         now = self.now()
         drive = drive_state(
-            int(state.match.match_state), bool(human_in_auto and human_in_auto[self.us])
+            int(state.match.match_state),
+            bool(human_in_auto and human_in_auto[self.us]),
+            self.practice_drive,
         )
         self.state.set(c.pack_state(drive, self.alliances[self.us]), now)
         self.clock.set(clock_value(state.match), now)

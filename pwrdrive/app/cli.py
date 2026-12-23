@@ -690,8 +690,10 @@ class AppUxState:
         auton_name: str | None = None,
         strict_auto: bool = True,
         auto_human: bool = False,
+        practice_drive: bool = True,
     ) -> None:
         self.feeds_available = feeds_available
+        self._practice_drive = practice_drive
         self._auton_name = auton_name  # robot0's auton routine (shown in the AUTO banner).
         self._strict_auto = strict_auto  # FMS-parity AUTO lockout vs sandbox driving.
         self._auto_human = auto_human  # robot0 is human-driven through AUTO (sandbox).
@@ -751,6 +753,7 @@ class AppUxState:
             auton_name=self._auton_name,
             strict_auto=self._strict_auto,
             auto_human=self._auto_human,
+            practice_drive=self._practice_drive,
             you_markers=tuple(you_markers),
             **(shots or {}),
         )
@@ -974,6 +977,7 @@ def run_windowed(
         auton_name=_primary_auton_name(config),
         strict_auto=config.match.strict_auto_lockout,
         auto_human=bool(auto_human and auto_human[0]),
+        practice_drive=config.match.practice_drive,
     )
     # Human-driven robot indices (keyboard/pad). Used for the shot-feedback attribution AND
     # the "YOU" find-your-robot chevron drawn over each of them (reviewer: nothing said which
@@ -1250,6 +1254,12 @@ def main(argv: list[str] | None = None) -> int:
         help="start the match immediately at reset (skip the M-key PRE_MATCH gate)",
     )
     run_p.add_argument(
+        "--practice",
+        action="store_true",
+        help="drive freely before the match, also with a config that says "
+        "match.practice_drive = false",
+    )
+    run_p.add_argument(
         "--record",
         nargs="?",
         const="",
@@ -1328,6 +1338,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: config file not found: {args.config}", file=sys.stderr)
         return 2
     config = load_config(args.config)
+    if args.practice:
+        match = config.match.model_copy(update={"practice_drive": True})
+        config = config.model_copy(update={"match": match})
     record_path = _resolve_record_path(config, args.record)
     if args.dash and args.perception:
         parser.error("--dash cannot be combined with --perception, which runs its own NT server")

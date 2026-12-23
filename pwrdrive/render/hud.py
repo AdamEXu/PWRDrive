@@ -93,6 +93,7 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("H / ?", "toggle this help overlay"),
     ("ESC", "quit"),
 )
+_HELP_M_DISABLED = "start / restart the match (your robot is disabled until you press it)"
 _HELP_HEADER = "PWRDRIVE — KEYS & RULES"
 # AUTO-behavior footer, per match.strict_auto_lockout (DESIGN §4).
 _HELP_FOOTER_STRICT = (
@@ -101,6 +102,13 @@ _HELP_FOOTER_STRICT = (
 _HELP_FOOTER_SANDBOX = (
     "AUTO (first 20s): YOU keep driving (sandbox). match.strict_auto_lockout=true for FMS parity."
 )
+
+
+def help_lines(practice_drive: bool) -> list[tuple[str, str]]:
+    return [
+        (key, _HELP_M_DISABLED if key == "M" and not practice_drive else desc)
+        for key, desc in _HELP_LINES
+    ]
 
 
 def hub_schedule_line(game_data_latched: bool, period: int, game_data: int) -> str | None:
@@ -149,6 +157,8 @@ class HudOverlayState:
     # through AUTO (drives the banner wording in sandbox mode).
     strict_auto: bool = True
     auto_human: bool = False
+    # False: every robot is disabled until M starts the match (match.practice_drive).
+    practice_drive: bool = True
     # --- shot feedback (never silent again; app-driven from the shooting event stream) ---
     # A one-line refusal/miss reason shown by the robot status area, or None.
     shot_msg: str | None = None
@@ -522,15 +532,24 @@ class HudRenderer:
         if state_code == 0:  # PRE-MATCH
             # Pulsing prompt: brightness eased by the app-driven triangle-wave phase.
             g = int(150 + 90 * pulse)
+            headline, until_then, accent = (
+                ("PRESS  M  TO START MATCH", "free drive until then", _ACCENT_GO)
+                if ov.practice_drive
+                else (
+                    "ROBOT DISABLED  ·  PRESS  M  TO START MATCH",
+                    "it cannot move until then",
+                    _ACCENT_LOCK,
+                )
+            )
             self._banner(
                 surf,
                 w,
                 y,
                 [
-                    ("PRESS  M  TO START MATCH", self._font_med, (g, g, 90)),
-                    ("free drive until then  ·  H for help  ·  R resets", self._font_small, _DIM),
+                    (headline, self._font_med, (g, g, 90)),
+                    (f"{until_then}  ·  H for help  ·  R resets", self._font_small, _DIM),
                 ],
-                _ACCENT_GO,
+                accent,
             )
         elif state_code == 1:  # AUTO — lockout (FMS parity) or sandbox driving (DESIGN §4)
             remaining = max(_AUTO_DURATION - float(m.elapsed), 0.0)
@@ -610,7 +629,8 @@ class HudRenderer:
         strict = ov.strict_auto if ov is not None else True
         footer = _HELP_FOOTER_STRICT if strict else _HELP_FOOTER_SANDBOX
         wrapped: list[tuple[str, list[str]]] = [
-            (key, self._wrap(desc, self._font_tiny, desc_w) or [""]) for key, desc in _HELP_LINES
+            (key, self._wrap(desc, self._font_tiny, desc_w) or [""])
+            for key, desc in help_lines(ov is None or ov.practice_drive)
         ]
         line_h = self._font_tiny.get_height() + 2
         row_gap = 8
