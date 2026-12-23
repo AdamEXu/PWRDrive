@@ -151,6 +151,7 @@ def body(model, config: Config) -> mp.Body:
         lever=rp.module_lever_arm, ceiling=rp.traction_normal_ceiling,
         up_floor=rp.traction_level_floor, up_full=rp.traction_upright_full,
         up_zero=rp.traction_upright_zero, tipped=rp.tipped_drag_mu, bump_mu=rp.bump_drag_mu,
+        drag_at_contact=rp.belly_drag_at_contact,
         tilt_moi=float(model.body("robot0").inertia[0] / model.body("robot0").mass[0]),
         contact=table, ball_m=float(fuel.mass[0]), ball_i=float(fuel.inertia[0]),
         ball_damping=float(model.dof_damping[model.body_dofadr[fuel.id]]),

@@ -311,6 +311,9 @@ class SessionReader:
         raw.setdefault("our_shooter", {"enabled": False})
         if raw.get("robots") and "stores_balls" not in raw["robots"][0]:
             raw["robots"] = [r | {"stores_balls": True} for r in raw["robots"]]
+        # Recorded when the belly's drag still acted at the centre of mass.
+        if "robot_params" in raw:
+            raw["robot_params"] = {"belly_drag_at_contact": False} | raw["robot_params"]
         return Config.model_validate(raw)
 
 

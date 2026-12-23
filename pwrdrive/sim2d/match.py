@@ -55,7 +55,8 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
         pos=np.tile([0.0, 0.0, rest], (w, r, 1)), quat=np.tile([1.0, 0, 0, 0], (w, r, 1)),
         vel=f((w, r, 3)), spin=f((w, r, 3)), seen=np.tile(level, (w, r, 1)),
         seen_z=np.tile([0.0, 0.0, rest], (w, r, 1)), wheel_n=f((w, r, 4)), frame_n=f((w, r)),
-        frame_drag=f((w, r)), total=f((w, r)), touched=f((w, r), bool), support=np.ones((w, r, 4)),
+        frame_drag=f((w, r)), drag_at=f((w, r, 3)), total=f((w, r)), touched=f((w, r), bool),
+        support=np.ones((w, r, 4)),
         arm_pos=f((w, r, 3)), arm_axis=f((w, r, 3)), arm_on=np.ones((w, r), bool),
         wheel_l=f((w, r, 4)), ours=f((w, r), bool), roller=f((w, r, 2)), roller_at=f((w, r, 3)),
         roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), hits=f((w, mp.MAX_HITS, 8)),
@@ -162,8 +163,9 @@ class MatchSim:
             else np.random.SeedSequence(int(seed)).generate_state(len(at), np.uint64)
         )  # fmt: skip
         for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown,
-                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total,
-                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still, F.let_go):  # fmt: skip
+                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.drag_at,
+                  B.total, B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still,
+                  F.let_go):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
         keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")

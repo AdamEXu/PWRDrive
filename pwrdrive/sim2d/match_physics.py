@@ -44,9 +44,9 @@ P_BOX, P_WHEEL, P_ARM, P_BALL, P_BALL_BOX, P_WHEEL_BOX, P_OUR_ARM, P_TWO_ARMS = 
 
 Bots = namedtuple(
     "Bots",
-    "pos quat vel spin seen seen_z wheel_n frame_n frame_drag total touched support arm_pos "
-    "arm_axis arm_on wheel_l ours roller roller_at roller_axis touch hits hits_i hits_n was_pos "
-    "was_quat was_vel was_spin",
+    "pos quat vel spin seen seen_z wheel_n frame_n frame_drag drag_at total touched support "
+    "arm_pos arm_axis arm_on wheel_l ours roller roller_at roller_axis touch hits hits_i hits_n "
+    "was_pos was_quat was_vel was_spin",
 )
 Balls = namedtuple("Balls", "pos vel spin state owner still let_go")
 Scene = namedtuple(
@@ -56,7 +56,7 @@ Scene = namedtuple(
 Body = namedtuple(
     "Body",
     "half centre wheel_r wheel_z arm_r arm_half cg rest lever ceiling up_floor up_full up_zero "
-    "tipped bump_mu tilt_moi contact ball_m ball_i ball_damping reach roller grip",
+    "tipped bump_mu drag_at_contact tilt_moi contact ball_m ball_i ball_damping reach roller grip",
 )
 # our intake: what its roller and side plates do to a ball, `core.our_intake`
 Grip = namedtuple(
@@ -513,10 +513,14 @@ def _drive(S, P, M, B, D, w, i, out):
     if brake > 0.0:
         v = math.hypot(vx, vy)
         f = min(brake, P.mass[w, i] * v / DT) / max(v, 1e-6)
-        fx -= f * vx
-        fy -= f * vy
+        px, py = -f * vx, -f * vy
+        ax, ay, az = B.drag_at[w, i]
+        fx += px
+        fy += py
+        tx -= az * py
+        ty += az * px
         t = min(brake * D.lever, P.moi[w, i] * abs(om) / DT)
-        tz -= t * om / max(abs(om), 1e-6)
+        tz += ax * py - ay * px - t * om / max(abs(om), 1e-6)
     out[0], out[1], out[2], out[3], out[4] = fx, fy, tx, ty, tz
 
 
@@ -1117,6 +1121,7 @@ def _finish(P, B, F, D, W, w, n, todo, Q):
         B.wheel_n[w, i, :] = 0.0
         B.wheel_l[w, i, :] = 0.0
         B.frame_n[w, i] = B.frame_drag[w, i] = B.total[w, i] = 0.0
+        B.drag_at[w, i, :] = 0.0
         B.touched[w, i] = False
     for c in range(W.counts[0]):
         g = W.log_i[c]
@@ -1138,8 +1143,14 @@ def _finish(P, B, F, D, W, w, n, todo, Q):
                 if shape == BOX:
                     B.frame_n[w, i] += load
                     on_bump = g[4] < FLOOR and g[1 - side] < 0 and Q.kind[g[4]] == BUMP
-                    B.frame_drag[w, i] += load * (D.bump_mu if on_bump else D.tipped)
+                    drag = load * (D.bump_mu if on_bump else D.tipped)
+                    B.frame_drag[w, i] += drag
+                    if D.drag_at_contact:
+                        for a in range(3):
+                            B.drag_at[w, i, a] += drag * (W.log[c, a] - B.pos[w, i, a])
     for i in range(n):
+        for a in range(3):
+            B.drag_at[w, i, a] /= max(B.frame_drag[w, i], 1e-12)
         B.seen[w, i] = W.R[i]
         B.seen_z[w, i] = B.pos[w, i]
         u, q = W.U[i], B.quat[w, i]

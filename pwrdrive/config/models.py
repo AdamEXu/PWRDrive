@@ -330,6 +330,8 @@ class RobotParams(BaseModel):
     # DERIVED (material pairing), NOT MEASURED: no one has dragged this robot across a bump
     # with a scale on it, and the practice field has no bump to do it on.
     bump_drag_mu: float = 0.15
+    # False: that drag acts at the centre of mass, as it did when old recordings were made.
+    belly_drag_at_contact: bool = True
 
     command_latency_ticks: int = 1  # control-source latency queue depth (DESIGN §3.5)
 
