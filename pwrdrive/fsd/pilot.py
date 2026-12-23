@@ -129,6 +129,7 @@ class Pilot:
         self._ticks = self._unknown = self._held = self._none_left = 0
         self._slow = self._backing = self._shove = 0
         self._way_out = np.zeros(2)
+        self._turn: int | None = None  # the path's at the goal, None until there is one
         self._blocked_at: tuple[int, float, float] | None = None
         self._avoid: list[tuple[int, tuple[float, float]]] = []
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
@@ -482,11 +483,11 @@ class Pilot:
         self.goal, self.beyond = self.beyond, None
         self.path = None
 
-    def _pick(self, start, heading, state, robots, dist) -> Goal | None:
+    def _pick(self, start, heading, state, robots, dist, keep=None) -> Goal | None:
         avoid = self._avoided(state)
         auto = int(state.match.match_state) == 1
-        ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid)
-        return ball or self.goals.score(start, heading, robots, dist, avoid)
+        ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid, keep)
+        return ball or self.goals.score(start, heading, robots, dist, avoid, keep)
 
     def _plan(self, state, x, y, vx, vy, robots) -> None:
         f = self.field
@@ -525,12 +526,16 @@ class Pilot:
             tail = back[-1] - back[max(len(back) - 9, 0)]
             n = float(np.hypot(*tail))
             arriving = tail / n if n > 1e-6 else None
-            self.beyond = self._pick(self.goal.xy, arriving, state, robots, to_goal)
+            old = self.beyond
+            self.beyond = self._pick(self.goal.xy, arriving, state, robots, to_goal, old)
+            if not self.beyond.same(old):
+                self._turn = None
         to_beyond = f.distances(*self.beyond.xy, cost)
         self.path = make_path(f, (x, y), (vx, vy), self.goal.xy, self.beyond.xy, to_goal, to_beyond,
                               lambda p, s, via: self._caps(p, state), TOLERANCE,
                               robots[np.hypot(robots[:, 2], robots[:, 3]) < 0.5, :2],
-                              swing=self._ticks > SETTLE_TICKS)  # fmt: skip
+                              swing=self._ticks > SETTLE_TICKS, turn=self._turn)  # fmt: skip
+        self._turn = self.path.turn
 
     def _plan_to_point(self, x, y, vx, vy, robots, cost) -> None:
         f, end = self.field, np.array(self.point.xy)
