@@ -38,7 +38,9 @@ def main() -> None:
     p.add_argument("do", choices=("catalogue", "list", "score", "record", "regenerate", "proof"))
     p.add_argument("--sim", default=MUJOCO, help="module:Class of an api.Simulator")
     p.add_argument("--changes", default="", help="altered MuJoCo: section.name*1.3,module:NAME=2")
-    p.add_argument("--only", help="parts of behaviours' names, with commas")
+    p.add_argument(
+        "--only", help="parts of behaviours' names (proof: of alterations'), with commas"
+    )
     p.add_argument(
         "--split",
         choices=("reference", "check"),
@@ -46,7 +48,7 @@ def main() -> None:
         help="seeds to run; the reference has its own",
     )
     p.add_argument("--runs", type=int, help="per condition")
-    p.add_argument("--procs", type=int, default=6)
+    p.add_argument("--procs", type=int, default=2)
     p.add_argument("--from", dest="saved", type=Path, help="score these numbers, run nothing")
     p.add_argument("--out", type=Path, help="keep the numbers here")
     p.add_argument("--raw", type=Path, help="keep every run and its scenario here")
@@ -55,6 +57,8 @@ def main() -> None:
         "--force", action="store_true", help="regenerate before the branches have landed"
     )
     a = p.parse_args()
+    if a.do == "proof":
+        sys.exit(not prove(a.only, a.procs))
     names = chosen(a.only)
     if a.do == "catalogue":
         print(text())
@@ -76,8 +80,6 @@ def main() -> None:
             out=a.out or HERE / a.split,
         )
         return
-    if a.do == "proof":
-        sys.exit(not prove(a.procs))
     if a.do == "regenerate":
         names = [n for n in names if ALL[n].stale]
         waiting = sorted({s for n in names for s in ALL[n].stale if not landed(s)})

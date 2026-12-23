@@ -24,9 +24,12 @@ def names(parts: str, all_names) -> list[str]:
     return [n for n in all_names if any(p.strip() in n for p in parts.split(","))]
 
 
-def prove(procs: int = 6, say=tell) -> bool:
+def prove(only: str | None = None, procs: int = 2, say=tell) -> bool:
     reference, good = read(HERE / "reference"), True
-    for what, changes, parts in ALTERED:
+    chosen = [a for a in ALTERED if not only or names(only, [a[0]])]
+    if not chosen:
+        raise SystemExit(f"no alteration matches {only!r}")
+    for what, changes, parts in chosen:
         hit = names(parts, reference)
         run = sorted({*hit, *names(CONTROLS, reference)})
         got = play(run, changes=changes, split="check", procs=procs, say=lambda _: None)

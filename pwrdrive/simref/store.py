@@ -95,7 +95,7 @@ def play(
     split="reference",
     runs=None,
     full=False,
-    procs=6,
+    procs=2,
     raw=None,
     out: Path | None = None,
     say=tell,
