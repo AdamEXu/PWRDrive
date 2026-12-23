@@ -53,6 +53,7 @@ SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging r
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 UPRIGHT = 0.8
 JAMMED_TICKS = 15  # that a ball due to leave has not left
+NOT_COMING_TICKS = 50  # the same, when nothing says that it may leave now
 UNCLOG_TICKS = 3  # one ball back out of the intake
 LATE_S = 0.6  # s after a ball is due by which it is gone
 EARLY_S = 0.2  # s before that at which it may be
@@ -413,7 +414,7 @@ class Pilot:
         self._shot_at_hub = self._at_hub
         may = due and self._fire
         self._overdue = self._overdue + 1 if may else (self._overdue if due else 0)
-        jammed = self._overdue >= JAMMED_TICKS
+        jammed = self._overdue >= JAMMED_TICKS or (due and now > self._due + NOT_COMING_TICKS)
         if jammed or not self._stuck:
             self._stuck_at = now
         if jammed:

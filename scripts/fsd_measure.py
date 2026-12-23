@@ -56,7 +56,7 @@ HANG_S = 1.0  # s under SLOW on a bump or in a trench mouth
 HUB_M = 1.2  # m from the middle of the opening: a ball that comes down this near was shot at it
 COUNTS_S = 3.0  # s after a hub goes off in which FUEL still counts (section 6.5)
 AT_CHANGE = 6.0  # s either side of a hub change a wasted shot is put down to it
-SLOW = 0.3  # m/s, below which the robot counts as standing
+STANDING = 0.3  # m/s, below which a shot counts as taken standing
 WAYS = ("towards", "across", "away", "still")
 WAITING = 25  # ticks at the muzzle after which a ball is being held
 
@@ -92,7 +92,7 @@ class Rules:
         to = self.hub - st.robot_pose[0, :2]
         v = st.robot_vel[0, :2].astype(float)
         speed, closing = float(np.hypot(*v)), float(v @ to / np.hypot(*to))
-        if speed < SLOW:
+        if speed < STANDING:
             return "still"
         if abs(closing) < 0.5 * speed:
             return "across"

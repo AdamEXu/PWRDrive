@@ -427,6 +427,19 @@ def test_a_ball_stuck_in_the_mouth_behind_a_jam_is_spat_out():
     assert len(list(shots(rig, 20.0))) >= 3
 
 
+@pytest.mark.parametrize("side", SIDES)
+def test_a_jam_does_not_keep_it_at_home_while_the_hub_is_off(side):
+    rig = at(side, 27.0, True)
+    rig.place(*ours(side, 0.8, 6.43, math.pi), 0.0, 0.0)
+    rig.pilot._may_fire = lambda state: False
+    intake = rig.sim._intake
+    for ball in rig.sim.fuel.hoppers[0]:
+        intake._s[ball], intake._path_state[ball] = -0.12, PathState.JAMMED_INTAKE
+    for _ in range(13 * 50):
+        rig.step()
+    assert reaches(side, rig.state.robot_pose[0])[0] > LINE
+
+
 def test_the_window_says_whose_hub_it_is_and_why_the_robot_does_what_it_does(rig):
     rig.pilot.disengage()
     assert overlay(rig.pilot, rig.state) == {}
