@@ -17,13 +17,13 @@ from . import shifts
 from .field_map import FieldMap
 from .goals import (
     CRUISE,
-    FIRING_SPEED,
     MUZZLE,
     REACHED_M,
     Goal,
     Goals,
     Kind,
     Plan,
+    fastest_shot,
     hub_shot,
     in_the_air,
 )
@@ -334,7 +334,7 @@ class Pilot:
             return False
         if self.goals.may_launch(x, y, math.pi / 4):
             step = np.subtract(self._ahead(after + 0.1), (x, y)) / 0.1
-            vel = step * min(1.0, FIRING_SPEED / max(float(np.hypot(*step)), 1e-6))
+            vel = step * min(1.0, fastest_shot() / max(float(np.hypot(*step)), 1e-6))
             can, _ = hub_shot((x, y), tuple(vel), self._hub[:2], self._rise)
             return can and self._counts(state, x, y, after)
         return to_end - after > LAST_PASS and self.goals.can_pass(x, y)
@@ -510,11 +510,12 @@ class Pilot:
             yaw = float(state.robot_pose[self.robot, 2])
             ways = np.gradient(pts, axis=0)
             ways /= np.maximum(np.hypot(*ways.T), 1e-6)[:, None]
+            slow = fastest_shot()
             for k, q in enumerate(pts):
                 fast = tuple(cap[k] * ways[k])
-                if (cap[k] > FIRING_SPEED and self.goals.may_launch(*q, yaw)
+                if (cap[k] > slow and self.goals.may_launch(*q, yaw)
                         and not hub_shot(q, fast, self._hub[:2], self._rise)[0]):  # fmt: skip
-                    cap[k] = FIRING_SPEED
+                    cap[k] = slow
         return cap
 
     def _follow(self, state, x, y, yaw, robots) -> Drive:

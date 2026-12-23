@@ -336,6 +336,37 @@ def test_what_the_shooter_can_do_decides_where_balls_are_taken_in_and_how_it_dri
     assert hub_shot((hub[0] - 2.5, hub[1]), (FIRING_SPEED, 0.0), hub, 1.4)[0]
 
 
+def led_rightly(target_rel, vel_robot):
+    """`ballistics.aim_solution` of a robot that aims while moving."""
+    rel, vel = np.atleast_2d(target_rel).astype(float), np.atleast_2d(vel_robot)
+    comp = rel.copy()
+    for k in range(len(rel)):
+        for _ in range(12):
+            far = max(math.hypot(*comp[k]), 1.5)
+            comp[k] = rel[k] - vel[k] * in_the_air(far, 1.8288 - 0.147)
+    return np.arctan2(comp[:, 1], comp[:, 0]), np.hypot(comp[:, 0], comp[:, 1])
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_when_the_robot_aims_while_moving_it_no_longer_slows_down_to_shoot(side, monkeypatch):
+    monkeypatch.setattr("pwrdrive.fsd.goals.AIMS_WHILE_MOVING", True)
+    monkeypatch.setattr(ballistics, "aim_solution", led_rightly)
+    rig = at(side, 32.0, False)
+    rig.side = side
+    speeds, own = [], rig.step
+
+    def step():
+        speed = float(np.hypot(*rig.state.robot_vel[0, :2]))
+        own()
+        if any(getattr(e, "kind", "") == "FIRED" for e in rig.sim.last_events):
+            speeds.append(speed)
+
+    rig.step = step
+    seen = Seen(rig, 26.0)
+    assert len(seen.counted) >= 8 and len(seen.wasted) <= 0.1 * len(seen.launched)
+    assert max(speeds) > FIRING_SPEED + 0.2
+
+
 @pytest.fixture
 def hub_off(monkeypatch):
     monkeypatch.setattr(shifts, "hub", lambda match, side: shifts.Hub(False, 20.0))

@@ -38,7 +38,10 @@ PASS_FAR = 10.2  # m from our wall, the farthest ball fetched for a pass
 ACROSS = 4.0  # s, the price of driving home past where no pass can be made
 SHADOW = 0.6  # m a ball lies clear of where the hub is in the way: the robot moves on with it
 NEAREST = 1.5  # m, the shortest distance the shooter is set for
-FIRING_SPEED = 1.3  # m/s, faster and shots at the hub miss
+# Whether the robot code leads a moving shot by the time its ball is in the air. While it does not,
+# the point it is given is corrected here and the robot slows to FIRING_SPEED for shots at the hub.
+AIMS_WHILE_MOVING = False
+FIRING_SPEED = 1.3  # m/s
 SHORTEST = 2.0  # m, the shortest pass
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 LANDS = 0.35  # m inside the edges of our zone that a pass must come down
@@ -93,6 +96,10 @@ def aim_for(start, vel, to, rise: float, carry: float = 0.0) -> tuple[float, flo
     `ballistics.flight_time`, about twice what the ball takes; this works back from there.
     `carry`: m the ball flies on below the height of the hub's opening."""
     rx, ry = to[0] - start[0], to[1] - start[1]
+    if AIMS_WHILE_MOVING:
+        far = max(math.hypot(rx, ry), 1e-6)
+        k = max(far - carry, NEAREST) / far
+        return start[0] + k * rx, start[1] + k * ry
     dx, dy = rx, ry
     for _ in range(6):
         d = max(math.hypot(dx, dy), NEAREST)
@@ -108,11 +115,16 @@ def aim_for(start, vel, to, rise: float, carry: float = 0.0) -> tuple[float, flo
     return start[0] + ax, start[1] + ay
 
 
+def fastest_shot() -> float:
+    """The speed to slow to for a shot at the hub, in m/s."""
+    return math.inf if AIMS_WHILE_MOVING else FIRING_SPEED
+
+
 def hub_shot(start, vel, hub, rise: float) -> tuple[bool, tuple[float, float]]:
     """Whether a ball launched at the hub from here, moving like this, can go in, and the point to
     aim at. The one place that knows: where balls are collected, how fast the robot drives with one
     due and where the turret points all follow it."""
-    can = math.dist(start, hub) > NEAREST and math.hypot(*vel) < FIRING_SPEED + 0.01
+    can = math.dist(start, hub) > NEAREST and math.hypot(*vel) < fastest_shot() + 0.01
     return can, aim_for(start, vel, hub, rise)
 
 
