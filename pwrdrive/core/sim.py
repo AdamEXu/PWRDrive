@@ -237,6 +237,10 @@ class Controls:
     # is a real second-order state, so this is a setpoint, not a pose — MIDDLE -> TOP is
     # 2.1 s of committed travel and the trench constraint lives entirely in that travel.
     wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
+    # (N, 2) field point the turret aims at. None or NaN: the own hub, and a ready ball leaves
+    # by itself. A robot with a point here fires only while its `shoot` is set. Left without a
+    # type so that it is not a field: those are CONTROL_SCHEMA_V3, which the golden sessions pin.
+    aim = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -956,6 +960,8 @@ class Sim:
                     match_start_tick=self._match_start_tick,
                     yaw_rate=self._yaw_rates(),
                     vel=self._robot_planar_vel(),
+                    aim=gated.aim,
+                    seen=self._observe.observation().vel,
                     powered=not disabled,
                 )
             )
@@ -1140,6 +1146,9 @@ class Sim:
         gated.extake[mask] = False
         gated.shoot[mask] = False
         gated.wrist_cmd[mask] = WRIST_CMD_AUTO
+        if controls.aim is not None:
+            gated.aim = np.array(controls.aim, dtype=float)
+            gated.aim[mask] = np.nan
         return gated
 
     def _chute_policy(self) -> None:

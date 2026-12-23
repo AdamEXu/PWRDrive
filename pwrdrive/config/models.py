@@ -1277,9 +1277,9 @@ class ShootingConfig(BaseModel):
     # Deflector's own CAD bbox half-extent (0.128 m), so the ball leaves the hood, not the
     # axle, and the release point swings as the turret slews.
     muzzle_radius: float = 0.128
-    # Empirical time-of-flight model, ShooterConstants.DistanceFromTargetToTime. It is what
-    # ContinuousAimCommand leads a moving target by. It is NOT the ball's real flight time
-    # (it is ~2.3x longer), and reproducing that over-lead is deliberate.
+    # Empirical time-of-flight model, ShooterConstants.DistanceFromTargetToTime, by which the
+    # robot code on main leads a moving target. The ball simulated here is in the air for less
+    # (LAUNCH_ELEVATION is assumed), so nothing aims by it: see core/aiming.py.
     flight_a: float = 0.295  # s/m
     flight_b: float = 0.433  # s
     # HUB top opening, manual p22/p46: 41.7 in across, centred 72 in off the carpet. FUEL

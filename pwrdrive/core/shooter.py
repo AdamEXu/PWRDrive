@@ -20,10 +20,8 @@ inertia; the follower dips 18% deeper (318 vs 270 RPM), which is why the two whe
 modelled separately: ``IsSpunUp`` needs BOTH inside 60 RPM, and a single-wheel model
 under-predicts gate-closed time.
 
-**Turret.** A slew, not a teleport. The commanded angle is ContinuousAimCommand's own
-solution — the LEAD-COMPENSATED robot-frame bearing to the own hub, ``atan2`` of
-``target_robot - v_robot * DistanceFromTargetToTime(d)``; when the chassis yaws at omega
-the robot-frame target moves at -omega, so holding
+**Turret.** A slew, not a teleport. The commanded angle is that of ``aiming.shot``; when the
+chassis yaws at omega the robot-frame target moves at -omega, so holding
 a world-frame aim is a ramp-tracking problem. The measured residual is 1.66 deg per rad/s
 of chassis yaw, which is exactly the steady-state error of a first-order tracker with
 ``tau_track = 1.66 deg / 1 rad/s = 0.02897 s`` — that is where the default comes from, and
@@ -100,10 +98,9 @@ class ShooterSystem:
     def update(self, distance: np.ndarray, bearing: np.ndarray, armed: np.ndarray) -> None:
         """Advance both mechanisms one control tick.
 
-        Both inputs are ContinuousAimCommand's LEAD-COMPENSATED solution (ballistics.
-        aim_solution): ``distance`` the compensated range ContinuousShooter hands to
-        DistanceFromTargetToVelocity, ``bearing`` the compensated robot-frame azimuth it
-        commands the turret to. ``armed`` is whether the robot has fuel in its path (the
+        Both inputs are ``aiming.shot``'s: ``distance`` the range handed to
+        DistanceFromTargetToVelocity, ``bearing`` the robot-frame azimuth the turret is
+        commanded to. ``armed`` is whether the robot has fuel in its path (the
         shooter runs the distance setpoint) or not (idle base speed). The chassis yaw rate
         is not an argument: a yawing chassis enters through ``bearing``, which is recomputed
         from the just-rotated pose and therefore arrives as a moving target.
