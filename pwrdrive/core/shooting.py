@@ -222,6 +222,7 @@ class ShootingSystem:
         shots = [
             aiming.shot(self._config, pose4[i], vel[i], self.target(i)) for i in range(self._n)
         ]
+        self._azimuth = np.array([s.azimuth for s in shots])
         armed = np.asarray(path_counts, dtype=np.int64) > 0
         return np.array([s.distance for s in shots]), np.array([s.turret for s in shots]), armed
 
@@ -567,11 +568,13 @@ class ShootingSystem:
         # ContinuousShooter.java:115-120 — the indexer runs only when the turret is within
         # kTurretOffByMs of its goal AND both wheels are inside kShooterVelocityTolerance.
         # A ball blocked here waits at the path end and retries next tick, exactly as the
-        # real indexer stalls with the ball sitting against the stopped feed roller.
+        # real indexer stalls with the ball sitting against the stopped feed roller. The goal is
+        # ahead of the aim while the robot turns, so the turret must be within reach of both.
         if self._config.shooter.enabled:
             if not bool(self.shooter.spun_up()[robot]):
                 return ShotResult.HELD, ("spinup",)
-            if not bool(self.shooter.aim_ready()[robot]):
+            off = wrap_pi(self.shooter.turret[robot] - self._azimuth[robot])
+            if not self.shooter.aim_ready()[robot] or abs(off) > self._config.shooter.aim_tolerance:
                 return ShotResult.HELD, ("aim",)
 
         self._cooldown[robot] = self._cooldown_ticks

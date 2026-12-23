@@ -570,7 +570,8 @@ def test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_whe
         y + ox * math.sin(yaw) + oy * math.cos(yaw),
     )
     away = math.dist((4.6256, 4.0345), turret) - sim.config.shooting.muzzle_radius
-    assert s.robot_flywheel_sp[0] == pytest.approx(1928.0 + 135.0 * away, abs=3.0)
+    firm = 2.17  # m, a shorter shot is thrown a little harder
+    assert s.robot_flywheel_sp[0] == pytest.approx(1928.0 + 135.0 * max(away, firm), abs=3.0)
     for _ in range(200):
         s = sim.step(_controls())
     assert s.robot_hopper[0] == 0

@@ -33,7 +33,8 @@ class Shot:
     ok: bool  # the ball gets there and the robot lets go of it
     why: str  # why not, "" if it is ok
     miss: float  # m past or short of the target with the best aim the mechanism has
-    turret: float  # rad in the robot frame, where to point the turret now
+    turret: float  # rad in the robot frame, where to send the turret now
+    azimuth: float  # rad in the robot frame, where it points as the ball leaves
     distance: float  # m, the range to set the wheels for now
     rpm: float
     flight: float  # s in the air
@@ -92,12 +93,14 @@ def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot
     x, y, z, yaw = (float(q) for q in pose)
     vx, vy, spin = (float(q) for q in vel)
     distance, azimuth, flight, short = _solve(config, x, y, z, yaw, vx, vy, target)
-    # The turret trails a moving aim by `track_tau`, so it is sent where the aim will be by then.
+    # The turret trails a moving aim by `track_tau`, so it is sent where the aim will be by then;
+    # not when that is further than the robot lets a ball go at, or it would never fire.
     lag = s.track_tau
     soon, later, *_ = _solve(
         config, x + vx * lag, y + vy * lag, z, yaw + spin * lag, vx, vy, target
     )
     swing = math.remainder(later - azimuth - spin * lag, math.tau)
+    too_fast = abs(swing) > s.aim_tolerance
     # The wheels trail too, and the ball's speed with them: they are set for a range that makes up
     # for it. `gain`: the share of speed one more metre takes, next to nothing at the softest shot.
     trailing = (soon - distance) / lag * s.rpm_per_m * (s.spinup_tau - TICK_DT)
@@ -109,7 +112,7 @@ def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot
     why = ""
     if abs(short) > within:
         why = TOO_FAR if short > 0.0 else TOO_CLOSE
-    elif abs(swing) > s.aim_tolerance:
+    elif too_fast:
         why = TURNING
     elif trailing > s.spunup_band_rpm:
         why = WHEELS
@@ -117,7 +120,8 @@ def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot
         ok=not why,
         why=why,
         miss=abs(short),
-        turret=math.remainder(azimuth - yaw + swing, math.tau),
+        turret=math.remainder(azimuth - yaw + (0.0 if too_fast else swing), math.tau),
+        azimuth=math.remainder(azimuth - yaw, math.tau),
         distance=wheels,
         rpm=min(max(s.rpm_per_m * wheels + s.rpm_intercept, s.min_rpm), s.max_rpm),
         flight=flight,
