@@ -1317,7 +1317,8 @@ class Sim:
             self._model.geom_pos[gid] = pos
             self._model.geom_quat[gid] = quat
         for i, gids in self._our_intake_geoms.items():
-            shapes = our_intake_geoms(self._config.our_intake, float(self._wrist.u[i]), self._box_hz)
+            u = float(self._wrist.u[i])
+            shapes = our_intake_geoms(self._config.our_intake, u, self._box_hz)
             for gid, shape in zip(gids, shapes, strict=True):
                 _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shape
 
