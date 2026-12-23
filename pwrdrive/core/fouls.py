@@ -19,7 +19,8 @@ G415, G416  HARM of a broken arm. The robot whose own motion makes up FAULT of t
 G417  a robot that begins to touch a tipping opponent, or drives on into it for LEAN_S.
 G418  a robot is held when another, or a partner through it, drives into it and it gets nowhere,
       or as good as nowhere against something solid. If both drive, the one with its back free holds
-      the other, and in the open the one that came. A pin starts after PIN_STARTS_S of that, which
+      the other, and in the open the one that came does, unless the other only drives back at it:
+      that is a shoving match. A pin starts after PIN_STARTS_S of that, which
       count, and then runs until the manual's own criteria end it. A partner that takes over a pin
       takes over its count.
 G419  two robots of an alliance that close both trenches, both bumps or the front of the opponent's
@@ -391,7 +392,7 @@ def _came(J, w, a, b, pose, ticks):
     d = math.hypot(pose[b, 0] - pose[a, 0], pose[b, 1] - pose[a, 1])
     mine = math.hypot(pose[b, 0] - p[0], pose[b, 1] - p[1]) - d
     other = math.hypot(pose[a, 0] - q[0], pose[a, 1] - q[1]) - d
-    return mine >= 0.1 and mine >= 2.0 * other
+    return mine >= 0.02 and mine >= 2.0 * other
 
 
 @njit
@@ -617,11 +618,12 @@ def _hold(J, Z, w, n, a, b, alliance, pose, vel, cmd):
     came = J.came[w, a, b] and not _forced(J, w, a, b, pose, 1.0)
     wants = math.hypot(cmd[b, 0], cmd[b, 1])
     tries = wants > SHOVE_MPS
-    if not pushes:
-        at_a = -(cmd[b, 0] * ux + cmd[b, 1] * uy)
-        if not came or not tries or at_a > 0.7 * wants:
-            return 0.0, False
+    back_at_a = tries and -(cmd[b, 0] * ux + cmd[b, 1] * uy) > 0.7 * wants
+    if not pushes and (not came or not tries or back_at_a):
+        return 0.0, False
     trapped = _something_behind(Z, n, pose, a, b, ux, uy, BEHIND_M, BEHIND_ROBOT_M)
+    if back_at_a and not trapped:
+        return 0.0, False
     much = 1.0
     if not tries:
         if J.came[w, b, a] or not (trapped or came):

@@ -156,13 +156,30 @@ def came_to(r, a, b, speed=2.0):
     r.meet(a, b)
 
 
-def test_in_a_standoff_in_the_open_the_one_that_came_holds_the_other():
+def test_in_the_open_the_one_that_came_holds_the_other_unless_both_only_shove():
     for a, b in ((0, 1), (1, 0)):
-        r = Referee(BLUE, RED)
-        r.at[:, :2] = (6.0, 4.0), (8.0, 4.0)
-        came_to(r, a, b)
-        r.cmd[a], r.cmd[b] = (3.0 * (1 - 2 * a), 0.0), (-3.0 * (1 - 2 * a), 0.0)
-        assert r.run(3.02) == [("G418", a, MINOR, NONE)]
+        for away, said in ((3.0, [("G418", a, MINOR, NONE)]), (0.0, [])):
+            r = Referee(BLUE, RED)
+            r.at[:, :2] = (7.0, 4.0), (9.0, 4.0)
+            came_to(r, a, b)
+            sign = 1 - 2 * a
+            r.cmd[a], r.cmd[b] = (3.0 * sign, 0.0), (-2.0 * sign, away)
+            assert r.run(3.02) == said
+
+
+def test_a_robot_that_leaves_the_guardrail_does_not_pin_the_one_in_its_way():
+    r = Referee(BLUE, RED)
+    r.at[:, :2] = (8.0, WALL - 1.0), (8.0, WALL)
+    r.vel[1] = r.cmd[1] = 0.0, -1.0
+    r.run(0.08)
+    r.meet(0, 1)
+    r.vel[:] = 0.0, -0.25
+    for _ in range(20):
+        r.cmd[0] = 0.0, 3.0
+        r.run(0.44)
+        r.cmd[0] = 0.0, 0.0
+        r.run(0.46)
+    assert not r.book.count[0, 1].any()
 
 
 def test_a_pin_against_a_third_robot_counts():
