@@ -45,7 +45,7 @@ Parts that reach over a bumper are only there for our own robot. The catalogue h
 
 ## MuJoCo behaviour not copied
 
-Bumpers without friction (the arena keeps its 0.2 to 0.6, which has no measurement behind it); the intake sinking into robots and walls beyond its soft contact; walls 0.05 m inside the field; start poses inside a wall.
+Bumpers without friction (the arena keeps its 0.2 to 0.6, which has no measurement behind it); the intake sinking into robots and walls beyond its soft contact; start poses inside a wall.
 
 ## Not simulated
 
