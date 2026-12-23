@@ -152,7 +152,7 @@ class MatchSim:
 
     def reset(self, poses, seed: int | np.ndarray = 0, which=None, stage: bool = True) -> None:
         """Worlds `which` (all) back to the start, robots at `poses` (robots, 3) or by world.
-        `stage` False: no balls at all."""
+        `seed`: one number, or one for each of those worlds. `stage` False: no balls at all."""
         which = np.ones(self.worlds, bool) if which is None else np.asarray(which, bool)
         at = np.flatnonzero(which)
         S, B, F, G, n = self.state, self.bots, self.balls, self.game, self.robots

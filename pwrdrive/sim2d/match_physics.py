@@ -25,6 +25,7 @@ FIELD, HELD, FLYING, WAITING, IN_HUB = range(5)
 BALL_R = 0.075
 MAX_ROBOTS = 8
 MAX_NEAR = 32  # balls beside one ball
+SHOT_OUT = 2.5  # m/s, balls staged inside a wall or each other
 MAX_BOTS = 160  # balls beside one robot
 MAX_ROWS = 12000
 MAX_LOG = 160
@@ -530,8 +531,9 @@ def _cell(Q, x, y):
 
 
 @njit
-def _gather(B, F, Q, D, W, w, n):
-    """The balls that move or may be moved in this tick, and who is near whom."""
+def _gather(B, F, Q, D, W, w, n, least):
+    """The balls that move or may be moved in this tick, and who is near whom. `least`: the speed
+    to allow for at the least, as balls set down inside a wall shoot out of it."""
     P = F.state.shape[1]
     cells = Q.nx * Q.ny
     for c in range(cells):
@@ -546,7 +548,7 @@ def _gather(B, F, Q, D, W, w, n):
         W.after[b], W.head[c] = W.head[c], b
         if F.still[w, b] < STILL_TICKS:
             v = F.vel[w, b]
-            W.speed[b] = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+            W.speed[b] = max(math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), least)
             W.index[b] = todo
             W.queue[todo] = b
             todo += 1
@@ -1209,7 +1211,7 @@ def _move(S, P, M, B, F, Q, D, W, w, steps, driven):
                     and x[1] - 0.9 < Q.high[o, 1] and x[1] + 0.9 > Q.low[o, 1]):  # fmt: skip
                 near_fixed[i, near_n[i]] = o
                 near_n[i] += 1
-    todo = _gather(B, F, Q, D, W, w, n)
+    todo = _gather(B, F, Q, D, W, w, n, 0.0 if driven else SHOT_OUT)
     W.counts[0] = 0
     for _ in range(steps):
         _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven)
