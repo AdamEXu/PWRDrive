@@ -38,6 +38,8 @@ from __future__ import annotations
 import contextlib
 import threading
 import time
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -121,7 +123,8 @@ class FakeRobotNTServer:
     ``sim`` supplies the robot count, per-robot alliance names, and (for the odometry seed)
     the config seed; only read-only accessors are used. ``external_pose`` (optional) feeds
     ``Global/pose`` — defaults to the null source (topic stays absent) until the real
-    pos-extrapolator is wired in.
+    pos-extrapolator is wired in. ``dash`` adds the dashboard's ``/dash`` topics
+    (:mod:`.dash_feed`), recorded to the wpilog ``dash_record`` if one is given.
     """
 
     def __init__(
@@ -133,6 +136,8 @@ class FakeRobotNTServer:
         odometry_config: OdometryConfig | None = None,
         external_pose: ExternalPoseSource | None = None,
         server_name: str = "PWRDrive-FakeRobot",
+        dash: bool = False,
+        dash_record: str | Path | None = None,
     ) -> None:
         self._sim = sim
         self._n = sim.config.num_robots
@@ -160,6 +165,9 @@ class FakeRobotNTServer:
         self._pubs: dict[str, Any] = {}
         self._last_tick_seen = -1  # detect sim reset (tick goes backwards) to re-seed odom.
         self._started = False
+        self._dash_enabled = dash
+        self._dash_record = dash_record
+        self.dash: Any = None
 
     # -- app-facing API -----------------------------------------------------------------
 
@@ -190,18 +198,35 @@ class FakeRobotNTServer:
             port4=self._port,
         )
         self._build_publishers()
+        if self._dash_enabled:
+            from pwrdrive.fakerobot.dash_feed import DashFeed
+
+            self.dash = DashFeed(self._inst, self._sim, record=self._dash_record)
         self._started = True
         self._thread = threading.Thread(
             target=self._run, name="fakerobot-nt", daemon=True
         )
         self._thread.start()
 
-    def publish(self, state: Any) -> None:
+    def publish(self, state: Any, *, human_in_auto: Sequence[bool] = ()) -> None:
         """Hand this tick's ``State`` to the publisher thread (PHYSICS thread; O(1)).
 
         Never blocks on NT. Safe to call every ``sim.step``; the publisher paces to
-        ``publish_hz`` and drops stale snapshots."""
+        ``publish_hz`` and drops stale snapshots. ``/dash`` is set here and not on that thread:
+        a dropped snapshot is a gap in its 50 Hz, and its timestamps are the tick's.
+        ``human_in_auto`` is for :meth:`.DashFeed.publish`."""
+        if self.dash is not None:
+            try:
+                self.dash.publish(state, human_in_auto)
+            except Exception as exc:  # noqa: BLE001 (a publish error must not kill the app)
+                print(f"note: the /dash feed stopped ({type(exc).__name__}: {exc})")
+                self._close_dash()
         self._bus.publish(state)
+
+    def _close_dash(self) -> None:
+        dash, self.dash = self.dash, None
+        if dash is not None:
+            dash.close()
 
     def close(self) -> None:
         """Stop the publisher thread and the NT4 server."""
@@ -209,6 +234,7 @@ class FakeRobotNTServer:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
+        self._close_dash()
         if self._inst is not None:
             import ntcore
 

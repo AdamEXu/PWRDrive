@@ -1,0 +1,147 @@
+"""The dashboard's `/dash` topics (dash/1.2) from Sim ``State``.
+
+The wire format, the encoders, each topic's publisher settings and the command checks are the 2D
+publisher's own (``pwrdrive.dash_sim.contract`` and ``commands``). Our robot is the first
+human-driven one, else robot 0. ``/dash/motion`` is its true pose, and ``/dash/robots`` lists
+the others as they truly are, as the 2D publisher does with ``--perfect-perception``. There is
+no self-driving here, so no capability bit but ROBOTS is set and ``/dash/fsd`` stays idle.
+"""
+
+from __future__ import annotations
+
+import math
+import secrets
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import ntcore
+
+from pwrdrive.config.models import ControlSource
+from pwrdrive.core.match import AUTO_DURATION
+from pwrdrive.dash_sim import contract as c
+from pwrdrive.dash_sim.commands import CommandHandler
+from pwrdrive.dash_sim.record import Recorder, info
+
+CAPS = c.CAP_ROBOTS
+PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
+ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
+
+
+def drive_state(match_state: int, human_in_auto: bool) -> c.Drive:
+    if match_state == POST_MATCH:
+        return c.Drive.PARKED
+    if match_state == AUTO and not human_in_auto:
+        return c.Drive.AUTO
+    return c.Drive.HUMAN
+
+
+def clock_value(match: Any) -> bytes:
+    state = int(match.match_state)
+    if state == PRE_MATCH:
+        return c.pack_clock(c.Period.NONE, False, c.NO_CLOCK)
+    if state == AUTO:
+        period, left = c.Period.AUTO, AUTO_DURATION - float(match.elapsed)
+    else:
+        period, left = c.Period.TELEOP, float(match.clock)
+    seconds = -(-round(max(left, 0.0) * 1000) // 1000)
+    return c.pack_clock(period, state != POST_MATCH and bool(match.running), seconds)
+
+
+class DashFeed:
+    """Every `/dash` publisher on a running NT server. ``publish`` once per control tick."""
+
+    def __init__(
+        self,
+        inst: ntcore.NetworkTableInstance,
+        sim: Any,
+        *,
+        record: str | Path | None = None,
+        now: Callable[[], int] = ntcore._now,
+        boot: int | None = None,
+    ) -> None:
+        self.inst, self.now = inst, now
+        self.boot = secrets.randbits(31) if boot is None else boot
+        self.alliances = [ALLIANCES[name] for name in sim.robot_alliance_names]
+        self.us = next(
+            (i for i, r in enumerate(sim.config.robots) if r.control == ControlSource.HUMAN), 0
+        )
+        self.others = [i for i in range(len(self.alliances)) if i != self.us][: c.MAX_ROBOTS]
+        self.commands = CommandHandler(self.boot)
+        self.loops = 0
+
+        self.recorder: Recorder | None = None
+        if record is not None:
+            run = info(self.boot, int(sim.config.seed), {}, sys.argv[1:])
+            self.recorder = Recorder(inst, record, run | {"tool": "pwrdrive.fakerobot"})
+            self.recorder.boot(self.boot, now())
+
+        for s in c.STRUCTS:
+            inst.addSchema(s.type_string, "structschema", s.schema)
+        self.hello = inst.getIntegerArrayTopic(c.HELLO).publish()
+        self.state, self.clock = self._raw(c.STATE), self._raw(c.CLOCK)
+        self.motion, self.robots = self._raw(c.MOTION), self._raw(c.ROBOTS)
+        self.fsd = self._raw(c.FSD)
+        self.ack = inst.getIntegerArrayTopic(c.ACK).publish(
+            ntcore.PubSubOptions(keepDuplicates=c.TOPICS[c.ACK].keep_duplicates)
+        )
+        self.cmd = inst.getStringArrayTopic(c.CMD).subscribe(
+            [],
+            ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
+        )
+        self.hello.set(c.hello(self.boot, CAPS))
+        self.fsd.set(c.pack_fsd(c.START_FSD), now())
+
+    def _raw(self, name: str) -> ntcore.RawPublisher:
+        t = c.TOPICS[name]
+        options = ntcore.PubSubOptions(keepDuplicates=t.keep_duplicates)
+        return self.inst.getRawTopic(name).publish(t.type_string, options)
+
+    def publish(self, state: Any, human_in_auto: Sequence[bool] = ()) -> None:
+        """``human_in_auto``: per robot, whether a person keeps driving it through AUTO."""
+        now = self.now()
+        drive = drive_state(
+            int(state.match.match_state), bool(human_in_auto and human_in_auto[self.us])
+        )
+        self.state.set(c.pack_state(drive, self.alliances[self.us]), now)
+        self.clock.set(clock_value(state.match), now)
+
+        x, y, yaw = map(float, state.robot_pose[self.us])
+        vx, vy, omega = (float(state.robot_vel[self.us, k]) for k in (0, 1, 5))
+        moving = math.hypot(vx, vy) > c.MOVING_SPEED or abs(omega) > c.MOVING_SPEED
+        if drive != c.Drive.PARKED or moving or (self.loops + 1) % c.IDLE_MOTION_LOOPS == 0:
+            self.motion.set(c.pack_motion(x, y, yaw, vx, vy, omega, True), now)
+        if self.loops % c.ROBOTS_LOOPS == 0:
+            self.robots.set(c.pack_robots([self._robot(state, i) for i in self.others]), now)
+
+        for v in self.cmd.readQueue():
+            self.ack.set(self._answer(list(v.value)), now)
+        self.loops += 1
+
+    def _robot(self, state: Any, i: int) -> c.DetectedRobot:
+        x, y, yaw = map(float, state.robot_pose[i])
+        vx, vy = map(float, state.robot_vel[i, :2])
+        track = 1 + self.others.index(i)
+        return c.DetectedRobot(
+            track, self.alliances[i], x, y, vx, vy, yaw, sigma=0.0, conf=1.0, age=0.0
+        )
+
+    def _answer(self, cmd: list[str]) -> list[int]:
+        """Nothing is ever applied. An engage is answered 1, "not allowed now"; the other
+        ``fsd.*`` commands 3, as from any robot without the FSD_CMD capability."""
+        checked = self.commands.check(cmd, ())
+        if not isinstance(checked, list):
+            return [checked.nonce, int(c.Ack.NOT_ALLOWED)]
+        nonce, result = checked
+        if result == c.Ack.UNKNOWN_COMMAND and cmd[2] == c.FSD_GOTO:
+            result = c.Ack.NOT_ALLOWED
+        return [nonce, int(result)]
+
+    def close(self) -> None:
+        if self.recorder is not None:
+            self.recorder.close()
+            self.recorder = None
+        for handle in (self.hello, self.state, self.clock, self.motion, self.robots, self.fsd,
+                       self.ack, self.cmd):  # fmt: skip
+            handle.close()

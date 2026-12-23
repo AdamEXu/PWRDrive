@@ -16,6 +16,7 @@ whether `--nt` is on or off (proven by `tests/test_fakerobot.py::test_sim_bit_id
 uv run pwrdrive run --nt                     # windowed sandbox + NT4 server on :5810
 uv run pwrdrive run --nt --nt-port 5810       # explicit port
 uv run pwrdrive run --frames 600 --headless --nt   # headless-friendly (CI / server host)
+uv run pwrdrive run --flightstick --nt --dash      # plus the team dashboard's /dash topics
 ```
 
 On start the app logs the connect string, e.g.:
@@ -133,6 +134,24 @@ The PWRUP dashboard's minimap reads these (dashboard_assets.md §2); they track 
 | `/matchhud/state/robot_heading_rad` | `double` | Robot-0 heading (rad, CCW+). |
 | `/matchhud/state/is_red_alliance` | `boolean` | Robot-0 alliance (drives bumper color; `null` when disconnected on the real one). |
 | `/matchhud/state/match_phase` | `int` | Same MatchState code as above. |
+
+### Team dashboard: `/dash` (`--dash`, `dash_feed.py`)
+
+dash/1.2 with the encoders and publisher settings of `pwrdrive.dash_sim`. Our robot is the first
+human-driven one. Capability bits: ROBOTS only.
+
+| Topic | Sent | From |
+|---|---|---|
+| `/dash/hello` | once | a new `boot_id` per start |
+| `/dash/state` | on change | HUMAN, AUTO while the auton drives, PARKED after the match; our alliance |
+| `/dash/clock` | 1 Hz in a match | seconds left in AUTO or TELEOP |
+| `/dash/motion` | 50 Hz, 5 Hz parked and still | true pose and velocity, `localized` |
+| `/dash/robots` | 10 Hz | the other robots, true |
+| `/dash/fsd` | once | idle: there is no self-driving |
+| `/dash/ack` | per `/dash/cmd` | nothing is applied: `fsd.goto` 1, other `fsd.*` 3 |
+
+`uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
+records the feed.
 
 ## Odometry integrator (`odometry.py`)
 
