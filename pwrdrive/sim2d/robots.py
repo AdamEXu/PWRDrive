@@ -20,7 +20,7 @@ MAX_SPANS = 24
 CEILING = 0.5652  # m, under a trench
 KEYS = {
     "name", "team", "season", "source", "frame", "bumper", "covered", "blocked", "height", "mass",
-    "moi", "weight", "part",
+    "moi", "weight", "split", "part",
 }  # fmt: skip
 
 
@@ -143,7 +143,9 @@ def load_robots(path: str | Path | None = None, names=None) -> Robots:
             parts[k] = p + 1
         s = _spans(e)
         spans[k, : len(s)], n_spans[k] = s, len(s)
-    weight = np.array([float(e.get("weight", 1.0)) for e in table])
+    weight = np.array(
+        [0.0 if e.get("split") == "held_out" else float(e.get("weight", 1.0)) for e in table]
+    )
     ours = weight * np.array([e["team"] == OUR_TEAM for e in table])
     ours = ours if ours.any() else weight
     optional = lambda key: np.array([float(e.get(key, np.nan)) for e in table])  # noqa: E731

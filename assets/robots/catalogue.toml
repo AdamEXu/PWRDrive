@@ -26,6 +26,7 @@ season = 2022
 source = "https://drive.google.com/file/d/1LDAS35iw2-6rUHJazYrJKqEGVGmSbJXe/view"
 frame = [0.5778, 0.5778]
 bumper = [0.7546, 0.7556]
+split = "held_out"
 
 [[robot]]
 name = "2022-971"
@@ -85,6 +86,7 @@ season = 2023
 source = "https://drive.google.com/drive/u/0/folders/1TTBJ3Udoh8VtAJ_OmpfxvGBt6YsrLZ8v"
 frame = [0.6858, 0.762]
 bumper = [0.859, 0.9352]
+split = "held_out"
 covered = { front = [[-0.4676, -0.1794], [0.1806, 0.4676]] }
 
 [[robot]]
@@ -110,6 +112,7 @@ season = 2024
 source = "https://cad.onshape.com/documents/1da70ff476b4a06e7bf66d0c/w/1f2db998ca0ab59681252885/e/1b1bbb95d4abdcbdd1cb1890"
 frame = [0.7874, 0.6604]
 bumper = [0.9512, 0.8242]
+split = "held_out"
 
 [[robot]]
 name = "2024-3467"
@@ -142,6 +145,7 @@ season = 2024
 source = "https://cad.onshape.com/documents/5f509c0eb99a21f4f3b5c307/w/5a24af5198ae222a44753e9a/e/06cfb02f30d826ebf970c9a0"
 frame = [0.7907, 0.6604]
 bumper = [0.9559, 0.8256]
+split = "held_out"
 
 [[robot]]
 name = "2024-581"
@@ -222,6 +226,7 @@ season = 2025
 source = "https://cad.onshape.com/documents/e1c3d5fdb731627d303cef4c/w/8e6559f9ed16faf57bf23ed0/e/0e132e03b667471f1c3ee8d3"
 frame = [0.7112, 0.7112]
 bumper = [0.9271, 0.9271]
+split = "held_out"
 
 [[robot]]
 name = "2025-4561"
@@ -238,6 +243,7 @@ season = 2025
 source = "https://cad.onshape.com/documents/5821b00fafae5c3d14502e6b/w/d4d248ca2f1964e935b1d084/e/143b7ba14c391cfece245a40"
 frame = [0.7112, 0.7112]
 bumper = [0.9176, 0.9303]
+split = "held_out"
 
 [[robot]]
 name = "2025-525"
@@ -246,6 +252,7 @@ season = 2025
 source = "https://cad.onshape.com/documents/00996c32c2530410077700ee/w/75b0b0d86b805db76708d293/e/911cf7b98ed12424c8bfaf6c"
 frame = [0.7874, 0.6858]
 bumper = [0.9335, 0.8318]
+split = "held_out"
 
 [[robot]]
 name = "2025-5940"
@@ -310,6 +317,7 @@ season = 2026
 source = "https://cad.onshape.com/documents/1d7aacb3a29f34b87ae45925/w/a8253a3979c6079645b4adc6/e/827e613aac03210899b7cdc6"
 frame = [0.6858, 0.6858]
 bumper = [0.8387, 0.8387]
+split = "held_out"
 
 [[robot]]
 name = "2026-1833"
@@ -342,6 +350,7 @@ season = 2026
 source = "https://cad.onshape.com/documents/cd8b73404035ab18fe1b60d0/w/e6ca12871e71f66cff1e4245/e/466b6cb394cbb0f74cdbca28"
 frame = [0.6858, 0.6858]
 bumper = [0.8615, 0.8615]
+split = "held_out"
 
 [[robot]]
 name = "2026-359"
@@ -350,6 +359,7 @@ season = 2026
 source = "https://cad.onshape.com/documents/35224a4c458071af6493e731/w/90f22522cb903c559f49ab11/e/6e5c04726aaa7861a47a10ef"
 frame = [0.6604, 0.7112]
 bumper = [0.8018, 0.8556]
+split = "held_out"
 covered = { rear = [[-0.4278, -0.0022], [0.2178, 0.4278]] }
 
 [[robot]]
@@ -399,6 +409,7 @@ season = 2026
 source = "https://cad.onshape.com/documents/b3b80a0c9175b5a0ee25425b/w/2b07bdefe096281bb4078f86/e/c5bedd0778fb20f3b6c49943"
 frame = [0.6096, 0.762]
 bumper = [0.8001, 0.9589]
+split = "held_out"
 
 [[robot]]
 name = "2026-6672"

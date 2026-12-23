@@ -17,6 +17,7 @@
 #   height    top of the robot (optional). 0.5652 or more does not fit under a trench
 #   mass, moi (optional) kg, kg m2. Missing: the simulator's own ranges
 #   weight    how often it is drawn (optional, default 1)
+#   split     "held_out" (optional): in the table, never drawn; kept for tests of what was learned
 #
 # [[robot.part]] is something solid that reaches out over the bumper:
 #   outline   its corners seen from above, counter-clockwise, at most 8, convex. Two points: a bar

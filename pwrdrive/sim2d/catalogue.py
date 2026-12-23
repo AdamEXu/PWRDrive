@@ -15,6 +15,11 @@ from .robots import CATALOGUE
 
 SEAM = 32.0  # mm; the catalogue's own limit between a seam and a gap
 BACK = {"front": "front", "left": "left", "back": "rear", "right": "right"}
+# The `held_out` robots of `assets/robots/bumpers.csv`: no trainer may draw them.
+HELD_OUT = {
+    "2022-3737", "2023-695", "2024-1261", "2024-4828", "2025-525", "2025-4192", "2025-4795",
+    "2026-316", "2026-359", "2026-1768", "2026-5847",
+}  # fmt: skip
 HEAD = """# Written by `python -m pwrdrive.sim2d.catalogue`; do not edit. Format: bumpers.toml.
 # Source: {source}, {n} robots with all four sides measured in published CAD.
 # Left out: {left_out}.
@@ -48,6 +53,8 @@ def entry(r: dict) -> str:
         f"source = {json.dumps(r['source_url'])}", f"frame = {size('frame')}",
         f"bumper = {size('bumper_outer')}",
     ]  # fmt: skip
+    if r["id"] in HELD_OUT:
+        out.append('split = "held_out"')
     gaps = []
     for side, at in r["layout"].items():
         spans = covered(side, at)

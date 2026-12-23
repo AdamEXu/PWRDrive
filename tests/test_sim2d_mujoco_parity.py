@@ -108,6 +108,23 @@ def test_the_table_holds_real_robots_only():
     assert (t.size > 0.6).all() and (t.size < 1.2).all()
 
 
+HELD_OUT = {
+    "2022-3737", "2023-695", "2024-1261", "2024-4828", "2025-525", "2025-4192", "2025-4795",
+    "2026-316", "2026-359", "2026-1768", "2026-5847",
+}  # fmt: skip
+
+
+def test_no_held_out_robot_is_drawn():
+    from pwrdrive.learned_driving.bumper_tick import bumper_record
+
+    t = load_robots()
+    held = np.array([n in HELD_OUT for n in t.names])
+    assert held.sum() == len(HELD_OUT) == 11
+    np.testing.assert_array_equal(t.weight == 0.0, held)
+    drawn = np.diff(bumper_record(True, False)[0]["cdf"][: len(t.names)], prepend=0.0)
+    np.testing.assert_allclose(drawn, t.weight, atol=1e-12)
+
+
 def test_the_arena_draws_our_robot_first_and_any_robot_after_it():
     from pwrdrive.learned_driving.arena import ArenaEnv
     from pwrdrive.learned_driving.arena_config import ArenaConfig, Lineup
