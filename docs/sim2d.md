@@ -178,7 +178,7 @@ its projection on the intended direction is `cos(err)` by geometry. Verified at 
 
 Square 0.9144 m OBB robots against world AABBs and each other; sequential impulses with
 split-impulse position correction; perimeter as an analytic clamp. Field geometry is baked
-from `assets/field/rebuilt_2026.toml` by `field2d.py` with `tomllib` directly, so sim2d
+from `assets/field/rebuilt_2026_v2.toml` by `field2d.py` with `tomllib` directly, so sim2d
 never pulls MuJoCo or `pwrdrive.config` into its import graph.
 
 **Trench gates.** The clear span is a rect that is transparent to a stowed robot and solid

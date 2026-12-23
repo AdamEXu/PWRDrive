@@ -53,13 +53,33 @@ what the damage model is calibrated against.
 | `MechanismConfig.bump_strikes_to_destroy` | 6 | **VERBAL-REPORT + ASSUMED** — "about once a comp, and we can't afford more" over an ASSUMED handful of BOTTOM crossings per competition. This is the number one sentence from Adam replaces. |
 | `MechanismConfig.bump_strike_j_ref` | 60 N·s | **DERIVED from this model** — the normal impulse one full-command crossing at BOTTOM delivers to the intake collider. Re-measure with `bump_census.py --intake` if the bump geometry or the intake envelope changes. |
 | `sim._JACK_NZ` | 0.5 | **DERIVED** — the 45° ground/wall split, same as `drivetrain._MIN_GROUND_NZ`. A 15° ramp reads 0.966, a wall ~0. |
-| BUMP geometry (0.16542 m, 15°, 2.2333 m span) | — | **CAD** — `assets/field/rebuilt_2026.toml`. The 15° ramp angle is a physics overlay: two full 15° ramps need more run than the manual's 1.128 m footprint, and the angle was kept exact because drive-over dynamics depend on it. |
+| BUMP geometry | see §2.1 | **CAD** — `assets/field/rebuilt_2026_v2.toml`, written by `scripts/gen_field_from_cad.py`. |
+| `RobotParams.belly_drag_at_contact` | true | The belly's drag acts where the belly touches. False: at the centre of mass, as in recordings made before. |
 
 Not a free parameter, and worth stating because it is the whole mechanism: a 60 mm
-underside astride a 0.16542 m / 15° crest leaves the ramp **64.9 mm** below the frame at the
+underside astride a 0.16542 m / 15° crest leaves the ramp **77.2 mm** below the frame at the
 0.2921 m module offset. A wheel reaches 60 mm. **The real robot astride this crest is
-high-centred by 4.9 mm.** Everything in §4 follows from that one number, which is CAD and
-frame geometry only.
+high-centred by 17.2 mm.** That is CAD and frame geometry only.
+
+### 2.1 The size of the bump
+
+| | sim now, and the CAD | manual §5.5, drawing GE-26100 | sim before |
+|---|---|---|---|
+| height | 165.4 mm | 6.51 in = 165.4 mm | 165.4 mm |
+| depth, toe to toe | 1127.6 mm | 44.40 in = 1127.8 mm | 1334.7 mm |
+| ramps | 15.0° | 15.0° | 15.0° |
+| flat top | 8.2 mm | | 100 mm |
+| lip at the toe | 15.4 mm | 0.61 in = 15.5 mm | none |
+| width of the ramps | 1.856 m | 73.0 in = 1.854 m | 2.233 m |
+
+Before, the ramps were stretched until they met the carpet, because the lip had been missed, and
+the width came from the ends of the bump's frame, which stand inside the HUB and the TRENCH. The
+gap between HUB and TRENCH base was right (1.854 m); the bump ran 0.30 m into the one and 0.08 m
+into the other, and its toes stood 7 cm out in front of both.
+
+`rebuilt_2026.toml` keeps the old shape for old recordings and for drivers that learned its map.
+§3 and §4 were measured on it, with the belly's drag at the centre of mass. §6 has the
+crossings on the bump as it is.
 
 ---
 
@@ -354,5 +374,4 @@ In rough order of how much the model depends on it:
 5. **How often the arm is really dragged over a bump**, which is the ASSUMED denominator in
    `bump_strikes_to_destroy`. One sentence from Adam replaces it and nothing else moves.
 6. **Whether the frame underside is really 60 mm**, measured on the built robot with the
-   battery in. Everything in §4.5 is 4.9 mm of margin; a 55 mm frame strands far more often
-   and a 70 mm one barely strands at all.
+   battery in. The wheels hang 17 mm short of the ramps at 60 mm, and not at all from 77 mm up.

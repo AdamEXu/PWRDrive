@@ -148,7 +148,7 @@ after tag misalignment exposed a manual-vs-CAD position conflict — the CAD and
 WPILib tag map agree with each other; the manual's prose positions were ~0.6 m off
 and even disagreed with our own robot code's AimPoint constants). Colliders are
 GENERATED from the converted CAD group geometry (`scripts/gen_field_from_cad.py` →
-`assets/field/rebuilt_2026.toml`, provenance-stamped, staleness-guarded by test);
+`assets/field/rebuilt_2026_v2.toml`, provenance-stamped, staleness-guarded by test);
 visual meshes render at native converted positions (no anchoring); AprilTag quads at
 WPILib `2026-rebuilt-welded.json` poses sit flush on CAD faces **by construction**
 (asserted ≤2 cm per tag in tests). Manual dims are demoted to sanity assertions that
@@ -167,7 +167,7 @@ documents the original dimension intent, now assertion-only):
 | Carpet | plane | everything |
 | Guardrails | boxes, 0.508 m tall | fuel/robot containment |
 | Alliance walls | boxes, ~2.0 m tall (0.935 m base + 1.07 m polycarb, manual p29) | containment defense-in-depth: nothing physical leaves over an alliance wall |
-| BUMP ×4 | two 15° ramp boxes meeting the carpet with beveled toe (thin wedge, no vertical lip) + flat crest | robots drive over without face-planting; fuel rolls over/settles against |
+| BUMP ×4 | two 15° ramp boxes ending in the CAD's 15 mm toe lip + 8 mm flat crest | robots drive over without face-planting; fuel rolls over/settles against |
 | TRENCH ×4 | 4 leg boxes + **ceiling collider at 0.565 m** (22.25 in clearance) | robots pass under iff actually short enough; fuel passes freely |
 | HUB ×2 | 1.19 m square box body + interior blocked; top opening is NOT a physical funnel (shots are abstracted) | robots/fuel collide with the outside; recirculation exits eject balls at base |
 | DEPOT ×2 | tray floor + 4 curb boxes 25.4 mm tall (fine enough to retain 150 mm balls); curbs live in a dedicated body `<exclude>`d from every robot | staged fuel stays put; a robot's bumper CLEARS the low rail (the 25.4 mm curb is below the 63.5 mm BUMPER ZONE floor) and noses INTO the tray so the intake reaches the balls — without the exclude the full-height robot box climbs/hangs on the curb and stalls short (the "invisible wall" at the depot) |
