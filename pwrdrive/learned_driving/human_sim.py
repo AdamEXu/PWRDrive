@@ -71,7 +71,7 @@ def _start(w, F, K, levels, itineraries):
     w.stouch[:] = ak.LONG_AGO
     w.brain[:] = -1
     w.mark[:] = -1
-    w.friction = ak._draw(w, K, ak.R_FRICTION)
+    w.friction = max(ak._draw(w, K, ak.R_FRICTION), 0.0)
     for j in range(MAX_ROBOTS):
         ak._equip(w, K, j)
         w.half[j] = _uni(w, K.other_half_size[0], K.other_half_size[1])

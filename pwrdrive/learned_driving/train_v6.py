@@ -40,7 +40,7 @@ import numpy as np
 
 from . import arena_policy as ap
 from . import mirror
-from .arena_config import HUMAN_MATCH, ArenaConfig, Lineup
+from .arena_config import HUMAN_MATCH, ArenaConfig, ArenaRandomization, Lineup
 from .arena_eval import run_worlds
 from .arena_train import (
     Frozen,
@@ -70,7 +70,12 @@ from .train_v5 import (
 
 V6 = REPO_ROOT / "runs" / "learned_driving" / "v6"
 LAPTOP = V5_LAPTOP.with_name("pwrdrive-v6")
-NEW_PHYSICS = {"physics": "mujoco", "pose_error": True}
+NEW_PHYSICS = {
+    "physics": "mujoco",
+    "pose_error": True,
+    # MuJoCo's contacts have no friction: a third of the worlds have none either.
+    "randomization": ArenaRandomization(bumper_friction=(-0.3, 0.6)),
+}
 LANE_LOITER = 0.35  # of worlds whose route runs through a passage: about a quarter of 2026's
 NEAR_START = 0.12
 DEFENDED = 0.7

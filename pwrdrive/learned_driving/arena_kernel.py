@@ -777,7 +777,7 @@ def reset_world(w, F, K, seed, lineup):
         w.lineup = L_HUMAN
     w.touch[:] = LONG_AGO
     w.stouch[:] = LONG_AGO
-    w.friction = _draw(w, K, R_FRICTION)
+    w.friction = max(_draw(w, K, R_FRICTION), 0.0)
     w.brain[:] = -1
     w.mark[:] = -1
 

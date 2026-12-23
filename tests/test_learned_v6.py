@@ -184,3 +184,15 @@ def test_the_filter_cost_prices_braking_short_of_a_closed_bump_at_the_light_marg
     assert ak._filter_cost(w, F, K, 0, 0.0, 1.0) == 0.0
     assert ak._filter_cost(w, F, K, 0, 0.3, 0.0) < 0.0
     assert math.isclose(ak.FILTER_MARGIN, 0.03) and ak.FILTER_HEADWAY == 0.0
+
+
+def test_a_third_of_the_worlds_have_no_contact_friction():
+    from pwrdrive.learned_driving.arena import ArenaEnv
+    from pwrdrive.learned_driving.train_v6 import mixed
+
+    env = ArenaEnv(3000, mixed("2026"), threads=2)
+    env.reset(11)
+    f = env.state["friction"]
+    assert (f == 0.0).mean() == pytest.approx(1 / 3, abs=0.04)
+    assert f.min() == 0.0 and 0.58 < f.max() <= 0.6
+    assert np.median(f[f > 0.0]) == pytest.approx(0.3, abs=0.03)

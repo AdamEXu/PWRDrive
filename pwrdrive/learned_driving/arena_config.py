@@ -115,7 +115,7 @@ class ArenaRandomization(Randomization):
 
     command_delay: tuple[int, int] = (1, 10)  # 20-200 ms
     command_jitter: tuple[int, int] = (0, 3)  # up to 60 ms more
-    bumper_friction: Pair = (0.2, 0.6)  # cloth on cloth; no measurement behind it
+    bumper_friction: Pair = (0.2, 0.6)  # no measurement behind it; a draw below 0 is 0
     # Of `ArenaConfig.physics` "mujoco" only, the MuJoCo simulator's own ranges.
     drive_efficiency: Pair = _DR.drive_efficiency
     module_spread: Pair = (0.0, _DR.drive_efficiency_module_spread)
