@@ -126,7 +126,7 @@ CATALOGUE = {
         ),
         Entry(
             "shots on the move are led, and carry the robot's speed",
-            "core/ballistics.py:lead_compensate, core/shooting.py:ShootingSystem._fire_request",
+            "core/aiming.py:shot, core/shooting.py:ShootingSystem._fire_request",
             "while driving",
         ),
         Entry(
