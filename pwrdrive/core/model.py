@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 import mujoco
 import numpy as np
 
-from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig
+from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core
@@ -265,6 +265,22 @@ def intake_collider_pose(
         for r in range(3)
     )
     return pos, _mat3_to_quat(rot)
+
+
+def our_roller_pose(
+    c: OurIntakeConfig, u: float, box_hz: float, x: float | None = None, z: float | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """(centre, axis) of our intake's roller in the robot's frame with the wrist at `u`. It is
+    fixed to the arm that carries the intake collider. `x`, `z`: another point of the arm."""
+    down = MechanismConfig().wrist_u_bottom
+    p0, q0 = intake_collider_pose(down, box_hz)
+    p1, q1 = intake_collider_pose(u, box_hz)
+    r0, r1 = np.zeros(9), np.zeros(9)
+    mujoco.mju_quat2Mat(r0, np.array(q0))
+    mujoco.mju_quat2Mat(r1, np.array(q1))
+    turn = r1.reshape(3, 3) @ r0.reshape(3, 3).T
+    at = np.array((c.roller_x if x is None else x, 0.0, (c.roller_z if z is None else z) - box_hz))
+    return np.array(p1) + turn @ (at - np.array(p0)), turn @ np.array((0.0, 1.0, 0.0))
 
 
 # Out-of-play parking grid for fuel bodies (DESIGN §3.6 / fuel.py). Below the carpet
@@ -834,6 +850,14 @@ def _add_robot(
         "solimp": "0.6 0.95 0.03",
         "rgba": "0.95 0.62 0.10 1",
     }
+    ours = config.our_intake
+    if ours.enabled and ours.robot == entry_index:
+        intake_attrs["priority"] = "4"
+        intake_attrs["solref"] = " ".join(map(str, ours.collider_solref))
+        intake_attrs["solimp"] = " ".join(map(str, ours.collider_solimp))
+        if visual is None:
+            intake_attrs["rgba"] = "0.95 0.62 0.10 0.25"
+            _add_our_intake(body, entry_index, ours, box_hz)
     if visual is not None:
         intake_attrs["group"] = "3"  # the CAD wrist mesh is the visible intake
         intake_attrs["rgba"] = "0.95 0.62 0.10 0"
@@ -883,6 +907,38 @@ def _add_robot(
                 {"name": f"robot{entry_index}_camroot", "pos": f"0 0 {-box_hz:.6f}"},
             )
             _add_robot_cameras(cam_root, entry_index, visual.camera_mounts)
+
+
+def _add_our_intake(body: ET.Element, i: int, c: OurIntakeConfig, box_hz: float) -> None:
+    """What box visuals show of core/our_intake.py. Nothing collides with these."""
+    look = {"mass": "0", "contype": "0", "conaffinity": "0"}
+    ET.SubElement(body, "geom", look | {
+        "name": f"robot{i}_intake_roller", "type": "cylinder",
+        "size": f"{c.roller_radius} {c.half_width}", "rgba": "0.15 0.75 0.35 1",
+    })  # fmt: skip
+    for k in range(2):
+        ET.SubElement(body, "geom", look | {
+            "name": f"robot{i}_intake_plate{k}", "type": "box", "rgba": "0.20 0.22 0.25 1",
+            "size": f"{(c.plate_x[1] - c.plate_x[0]) / 2} {c.plate_radius} 0.07",
+        })  # fmt: skip
+
+
+def our_intake_geoms(
+    c: OurIntakeConfig, u: float, box_hz: float
+) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """(name after the robot's, position, quaternion) of the shapes `_add_our_intake` adds."""
+    centre, axis = our_roller_pose(c, u, box_hz)
+    middle, _ = our_roller_pose(c, u, box_hz, sum(c.plate_x) / 2, 0.13)
+    front, _ = our_roller_pose(c, u, box_hz, c.plate_x[1], 0.13)
+    x = (front - middle) / np.linalg.norm(front - middle)
+    turn = np.zeros(4)
+    mujoco.mju_mat2Quat(turn, np.column_stack([x, axis, np.cross(x, axis)]).ravel())
+    roll = np.zeros(4)
+    mujoco.mju_quatZ2Vec(roll, axis)
+    out = [("intake_roller", centre, roll)]
+    for k, y in enumerate((-c.half_width, c.half_width)):
+        out.append((f"intake_plate{k}", middle + y * axis, turn))
+    return out
 
 
 def _quat_str(q: tuple[float, float, float, float]) -> str:

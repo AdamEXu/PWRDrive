@@ -305,7 +305,10 @@ class SessionReader:
         """Reconstruct the resolved ``Config`` from the header (for re-simulation)."""
         from pwrdrive.config.models import Config
 
-        return Config.model_validate(self.header.config)
+        raw = self.header.config
+        if "our_intake" not in raw:  # recorded before our robot had an intake of its own
+            raw = raw | {"our_intake": {"enabled": False}}
+        return Config.model_validate(raw)
 
 
 def _parse_payload(s: str) -> tuple:

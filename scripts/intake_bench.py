@@ -138,7 +138,7 @@ def run(job) -> dict:
     c.chassis[0] = *(case.speed * way), 0.0
     c.shoot[0] = case.fire
     length = {"single": 1.8 + 0.6 * case.speed, "row": 5.0, "loose": 5.2, "pile": 4.2}.get(case.kind)
-    ticks = round((length / case.speed if length else 1.6 / case.speed + 3.0) / DT)
+    ticks = round((0.6 + length / case.speed if length else 1.6 / case.speed + 3.0) / DT)
     offered, took, frames = set(), {}, []
     spat = jams = jam_for = unclog = 0
     was_jammed, fired, tick_s, inside = 0, 0, [], 0
