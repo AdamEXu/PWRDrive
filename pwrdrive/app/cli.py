@@ -544,6 +544,7 @@ class ShotFeedback:
     def reset(self) -> None:
         self._msg: str | None = None
         self._msg_until = -1.0
+        self._miss: str | None = None
         self._line: str | None = None
         if self.told is not None:
             self.told.reset()
@@ -627,7 +628,7 @@ class ShotFeedback:
                 self._tracers.pop(int(ev.data[0]), None)
                 self._fired_by.pop(int(ev.data[0]), None)
                 if mine and len(ev.data) >= 3:
-                    self._msg = self._miss_msg(float(ev.data[1]), float(ev.data[2]))
+                    self._msg = self._miss = self._miss_msg(float(ev.data[1]), float(ev.data[2]))
                     self._msg_until = now + self._MSG_SECS
             elif kind == "FOUL_G407":
                 if mine:
@@ -662,6 +663,8 @@ class ShotFeedback:
 
     def tell(self, state, pulled: bool, running: bool) -> None:
         self._line = self.told.line(state, pulled, running)
+        if self._msg == self._miss and (self._line or "").startswith("HOLDING"):
+            self._msg_until = -1.0
 
     def snapshot(self, now: float, tick: int) -> dict:
         """The shot-feedback fields for this frame's HudOverlayState (all world-space)."""

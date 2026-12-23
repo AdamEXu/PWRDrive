@@ -223,3 +223,32 @@ def test_the_line_says_what_the_shooter_does_and_why():
     assert told(6.5, 4.0, pulled=False)[-1].startswith("HOLDING 3 balls")
     assert told(2.5, 2.4, ticks=200)[-1] == "READY TO SCORE in our hub"
     assert told(7.5, 2.4, ticks=200)[-1].startswith("READY TO PASS to our side")
+
+
+def test_a_missed_shot_does_not_cover_why_the_balls_are_held():
+    class Says:
+        text = "HOLDING 2 balls: a hub is in the way, drive to the side"
+
+        def reset(self):
+            pass
+
+        def line(self, state, pulled, running):
+            return self.text
+
+    sim = Sim(alone())
+    shots = cli.ShotFeedback(sim._field, sim.robot_alliance_names, [0])
+    shots.told = Says()
+    state = sim.reset(0)
+    missed = SimpleNamespace(kind="MISSED", robot=0, data=(1, 0.6, 0.0))
+    shots.consume([missed], state, 0.0)
+    shots.tell(state, True, True)
+    assert shots.snapshot(0.1, 0)["shot_msg"].startswith("HOLDING")
+    Says.text = "PASSING to our side"
+    shots.consume([missed], state, 1.0)
+    shots.tell(state, True, True)
+    assert shots.snapshot(1.1, 0)["shot_msg"].startswith("missed")
+    foul = SimpleNamespace(kind="FOUL_G407", robot=0, data=(1,))
+    Says.text = "HOLDING 1 ball: a hub is in the way, drive to the side"
+    shots.consume([foul], state, 2.0)
+    shots.tell(state, True, True)
+    assert "G407" in shots.snapshot(2.1, 0)["shot_msg"]
