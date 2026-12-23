@@ -268,6 +268,7 @@ class SessionReader:
             extake=np.asarray(r["ctrl_extake"], dtype=np.bool_).reshape(n),
             shoot=np.asarray(r["ctrl_shoot"], dtype=np.bool_).reshape(n),
             wrist_cmd=np.asarray(r["ctrl_wrist_cmd"], dtype=np.int8).reshape(n),
+            aim=np.asarray(r.get("ctrl_aim", np.full((n, 2), np.nan)), dtype=float).reshape(n, 2),
         )
 
     def iter_controls(self):

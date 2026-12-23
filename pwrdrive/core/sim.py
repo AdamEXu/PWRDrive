@@ -237,6 +237,9 @@ class Controls:
     # is a real second-order state, so this is a setpoint, not a pose — MIDDLE -> TOP is
     # 2.1 s of committed travel and the trench constraint lives entirely in that travel.
     wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
+    # (N, 2) field point the turret aims at. NaN: the own hub, and a ready ball leaves by
+    # itself. A robot with a point here fires only while its `shoot` is set.
+    aim: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -246,6 +249,7 @@ class Controls:
             extake=np.zeros(num_robots, dtype=bool),
             shoot=np.zeros(num_robots, dtype=bool),
             wrist_cmd=np.full(num_robots, WRIST_CMD_AUTO, dtype=np.int8),
+            aim=np.full((num_robots, 2), np.nan),
         )
 
 
@@ -938,6 +942,7 @@ class Sim:
                     match_start_tick=self._match_start_tick,
                     yaw_rate=self._yaw_rates(),
                     vel=self._robot_planar_vel(),
+                    aim=gated.aim if len(gated.aim) else None,
                 )
             )
             # Straggler FSM events emitted during shooting (FUEL_SCORED/FUEL_MISSED
@@ -1112,12 +1117,15 @@ class Sim:
             extake=np.asarray(controls.extake, dtype=bool).copy(),
             shoot=np.asarray(controls.shoot, dtype=bool).copy(),
             wrist_cmd=self._wrist_cmd(controls).copy(),
+            aim=np.asarray(controls.aim, dtype=float).copy(),
         )
         gated.chassis[mask] = 0.0
         gated.intake_active[mask] = False
         gated.extake[mask] = False
         gated.shoot[mask] = False
         gated.wrist_cmd[mask] = WRIST_CMD_AUTO
+        if len(gated.aim):
+            gated.aim[mask] = np.nan
         return gated
 
     def _chute_policy(self) -> None:

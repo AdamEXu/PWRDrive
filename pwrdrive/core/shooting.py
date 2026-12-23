@@ -97,7 +97,8 @@ class ShotEvent:
     a small immutable tuple for the recording stream: ``FIRED`` -> ``(ball, arrival_tick,
     accurate)``, ``ARRIVAL`` -> ``(ball, alliance, scored, accurate)``, ``MISSED`` ->
     ``(ball, short_m, left_m)`` (where the ball crossed the opening plane, relative to the
-    opening centre, in metres along and across the shot line), ``HELD`` -> ``(reason,)``."""
+    opening centre, in metres along and across the shot line), ``HELD`` -> ``(reason,)``,
+    ``PASSED`` -> ``(ball, x, y)`` (where a ball not meant for the hub came down)."""
 
     tick: int
     robot: int
@@ -134,6 +135,7 @@ class _Flight:
     scored: bool | None = None  # set at arrival (always False for a non-scoring flight).
     recirc_tick: int | None = None  # set at arrival.
     done: bool = False  # handed back to physics (a miss) — no longer on the arc.
+    at_hub: bool = True  # False: the turret was aimed at a field point, so this is a pass.
 
 
 class ShootingSystem:
@@ -191,6 +193,7 @@ class ShootingSystem:
         self._flights: list[_Flight] = []
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
+        self._aim = np.full((self._n, 2), np.nan)
         self.shooter.reset()
 
     def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
@@ -215,7 +218,8 @@ class ShootingSystem:
             opening = self._field.hub_opening_center(
                 self._alliance_name[i], self._sc.hub_opening_z
             )
-            dx, dy = opening[0] - pose4[i, 0], opening[1] - pose4[i, 1]
+            at = opening[:2] if np.isnan(self._aim[i, 0]) else self._aim[i]
+            dx, dy = at[0] - pose4[i, 0], at[1] - pose4[i, 1]
             target_rel[i] = ballistics.to_robot_frame(dx, dy, pose4[i, 3])
         vel_robot = np.zeros((self._n, 2))
         if vel is not None:
@@ -322,6 +326,7 @@ class ShootingSystem:
         match_start_tick: int = 0,
         yaw_rate: np.ndarray | None = None,
         vel: np.ndarray | None = None,  # (N,2) world chassis velocity (lead comp + ball carry)
+        aim: np.ndarray | None = None,  # (N,2) field point to aim at instead of the hub, or NaN
     ) -> list[ShotEvent]:
         """Advance shooting by one control tick. Returns the events emitted this tick.
 
@@ -358,6 +363,7 @@ class ShootingSystem:
         # a shot is released from the mechanism state the tick it leaves, not the previous.
         omega = np.zeros(self._n) if yaw_rate is None else np.asarray(yaw_rate, dtype=float)
         self._yaw_rate = omega
+        self._aim[:] = np.nan if aim is None else aim
         dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), vel)
         self.shooter.update(dist, bearing, armed)
 
@@ -367,6 +373,8 @@ class ShootingSystem:
         # 2) Process fire requests, in the order the intake produced them (robot index order).
         for req in fire_requests:
             i = req.robot
+            if not np.isnan(self._aim[i, 0]) and not bool(shoot[i]):
+                continue
             # manual_fire gate: a ready ball only leaves when the trigger is asserted.
             if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):
                 events.append(ShotEvent(tick, i, ShotResult.HELD.value, data=("manual",)))
@@ -454,6 +462,10 @@ class ShootingSystem:
             if struck or (fl.arrival_tick is None and vel[2] < 0.0 and pos[2] <= self._sc.handoff_z):
                 self._fuel.recirculate(data, fl.ball, self._clear_of_structures(pos), vel)
                 fl.done = True
+                if not fl.at_hub:
+                    where = (fl.ball, float(pos[0]), float(pos[1]))
+                    events.append(ShotEvent(tick, fl.robot, "PASSED", data=where))
+                    continue
                 off = fl.miss_off if fl.miss_off is not None else np.zeros(2)
                 events.append(
                     ShotEvent(
@@ -585,6 +597,9 @@ class ShootingSystem:
 
         # G407 (manual p65) is a SCORING rule, not an interlock: the ball flies either way.
         in_zone = self._bumper_in_alliance_zone(pose4, robot)
+        at_hub = bool(
+            np.isnan(self._aim[robot, 0]) or np.allclose(self._aim[robot], opening[:2], atol=0.01)
+        )
         fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
         self._flights.append(
             _Flight(
@@ -599,9 +614,12 @@ class ShootingSystem:
                 match_start_tick=match_start_tick if match_running else -1,
                 arrival_tick=arrival_tick,
                 miss_off=miss,
+                at_hub=at_hub,
             )
         )
         self._notify_fired(robot, fired)
+        if not at_hub and not passes:
+            return ShotResult.FIRED, (fired, -1, False)
         if self._sc.policy is ShotPolicy.MISS_EJECT and not in_zone and match_running:
             opponent = self._alliance[robot].opponent
             fsm.score.register_foul(opponent, FoulLevel.MAJOR)

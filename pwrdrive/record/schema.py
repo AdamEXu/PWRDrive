@@ -58,6 +58,7 @@ class EventKind:
     HELD = "HELD"
     ARRIVAL = "ARRIVAL"
     MISSED = "MISSED"
+    PASSED = "PASSED"
     RECIRC = "RECIRC"
     FOUL_G407 = "FOUL_G407"
     # From the intake system (captures/extakes), synthesized by the recorder:
@@ -106,6 +107,7 @@ _CONTROL_FIELDS: tuple[tuple[str, int, str], ...] = (
     ("ctrl_extake", 1, "bool"),  # (N,) extake
     ("ctrl_shoot", 1, "bool"),  # (N,) shot request
     ("ctrl_wrist_cmd", 1, "int8"),  # (N,) wrist setpoint code (CONTROL_SCHEMA_V3)
+    ("ctrl_aim", 2, "float64"),  # (N,2) field point the turret aims at, NaN = own hub
 )
 
 # Fuel block: (name, trailing_width, dtype). Flattened row-major to fixed_size_list of P*K.
@@ -276,6 +278,8 @@ def state_to_row(state, controls) -> dict[str, np.ndarray]:
     if wrist_cmd.size != n_robots:
         wrist_cmd = np.full(n_robots, -1, dtype=np.int8)
     row["ctrl_wrist_cmd"] = wrist_cmd
+    aim = np.asarray(getattr(controls, "aim", ()), dtype=np.float64).reshape(-1)
+    row["ctrl_aim"] = aim if aim.size == 2 * n_robots else np.full(2 * n_robots, np.nan)
     # Fuel[POOL] (row-major flatten).
     row["fuel_pos"] = np.asarray(state.fuel_pos, dtype=np.float32).reshape(-1)
     row["fuel_vel"] = np.asarray(state.fuel_vel, dtype=np.float32).reshape(-1)
