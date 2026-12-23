@@ -1335,6 +1335,10 @@ class ShootingConfig(BaseModel):
     # makes a ball that finishes transit wait for it (a policy seam the robot does not
     # have). `Controls.shoot` is retained for schema stability regardless.
     manual_fire: bool = False
+    # The robot that launches at its hub only from its own zone (G407) and anywhere else only passes
+    # to its own side: a ball that would do neither is held. An illegal launch by it is a foul,
+    # whatever `policy` says. None: nobody.
+    legal_robot: int | None = Field(default=None, ge=0)
     # A per-robot ceiling with NO counterpart in the robot code. The real cadence is set by
     # the mechanism: a ball has to travel one queue pitch to reach the muzzle, and the wheels
     # have to climb back through the 12.7% dip the last ball cost before IsSpunUp reopens the

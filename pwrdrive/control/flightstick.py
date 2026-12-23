@@ -47,7 +47,8 @@ ACTIONS = {
     INTAKE: "intake while held",
     EXTAKE: "extake / unclog while held",
     STOW: "stow the intake while held",
-    SHOOT: "fire while held, with the intake; let go: it shoots what is inside and stops",
+    SHOOT: "fire while held, with the intake: at our hub from our zone, else a pass to our side; "
+    "let go: it shoots what is inside and stops",
 }
 
 

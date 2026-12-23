@@ -79,6 +79,7 @@ _ACCENT_WARN = (235, 205, 55)  # yellow — match over / attention
 _BANNER_BG = (10, 11, 15)
 _FSD = (80, 220, 255)
 _FSD_PANEL_H = 66
+_TAG_DY = (20, -40, 42, -62)  # px from a goal to its label, the first that is free
 
 # The keybinding/help overlay text (deliverable 3). One line each; the mechanism-legality
 # lines spell out what the real game requires so a first-time driver isn't guessing.
@@ -403,7 +404,10 @@ class HudRenderer:
 
         # --- shot refusal/miss reason (above the hopper panel; never a silent no-op) ---
         if ov.shot_msg:
-            self._shot_msg_panel(surf, 8, h, w, state, ov.shot_msg)
+            over = 0  # in a narrow window the self-driving panels are above the robots panel
+            if ov.fsd_status and w - (616 if source_labels else 476) < 560:
+                over = _FSD_PANEL_H + 40
+            self._shot_msg_panel(surf, 8, h - over, w, state, ov.shot_msg)
 
         # --- match-phase communication banners (UX pass, deliverable 1) ----------------
         # These are the load-bearing first-run fix: the driver must know what AUTO is
@@ -472,12 +476,17 @@ class HudRenderer:
             px = [self._world_to_px(w, h, float(x), float(y)) for x, y in ov.fsd_path]
             pg.draw.lines(surf, (10, 30, 40), False, px, 9)
             pg.draw.lines(surf, _FSD, False, px, 5)
-        for k, (x, y, label) in enumerate(ov.fsd_goals):
-            at = self._world_to_px(w, h, float(x), float(y))
-            color = _FSD if k == 0 else _DIM
+        goals = [(self._world_to_px(w, h, float(x), float(y)), label, _DIM if k else _FSD)
+                 for k, (x, y, label) in enumerate(ov.fsd_goals)]  # fmt: skip
+        for at, _, color in goals:
             pg.draw.circle(surf, (10, 30, 40), at, 17, 7)
             pg.draw.circle(surf, color, at, 15, 3)
-            self._tag(surf, label, color, (at[0], at[1] + 20))
+        taken = []
+        for at, label, color in goals:
+            spots = [self._tag_rect(surf, label, (at[0], at[1] + dy)) for dy in _TAG_DY]
+            rect = next((r for r in spots if r.collidelist(taken) < 0), spots[0])
+            taken.append(rect)
+            self._tag(surf, label, color, (at[0], rect.y))
 
     def _fsd_robot(self, surf, w, h, xy) -> None:
         """Rings our robot, over the panels: they cover the trenches."""
@@ -490,10 +499,14 @@ class HudRenderer:
 
     def _tag(self, surf, text: str, color, at: tuple[int, int]) -> None:
         """Small text on its own backing, centred on `at`, for labels over the field."""
+        rect = self._tag_rect(surf, text, at)
+        self._panel(surf, tuple(rect), 210)
+        self._blit_text(surf, text, self._font_tiny, color, (rect.x + 5, rect.y + 1))
+
+    def _tag_rect(self, surf, text: str, at: tuple[int, int]):
         width = self._text_w(self._font_tiny, text) + 10
         x = min(max(at[0] - width // 2, 0), surf.get_width() - width)
-        self._panel(surf, (x, at[1], width, 20), 210)
-        self._blit_text(surf, text, self._font_tiny, color, (x + 5, at[1] + 1))
+        return self._pygame.Rect(x, at[1], width, 20)
 
     def _fsd_panel(self, surf, x: int, bottom: int, room: int, ov: HudOverlayState) -> None:
         """What self-driving does and why."""

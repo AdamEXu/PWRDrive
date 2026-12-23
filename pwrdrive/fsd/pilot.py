@@ -755,8 +755,9 @@ class Pilot:
             return "Driving to the point from the dashboard", why
         if tick - max(self._last_score, self._last_pass) < SAID_TICKS:
             if self._last_score > self._last_pass:
-                return "Scoring", why
-            if self.plan is Plan.PASS or self._held:
+                if shifts.pays(state.match, self._side, 0.0):
+                    return "Scoring", why
+            elif self.plan is Plan.PASS or self._held:
                 return "Passing balls to our side", why
         if self.plan is Plan.PASS:
             if self._home == 0.0:

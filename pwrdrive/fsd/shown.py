@@ -45,5 +45,4 @@ def overlay(pilot: Pilot, state) -> dict:
         "fsd_hub": (*np.asarray(ours, dtype=float).tolist(), hub.on, lit),
         "fsd_robot": tuple(float(v) for v in state.robot_pose[i, :2]),
         "you_markers": (),
-        "shot_msg": None,
     }

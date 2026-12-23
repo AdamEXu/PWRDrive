@@ -538,11 +538,15 @@ class ShotFeedback:
         self._hub_xy = {a: tuple(field.hub(a)["center"]) for a in ("red", "blue")}
         self._feedback_robots = set(feedback_robots)
         self.fire_key: str | None = None  # what the driver fires with, if balls wait for it
+        self.told = None  # a `ShooterLine`, which says all the time what the shooter does
         self.reset()
 
     def reset(self) -> None:
         self._msg: str | None = None
         self._msg_until = -1.0
+        self._line: str | None = None
+        if self.told is not None:
+            self.told.reset()
         self._flashes: list[tuple[float, float, float]] = []  # (x, y, expiry)
         self._tracers: dict[int, tuple[float, float, float, float, int, int]] = {}
         self._hub_until = [-1.0, -1.0]  # per alliance idx [RED, BLUE]
@@ -615,7 +619,7 @@ class ShotFeedback:
             mine = int(getattr(ev, "robot", -1)) in self._feedback_robots
             # HELD: the indexer didn't feed this tick. data is (reason,).
             if kind == "HELD":
-                if mine and ev.data:
+                if mine and ev.data and (self.told is None or ev.data[0] == "manual"):
                     self._msg = self._reason_msg(int(ev.robot), str(ev.data[0]))
                     self._msg_until = now + self._MSG_SECS
             elif kind == "MISSED":
@@ -650,10 +654,14 @@ class ShotFeedback:
                     # hub isn't active this shift (manual p44), or G407 — and G407 already
                     # gets its own message off the foul event, so this is the hub case.
                     robot = self._fired_by.pop(ball, None)
-                    if robot is not None and self._hub_inactive(state, idx):
+                    dead = self.told is None and self._hub_inactive(state, idx)
+                    if robot is not None and dead:
                         self._msg = self._inactive_hub_msg()
                         self._msg_until = now + self._MSG_SECS
                 self._fired_by.pop(ball, None)
+
+    def tell(self, state, pulled: bool, running: bool) -> None:
+        self._line = self.told.line(state, pulled, running)
 
     def snapshot(self, now: float, tick: int) -> dict:
         """The shot-feedback fields for this frame's HudOverlayState (all world-space)."""
@@ -673,7 +681,7 @@ class ShotFeedback:
                 hx, hy = self._hub_xy[name]
                 hub_pulses.append((hx, hy, (self._hub_until[idx] - now) / self._HUB_SECS, idx))
         return {
-            "shot_msg": self._msg if self._msg_until > now else None,
+            "shot_msg": self._msg if self._msg_until > now else self._line,
             "muzzle_flashes": flashes,
             "tracers": tuple(tracers),
             "hub_pulses": tuple(hub_pulses),
@@ -913,7 +921,9 @@ def run_windowed(
 
     by_trigger = fsd or stick is not None
     if by_trigger:
-        shooting = config.shooting.model_copy(update={"manual_fire": True})
+        ours = next((i for i, e in enumerate(config.robots)
+                     if e.control == ControlSourceKind.HUMAN), None)  # fmt: skip
+        shooting = config.shooting.model_copy(update={"manual_fire": True, "legal_robot": ours})
         config = config.model_copy(update={"shooting": shooting})
     visual = _try_build_visual(config)
 
@@ -1029,6 +1039,10 @@ def run_windowed(
         from pwrdrive.fakerobot.dash_feed import drive_state
 
         trigger = Trigger(config, human_robots[0])
+    if trigger is not None:
+        from pwrdrive.app.shooter_line import ShooterLine
+
+        shots.told = ShooterLine(sim, trigger.robot)
     t_start = pygame.time.get_ticks() / 1000.0
     _print_control_summary(config, sources, manager)
     if manager is not None:
@@ -1233,6 +1247,11 @@ def run_windowed(
             if self_driving is not None and self_driving.engaged:
                 shot_events = [e for e in shot_events if tuple(e.data) != ("manual",)]
             shots.consume(shot_events, state, now)
+            if trigger is not None:
+                driven = self_driving is not None and self_driving.engaged
+                pulled = bool(controls.intake_active[trigger.robot] if driven
+                              else controls.shoot[trigger.robot])  # fmt: skip
+                shots.tell(state, pulled, driven or trigger.running)
             you_markers = tuple(
                 (float(state.robot_pose[i, 0]), float(state.robot_pose[i, 1]), a)
                 for i, a in you_idx

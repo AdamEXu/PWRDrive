@@ -1,6 +1,7 @@
 # `pwrdrive run --fsd`: our robot (blue0) drives itself among two partners and three opponents
 # running the scripted drivers.
 [shooting]
+legal_robot = 0  # never launches at its hub from outside its zone, passes or holds instead
 manual_fire = true  # self-driving says when a ball leaves; everyone else fires at once
 
 # The box build. The CAD build's wheel rays hit the robot's own chassis and change how it drives.

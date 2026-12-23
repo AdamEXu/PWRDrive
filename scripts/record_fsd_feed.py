@@ -85,7 +85,8 @@ class Match:
                  fsd: bool = True, boot: int | None = None, out: Path | None = None,
                  robots_truth: bool = False):  # fmt: skip
         if fsd:
-            shooting = config.shooting.model_copy(update={"manual_fire": True})
+            us = next(i for i, r in enumerate(config.robots) if r.control == ControlSource.HUMAN)
+            shooting = config.shooting.model_copy(update={"manual_fire": True, "legal_robot": us})
             config = config.model_copy(update={"shooting": shooting})
         self.config, self.sim = config, Sim(config)
         self.state: State = self.sim.reset(config.seed)

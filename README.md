@@ -403,7 +403,7 @@ then `pick`), and point `--driver` at it if it lives elsewhere.
 | **Q / E** | Rotate CCW / CW |
 | **SPACE** | Intake — the **one** mechanism control. The robot has no hopper: an intaked ball flows through the "intestine" and **leaves out the turret** as soon as the indexer feeds. Shoot from outside your alliance zone and it still flies; G407 just means it does not count. |
 | **X** | Extake / **Unclog** — reverse-eject the frontmost ball out the intake (clears a jam). |
-| **F** | Fire. With `--fsd` or `--flightstick` (where it is button **A** of the stick) our robot takes balls in and shoots only while it is held; let go, it shoots what is still inside and stops, because it cannot store balls. Self-driving fires by itself. Without those flags balls leave by themselves and F only matters with `shooting.manual_fire = true`. |
+| **F** | Fire. With `--fsd` or `--flightstick` (where it is button **A** of the stick) our robot takes balls in and shoots only while it is held; let go, it shoots what is still inside and stops, because it cannot store balls. From our own zone it shoots at our hub; from anywhere else it passes to our side, and where no pass is possible (behind a hub, under a trench, right at the line, too far away) it holds the balls until one is. A line above the robots panel says which and why. Self-driving fires by itself, by the same rule. Without those flags balls leave by themselves and F only matters with `shooting.manual_fire = true`. |
 | **M** | Start the match (leave PRE-MATCH); after a match, restart it |
 | **R** | Full reset — reseed back to PRE-MATCH (re-arms **M**; deterministic per seed) |
 | **C** | Toggle the camera-feed side panel (needs meshes — `make assets`) |
