@@ -19,12 +19,15 @@ from .pilot import Pilot
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
 
 
+def fire_at_once(controls) -> None:
+    """configs/fsd.toml has the shooter wait for a trigger, so that self-driving can hold its balls
+    until it is home. Everyone else holds the trigger down, which is how they always shoot."""
+    controls.shoot[:] = True
+
+
 def apply(pilot: Pilot, controls, state) -> None:
-    """Put the self-driving command into this tick's controls. With `manual_fire` the shooter
-    waits for a trigger, which every robot that is not self-driving then holds."""
+    """Put the self-driving command into this tick's controls."""
     i = pilot.robot
-    if pilot.config.shooting.manual_fire:
-        controls.shoot[:] = True
     if not pilot.engaged:
         return
     d = pilot.drive(state)
@@ -89,6 +92,7 @@ class Rig:
             self.sources, self.state, self.config.num_robots, self.autons,
             [True] + [False] * (self.config.num_robots - 1),
         )  # fmt: skip
+        fire_at_once(controls)
         apply(self.pilot, controls, self.state)
         before = self.state.robot_vel
         self.state = self.sim.step(controls)

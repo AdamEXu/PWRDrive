@@ -13,15 +13,16 @@ from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 
 from .field_map import FieldMap
 from .pilot import Pilot
-from .rig import apply
+from .rig import apply, fire_at_once
 
 
 class Switch:
     """The T key and the flightstick's trim wheel (two presses on, one off) toggle self-driving;
     driving by hand takes over by the rule the 2D simulator had."""
 
-    def __init__(self, sim: Sim, robot: int):
-        self.sim, self.robot = sim, robot
+    def __init__(self, sim: Sim, robot: int, session: bool = False):
+        """`session`: a `--fsd` run, in which robots not driving themselves fire at once."""
+        self.sim, self.robot, self.session = sim, robot, session
         self.pilot: Pilot | None = None
         self.rule = TakeoverRule()
         self.wheel = TrimState(TrimWheel())
@@ -79,10 +80,10 @@ class Switch:
         if self.wanted and int(state.match.match_state) in (1, 2):
             self.on(state)
         was = self.engaged
+        if self.session:
+            fire_at_once(controls)
         if self.pilot is not None:
             apply(self.pilot, controls, state)
-        elif self.sim.config.shooting.manual_fire:
-            controls.shoot[:] = True
         if was and not self.engaged:
             self.said.append(f"self-driving OFF: {self.pilot.why_off}")
 

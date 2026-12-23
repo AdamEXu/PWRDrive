@@ -991,7 +991,7 @@ def run_windowed(
     )
     from pwrdrive.fsd.switch import Switch
 
-    self_driving = Switch(sim, human_robots[0]) if human_robots else None
+    self_driving = Switch(sim, human_robots[0], fsd) if human_robots else None
     t_start = pygame.time.get_ticks() / 1000.0
     _print_control_summary(config, sources, manager)
     if manager is not None:
