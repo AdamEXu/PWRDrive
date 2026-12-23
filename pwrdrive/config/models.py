@@ -7,6 +7,7 @@ verbatim into every session header (DESIGN §6).
 
 from __future__ import annotations
 
+import itertools
 import math
 from enum import StrEnum
 from pathlib import Path
@@ -1044,6 +1045,69 @@ class IntakeConfig(BaseModel):
     extake_jitter: float = 0.2  # m/s max |uniform| seeded velocity jitter (x and y)
 
 
+class OurIntakeConfig(BaseModel):
+    """Our robot's own intake (core/our_intake.py), in place of IntakeConfig's for one robot.
+    `enabled = false` restores the old one exactly.
+
+    Sizes stay inside the old roller bar's envelope (front 0.636 m, width 0.674 m), so what the
+    robot fits through and stands off is unchanged. Speeds and rates are those of published 2026
+    robots, see docs/our_intake.md; they are not measurements of ours."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: bool = True
+    robot: int = Field(default=0, ge=0)
+
+    # Geometry in the robot frame with the arm down, z above the carpet.
+    half_width: float = 0.337  # m, between the side plates
+    roller_x: float = 0.598  # m
+    roller_z: float = 0.163  # m, its underside presses a 150 mm ball down by 25 mm
+    roller_radius: float = 0.038  # m
+    plate_x: tuple[float, float] = (0.457, 0.615)  # m, back and front of the side plates
+    plate_radius: float = 0.008  # m
+
+    # Roller drive: surface speed, and what one motor at a 40 A limit pushes at the surface.
+    surface_speed: float = 6.0  # m/s
+    reverse_speed: float = 3.0  # m/s
+    roller_force: float = 70.0  # N
+    roller_mass: float = 0.8  # kg, the turning parts as seen at the surface
+    stiffness: float = 1600.0  # N/m, ball and wheels together
+    damping: float = 15.0  # N s/m
+    friction: float = 0.8
+    centring: float = 0.5  # sideways share of the surface speed, from the outer mecanum wheels
+    centring_band: float = 0.10  # m off the middle over which it builds up
+    plate_stiffness: float = 3000.0  # N/m
+
+    # What the lane inside can take: a ball held against the bumper, near enough to the middle.
+    throat_x: float = 0.55  # m
+    throat_half: float = 0.20  # m
+    grip_speed: float = 2.0  # m/s against the robot; a faster ball bounces off the bumper first
+
+    # The lane, over the bumper to the turret. Balls keep one diameter apart in it, so it takes
+    # lane_speed / diameter of them a second. The last diameter runs at `turret_feed`, None for the
+    # feed MechanismConfig measured, so that the robot shoots no faster than before.
+    lane_points: tuple[tuple[float, float, float], ...] = (
+        (0.540, 0.0, -0.175),
+        (0.515, 0.0, -0.090),
+        (0.440, 0.0, 0.000),
+        (0.250, 0.0, 0.010),
+        (0.080, 0.0, 0.030),
+        (-0.007431, -0.004719, 0.147),
+    )
+    lane_speed: float = 0.80  # m/s
+    turret_feed: float | None = None  # m/s
+    shift_speed: float = 1.2  # m/s, at which a ball taken off the middle joins the lane
+
+    jam_rate: float = 0.005  # P(a ball sticks as it enters)
+    jam_rate_abreast: float = 0.03  # the same with a second ball at the throat
+    jam_end_rate: float = 0.01  # P(it sticks at the turret)
+    jam_clear_s: float = 0.8  # s, mean, in which the running wheels work it loose
+
+    # The bar against walls and robots: a crash bar and not a spring.
+    collider_solref: tuple[float, float] = (0.02, 1.0)
+    collider_solimp: tuple[float, float, float] = (0.9, 0.95, 0.005)
+
+
 class MechanismConfig(BaseModel):
     """Flow-through game-piece path (the "intestine") — the REAL FRC 4765 mechanism.
 
@@ -1079,6 +1143,10 @@ class MechanismConfig(BaseModel):
     # robot has ever demonstrated, and it put a ball through the robot faster than a driver
     # could see it happen.
     transit_time: float = 2.20
+    # ASSUMED. A robot without storage (RobotEntry.stores_balls) that was stopped with balls inside,
+    # by being disabled, starts again with this chance that the front one is stuck. The owner says
+    # only that holding balls "increases chances of a clog"; nothing in the logs measures it.
+    restart_clog_rate: float = Field(default=0.30, ge=0.0, le=1.0)
     # The intestine's actual route through the robot, as a polyline in the robot BODY frame
     # (x forward, z up from body center), mouth first, turret muzzle last. Arc length along
     # it is the queue coordinate: balls occupy the path serially at one fuel diameter of
@@ -1438,6 +1506,10 @@ class RobotEntry(BaseModel):
     # default is robot0 only (see Config.resolved_camera_robots). None here means
     # "unset" -> the default policy applies; an explicit True/False overrides it.
     cameras: bool | None = None
+    # Whether balls may wait inside. Ours has no hopper: what it takes in goes through and is shot,
+    # so Controls.shoot cannot hold a ball back, only stop more from coming in, and as many balls
+    # are inside as fit in the path. None: false for robot 0, which is ours, true for the others.
+    stores_balls: bool | None = None
 
     @property
     def pad_slot(self) -> int | None:
@@ -1585,6 +1657,7 @@ class Config(BaseModel):
     robot_params: RobotParams = Field(default_factory=RobotParams)
     fuel: FuelConfig = Field(default_factory=FuelConfig)
     intake: IntakeConfig = Field(default_factory=IntakeConfig)
+    our_intake: OurIntakeConfig = Field(default_factory=OurIntakeConfig)
     mechanism: MechanismConfig = Field(default_factory=MechanismConfig)
     shooting: ShootingConfig = Field(default_factory=ShootingConfig)
     shooter: ShooterConfig = Field(default_factory=ShooterConfig)
@@ -1602,6 +1675,21 @@ class Config(BaseModel):
     @property
     def num_robots(self) -> int:
         return len(self.robots)
+
+    def stores_balls(self, robot: int) -> bool:
+        own = self.robots[robot].stores_balls
+        return robot != 0 if own is None else own
+
+    @property
+    def in_transit(self) -> int:
+        """Balls that fit in the path nose to tail: 5 in 0.749 m, which is also transit_time over
+        the measured 0.44 s between two shots."""
+        points = self.mechanism.path_points
+        length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
+        return int(length / self.fuel.diameter) + 1
+
+    def path_limit(self, robot: int) -> int:
+        return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit
 
     @property
     def effective_preload(self) -> int:

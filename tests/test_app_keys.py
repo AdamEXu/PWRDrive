@@ -124,6 +124,7 @@ def test_space_second_press_unlatches_the_intake():
     assert not down[59] and down[119] and not down[199]
 
 
+@pytest.mark.old_intake
 @box
 def test_x_held_emits_extake_events():
     def script(app):
@@ -182,6 +183,7 @@ def test_no_keys_raise_the_wrist_from_bottom_to_middle_pinned():
     assert app.ticks[0].state.robot_intake_down[0] and not app.ticks[-1].state.robot_intake_down[0]
 
 
+@pytest.mark.old_intake
 @box
 def test_f_fires_a_held_ball_only_with_manual_fire_on():
     def tap_then_hold(app):
@@ -191,7 +193,9 @@ def test_f_fires_a_held_ball_only_with_manual_fire_on():
         app.down(pygame.K_f)
         yield 60
 
-    manual = box_config(fuel={"preload": 3}, shooting={"manual_fire": True})
+    manual = box_config(
+        robot={"stores_balls": True}, fuel={"preload": 3}, shooting={"manual_fire": True}
+    )
     app = App().run(manual, tap_then_hold, auto_start=True)
     assert ("HELD", ("manual",)) in app.ticks[169].events, "no ball was waiting for F"
     assert app.kinds("FIRED", 0, 170) == []
@@ -235,6 +239,7 @@ def test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op():
     # them have to pass.
     auton = RobotEntry(name="auton", alliance="blue", start_pose=(2.4, 2.0, 0.0))
     config = box_config(
+        robot={"stores_balls": True},
         others=(auton,),
         fuel={"preload": 3, "pool_size": 12, "depot_count": 2},
         solver={"substeps": 1},
@@ -277,7 +282,8 @@ def test_r_key_resets_and_rearms_autons_and_shot_feedback():
         yield 160
 
     loose = {"preload": 3, "pool_size": 30, "depot_count": 6}
-    config = box_config(fuel=loose, **STRICT_MANUAL).model_copy(update={"seed": 7})
+    config = box_config(robot={"stores_balls": True}, fuel=loose, **STRICT_MANUAL)
+    config = config.model_copy(update={"seed": 7})
     app = App().run(config, script)
     r = app.marks["r"]
     other_seed = App().run(config.model_copy(update={"seed": 8}), lambda _: iter([1]))

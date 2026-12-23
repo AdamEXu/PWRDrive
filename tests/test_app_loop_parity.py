@@ -425,6 +425,7 @@ def opening_offset(app, fired, ball):
     return float(off @ ahead), float(off @ [-ahead[1], ahead[0]])
 
 
+@pytest.mark.old_intake
 @box
 @OUTSIDE_ZONE
 def test_held_and_missed_shot_feedback_wording(monkeypatch):
@@ -488,7 +489,9 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
     assert {"HELD", "MISSED"} <= set(by_robot[1])
     assert set(messages(app)) == {None}, "the driver was told about another robot's shot"
 
-    config = box_config(shooting={"manual_fire": True}, fuel={"preload": 2}, **FAST)
+    config = box_config(
+        robot={"stores_balls": True}, shooting={"manual_fire": True}, fuel={"preload": 2}, **FAST
+    )
 
     def two_shots(app):
         yield 200

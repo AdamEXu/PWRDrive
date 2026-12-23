@@ -25,6 +25,7 @@ representative slice of it that runs in test time.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry
 from pwrdrive.core.sim import (
@@ -266,6 +267,7 @@ def test_a_deployed_intake_fouls_the_bump_and_a_raised_one_does_not():
             assert dmg_up == 0.0, f"cmd {cmd}: a raised crossing cost {dmg_up:.4f} damage"
 
 
+@pytest.mark.old_intake
 def test_the_intake_is_written_off_at_a_rate_not_at_a_speed():
     """The calibration the lead gave is a RATE: destroyed about once a competition of hard
     use, and they cannot afford more. `MechanismConfig.bump_strikes_to_destroy` states that
