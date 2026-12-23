@@ -389,6 +389,8 @@ class HudRenderer:
         # the sim's own match block, so live/replay/headless all agree.
         self._phase_banner(surf, w, h, m, ov)
 
+        if ov.fsd_robot and self._world_marks:
+            self._fsd_robot(surf, w, h, ov.fsd_robot)
         beside = 616 if source_labels else 476
         if ov.fsd_status:
             if w - beside >= 560:
@@ -446,12 +448,15 @@ class HudRenderer:
             pg.draw.circle(surf, (10, 30, 40), at, 17, 7)
             pg.draw.circle(surf, color, at, 15, 3)
             self._tag(surf, label, color, (at[0], at[1] + 20))
-        if ov.fsd_robot:
-            at = self._world_to_px(w, h, *ov.fsd_robot)
-            r = self._world_to_px(w, h, ov.fsd_robot[0] + 0.75, 0.0)[0] - at[0]
-            pg.draw.circle(surf, (10, 30, 40), at, r + 2, 7)
-            pg.draw.circle(surf, _FSD, at, r, 3)
-            self._tag(surf, "OUR ROBOT", _FSD, (at[0], at[1] - r - 24))
+
+    def _fsd_robot(self, surf, w, h, xy) -> None:
+        """Rings our robot, over the panels: they cover the trenches."""
+        pg = self._pygame
+        at = self._world_to_px(w, h, *xy)
+        r = self._world_to_px(w, h, xy[0] + 0.75, 0.0)[0] - at[0]
+        pg.draw.circle(surf, (10, 30, 40), at, r + 2, 7)
+        pg.draw.circle(surf, _FSD, at, r, 3)
+        self._tag(surf, "OUR ROBOT", _FSD, (at[0], at[1] - r - 24))
 
     def _tag(self, surf, text: str, color, at: tuple[int, int]) -> None:
         """Small text on its own backing, centred on `at`, for labels over the field."""
@@ -468,7 +473,10 @@ class HudRenderer:
         fonts = (self._font_med, self._font_small, self._font_tiny)
         font = self._fit_font(ov.fsd_status, fonts, room - 28)
         self._blit_text(surf, ov.fsd_status, font, _FSD, (x + 16, y + 6))
-        line = "SELF-DRIVING   " + "   ".join(ov.fsd_detail)
+        said = ["SELF-DRIVING", *ov.fsd_detail]
+        while len(said) > 1 and self._text_w(fonts[-1], "   ".join(said)) > room - 28:
+            said.pop()
+        line = "   ".join(said)
         font = self._fit_font(line, fonts[1:], room - 28)
         self._blit_text(surf, line, font, _WHITE, (x + 16, y + 40))
 
@@ -749,7 +757,7 @@ class HudRenderer:
         pg = self._pygame
         for pos, idx in enumerate((1, 0)):
             label, rgb = _HUB_INDICATOR.get(int(m.hub_status[idx]), ("--", (90, 90, 90)))
-            bx = cx - 150 + pos * 160
+            bx = cx - 165 + pos * 185
             pg.draw.circle(surf, rgb, (bx + 10, y + 10), 8)
             txt = f"{_ALLIANCE_LABEL[idx]} HUB {label}"
             self._blit_text(surf, txt, self._font_tiny, _WHITE, (bx + 24, y + 2))

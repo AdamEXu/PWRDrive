@@ -642,6 +642,8 @@ class Pilot:
             return "Going home to score the balls in our zone", why
         if self._opens > 0.0:
             return "Lining up on the balls in our zone", why
+        if shifts.END - float(state.match.elapsed) < self._way + LATE_S:
+            return "Shooting the last balls" if self._held else "Too late for more balls", why
         if self.goal is None or self.goal.kind is Kind.SCORE:
             return "Finishing the balls inside" if self._held else "Looking for balls", why
         return "Collecting balls in our zone to score", why

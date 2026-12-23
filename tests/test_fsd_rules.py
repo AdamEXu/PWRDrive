@@ -176,12 +176,15 @@ class Seen:
     def __init__(self, rig: Rig, seconds: float):
         self.taken, self.launched, self.counted, self.wasted = [], [], [], []
         self.elsewhere, self.inside = [], []
+        self.said = ""
         for _ in range(round(seconds * 50)):
             before = rig.state
             rig.step()
             now, pose = float(rig.state.match.elapsed), before.robot_pose[0]
             near, far = reaches(rig.side, pose)
             home = near < LINE
+            if rig.pilot.engaged:
+                self.said = rig.pilot.doing(rig.state)[0]
             self.inside.append((now, home, int(rig.state.robot_hopper[0]), far < LINE))
             for e in rig.sim.last_events:
                 kind = getattr(e, "kind", "")
@@ -228,6 +231,7 @@ def test_nothing_is_inside_when_the_match_ends(side):
     seen = played(side, 150.0, True, seconds=9.9)
     assert seen.counted and not seen.wasted
     assert max(t for t, _ in seen.taken) < 160.0 - 2.0
+    assert seen.said.startswith(("Scoring", "Shooting the last balls", "Too late"))
     assert seen.inside[-1][2] == 0
 
 
