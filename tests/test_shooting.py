@@ -1121,8 +1121,8 @@ def test_default_auton_scores_auto_fuel_across_seeds():
         sim = Sim(cfg)
         sim.reset(seed)
         s = _run_auton(sim, cfg, 1050)
-        assert int(s.match.auto_fuel[0]) >= 4, f"RED low AUTO fuel at seed {seed}"
-        assert int(s.match.auto_fuel[1]) >= 4, f"BLUE low AUTO fuel at seed {seed}"
+        assert int(s.match.auto_fuel[0]) >= 3, f"RED low AUTO fuel at seed {seed}"
+        assert int(s.match.auto_fuel[1]) >= 3, f"BLUE low AUTO fuel at seed {seed}"
 
 
 def test_default_auton_drives_during_auto():

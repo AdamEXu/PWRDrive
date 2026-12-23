@@ -10,6 +10,7 @@ from dataclasses import replace
 import ntcore
 import numpy as np
 import pytest
+from cli_rig import free_port, run_app, ticks, write_config
 
 from pwrdrive.app.cli import main
 from pwrdrive.config.models import Config, ControlSource, FuelConfig, MatchConfig, RobotEntry
@@ -18,6 +19,7 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Status, Trip
 from pwrdrive.dash_sim.fsd import DEADBAND
 from pwrdrive.fsd.pilot import Pilot
+from pwrdrive.fsd.switch import Switch
 from scripts.record_fsd_feed import Match
 
 BOOT = 123456789
@@ -40,7 +42,7 @@ def config(**match) -> Config:
 
 
 class Bench:
-    def __init__(self, fsd: bool = True, **match):
+    def __init__(self, fsd: bool = True, robots_truth: bool = False, **match):
         self.inst = ntcore.NetworkTableInstance.create()
         options = ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=100_000)
         self.subs = {n: self.inst.getRawTopic(n).subscribe(c.TOPICS[n].type_string, b"", options)
@@ -48,7 +50,7 @@ class Bench:
         self.acks = self.inst.getIntegerArrayTopic(c.ACK).subscribe([], options)
         self.cmd = self.inst.getStringArrayTopic(c.CMD).publish(options)
         self.log = {n: [] for n in FEED}
-        self.m = Match(config(**match), self.inst, fsd=fsd, boot=BOOT)
+        self.m = Match(config(**match), self.inst, fsd=fsd, boot=BOOT, robots_truth=robots_truth)
         self.nonce, self.count = 0, 500
         self.dial()
 
@@ -564,13 +566,50 @@ def plain_session(feed_of) -> str:
 
 
 @pytest.mark.build("box")
+def test_self_driving_and_every_other_topic_are_the_same_with_and_without_robot_sight(make):
+    logs = []
+    for truth in (True, False):
+        bench = make(robots_truth=truth).teleop().engage()
+        assert bench.send("fsd.goto", 700, 250)[0] == Ack.APPLIED
+        bench.run(150)
+        logs.append(bench.log)
+    exact, seen = logs
+    assert len(exact[c.PATH]) > 10
+    assert {n for n in FEED if exact[n] != seen[n]} == {c.ROBOTS}
+    assert [t for t, _ in exact[c.ROBOTS]] == [t for t, _ in seen[c.ROBOTS]]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("flags", [(), ("--robots-truth",)])
+def test_the_app_lists_the_robots_our_cameras_see_unless_told_otherwise(tmp_path, flags):
+    robots = "".join(
+        f'[[robots]]\nname = "{name}"\nalliance = "{name}"\ncontrol = "{control}"\n'
+        for name, control in (("blue", "human"), ("red", "idle"))
+    )
+    path = write_config(tmp_path / "c.toml", render="meshes = false", robots=robots)
+    feeds = []
+
+    def look(app):
+        yield from ticks(5)
+        feeds.append(app.servers[-1].dash)
+
+    app = run_app(
+        ["run", "--config", path, "--fsd", "--dash", "--nt-port", free_port(), *flags], look
+    )
+    assert app.code == 0
+    (feed,) = feeds
+    assert isinstance(feed.driver, Switch)
+    assert (feed.sight is None) == bool(flags)
+
+
+@pytest.mark.build("box")
 def test_without_the_flag_the_feed_is_byte_identical_to_the_branch_it_came_from():
     from pwrdrive.core.sim import Sim
     from pwrdrive.fakerobot.dash_feed import DashFeed
 
     def feed_of(inst, now):
         sim = Sim(config())
-        return DashFeed(inst, sim, now=now, boot=BOOT), sim.reset(0)
+        return DashFeed(inst, sim, now=now, boot=BOOT, robots_truth=True), sim.reset(0)
 
     assert plain_session(feed_of) == PLAIN
 

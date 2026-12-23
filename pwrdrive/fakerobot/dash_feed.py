@@ -2,13 +2,15 @@
 
 The wire format, the encoders, each topic's publisher settings and the command checks are the 2D
 publisher's own (``pwrdrive.dash_sim.contract`` and ``commands``). Our robot is the first
-human-driven one, else robot 0. ``/dash/motion`` is its true pose, and ``/dash/robots`` lists
-the others as they truly are, as the 2D publisher does with ``--perfect-perception``. Velocities
-are the change of pose since the previous ``/dash/motion`` value, or since the previous tick in
-``/dash/robots``, over the simulation time between them. Without self-driving no capability bit
+human-driven one, else robot 0. ``/dash/motion`` is its true pose. ``/dash/robots`` lists the
+others as its cameras and tracker make them out (:mod:`.robot_sight`), or with ``robots_truth`` as
+they truly are, as the 2D publisher does with ``--perfect-perception``. Velocities
+are the change of pose since the previous ``/dash/motion`` value, or since the previous tick for
+the true robots, over the simulation time between them. Without self-driving no capability bit
 but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the commands go to its rules
 and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. ``/dash/path/meta`` is
-not sent: the planner does not predict contacts.
+not sent: the planner does not predict contacts. The driver does not read this feed: it goes by
+the exact robots whatever ``/dash/robots`` says.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from pwrdrive.core.match import AUTO_DURATION
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command, CommandHandler, Field
 from pwrdrive.dash_sim.record import Recorder, info
+from pwrdrive.fakerobot.robot_sight import RobotSight
 
 CAPS = c.CAP_ROBOTS
 FSD_CAPS = CAPS | c.CAP_FSD | c.CAP_FSD_CMD | c.CAP_REFUSALS
@@ -91,6 +94,7 @@ class DashFeed:
         now: Callable[[], int] = ntcore._now,
         boot: int | None = None,
         driver: Any = None,
+        robots_truth: bool = False,
     ) -> None:
         """``driver``: the self-driving of our robot, a ``pwrdrive.fsd.switch.Switch``."""
         self.inst, self.now, self.driver = inst, now, driver
@@ -102,6 +106,11 @@ class DashFeed:
         )
         self.others = [i for i in range(len(self.alliances)) if i != self.us][: c.MAX_ROBOTS]
         self.practice_drive = sim.config.match.practice_drive
+        self.sight = (
+            RobotSight(sim, self.us, self.others, self.alliances)
+            if self.others and not robots_truth
+            else None
+        )
         self.commands = CommandHandler(self.boot)
         if driver is not None:
             field = Field(round(driver.field.length * 100), round(driver.field.width * 100))
@@ -168,8 +177,10 @@ class DashFeed:
             twist = velocity(state, self.us, self.last_motion)
             self.motion.set(c.pack_motion(x, y, yaw, *twist, True), now)
             self.last_motion = here
+        if self.sight is not None:
+            self.sight.step(state)
         if self.loops % c.ROBOTS_LOOPS == 0:
-            self.robots.set(c.pack_robots([self._robot(state, i) for i in self.others]), now)
+            self.robots.set(c.pack_robots(self._robots(state)), now)
         self.last_tick = here
 
         if self.driver is None:
@@ -217,6 +228,11 @@ class DashFeed:
             self.path.set(c.pack_path(()), now)
             self.last_path = None
         self.was_driving = engaged
+
+    def _robots(self, state: Any) -> list[c.DetectedRobot]:
+        if self.sight is not None:
+            return self.sight.estimate()
+        return [self._robot(state, i) for i in self.others]
 
     def _robot(self, state: Any, i: int) -> c.DetectedRobot:
         x, y, yaw = map(float, state.robot_pose[i])

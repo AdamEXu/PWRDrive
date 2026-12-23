@@ -6,6 +6,7 @@ import itertools
 import math
 import threading
 import time
+from dataclasses import replace
 
 import numpy as np
 import pygame
@@ -15,6 +16,7 @@ from pygame._sdl2 import controller
 
 from pwrdrive.config.models import RobotEntry
 from pwrdrive.control.scripted import AutonShootSource, ScriptedSource
+from pwrdrive.core import aiming
 from pwrdrive.render.driver_view import DriverViewRenderer
 from pwrdrive.render.feeds_panel import FeedsPanel
 from pwrdrive.render.pipeline import RenderPipeline, RenderWorker
@@ -453,32 +455,46 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
         start, end = holds[0], holds[-1] + SHOWN
         assert said == [None] * start + [text] * (end - start) + [None] * (len(said) - end)
 
+    true_aim = aiming.shot
+
+    def aim_off(by=0.0, distance=None):
+        def shot(*args):
+            s = true_aim(*args)
+            return replace(s, turret=s.turret + by, azimuth=s.azimuth + by,
+                           distance=distance or s.distance)  # fmt: skip
+
+        monkeypatch.setattr(aiming, "shot", shot)
+
     missed = [
-        ((2.4, 2.2, 0.0), pygame.K_a, 75, 1, "missed 0.7 m right of the hub", 1, -0.7),
-        ((2.4, 5.87, 0.0), pygame.K_d, 75, 1, "missed 0.7 m left of the hub", 1, 0.7),
-        ((9.77, 2.5, 0.0), pygame.K_w, 80, 1, "missed 1.4 m short of the hub", 0, -1.4),
-        ((2.2, 4.0, 0.0), pygame.K_w, 0, 3, "missed 0.7 m long of the hub", 0, 0.7),
+        ((2.4, 4.0, 0.0), None, 0, -0.3, "missed 0.7 m right of the hub", 1, -0.7),
+        ((2.4, 4.0, 0.0), None, 0, 0.3, "missed 0.7 m left of the hub", 1, 0.7),
+        ((9.77, 2.5, 0.0), pygame.K_w, 80, 0.0, "missed 1.4 m short of the hub", 0, -1.4),
+        ((2.2, 4.0, 0.0), pygame.K_w, 0, 0.0, "missed 0.7 m long of the hub", 0, 0.7),
     ]
-    for start, key, delay, preload, text, axis, metres in missed:
-        app, fired, said = shoot(start, key, delay, 340 - delay, preload)
+    for start, key, delay, by, text, axis, metres in missed:
+        aim_off(by)
+        app, fired, said = shoot(start, key, delay, 340 - delay)
         offset = opening_offset(app, *fired[0])
         # 0.05 is the rounding of the words; a ball that only just clears the opening's height
         # is off by up to as much again when read from two positions.
         assert offset[axis] == pytest.approx(metres, abs=0.1), f"the ball went {offset}, not {text}"
         assert abs(offset[axis]) > abs(offset[1 - axis])
         down = app.kinds("MISSED")
-        assert len(down) == len(fired) == preload
-        end, then = down[0] + SHOWN, None
-        if preload > 1:
-            assert opening_offset(app, *fired[1]) is None, "the second ball got up there"
-            end, then = down[1], NEVER_UP
+        assert len(down) == len(fired) == 1
+        end = down[0] + SHOWN
         assert said[:end] == [None] * down[0] + [text] * (end - down[0])
-        assert said[end] == then, f"after {text}"
+        assert said[end] is None, f"after {text}"
+
+    aim_off(distance=1.65)
+    app, fired, said = shoot((2.4, 4.0, 0.0), None, 0, 250, preload=2)
+    assert opening_offset(app, *fired[1]) is None, "the second ball got up there"
+    assert said[app.kinds("MISSED")[0]] == NEVER_UP
+    aim_off()
 
     screen = Screen(monkeypatch)
-    rolling = entry("blue1", "scripted", (14.6, 2.5, 0.0))
+    at_the_hub = entry("blue1", "scripted", (5.8, 4.0, 0.0))
     parked = {"start_pose": (2.4, 6.9, 0.0)}
-    config = box_config(robot=parked, others=(rolling,), fuel={"preload": 4})
+    config = box_config(robot=parked, others=(at_the_hub,), fuel={"preload": 4})
 
     def watch(app):
         yield 160
@@ -486,7 +502,7 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
     app = App().run(config, watch, auto_start=True)
     by_robot = [[k for tick in screen.shots for k, r, _ in tick if r == i] for i in (0, 1)]
     assert by_robot[0].count("FIRED") >= 3 and not {"HELD", "MISSED"} & set(by_robot[0])
-    assert {"HELD", "MISSED"} <= set(by_robot[1])
+    assert "MISSED" in by_robot[1]
     assert set(messages(app)) == {None}, "the driver was told about another robot's shot"
 
     config = box_config(

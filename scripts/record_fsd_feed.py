@@ -82,7 +82,8 @@ class Match:
     called in the app's order."""
 
     def __init__(self, config: Config, inst: ntcore.NetworkTableInstance | None = None, *,
-                 fsd: bool = True, boot: int | None = None, out: Path | None = None):  # fmt: skip
+                 fsd: bool = True, boot: int | None = None, out: Path | None = None,
+                 robots_truth: bool = False):  # fmt: skip
         if fsd:
             shooting = config.shooting.model_copy(update={"manual_fire": True})
             config = config.model_copy(update={"shooting": shooting})
@@ -100,7 +101,7 @@ class Match:
         self.feed = None
         if inst is not None:
             self.feed = DashFeed(inst, self.sim, now=lambda: self.now, boot=boot, record=out,
-                                 driver=self.switch)  # fmt: skip
+                                 driver=self.switch, robots_truth=robots_truth)  # fmt: skip
         self.said: list[tuple[int, str]] = []
 
     def tick(self) -> State:

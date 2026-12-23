@@ -74,7 +74,7 @@ def drive(tmp_path_factory):
     session = Session(six_robots())
     session.to_teleop()
     states, got, acks = {}, {n: [] for n in STRUCT_TOPICS}, []
-    with started(session.sim, dash=True, dash_record=path) as (server, client):
+    with started(session.sim, dash=True, dash_record=path, robots_truth=True) as (server, client):
         inst = client.inst
         subs = {n: every(inst, n) for n in STRUCT_TOPICS}
         hello = inst.getIntegerArrayTopic(c.HELLO).subscribe([])
@@ -363,7 +363,8 @@ class Publishers:
         self.now, self.state = 1_000_000_000, sim.state()
         self.insts = [ntcore.NetworkTableInstance.create() for _ in range(2)]
         self.subs = [{n: every(inst, n) for n in STRUCT_TOPICS} for inst in self.insts]
-        self.feed = DashFeed(self.insts[0], sim, now=lambda: self.now, boot=123456789)
+        self.feed = DashFeed(self.insts[0], sim, now=lambda: self.now, boot=123456789,
+                             robots_truth=True)  # fmt: skip
         self.world = World2D([a == "blue" for a in names])
         options = Options(
             cycle=parse_cycle(cycle), fsd_caps=False, perfect_perception=True, teleop_clock_s=140,
@@ -496,7 +497,7 @@ def test_a_feed_that_fails_stops_and_the_server_goes_on(capsys):
     sim = bare_sim(["blue", "red"])
     broken = sim.state()
     broken.robot_pose[1, 2] = np.nan
-    with started(sim, dash=True) as (server, client):
+    with started(sim, dash=True, robots_truth=True) as (server, client):
         server.publish(broken)
         assert "the /dash feed stopped (ValueError" in capsys.readouterr().out
         assert server.dash is None

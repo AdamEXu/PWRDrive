@@ -12,31 +12,34 @@ bindings, and ``calibration.py`` for the cited camera calibration data.
 
 from __future__ import annotations
 
-from pwrdrive.perception.bridge import DEFAULT_CAMERA_ENDPOINTS, FeederSink
-from pwrdrive.perception.calibration import CAMERA_CALIB, CameraCalibration
-from pwrdrive.perception.frame_export import (
-    CallbackSink,
-    FrameExport,
-    FrameExportConfig,
-    FrameSink,
-    LocalDirSink,
-    TagVisibility,
-)
+from importlib import import_module
 
-# The orchestrator is exported LAZILY: it imports pwrdrive.fakerobot.autobahn_bridge,
-# which imports the generated protos under THIS package — an eager import here would be
-# circular (autobahn_bridge -> pwrdrive.perception.proto -> this __init__ -> orchestrator
-# -> autobahn_bridge). PEP 562 __getattr__ keeps `from pwrdrive.perception import
-# PerceptionStack` working without the cycle.
-_LAZY = {"PerceptionStack", "PerceptionStackConfig", "run_perception_headless"}
+from pwrdrive.perception.calibration import CAMERA_CALIB, CameraCalibration
+
+# Lazy for two reasons. bridge and frame_export import cv2, whose bundled SDL2 clashes with
+# pygame's on macOS, and `run --dash` needs only calibration and robot_detect from here.
+# orchestrator would be a cycle (autobahn_bridge -> pwrdrive.perception.proto -> here ->
+# orchestrator -> autobahn_bridge).
+_LAZY = {
+    "DEFAULT_CAMERA_ENDPOINTS": "bridge",
+    "FeederSink": "bridge",
+    "CallbackSink": "frame_export",
+    "FrameExport": "frame_export",
+    "FrameExportConfig": "frame_export",
+    "FrameSink": "frame_export",
+    "LocalDirSink": "frame_export",
+    "TagVisibility": "frame_export",
+    "PerceptionStack": "orchestrator",
+    "PerceptionStackConfig": "orchestrator",
+    "run_perception_headless": "orchestrator",
+}
 
 
 def __getattr__(name: str):
     if name in _LAZY:
-        from pwrdrive.perception import orchestrator
-
-        return getattr(orchestrator, name)
+        return getattr(import_module(f"{__name__}.{_LAZY[name]}"), name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "CAMERA_CALIB",
