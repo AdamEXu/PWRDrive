@@ -96,6 +96,7 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("ESC", "quit"),
 )
 _HELP_FSD = ("T", "self-driving on / off; driving yourself also turns it off")
+_HELP_FIRE = "fire while held, with the intake; let go: it shoots what is inside and stops"
 _HELP_M_DISABLED = "start / restart the match (your robot is disabled until you press it)"
 _HELP_HEADER = "PWRDRIVE — KEYS & RULES"
 # AUTO-behavior footer, per match.strict_auto_lockout (DESIGN §4).
@@ -107,11 +108,17 @@ _HELP_FOOTER_SANDBOX = (
 )
 
 
-def help_lines(practice_drive: bool, fsd: bool = False) -> list[tuple[str, str]]:
+def help_lines(
+    practice_drive: bool, fsd: bool = False, fire_key: str | None = None
+) -> list[tuple[str, str]]:
     lines = [
         (key, _HELP_M_DISABLED if key == "M" and not practice_drive else desc)
         for key, desc in _HELP_LINES
     ]
+    if fire_key:
+        at = next(i for i, (key, _) in enumerate(lines) if not key)
+        lines = [line for line in lines if line[0]]
+        lines.insert(at, (fire_key, _HELP_FIRE))
     if fsd:
         lines.insert(next(i for i, (key, _) in enumerate(lines) if key == "M"), _HELP_FSD)
     return lines
@@ -165,6 +172,7 @@ class HudOverlayState:
     auto_human: bool = False
     # False: every robot is disabled until M starts the match (match.practice_drive).
     practice_drive: bool = True
+    fire_key: str | None = None  # what the driver fires with; None: balls leave by themselves
     # --- shot feedback (never silent again; app-driven from the shooting event stream) ---
     # A one-line refusal/miss reason shown by the robot status area, or None.
     shot_msg: str | None = None
@@ -733,7 +741,9 @@ class HudRenderer:
         wrapped: list[tuple[str, list[str]]] = [
             (key, self._wrap(desc, self._font_tiny, desc_w) or [""])
             for key, desc in help_lines(
-                ov is None or ov.practice_drive, ov is not None and ov.fsd_stance is not None
+                ov is None or ov.practice_drive,
+                ov is not None and ov.fsd_stance is not None,
+                None if ov is None else ov.fire_key,
             )
         ]
         line_h = self._font_tiny.get_height() + 2

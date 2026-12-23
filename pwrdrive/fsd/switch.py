@@ -14,6 +14,7 @@ import numpy as np
 
 from pwrdrive.control.flightstick import FlightstickSource
 from pwrdrive.control.source import ControlSource
+from pwrdrive.control.trigger import Trigger
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command
@@ -24,7 +25,7 @@ from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
 from .field_map import FITS, FieldMap
 from .pilot import Pilot
-from .rig import apply, fire_at_once
+from .rig import apply
 from .shown import overlay
 
 COVERED_M = 0.95  # m between centres: another robot stands on the point
@@ -113,6 +114,7 @@ class Switch:
         self.routes = Routes(self.field, robot)
         self.rules = Rules(self.routes, check_driver=False)
         self.wheel = TrimState(TrimWheel())
+        self.trigger = Trigger(sim.config, robot)
         self.inbox: Callable[[], Sequence[Command]] = tuple
         self.step = Step()
         self.asked = self.interrupted = False
@@ -149,6 +151,7 @@ class Switch:
         """The simulator was reset: the plan is of a robot that is no longer there."""
         self.wanted = self.engaged and self.sim.config.match.practice_drive
         self.interrupted = self.engaged
+        self.trigger.reset()
 
     def _stick(self, controls: Controls, source: ControlSource) -> Stick:
         if isinstance(source, FlightstickSource) and not source.on_fallback:
@@ -191,8 +194,8 @@ class Switch:
         self.step = rules.step(inputs, self.inbox())
         self._tell(base, tipped, cancel)
         self._follow_rules(state)
-        fire_at_once(controls)
         apply(self.pilot, controls, state)
+        self.trigger.apply(controls, state, base, self.pilot.engaged)
         if not rules.engaged:
             controls.chassis[self.robot] *= rules.mask
 

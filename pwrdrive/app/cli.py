@@ -35,6 +35,7 @@ from pwrdrive.control.scripted import (
 )
 from pwrdrive.control.source import ControlSource, IdleSource, RobotCommand
 from pwrdrive.control.stick import HidApi, StickReader
+from pwrdrive.control.trigger import Trigger
 from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 
 # MatchState code (State.match.match_state) for AUTO -- the app runs each robot's auton
@@ -60,6 +61,7 @@ _MESH_FALLBACK_TOAST = "no camera feeds: run `make assets` to build CAD meshes"
 # cameras. Say that rather than the mesh remedy, which is not the reason here.
 _DRIVER_NO_FEEDS_TOAST = "no feed panel in the driver view (run with --view topdown)"
 _STICK_LOST_TOAST = "FLIGHTSTICK LOST: robot stopped until it is back"
+_REFUSED_TOAST = "hold {} too: the robot takes balls in only while it fires"
 # Fuller console line (not width-constrained like the on-screen toast).
 _MESH_FALLBACK_CONSOLE = (
     "meshes not built — running primitives (no camera feeds). "
@@ -401,6 +403,13 @@ def _controls_from_sources(
     return controls
 
 
+def _fire_key(source: ControlSource) -> str:
+    if isinstance(source, HidSource):
+        return "LT"
+    by_stick = isinstance(source, FlightstickSource) and not source.on_fallback
+    return "A (stick)" if by_stick else "F"
+
+
 def _save_png(rgb: np.ndarray, path: Path) -> None:
     """Save an (H, W, 3) uint8 RGB array as PNG via pygame (no display needed)."""
     import pygame
@@ -527,6 +536,7 @@ class ShotFeedback:
         self._alliance_names = list(alliance_names)
         self._hub_xy = {a: tuple(field.hub(a)["center"]) for a in ("red", "blue")}
         self._feedback_robots = set(feedback_robots)
+        self.fire_key: str | None = None  # what the driver fires with, if balls wait for it
         self.reset()
 
     def reset(self) -> None:
@@ -557,6 +567,8 @@ class ShotFeedback:
             return "holding fire — shooter still spinning up; give it a moment"
         if reason == "aim":
             return "holding fire — turret still slewing; stop whipping the chassis to let it settle"
+        if reason == "manual" and self.fire_key:
+            return f"ball ready at the shooter: hold {self.fire_key} to fire"
         if reason == "manual":
             return "ball ready at the shooter — press the trigger (manual_fire is on)"
         return f"holding fire — {reason}"
@@ -706,6 +718,7 @@ class AppUxState:
         self._teleop_flash_until = 0.0
         self._toasts: list[tuple[str, float]] = []  # (msg, expiry_wall_time)
         self.standing: str | None = None  # shown under the toasts for as long as it is set
+        self.fire_key: str | None = None
 
     def toast(self, msg: str, now: float) -> None:
         """Push a transient UX toast (deduped against the current tail)."""
@@ -756,6 +769,7 @@ class AppUxState:
             strict_auto=self._strict_auto,
             auto_human=self._auto_human,
             practice_drive=self._practice_drive,
+            fire_key=self.fire_key,
             you_markers=tuple(you_markers),
             **(shots or {}),
         )
@@ -880,7 +894,8 @@ def run_windowed(
     never physics cadence or determinism.
 
     Keys: WASD translate, Q/E rotate, SPACE intake, X extake, F shoot, M start match,
-    ESC quits; with `fsd` T self-driving on / off, which starts on if practice driving is
+    ESC quits; with a flightstick or `fsd` the driver's balls wait for its A or for F; with `fsd`
+    T self-driving on / off, which starts on if practice driving is
     allowed before the match. HID game controllers
     hot-plug live (DESIGN §4): the app owns pygame video;
     the ControllerManager owns the joystick subsystem and assigns pads to `human:pad<n>`
@@ -895,8 +910,8 @@ def run_windowed(
     from pwrdrive.core.model import load_field
     from pwrdrive.render.pipeline import RenderPipeline
 
-    if fsd:
-        # Self-driving holds its balls until it is home; everyone else fires at once, as ever.
+    by_trigger = fsd or stick is not None
+    if by_trigger:
         shooting = config.shooting.model_copy(update={"manual_fire": True})
         config = config.model_copy(update={"shooting": shooting})
     visual = _try_build_visual(config)
@@ -1003,12 +1018,17 @@ def run_windowed(
         sim.robot_alliance_names,
         human_robots,
     )
-    self_driving = None
+    self_driving = trigger = None
     if fsd and human_robots:
         from pwrdrive.fsd.switch import Switch
 
         self_driving = Switch(sim, human_robots[0])
         self_driving.warm_up(state)
+        trigger = self_driving.trigger
+    elif by_trigger and human_robots:
+        from pwrdrive.fakerobot.dash_feed import drive_state
+
+        trigger = Trigger(config, human_robots[0])
     t_start = pygame.time.get_ticks() / 1000.0
     _print_control_summary(config, sources, manager)
     if manager is not None:
@@ -1121,6 +1141,8 @@ def run_windowed(
                             shots.reset()
                             if self_driving is not None:
                                 self_driving.reset()
+                            elif trigger is not None:
+                                trigger.reset()
                         sim.start_match()
                     elif key == pygame.K_r:
                         # Full reset: reseed back to PRE-MATCH (re-arms M). Deterministic —
@@ -1130,6 +1152,8 @@ def run_windowed(
                         shots.reset()
                         if self_driving is not None:
                             self_driving.reset()
+                        elif trigger is not None:
+                            trigger.reset()
                     elif key == pygame.K_t and self_driving is not None:
                         self_driving.toggle()
                     elif key == pygame.K_c:
@@ -1165,8 +1189,8 @@ def run_windowed(
                         sources = _build_sources(config, keyboard=keyboard, manager=manager)
                         auto_human = _auto_human_drive_mask(config, sources)
             labels = _source_labels(config, sources, manager)
-            if flightstick is not None:
-                ux.standing = _STICK_LOST_TOAST if flightstick.lost else None
+            lost = flightstick is not None and flightstick.lost
+            ux.standing = _STICK_LOST_TOAST if lost else None
 
             controls = _controls_from_sources(
                 sources, state, config.num_robots, auton_sources, auto_human
@@ -1177,6 +1201,17 @@ def run_windowed(
                     print(line, flush=True)
                     ux.toast(line, now)
                 self_driving.said.clear()
+            elif trigger is not None:
+                base = drive_state(
+                    int(state.match.match_state),
+                    auto_human[trigger.robot],
+                    config.match.practice_drive,
+                )
+                trigger.apply(controls, state, base)
+            if trigger is not None:
+                ux.fire_key = shots.fire_key = _fire_key(sources[trigger.robot])
+                if trigger.refused and ux.standing is None:
+                    ux.standing = _REFUSED_TOAST.format(ux.fire_key)
             state = sim.step(controls)
             if self_driving is not None:
                 self_driving.settle(state)
@@ -1193,7 +1228,7 @@ def run_windowed(
             # tick's shot events, then build the overlay for this frame.
             ux.observe(int(state.match.match_state), now)
             shot_events = sim.last_events
-            if self_driving is not None:  # only self-driving holds the trigger back
+            if self_driving is not None and self_driving.engaged:
                 shot_events = [e for e in shot_events if tuple(e.data) != ("manual",)]
             shots.consume(shot_events, state, now)
             you_markers = tuple(
