@@ -88,6 +88,9 @@ class ShotResult(enum.Enum):
     HELD = "HELD"  # the indexer did NOT feed (ContinuousShooter's two gates, or manual_fire).
 
 
+AT_HUB_M = 1.0  # m from the middle of the hub: a point aimed at this near is a shot at the hub
+
+
 @dataclass(frozen=True)
 class ShotEvent:
     """One shooting event (arrival/recirc are separate scheduled events).
@@ -597,9 +600,8 @@ class ShootingSystem:
 
         # G407 (manual p65) is a SCORING rule, not an interlock: the ball flies either way.
         in_zone = self._bumper_in_alliance_zone(pose4, robot)
-        at_hub = bool(
-            np.isnan(self._aim[robot, 0]) or np.allclose(self._aim[robot], opening[:2], atol=0.01)
-        )
+        aim = self._aim[robot]
+        at_hub = bool(np.isnan(aim[0]) or np.hypot(*(aim - opening[:2])) < AT_HUB_M)
         fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
         self._flights.append(
             _Flight(

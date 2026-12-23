@@ -74,6 +74,7 @@ class Rules:
         self.brought: dict[int, str] = {}  # balls on our side that we moved there, and how
         self.moving: dict[int, str] = {}
         self.aimed: dict[int, bool] = {}  # shots at the hub in the air: launched legally
+        self.shot: dict[int, tuple] = {}
         self.taken: dict[int, bool] = {}  # balls inside: taken in at home
         self.from_us: dict[int, bool] = {}  # balls we have taken in: brought to our side by us
         self.ready: Counter = Counter()  # ticks each ball inside has been at the muzzle
@@ -83,6 +84,13 @@ class Rules:
 
     def _ours(self, x):
         return x <= self.zone[2] if self.side else x >= self.zone[0]
+
+    def _at_hub(self, ball: int) -> None:
+        legal, on, whole = self.shot[ball]
+        key = "legal" if legal else "illegal"
+        self.count[f"hub_{key}_{'on' if on else 'off'}"] += 1
+        self.count["hub_across"] += legal and not whole
+        self.aimed[ball] = legal
 
     def _waste(self, now: float, why: str) -> None:
         self.count["wasted"] += 1
@@ -116,11 +124,9 @@ class Rules:
                     continue
                 self.taken.pop(ball, None)
                 self.ready.pop(ball, None)
+                self.shot[ball] = legal, on, whole
                 if ballistics.opening_pass(fl.p0, fl.v0, self.hub, 1.8288, HUB_M)[0]:
-                    key = "legal" if legal else "illegal"
-                    self.count[f"hub_{key}_{'on' if on else 'off'}"] += 1
-                    self.count["hub_across"] += legal and not whole
-                    self.aimed[ball] = legal
+                    self._at_hub(ball)
                 else:
                     self.count["passes"] += 1
                     self.moving[ball] = "passed"
@@ -134,8 +140,12 @@ class Rules:
                         self.credited.append(now)
                     else:
                         self._waste(now, "hub_off" if was_legal else "outside")
-            elif e.kind == "MISSED" and mine and self.aimed.pop(ball, None) is not None:
-                self._waste(now, "missed")
+            elif e.kind == "MISSED" and mine:
+                if ball not in self.aimed:  # wide of it by more than HUB_M
+                    self._at_hub(ball)
+                    self.count["passes"] -= 1
+                self.moving.pop(ball, None)
+                self._waste(now, "missed" if self.aimed.pop(ball) else "outside")
         self._balls(was, st, on)
         self._inside(st, on, legal, now)
         goal, plan = self.rig.pilot.goal, getattr(self.rig.pilot, "plan", None)
