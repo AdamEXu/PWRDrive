@@ -14,7 +14,7 @@
                            # hub-exit picks, FMS tiebreak). Same seed+config+binaries ->
                            # bit-exact re-simulation on the same machine (DESIGN §3.1).
 
-# field_file = "assets/field/rebuilt_2026.toml"   # static field geometry (rarely changed)
+# field_file = "assets/field/rebuilt_2026_v2.toml"   # static field geometry (rarely changed)
 
 # --- Robot physics (DESIGN §3.4/§3.5) --------------------------------------------------
 # [robot_params]

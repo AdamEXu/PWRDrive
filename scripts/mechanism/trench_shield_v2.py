@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-FIELD = ROOT / "assets" / "field" / "rebuilt_2026.toml"
+FIELD = ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 def slabs(raw: dict) -> list[tuple[str, float, float, float, float]]:

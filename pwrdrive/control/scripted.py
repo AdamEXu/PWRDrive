@@ -173,7 +173,7 @@ def observe_from_state(state, robot_index: int) -> _Obs:
 # Auton routine: auton_shoot (DESIGN §4, task deliverable 2)
 # --------------------------------------------------------------------------------------
 
-# ROBOT STARTING LINE band inside each ALLIANCE ZONE (assets/field/rebuilt_2026.toml
+# ROBOT STARTING LINE band inside each ALLIANCE ZONE (assets/field/rebuilt_2026_v2.toml
 # zones + battleroom start poses). The whole band x in [1.5, 2.9] blue / mirror red is
 # clear of every field collider, so a shooting hold-point here is always G407-legal and
 # never near the center line (G403 cannot be violated by a robot that never leaves it).
