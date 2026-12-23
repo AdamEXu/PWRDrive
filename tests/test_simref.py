@@ -161,6 +161,15 @@ def test_a_robot_with_nothing_to_do_stands_still():
     assert np.allclose(run(Toy(), s).pose[-1], (8.0, 4.0, 0.0))
 
 
+def test_a_scene_without_robots_plays():
+    from pwrdrive.simref.mujoco_sim import MujocoSim
+
+    scene = ALL["ball rolling"].scenarios("check", 1)[0]
+    assert not scene.robots
+    rec = run(MujocoSim(), scene)
+    assert np.linalg.norm(rec.ball_pos[-1, 0, :2] - rec.ball_pos[0, 0, :2]) > 0.5
+
+
 def test_every_condition_starts_clear_of_the_field_and_of_other_robots():
     assert not bad_starts(ALL, runs=2)
 
