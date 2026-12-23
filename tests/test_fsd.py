@@ -15,12 +15,13 @@ from test_flightstick_app import Session
 from pwrdrive.config import load_config
 from pwrdrive.core.sim import Sim
 from pwrdrive.fsd.field_map import FieldMap
+from pwrdrive.fsd.lookahead import OUTLINE, STEPS, candidates, choose, roll
 from pwrdrive.fsd.path import make_path
-from pwrdrive.fsd.pilot import OUTLINE, Pilot, _hold_off
-from pwrdrive.fsd.rig import CONFIG
+from pwrdrive.fsd.pilot import Pilot
+from pwrdrive.fsd.rig import CONFIG, Rig
 
 WHEEL = 14
-NOBODY = np.zeros((0, 4))
+NOBODY = np.zeros((0, 5))
 
 
 @pytest.fixture(scope="module")
@@ -31,7 +32,7 @@ def field():
 def plan(field, pos, vel, goal, beyond):
     cap = lambda p, s, via: np.full(len(p), 3.0)  # noqa: E731
     return make_path(field, pos, vel, goal, beyond, field.distances(*goal),
-                     field.distances(*beyond), cap, 0.2)  # fmt: skip
+                     field.distances(*beyond), cap, 0.2, np.zeros((0, 2)))  # fmt: skip
 
 
 def test_the_path_runs_through_the_goal_without_stopping(field):
@@ -48,12 +49,66 @@ def test_a_route_out_of_our_zone_takes_a_trench_not_a_bump(field):
     assert len(crossing) and all(field.trench_at(*q, 0.0) for q in crossing)
 
 
-def test_the_stand_off_stops_the_part_toward_a_wall_and_keeps_the_rest(field):
-    vx, vy = _hold_off(field.rects, OUTLINE, 8.0, 0.6, 0.0, 2.0, -2.0, 0.0, NOBODY)
-    assert vx == pytest.approx(2.0) and -0.9 < vy <= 0.0
+def test_a_path_into_a_wall_is_followed_along_it_without_touching(field):
+    wheels, vel, still = np.zeros(4), np.zeros(3), np.zeros(3)
+    pose, base = np.array([7.0, 1.0, 0.0]), np.array([2.0, -2.0, 0.0])
+    want = np.array([(7.0 + 2.0 * t, 1.0 - 2.0 * t, 0.0, -math.pi / 4, round(t * 50) - 1)
+                     for t in (0.2, 0.32, 0.44)])  # fmt: skip
+    cands = candidates(base, still, 3.5)
+    best = cands[choose(cands, want, wheels, pose, vel, still, field.near, OUTLINE, NOBODY)]
+    end = roll(wheels, pose, vel, still, best, STEPS)[-1]
+    assert end[0] > 7.2 and end[1] - 0.457 > 0.05
 
 
-def test_engaging_is_refused_only_when_tipped_or_the_match_is_over():
+START = {
+    "standing still": (2.4, 4.0, 0.3, 0.0),
+    "on a bump": (4.62, 2.4, 0.7, 0.17),
+    "beside a bump": (5.76, 2.4, 2.0, 0.0),
+    "in a trench mouth, crosswise": (5.5, 7.36, -1.1, 0.0),
+    "against a wall": (8.0, 0.52, 0.0, 0.0),
+    "touching a robot": None,
+}
+
+
+@pytest.fixture(scope="module")
+def rig():
+    rig = Rig(0)
+    while int(rig.state.match.match_state) != 2:
+        rig.step()
+    return rig
+
+
+@pytest.mark.parametrize("where", START)
+def test_engaging_is_accepted_wherever_the_robot_stands_and_it_gets_moving(rig, where):
+    rig.pilot.disengage()
+    place = START[where]
+    if place is None:
+        x, y, yaw = (float(v) for v in rig.state.robot_pose[1])
+        side = 1.0 if y < 4.0 else -1.0
+        place = (x, y + side * 0.915, yaw, 0.0)
+    x, y, yaw, z = place
+    rig.place(x, y, yaw, 0.0, 0.0, z)
+    assert rig.pilot.engage(rig.state) == ""
+    for _ in range(100):
+        rig.step()
+        assert rig.pilot.engaged, rig.pilot.why_off
+    assert math.hypot(*(rig.state.robot_pose[0, :2] - (x, y))) > 0.3
+
+
+def test_engaging_without_anywhere_to_go_is_accepted_and_holds_still(rig, monkeypatch):
+    rig.pilot.disengage()
+    rig.place(2.4, 4.0, 0.0, 0.0, 0.0)
+    monkeypatch.setattr(rig.pilot, "_pick", lambda *a: None)
+    assert rig.pilot.engage(rig.state) == ""
+    for _ in range(25):
+        d = rig.pilot.drive(rig.state)
+        assert rig.pilot.engaged and (d.vx, d.vy, d.omega) == (0.0, 0.0, 0.0)
+    monkeypatch.undo()
+    d = rig.pilot.drive(rig.state)
+    assert rig.pilot.path is not None and math.hypot(d.vx, d.vy) > 0.0
+
+
+def test_engaging_is_refused_only_when_self_driving_cannot_run():
     config = load_config(CONFIG)
     sim = Sim(config)
     state = sim.reset(0)
@@ -64,6 +119,11 @@ def test_engaging_is_refused_only_when_tipped_or_the_match_is_over():
     state.robot_quat[0] = 1.0, 0.0, 0.0, 0.0
     state.match.match_state = 3
     assert "over" in pilot.refusal(state)
+    state.match.match_state = 1
+    assert pilot.refusal(state) == ""
+    match = config.match.model_copy(update={"strict_auto_lockout": True})
+    strict = Pilot(config.model_copy(update={"match": match}), pilot.field)
+    assert "AUTO" in strict.refusal(state)
 
 
 def small():

@@ -17,6 +17,8 @@ OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
 BUMP = 3
 
+RES = 0.05  # m, cells of the grid the look-ahead reads
+
 njit = nb.njit(cache=True, error_model="numpy")
 
 
@@ -46,6 +48,16 @@ def away(rects, x, y):
     gy = _signed(rects, x, y + e)[0] - _signed(rects, x, y - e)[0]
     n = math.hypot(gx, gy)
     return (0.0, 0.0) if n < 1e-9 else (gx / n, gy / n)
+
+
+@njit
+def clearance_grid(rects, length, width):
+    nx, ny = int(length / RES) + 3, int(width / RES) + 3
+    out = np.empty((nx, ny))
+    for i in range(nx):
+        for j in range(ny):
+            out[i, j] = clearance_at(rects, i * RES, j * RES)
+    return out
 
 
 @njit
@@ -145,7 +157,9 @@ def _add_robots(cost, robots, x, y):
             for i in range(max(0, int((px - 1.6) / CELL)), min(nx, int((px + 1.6) / CELL) + 1)):
                 for j in range(max(0, int((py - 1.6) / CELL)), min(ny, int((py + 1.6) / CELL) + 1)):
                     d = math.hypot((i + 0.5) * CELL - px, (j + 0.5) * CELL - py)
-                    if d < 1.05:
+                    if d < 0.95:
+                        out[i, j] += 40.0
+                    elif d < 1.05:
                         out[i, j] += 14.0
                     elif d < 1.6:
                         out[i, j] += 4.0 * (1.6 - d) / 0.55
@@ -179,6 +193,13 @@ class FieldMap:
         self.rects = np.array(solid + bumps, dtype=float)
         self.solid = self.rects[: self.n_solid]
         self.bumps = np.array(bumps, dtype=float).reshape(-1, 4)
+        spans: dict[tuple, list] = {}
+        for x0, y0, x1, y1 in bumps:
+            spans.setdefault((x0 > self.length / 2.0, round(y0, 1)), []).append((x0, y0, x1, y1))
+        self.bump_spans = [
+            (*np.min(b, axis=0)[:2], *np.max(b, axis=0)[2:]) for b in spans.values()
+        ]
+        self.near = clearance_grid(self.rects, self.length, self.width)
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
         self.static = _static_cost(self.clear, self.kind)
@@ -195,6 +216,9 @@ class FieldMap:
 
     def clearance(self, x: float, y: float) -> float:
         return float(clearance_at(self.rects, x, y))
+
+    def solid_clearance(self, x: float, y: float) -> float:
+        return float(clearance_at(self.solid, x, y))
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
         return _add_robots(self.static, robots, x, y)

@@ -11,6 +11,7 @@ import numpy as np
 
 from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_from_sources
 from pwrdrive.config import load_config
+from pwrdrive.control.scripted import ScriptedSource
 from pwrdrive.core.sim import Sim
 
 from .field_map import HALF, REACH, FieldMap
@@ -85,6 +86,11 @@ class Rig:
         self.autons = _build_auton_sources(self.config)
         self.contacts = Contacts(self.sim)
         self.sim.start_match()
+
+    def hand_to_script(self) -> None:
+        """The simulator's own scripted driver takes our robot."""
+        entry = self.config.robots[0]
+        self.sources[0] = ScriptedSource(self.config.robot_params, str(entry.alliance.value))
 
     def step(self) -> None:
         """One 20 ms tick."""

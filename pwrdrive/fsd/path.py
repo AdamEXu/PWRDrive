@@ -16,6 +16,8 @@ ACCEL = 3.5  # m/s^2 along the path
 LATERAL = 4.0  # m/s^2 across it
 MIN_CORNER = 0.7  # m/s, through the tightest corner
 ARC = (0.3, 0.5)  # m, radius of the swing where the path doubles back
+AROUND = 1.15  # m from the centre of a robot that stands still
+LANE = 0.35  # m before and after a trench in which the path already runs down its middle
 START = 1.0  # m/s asked for at once from standing
 
 
@@ -116,15 +118,18 @@ def make_path(
     to_beyond: np.ndarray,
     cap,
     tolerance: float,
+    standing: np.ndarray,
+    swing: bool = True,
 ) -> Path:
     """`to_goal` and `to_beyond` are the distance grids of the two goals; `cap(xy, s, via)` gives
-    the speed limit of each point. The path passes within `tolerance` of the goal."""
+    the speed limit of each point; `standing` are robots to go around. The path passes within
+    `tolerance` of the goal. Without `swing` it turns back at once, however the robot moves."""
     first = field.descend(to_goal, *pos)
     second = field.descend(to_beyond, *goal)
     before = first[max(len(first) - 8, 0)] if len(first) > 3 else np.array(pos)
     second = _turn_wide(second, np.array(goal), np.array(goal) - before, 0.4, field.clearance)
     speed = math.hypot(*vel)
-    if speed > 0.5:
+    if speed > 0.5 and swing:
         radius = min(max(speed**2 / LATERAL, ARC[0]), ARC[1])
         first = _turn_wide(first, np.array(pos), np.array(vel), radius, field.clearance)
     route = np.concatenate((np.array([pos]), first[1:-1], np.array([goal]), second[1:],
@@ -142,7 +147,7 @@ def make_path(
     target, weight = raw.copy(), np.full(n, 1.0)
     weight[0], weight[-1] = 1e6, 50.0
     held = 1
-    if speed > 0.4:
+    if speed > 0.4 and swing:
         # The robot cannot leave the direction it is moving in at once.
         for i in range(1, min(1 + int(speed * 0.18 / STEP), n - 1)):
             target[i] = target[0] + np.array(vel) / speed * STEP * i
@@ -155,6 +160,19 @@ def make_path(
     for _ in range(6):
         pts = np.linalg.solve(bend + np.diag(weight), weight[:, None] * target)
         again = _push(field.rects, pts, target, weight, held) > 0
+        for robot in standing:
+            out = pts - robot
+            d = np.hypot(*out.T)
+            near = d < AROUND
+            near[:held] = False
+            target[near] = robot + out[near] / np.maximum(d[near], 1e-6)[:, None] * (AROUND + 0.1)
+            weight[near] = 25.0
+            again |= bool(near.any())
+        for x0, y0, x1, y1 in field.trenches:
+            lane = (pts[:, 0] > x0 - LANE) & (pts[:, 0] < x1 + LANE)
+            lane &= (pts[:, 1] > y0) & (pts[:, 1] < y1)
+            lane[:held] = False
+            target[lane, 1], weight[lane] = 0.5 * (max(y0, 0.05) + min(y1, field.width)), 400.0
         if via >= held:
             miss = math.hypot(pts[via, 0] - goal[0], pts[via, 1] - goal[1])
             if miss > tolerance:

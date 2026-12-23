@@ -1,0 +1,197 @@
+"""The command for the next tick: many candidates are driven 0.44 s ahead in a model of the swerve
+drive, and the one that follows the path best without touching anything wins."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .field_map import HALF, REACH, RES, njit
+
+STEP_S = 0.02
+STEPS = 22
+ARM = 0.2921  # m, wheels fore and aft and to the side of the centre
+MASS, MOI = 57.0, 6.4
+STEER_K, STEER_MAX = 4.0, 6.11  # 1/s, rad/s: how fast a wheel turns to where it is told
+DRIVE_K, SIDE_K = MASS / 4 / 0.078, 400.0  # N per m/s along and across a wheel
+GRIP = 1.2 * MASS * 9.81 / 4  # N
+MARGIN = 0.10  # m kept to structures where there is room
+ROBOT_MARGIN = 0.25
+INTAKE = 0.337
+
+
+def _outline() -> np.ndarray:
+    side = np.linspace(-HALF, HALF, 6)
+    pts = [(HALF, s) for s in side] + [(-HALF, s) for s in side]
+    pts += [(s, HALF) for s in side[1:-1]] + [(s, -HALF) for s in side[1:-1]]
+    pts += [(REACH, s) for s in (-INTAKE, -INTAKE / 3, INTAKE / 3, INTAKE)]
+    return np.array(pts)
+
+
+OUTLINE = _outline()
+
+
+@njit
+def _clear(grid, x, y):
+    u, v = x / RES, y / RES
+    i = min(max(int(u), 0), grid.shape[0] - 2)
+    j = min(max(int(v), 0), grid.shape[1] - 2)
+    a, b = min(max(u - i, 0.0), 1.0), min(max(v - j, 0.0), 1.0)
+    return (1 - a) * ((1 - b) * grid[i, j] + b * grid[i, j + 1]) + a * (
+        (1 - b) * grid[i + 1, j] + b * grid[i + 1, j + 1]
+    )
+
+
+@njit
+def _wrap(a):
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+@njit
+def _outline_clear(grid, outline, x, y, yaw):
+    c, s = math.cos(yaw), math.sin(yaw)
+    best = 1e9
+    for k in range(outline.shape[0]):
+        ox, oy = outline[k]
+        best = min(best, _clear(grid, x + c * ox - s * oy, y + s * ox + c * oy))
+    return best
+
+
+@njit
+def _robots_clear(robots, x, y, yaw, t):
+    """Distance between our bumper square and theirs, taken as rounded boxes."""
+    best = 1e9
+    for r in range(robots.shape[0]):
+        ryaw = robots[r, 2]
+        dx, dy = robots[r, 0] + robots[r, 3] * t - x, robots[r, 1] + robots[r, 4] * t - y
+        d = math.hypot(dx, dy)
+        if d > 2.5:
+            continue
+        reach = 0.0
+        for a, sign in ((yaw, 1.0), (ryaw, -1.0)):
+            c, s = math.cos(a), math.sin(a)
+            u = sign * (dx * c + dy * s) / max(d, 1e-6)
+            w = abs(-dx * s + dy * c) / max(d, 1e-6)
+            front = REACH if u > 0.0 else HALF
+            reach += min(front / max(abs(u), 1e-6), HALF / max(w, 1e-6))
+        best = min(best, d - reach)
+    return best
+
+
+@njit
+def steer(az, cmd, yaw):
+    """Turn the wheels one tick toward a field-relative command. Returns each wheel's speed."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    bx, by, w = c * cmd[0] + s * cmd[1], -s * cmd[0] + c * cmd[1], cmd[2]
+    out = np.empty(4)
+    for m in range(4):
+        rx, ry = ARM * (1 if m < 2 else -1), ARM * (1 if m % 2 == 0 else -1)
+        mx, my = bx - w * ry, by + w * rx
+        speed, err = math.hypot(mx, my), _wrap(math.atan2(my, mx) - az[m])
+        if abs(err) > 0.5 * math.pi:
+            err, speed = _wrap(err + math.pi), -speed
+        turn = err * (1.0 - math.exp(-STEER_K * STEP_S))
+        if abs(err) >= 0.026:
+            az[m] = _wrap(az[m] + min(max(turn, -STEER_MAX * STEP_S), STEER_MAX * STEP_S))
+        out[m] = speed
+    return out
+
+
+@njit
+def _drive(az, speeds, pose, vel):
+    """Move the robot one tick by the forces of its wheels."""
+    c, s = math.cos(pose[2]), math.sin(pose[2])
+    bx, by, w = c * vel[0] + s * vel[1], -s * vel[0] + c * vel[1], vel[2]
+    fx = fy = torque = 0.0
+    for m in range(4):
+        rx, ry = ARM * (1 if m < 2 else -1), ARM * (1 if m % 2 == 0 else -1)
+        ca, sa = math.cos(az[m]), math.sin(az[m])
+        gx, gy = bx - w * ry, by + w * rx
+        roll, side = gx * ca + gy * sa, gy * ca - gx * sa
+        push = DRIVE_K * (speeds[m] - roll)
+        top = MASS / 4 * (max(5.7 - 1.36 * abs(roll), 1.0) if push * roll > 0.0 else 8.2)
+        push = min(max(push, -top), top)
+        hold = math.sqrt(max(GRIP * GRIP - push * push, 0.0))
+        drag = min(max(-SIDE_K * side, -hold), hold)
+        x, y = push * ca - drag * sa, push * sa + drag * ca
+        fx, fy, torque = fx + x, fy + y, torque + rx * y - ry * x
+    bx, by = fx / MASS * STEP_S, fy / MASS * STEP_S
+    vel[0] += c * bx - s * by
+    vel[1] += s * bx + c * by
+    vel[2] += torque / MOI * STEP_S
+    pose[0] += vel[0] * STEP_S
+    pose[1] += vel[1] * STEP_S
+    pose[2] += vel[2] * STEP_S
+
+
+@njit
+def roll(az, pose, vel, waiting, cmd, steps):
+    """Where a command held for `steps` ticks takes the robot; `waiting` is the command sent last
+    tick, which the drivetrain only acts on now."""
+    az, pose, vel = az.copy(), pose.copy(), vel.copy()
+    out = np.empty((steps, 6))
+    for k in range(steps):
+        _drive(az, steer(az, waiting if k == 0 else cmd, pose[2]), pose, vel)
+        out[k, :3], out[k, 3:] = pose, vel
+    return out
+
+
+@njit
+def _cost(track, want, last, cmd, grid, outline, robots, clear0, robot0):
+    cost = 0.0
+    for n in range(want.shape[0]):
+        k = int(want[n, 4])
+        dx, dy = track[k, 0] - want[n, 0], track[k, 1] - want[n, 1]
+        along = dx * math.cos(want[n, 3]) + dy * math.sin(want[n, 3])
+        across = dy * math.cos(want[n, 3]) - dx * math.sin(want[n, 3])
+        turn = _wrap(track[k, 2] - want[n, 2])
+        cost += 4.0 * along * along + 12.0 * across * across + 0.35 * turn * turn
+    low, near = 1e9, 1e9
+    for k in range(1, track.shape[0], 3):
+        low = min(low, _outline_clear(grid, outline, track[k, 0], track[k, 1], track[k, 2]))
+        near = min(near, _robots_clear(robots, track[k, 0], track[k, 1], track[k, 2],
+                                       (k + 1) * STEP_S))  # fmt: skip
+    # Already too close: only getting closer still is held against a candidate.
+    end = _outline_clear(grid, outline, track[-1, 0], track[-1, 1], track[-1, 2])
+    cost += 40.0 * max(MARGIN - low, 0.0) ** 2 + 4.0 * max(MARGIN - end, 0.0)
+    cost += 60.0 * max(min(0.03, clear0 - 0.005) - low, 0.0)
+    cost += 4.0 * max(ROBOT_MARGIN - near, 0.0) ** 2
+    cost += 15.0 * max(min(0.05, robot0 - 0.01) - near, 0.0)
+    cost += 0.004 * ((cmd[0] - last[0]) ** 2 + (cmd[1] - last[1]) ** 2)
+    return cost + 0.001 * (cmd[2] - last[2]) ** 2
+
+
+@njit
+def choose(cands, want, az, pose, vel, last, grid, outline, robots):
+    clear0 = _outline_clear(grid, outline, pose[0], pose[1], pose[2])
+    robot0 = _robots_clear(robots, pose[0], pose[1], pose[2], 0.0)
+    best, which = 1e18, 0
+    for n in range(cands.shape[0]):
+        track = roll(az, pose, vel, last, cands[n], STEPS)
+        cost = _cost(track, want, last, cands[n], grid, outline, robots, clear0, robot0)
+        if cost < best:
+            best, which = cost, n
+    return which
+
+
+_WAYS = np.radians((0.0, 12.0, -12.0, 30.0, -30.0, 60.0, -60.0, 100.0, -100.0, 180.0))
+_ROUND = np.linspace(0.0, math.tau, 8, endpoint=False)
+
+
+def candidates(base: np.ndarray, last: np.ndarray, top: float) -> np.ndarray:
+    """Commands around the one the path asks for, and a coarse ring for getting out of trouble."""
+    vx, vy, w = base
+    spins = np.array((w, 0.4 * w, 0.0, w + 1.5, w - 1.5))
+    c, s = np.cos(_WAYS), np.sin(_WAYS)
+    way = np.column_stack((vx * c - vy * s, vx * s + vy * c))
+    near = (np.array((1.0, 1.25, 0.65, 0.3))[:, None, None] * way).reshape(-1, 2)
+    ring = np.column_stack((np.cos(_ROUND), np.sin(_ROUND)))
+    ring = np.concatenate((0.5 * ring, 1.5 * ring))
+    a = np.column_stack((np.repeat(near, len(spins), 0), np.tile(spins, len(near))))
+    turn = np.array((w, 3.0, -3.0))
+    b = np.column_stack((np.repeat(ring, 3, 0), np.tile(turn, len(ring))))
+    still = np.column_stack((np.zeros((5, 2)), (w, 3.0, -3.0, 1.0, -1.0)))
+    out = np.concatenate((base[None], last[None], np.zeros((1, 3)), still, a, b))
+    out[:, :2] = np.clip(out[:, :2], -top, top)
+    return out
