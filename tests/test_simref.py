@@ -7,6 +7,7 @@ import pytest
 
 from pwrdrive.simref import Frame, Robot, Scenario, run
 from pwrdrive.simref.behaviours import ALL
+from pwrdrive.simref.catalogue import CATALOGUE, line
 from pwrdrive.simref.scenario import load, save
 from pwrdrive.simref.score import compare, score, table
 from pwrdrive.simref.store import HERE, fingerprint, landed, read
@@ -130,3 +131,10 @@ def test_mujoco_adapter_follows_the_scenario():
 def test_a_robot_with_nothing_to_do_stands_still():
     s = Scenario("", "", 0, 10, [Robot("blue", (8.0, 4.0, 0.0))])
     assert np.allclose(run(Toy(), s).pose[-1], (8.0, 4.0, 0.0))
+
+
+def test_the_catalogue_points_at_code_and_scenarios_that_exist():
+    for e in (e for rows in CATALOGUE.values() for e in rows):
+        assert all(line(w) for w in e.where.split(","))
+        if not e.measured.startswith("-"):
+            assert all(any(part.strip() in n for n in ALL) for part in e.measured.split(","))

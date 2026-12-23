@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 from .behaviours import ALL
+from .catalogue import text
+from .proof import prove
 from .score import score, table
 from .store import HERE, MUJOCO, landed, play, read
 
@@ -33,7 +35,7 @@ def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("do", choices=("list", "score", "record", "regenerate"))
+    p.add_argument("do", choices=("catalogue", "list", "score", "record", "regenerate", "proof"))
     p.add_argument("--sim", default=MUJOCO, help="module:Class of an api.Simulator")
     p.add_argument("--changes", default="", help="altered MuJoCo: section.name*1.3,module:NAME=2")
     p.add_argument("--only", help="parts of behaviours' names, with commas")
@@ -54,6 +56,9 @@ def main() -> None:
     )
     a = p.parse_args()
     names = chosen(a.only)
+    if a.do == "catalogue":
+        print(text())
+        return
     if a.do == "list":
         for name in names:
             b = ALL[name]
@@ -71,6 +76,8 @@ def main() -> None:
             out=a.out or HERE / a.split,
         )
         return
+    if a.do == "proof":
+        sys.exit(not prove(a.procs))
     if a.do == "regenerate":
         names = [n for n in names if ALL[n].stale]
         waiting = sorted({s for n in names for s in ALL[n].stale if not landed(s)})
