@@ -88,3 +88,13 @@ def test_one_that_hooks_the_drivetrain_is_called(pair, monkeypatch):
     for c in commands(3, 3):
         b.step(c)
     assert len(calls) == 3 * b._substeps
+
+
+def test_one_that_watches_the_rays_under_the_wheels_sees_them_all(pair, monkeypatch):
+    start(pair, 4)
+    b = pair[1]
+    calls, real = [], mujoco.mj_ray
+    monkeypatch.setattr(mujoco, "mj_ray", lambda *a: (calls.append(1), real(*a))[1])
+    for c in commands(4, 3):
+        b.step(c)
+    assert len(calls) == 3 * 4 * 6
