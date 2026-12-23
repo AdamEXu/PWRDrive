@@ -179,6 +179,8 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers", 'build("box" | "cad"): fail unless every Sim the test used was built this way;'
         ' build("box", "cad") for a test that uses both')  # fmt: skip
+    config.addinivalue_line(
+        "markers", "old_intake: robot 0 has the intake and the storage of the other robots")
     config.stash[DEFECTS] = read_defects(KNOWN_DEFECTS)
     # Registered apart from this file: pytest does not offer the setup of a session fixture to the
     # conftest of a subfolder.
@@ -260,6 +262,29 @@ def pytest_make_collect_report(collector: pytest.Collector):
     if report.skipped and collector.config.getoption("--no-skips"):
         _fail(report, f"--no-skips: {collector.nodeid} skipped: {_skip_reason(report)}")
     return report
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item: pytest.Item):
+    if not item.get_closest_marker("old_intake"):
+        return (yield)
+    from pwrdrive.config.models import OurIntakeConfig
+    from pwrdrive.core.sim import Sim
+
+    build = Sim.__init__
+
+    def old(self, config, *args, **kwargs):
+        first, *others = config.robots
+        update = {"our_intake": OurIntakeConfig(enabled=False)}
+        if first.stores_balls is None:
+            update["robots"] = (first.model_copy(update={"stores_balls": True}), *others)
+        build(self, config.model_copy(update=update), *args, **kwargs)
+
+    Sim.__init__ = old
+    try:
+        return (yield)
+    finally:
+        Sim.__init__ = build
 
 
 def _fixture_tool():

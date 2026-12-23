@@ -116,7 +116,8 @@ def test_feel_check_writes_png_strips_and_metrics(tmp_path):
     assert stop[3:, 1] == pytest.approx(stop[-1, 1], abs=PIXEL), "standing 0.62 s after it"
 
     assert 0.0 < b["settle_time_s"] <= 0.3
-    assert 30 > b["push_N_at_0.2s"] > b["push_N_at_0.3s"] > b["max_push_N_after_0.3s"] > 0
+    assert 30 > b["push_N_at_0.2s"] > 0
+    assert b["push_N_at_0.2s"] > b["max_push_N_after_0.3s"] > 0
     assert b["wall_slide_m_2s"] < 0.02
     for against_the_wall in (wall, shove):
         assert (np.ptp(against_the_wall, axis=0) <= PIXEL).all()

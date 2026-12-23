@@ -133,11 +133,13 @@ tests = [
 ]
 file = "pwrdrive/core/intake.py"
 old = '''
-            if enabled[i]:
-                self._resolve_shove'''
+            if not enabled[i]:
+                continue
+            self._resolve_shove'''
 new = '''
-            if enabled[i] or True:
-                self._resolve_shove'''
+            if not enabled[i] and False:
+                continue
+            self._resolve_shove'''
 breaks = "a halted path still carries its ball to the muzzle"
 why_elsewhere = "the halt itself is in the path code that sim.py hands the mask to"
 

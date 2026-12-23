@@ -11,6 +11,7 @@ from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 pytestmark = [
     pytest.mark.filterwarnings("ignore:.*ALLIANCE ZONE"),
     pytest.mark.build("box"),
+    pytest.mark.old_intake,
 ]
 
 TELEOP, POST = 2, 3

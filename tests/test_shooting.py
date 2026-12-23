@@ -317,7 +317,9 @@ def test_manual_fire_holds_until_trigger():
 def test_manual_fire_full_loop_needs_trigger():
     """End-to-end: with manual_fire, holding no trigger through AUTO scores nothing; the path
     stays full (nothing auto-fired). (Contrast test_all_preloads_auto_fire_and_score.)"""
-    sim = Sim(_blue_cfg(shooting=ShootingConfig(manual_fire=True)))
+    cfg = _blue_cfg(shooting=ShootingConfig(manual_fire=True))
+    storing = cfg.robots[0].model_copy(update={"stores_balls": True})
+    sim = Sim(cfg.model_copy(update={"robots": (storing,)}))
     s = sim.reset(0)
     sim.start_match()
     start = int(s.robot_hopper[0])
@@ -506,6 +508,7 @@ def test_the_queue_is_serial_not_parallel_timers():
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.old_intake
 def test_capture_reach_is_the_live_roller_not_a_fixed_forward_box():
     """Capture is a contact test against the intake collider at its CURRENT wrist angle, so
     the same ball resting on the carpet dead ahead is reachable deployed and unreachable at

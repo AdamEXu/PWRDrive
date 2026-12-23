@@ -17,6 +17,7 @@ from pwrdrive.config.models import (
     FuelConfig,
     MatchConfig,
     ObservationConfig,
+    OurIntakeConfig,
     RobotEntry,
     ShooterConfig,
     ShootingConfig,
@@ -62,10 +63,11 @@ class Dice:
 def _sim(*poses, fuel=NO_FUEL, seed=0, alliances=None, **sections) -> Sim:
     alliances = alliances or ["blue"] * len(poses)
     robots = tuple(
-        RobotEntry(name=f"r{i}", alliance=a, start_pose=p)
+        RobotEntry(name=f"r{i}", alliance=a, start_pose=p, stores_balls=True)
         for i, (p, a) in enumerate(zip(poses, alliances, strict=True))
     )
-    sim = Sim(Config(seed=0, fuel=fuel, robots=robots, **sections))
+    old = OurIntakeConfig(enabled=False)
+    sim = Sim(Config(seed=0, fuel=fuel, robots=robots, our_intake=old, **sections))
     sim.reset(seed)
     return sim
 
