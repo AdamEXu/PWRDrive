@@ -821,7 +821,7 @@ def _flights(S, F, G, K, w):
 
 
 @njit
-def _hub_returns(S, F, G, K, w):
+def _hub_returns(S, F, G, K, J, w):
     H, X = K.shooter, K.field
     for b in range(F.state.shape[1]):
         if F.state[w, b] == IN_HUB and G.tick[w] >= G.returns[w, b]:
@@ -831,6 +831,7 @@ def _hub_returns(S, F, G, K, w):
             u = H.exit_lateral * (2.0 * ph.uniform(S.seed, w) - 1.0)
             _loose(F, w, b, e[0], e[1], e[2], X.exit_way[a] * v, u, 0.0)
             G.launched[w, b] = NEVER
+            fouls.released(J, w, b)
 
 
 @njit
@@ -973,7 +974,7 @@ def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
             moving |= G.path_state[w, i, k] == MOVING
         P.amps[w, i] = _amps(G, K, w, i, on[i] and (lit[i] or extake[i]), on[i] and moving,
                              last and on[i], on[i], 1.0 if fired else 0.0)  # fmt: skip
-    _hub_returns(S, F, G, K, w)
+    _hub_returns(S, F, G, K, J, w)
 
 
 @njit
@@ -986,7 +987,7 @@ def _hurt(S, B, G, K, J, w):
         g, f = B.hits_i[w, c], B.hits[w, c]
         for side in range(2):
             i = g[side]
-            if i < 0 or g[2 + side] != mp.ARM:
+            if i < 0 or g[2 + side] != mp.ARM or (G.damage[w, i] >= 1.0 and not K.old):
                 continue
             j = g[1 - side]
             key = 1 + (g[4] if j < 0 else 100 + 10 * j + g[3 - side])
@@ -1001,7 +1002,7 @@ def _hurt(S, B, G, K, J, w):
                 continue
             q = E[w, i, slot]
             if q[0] != key:
-                vx = vy = vz = 0.0
+                vx = vy = vz = its = 0.0
                 for r, sign in ((i, 1.0), (j, -1.0)):
                     if r < 0:
                         continue
@@ -1010,7 +1011,11 @@ def _hurt(S, B, G, K, J, w):
                     vx += sign * (v[0] + s[1] * az - s[2] * ay)
                     vy += sign * (v[1] + s[2] * ax - s[0] * az)
                     vz += sign * (v[2] + s[0] * ay - s[1] * ax)
-                q[0], q[1] = key, abs(vx * f[3] + vy * f[4] + vz * f[5])
+                    if r == i:
+                        its = vx * f[3] + vy * f[4] + vz * f[5]
+                along = vx * f[3] + vy * f[4] + vz * f[5]
+                q[0], q[1] = key, abs(along)
+                q[6] = 1.0 - its / along if j >= 0 and along != 0.0 else 0.0
                 q[2] = q[3] = 0.0
                 q[5] = 1.0 if j < 0 and abs(f[5]) >= 0.5 else 0.0
             q[4] = 1.0
@@ -1023,9 +1028,13 @@ def _hurt(S, B, G, K, J, w):
                 worth = min(((q[1] - X.v_free) / (X.v_ref - X.v_free)) ** 2, 1.0)
                 worth *= min(1.0, q[2] / X.j_ref)
             if worth > q[3]:
-                G.damage[w, i] += worth - q[3]
+                more = worth - q[3]
+                if not K.old:
+                    more = min(more, 1.0 - G.damage[w, i])
+                G.damage[w, i] += more
                 if j >= 0:
-                    J.harm[w, i, j] += worth - q[3]
+                    J.harm[w, i, j, int(g[3 - side] == mp.ARM)] += more
+                    J.drive[w, i, j] += more * q[6]
                 q[3] = worth
     for i in range(n):
         for e in range(EPISODES):
@@ -1080,16 +1089,15 @@ def _coast(F, D, w):
 
 
 @njit
-def _watch(S, B, G, K, C, J, w, n):
-    stands, raised, upright = np.zeros(n, np.bool_), np.zeros(n, np.bool_), np.zeros(n)
+def _watch(S, B, F, G, K, D, C, J, w, n):
+    arm, upright = np.zeros(n), np.zeros(n)
     for i in range(n):
-        stands[i] = B.touch[w, i] & mp.ON_STRUCTURE
-        raised[i] = G.wrist[w, i] > K.arm.u_bottom + K.arm.tolerance
+        arm[i] = B.arm_pos[w, i, 0] + D.arm_r - K.fouls.half[0]
         upright[i] = 1.0 - 2.0 * (B.quat[w, i, 1] ** 2 + B.quat[w, i, 2] ** 2)
     state = state_of(G, w)
     live = G.running[w] and not G.paused[w] and state != OVER
     fouls.tick(J, K.fouls, w, n, live, state == AUTO, G.clock[w] * TICK, G.alliance[w], S.pose[w],
-               B.vel[w], C.gated[w], B.pairs[w], stands, raised, upright)  # fmt: skip
+               B.vel[w], C.gated[w], B.pairs[w], arm, upright, F.owner[w])  # fmt: skip
     G.fouls[w, RED], G.fouls[w, BLUE] = J.points[w, RED], J.points[w, BLUE]
 
 
@@ -1138,7 +1146,7 @@ def after(S, B, F, G, K, Q, D, C, J, w):
         _loose(F, w, b, X.chute_at[end, 0], X.chute_at[end, 1], BALL_R + 0.002,
                d[0] * v - d[1] * u, d[1] * v + d[0] * u, 0.0)  # fmt: skip
     if K.fouls.on:
-        _watch(S, B, G, K, C, J, w, n)
+        _watch(S, B, F, G, K, D, C, J, w, n)
     elif K.old and G.running[w] and state_of(G, w) == AUTO:
         for i in range(n):
             if G.fouled[w, i]:

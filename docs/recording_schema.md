@@ -147,7 +147,7 @@ From the **match FSM** (`core.match.EventType`):
 | `FUEL_MISSED` | `(alliance, assessed_period_or_None, reason)` — `reason` is `"hub_inactive"` (reached the hub while this alliance's hub was inactive, past the 3 s deactivation grace) or `"out_of_window"` (arrived after match-end + 3 s). Lets the app show *"hub inactive — wait for your shift"* (deliverable 6). |
 | `GAME_DATA_LATCH` | `(game_data_letter, red_auto, blue_auto)` |
 | `G403_FOUL` | `(robot_id, crossing_alliance, beneficiary_alliance)` — an AUTO robot fully across the center line; MAJOR foul (15) credited to the opponent, once per robot per AUTO. Only with `match.rules = "old"`; else it is a `FOUL`. |
-| `FOUL` | `(rule, robot_id, alliance, opponent_robot_id_or_-1, points, card)`: a penalty of `core.fouls`: `rule` is `"G403"`..`"G420"`, `points` (5 or 15) go to the other alliance, `card` is `"NONE"`, `"YELLOW"` or `"RED"`. |
+| `FOUL` | `(rule, robot_id, alliance, opponent_robot_id_or_-1, points, card)`: a penalty of `core.fouls`: `rule` is `"G210"`..`"G420"`, `points` (5, 15, or 0 for a card alone) go to the other alliance, `card` is `"NONE"`, `"YELLOW"` or `"RED"`. |
 | `MATCH_END` | `()` |
 
 From the **shooting system** (`core.shooting.ShotEvent`):

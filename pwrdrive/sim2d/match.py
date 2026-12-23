@@ -131,7 +131,7 @@ class MatchSim:
         self.state.n[:] = n
         self.bots, self.balls = bodies(worlds, max(n, 1), p, self.body.rest)
         self.game = mc.game(worlds, max(n, 1), p)
-        self.fouls = fouls.book(worlds, max(n, 1))
+        self.fouls = fouls.book(worlds, max(n, 1), p)
         threads = min(worlds, threads or ph.nb.get_num_threads())
         self.work = [mp.work(p) for _ in range(threads)]
         self._pool = ThreadPoolExecutor(threads) if threads > 1 else None

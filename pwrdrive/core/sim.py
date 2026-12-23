@@ -215,6 +215,7 @@ class _ImpactEpisode:
     credited: float  # severity already added to robot_intake_damage
     tick: int  # last tick this pair was seen in contact
     jacked: bool = False  # field geometry bearing UP on the arm — graded on impulse instead
+    share: float = 0.0  # of `v_n`, the other robot's part
 
 
 @dataclass
@@ -447,19 +448,17 @@ class Sim:
 
         self._shooting.bind_model(self._model, self._body_ids)
         self._old = config.match.rules is MatchRules.OLD
-        self._fouls, self._foul_rules = fouls.book(1, self._n), fouls.rules(config, self._field)
+        self._fouls = fouls.book(1, self._n, config.fuel.pool_size)
+        self._foul_rules = fouls.rules(config, self._field)
         self._shooting.bind_referee(self._fouls, self._foul_rules)
         if self._foul_rules.on:
             fouls.compiled()
         self._sides = np.array([_ALLIANCE_ORDER.index(a) for a in self._robot_alliance], np.int64)
-        # What a geom counts as in a foul: a robot's number, -2 the field, -3 anything else.
-        self._geom_party = np.full(self._model.ngeom, -3)
+        self._geom_party = np.full(self._model.ngeom, -1)  # the robot that a geom is part of
         for g in range(self._model.ngeom):
             name = self._model.geom(g).name
             if name.startswith("robot") and name.endswith(("_box", "_intake")):
                 self._geom_party[g] = int(name[5 : name.index("_")])
-            elif not self._model.geom_bodyid[g] and name != "carpet" and name[:5] != "bump_":
-                self._geom_party[g] = -2
         # Bind the intake's path-cleanup callback so a launched front ball is dropped from
         # the flow-through bookkeeping.
         self._shooting.bind_intake(self._intake.on_fired)
@@ -1240,25 +1239,26 @@ class Sim:
             return
         n, con = self._n, self._data.contact
         party = self._geom_party[con.geom[: self._data.ncon][con.dist[: self._data.ncon] <= 0.0]]
-        touch, stands = np.zeros((n, n), bool), np.zeros(n, bool)
+        touch = np.zeros((n, n), bool)
         for a, b in (party.T, party.T[::-1]):
             both = (a >= 0) & (b >= 0) & (a != b)
             touch[a[both], b[both]] = True
-            stands[a[(a >= 0) & (b == -2)]] = True
         pose = np.ascontiguousarray(self._robot_pose4()[:, [0, 1, 3]])
         q = np.array([self._data.qpos[a + 3 : a + 7] for a in self._qpos_adr])
+        arm = self._model.geom_pos[self._intake_geom, 0] + INTAKE_RADIUS - self._bumper_hx
         state = self._fsm.state
         fouls.tick(
             self._fouls, self._foul_rules, 0, n,
             self._match_running and not self.paused and state is not MatchState.POST_MATCH,
             state is MatchState.AUTO, self._fsm.t, self._sides, pose, self._robot_planar_vel(),
-            np.ascontiguousarray(command[:, :2]), touch, stands, ~self._wrist_down,
-            1.0 - 2.0 * (q[:, 1] ** 2 + q[:, 2] ** 2),
+            np.ascontiguousarray(command[:, :2]), touch, arm,
+            1.0 - 2.0 * (q[:, 1] ** 2 + q[:, 2] ** 2), self._fuel.owner,
         )  # fmt: skip
         for kind, robot, other, points, card in self._fouls.calls[0, : self._fouls.calls_n[0]]:
             side = self._robot_alliance[robot]
             level = FoulLevel.MAJOR if points == fouls.MAJOR else FoulLevel.MINOR
-            self._fsm.score.register_foul(side.opponent, level)
+            if points:
+                self._fsm.score.register_foul(side.opponent, level)
             data = (
                 fouls.KINDS[kind], int(robot), side.value, int(other), int(points),
                 ("NONE", "YELLOW", "RED")[card],
@@ -1443,6 +1443,8 @@ class Sim:
     ) -> None:
         mc = self._config.mechanism
         aggressor = self._box_to_robot.get(other, self._intake_to_robot.get(other, -1))
+        if self._intake_destroyed[victim] and not self._old:
+            return
         ep = self._impact_episodes.get(key)
         if ep is None:
             # Contact normal in the contact frame's first row; the field is static, so the
@@ -1453,9 +1455,11 @@ class Sim:
             n = np.asarray(con.frame[:3], dtype=np.float64)
             norm = float(np.linalg.norm(n))
             cpos = np.asarray(con.pos, dtype=np.float64)
-            rel = self._point_vel(victim, cpos)
+            rel, share = self._point_vel(victim, cpos), 0.0
             if aggressor >= 0:
-                rel = rel - self._point_vel(aggressor, cpos)
+                its = self._point_vel(aggressor, cpos)
+                rel = rel - its
+                share = -float(its @ n) / (float(rel @ n) or 1.0)
             v_n = abs(float(rel @ (n / norm))) if norm > 1e-9 else float(np.linalg.norm(rel))
             # JACKED: static field geometry bearing on the intake through a near-vertical
             # normal, i.e. the arm levered against its own travel by something it should have
@@ -1463,7 +1467,9 @@ class Sim:
             # loads it horizontally and stays on the closing-speed path, which is what keeps
             # leaning on a wall free however long it lasts.
             jacked = aggressor < 0 and abs(float(n[2]) / norm) >= _JACK_NZ if norm > 1e-9 else False
-            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked)
+            ep = _ImpactEpisode(
+                v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked, share=share
+            )
             self._impact_episodes[key] = ep
             if v_n > mc.impact_v_free:
                 self._intake_impacts[victim] += 1
@@ -1499,8 +1505,12 @@ class Sim:
             severity = speed * min(1.0, ep.j / mc.impact_j_ref)
         delta = severity - ep.credited
         if delta > 0.0:
+            if not self._old:
+                delta = min(delta, 1.0 - float(self._intake_damage[victim]))
             if aggressor >= 0:
-                self._fouls.harm[0, victim, aggressor] += delta
+                by_arm = int(other in self._intake_to_robot)
+                self._fouls.harm[0, victim, aggressor, by_arm] += delta
+                self._fouls.drive[0, victim, aggressor] += delta * ep.share
             self._intake_damage[victim] += delta
             ep.credited = severity
 

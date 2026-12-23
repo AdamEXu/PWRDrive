@@ -74,7 +74,7 @@ class Frame:
     teleop_fuel: np.ndarray | None = None  # (2,)
     fouls: np.ndarray | None = None  # (2,) points received
     points: np.ndarray | None = None  # (2,)
-    penalties: np.ndarray | None = None  # (N, 9) of each robot so far, by core.fouls.KINDS
+    penalties: np.ndarray | None = None  # (N, kinds) of each robot, by core.fouls.KINDS
 
     @property
     def held(self) -> np.ndarray:

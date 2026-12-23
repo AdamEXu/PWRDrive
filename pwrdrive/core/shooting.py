@@ -661,6 +661,8 @@ class ShootingSystem:
         lateral = self._rc.exit_lateral_jitter * rng.uniform(-1.0, 1.0)
         vel = np.array([nx * speed, lateral, 0.0])
         self._fuel.recirculate(data, fl.ball, pos, vel)
+        if self._referee is not None:
+            fouls.released(self._referee[0], 0, fl.ball)
 
     # -- introspection (HUD / tests) ---------------------------------------------------
 
