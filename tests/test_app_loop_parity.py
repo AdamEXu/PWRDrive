@@ -514,12 +514,12 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
         app.mark("auto")
         yield from app.tap(pygame.K_f)
         # Shift 1 starts at 30 s; a ball still scores for 3 s after the hub goes off.
-        yield 1500
+        yield 1650
         app.mark("shift")
         yield from app.tap(pygame.K_f)
         yield 80
 
-    app = App().run(config, two_shots, auto_start=True, max_ticks=2000)
+    app = App().run(config, two_shots, auto_start=True, max_ticks=2150)
     assert [f for f, _ in shots_of(app)] == [app.marks["auto"], app.marks["shift"]]
     (scored_at, scored), (lost_at, lost) = [
         (i, d[2]) for i, t in enumerate(app.ticks) for k, d in t.events if k == "ARRIVAL"
@@ -648,7 +648,7 @@ def test_scripted_sources_observe_the_current_state_just_before_poll(monkeypatch
         yield from app.tap(pygame.K_r)
         yield 3
         yield from app.tap(pygame.K_m)
-        yield 1060
+        yield 1210
 
     app.run(config, script)
     reset = app.marks["reset"]

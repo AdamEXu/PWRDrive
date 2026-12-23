@@ -24,13 +24,13 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.fakerobot.dash_feed import TELEOP
 from pwrdrive.fsd.field_map import BUMP, HALF, REACH, STRUCTURE
 from pwrdrive.fsd.goals import Kind
 from pwrdrive.fsd.lookahead import OUTLINE
 from pwrdrive.fsd.pilot import DT
 from pwrdrive.fsd.rig import Rig
 
-AUTO_TICKS = 1000
 SLOW = 0.15  # m/s
 STUCK_S = 2.0
 WINDOW = 25  # ticks either side of a goal change
@@ -129,7 +129,7 @@ def _place(rig: Rig) -> str:
 def drive(seed: int, seconds: float, record: Path | None, scripted: bool = False) -> dict:
     warnings.simplefilter("ignore")
     rig = Rig(seed)
-    while rig.state.tick < AUTO_TICKS:
+    while rig.state.match.match_state < TELEOP:
         rig.step()
     rig.contacts.touches.clear()
     if scripted:
@@ -315,7 +315,7 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0,
     film."""
     warnings.simplefilter("ignore")
     rig, rng = Rig(1000 + seed), np.random.default_rng(seed)
-    while rig.state.tick < AUTO_TICKS:
+    while rig.state.match.match_state < TELEOP:
         rig.step()
     log, out, saved = Log(rig), [], rig.save()
     for k in range(count):

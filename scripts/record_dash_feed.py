@@ -20,8 +20,9 @@ from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_fro
 from pwrdrive.config.loader import load_config
 from pwrdrive.config.models import Config
 from pwrdrive.config.models import ControlSource as Source
-from pwrdrive.core.match import AUTO_DURATION, TICK_HZ
+from pwrdrive.core.match import TICK_HZ
 from pwrdrive.core.sim import Sim, State
+from pwrdrive.fakerobot.dash_feed import TELEOP
 from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
 
 BATTLEROOM = Path(__file__).resolve().parents[1] / "configs" / "battleroom.toml"
@@ -64,7 +65,7 @@ class Session:
         controls = _controls_from_sources(
             self.sources, self.state, self.config.num_robots, self.autons
         )
-        if self.state.match.elapsed >= AUTO_DURATION:
+        if self.state.match.match_state >= TELEOP:
             controls.chassis[self.us] = self._lap()
         self.state = self.sim.step(controls)
         return self.state
@@ -79,7 +80,7 @@ class Session:
         return speed * math.cos(bearing), speed * math.sin(bearing), TURN
 
     def to_teleop(self) -> None:
-        while self.state.match.elapsed < AUTO_DURATION:
+        while self.state.match.match_state < TELEOP:
             self.step()
 
 

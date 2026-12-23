@@ -216,7 +216,7 @@ def _banner_rows(frame: np.ndarray) -> int:
 
 @pytest.mark.build("cad")
 def test_headless_arc_fallback_moves_robot0_when_all_idle(tmp_path):
-    """The arc is a TELEOP source: in AUTO (the first 20 s) robot 0 runs its auton, not the arc."""
+    """The arc is a TELEOP source: in AUTO and the pause after it robot 0 runs its auton."""
     with_scripted = (
         ONE_IDLE
         + """
@@ -231,27 +231,27 @@ start_pose = [2.4, 6.5, 0.0]
     def drive(name: str, robots: str) -> tuple[np.ndarray, list]:
         config = write_config(tmp_path / f"{name}.toml", robots=robots)
         app = run_app(
-            ["run", "--config", config, "--headless", "--frames", 1060, "--out", tmp_path / name],
+            ["run", "--config", config, "--headless", "--frames", 1210, "--out", tmp_path / name],
             lambda _s: ticks(0),
         )
-        assert len(app.states) == 1060
-        phases = [app.states[t].match.match_state for t in (0, 990, 1000, 1059)]
+        assert len(app.states) == 1210
+        phases = [app.states[t].match.match_state for t in (0, 1140, 1150, 1209)]
         assert phases == [AUTO, AUTO, TELEOP, TELEOP]
         return np.array([c.chassis for c in app.controls]), [s.robot_pose[0] for s in app.states]
 
     commands, poses = drive("idle", ONE_IDLE)
     # Tick 0 is commanded from the state before the match started, so one arc command slips in.
-    assert (commands[1:1001, 0] == 0.0).all()
-    assert (commands[1001:, 0] == [2.0, 0.5, 0.6]).all()
-    assert np.hypot(*(poses[990] - poses[0])[:2]) < 0.05
-    dx, _dy, turned = poses[1059] - poses[990]
+    assert (commands[1:1151, 0] == 0.0).all()
+    assert (commands[1151:, 0] == [2.0, 0.5, 0.6]).all()
+    assert np.hypot(*(poses[1140] - poses[0])[:2]) < 0.05
+    dx, _dy, turned = poses[1209] - poses[1140]
     assert dx > 0.5
     assert turned > 0.2
 
     commands, poses = drive("scripted", with_scripted)
     assert (commands[:, 0] == 0.0).all()
-    assert (commands[1001:, 1] != 0.0).any(), "robot 1 was meant to be driving"
-    assert np.hypot(*(poses[1059] - poses[990])[:2]) < 0.05
+    assert (commands[1151:, 1] != 0.0).any(), "robot 1 was meant to be driving"
+    assert np.hypot(*(poses[1209] - poses[1140])[:2]) < 0.05
 
 
 # --view

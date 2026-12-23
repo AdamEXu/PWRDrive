@@ -231,7 +231,7 @@ def test_the_climber_draws_2_2_amps_from_the_start_of_endgame():
     sim = Sim(Config(seed=0, fuel=NO_FUEL, robots=(entry,)))
     sim.reset(0)
     sim.start_match()
-    sim._match_start_tick -= 6400  # 128 s in: two seconds before ENDGAME
+    sim._match_start_tick -= 6550  # 128 s in: two seconds before ENDGAME
     clock, draw = [], []
     for _ in range(150):
         s = sim.step(_controls([0.0, 0.0, 0.0]))
