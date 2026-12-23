@@ -46,6 +46,7 @@ JAMMED_TICKS = 15  # that a ball due to leave has not left
 UNCLOG_TICKS = 3  # one ball back out of the intake
 FLIGHT_S = 1.2  # s a ball is in the air, about
 LOAD_S = 5.0  # s kept for filling up before our hub comes back
+OUT_AND_BACK = 12.0  # s below which leaving our zone for more balls is not worth it
 LATE_S = 3.0  # s after that by which a ball fetched from outside may still arrive
 ENOUGH = 4  # balls on our side that make the trip outside unnecessary for the first load
 AT_WALL = 0.12  # m from its goal at which a robot up against a wall has arrived
@@ -141,6 +142,7 @@ class Pilot:
             return why
         self.engaged, self.why_off = True, ""
         self.goal = self.beyond = self.path = None
+        self.plan = Plan.SCORE
         self._ticks = self._slow = self._backing = self._shove = 0
         self._blocked_at = None
         self._avoid.clear()
@@ -241,12 +243,18 @@ class Pilot:
             late = hub.left + shifts.GRACE - FLIGHT_S < home
             plan = Plan.PASS if late and not last else Plan.SCORE
         else:
-            plan = Plan.LOAD if hub.left < home + LOAD_S else Plan.PASS
+            soon = hub.left < (home + LOAD_S if home else OUT_AND_BACK)
+            plan = Plan.LOAD if soon or self.plan is Plan.LOAD else Plan.PASS
         if plan is not self.plan:
             self.plan, self._unloading = plan, False
             self.goal = self.beyond = self.path = None
         self._at_hub = plan is not Plan.PASS or self.goals.bumpers_in_zone(x, yaw)
-        self._aim = self._hub[:2] if self._at_hub else self.goals.pass_aim(x, y)
+        if self._at_hub:
+            self._aim = self._hub[:2]
+        else:
+            vx, vy = (float(v) for v in state.robot_vel[self.robot, :2])
+            rise = self._hub[2] - self.config.shooting.turret_offset[2]
+            self._aim = self.goals.pass_aim(x, y, vx, vy, rise)
 
     def _way_home(self, x: float, y: float) -> float:
         i, j = self.field.cell(x, y)
@@ -431,7 +439,8 @@ class Pilot:
 
     def _follow(self, state, x, y, yaw, robots) -> Drive:
         i = self.robot
-        p, vel = self.path, state.robot_vel[i, [0, 1, 5]].astype(float)
+        p, vel = self._straight_in(x, y, yaw) or self.path, state.robot_vel[i, [0, 1, 5]]
+        vel = vel.astype(float)
         last = self._sent
         shoot = self._fire
         if self._backing:
@@ -455,6 +464,17 @@ class Pilot:
         best = choose(cands, want, self._wheels, np.array((x, y, yaw)), vel, last,
                       self.field.near, OUTLINE, robots)  # fmt: skip
         return Drive(*(float(c) for c in cands[best]), True, shoot)
+
+    def _straight_in(self, x: float, y: float, yaw: float) -> Path | None:
+        """The last stretch to a ball against a wall. A path that comes back out rounds off its
+        far end and never gets there."""
+        g = self.goal
+        d = g.distance(x, y)
+        if g.face is None or d > 0.8 or abs(math.remainder(g.face - yaw, math.tau)) > 0.5:
+            return None
+        s = np.linspace(0.0, max(d, 0.05), 8)
+        way = (g.x - x) / max(d, 1e-6), (g.y - y) / max(d, 1e-6)
+        return Path(np.array((x, y)) + s[:, None] * way, s, np.full(8, WALL_SPEED), 7)
 
     @staticmethod
     def _commit_turn(headings: np.ndarray, yaw: float, turning: float) -> None:

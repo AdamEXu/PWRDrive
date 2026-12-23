@@ -170,6 +170,18 @@ def test_with_the_hub_off_balls_are_passed_home_past_the_hub_without_a_foul(side
 
 
 @pytest.mark.parametrize("side", SIDES)
+def test_a_loaded_robot_at_home_waits_there_when_the_hub_is_about_to_come_on(side, monkeypatch):
+    monkeypatch.setattr(shifts, "hub", lambda match, side: shifts.Hub(False, 6.0))
+    monkeypatch.setattr(shifts, "pays", lambda match, side, after: False)
+    rig = Rig(5, alone(side))
+    rig.pilot.engage(rig.state)
+    for _ in range(200):
+        rig.step()
+        assert reaches(side, rig.state.robot_pose[0])[1] < LINE + 0.1
+    assert rig.state.robot_hopper[0] >= 3
+
+
+@pytest.mark.parametrize("side", SIDES)
 def test_with_the_hub_off_nothing_is_launched_from_home(side, hub_off):
     rig = Rig(6, alone(side))
     rig.pilot.engage(rig.state)

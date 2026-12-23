@@ -13,6 +13,7 @@ from enum import Enum
 
 import numpy as np
 
+from pwrdrive.core import ballistics
 from pwrdrive.core.fuel import FuelState
 
 from .field_map import CELL, HALF, REACH, FieldMap, njit
@@ -34,7 +35,8 @@ OPEN = 0.75  # m of clearance from which a ball can be driven over
 STANDOFF = REACH + 0.10  # m from a wall at which the intake takes a ball lying against it
 NOSE_IN = 1.5  # s, what driving up to a wall and back costs
 UNLOAD = 3.0  # s from arriving home to the first ball in the hub
-PASS_DEPTH, PASS_SIDE = 4.4, 2.0  # m from our wall and from the hub's middle: where passes aim
+PASS_DEPTH, PASS_SIDE = 2.9, 2.3  # m from our wall and from the hub's middle: where passes land
+CARRY = 0.7  # m a ball aimed at a point as high as the hub flies on before it is down
 PASS_FAR = 10.2  # m from our wall, the farthest ball fetched for a pass
 LANDS = 0.35  # m inside the edges of our zone that a pass must come down
 HUB_KEEP = 0.7  # m a pass stays off both hubs, seen from above: nobody takes it for a shot
@@ -113,11 +115,19 @@ class Goals:
         inside = self.depth(x) + reach < self.line - INSIDE
         return inside and not self.field.trench_at(x, y, MUZZLE)
 
-    def pass_aim(self, x: float, y: float) -> tuple[float, float]:
-        """The side of the hub to pass by: the one the robot is on."""
-        side = math.copysign(PASS_SIDE, y - self.width / 2.0)
-        aim = self.length - PASS_DEPTH if self.red else PASS_DEPTH
-        return aim, self.width / 2.0 + side
+    def pass_aim(self, x, y, vx, vy, rise: float) -> tuple[float, float]:
+        """Where to point for a pass to land on our side, past the side of the hub the robot is on.
+        `rise`: how far the hub's opening is above the muzzle. The turret leads a moving shot by
+        `ballistics.flight_time`, more than twice what the ball takes; this gives the rest back."""
+        at = self.length - PASS_DEPTH if self.red else PASS_DEPTH
+        dx, dy = at - x, self.width / 2.0 + math.copysign(PASS_SIDE, y - self.width / 2.0) - y
+        far = math.hypot(dx, dy)
+        short = max(far - CARRY, 1.5)
+        speed = float(ballistics.required_speed(short, rise))
+        in_air = far / (speed * math.cos(ballistics.LAUNCH_ELEVATION))
+        late = float(ballistics.flight_time(short)) - in_air
+        k = short / max(far, 1e-6)
+        return x + k * dx + vx * late, y + k * dy + vy * late
 
     def pass_lands(self, arc: np.ndarray) -> bool:
         """Whether a pass along `arc`, (n, 2) points until it comes down, stays off the hubs and

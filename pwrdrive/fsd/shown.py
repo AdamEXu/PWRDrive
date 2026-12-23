@@ -9,7 +9,7 @@ import numpy as np
 from .goals import FULL, Kind
 from .pilot import Pilot
 
-GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "drive through"}
+GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "shoot from here"}
 
 
 def overlay(pilot: Pilot, state) -> dict:
