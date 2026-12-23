@@ -26,13 +26,14 @@ REACH = C.roller_x + C.roller_radius + R
 X0, Y0 = 5.9, 4.0345
 
 
-def rig(balls, *others, intake=True, pose=(X0, Y0, 0.0), manual=False, **ours) -> Sim:
+def rig(balls, *others, intake=True, pose=(X0, Y0, 0.0), manual=False, shoots=True,
+        **ours) -> Sim:  # fmt: skip
     """Our robot at `pose` with `balls` at (ahead, left, up) of it, all at rest."""
     robots = (RobotEntry(name="ours", control="idle", start_pose=pose, cameras=False), *others)
     sim = Sim(Config(
         fuel=FuelConfig(pool_size=max(len(balls), 1), depot_count=0, chute_count=0, preload=0),
         match=MatchConfig(practice_mode=True),
-        shooting=ShootingConfig(manual_fire=manual),
+        shooting=ShootingConfig(manual_fire=manual, enabled=shoots),
         our_intake=OurIntakeConfig(enabled=intake, **ours),
         robots=robots,
     ))  # fmt: skip
@@ -177,6 +178,20 @@ def test_a_ball_is_not_taken_unless_the_roller_runs_inwards(how):
     for _ in range(100):
         sim.step(c)
         assert not captured(sim)
+        assert sim.intake.ours.speed < 0.5
+
+
+def test_when_nothing_is_shot_it_fills_up_and_then_takes_no_more():
+    balls = [(0.9 + 0.16 * k, y, R) for k in range(10) for y in (-0.16, 0.0, 0.16)]
+    sim = rig(balls, shoots=False, jam_rate=0.0, jam_rate_abreast=0.0, jam_end_rate=0.0)
+    fits = sim.config.in_transit
+    for _ in range(300):
+        sim.step(controls(sim, 0.6))
+        at = [sim.intake.path_s(b) for b in sim.fuel.hoppers[0]]
+        assert len(at) <= fits
+        assert np.all(-np.diff(at) > 2 * R - 1e-9)
+    assert len(at) >= fits - 1
+    assert (sim.fuel.state == FuelState.IN_PLAY).sum() == len(balls) - len(at)
 
 
 def test_it_takes_no_ball_from_behind_another_robot():
