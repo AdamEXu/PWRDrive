@@ -33,6 +33,7 @@ BLOCKED_SPEED = 0.2
 BACK_OUT_TICKS = 25
 ABOUT_FACE = 2.4  # rad
 BACK_OUT_SPEED = 1.2
+SHOVE_TICKS = 75  # that the other robots are left out of the plan when they box this one in
 TURN_WEIGHT, SQUARE_WEIGHT = 0.35, 2.0  # of the heading, in the open and at a trench
 TRENCH_AHEAD = 12  # path points
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
@@ -87,8 +88,9 @@ class Pilot:
         zone = load_field(self.config.field_file).alliance_zone(alliance)
         self.goals = Goals(self.field, zone, alliance == "red")
         self._ticks = 0
-        self._slow = self._backing = 0
+        self._slow = self._backing = self._shove = 0
         self._way_out = np.zeros(2)
+        self._blocked_at: tuple[int, float, float] | None = None
         self._avoid: list[tuple[int, tuple[float, float]]] = []
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
         self._stuck = self._fire = False
@@ -120,7 +122,8 @@ class Pilot:
             return why
         self.engaged, self.why_off = True, ""
         self.goal = self.beyond = self.path = None
-        self._ticks = self._slow = self._backing = 0
+        self._ticks = self._slow = self._backing = self._shove = 0
+        self._blocked_at = None
         self._avoid.clear()
         self._unloading = False
         self._wheels = np.zeros(4)
@@ -156,6 +159,9 @@ class Pilot:
         vx, vy = (float(v) for v in state.robot_vel[self.robot, :2])
         speed = math.hypot(vx, vy)
         robots = self._others(state)
+        if self._shove:
+            self._shove -= 1
+            robots = robots[:0]
         reached = self.goal is not None and self.goal.distance(x, y) <= REACHED_M
         if reached:
             self._advance(state, True, "")
@@ -166,8 +172,11 @@ class Pilot:
             self._advance(state, False, "blocked")
             self.goal = self.beyond = None
             self._slow = 0
+            again, self._blocked_at = self._blocked_at, (int(state.tick), x, y)
             way = way_out(self.field.near, robots, np.array((x, y, yaw)))
-            if way is not None:
+            if again and state.tick - again[0] < 150 and math.dist(again[1:], (x, y)) < 0.3:
+                self._shove = SHOVE_TICKS
+            elif way is not None:
                 self._way_out, self._backing = way, BACK_OUT_TICKS
         if self.path is None or self.goal is None or self._ticks % REPLAN_TICKS == 0:
             self._plan(state, x, y, vx, vy, robots)
@@ -257,7 +266,7 @@ class Pilot:
 
     def _plan(self, state, x, y, vx, vy, robots) -> None:
         f = self.field
-        side = self._off_bump(x, y, 0.0, vx)
+        side = self._off_bump(x, y, vx, robots)
         if side:
             span = next(b for b in f.bump_spans if b[0] - 0.1 < x < b[2] + 0.1 and b[1] < y < b[3])
             x = span[2] + 0.6 if side > 0.0 else span[0] - 0.6
@@ -345,7 +354,7 @@ class Pilot:
         if self._backing:
             self._backing -= 1
             return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), 0.0, True, shoot)
-        side = self._off_bump(x, y, yaw, vel[0])
+        side = self._off_bump(x, y, vel[0], robots)
         if side:
             return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, True, shoot)
 
@@ -387,11 +396,15 @@ class Pilot:
         weight = SQUARE_WEIGHT if self._square(p, k, x, y) else TURN_WEIGHT
         return x, y, self._heading(p, k, x, y, yaw), way, round(t / DT) - 1, weight
 
-    def _off_bump(self, x: float, y: float, yaw: float, vx: float) -> float:
-        """Which way to drive straight off a bump the robot is on, 0 when it is on none."""
+    def _off_bump(self, x: float, y: float, vx: float, robots) -> float:
+        """Which way to drive straight off a bump the robot is on, 0 when it is on none: the nearer
+        way unless a robot stands in it."""
         for x0, y0, x1, y1 in self.field.bump_spans:
             if x0 - 0.1 < x < x1 + 0.1 and y0 < y < y1:
-                return 1.0 if x + 0.3 * vx > 0.5 * (x0 + x1) else -1.0
+                side = 1.0 if x + 0.3 * vx > 0.5 * (x0 + x1) else -1.0
+                ahead = robots[np.abs(robots[:, 1] - y) < 0.8, 0] - x
+                taken = [bool(((s * ahead > 0.0) & (s * ahead < 1.4)).any()) for s in (side, -side)]
+                return -side if taken[0] and not taken[1] else side
         return 0.0
 
     def _clear_of_ends(self, x: float, y: float) -> float:
