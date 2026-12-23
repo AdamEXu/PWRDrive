@@ -1,6 +1,6 @@
 # Written by `python -m pwrdrive.sim2d.catalogue`; do not edit. Format: bumpers.toml.
-# Source: frc-cad, 52 robots with all four sides measured in published CAD.
-# Left out: 2022-4276, 2025-695, 2026-1114, 2026-2183, 2026-341, 2026-5907, 2026-5940, 2026-7525.
+# Source: frc-cad, 56 robots with all four sides measured in published CAD.
+# Left out: 2022-2022, 2022-4276, 2022-4467, 2024-27, 2024-95, 2025-695, 2026-1114, 2026-2183, 2026-341, 2026-5907, 2026-5940, 2026-7525.
 # In the CAD something reaches over the bumper, and is not here: 2025-2046, 2025-5940, 2025-9496, 2026-157, 2026-1768, 2026-1833, 2026-201, 2026-316, 2026-359, 2026-3928, 2026-4322, 2026-4458, 2026-48, 2026-4909, 2026-5847, 2026-6672, 2026-7415, 2026-7520, 2026-7769, 2026-971.
 
 [[robot]]
@@ -96,6 +96,22 @@ frame = [0.8128, 0.635]
 bumper = [0.9868, 0.8026]
 
 [[robot]]
+name = "2024-125"
+team = 125
+season = 2024
+source = "https://cad.onshape.com/documents/c85e07d30d75286a0f0583ae/w/79297073f6715d470505a0bd/e/7eba28e7ffa6429882e390c5"
+frame = [0.7112, 0.6731]
+bumper = [0.8827, 0.8446]
+
+[[robot]]
+name = "2024-1261"
+team = 1261
+season = 2024
+source = "https://cad.onshape.com/documents/1da70ff476b4a06e7bf66d0c/w/1f2db998ca0ab59681252885/e/1b1bbb95d4abdcbdd1cb1890"
+frame = [0.7874, 0.6604]
+bumper = [0.9512, 0.8242]
+
+[[robot]]
 name = "2024-3467"
 team = 3467
 season = 2024
@@ -126,6 +142,22 @@ season = 2024
 source = "https://cad.onshape.com/documents/5f509c0eb99a21f4f3b5c307/w/5a24af5198ae222a44753e9a/e/06cfb02f30d826ebf970c9a0"
 frame = [0.7907, 0.6604]
 bumper = [0.9559, 0.8256]
+
+[[robot]]
+name = "2024-581"
+team = 581
+season = 2024
+source = "https://cad.onshape.com/documents/e0b1ba5e437ff36752e3516b/w/09c92da8e227d0ad729ed92d/e/a50e8fda7199120333a17a90"
+frame = [0.762, 0.7112]
+bumper = [0.9239, 0.9239]
+
+[[robot]]
+name = "2024-5847"
+team = 5847
+season = 2024
+source = "https://cad.onshape.com/documents/cbfb07805f268a9ee262db00/w/a43df10eb87500bc1df7203d/e/d039267b66fe9f35695ef0be"
+frame = [0.635, 0.7366]
+bumper = [0.9493, 0.9493]
 
 [[robot]]
 name = "2024-5951"

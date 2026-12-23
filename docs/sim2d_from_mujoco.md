@@ -48,3 +48,14 @@ Bump colliders 0.207 m and 0.377 m too long; bumpers without friction (the arena
 ## Not simulated
 
 Balls, collecting, shooting; height, pitch, roll and tipping; anything above bumper height except the parts in the robots table. The driver is told its robot's size as one square half-width, not its outline. Only the 2026 field has been compared with MuJoCo. The other fields use the same motion and contact, with no reference to compare to.
+
+## Missing for a full match
+
+Balls on the field; an intake that picks them up; shooting; scoring by zone; the hub's on and off schedule; the match clock. The arena plays single trips to a target.
+
+## Open
+
+- Heading after a diagonal bump crossing.
+- Bumper friction: no measurement.
+- Fields other than 2026 have no MuJoCo reference.
+- `delay_and_jitter` is up to 0.18 m off at p95 after 2 s; the cause was not found.
