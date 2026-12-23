@@ -1,3 +1,16 @@
 robot,length_m,width_m,side,from_m,to_m,cover,what,source
 4765-2026-intake-up,0.9144,0.9144,,,,,,RobotParams bumper size; CAD ring complete on all four sides with the intake at MIDDLE or TOP
 4765-2026-intake-down,0.9144,0.9144,front,-0.295,0.257,0.39,intake roller and arms ahead of the bumper,RobotParams bumper size; rays through the index_wrist CAD group at BOTTOM over the BUMPER ZONE height
+2026-1156,0.8332,0.8774,,,,,,catalogue 2026: https://cad.onshape.com/documents/96bff94aa06158572d9954cd/w/156a28a4c439f1f7e5f3bf04/e/3a4d945dab8b9e666f1c061c
+2026-157,0.8382,0.8509,front,-0.425,0.425,0.466,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/f28149a0dbe38d4ba2c26773/w/e3e65dff62ee3dc07dd95967/e/a9156226728afc2545be13d2
+2026-201,0.8382,0.8636,front,-0.432,0.432,0.379,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/26fab4a887866e07164e2325/w/7bf6b0012bb4ffaedd39973d/e/c33d93ec1706a28d1d773081
+2026-316,0.8615,0.8615,front,-0.431,0.431,0.487,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/cd8b73404035ab18fe1b60d0/w/e6ca12871e71f66cff1e4245/e/466b6cb394cbb0f74cdbca28
+2026-359,0.8018,0.8556,front,-0.428,0.428,0.256,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/35224a4c458071af6493e731/w/90f22522cb903c559f49ab11/e/6e5c04726aaa7861a47a10ef
+2026-359,0.8018,0.8556,rear,-0.218,0.002,1,gap,catalogue 2026: https://cad.onshape.com/documents/35224a4c458071af6493e731/w/90f22522cb903c559f49ab11/e/6e5c04726aaa7861a47a10ef
+2026-3928,0.8652,0.8652,front,-0.433,0.433,0.261,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/57c9f32575b97450a6090cdb/w/05c87b094e9a536a82f6159e/e/475266d70d4d89294ebea1cd
+2026-4322,0.8106,0.9122,front,-0.456,0.456,0.331,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/95f806f50e970fb32a3c9990/w/3f309de42e15f651c77dfd24/e/87c1cc7424f75ad809a68c68
+2026-48,0.7874,0.9334,front,-0.467,0.467,0.27,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/98f73ded090c7e80c7793461/w/ef23bef929c7abf79a52b0d6/e/136a08ee3fd0e9728be3aee1
+2026-5847,0.8001,0.9589,front,-0.479,0.479,0.333,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/b3b80a0c9175b5a0ee25425b/w/2b07bdefe096281bb4078f86/e/c5bedd0778fb20f3b6c49943
+2026-6672,0.7953,0.9398,front,-0.470,0.470,0.283,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/c8f7278d84c0d231b4ae782c/w/32ba4de6819aba4f14857523/e/4f4804f7c4c66c747eefa67f
+2026-7415,0.7207,0.9239,front,-0.462,0.462,0.416,"mechanism over the bumper, its mean share of the face",catalogue 2026: https://cad.onshape.com/documents/d7e50bc5f2f3accc3e502b3e/w/6c7c691839b17298be38e609/e/a406643d94e0f4b9284c165c
+2026-967,0.8065,0.8065,front,-0.177,0.179,1,gap,catalogue 2026: https://cad.onshape.com/documents/ded189b090f487d968a15bfe/w/c01e587345dae4c1d9240872/e/b30aa75056a99d802709fd6a

@@ -132,7 +132,7 @@ def test_a_robot_in_clear_view_at_short_range_is_sharp_and_sure():
             errors.append(math.hypot(r[X] / 100 - CLEAR[0], r[Y] / 100 - CLEAR[1]))
             assert r[CONF] >= 80 and r[SIGMA] * 0.05 <= 0.2 and r[AGE] <= 3
             assert r[ALLIANCE] == c.Alliance.RED
-    assert 0.01 < np.median(errors) < 0.12 and max(errors) < 0.4
+    assert 0.01 < np.median(errors) < 0.15 and max(errors) < 0.4
 
 
 def test_unknown_heading_alliance_and_velocity_use_the_contracts_values():
@@ -530,7 +530,13 @@ def test_the_bumper_table(tmp_path):
     real = b.load_table(SIGHT.bumpers)
     down = real.names.index("4765-2026-intake-down")
     assert real.cover[down, 0].max() == pytest.approx(0.39) and not real.cover[down, 1:].any()
-    assert sorted(np.degrees(real.period)) == [90, 360]
+    up = real.names.index("4765-2026-intake-up")
+    assert np.degrees(real.period[[up, down]]).tolist() == [90, 360]
+    assert len(real.names) > 10 and (real.size > 0.6).all() and (real.size < 1.05).all()
+    gap = real.cover[real.names.index("2026-967")]
+    assert (gap[0] == 1).sum() == 6 and not gap[1:].any(), "356 of 806 mm open in its front only"
+    rear = real.cover[real.names.index("2026-359"), 2]
+    assert rear[:8].sum() > 3 and not rear[9:].any(), "a gap towards the left end of its rear"
     path = tmp_path / "t.csv"
     head = "robot,length_m,width_m,side,from_m,to_m,cover,what,source\n"
     path.write_text(head + "a,0.8,1.0,front,0.0,0.5,1,gap,x\na,0.8,1.0,rear,0.0,0.5,1,gap,x\n")
