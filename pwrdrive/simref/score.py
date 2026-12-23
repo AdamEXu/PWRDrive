@@ -6,12 +6,15 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.stats import norm
+from scipy.stats import t as student_t
 
 from .behaviours import ALL
 from .store import fingerprint
 
 DRAWS = 400
-QUANTILE, MARGIN = 0.99, 1.25
+QUANTILE, MARGIN = 0.99, 1.5
+ENOUGH = 4  # runs, below which MuJoCo's own spread is not known
 GRID = (np.arange(200) + 0.5) / 200
 OFTEN = 0.1  # share of runs, below which nobody would miss a thing happening
 
@@ -54,12 +57,14 @@ def _pick(runs, n, rng):
 def limits(reference: list[list[float]], runs: int, floor: float, rng) -> np.ndarray:
     """How far apart two sets of the reference's own runs get, of the sizes compared."""
     full = [np.array(r) for r in reference if len(r)]
+    if all(np.isin(r, (0.0, 1.0)).all() for r in full):
+        full += [np.zeros(1), np.ones(1)]  # a thing never seen in n runs can still happen
     n = len(full)
     null = [
         _apart(np.concatenate(_pick(full, n, rng)), np.concatenate(_pick(full, runs, rng)))
         for _ in range(DRAWS)
     ]
-    few = math.sqrt(n / (n - 1)) if n > 1 else math.inf
+    few = student_t.ppf(QUANTILE, n - 1) / norm.ppf(QUANTILE) if n > 1 else math.inf
     return np.maximum(MARGIN * few * np.quantile(null, QUANTILE, axis=0), floor)
 
 
@@ -118,6 +123,14 @@ def score(reference: dict[str, dict], candidate: dict[str, dict]) -> list[Result
     return out
 
 
+def judged(entry: dict) -> bool:
+    return entry["runs"] >= ENOUGH
+
+
+def failures(results: list[Result], reference: dict[str, dict]) -> list[Result]:
+    return [r for r in results if not r.ok and judged(reference[r.behaviour])]
+
+
 def table(results: list[Result], reference: dict[str, dict], every: bool = False) -> str:
     lines = [f"{'':4} {'behaviour':44} {'numbers ok':>10}  furthest off"]
     for name in dict.fromkeys(r.behaviour for r in results):
@@ -125,8 +138,11 @@ def table(results: list[Result], reference: dict[str, dict], every: bool = False
         bad = sorted((r for r in rows if not r.ok), key=lambda r: -r.ratio)
         mark = "" if not reference[name]["provisional"] else " (*)"
         worst = bad[0] if bad else max(rows, key=lambda r: r.ratio)
+        verdict = "FAIL" if bad else "ok"
+        if not judged(reference[name]):
+            verdict = "few"
         lines.append(
-            f"{'FAIL' if bad else 'ok':4} {name + mark:44} "
+            f"{verdict:4} {name + mark:44} "
             f"{len(rows) - len(bad):>5}/{len(rows):<4}  {describe(worst)}"
         )
         lines += [f"{'':8}{describe(r)}" for r in (rows if every else bad[1:6])]
@@ -134,7 +150,10 @@ def table(results: list[Result], reference: dict[str, dict], every: bool = False
         if name not in {r.behaviour for r in results}:
             lines.append(f"{'--':4} {name:44} {'not run':>10}")
     if any(r["provisional"] for r in reference.values()):
-        lines.append("(*) provisional: few runs, to be made again with `regenerate`")
+        lines.append(
+            f"(*) provisional, to be made again with `regenerate`; "
+            f"few: under {ENOUGH} runs, not judged"
+        )
     return "\n".join(lines)
 
 

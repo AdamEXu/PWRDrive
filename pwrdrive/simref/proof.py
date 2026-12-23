@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .score import score, table
+from .score import failures, score, table
 from .store import HERE, play, read, tell
 
 # What is changed, the change, the behaviours that must notice it.
@@ -31,7 +31,7 @@ def prove(procs: int = 6, say=tell) -> bool:
         run = sorted({*hit, *names(CONTROLS, reference)})
         got = play(run, changes=changes, split="check", procs=procs, say=lambda _: None)
         results = score(reference, got)
-        failed = {r.behaviour for r in results if not r.ok}
+        failed = {r.behaviour for r in failures(results, reference)}
         good &= any(n in failed for n in hit)
         say(f"\n{what} ({changes})\n{table(results, {n: reference[n] for n in run})}")
     return good

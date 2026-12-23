@@ -15,7 +15,7 @@ from pathlib import Path
 from .behaviours import ALL
 from .catalogue import text
 from .proof import prove
-from .score import score, table
+from .score import failures, score, table
 from .store import HERE, MUJOCO, landed, play, read
 
 RAW = Path("/Volumes/T9/pwrdrive-work/sim-reference")
@@ -115,7 +115,7 @@ def main() -> None:
     reference = {k: v for k, v in read(HERE / "reference").items() if k in names}
     results = score(reference, {k: v for k, v in got.items() if k in names})
     print(table(results, reference, a.every))
-    sys.exit(any(not r.ok for r in results))
+    sys.exit(bool(failures(results, reference)))
 
 
 if __name__ == "__main__":

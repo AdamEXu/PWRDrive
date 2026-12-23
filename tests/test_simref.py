@@ -9,7 +9,7 @@ from pwrdrive.simref import Frame, Robot, Scenario, run
 from pwrdrive.simref.behaviours import ALL
 from pwrdrive.simref.catalogue import CATALOGUE, line
 from pwrdrive.simref.scenario import load, save
-from pwrdrive.simref.score import compare, score, table
+from pwrdrive.simref.score import compare, failures, score, table
 from pwrdrive.simref.store import HERE, fingerprint, landed, read
 
 HAND_MADE = "ball rolling"
@@ -79,8 +79,7 @@ def test_a_simulator_without_mujoco_can_be_scored(reference):
 def test_mujoco_passes_on_other_seeds(reference, check):
     results = score(reference, check)
     assert {r.behaviour for r in results} == set(reference)
-    bad = [r for r in results if not r.ok]
-    assert len(bad) <= 0.01 * len(results), table(results, reference)
+    assert not failures(results, reference), table(results, reference)
 
 
 def test_every_behaviour_has_a_reference(reference, check):
