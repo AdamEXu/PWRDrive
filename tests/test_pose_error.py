@@ -15,6 +15,10 @@ FIELD = game("2026").field_path
 TRUTH = ("x", "y", "yaw", "vx", "vy", "w")
 
 
+def brains_of(s):
+    return (s["behaviour"] == ak.BRAIN) & (np.arange(6) < s["n"][:, None])
+
+
 def env(worlds=24, detector=None, **kw):
     kw = {"physics": "mujoco", "pose_error": True} | kw
     return ArenaEnv(worlds, ArenaConfig(field_path=FIELD, **kw), threads=1, detector=detector)
@@ -57,7 +61,7 @@ def test_observation_does_not_depend_on_the_true_pose(driven):
     oa, ob = np.zeros_like(driven._obs), np.zeros_like(driven._obs)
     write(a, F, K, oa)
     write(b, F, K, ob)
-    brains = driven.state["behaviour"] == ak.BRAIN
+    brains = brains_of(driven.state)
     np.testing.assert_array_equal(oa[brains], ob[brains])
     moved = driven.state.copy()
     moved["e_seen"][:, :, 0] += 0.3
@@ -95,11 +99,11 @@ def test_error_is_of_the_size_the_logs_show(driven):
     """MEASURED: published pose 1 to 4 ticks late. The rest is a bound: a driver must meet errors
     of centimetres always, of tens of centimetres sometimes."""
     s = driven.state
-    brains = (s["behaviour"] == ak.BRAIN) & (s["tick"][:, None] > 50)
+    brains = brains_of(s) & (s["tick"][:, None] > 50)
     off = np.hypot(s["e_seen"][..., 0] - s["x"], s["e_seen"][..., 1] - s["y"])[brains]
     assert 0.01 < np.median(off) < 0.35
     assert off.max() < 5.0
-    lag = s["e_par"][..., pe.LAG][s["behaviour"] == ak.BRAIN]
+    lag = s["e_par"][..., pe.LAG][brains_of(s)]
     assert set(np.unique(lag)) <= {1, 2, 3, 4} and len(np.unique(lag)) > 1
 
 

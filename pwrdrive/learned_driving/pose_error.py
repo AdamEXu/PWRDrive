@@ -180,6 +180,9 @@ def follow(w, i, tags, n_tags, on_bump):
     e[2] = wrap(e[2] + p[GYRO] * TICK)
     var[0] += Q_XY
     var[1] += Q_YAW
+    at = w.tick % RING
+    for k in range(3):
+        w.e_errs[i, at, k] = e[k]
 
     if w.e_dark[i] > 0.0:
         w.e_dark[i] -= TICK
@@ -205,7 +208,6 @@ def follow(w, i, tags, n_tags, on_bump):
             var[0] *= 1.0 - gain
             var[1] *= 1.0 - turn
 
-    at = w.tick % RING
     o = w.e_out[i, at]
     for k in range(3):
         w.e_errs[i, at, k] = e[k]
