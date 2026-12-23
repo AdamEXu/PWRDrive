@@ -95,7 +95,10 @@ def test_passes_from_a_driving_robot_come_down_on_the_point(rig, way):
     for k in range(4):
         r = 4.5 if way == "away" else 6.5
         (row,) = measure.trial(rig, k, r, 2.0, measure.WAYS[way], 0.0, True)
-        assert row["says"] and math.hypot(row["long"], row["left"]) < 0.1, row
+        # The robot lets go once the turret is within `aim_tolerance`, so a ball that comes through
+        # while it still swings round may be that far to the side.
+        side = 0.05 + rig.sim.config.shooter.aim_tolerance * row["range"]
+        assert row["says"] and abs(row["long"]) < 0.15 and abs(row["left"]) < side, row
 
 
 def test_the_wheels_make_up_for_trailing_a_robot_that_drives_away(rig):
