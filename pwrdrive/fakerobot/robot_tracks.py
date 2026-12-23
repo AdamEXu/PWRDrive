@@ -168,6 +168,41 @@ class SightTracker(RobotTracker):
         m.spin = max(-10.0, min(10.0, m.spin + 0.3 * trust * off / max(dt, 0.02)))
         m.heading_t = t
 
+    def _merge(self) -> None:
+        """Two cameras' views of one robot can start a track each, which close in on each other
+        later. Tracks closer than two robots can be are one robot, unless their colours differ."""
+        kept: list[RobotTrack] = []
+        for tr in sorted(self.tracks, key=lambda tr: tr.track_id):
+            colour = self.memory[tr.track_id].alliance(self.c.colour_votes)
+            for old in kept:
+                known = self.memory[old.track_id].alliance(self.c.colour_votes)
+                if np.linalg.norm(old.pos - tr.pos) < MIN_GAP and not (
+                    known and colour and known != colour
+                ):
+                    self._absorb(old, tr)
+                    break
+            else:
+                kept.append(tr)
+        self.tracks = kept
+
+    def _absorb(self, old: RobotTrack, new: RobotTrack) -> None:
+        """``old`` keeps its id and takes the surer of the two states."""
+        m, other = self.memory[old.track_id], self.memory.pop(new.track_id)
+        if np.trace(new.P[:2, :2]) < np.trace(old.P[:2, :2]):
+            old.x, old.P, old.P_meas, old.t_meas = new.x, new.P, new.P_meas, new.t_meas
+            m.robot = other.robot
+        old.n_updates = max(old.n_updates, new.n_updates)
+        m.exist = max(m.exist, other.exist)
+        m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + other.votes))
+        if other.heading_t > m.heading_t:
+            m.heading, m.spin = other.heading, other.spin
+            m.period, m.heading_t = other.period, other.heading_t
+        if other.id:
+            if m.id:
+                self.ids.drop(other.id, old.t)
+            else:
+                m.id = other.id
+
     def cycle(
         self,
         t: float,
@@ -177,6 +212,7 @@ class SightTracker(RobotTracker):
         """One frame of all cameras, exposed at ``t``. ``expected(xy)`` is the chance that a robot
         standing at each point would have been detected in it."""
         self.update(list(detections), t)
+        self._merge()
         missed = [tr for tr in self.tracks if tr.t_meas < t]
         if missed:
             chance = expected(np.array([tr.pos for tr in missed]))
