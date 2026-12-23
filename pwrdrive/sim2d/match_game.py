@@ -337,6 +337,7 @@ def _reverse_lane(S, B, F, G, T, U, w, i):
     v = B.vel[w, i]
     b = _drop(G, w, i, n - 1)
     _loose(F, w, b, x, y, z, v[0] + vx, v[1] + vy, v[2] + vz)
+    F.let_go[w, b] = True  # `OurIntake.command` has already listed what the roller can touch
 
 
 @njit

@@ -48,7 +48,7 @@ Bots = namedtuple(
     "arm_axis arm_on wheel_l ours roller roller_at roller_axis touch hits hits_i hits_n was_pos "
     "was_quat was_vel was_spin",
 )
-Balls = namedtuple("Balls", "pos vel spin state owner still")
+Balls = namedtuple("Balls", "pos vel spin state owner still let_go")
 Scene = namedtuple(
     "Scene", "pos half rot robot arm kind low high cells nx ny",
 )  # fmt: skip
@@ -577,7 +577,8 @@ def _gather(B, F, Q, D, W, w, n, least):
                         slack = BALL_R + 0.02 + move
                         close = (abs(lx) < D.half[0] + slack and abs(ly) < D.half[1] + slack
                                  and abs(lz) < D.half[2] + slack + 0.06)  # fmt: skip
-                        mouth = (ours and k < MAX_BOTS and 0.3 - move < lx < MOUTH_X + move
+                        mouth = (ours and k < MAX_BOTS and not F.let_go[w, b]
+                                 and 0.3 - move < lx < MOUTH_X + move
                                  and abs(ly) < D.grip.half_width + 0.12 + move)  # fmt: skip
                         if close or mouth:
                             if W.index[b] < 0:
@@ -595,6 +596,7 @@ def _gather(B, F, Q, D, W, w, n, least):
                             k += 1
                     b = W.after[b]
         W.push_n[i], W.mouth_n[i] = m, k
+    F.let_go[w, :] = False
     at = 0
     while at < todo:
         b = W.queue[at]

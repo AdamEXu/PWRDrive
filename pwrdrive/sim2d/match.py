@@ -65,7 +65,7 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
     fuel = mp.Balls(
         pos=f((w, balls, 3)), vel=f((w, balls, 3)), spin=f((w, balls, 3)),
         state=np.full((w, balls), mp.WAITING, np.uint8), owner=np.full((w, balls), -1, np.int16),
-        still=f((w, balls), np.uint8),
+        still=f((w, balls), np.uint8), let_go=f((w, balls), bool),
     )  # fmt: skip
     return bots, fuel
 
@@ -163,7 +163,7 @@ class MatchSim:
         )  # fmt: skip
         for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown,
                   S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total,
-                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still):  # fmt: skip
+                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still, F.let_go):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
         keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")
