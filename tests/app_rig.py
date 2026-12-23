@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import ctypes
 import os
 from collections.abc import Callable, Generator
@@ -121,8 +122,7 @@ class App:
 
         def step(sim, controls):
             state = real_step(sim, controls)
-            seen = Controls(**{k: np.copy(v) if isinstance(v, np.ndarray) else v
-                               for k, v in vars(controls).items()})  # fmt: skip
+            seen = copy.deepcopy(controls)
             events = [(str(getattr(e, "kind", "")), tuple(e.data)) for e in sim.last_events]
             app.ticks.append(Tick(seen, state.copy(), events, float(sim._wrist.u[0]),
                                   clock.now))  # fmt: skip

@@ -72,7 +72,7 @@ Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer,
 from __future__ import annotations
 
 import warnings
-from dataclasses import InitVar, dataclass, field
+from dataclasses import dataclass, field
 
 import mujoco
 import numpy as np
@@ -238,13 +238,9 @@ class Controls:
     # 2.1 s of committed travel and the trench constraint lives entirely in that travel.
     wrist_cmd: np.ndarray = field(default_factory=lambda: np.zeros((0,), dtype=np.int8))
     # (N, 2) field point the turret aims at. None or NaN: the own hub, and a ready ball leaves
-    # by itself. A robot with a point here fires only while its `shoot` is set. Not a field:
-    # the fields are CONTROL_SCHEMA_V3, which the golden sessions pin.
-    aim: InitVar[np.ndarray | None] = None
-
-    def __post_init__(self, aim) -> None:
-        if aim is not None:
-            self.aim = aim
+    # by itself. A robot with a point here fires only while its `shoot` is set. Left without a
+    # type so that it is not a field: those are CONTROL_SCHEMA_V3, which the golden sessions pin.
+    aim = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
