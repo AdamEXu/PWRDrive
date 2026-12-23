@@ -2,10 +2,11 @@
 
 The wire format, the encoders, each topic's publisher settings and the command checks are the 2D
 publisher's own (``pwrdrive.dash_sim.contract`` and ``commands``). Our robot is the first
-human-driven one, else robot 0. ``/dash/motion`` is its true pose, and ``/dash/robots`` lists
-the others as they truly are, as the 2D publisher does with ``--perfect-perception``. Velocities
-are the change of pose since the previous ``/dash/motion`` value, or since the previous tick in
-``/dash/robots``, over the simulation time between them. There is no self-driving here, so no
+human-driven one, else robot 0. ``/dash/motion`` is its true pose. ``/dash/robots`` lists the
+others as its cameras and tracker make them out (:mod:`.robot_sight`), or with ``robots_truth`` as
+they truly are, as the 2D publisher does with ``--perfect-perception``. Velocities
+are the change of pose since the previous ``/dash/motion`` value, or since the previous tick for
+the true robots, over the simulation time between them. There is no self-driving here, so no
 capability bit but ROBOTS is set and ``/dash/fsd`` stays idle.
 """
 
@@ -26,6 +27,7 @@ from pwrdrive.core.match import AUTO_DURATION
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import CommandHandler
 from pwrdrive.dash_sim.record import Recorder, info
+from pwrdrive.fakerobot.robot_sight import RobotSight
 
 CAPS = c.CAP_ROBOTS
 PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
@@ -87,6 +89,7 @@ class DashFeed:
         record: str | Path | None = None,
         now: Callable[[], int] = ntcore._now,
         boot: int | None = None,
+        robots_truth: bool = False,
     ) -> None:
         self.inst, self.now = inst, now
         self.boot = secrets.randbits(31) if boot is None else boot
@@ -95,6 +98,11 @@ class DashFeed:
             (i for i, r in enumerate(sim.config.robots) if r.control == ControlSource.HUMAN), 0
         )
         self.others = [i for i in range(len(self.alliances)) if i != self.us][: c.MAX_ROBOTS]
+        self.sight = (
+            RobotSight(sim, self.us, self.others, self.alliances)
+            if self.others and not robots_truth
+            else None
+        )
         self.commands = CommandHandler(self.boot)
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
@@ -144,13 +152,20 @@ class DashFeed:
             twist = velocity(state, self.us, self.last_motion)
             self.motion.set(c.pack_motion(x, y, yaw, *twist, True), now)
             self.last_motion = here
+        if self.sight is not None:
+            self.sight.step(state)
         if self.loops % c.ROBOTS_LOOPS == 0:
-            self.robots.set(c.pack_robots([self._robot(state, i) for i in self.others]), now)
+            self.robots.set(c.pack_robots(self._robots(state)), now)
         self.last_tick = here
 
         for v in self.cmd.readQueue():
             self.ack.set(self._answer(list(v.value)), now)
         self.loops += 1
+
+    def _robots(self, state: Any) -> list[c.DetectedRobot]:
+        if self.sight is not None:
+            return self.sight.estimate()
+        return [self._robot(state, i) for i in self.others]
 
     def _robot(self, state: Any, i: int) -> c.DetectedRobot:
         x, y, yaw = map(float, state.robot_pose[i])

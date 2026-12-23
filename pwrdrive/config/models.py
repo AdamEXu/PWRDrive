@@ -1570,6 +1570,74 @@ class RenderConfig(BaseModel):
     lighting: Lighting = Field(default_factory=Lighting)
 
 
+class RobotSightConfig(BaseModel):
+    """How our cameras see the other robots for ``/dash/robots`` (pwrdrive/fakerobot/robot_sight).
+
+    There is no recording of a real detector to fit these to. Every value is an ASSUMPTION unless
+    it names a source.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    seed: int = 0  # with Config.seed, fixes every draw
+    bumpers: Path = _REPO_ROOT / "assets" / "robots" / "bumpers.csv"  # real robots, one per seed
+
+    # Detector (pwrdrive/belief/bumpers.py).
+    max_range: float = 10.0  # m
+    p_max: float = 0.97  # chance of a detection per frame on a bumper that fills the view
+    half_strength_px: float = 120.0  # bumper pixels at which the chance is half of p_max
+    min_width_px: float = 6.0  # a narrower sliver is never reported
+    row_sigma_px: float = 1.0  # RobotDetectorConfig.sigma_v_px
+    column_sigma_px: float = 1.5  # belief SensorConfig.pixel_sigma
+    pitch_sigma: float = math.radians(0.25)  # RobotDetectorConfig.sigma_pitch_rad
+    pose_sigma: float = 0.05  # m, RobotDetectorConfig.pose_sigma
+    bearing_sigma: float = 0.006  # rad, camera yaw calibration and lens
+    side: float = 0.9144  # m, the bumper side it expects, RobotParams.bumper_length
+    side_sigma: float = 0.05  # m, how much bumper sides differ between teams
+    hidden_gain: float = 0.45  # centre sigma per metre of bumper that should show and does not
+    time_sigma: float = 0.010  # s, error of the frame's timestamp, felt as relative motion
+    heading_min_m: float = 0.30  # visible bumper on one side before its direction is measured
+    heading_max_sigma: float = 0.35  # rad, a worse heading is not reported
+    heading_floor: float = math.radians(3.0)
+    feature_px: float = 12.0  # width of a gap or covered span that tells one side from the others
+    colour_px: float = 150.0  # bumper pixels before the colour is read
+    p_colour: float = 0.97  # docs/robot_detection.md 24, alliance ID correct
+    worn_share: float = 0.2  # of the other robots, picked by seed, wear worn-out bumpers
+    worn_strength: float = 0.4  # share of the detection strength a worn-out bumper loses
+    worn_colour: float = 0.5  # share of the colour strength it loses
+
+    # Frames.
+    frame_ticks: int = 2  # all cameras together every this many control ticks: 25 Hz
+    latency: float = 0.060  # s, mean from exposure to a detection
+    latency_sigma: float = 0.015
+    latency_range: tuple[float, float] = (0.040, 0.100)
+    slow_tau: float = 1.5  # s, correlation time of the calibration-like errors
+    blackout_rate: float = 0.05  # 1/s per robot and camera: glare, blur, a hand in the way
+    blackout_s: tuple[float, float] = (0.2, 1.0)
+    lookalike_rate: float = 0.05  # 1/s: a stretch of an alliance-coloured BUMP passes for a robot
+    lookalike_s: tuple[float, float] = (0.2, 0.8)
+
+    # Tracker (pwrdrive/fakerobot/robot_tracks.py).
+    gate_chi2: float = 11.8  # 3 sigma
+    accel_psd: float = 4.0  # m^2/s^3, how fast another robot's velocity wanders
+    coast_tau: float = 0.8  # s, an unseen robot's estimated velocity dies out this fast
+    init_vel_sigma: float = 2.0  # m/s, robot_detect.TrackerConfig
+    confirm_hits: int = 4  # frames with a detection before a track is listed
+    spawn_confidence: float = 0.30  # robot_detect.TrackerConfig: a fainter one starts no track
+    tentative_s: float = 0.25  # an unconfirmed track unseen this long is forgotten
+    drop_age: float = 2.0  # s unseen, the dashboard owner's number
+    drop_sigma: float = 1.5  # m, likewise
+    drop_exist: float = 0.1  # existence below which a track that should show and does not is gone
+    exist_init: float = 0.45  # belief TrackerConfig.p_exist_init
+    exist_gain: float = 0.35  # share of the remaining doubt a detection removes
+    exist_tau: float = 2.5  # s, existence fades this fast while nobody can look
+    miss_weight: float = 0.08  # how much a miss counts where a robot should have been seen
+    conf_sigma: float = 0.6  # m, position sigma that halves the confidence
+    colour_votes: int = 5  # more reads of one colour than the other before the alliance is known
+    velocity_sigma: float = 1.5  # m/s, a worse velocity is unknown
+    heading_s: float = 0.5  # s, a heading older than this is unknown
+
+
 class Config(BaseModel):
     """The single resolved config root (DESIGN §7)."""
 
@@ -1594,6 +1662,7 @@ class Config(BaseModel):
     controls: ControlsConfig = Field(default_factory=ControlsConfig)
     observation: ObservationConfig = Field(default_factory=ObservationConfig)
     dr: DomainRandomization = Field(default_factory=DomainRandomization)
+    robot_sight: RobotSightConfig = Field(default_factory=RobotSightConfig)
 
     @property
     def num_robots(self) -> int:

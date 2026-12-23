@@ -1,0 +1,3 @@
+robot,length_m,width_m,side,from_m,to_m,cover,what,source
+4765-2026-intake-up,0.9144,0.9144,,,,,,RobotParams bumper size; CAD ring complete on all four sides with the intake at MIDDLE or TOP
+4765-2026-intake-down,0.9144,0.9144,front,-0.295,0.257,0.39,intake roller and arms ahead of the bumper,RobotParams bumper size; rays through the index_wrist CAD group at BOTTOM over the BUMPER ZONE height
