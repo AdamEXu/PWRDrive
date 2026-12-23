@@ -189,7 +189,8 @@ def events(path: Path) -> list[str]:
     paths = [(t, len(v) // c.DASH_PATH_POINT.size) for t, v in log["NT:" + c.PATH].records]
     rows += [(t, f"/dash/path first of a run, {n} points") for (t, n), (_, was) in
              zip(paths, [(0, 0), *paths], strict=False) if n and not was]  # fmt: skip
-    rows += [(t, "/dash/path empty") for t, n in paths if not n]
+    rows += [(t, "/dash/path empty") for (t, n), (_, was) in
+             zip(paths, [(0, 1), *paths], strict=False) if was and not n]  # fmt: skip
     periods, last = [], None
     for t, v in log["NT:" + c.CLOCK].records:
         period = c.unpack_clock(v)[0]
