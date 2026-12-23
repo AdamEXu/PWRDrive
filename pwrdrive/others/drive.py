@@ -171,17 +171,18 @@ def _passage(M, x, y, margin):
 
 @njit
 def _taken(M, V, Q, w, i, k, x, way):
-    """Whether another robot is in passage k, or comes the other way and gets it first."""
+    """0: passage k is free. 1: wait, somebody is still at the far end. 2: make room, for another
+    robot is in it or comes the other way and goes first."""
     x0, y0, x1, y1, _ = M.passage[k]
-    s = 1.0 if V.alliance[w, i] == BLUE else -1.0
+    s, out = 1.0 if V.alliance[w, i] == BLUE else -1.0, 0
     for j in range(V.pose.shape[1]):
         ox, oy = _place(M, V, Q, w, i, j, 0.0)
-        off = 0.8 if j > i else 1.1
-        if j == i or not (x0 - off < ox < x1 + off and y0 - 0.5 < oy < y1 + 0.5):
+        if j == i or not (x0 - 1.4 < ox < x1 + 1.4 and y0 - 0.5 < oy < y1 + 0.5):
             continue
         if (ox - x) * way > 0.0 and s * way * _other(V, Q, w, i, j, 3) < 0.8:
-            return True
-    return False
+            within = x0 - 0.2 < ox < x1 + 0.2
+            out = max(out, 2 if within or j < i else 1)
+    return out
 
 
 # --- balls ----------------------------------------------------------------------------------
@@ -592,14 +593,20 @@ def _steer(M, V, Q, C, w, i, x, y, yaw, vx, vy, busy):
             if not inside and (abs(_wrap(face - yaw)) > 0.2 or abs(aside) > 0.15):
                 a = math.atan2(aside, 0.12 if tx > x else -0.12)
                 v = min(v, 0.4 + 2.0 * abs(aside))
-        waits = Q.gave[w, i] * DT < 5.0
-        if waits and not inside and _taken(M, V, Q, w, i, k, x, 1.0 if tx > x else -1.0):
-            v = 0.0
-            Q.gave[w, i] += 1
-            if Q.gave[w, i] == 100:
-                Q.way[w, i], Q.look[w, i] = 1 - Q.way[w, i], tick
     elif not auto:
         a += Q.wobble[w, i]
+    near_by = _passage(M, x, y, 1.6)
+    if near_by >= 0 and not inside and mode != WAIT and Q.gave[w, i] * DT < 6.0:
+        middle = 0.5 * (M.passage[near_by, 0] + M.passage[near_by, 2])
+        if (tx - x) * (middle - x) > 0.0 and abs(tx - x) > 0.3:
+            way = 1.0 if tx > x else -1.0
+            taken = _taken(M, V, Q, w, i, near_by, x, way)
+            if taken:
+                Q.gave[w, i] += 1
+                if Q.gave[w, i] == 100:
+                    Q.way[w, i], Q.look[w, i] = 1 - Q.way[w, i], tick
+                room = abs(middle - x) - (2.4 if taken == 2 else 1.5)
+                a, v = (0.0 if (way > 0.0) == (room > 0.0) else math.pi), min(1.2, 2.0 * abs(room))
     if v > 0.05 and not auto and not inside:
         a, v = _dodge(M, V, Q, w, i, x, y, a, v, through)
     if math.isnan(face) and v > 0.5:
