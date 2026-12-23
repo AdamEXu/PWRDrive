@@ -23,7 +23,9 @@ RANGES = (1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0)
 SPEEDS = (0.0, 1.0, 2.0, 3.0, 4.0)
 WAYS = {"towards": 0.0, "across": 90.0, "away": 180.0}
 TURNS = (1.0, 2.0, 2.5, 3.0)
-GIVE, WAIT, EARLY = 50, 40, 45  # ticks; a ball is put in the path EARLY before it is to go
+PASS_RANGES = (4.0, 5.0, 6.0, 7.0, 8.0)
+GIVE, WAIT, EARLY = 34, 30, 32  # ticks; a ball is put in the path EARLY before it is to go
+WEAVES, CHUNK = 4, 25  # weaving runs for each run of another line; runs in one job
 SENSORS = dict(gyro_noise=0.01, gyro_hold_hz=10.0, vel_noise=0.02, obs_latency_ticks=1)
 
 
@@ -156,15 +158,16 @@ def weave(rig, seed, passing):
         legs.append((s * math.cos(a), s * math.sin(a), rng.uniform(-2.0, 2.0)))
     rig.start(seed, (*at, rng.uniform(-math.pi, math.pi)), (0.0, 0.0, 0.0))
     to = None if passing is None else tuple(rig.hub + (3.0, 0.0))
-    gives = [50 + 22 * k for k in range(6)]
+    gives = [GIVE + 22 * k for k in range(6)]
     return rig.fly(lambda t: legs[min(t // 20, 11)], gives, to)
 
 
 def cells(passing):
-    for r, v, way in itertools.product(RANGES, SPEEDS, WAYS):
+    ranges = PASS_RANGES if passing else RANGES
+    for r, v, way in itertools.product(ranges, SPEEDS, WAYS):
         if v or way == "towards":
             yield "steady", r, v, way, 0.0
-    for r, v, w in itertools.product((3.0, 5.0), (0.0, 2.0), TURNS):
+    for r, v, w in itertools.product((5.0,) if passing else (3.0, 5.0), (0.0, 2.0), TURNS):
         yield "turning", r, v, "across", w
     yield "weaving", 0.0, 0.0, "any", 0.0
 
@@ -239,7 +242,7 @@ def main() -> None:
     p.add_argument("--show", nargs="+", type=Path)
     p.add_argument("--out", type=Path)
     p.add_argument("--root", default="")
-    p.add_argument("--runs", type=int, default=100, help="per line of the table")
+    p.add_argument("--runs", type=int, default=25, help="per line of the table")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--procs", type=int, default=1)
     p.add_argument("--noisy", action="store_true", help="the robot's sensors as measured")
@@ -252,13 +255,20 @@ def main() -> None:
     jobs = []
     for k, cell in enumerate(cells(passing)):
         first = a.seed + 10_000 * k
-        jobs.append((cell, range(first, first + a.runs), a.noisy, passing, a.root))
+        last = first + a.runs * (WEAVES if cell[0] == "weaving" else 1)
+        jobs += [
+            (cell, range(s, min(s + CHUNK, last)), a.noisy, passing, a.root)
+            for s in range(first, last, CHUNK)
+        ]
     if a.procs == 1:
         done = [work(j) for j in jobs]
     else:
         with get_context("spawn").Pool(a.procs) as pool:
             done = pool.map(work, jobs, chunksize=1)
-    a.out.write_text(json.dumps(dict(passing=bool(passing), noisy=a.noisy, cells=done)))
+    whole = {}
+    for part, (cell, *_) in zip(done, jobs, strict=True):
+        whole.setdefault(cell, {**part, "rows": []})["rows"] += part["rows"]
+    a.out.write_text(json.dumps(dict(passing=bool(passing), noisy=a.noisy, cells=list(whole.values()))))
 
 
 if __name__ == "__main__":
