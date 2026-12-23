@@ -95,6 +95,27 @@ def test_engaging_is_accepted_wherever_the_robot_stands_and_it_gets_moving(rig, 
     assert math.hypot(*(rig.state.robot_pose[0, :2] - (x, y))) > 0.3
 
 
+def test_the_look_ahead_starts_from_the_command_the_drivetrain_acts_on_next(rig):
+    rig.pilot.disengage()
+    rig.place(2.4, 4.0, 0.3, 0.0, 0.0)
+    rig.pilot.engage(rig.state)
+    for _ in range(20):
+        rig.step()
+        waiting = rig.pilot._sent.copy()
+        rig.step()
+        assert np.allclose(rig.state.robot_last_controls[0], waiting)
+
+
+def test_turning_right_round_keeps_to_one_side():
+    turning, yaw = 0.0, 0.0
+    for noise in (0.01, -0.01, 0.02, -0.02):
+        headings = np.array([math.pi + noise, math.pi - noise, math.pi])
+        Pilot._commit_turn(headings, yaw, turning)
+        assert (np.sign(headings) == np.sign(headings[0])).all()
+        assert turning == 0.0 or np.sign(headings[0]) == np.sign(turning)
+        turning = 3.0 * np.sign(headings[0])
+
+
 def test_engaging_without_anywhere_to_go_is_accepted_and_holds_still(rig, monkeypatch):
     rig.pilot.disengage()
     rig.place(2.4, 4.0, 0.0, 0.0, 0.0)

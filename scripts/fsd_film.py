@@ -1,7 +1,7 @@
 """Films of self-driving, drawn from the states `scripts.fsd_measure --record` kept.
 
     uv run python -m scripts.fsd_film drive STATES.npz OUT.mp4
-    uv run python -m scripts.fsd_film engages OUT.mp4       # runs and films five awkward engages
+    uv run python -m scripts.fsd_film engages OUT.mp4 SEED:TRY ...    # runs them again
 
 The motion is the box build's, tick for tick, resampled from 50 to 30 frames a second. The view is
 the simulator's own top-down camera with the box shapes, the trench roofs made see-through.
@@ -92,20 +92,23 @@ def _render(job) -> None:
     view.close()
 
 
-def film(states: Path, frames: list, captions: list[str], out: Path, workers: int) -> None:
+def film(parts: list[tuple], out: Path, workers: int) -> None:
+    """`parts`: (states, frames, captions) each, shown one after another."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    cut = np.linspace(0, len(frames), workers + 1).astype(int)
+    pieces = max(1, round(workers / len(parts)))
     with tempfile.TemporaryDirectory() as tmp:
-        parts = [Path(tmp) / f"{i}.mp4" for i in range(workers)]
-        jobs = [(states, frames[a:b], captions[a:b], p)
-                for a, b, p in zip(cut[:-1], cut[1:], parts, strict=True)]  # fmt: skip
+        jobs = []
+        for states, frames, captions in parts:
+            cut = np.linspace(0, len(frames), pieces + 1).astype(int)
+            jobs += [(states, frames[a:b], captions[a:b], Path(tmp) / f"{len(jobs) + n}.mp4")
+                     for n, (a, b) in enumerate(zip(cut[:-1], cut[1:], strict=True))]  # fmt: skip
         with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
             list(pool.map(_render, jobs))
-        (Path(tmp) / "list").write_text("".join(f"file '{p}'\n" for p in parts))
+        (Path(tmp) / "list").write_text("".join(f"file '{j[3]}'\n" for j in jobs))
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i",
                         str(Path(tmp) / "list"), "-c", "copy", "-movflags", "+faststart", str(out)],
                        check=True)  # fmt: skip
-    print(f"{out}: {len(frames) / FPS:.0f} s")
+    print(f"{out}: {sum(len(p[1]) for p in parts) / FPS:.0f} s")
 
 
 def _times(first: int, last: int) -> list[tuple[float, int]]:
@@ -115,38 +118,44 @@ def _times(first: int, last: int) -> list[tuple[float, int]]:
 
 def drive(states: Path, out: Path, seconds: float, workers: int) -> None:
     with np.load(states) as d:
-        ticks, changes, seed = d["tick"], d["changes"], int(d["seed"])
+        ticks, scored, points, seed = d["tick"], d["scored"], d["points"], int(d["seed"])
+        held = d["held"]
     frames = _times(0, min(len(ticks) - 1, round(seconds * TICK_HZ)))
     captions = []
     for at, _ in frames:
-        done = int(((changes[:, 0] <= ticks[int(at)]) & (changes[:, 1] == 1)).sum())
-        captions.append(f"self-driving, hand-written   match seed {seed}   {at / TICK_HZ:5.1f} s   "
-                        f"goals reached {done}")  # fmt: skip
-    film(states, frames, captions, out, workers)
+        k = int(at)
+        captions.append(f"self-driving, match seed {seed}   {at / TICK_HZ:5.1f} s   "
+                        f"holds {held[k]}   BALLS SCORED {scored[k]}   points {points[k]}"
+                        )  # fmt: skip
+    film([(states, frames, captions)], out, workers)
 
 
-def engages(out: Path, seed: int, workers: int) -> None:
+def engages(out: Path, tries: list[str], workers: int) -> None:
     from scripts.fsd_measure import engage
 
     keep = out.parent / "work"
-    tries = engage(seed, 24, keep, linger=200)
-    picked: list[dict] = []
-    for kind in ("in a trench", "on a bump", "against a robot", "near a structure") * 2:
-        left = [t for t in tries if t["where"] == kind and t not in picked]
-        if left and len(picked) < 5:
-            picked.append(left[0])
-    frames, captions = [], []
-    for n, t in enumerate(picked, 1):
+    keep.mkdir(parents=True, exist_ok=True)
+    wanted: dict[int, list[int]] = {}
+    for t in tries:
+        seed, k = map(int, t.split(":"))
+        wanted.setdefault(seed, []).append(k)
+    with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+        runs = [pool.submit(engage, seed, max(ks) + 1, keep, 150, tuple(ks))
+                for seed, ks in wanted.items()]  # fmt: skip
+        done = {(t["seed"], t["k"]): t for r in runs for t in r.result()}
+    parts = []
+    for n, t in enumerate(tries, 1):
+        t = done[tuple(map(int, t.split(":")))]
         a, b = t["rows"]
         speed, deg = math.hypot(*t["vel"]), math.degrees(t["pose"][2])
-        text = (f"engage {n} of {len(picked)}: {t['where']}, heading {deg:.0f} deg, "
+        text = (f"engage {n} of {len(tries)}: {t['where']}, heading {deg:.0f} deg, "
                 f"moving {speed:.1f} m/s")  # fmt: skip
-        hold = [(float(a), a)] * FPS
-        run = _times(a, b - 1)
-        frames += hold + run
-        captions += [text + "   engaging"] * len(hold) + [text] * len(run)
-        print(text, "ok" if t["ok"] else "FAILED")
-    film(keep / f"engage_{seed}.npz", frames, captions, out, workers)
+        frames = [(float(a), a)] * FPS + _times(a, b - 1)
+        captions = [text + "   engaging"] * FPS
+        captions += [f"{text}   {(at - a) / TICK_HZ:4.1f} s" for at, _ in frames[FPS:]]
+        print(text, "ok" if t["ok"] else "LATE", "after", t["took"], "s")
+        parts.append((keep / f"engage_{t['seed']}.npz", frames, captions))
+    film(parts, out, workers)
 
 
 def main() -> None:
@@ -158,14 +167,14 @@ def main() -> None:
     a.add_argument("--seconds", type=float, default=90.0)
     b = sub.add_parser("engages")
     b.add_argument("out", type=Path)
-    b.add_argument("--seed", type=int, default=100)
+    b.add_argument("tries", nargs="+", metavar="SEED:TRY", help="as the measure names them")
     for q in (a, b):
         q.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
     if args.what == "drive":
         drive(args.states, args.out, args.seconds, args.workers)
     else:
-        engages(args.out, args.seed, args.workers)
+        engages(args.out, args.tries, args.workers)
 
 
 if __name__ == "__main__":

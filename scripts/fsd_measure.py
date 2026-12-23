@@ -39,6 +39,7 @@ PROGRESS_M = 0.5
 ENGAGE_TICKS = 100
 FOLLOW_TICKS = 500  # more, for a try that has made no progress by then
 MOVING = 0.3  # m/s
+BETWEEN_TICKS = 50
 STANDING = 1 / 3  # of the tries
 FIELD_NAMES = ("guardrail", "alliance_wall", "hub", "tower", "outpost", "bump", "trench", "depot")
 FULL = 3  # balls, all the robot holds
@@ -305,20 +306,27 @@ def _doing(rig: Rig) -> str:
     return f"{'driving' if moving else 'standing'} to {p.goal.kind.value}"
 
 
-def engage(seed: int, count: int, record: Path | None, linger: int = 0) -> list[dict]:
-    """`linger`: ticks to go on driving after each try is judged, for the film."""
+def engage(seed: int, count: int, record: Path | None, linger: int = 0,
+           only: tuple[int, ...] = ()) -> list[dict]:  # fmt: skip
+    """Every try starts from a world no earlier try has touched, so a seed gives the same starts
+    whatever the pilot does. `linger`: ticks to go on driving after each try is judged, for the
+    film."""
     warnings.simplefilter("ignore")
     rig, rng = Rig(1000 + seed), np.random.default_rng(seed)
     while rig.state.tick < AUTO_TICKS:
         rig.step()
-    log, out = Log(rig), []
+    log, out, saved = Log(rig), [], rig.save()
     for k in range(count):
         rig.pilot.disengage()
-        for _ in range(10):
+        rig.load(saved)
+        for _ in range(BETWEEN_TICKS):
             rig.step()
+        saved = rig.save()
         x, y, yaw, vx, vy = _sample(rig, rng)
         kind = _place_kind(rig, x, y)
         field = rig.pilot.field
+        if only and k not in only:
+            continue
         rig.place(x, y, yaw, vx, vy)
         refused = rig.pilot.engage(rig.state)
         rows0 = len(log.rows.get("tick", ()))
@@ -361,8 +369,6 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0) -> list[
                     "mean_speed": float(np.mean([v for v, _ in trail] or [0.0])),
                     "doing": ", ".join(f"{d} {c * DT:.1f} s" for d, c in doing),
                     "moved": moved, "rows": (rows0, rows)})  # fmt: skip
-        if int(rig.state.match.match_state) == 3:
-            break
     if record:
         log.save(record / f"engage_{seed}.npz", seed=seed)
     return out

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import pickle
 import warnings
 from pathlib import Path
 
@@ -91,6 +92,14 @@ class Rig:
         """The simulator's own scripted driver takes our robot."""
         entry = self.config.robots[0]
         self.sources[0] = ScriptedSource(self.config.robot_params, str(entry.alliance.value))
+
+    def save(self) -> bytes:
+        """The whole world but the pilot, for `load`."""
+        return pickle.dumps((self.sim, self.sources, self.autons))
+
+    def load(self, saved: bytes) -> None:
+        self.sim, self.sources, self.autons = pickle.loads(saved)
+        self.state, self.contacts = self.sim.state(), Contacts(self.sim)
 
     def step(self) -> None:
         """One 20 ms tick."""

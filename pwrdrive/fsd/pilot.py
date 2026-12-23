@@ -21,6 +21,7 @@ DT = 0.02
 REPLAN_TICKS = 5
 TOP_SPEED = 3.0
 TRENCH_SPEED = 2.4
+BESIDE_SPEED = 1.0  # as close to a structure as the robot can turn
 PICKUP_SPEED = 1.0  # above this the intake starts to bounce balls away
 FIRING_SPEED = 0.75  # sideways to the hub; faster and the shots miss
 IN_THE_HUB = 0.45  # m from the middle of the opening, which is 0.53 m in radius
@@ -30,6 +31,7 @@ TOLERANCE = 0.2  # m, how near the path passes the goal
 BLOCKED_S = 0.5  # s below BLOCKED_SPEED before the goal is swapped
 BLOCKED_SPEED = 0.2
 BACK_OUT_TICKS = 25
+ABOUT_FACE = 2.4  # rad
 BACK_OUT_SPEED = 1.2
 TURN_WEIGHT, SQUARE_WEIGHT = 0.35, 2.0  # of the heading, in the open and at a trench
 TRENCH_AHEAD = 12  # path points
@@ -93,7 +95,7 @@ class Pilot:
         self._pushed = 0
         self._last_shot = self._overdue = self._due = self._unclog = self._freed = 0
         self._unloading = False
-        self._wheels, self._before, self._yaw = np.zeros(4), np.zeros(3), 0.0
+        self._wheels, self._sent, self._yaw = np.zeros(4), np.zeros(3), 0.0
         self._now = (0.0, 0.0)
         opening = load_field(self.config.field_file).hub_opening_center(
             alliance, self.config.shooting.hub_opening_z
@@ -122,7 +124,7 @@ class Pilot:
         self._avoid.clear()
         self._unloading = False
         self._wheels = np.zeros(4)
-        self._before = np.zeros(3)
+        self._sent = state.robot_last_controls[self.robot].astype(float)
         self._yaw = float(state.robot_pose[self.robot, 2])
         return ""
 
@@ -137,6 +139,14 @@ class Pilot:
 
     def drive(self, state) -> Drive:
         """The command for this tick. Call once per tick while engaged."""
+        # The state echoes the command the wheels have acted on, which is the one before `_sent`.
+        steer(self._wheels, state.robot_last_controls[self.robot].astype(float), self._yaw)
+        self._yaw = float(state.robot_pose[self.robot, 2])
+        out = self._decide(state)
+        self._sent = np.array((out.vx, out.vy, out.omega))
+        return out
+
+    def _decide(self, state) -> Drive:
         why = self.refusal(state)
         if why:
             self.disengage(why)
@@ -307,13 +317,17 @@ class Pilot:
         for g in (self.goal, self.beyond):
             if g.kind is Kind.PICKUP:
                 cap[np.hypot(pts[:, 0] - g.x, pts[:, 1] - g.y) < 0.9] = PICKUP_SPEED
+        room = np.array([self.field.solid_clearance(*q) for q in pts])
+        open_ = np.array([not self.field.trench_at(*q, 0.3) for q in pts])
+        beside = np.maximum(BESIDE_SPEED + 6.0 * (room - 0.55), BESIDE_SPEED)
+        cap[open_] = np.minimum(cap[open_], beside[open_])
         for x0, _, x1, _ in self.field.trenches:
             inside = (pts[:, 0] > x0 - 0.3) & (pts[:, 0] < x1 + 0.3)
             cap[inside] = np.minimum(cap[inside], TRENCH_SPEED)
             mouth = (pts[:, 0] > x0 - 0.9) & (pts[:, 0] < x1 + 0.9)
             turn = abs(math.sin(float(state.robot_pose[self.robot, 2])))
             if turn > 0.2 and not self.field.trench_at(*self._now, 0.0):
-                cap[mouth] = np.minimum(cap[mouth], 0.8)
+                cap[mouth] = np.minimum(cap[mouth], BESIDE_SPEED)
         if state.robot_hopper[self.robot] > 0 and state.tick > self._due - SOON:
             zone = np.array([self.goals.in_zone(x) for x in pts[:, 0]])
             way = np.gradient(pts, axis=0)
@@ -326,9 +340,7 @@ class Pilot:
     def _follow(self, state, x, y, yaw, robots) -> Drive:
         i = self.robot
         p, vel = self.path, state.robot_vel[i, [0, 1, 5]].astype(float)
-        last = state.robot_last_controls[i].astype(float)
-        steer(self._wheels, self._before, self._yaw)
-        self._before, self._yaw = last, yaw
+        last = self._sent
         shoot = self._fire
         if self._backing:
             self._backing -= 1
@@ -340,6 +352,7 @@ class Pilot:
         soon = x + vel[0] * REACT_S, y + vel[1] * REACT_S
         k = int(np.argmin(np.hypot(*(p.xy[:15] - soon).T)))
         want = np.array([self._wanted(p, k, t, yaw) for t in (0.2, 0.32, 0.44)])
+        self._commit_turn(want[:, 2], yaw, last[2])
         n = min(k + 1, len(p.xy) - 1)
         tx, ty = (p.xy[n] - p.xy[n - 1]) / max(p.s[n] - p.s[n - 1], 1e-6)
         off = (p.xy[k, 0] - soon[0]) * -ty + (p.xy[k, 1] - soon[1]) * tx
@@ -350,6 +363,16 @@ class Pilot:
         best = choose(cands, want, self._wheels, np.array((x, y, yaw)), vel, last,
                       self.field.near, OUTLINE, robots)  # fmt: skip
         return Drive(*(float(c) for c in cands[best]), True, shoot)
+
+    @staticmethod
+    def _commit_turn(headings: np.ndarray, yaw: float, turning: float) -> None:
+        """Facing nearly the opposite way, either turn is as short; without a side to keep to, the
+        command flips every tick and the robot stands still."""
+        off = np.array([math.remainder(h - yaw, math.tau) for h in headings])
+        if np.abs(off).max() > ABOUT_FACE:
+            side = math.copysign(1.0, turning if abs(turning) > 0.3 else off[0])
+            far = np.abs(off) > ABOUT_FACE
+            headings[far] = yaw + side * ABOUT_FACE
 
     def _wanted(self, p: Path, k: int, t: float, yaw: float) -> tuple:
         """Where the path has the robot `t` s from now: place, heading, way it goes, model step."""
