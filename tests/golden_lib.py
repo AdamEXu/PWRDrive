@@ -146,6 +146,7 @@ class Scenario:
 
     def resolved_config(self, variant: str, render_fps: int) -> dict:
         import pwrdrive
+        from pwrdrive.config import Config
 
         root = Path(pwrdrive.__file__).resolve().parents[1]
         base = tomllib.loads((root / self.base_config).read_text()) if self.base_config else {}
@@ -156,6 +157,10 @@ class Scenario:
             render["meshes"] = False
         else:
             render.pop("meshes", None)
+        # The sessions were captured when our robot still held balls until the trigger.
+        entries = Config.model_validate(merged).robots
+        merged["robots"] = [r.model_dump(mode="json", exclude_none=True) for r in entries]
+        merged["robots"][0]["stores_balls"] = True
         return merged
 
 

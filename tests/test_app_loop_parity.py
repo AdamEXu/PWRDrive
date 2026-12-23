@@ -488,7 +488,9 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
     assert {"HELD", "MISSED"} <= set(by_robot[1])
     assert set(messages(app)) == {None}, "the driver was told about another robot's shot"
 
-    config = box_config(shooting={"manual_fire": True}, fuel={"preload": 2}, **FAST)
+    config = box_config(
+        robot={"stores_balls": True}, shooting={"manual_fire": True}, fuel={"preload": 2}, **FAST
+    )
 
     def two_shots(app):
         yield 200

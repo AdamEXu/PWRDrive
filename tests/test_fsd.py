@@ -83,10 +83,10 @@ def test_engaging_is_accepted_wherever_the_robot_stands_and_it_gets_moving(rig, 
     rig.pilot.disengage()
     place = START[where]
     if place is None:
-        others = rig.state.robot_pose[1:].astype(float)
-        beside = [(x, y + side * 0.915, yaw) for x, y, yaw in others for side in (1.0, -1.0)]
-        place = max(beside, key=lambda p: (rig.pilot.field.clearance(*p[:2]) > 0.7) * np.sort(
-            np.hypot(*(others[:, :2] - p[:2]).T))[1])  # fmt: skip
+        x, y, yaw = (float(v) for v in rig.state.robot_pose[1])
+        others = rig.state.robot_pose[2:, :2]
+        sides = [s for s in (y - 0.915, y + 0.915) if 0.6 < s < 7.4]
+        place = (x, max(sides, key=lambda s: np.hypot(*(others - (x, s)).T).min()), yaw)
     x, y, yaw = place
     rig.place(x, y, yaw, 0.0, 0.0)
     assert rig.pilot.engage(rig.state) == ""

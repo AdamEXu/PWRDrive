@@ -919,11 +919,16 @@ class Sim:
         )
         self._wrist.advance(TICK_DT, wp)
         self._wrist_down = self._wrist.deployed(wp)
+        # A robot without storage has no way to hold a ball: letting go of the trigger, or of the
+        # intake, stops new balls, and the path and the shooter run on until the last one is out.
+        shoot = np.asarray(gated.shoot, dtype=bool)
+        flows = self._intake.flows
+        shut = flows & ~shoot if self._config.shooting.manual_fire else np.zeros_like(flows)
         fire_requests = self._intake.tick(
             self._data,
             self._tick,
             pose4_pre,
-            intake_flags & self._wrist_down,
+            intake_flags & self._wrist_down & ~shut,
             np.asarray(gated.extake, dtype=bool),
             enabled,
             self._rng,
@@ -939,7 +944,7 @@ class Sim:
                     self._tick,
                     pose4_pre,
                     fire_requests,
-                    np.asarray(gated.shoot, dtype=bool),
+                    shoot | flows,
                     self._fsm,
                     self._rng_shooting,
                     match_running=self._match_running,
