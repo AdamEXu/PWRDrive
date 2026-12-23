@@ -52,6 +52,8 @@ def apply(pilot: Pilot, controls, state) -> None:
     controls.chassis[i] = d.vx, d.vy, d.omega
     controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
     controls.extake[i], controls.wrist_cmd[i] = d.extake, -1
+    if controls.aim is None:
+        controls.aim = np.full((len(controls.shoot), 2), np.nan)
     controls.aim[i] = d.aim or pilot.hub_xy
 
 

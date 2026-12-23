@@ -403,9 +403,11 @@ class HudRenderer:
 
         # --- transient toasts (bottom-right): hot-plug + UX notices --------------------
         all_toasts = list(toasts or []) + list(ov.toasts)
+        if all_toasts and ov.fsd_status and w - beside >= 560:
+            self._toast_panel(surf, w - 8, h - 20 - _FSD_PANEL_H, all_toasts)
+            all_toasts = []
         if all_toasts:
-            above = _FSD_PANEL_H + 8 if ov.fsd_status and w - beside >= 560 else 0
-            self._toast_panel(surf, w - 8, h - 12 - above, all_toasts)
+            self._toast_panel(surf, w - 8, h - 12, all_toasts)
 
         # --- help / keybinding overlay (drawn last: on top of everything) --------------
         if ov.help_visible:

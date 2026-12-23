@@ -278,8 +278,10 @@ def state_to_row(state, controls) -> dict[str, np.ndarray]:
     if wrist_cmd.size != n_robots:
         wrist_cmd = np.full(n_robots, -1, dtype=np.int8)
     row["ctrl_wrist_cmd"] = wrist_cmd
-    aim = np.asarray(getattr(controls, "aim", ()), dtype=np.float64).reshape(-1)
-    row["ctrl_aim"] = aim if aim.size == 2 * n_robots else np.full(2 * n_robots, np.nan)
+    aim = getattr(controls, "aim", None)
+    row["ctrl_aim"] = (
+        np.full(2 * n_robots, np.nan) if aim is None else np.asarray(aim, np.float64).reshape(-1)
+    )
     # Fuel[POOL] (row-major flatten).
     row["fuel_pos"] = np.asarray(state.fuel_pos, dtype=np.float32).reshape(-1)
     row["fuel_vel"] = np.asarray(state.fuel_vel, dtype=np.float32).reshape(-1)
