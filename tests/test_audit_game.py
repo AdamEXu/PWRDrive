@@ -563,7 +563,13 @@ def test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_whe
     sim = _preloaded("blue")
     sim.start_match()
     s = sim.step(_controls())
-    away = math.hypot(4.6256 - s.robot_pose[0, 0], 4.0345 - s.robot_pose[0, 1])
+    x, y, yaw = s.robot_pose[0]
+    ox, oy = sim.config.shooting.turret_offset[:2]
+    turret = (
+        x + ox * math.cos(yaw) - oy * math.sin(yaw),
+        y + ox * math.sin(yaw) + oy * math.cos(yaw),
+    )
+    away = math.dist((4.6256, 4.0345), turret) - sim.config.shooting.muzzle_radius
     assert s.robot_flywheel_sp[0] == pytest.approx(1928.0 + 135.0 * away, abs=3.0)
     for _ in range(200):
         s = sim.step(_controls())
