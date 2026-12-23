@@ -135,10 +135,7 @@ def test_motion_is_the_sims_pose_on_every_tick(drive):
     assert len(motion) == len(drive.got[c.MOTION]) == len(drive.states)
     for stamp, state in drive.states.items():
         *values, localized = c.unpack_motion(motion[stamp])
-        want = [*state.robot_pose[us], *state.robot_vel[us, :2]]
-        assert values[:5] == pytest.approx(want, abs=1e-5)
-        turning = heading_rate(state.robot_quat[us], state.robot_vel[us, 3:])
-        assert values[5] == pytest.approx(turning, abs=1e-3)
+        assert values[:3] == pytest.approx(state.robot_pose[us], abs=1e-5)
         assert localized is True
     path = np.array([c.unpack_motion(v)[:2] for _, v in drive.got[c.MOTION]])
     assert np.linalg.norm(np.diff(path, axis=0), axis=1).sum() > 8.0, "the robot hardly moved"
@@ -147,11 +144,104 @@ def test_motion_is_the_sims_pose_on_every_tick(drive):
 @pytest.mark.build("box")
 def test_motion_velocity_carries_the_pose_forward(drive):
     """The dashboard draws the robot ahead of the newest pose by up to 0.1 s of its velocity."""
-    m = np.array([c.unpack_motion(v)[:6] for _, v in drive.got[c.MOTION]])
-    moved = np.diff(m[:, :3], axis=0)
-    moved[:, 2] = (moved[:, 2] + math.pi) % (2 * math.pi) - math.pi
-    error = np.abs(moved / c.LOOP_S - m[1:, 3:])
-    assert np.median(error, axis=0) == pytest.approx([0, 0, 0], abs=0.05)
+    values = [c.unpack_motion(v) for _, v in drive.got[c.MOTION]]
+    assert np.abs(pose_errors(values, [s.sim_time for s in drive.states.values()])).max() < 1e-5
+
+
+def pose_errors(values, times) -> np.ndarray:
+    """Each pose advanced by the velocity over the interval to the next, less that next pose."""
+    m = np.array([v[:6] for v in values])
+    error = m[:-1, :3] + m[1:, 3:] * np.diff(times)[:, None] - m[1:, :3]
+    error[:, 2] = (error[:, 2] + math.pi) % (2 * math.pi) - math.pi
+    return error
+
+
+@pytest.mark.build("box")
+def test_velocity_is_the_change_of_pose_over_a_bump_and_a_turn_in_place():
+    session = Session(six_robots())
+    session.to_teleop()
+    us, states = session.us, []
+    with Publishers(session.sim) as p:
+
+        def run(ticks):
+            for _ in range(ticks):
+                states.append(session.step())
+                p.feed.publish(states[-1])
+                p.now += 20_000
+
+        run(300)
+        session._lap = lambda: (0.0, 0.0, 4.0)
+        run(150)
+        values = [c.unpack_motion(v) for _, v in p.sent(c.MOTION)[0]]
+        robots = [c.unpack_robots(v) for _, v in p.sent(c.ROBOTS)[0]]
+    z = np.array([s.robot_z[us] for s in states])
+    assert np.ptp(z[:300]) > 0.05, "no bump was crossed"
+    turn = np.array([s.robot_pose[us] for s in states[-100:]])
+    assert np.linalg.norm(np.ptp(turn[:, :2], axis=0)) < 0.2
+    assert np.abs(np.diff(turn[:, 2])).max() > math.pi, "the heading never wrapped"
+
+    assert len(values) == 450
+    assert np.abs(pose_errors(values, [s.sim_time for s in states])).max() < 1e-5
+    others = [i for i in range(6) if i != us]
+    for k, rows in enumerate(robots[1:], 1):
+        now, before = states[5 * k], states[5 * k - 1]
+        mean = (now.robot_pose - before.robot_pose)[others, :2] / c.LOOP_S
+        assert np.array(rows)[:, 4:6] / 10 == pytest.approx(mean, abs=0.0501)
+
+
+@pytest.mark.build("box")
+def test_a_reset_makes_no_velocity_spike():
+    session = Session(six_robots())
+    session.to_teleop()
+    with Publishers(session.sim) as p:
+        for _ in range(100):
+            p.feed.publish(session.step())
+        gone = session.state.robot_pose.copy()
+        session.state = session.sim.reset(session.config.seed)
+        assert np.linalg.norm((session.state.robot_pose - gone)[session.us, :2]) > 1.0
+        p.sent(c.MOTION), p.sent(c.ROBOTS)
+        for _ in range(10):
+            p.feed.publish(session.step())
+        motion = [c.unpack_motion(v)[3:6] for _, v in p.sent(c.MOTION)[0]]
+        robots = [c.unpack_robots(v) for _, v in p.sent(c.ROBOTS)[0]]
+    assert len(motion) == 10 and len(robots) == 2
+    assert np.abs(motion).max() < 0.1
+    assert np.abs(np.array(robots)[:, :, 4:6]).max() <= 1
+
+
+def placed(p, poses, times, match_state=TELEOP):
+    """What `/dash/motion` says of a robot at these poses, whose joint velocity is zero."""
+    match = replace(p.state.match, match_state=match_state)
+    for pose, t in zip(poses, times, strict=True):
+        p.feed.publish(replace(p.state, robot_pose=np.array([pose], dtype=float), sim_time=t,
+                               robot_vel=np.zeros((1, 6)), match=match))  # fmt: skip
+        p.now += 20_000
+    return [c.unpack_motion(v)[3:6] for _, v in p.sent(c.MOTION)[0]]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("sign", [1, -1])
+def test_the_heading_rate_across_180_degrees(sign):
+    with Publishers(bare_sim(["blue"])) as p:
+        got = placed(p, [(3, 2, sign * 3.13), (3, 2, sign * (3.17 - 2 * math.pi))], [1.0, 1.02])
+    assert got[1] == pytest.approx((0, 0, sign * 2.0), abs=1e-4)
+
+
+@pytest.mark.build("box")
+def test_the_first_tick_a_teleport_and_a_skipped_tick():
+    poses = [(3, 2, 0), (9, 5, 0), (9.02, 5, 0), (9.08, 5, 0)]
+    with Publishers(bare_sim(["blue"])) as p:
+        got = placed(p, poses, [1.0, 1.02, 1.04, 1.10])
+    assert got == [(0, 0, 0), (0, 0, 0), pytest.approx((1, 0, 0)), pytest.approx((1, 0, 0))]
+
+
+@pytest.mark.build("box")
+def test_the_parked_heartbeat_divides_by_the_time_since_the_last_one():
+    times = [1 + k * c.LOOP_S for k in range(40)]
+    with Publishers(bare_sim(["blue"])) as p:
+        got = placed(p, [(3 + 0.03 * t, 2, 0) for t in times], times, POST_MATCH)
+    assert len(got) == 4
+    assert got[1:] == [pytest.approx((0.03, 0, 0), abs=1e-6)] * 3
 
 
 @pytest.mark.build("box")
@@ -176,16 +266,19 @@ def test_state_and_fsd_are_sent_once(drive):
 def test_robots_are_the_five_others(drive):
     others = [i for i in range(6) if i != drive.session.us]
     names = drive.session.sim.robot_alliance_names
+    states = {s.tick: s for s in drive.states.values()}
     assert len(drive.got[c.ROBOTS]) == SECONDS * 10
     for stamp, value in drive.got[c.ROBOTS]:
         state, robots = drive.states[stamp], c.unpack_robots(value)
+        before = states.get(state.tick - 1)
+        mean = (state.robot_pose - before.robot_pose) / c.LOOP_S if before else state.robot_vel
         assert [r[0] for r in robots] == [1, 2, 3, 4, 5]
         for i, (_, alliance, x, y, vx, vy, heading, sigma, conf, age) in zip(
             others, robots, strict=True
         ):
             assert alliance == {"red": 1, "blue": 2}[names[i]]
             assert (x / 100, y / 100) == pytest.approx(state.robot_pose[i, :2], abs=0.00501)
-            assert (vx / 10, vy / 10) == pytest.approx(state.robot_vel[i, :2], abs=0.0501)
+            assert (vx / 10, vy / 10) == pytest.approx(mean[i, :2], abs=0.0501)
             off = heading * 2 - math.degrees(state.robot_pose[i, 2])
             assert abs((off + 180) % 360 - 180) <= 1.001
             assert (sigma, conf, age) == (0, 100, 0)
@@ -299,7 +392,8 @@ class Publishers:
                         running=match_state in (AUTO, TELEOP))  # fmt: skip
         self.world.robots = robots.tolist()
         self.feed.publish(
-            replace(self.state, robot_pose=robots[:, :3], robot_vel=velocity, match=match)
+            replace(self.state, robot_pose=robots[:, :3], robot_vel=velocity, match=match,
+                    sim_time=self.now / 1e6)
         )
         self.flat.loop()
         self.now += 20_000
@@ -308,15 +402,21 @@ class Publishers:
         return [[(v.time, bytes(v.value)) for v in s[name].readQueue()] for s in self.subs]
 
 
+def advance(robots: np.ndarray) -> None:
+    robots[:, :3] += robots[:, 3:] * c.LOOP_S
+    robots[:, 2] = (robots[:, 2] + math.pi) % (2 * math.pi) - math.pi
+
+
 @pytest.mark.build("box")
 @pytest.mark.parametrize("ours", ["red", "blue"])
 def test_every_shared_topic_is_byte_equal_to_the_2d_publishers(ours):
     rng = np.random.default_rng(7)
-    low = [-0.5, -0.5, -math.pi, -14, -14, -9]
-    high = [17, 8.6, math.pi, 14, 14, 9]
+    robots = rng.uniform([-0.5, -0.5, -math.pi, 0, 0, 0], [17, 8.6, math.pi, 0, 0, 0], (6, 6))
     with Publishers(bare_sim([ours, "red", "red", "blue", "blue", "blue"])) as p:
         for k in range(200):
-            p.loop(rng.uniform(low, high, (6, 6)), TELEOP, AUTO_DURATION + k * c.LOOP_S)
+            robots[:, 3:] = rng.uniform(-9, 9, (6, 3))
+            advance(robots)
+            p.loop(robots.copy(), TELEOP, AUTO_DURATION + k * c.LOOP_S)
         counts = {c.STATE: 1, c.CLOCK: 4, c.MOTION: 200, c.ROBOTS: 40, c.FSD: 1}
         for name in STRUCT_TOPICS:
             mine, theirs = p.sent(name)
@@ -359,6 +459,7 @@ def test_a_parked_robot_that_stands_still_sends_the_2d_publishers_heartbeat():
         assert mine == theirs and c.unpack_state(mine[0][1]) == (Drive.PARKED, c.Alliance.BLUE)
         robots[0, 5] = 0.06
         for _ in range(10):
+            advance(robots)
             p.loop(robots, POST_MATCH, FULL_MATCH_DURATION)
         mine, theirs = p.sent(c.MOTION)
         assert len(mine) == 10 and mine == theirs

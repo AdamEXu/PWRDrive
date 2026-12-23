@@ -3,8 +3,10 @@
 The wire format, the encoders, each topic's publisher settings and the command checks are the 2D
 publisher's own (``pwrdrive.dash_sim.contract`` and ``commands``). Our robot is the first
 human-driven one, else robot 0. ``/dash/motion`` is its true pose, and ``/dash/robots`` lists
-the others as they truly are, as the 2D publisher does with ``--perfect-perception``. There is
-no self-driving here, so no capability bit but ROBOTS is set and ``/dash/fsd`` stays idle.
+the others as they truly are, as the 2D publisher does with ``--perfect-perception``. Velocities
+are the change of pose since the previous ``/dash/motion`` value, or since the previous tick in
+``/dash/robots``, over the simulation time between them. There is no self-driving here, so no
+capability bit but ROBOTS is set and ``/dash/fsd`` stays idle.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import ntcore
+import numpy as np
 
 from pwrdrive.config.models import ControlSource
 from pwrdrive.core.match import AUTO_DURATION
@@ -27,6 +30,9 @@ from pwrdrive.dash_sim.record import Recorder, info
 CAPS = c.CAP_ROBOTS
 PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
+
+
+MAX_SPEED, MAX_SPIN = 15.0, 30.0  # m/s, rad/s: a pose that changed faster was teleported
 
 
 def drive_state(match_state: int, human_in_auto: bool) -> c.Drive:
@@ -43,6 +49,19 @@ def heading_rate(quat: Sequence[float], spin: Sequence[float]) -> float:
     w, x, y, z = map(float, quat)
     left, up = 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)
     return (float(spin[1]) * left + float(spin[2]) * up) / max(left * left + up * up, 1e-6)
+
+
+def velocity(state: Any, i: int, since: tuple[float, np.ndarray] | None) -> tuple:
+    """Robot ``i``'s mean vx, vy and heading rate since the (sim_time, robot_pose) ``since``. Its
+    instantaneous ones if there is no such pose, or a reset or teleport came in between."""
+    if since is not None and (elapsed := float(state.sim_time) - since[0]) > 0:
+        dx, dy, turned = map(float, state.robot_pose[i] - since[1][i])
+        vx, vy = dx / elapsed, dy / elapsed
+        omega = math.remainder(turned, 2 * math.pi) / elapsed
+        if math.hypot(vx, vy) <= MAX_SPEED and abs(omega) <= MAX_SPIN:
+            return vx, vy, omega
+    vx, vy = map(float, state.robot_vel[i, :2])
+    return vx, vy, heading_rate(state.robot_quat[i], state.robot_vel[i, 3:])
 
 
 def clock_value(match: Any) -> bytes:
@@ -78,6 +97,8 @@ class DashFeed:
         self.others = [i for i in range(len(self.alliances)) if i != self.us][: c.MAX_ROBOTS]
         self.commands = CommandHandler(self.boot)
         self.loops = 0
+        self.last_tick: tuple[float, np.ndarray] | None = None
+        self.last_motion: tuple[float, np.ndarray] | None = None
 
         self.recorder: Recorder | None = None
         if record is not None:
@@ -116,13 +137,16 @@ class DashFeed:
         self.clock.set(clock_value(state.match), now)
 
         x, y, yaw = map(float, state.robot_pose[self.us])
-        vx, vy = map(float, state.robot_vel[self.us, :2])
-        omega = heading_rate(state.robot_quat[self.us], state.robot_vel[self.us, 3:])
+        here = (float(state.sim_time), state.robot_pose.copy())
+        vx, vy, omega = velocity(state, self.us, self.last_tick)
         moving = math.hypot(vx, vy) > c.MOVING_SPEED or abs(omega) > c.MOVING_SPEED
         if drive != c.Drive.PARKED or moving or (self.loops + 1) % c.IDLE_MOTION_LOOPS == 0:
-            self.motion.set(c.pack_motion(x, y, yaw, vx, vy, omega, True), now)
+            twist = velocity(state, self.us, self.last_motion)
+            self.motion.set(c.pack_motion(x, y, yaw, *twist, True), now)
+            self.last_motion = here
         if self.loops % c.ROBOTS_LOOPS == 0:
             self.robots.set(c.pack_robots([self._robot(state, i) for i in self.others]), now)
+        self.last_tick = here
 
         for v in self.cmd.readQueue():
             self.ack.set(self._answer(list(v.value)), now)
@@ -130,7 +154,7 @@ class DashFeed:
 
     def _robot(self, state: Any, i: int) -> c.DetectedRobot:
         x, y, yaw = map(float, state.robot_pose[i])
-        vx, vy = map(float, state.robot_vel[i, :2])
+        vx, vy, _ = velocity(state, i, self.last_tick)
         track = 1 + self.others.index(i)
         return c.DetectedRobot(
             track, self.alliances[i], x, y, vx, vy, yaw, sigma=0.0, conf=1.0, age=0.0
