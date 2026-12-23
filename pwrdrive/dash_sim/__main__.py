@@ -37,9 +37,8 @@ from .server import (  # noqa: E402
 )
 from .stick import (  # noqa: E402
     DOUBLE_PRESS_S,
-    STANCE_GAIN,
     STANCE_STEP,
-    TRIM_AXIS,
+    WHEEL_AXIS,
     Binding,
     HidApi,
     LiveStick,
@@ -125,26 +124,19 @@ def main() -> None:
         help=f"longest gap between the two presses that engage (default {DOUBLE_PRESS_S})",
     )
     g.add_argument(
-        "--stick-stance-gain",
-        type=float,
-        default=STANCE_GAIN,
-        metavar="G",
-        help=f"stance points per unit of trim wheel roll, axis -1 to 1 (default {STANCE_GAIN:g}; "
-        "negative reverses it)",
-    )
-    g.add_argument(
         "--stick-stance-step",
         type=int,
         default=STANCE_STEP,
         metavar="N",
-        help=f"the stance moves in steps of N points (default {STANCE_STEP})",
+        help=f"stance points per detent of the trim wheel (default {STANCE_STEP}; negative "
+        "reverses it)",
     )
     g.add_argument(
         "--stick-trim-axis",
         type=int,
-        default=TRIM_AXIS,
+        default=WHEEL_AXIS,
         metavar="N",
-        help=f"the trim wheel's axis (default {TRIM_AXIS}, the Dial)",
+        help=f"the trim wheel's axis (default {WHEEL_AXIS}, the Dial)",
     )
     g.add_argument(
         "--stick-deadband",
@@ -158,8 +150,7 @@ def main() -> None:
     if args.stick and (args.scenario or args.takeover):
         p.error("--stick drives with the real stick: no --scenario or --takeover")
     try:
-        wheel = TrimWheel(args.stick_double_press_s, args.stick_stance_gain,
-                          args.stick_stance_step, args.stick_trim_axis)  # fmt: skip
+        wheel = TrimWheel(args.stick_double_press_s, args.stick_stance_step, args.stick_trim_axis)
     except ValueError as e:
         p.error(str(e))
     if not 0.0 <= args.stick_deadband < 1.0:

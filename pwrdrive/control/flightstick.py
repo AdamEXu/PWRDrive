@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import time
+from collections import deque
 from collections.abc import Sequence
 
 from pwrdrive.config.models import RobotParams
@@ -24,10 +25,12 @@ from pwrdrive.control.stick import (
     deadband,
     ns,
 )
+from pwrdrive.trim_wheel import TrimDecoder
 
 DEBOUNCE_S = 0.03
 SHOW_S = 0.2
 SHOW_STILL_S = 2.0
+PRESSES_KEPT = 64
 
 # 0-based, as in PWRUPCore's `FlightStick.ButtonEnum`.
 BUTTON_NAMES = (
@@ -36,6 +39,7 @@ BUTTON_NAMES = (
     "B16", "B17", "TRIGGER", "B19", "XBOX", "SCREENSHARE", "UPLOAD",
 )  # fmt: skip
 INTAKE = BUTTON_NAMES.index("TRIGGER")
+WHEEL = BUTTON_NAMES.index("SCROLLPRESS")
 EXTAKE = BUTTON_NAMES.index("B17")
 STOW = BUTTON_NAMES.index("Y")
 SHOOT = BUTTON_NAMES.index("A")
@@ -126,7 +130,22 @@ class FlightstickSource:
         self._fallback = fallback
         self._buttons = Buttons()
         self._newest: Sample | None = None
-        self.reports: list[Sample | None] = []  # read by the last poll
+        self._wheel = TrimDecoder()
+        self._presses: deque[int | None] = deque(maxlen=PRESSES_KEPT)
+        self._notches = 0
+
+    def presses(self) -> list[int | None]:
+        """When the trim wheel was pressed since the last call, None for each break in the
+        reports, up to the last poll."""
+        out = list(self._presses)
+        self._presses.clear()
+        return out
+
+    def notches(self) -> int:
+        """Detents the trim wheel rolled since the last call, DOWN positive, up to the last
+        poll."""
+        out, self._notches = self._notches, 0
+        return out
 
     def _fresh(self, s: Sample | None) -> bool:
         return s is not None and self._reader.clock() - s.t <= ns(STALE_S)
@@ -153,9 +172,11 @@ class FlightstickSource:
     def poll(self) -> RobotCommand:
         if self._reader.reports == 0:
             return self._fallback.poll() if self._fallback else RobotCommand()
-        self.reports = reports = self._reader.take()
-        now = self._reader.clock()
+        reports, now = self._reader.take(), self._reader.clock()
         self._buttons.catch_up(reports, now)
+        presses, notches = self._wheel.follow(reports)
+        self._presses += presses
+        self._notches += notches
         if reports:
             self._newest = reports[-1]
         s = self._newest
@@ -177,6 +198,7 @@ def watch(hid: Hid, seconds: float) -> None:
     """Print the live axes, what they command on blue, and every press and release."""
     reader = StickReader(hid).start()
     binding, params, buttons = Binding(), RobotParams(), Buttons()
+    wheel, rolled = TrimDecoder(), 0
     held: set[int] = set()
     shown, shown_at = "", -SHOW_STILL_S
     end = time.monotonic() + seconds
@@ -184,8 +206,15 @@ def watch(hid: Hid, seconds: float) -> None:
         while (now := time.monotonic()) < end:
             time.sleep(0.01)
             for s in reader.take():
+                presses, notches = wheel.follow([s])
+                if any(t is not None for t in presses):
+                    print(f"  button {WHEEL:2d} {button_name(WHEEL):<15} PRESSED", flush=True)
+                if notches:
+                    rolled += notches
+                    print(f"  trim wheel {'DOWN' if notches > 0 else 'UP'} {abs(notches)}, "
+                          f"{rolled:+d} detents in all", flush=True)  # fmt: skip
                 buttons.follow(s)
-                before, held = held, buttons.held(s.t) if s else set()
+                before, held = held, buttons.held(s.t) - {WHEEL} if s else set()
                 for b in sorted(before ^ held):
                     edge = "PRESSED " if b in held else "released"
                     print(f"  button {b:2d} {button_name(b):<15} {edge} "

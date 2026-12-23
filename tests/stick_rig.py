@@ -11,8 +11,8 @@ from pwrdrive.dash_sim.contract import Ack
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.stick import (
     REPORT_LEN,
-    TRIM_AXIS,
-    TRIM_PRESS,
+    WHEEL_AXIS,
+    WHEEL_BUTTON,
     Binding,
     LiveStick,
     ReadOnly,
@@ -23,11 +23,18 @@ from pwrdrive.dash_sim.world import SimWorld
 
 MS = 1_000_000
 LOOP = round(c.LOOP_S * 1000) * MS
-PRESS = 1 << TRIM_PRESS
+PRESS = 1 << WHEEL_BUTTON
+PRESS_GAP = 45 * MS  # from the last release: sooner is a bounce
+SETTLE = 7  # loops after which a roll has ended
 
 
 def raw(v):
     return round((v + 1.0) / 2.0 * 65535)
+
+
+def dial(count):
+    """The Dial axis with the wheel's counter at `count`."""
+    return 2.0 * ((count % 1024) << 6 | 0x3F) / 65535.0 - 1.0
 
 
 def report(axes=(0.0,) * 8, buttons=0):
@@ -136,7 +143,7 @@ class Rig:
         self.ack = self.inst.getIntegerArrayTopic(c.ACK).subscribe([], opts)
         self.cmd = self.inst.getStringArrayTopic(c.CMD).publish(opts)
         self.nonce = 0
-        self.axis = 0.0
+        self.count = 500
         self.reader.start()
 
     def __enter__(self):
@@ -157,12 +164,13 @@ class Rig:
     def put(self, buttons=0, x=0.0, y=0.0, z=0.0):
         """One HID report, read by the reader's thread before this returns."""
         axes = [x, y, z] + [0.0] * 5
-        axes[TRIM_AXIS] = self.axis
+        axes[WHEEL_AXIS] = dial(self.count)
         n = self.reader.reports
         self.hid.reports.put(report(axes, buttons))
         assert wait_for(lambda: self.reader.reports == n + 1)
 
     def press(self, **axes):
+        self.now += PRESS_GAP
         self.put(PRESS, **axes)
         self.put(0, **axes)
 
@@ -172,12 +180,15 @@ class Rig:
             self.now += LOOP
             self.robot.loop()
 
-    def loop(self, n=1, press=False, roll=0.0, **axes):
-        """Sim loops with a fresh report each; the first one's has the wheel's press too."""
+    def loop(self, n=1, press=False, roll=0, **axes):
+        """Sim loops with a fresh report each; the first one's has the wheel's press too. `roll`:
+        detents in each loop, DOWN positive, reported count by count."""
         for k in range(n):
             self.now += LOOP
-            self.axis = (self.axis + roll + 1.0) % 2.0 - 1.0
             self.put(**axes)
+            for _ in range(2 * abs(roll)):
+                self.count += 1 if roll > 0 else -1
+                self.put(**axes)
             if press and k == 0:
                 self.press(**axes)
             self.robot.loop()
