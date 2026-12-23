@@ -1,0 +1,28 @@
+# Carpet for the manoeuvres that touch nothing. The hubs are there because the simulator's
+# shooter needs them; everything else is out of reach.
+[field]
+length = 60.0
+width = 40.0
+wall_height = 0.508
+carpet_friction = [1.0, 0.005, 0.0001]
+
+[[zones]]
+name = "alliance_zone_blue"
+rect = [0.0, 0.0, 60.0, 40.0]
+[[zones]]
+name = "alliance_zone_red"
+rect = [0.0, 0.0, 60.0, 40.0]
+[[zones]]
+name = "neutral_zone"
+rect = [0.0, 0.0, 60.0, 40.0]
+
+[[hubs]]
+name = "hub_blue"
+alliance = "blue"
+center = [2.0, 2.0]
+half = [0.5969, 0.5969, 1.5286]
+[[hubs]]
+name = "hub_red"
+alliance = "red"
+center = [58.0, 38.0]
+half = [0.5969, 0.5969, 1.5286]

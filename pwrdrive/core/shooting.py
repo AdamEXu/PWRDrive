@@ -25,8 +25,8 @@ radius, ``shooting.turret_offset`` + ``shooting.muzzle_radius``), in the directi
 turret is ACTUALLY pointing (chassis yaw + ``ShooterSystem.turret``, which is a slew with
 lag, not a teleport onto the bearing), at ``ballistics.LAUNCH_ELEVATION``, at a speed that
 comes from the live flywheel state (``ballistics.muzzle_speed``),
-plus the chassis' own velocity — the ball carries the robot's motion, which is the entire
-reason ContinuousAimCommand lead-compensates at all.
+plus the chassis' own velocity — the ball carries the robot's motion, which is why the aim
+leads for it (``aiming.shot``).
 
 From there it is integrated as a no-drag arc, contact-free and gravity-compensated exactly
 as a carried ball is (fuel.py parking), so it is a VISIBLE OBJECT the whole way and costs
@@ -69,7 +69,7 @@ import numpy as np
 
 from pwrdrive.config.models import Alliance as ConfigAlliance
 from pwrdrive.config.models import Config, ShotPolicy
-from pwrdrive.core import ballistics
+from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
@@ -86,6 +86,9 @@ class ShotResult(enum.Enum):
     NONE = "NONE"  # nothing to fire: fire-rate cooldown, or shooting disabled in config.
     FIRED = "FIRED"  # the indexer fed and the ball left the muzzle.
     HELD = "HELD"  # the indexer did NOT feed (ContinuousShooter's two gates, or manual_fire).
+
+
+AT_HUB_M = 1.0  # m from the middle of the hub: a point aimed at this near is a shot at the hub
 
 
 @dataclass(frozen=True)
@@ -152,7 +155,7 @@ class ShootingSystem:
         self._field = field
         self._n = config.num_robots
         self._radius = config.fuel.diameter / 2.0
-        self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT)
+        self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT, config.our_shooter)
 
         # Per-robot alliance (scoring enum) + name string, resolved once.
         self._alliance: list[Alliance] = []
@@ -191,6 +194,7 @@ class ShootingSystem:
         self._flights: list[_Flight] = []
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
+        self._aim = np.full((self._n, 2), np.nan)
         self.shooter.reset()
 
     def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
@@ -202,28 +206,26 @@ class ShootingSystem:
             return
         self.shooter.snap_to(*self._aim_inputs(pose4, path_counts, None))
 
-    def _aim_inputs(self, pose4: np.ndarray, path_counts, vel: np.ndarray | None):
-        """ContinuousAimCommand's solution for every robot: (compensated distance,
-        compensated robot-frame azimuth, armed).
+    def target(self, robot: int) -> tuple[float, float, float]:
+        """What the turret is aimed at: the point in ``Controls.aim`` if there is one, on the
+        floor, or the middle of the own hub's opening."""
+        hub = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
+        x, y = self._aim[robot]
+        if np.isnan(x) or np.hypot(x - hub[0], y - hub[1]) < AT_HUB_M:
+            return hub
+        return float(x), float(y), self._radius
 
-        The target is taken about the ROBOT origin and lead-compensated by the chassis
-        velocity times ``DistanceFromTargetToTime``, exactly as the real command does — see
-        ``ballistics.aim_solution``. ``vel`` is (N,2) world-frame chassis velocity; None
-        (reset) means a stationary robot, so no lead."""
-        target_rel = np.zeros((self._n, 2))
-        for i in range(self._n):
-            opening = self._field.hub_opening_center(
-                self._alliance_name[i], self._sc.hub_opening_z
-            )
-            dx, dy = opening[0] - pose4[i, 0], opening[1] - pose4[i, 1]
-            target_rel[i] = ballistics.to_robot_frame(dx, dy, pose4[i, 3])
-        vel_robot = np.zeros((self._n, 2))
-        if vel is not None:
-            for i in range(self._n):
-                vel_robot[i] = ballistics.to_robot_frame(vel[i, 0], vel[i, 1], pose4[i, 3])
-        angle, dist = ballistics.aim_solution(target_rel, vel_robot)
+    def _aim_inputs(self, pose4: np.ndarray, path_counts, vel: np.ndarray | None):
+        """(range for the wheels, robot-frame azimuth for the turret, armed) of every robot, from
+        ``aiming.shot``. ``vel`` is (N,3) field-frame vx, vy, yaw rate; None (reset) is at rest."""
+        vel = np.zeros((self._n, 3)) if vel is None else vel
+        shots = [
+            aiming.shot(self._config, pose4[i], vel[i], self.target(i), robot=i)
+            for i in range(self._n)
+        ]
+        self._azimuth = np.array([s.azimuth for s in shots])
         armed = np.asarray(path_counts, dtype=np.int64) > 0
-        return dist, angle, armed
+        return np.array([s.distance for s in shots]), np.array([s.turret for s in shots]), armed
 
     # -- geometry helpers --------------------------------------------------------------
 
@@ -260,9 +262,9 @@ class ShootingSystem:
 
     def _turret_point(self, pose4: np.ndarray, robot: int) -> np.ndarray:
         """World-frame turret PIVOT for `robot` from its (x,y,z,yaw) pose (CAD: the
-        turret rig group's attachment origin, ``shooting.turret_offset``)."""
+        turret rig group's attachment origin, ``turret_offset``)."""
         rx, ry, rz, yaw = pose4[robot]
-        ox, oy, oz = self._sc.turret_offset
+        ox, oy, oz = self._config.launch(robot).turret_offset
         c, s = np.cos(yaw), np.sin(yaw)
         return np.array([rx + c * ox - s * oy, ry + s * ox + c * oy, rz + oz])
 
@@ -276,7 +278,7 @@ class ShootingSystem:
         yaw = float(pose4[robot, 3])
         azimuth = wrap_pi(yaw + float(self.shooter.turret[robot]))
         pivot = self._turret_point(pose4, robot)
-        r = self._sc.muzzle_radius
+        r = self._config.launch(robot).muzzle_radius
         return pivot + np.array([r * np.cos(azimuth), r * np.sin(azimuth), 0.0]), azimuth
 
     def _bumper_in_alliance_zone(self, pose4: np.ndarray, robot: int) -> bool:
@@ -322,6 +324,8 @@ class ShootingSystem:
         match_start_tick: int = 0,
         yaw_rate: np.ndarray | None = None,
         vel: np.ndarray | None = None,  # (N,2) world chassis velocity (lead comp + ball carry)
+        aim: np.ndarray | None = None,  # (N,2) field point to aim at instead of the hub, or NaN
+        seen: np.ndarray | None = None,  # (N,3) vx, vy, yaw rate as the robot measures them
         powered: bool = True,  # False: flywheels and turrets get no command and stay as they are
     ) -> list[ShotEvent]:
         """Advance shooting by one control tick. Returns the events emitted this tick.
@@ -341,8 +345,8 @@ class ShootingSystem:
         shot that is eligible for neither still flies and still lands.
 
         ``yaw_rate`` (N,) and ``vel`` (N,2) are the chassis twist this tick: the yaw rate is
-        recorded state, the linear velocity both lead-compensates the aim (as
-        ContinuousAimCommand does) and is carried by the ball at release (as the ball does).
+        recorded state, the linear velocity is carried by the ball at release. The aim leads by
+        ``seen``, what the robot's own sensors say of that twist; without it, by the twist itself.
 
         RNG call order (deterministic, DESIGN §3.1): flights advance and arrivals resolve
         first (no draws — flight is analytic, there is no accuracy roll); then fire requests
@@ -359,7 +363,10 @@ class ShootingSystem:
         # a shot is released from the mechanism state the tick it leaves, not the previous.
         omega = np.zeros(self._n) if yaw_rate is None else np.asarray(yaw_rate, dtype=float)
         self._yaw_rate = omega
-        dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), vel)
+        self._aim[:] = np.nan if aim is None else aim
+        if seen is None:
+            seen = np.column_stack((np.zeros((self._n, 2)) if vel is None else vel, omega))
+        dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), seen)
         if powered:
             self.shooter.update(dist, bearing, armed)
 
@@ -369,6 +376,8 @@ class ShootingSystem:
         # 2) Process fire requests, in the order the intake produced them (robot index order).
         for req in fire_requests:
             i = req.robot
+            if not np.isnan(self._aim[i, 0]) and not bool(shoot[i]):
+                continue
             # manual_fire gate: a ready ball only leaves when the trigger is asserted.
             if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):
                 events.append(ShotEvent(tick, i, ShotResult.HELD.value, data=("manual",)))
@@ -560,11 +569,13 @@ class ShootingSystem:
         # ContinuousShooter.java:115-120 — the indexer runs only when the turret is within
         # kTurretOffByMs of its goal AND both wheels are inside kShooterVelocityTolerance.
         # A ball blocked here waits at the path end and retries next tick, exactly as the
-        # real indexer stalls with the ball sitting against the stopped feed roller.
+        # real indexer stalls with the ball sitting against the stopped feed roller. The goal is
+        # ahead of the aim while the robot turns, so the turret must be within reach of both.
         if self._config.shooter.enabled:
-            if not bool(self.shooter.spun_up()[robot]):
+            if not bool(self.shooter.wheels_ready()[robot]):
                 return ShotResult.HELD, ("spinup",)
-            if not bool(self.shooter.aim_ready()[robot]):
+            off = wrap_pi(self.shooter.turret[robot] - self._azimuth[robot])
+            if not self.shooter.aim_ready()[robot] or abs(off) > self._config.shooter.aim_tolerance:
                 return ShotResult.HELD, ("aim",)
 
         self._cooldown[robot] = self._cooldown_ticks
@@ -573,9 +584,7 @@ class ShootingSystem:
         speed = self.shooter.exit_speed(robot, float(opening[2]) - float(p0[2]))
         v0 = ballistics.launch_velocity(azimuth, speed)
         if vel is not None:
-            # The ball leaves the robot carrying the robot's own motion. This is the whole
-            # reason ContinuousAimCommand lead-compensates, and porting both halves is what
-            # makes shooting on the move behave the way it does on the field.
+            # The ball leaves the robot carrying the robot's own motion.
             v0 = v0 + np.array([float(vel[robot, 0]), float(vel[robot, 1]), 0.0])
         self.shooter.on_shot(robot)
 

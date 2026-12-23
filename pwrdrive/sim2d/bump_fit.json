@@ -1,0 +1,24 @@
+{
+ "made_by": "python -m pwrdrive.sim2d.parity --fit-bump",
+ "crossings": 196,
+ "loss_before": 0.0531,
+ "loss": 0.0359,
+ "parameters": {
+  "up": 1.66259,
+  "down": 1.03519,
+  "strike": 0.04347,
+  "strike_2": 0.18414,
+  "crest": 0.00488,
+  "fly_v": 1.25109,
+  "fly_k": 1.27757,
+  "fly_from": -0.41428,
+  "fly_to": 0.05367,
+  "fly_far": 0.10223,
+  "belly_at": 0.02,
+  "belly_span": 0.002,
+  "belly_lag": 0.05829,
+  "drag": 0.14117,
+  "grip": 0.70785,
+  "twist": 0.0
+ }
+}

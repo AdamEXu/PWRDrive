@@ -190,6 +190,7 @@ def test_both_hosts_integrate_the_same_wrist(wp):
         assert float(st2.position[0, 0]) == pytest.approx(float(ref.u[0]), abs=1e-6)
 
 
+@pytest.mark.old_intake
 def test_the_three_d_host_cannot_intake_with_the_wrist_raised():
     """The hardware cannot: IntakeCommand.execute() sets BOTTOM and runs the roller in the
     same branch, so an action space that decouples them lets a policy learn a capture the

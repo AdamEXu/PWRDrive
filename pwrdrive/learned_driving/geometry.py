@@ -118,6 +118,39 @@ def in_lane_box(F, k, x, y):
 
 
 @njit
+def passage_box(F, k):
+    """(x lo, y lo, x hi, y hi) of passage `k` between its faces, without the lane's run-outs."""
+    b = F.lane[k]
+    rx = b[8] if b[2] - b[0] >= b[3] - b[1] else 0.0
+    ry = b[8] - rx
+    return b[4] + rx, b[5] + ry, b[6] - rx, b[7] - ry
+
+
+@njit
+def box_span(x_lo, y_lo, x_hi, y_hi, x0, y0, x1, y1):
+    """The part (t0, t1) of the segment inside the box; empty if t0 >= t1."""
+    t0, t1 = 0.0, 1.0
+    dx, dy = x1 - x0, y1 - y0
+    for k in range(4):
+        if k == 0:
+            p, q = -dx, x0 - x_lo
+        elif k == 1:
+            p, q = dx, x_hi - x0
+        elif k == 2:
+            p, q = -dy, y0 - y_lo
+        else:
+            p, q = dy, y_hi - y0
+        if p == 0.0:
+            if q < 0.0:
+                return 1.0, 0.0
+        elif p < 0.0:
+            t0 = max(t0, q / p)
+        else:
+            t1 = min(t1, q / p)
+    return t0, t1
+
+
+@njit
 def in_passage(F, k, x, y):
     """Whether (x, y) is between passage `k`'s faces, not on the lane past their ends."""
     b = F.lane[k]
@@ -319,6 +352,18 @@ def _free(F, x, y, radius):
 
 @njit
 def line_free(F, x0, y0, x1, y1):
+    return line_free_shut(F, x0, y0, x1, y1, -1)
+
+
+@njit
+def line_free_shut(F, x0, y0, x1, y1, shut):
+    """`line_free` with passage `shut` closed: nothing crosses it between its faces. -1 closes
+    none."""
+    if shut >= 0:
+        lo_x, lo_y, hi_x, hi_y = passage_box(F, shut)
+        t0, t1 = box_span(lo_x, lo_y, hi_x, hi_y, x0, y0, x1, y1)
+        if t0 < t1:
+            return False
     for o in range(F.grown_n.shape[0]):
         t0, t1 = 0.0, 1.0
         for k in range(F.grown_n[o]):
@@ -334,7 +379,7 @@ def line_free(F, x0, y0, x1, y1):
                 t0 = max(t0, a / (a - b))
             elif b > 0.0:
                 t1 = min(t1, a / (a - b))
-        if t0 < t1 and (F.lane.shape[0] == 0 or not _on_lanes(F, x0, y0, x1, y1, t0, t1)):
+        if t0 < t1 and (F.lane.shape[0] == 0 or not _on_lanes(F, x0, y0, x1, y1, t0, t1, shut)):
             return False
     return True
 
@@ -364,11 +409,13 @@ def _lane_span(b, x0, y0, x1, y1):
 
 
 @njit
-def _on_lanes(F, x0, y0, x1, y1, t0, t1):
-    """Whether the part (t0, t1) of the segment runs wholly along lanes."""
+def _on_lanes(F, x0, y0, x1, y1, t0, t1, shut):
+    """Whether the part (t0, t1) of the segment runs wholly along lanes other than `shut`."""
     at = t0
     for _ in range(F.lane.shape[0]):
         for k in range(F.lane.shape[0]):
+            if k == shut:
+                continue
             s0, s1 = _lane_span(F.lane[k], x0, y0, x1, y1)
             if s0 < s1 and s0 <= at + 1e-9 and s1 > at:
                 at = s1
@@ -409,14 +456,21 @@ def leg_cost(F, x0, y0, x1, y1):
 @njit
 def route_table(F, gx, gy, table):
     """Fill `table` with each routing node's shortest distance to the goal."""
+    route_table_shut(F, -1, gx, gy, table)
+
+
+@njit
+def route_table_shut(F, shut, gx, gy, table):
+    """`route_table` with lane `shut` closed (`FieldArrays.nav_shut`); -1 closes none."""
     px, py = push_to_free(F, gx, gy, F.route_radius)
     m = F.nav.shape[0]
+    d = F.nav_d if shut < 0 else F.nav_shut[shut]
     table[:] = 1e9
     for j in range(m):
-        if line_free(F, F.nav[j, 0], F.nav[j, 1], px, py):
-            d = leg_cost(F, F.nav[j, 0], F.nav[j, 1], gx, gy)
+        if line_free_shut(F, F.nav[j, 0], F.nav[j, 1], px, py, shut):
+            c = leg_cost(F, F.nav[j, 0], F.nav[j, 1], gx, gy)
             for i in range(m):
-                table[i] = min(table[i], F.nav_d[i, j] + d)
+                table[i] = min(table[i], d[i, j] + c)
 
 
 @njit
@@ -427,16 +481,25 @@ def route(F, table, x, y, gx, gy):
     is then judged from its projection into free space while lengths use the true point,
     which keeps the path length continuous and zero at the goal.
     """
+    return route_shut(F, -1, table, x, y, gx, gy)
+
+
+@njit
+def route_shut(F, shut, table, x, y, gx, gy):
+    """`route` with lane `shut` closed, on a table `route_table_shut` built for it. Where no
+    route is left the cost is 1e9 or more."""
     px, py = push_to_free(F, x, y, F.route_radius)
     qx, qy = push_to_free(F, gx, gy, F.route_radius)
-    if line_free(F, px, py, qx, qy):
+    if line_free_shut(F, px, py, qx, qy, shut):
         return leg_cost(F, x, y, gx, gy), gx, gy
     best, at = 1e18, -1
     for i in range(F.nav.shape[0]):
         away = leg_cost(F, x, y, F.nav[i, 0], F.nav[i, 1])
-        if away + table[i] < best and line_free(F, px, py, F.nav[i, 0], F.nav[i, 1]):
+        if away + table[i] < best and line_free_shut(F, px, py, F.nav[i, 0], F.nav[i, 1], shut):
             best, at = away + table[i], i
     if at < 0:
+        if shut >= 0:
+            return 1e9, gx, gy
         return leg_cost(F, x, y, gx, gy), gx, gy
     if math.hypot(F.nav[at, 0] - x, F.nav[at, 1] - y) < 0.05:
         # Standing on the node: aim at its successor, or the waypoint direction is noise.

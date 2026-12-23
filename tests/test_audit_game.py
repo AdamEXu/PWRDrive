@@ -17,6 +17,7 @@ from pwrdrive.config.models import (
     FuelConfig,
     MatchConfig,
     ObservationConfig,
+    OurIntakeConfig,
     RobotEntry,
     ShooterConfig,
     ShootingConfig,
@@ -62,10 +63,11 @@ class Dice:
 def _sim(*poses, fuel=NO_FUEL, seed=0, alliances=None, **sections) -> Sim:
     alliances = alliances or ["blue"] * len(poses)
     robots = tuple(
-        RobotEntry(name=f"r{i}", alliance=a, start_pose=p)
+        RobotEntry(name=f"r{i}", alliance=a, start_pose=p, stores_balls=True)
         for i, (p, a) in enumerate(zip(poses, alliances, strict=True))
     )
-    sim = Sim(Config(seed=0, fuel=fuel, robots=robots, **sections))
+    old = OurIntakeConfig(enabled=False)
+    sim = Sim(Config(seed=0, fuel=fuel, robots=robots, our_intake=old, **sections))
     sim.reset(seed)
     return sim
 
@@ -563,8 +565,15 @@ def test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_whe
     sim = _preloaded("blue")
     sim.start_match()
     s = sim.step(_controls())
-    away = math.hypot(4.6256 - s.robot_pose[0, 0], 4.0345 - s.robot_pose[0, 1])
-    assert s.robot_flywheel_sp[0] == pytest.approx(1928.0 + 135.0 * away, abs=3.0)
+    x, y, yaw = s.robot_pose[0]
+    ox, oy = sim.config.shooting.turret_offset[:2]
+    turret = (
+        x + ox * math.cos(yaw) - oy * math.sin(yaw),
+        y + ox * math.sin(yaw) + oy * math.cos(yaw),
+    )
+    away = math.dist((4.6256, 4.0345), turret) - sim.config.shooting.muzzle_radius
+    firm = 2.17  # m, a shorter shot is thrown a little harder
+    assert s.robot_flywheel_sp[0] == pytest.approx(1928.0 + 135.0 * max(away, firm), abs=3.0)
     for _ in range(200):
         s = sim.step(_controls())
     assert s.robot_hopper[0] == 0
