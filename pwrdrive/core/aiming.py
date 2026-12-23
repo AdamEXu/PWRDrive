@@ -32,9 +32,13 @@ class Shot:
     why: str  # why not, "" if it is ok
     miss: float  # m by which the best aim the mechanism has goes past or falls short
     turret: float  # rad in the robot frame, where to point the turret now
-    distance: float  # m, the range to set the wheels for
+    distance: float  # m, the range to set the wheels for now
     rpm: float
     flight: float  # s in the air
+
+
+def _softest(rise: float) -> float:
+    return 2.0 * rise / _TAN * (SPARE_CLIMB + math.sqrt(SPARE_CLIMB * (SPARE_CLIMB - 1.0)))
 
 
 def _solve(config: Config, x, y, z, yaw, vx, vy, target):
@@ -53,7 +57,7 @@ def _solve(config: Config, x, y, z, yaw, vx, vy, target):
         return math.hypot(px, py) - c.muzzle_radius - across * t, t, math.atan2(py, px)
 
     s = config.shooter
-    near = 2.0 * rise / _TAN * (SPARE_CLIMB + math.sqrt(SPARE_CLIMB * (SPARE_CLIMB - 1.0)))
+    near = _softest(rise)
     far = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, near)
     short, t, azimuth = off(near)
     if short <= 0.0:
@@ -85,7 +89,14 @@ def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot
         config, x + vx * lag, y + vy * lag, z, yaw + spin * lag, vx, vy, target
     )
     swing = math.remainder(later - azimuth - spin * lag, math.tau)
+    # The wheels trail too, and the ball's speed with them: they are set for a range that makes up
+    # for it. `gain`: the share of speed one more metre takes, next to nothing at the softest shot.
     trailing = (soon - distance) / lag * s.rpm_per_m * (s.spinup_tau - TICK_DT)
+    rise = config.shooting.hub_opening_z - z - config.shooting.turret_offset[2]
+    gain = 1.0 / distance - _TAN / (2.0 * (distance * _TAN - rise))
+    wheels = distance + trailing / (s.rpm_per_m * distance + s.rpm_intercept) / max(gain, 0.05)
+    hardest = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, distance)
+    wheels = min(max(wheels, _softest(rise)), hardest)
     why = ""
     if abs(short) > within:
         why = TOO_FAR if short > 0.0 else TOO_CLOSE
@@ -98,7 +109,7 @@ def shot(config: Config, pose, vel, target, within: float | None = None) -> Shot
         why=why,
         miss=abs(short),
         turret=math.remainder(azimuth - yaw + swing, math.tau),
-        distance=distance,
-        rpm=min(max(s.rpm_per_m * distance + s.rpm_intercept, s.min_rpm), s.max_rpm),
+        distance=wheels,
+        rpm=min(max(s.rpm_per_m * wheels + s.rpm_intercept, s.min_rpm), s.max_rpm),
         flight=flight,
     )
