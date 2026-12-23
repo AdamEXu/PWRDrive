@@ -140,11 +140,11 @@ class Burst:
         out = shot_numbers(rec) | {"time between two": np.diff(ticks) * DT}
         if not ticks:
             return out
-        rpm, last = rec.rpm.mean(-1)[:, 0], ticks[-1]
-        lost = rec.rpm_set[last:, 0] - rpm[last:]
-        back = first(lost[1:] < 60)
+        a, b = ticks[0], (ticks + [ticks[0] + 50])[1]
+        rpm = rec.rpm.mean(-1)[: b + 1, 0]
+        back = first((rec.rpm_set[: b + 1, 0] - rpm)[a + 1 :] < 60)
         return out | {
-            "wheel speed lost": rpm[ticks[0] - 1] - rpm[ticks[0] : last + 3].min(),
+            "wheel speed lost": rpm[a - 1] - rpm[a : a + 4].min(),
             "wheel back to speed after": math.nan if back is None else (back + 1) * DT,
         }
 

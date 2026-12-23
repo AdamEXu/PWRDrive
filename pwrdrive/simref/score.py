@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .behaviours import ALL
+from .store import fingerprint
 
 DRAWS = 400
 QUANTILE, MARGIN = 0.99, 1.25
@@ -102,6 +103,12 @@ def score(reference: dict[str, dict], candidate: dict[str, dict]) -> list[Result
         want = reference.get(name)
         if want is None:
             continue
+        if name in ALL and want["scenarios"] != fingerprint(
+            ALL[name].scenarios(want["split"], want["runs"])
+        ):
+            raise SystemExit(
+                f"{name}: the scenarios have changed since the reference was made; record it"
+            )
         for c, metrics in want["conditions"].items():
             for metric, runs in metrics.items():
                 other = got["conditions"].get(c, {}).get(metric)
