@@ -195,7 +195,7 @@ deadband. `--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis`
 and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one.
 
 The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
-press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.35 s apart
+press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.45 s apart
 (`--stick-double-press-s`) engage FSD's own play from HUMAN behind the engage check of a
 `fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
 first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
@@ -209,16 +209,20 @@ cancel counts however late it is read. The stick takes over at any time. With `-
 wheel does nothing. A refused engage goes out on `/dash/fsd/refusal` with source 0 and
 changes nothing else on NT; the reason in words goes to the log and, with `--record`, to
 `debug/stick`. The dashboard's `fsd.goto` still engages a go-to-then-stop trip.
-Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot
-is PARKED): the wheel is an endless encoder on axis 7 (the Dial, `--stick-trim-axis`) that
-wraps from +1 to -1, its change from report to report is taken the short way round the seam (none
-across a lost stick or 100 ms without a report), added up over the loop, scaled by
-`--stick-stance-gain` (1000 points per unit of axis, a guess until a roll is measured; negative
-reverses it) and sent in whole steps of `--stick-stance-step` (5), the rest carried. The stance
-is echoed on `/dash/fsd` and changes nothing in how FSD drives on this branch. Version 3's own
-play, once engaged, ran 30 s from each of 24 spots our human-like driver left it, with no crash
-and no end; the engage check refused 13 of those 24 starts, all for the safety filter stopping or
-replacing the first plan within 1.5 s.
+The switch bounces, so a press within 40 ms of the last release is not one.
+
+Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot is
+PARKED), by `--stick-stance-step` points a detent (5, so 40 detents from full defense to full
+offense; negative reverses it). UP is defense. The wheel is an endless counter on axis 7 (the Dial,
+`--stick-trim-axis`) that the stick itself miscounts: rolled DOWN it also counts backwards, the more
+the faster. `pwrdrive/trim_wheel.py`, which the MuJoCo simulator's `--flightstick` uses too,
+therefore reads a roll as strokes, which end after 120 ms without a change. A stroke is DOWN if at
+least 30% of its changes are, whatever their sum. DOWN shows as it rolls; UP shows when the stroke
+ends, or after 8 changes if none counted DOWN. A lost stick or 100 ms without a report ends the
+stroke, and what the wheel did meanwhile is not counted. The stance is echoed on `/dash/fsd` and
+changes nothing in how FSD drives on this branch. Version 3's own play, once engaged, ran 30 s from
+each of 24 spots our human-like driver left it, with no crash and no end; the engage check refused
+13 of those 24 starts, all for the safety filter stopping or replacing the first plan within 1.5 s.
 
 A thread reads every report (`pwrdrive/dash_sim/stick.py`). Each 20 ms loop takes all of them at
 once, so that axes and presses are of one moment, and drives by the newest, zero input if it is

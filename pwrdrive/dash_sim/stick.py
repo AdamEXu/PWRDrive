@@ -24,6 +24,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from pwrdrive.trim_wheel import WHEEL_AXIS, WHEEL_BUTTON, TrimDecoder
+
 from . import contract as c
 from .fsd import CENTRED, Stick
 
@@ -38,12 +40,8 @@ STALE_S = 0.1
 REOPEN_S = 0.5
 SILENT_S = 1.0
 DRIVE_DEADBAND = 0.05
-TRIM_PRESS = 14
-TRIM_AXIS = 7
-DOUBLE_PRESS_S = 0.35
-STANCE_GAIN = 1000.0
+DOUBLE_PRESS_S = 0.45
 STANCE_STEP = 5
-TRIM_DEADBAND = 1.5 * 2.0 / 65535.0
 REPORTS_KEPT = 4096
 
 
@@ -121,24 +119,20 @@ class TrimWheel:
     engage leave that one alone. A burst's second press engages if nothing was active at either.
     A burst that has cancelled cannot engage.
 
-    The wheel is an endless encoder on `axis`, wrapping from +1 to -1. Its change from report to
-    report, the short way round the seam, adds up over a loop, is worth `gain` stance points per
-    unit and goes out in whole `step`s, the remainder carried."""
+    Each detent rolled moves the stance by `step` points, DOWN toward offense; a negative `step`
+    reverses it."""
 
     double_press_s: float = DOUBLE_PRESS_S
-    gain: float = STANCE_GAIN
     step: int = STANCE_STEP
-    axis: int = TRIM_AXIS
-    button: int = TRIM_PRESS
+    axis: int = WHEEL_AXIS
+    button: int = WHEEL_BUTTON
 
     def __post_init__(self):
         if not (math.isfinite(self.double_press_s) and self.double_press_s > 0.0):
             raise ValueError(f"double press window {self.double_press_s} s is not a positive "
                              "finite time")  # fmt: skip
-        if not math.isfinite(self.gain):
-            raise ValueError(f"stance gain {self.gain} is not finite")
-        if not 1 <= self.step <= 2 * c.OFFENSE_MAX:
-            raise ValueError(f"stance step {self.step} is not 1 to {2 * c.OFFENSE_MAX}")
+        if not 1 <= abs(self.step) <= 2 * c.OFFENSE_MAX:
+            raise ValueError(f"stance step {self.step} is not 1 to {2 * c.OFFENSE_MAX} either way")
         if not 0 <= self.axis < AXES:
             raise ValueError(f"axis {self.axis} is not one of the stick's 0 to {AXES - 1}")
         if not 0 <= self.button < 32:
@@ -147,39 +141,24 @@ class TrimWheel:
 
 class TrimState:
     def __init__(self, wheel: TrimWheel, stale_ns: int = ns(STALE_S)):
-        self.wheel, self.stale_ns = wheel, stale_ns
+        self.wheel = wheel
+        self.decoder = TrimDecoder(stale_ns, wheel.axis, wheel.button)
         self.window = ns(wheel.double_press_s)
-        self.before: Sample | None = None
         self.last_press: int | None = None
         self.count = 0
         self.cancelled = False
-        self.carry = 0.0
 
-    def follow(self, samples: Sequence[Sample | None]) -> tuple[list[int | None], float]:
-        """When the wheel went down, with None for each break in the stream (a lost stick or
-        more than `stale_ns` without a report), and how far it rolled outside the breaks. A
-        press already held when the stick comes back is not one."""
-        presses: list[int | None] = []
-        roll = 0.0
-        bit, axis = self.wheel.button, self.wheel.axis
-        for s in samples:
-            before, self.before = self.before, s
-            if s is None or before is None:
-                presses.append(None)
-                continue
-            if s.t - before.t > self.stale_ns:
-                presses.append(None)
-            else:
-                delta = s.axes[axis] - before.axes[axis]
-                roll += delta - 2.0 if delta > 1.0 else delta + 2.0 if delta < -1.0 else delta
-            if s.buttons >> bit & 1 and not before.buttons >> bit & 1:
-                presses.append(s.t)
-        return presses, roll
+    @property
+    def before(self) -> Sample | None:
+        return self.decoder.before
+
+    def follow(self, samples: Sequence[Sample | None]) -> tuple[list[int | None], int]:
+        return self.decoder.follow(samples)
 
     def step(
         self,
         presses: Sequence[int | None],
-        roll: float,
+        detents: int,
         started_by: c.Source | None,
         engage_from: float = -math.inf,
     ) -> Trim:
@@ -200,15 +179,7 @@ class TrimState:
                 cancel = self.cancelled = True
             elif self.count == 2 and not self.cancelled and t >= engage_from:
                 engage = True
-        return Trim(engage and not cancel, cancel, self._stance(roll))
-
-    def _stance(self, roll: float) -> int:
-        if abs(roll) <= TRIM_DEADBAND:
-            return 0
-        self.carry += self.wheel.gain * roll
-        steps = math.trunc(self.carry / self.wheel.step)
-        self.carry -= steps * self.wheel.step
-        return steps * self.wheel.step
+        return Trim(engage and not cancel, cancel, detents * self.wheel.step)
 
 
 class Device(Protocol):
@@ -428,7 +399,7 @@ class LiveStick:
         self.clock, self.stale_ns = clock, ns(stale_s)
         self.wheel = wheel or TrimWheel()
         self.trimmed = TrimState(self.wheel, self.stale_ns)
-        self.heard: tuple[list[int | None], float] = ([], 0.0)
+        self.heard: tuple[list[int | None], int] = ([], 0)
         self.engage_from = math.inf
         self.loops = self.stale = 0
         self.counted = (clock(), 0)
