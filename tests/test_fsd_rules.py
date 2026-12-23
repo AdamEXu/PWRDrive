@@ -137,7 +137,7 @@ def test_our_zone_is_told_from_the_bumpers_on_either_side_of_the_field(rig):
 
 
 @pytest.mark.parametrize("start", ((8.0, 1.5), (5.9, 6.2), (3.99, 0.64)))
-def test_a_loaded_robot_engaged_outside_shoots_only_once_all_of_it_is_home(rig, start):
+def test_engaged_outside_it_passes_or_goes_home_but_never_shoots_from_there(rig, start):
     rig.pilot.disengage()
     rig.state = rig.sim.reset(3)
     rig.sim.start_match()
@@ -146,8 +146,131 @@ def test_a_loaded_robot_engaged_outside_shoots_only_once_all_of_it_is_home(rig, 
     fired = list(shots(rig, 14.0))
     assert len(fired) >= 3
     for pose, at_hub, e in fired:
-        assert at_hub and e.data[2]
-        assert reaches(rig.side, pose)[1] < LINE
+        assert e.data[2] == at_hub
+        assert not at_hub or reaches(rig.side, pose)[1] < LINE
+
+
+def no_jams(config: Config) -> Config:
+    never = {"jam_intake_rate": 0.0, "jam_end_rate": 0.0, "jam_shover_rate": 0.0}
+    return config.model_copy(update={
+        "mechanism": config.mechanism.model_copy(update=never),
+        "intake": config.intake.model_copy(update={"jam_slow_extra": 0.0}),
+    })  # fmt: skip
+
+
+def at(side: str, elapsed: float, off_first: bool, seed: int = 5) -> Rig:
+    """A match that has got to `elapsed`, with our hub the one that is off in SHIFT 1 or not."""
+    rig = Rig(seed, no_jams(alone(side)))
+    fsm = rig.sim._fsm
+    fsm.game_data, fsm.game_data_latched = "RB"[(side == "blue") == off_first], True
+    rig.sim._match_start_tick -= round(elapsed * 50)
+    rig.step()
+    assert rig.pilot.engage(rig.state) == ""
+    return rig
+
+
+class Seen:
+    """What went through the robot: when each ball was taken in, launched at the hub and counted."""
+
+    def __init__(self, rig: Rig, seconds: float):
+        self.taken, self.launched, self.counted, self.wasted = [], [], [], []
+        self.elsewhere, self.inside = [], []
+        for _ in range(round(seconds * 50)):
+            before = rig.state
+            rig.step()
+            now, pose = float(rig.state.match.elapsed), before.robot_pose[0]
+            near, far = reaches(rig.side, pose)
+            home = near < LINE
+            self.inside.append((now, home, int(rig.state.robot_hopper[0]), far < LINE))
+            for e in rig.sim.last_events:
+                kind = getattr(e, "kind", "")
+                if kind == "CAPTURE":
+                    self.taken.append((now, home))
+                elif kind == "FIRED":
+                    fl = rig.sim._shooting._flights[-1]
+                    hub = rig.pilot.hub_xy
+                    if ballistics.opening_pass(fl.p0, fl.v0, hub, 1.8288, 1.2)[0]:
+                        assert reaches(rig.side, pose)[1] < LINE
+                        self.launched.append(now)
+                    else:
+                        self.elsewhere.append(now)
+                elif kind == "ARRIVAL":
+                    (self.counted if e.data[2] else self.wasted).append(now)
+                elif kind == "MISSED":
+                    self.wasted.append(now)
+
+
+def played(side: str, *args, seconds: float) -> Seen:
+    rig = at(side, *args)
+    rig.side = side
+    return Seen(rig, seconds)
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_the_first_balls_are_launched_before_the_hub_comes_on_and_count_just_after(side):
+    seen = played(side, 44.0, True, seconds=16.0)
+    assert any(t < 55.0 for t in seen.launched)
+    assert sum(55.0 <= t < 58.0 for t in seen.counted) >= 2
+    assert not seen.wasted
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_it_shoots_until_the_grace_period_ends_and_is_empty_by_then(side):
+    seen = played(side, 46.0, False, seconds=14.0)
+    assert any(t > 55.0 for t in seen.counted)
+    assert not seen.wasted
+    assert all(n == 0 for t, _, n, whole in seen.inside if whole and t > 58.0)
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_nothing_is_inside_when_the_match_ends(side):
+    seen = played(side, 150.0, True, seconds=9.9)
+    assert seen.counted and not seen.wasted
+    assert max(t for t, _ in seen.taken) < 160.0 - 2.0
+    assert seen.inside[-1][2] == 0
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_it_leaves_our_zone_only_once_it_is_empty(side, monkeypatch):
+    rig = at(side, 32.0, False)
+    rig.side = side
+    monkeypatch.setattr(rig.pilot.goals, "stock", lambda state, avoid=(): 0)
+    assert rig.state.robot_hopper[0] == 3
+    seen = Seen(rig, 12.0)
+    left = [t for t, home, _, _ in seen.inside if not home]
+    assert left and next(n for t, _, n, _ in seen.inside if t == left[0]) == 0
+    assert len([t for t in seen.launched if t < left[0]]) >= 3 and not seen.wasted
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_a_ball_still_inside_when_the_hub_stops_counting_goes_to_our_side(side):
+    rig = at(side, 58.5, False)
+    rig.side = side
+    rig.place(*ours(side, 1.6, 5.6), 0.0, 0.0)
+    down: list = []
+    fired = list(shots(rig, 6.0, down))
+    assert len(fired) >= 3 and not any(at_hub for _, at_hub, _ in fired)
+    assert len(down) >= 3 and all(ours(side, x, y)[0] < LINE for x, y in down)
+
+
+def test_the_intake_runs_only_for_balls_that_will_be_launched_to_some_use(monkeypatch):
+    rig = at("blue", 32.0, False)
+    pilot = rig.pilot
+    for spot, clock, use in (
+        ((2.0, 4.0), 32.0, True),  # at home, hub on
+        ((2.0, 4.0), 57.0, False),  # at home, counted too late
+        ((2.0, 4.0), 74.0, False),  # at home, counted too early
+        ((2.0, 4.0), 77.5, True),  # at home, in the hub just after it comes on
+        ((3.9, 4.0), 32.0, False),  # across the line
+        ((8.0, 1.5), 60.0, True),  # outside, a pass
+        ((6.2, 4.0), 60.0, False),  # outside, the hub in the way
+        ((8.0, 1.5), 32.0, True),
+        ((8.0, 1.5), 155.0, False),  # nobody gets to shoot that one any more
+        ((2.0, 4.0), 159.0, False),
+    ):
+        monkeypatch.setattr(pilot, "_ahead", lambda after, spot=spot: spot)
+        state = SimpleNamespace(match=told(clock, RED))
+        assert pilot._useful(state, 2.2) == use, (spot, clock)
 
 
 @pytest.fixture
@@ -172,23 +295,15 @@ def test_with_the_hub_off_balls_are_passed_home_past_the_hub_without_a_foul(side
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_a_loaded_robot_at_home_waits_there_when_the_hub_is_about_to_come_on(side, monkeypatch):
-    monkeypatch.setattr(shifts, "hub", lambda match, side: shifts.Hub(False, 6.0))
+def test_with_the_hub_about_to_come_on_it_waits_at_home_with_nothing_inside(side, monkeypatch):
+    monkeypatch.setattr(shifts, "hub", lambda match, side: shifts.Hub(False, 7.0))
     monkeypatch.setattr(shifts, "pays", lambda match, side, after: False)
-    rig = Rig(5, alone(side))
+    rig = Rig(5, no_jams(alone(side)))
+    rig.side = side
     rig.pilot.engage(rig.state)
-    for _ in range(200):
-        rig.step()
-        assert reaches(side, rig.state.robot_pose[0])[1] < LINE + 0.1
-    assert rig.state.robot_hopper[0] >= 3
-
-
-@pytest.mark.parametrize("side", SIDES)
-def test_with_the_hub_off_nothing_is_launched_from_home(side, hub_off):
-    rig = Rig(6, alone(side))
-    rig.pilot.engage(rig.state)
-    for pose, at_hub, _ in shots(rig, 6.0):
-        assert not at_hub and reaches(side, pose)[0] > LINE
+    seen = Seen(rig, 8.0)
+    assert not seen.launched and not seen.taken and len(seen.elsewhere) == 3
+    assert all(home for _, home, _, _ in seen.inside) and seen.inside[-1][2] == 0
 
 
 def test_a_recording_keeps_where_the_turret_was_pointed(tmp_path):
@@ -251,6 +366,10 @@ def test_the_window_says_whose_hub_it_is_and_why_the_robot_does_what_it_does(rig
     assert shown["fsd_status"].endswith(f": hub on, {left} s left")
     assert shown["fsd_detail"][1] == f"our hub ({name}) ON, {left} s left"
     assert shown["fsd_detail"][2].startswith(name)
+    x = rig.state.fuel_pos[(rig.state.fuel_state == 0) & (rig.state.fuel_pos[:, 2] < 0.3), 0]
+    ours_ = int(((x if rig.side == "blue" else LENGTH - x) < LINE).sum())
+    count, through = (int(word.split()[0]) for word in shown["fsd_detail"][0].split(", "))
+    assert abs(count - ours_) <= 1 and through == rig.state.robot_hopper[0]
     x0, _, x1, _, on, _ = shown["fsd_hub"]
     assert on and x0 < rig.pilot.hub_xy[0] < x1
     assert (shown["fsd_zone"][0] == 0.0) == (rig.side == "blue")

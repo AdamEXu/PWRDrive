@@ -151,15 +151,18 @@ class Rules:
         x, _, yaw = (float(v) for v in st.robot_pose[0])
         reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
         still = bool(self._ours(x - reach if self.side else x + reach))
+        path = self.rig.sim._intake._path_state  # noqa: SLF001
+        stuck = sum(path.get(b) in (PathState.JAMMED_INTAKE, PathState.JAMMED_END) for b in held)
         if legal and not still:
-            for b in held:
-                self.count["inside_left_zone"] += self.taken.get(b, False)
-                self.taken[b] = False
+            late = sum(self.taken.get(b, False) for b in held)
+            self.count["inside_left_zone"] += late
+            self.count["left_zone_stuck"] += late if stuck else 0
+            self.taken.update(dict.fromkeys(held, False))
         if legal and not on and now - DT < self.off_at + COUNTS_S - 1.0 <= now:
             self.count["inside_hub_off"] += len(held)
+            self.count["hub_off_stuck"] += len(held) if stuck else 0
         if now - DT < 160.0 - DT <= now:
             self.count["inside_at_end"] += len(held)
-        path = self.rig.sim._intake._path_state  # noqa: SLF001
         for b in held:
             if path.get(b) is PathState.READY:
                 self.ready[b] += 1
@@ -193,7 +196,8 @@ class Rules:
         keys = ("hub_legal_on", "hub_legal_off", "hub_illegal_on", "hub_illegal_off", "hub_across",
                 "wasted", "wasted_outside", "wasted_hub_off", "wasted_missed", "passes",
                 "passed_off", "pushed_off", "passed_on", "pushed_on", "brought_scored",
-                "inside_left_zone", "inside_hub_off", "inside_at_end", "held_back",
+                "inside_left_zone", "left_zone_stuck",
+                "inside_hub_off", "hub_off_stuck", "inside_at_end", "held_back",
                 "others_illegal")  # fmt: skip
         return {k: c[k] for k in keys} | {
             "credited": len(self.credited),
@@ -573,7 +577,9 @@ RULES = {
     "brought_scored": "of all moved, later scored by us",
     "share_scored": "  percent",
     "inside_left_zone": "taken in at home, still inside on leaving it",
+    "left_zone_stuck": "  behind a jam",
     "inside_hub_off": "inside at home when the hub stops counting",
+    "hub_off_stuck": "  behind a jam",
     "inside_at_end": "inside at the end of the match",
     "held_back": "at the muzzle for over 0.5 s",
     "others_illegal": "other robots, into their hub from outside",

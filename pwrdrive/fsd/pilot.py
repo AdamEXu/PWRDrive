@@ -37,6 +37,7 @@ BACK_OUT_SPEED = 1.2
 SHOVE_TICKS = 75  # that the other robots are left out of the plan when they box this one in
 TURN_WEIGHT, SQUARE_WEIGHT = 0.35, 2.0  # of the heading, in the open and at a trench
 TRENCH_AHEAD = 12  # path points
+LEFT_TRENCH = 0.6  # m from a trench at which a robot crosswise in it may turn
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 UPRIGHT = 0.8
@@ -46,12 +47,14 @@ UNCLOG_TICKS = 3  # one ball back out of the intake
 FLIGHT_S = 1.2  # s a ball is in the air, about
 WAIT_S = 1.0  # s a ball at the muzzle may wait for our hub to come on
 AGAIN_S = 0.4  # s after a ball is due in which it can still leave, should it be late
-LINE_UP_S = 1.0  # s kept for lining up on the first ball at home
+LINE_UP_S = 2.0  # s kept for lining up on the first ball at home
 OUT_AND_BACK = 9.0  # s below which leaving our zone for more balls is not worth it
 ENOUGH = 6  # balls on our side worth driving home for while our hub pays
 EACH_S = 1.5  # s that scoring one of them takes
 LAST_PASS = 12.0  # s before the end of the match after which a pass is of no more use
 STANDOFF = 0.8  # m from the first ball at which the robot waits for its time
+APPROACH_S = 0.7  # s it takes from there
+NONE_LEFT_TICKS = 50  # without a ball to be had on our side before the robot leaves for more
 AT_WALL = 0.12  # m from its goal at which a robot up against a wall has arrived
 WALL_SPEED = 0.6
 TAKEN = 0.95  # m from its centre: a ball another robot is about to take or stands on
@@ -106,7 +109,7 @@ class Pilot:
         self.plan: Plan | None = None
         self.now = shifts.Hub(True, 0.0)
         self._stock, self._last_pass, self._last_score = 0, -(10**9), -(10**9)
-        self._ticks = self._held = 0
+        self._ticks = self._held = self._none_left = 0
         self._slow = self._backing = self._shove = 0
         self._way_out = np.zeros(2)
         self._blocked_at: tuple[int, float, float] | None = None
@@ -114,9 +117,9 @@ class Pilot:
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
         self._stuck = self._fire = self._at_hub = self._shot_at_hub = False
         self._home, self._opens, self._aim = 0.0, 0.0, None
-        self._way = self.config.mechanism.transit_time  # s from the intake to the muzzle
+        self._way = self.config.mechanism.transit_time + 0.2  # s from the intake to the muzzle
         self._full = self.config.mechanism.path_capacity
-        self._collect = self._waited = False
+        self._collect = self._waited = self._crosswise = False
         self.in_zone = 0  # balls on the floor of our zone
         self._pushed = 0
         self._stuck_at = 0
@@ -147,6 +150,7 @@ class Pilot:
             self.why_off = why
             return why
         self.engaged, self.why_off = True, ""
+        self._waited = True  # what is inside already says nothing about how long a ball takes
         self.goal = self.beyond = self.path = None
         self.plan = None
         self._ticks = self._slow = self._backing = self._shove = 0
@@ -193,7 +197,7 @@ class Pilot:
         self._point(state, x, y)
         if self.goal is not None and self._reached(state, x, y):
             self._advance(state, True, "")
-        self._slow = self._slow + 1 if speed < BLOCKED_SPEED else 0
+        self._slow = self._slow + 1 if speed < BLOCKED_SPEED and not self._waiting() else 0
         if self._slow * DT >= BLOCKED_S and self.goal is not None:
             self._avoid.append((state.tick, self.goal.xy))
             self._advance(state, False, "blocked")
@@ -252,22 +256,28 @@ class Pilot:
         to_end = shifts.END - float(state.match.elapsed)
         last = hub.on and hub.left > to_end - 1.0
         closes = hub.left - self._way if last else hub.left + shifts.GRACE - lead
+        self._none_left = 0 if self._stock else self._none_left + 1
         left, stock = closes - home, self._stock
         if self.plan is Plan.SCORE:
             if hub.on:
-                stay = stock > 0 and closes > 0.0
+                stay = self._none_left < NONE_LEFT_TICKS and closes > 0.0
             else:
                 stay = stock > 0 and self._opens < OUT_AND_BACK
-            stay |= self._held > 0 or to_end < OUT_AND_BACK
+            stay |= (self._held > 0 and not self._stuck) or to_end < OUT_AND_BACK
         elif hub.on:
             stay = stock > 0 and left > 0.0
             stay &= stock >= ENOUGH or left < LINE_UP_S + EACH_S * (stock + 1) or self.plan is None
         else:
-            stay = stock > 0 and self._opens < home + LINE_UP_S
+            stay = stock > 0 and self._opens < (home + LINE_UP_S if home else OUT_AND_BACK)
         plan = Plan.SCORE if stay else Plan.PASS
         if plan is not self.plan:
             self.plan = plan
             self.goal = self.beyond = self.path = None
+
+    def _waiting(self) -> bool:
+        """Whether it is too early for the first ball at home."""
+        at_ball = self.goal is not None and self.goal.kind is Kind.PICKUP
+        return self.plan is Plan.SCORE and at_ball and self._opens > APPROACH_S + DT
 
     def _avoided(self, state) -> list[tuple[float, float]]:
         return [xy for t, xy in self._avoid if state.tick - t < 250]
@@ -366,7 +376,7 @@ class Pilot:
         self.goal, self.beyond = self.beyond, None
         self.path = None
 
-    def _pick(self, start, heading, state, robots, dist) -> Goal:
+    def _pick(self, start, heading, state, robots, dist) -> Goal | None:
         avoid = self._avoided(state)
         auto = int(state.match.match_state) == 1
         ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid)
@@ -396,6 +406,8 @@ class Pilot:
             heading = np.array((vx, vy)) / speed if speed > 0.5 else None
             here = f.distances(x, y, cost)
             self.goal = self._pick((x, y), heading, state, robots, here)
+            if self.goal is None:
+                return
         to_goal = f.distances(*self.goal.xy, cost)
         near = self.goal.distance(x, y)
         settled = self.beyond is not None and near < 1.2
@@ -432,9 +444,6 @@ class Pilot:
                 cap[gap < 0.9] = PICKUP_SPEED
                 if g.face is not None:
                     cap[gap < 0.4] = WALL_SPEED
-        if self._opens > 0.0 and self.plan is Plan.SCORE and self.goal.kind is Kind.PICKUP:
-            left = self.goal.distance(*self._now) - STANDOFF
-            cap = np.minimum(cap, max(left, 0.0) / self._opens)
         room = np.array([self.field.solid_clearance(*q) for q in pts])
         open_ = np.array([not self.field.trench_at(*q, 0.3) for q in pts])
         beside = np.maximum(BESIDE_SPEED + 6.0 * (room - 0.55), BESIDE_SPEED)
@@ -459,6 +468,9 @@ class Pilot:
     def _follow(self, state, x, y, yaw, robots) -> Drive:
         i = self.robot
         p, vel = self._straight_in(x, y, yaw) or self.path, state.robot_vel[i, [0, 1, 5]]
+        if self._waiting():
+            left = max(self.goal.distance(x, y) - STANDOFF, 0.0)
+            p = replace(p, v=np.minimum(p.v, left / (self._opens - APPROACH_S)))
         vel = vel.astype(float)
         last = self._sent
         shoot = self._fire
@@ -610,7 +622,9 @@ class Pilot:
     def _heading(self, p: Path, k: int, x, y, yaw) -> float:
         """Face along the path; square to a trench, which is too narrow to turn in, either way
         round: backing through beats stopping to turn. Already crosswise in one, stay crosswise."""
-        if self.field.trench_at(*self._now, 0.3) and abs(math.cos(yaw)) < 0.7:
+        margin = LEFT_TRENCH if self._crosswise else 0.3
+        self._crosswise = self.field.trench_at(*self._now, margin) and abs(math.cos(yaw)) < 0.7
+        if self._crosswise:
             return math.copysign(math.pi / 2, math.sin(yaw))
         if self._square(p, k, x, y):
             return 0.0 if math.cos(yaw) >= 0.0 else math.pi
