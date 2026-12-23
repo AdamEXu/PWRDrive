@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 import mujoco
 import numpy as np
 
-from pwrdrive.bump_shape import bump_shape
+from pwrdrive.core.bump_shape import bump_shape
 from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
 
 if TYPE_CHECKING:

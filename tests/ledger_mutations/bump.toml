@@ -211,7 +211,7 @@ tests = [
   "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
   "tests/test_bump_profile.py::test_no_part_of_the_default_fields_bumps_is_off_the_cad",
 ]
-file = "pwrdrive/bump_shape.py"
+file = "pwrdrive/core/bump_shape.py"
 old = '''top = float(bump["crest_x"]) / 2.0'''
 new = '''top = 0.05'''
 breaks = "the crest is 100 mm wide again"
@@ -241,7 +241,7 @@ row = "-"
 tests = [
   "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
 ]
-file = "pwrdrive/bump_shape.py"
+file = "pwrdrive/core/bump_shape.py"
 old = '''height - run * tan)'''
 new = '''0.0)'''
 breaks = "the ramps reach the carpet, without the toe's lip"
@@ -275,7 +275,7 @@ row = "-"
 tests = [
   "tests/test_bump_profile.py::test_the_old_field_still_has_the_bumps_its_recordings_were_made_on",
 ]
-file = "pwrdrive/bump_shape.py"
+file = "pwrdrive/core/bump_shape.py"
 old = '''BumpShape(height / tan, 0.05, height, 0.0)'''
 new = '''BumpShape(height / tan, 0.004, height, 0.0)'''
 breaks = "the old field file gets the new crest"

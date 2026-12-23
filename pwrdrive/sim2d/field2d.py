@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.bump_shape import bump_shape
+from pwrdrive.core.bump_shape import bump_shape
 from pwrdrive.core.model import trench_legs
 
 from .dynamics import FLOAT

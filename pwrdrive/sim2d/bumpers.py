@@ -15,7 +15,7 @@ from pathlib import Path
 import numba as nb
 import numpy as np
 
-from pwrdrive.bump_shape import bump_shape
+from pwrdrive.core.bump_shape import bump_shape
 from pwrdrive.config.models import DomainRandomization, RobotParams
 from pwrdrive.dynamics import from_robot_params
 
