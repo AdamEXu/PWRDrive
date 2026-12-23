@@ -259,7 +259,8 @@ A 0.5 m/s approach — the speed a driver uses when they are trying not to launc
 grounds out on the crest at x = 4.608 with **90% of the robot's weight measured on the frame
 box** and the wheels off the ramp. Three seconds of full forward command move it 5 mm.
 
-It is not a frozen state: reversing drives it off (4.10 m back), and so does rocking at
+On the old bump it is not a frozen state (on the new one it is, §6): reversing drives it off
+(4.10 m back), and so does rocking at
 0.5 Hz. Reversing works because it walks the CoM back off the pivot, which loads the rear
 wheels, which buys the traction to keep going. Strafing alone does not free it.
 
@@ -368,10 +369,38 @@ In rough order of how much the model depends on it:
    same defect as item 1.
 3. **How often a crossing strands the robot**, and at what approach speed. The model's cliff
    is sharp — 0/20 at 0.5 m/s, 20/20 at 1.0 — and real experience will be messier.
-4. **How a stranded robot gets off**, and how long it takes. The model says reverse and
+4. **How a stranded robot gets off**, and how long it takes. On the old bump the model said reverse and
    0.5 Hz rocking work and strafing does not; `bump_drag_mu` is the constant that decides it
    and it is a materials-handbook number, not a measurement.
 5. **How often the arm is really dragged over a bump**, which is the ASSUMED denominator in
    `bump_strikes_to_destroy`. One sentence from Adam replaces it and nothing else moves.
 6. **Whether the frame underside is really 60 mm**, measured on the built robot with the
    battery in. The wheels hang 17 mm short of the ramps at 60 mm, and not at all from 77 mm up.
+
+---
+
+## 6. On the bump as it is
+
+Same scenarios in MuJoCo on the old and the new bump, 2026-12. "Old" also had the belly's drag at
+the centre of mass.
+
+| | old | new |
+|---|---|---|
+| crossings at 0.5 m/s that stop on the crest | 24 of 48 | 33 of 48 |
+| crossings at 1, 2 and 3 m/s that stop | 0 of 144 | 0 of 144 |
+| seconds to cross at 1, 2 and 3 m/s | 2.19, 1.27, 1.01 | 2.26, 1.33, 1.07 |
+| robots set down within 10 cm of the crest that no full command frees | 32 of 154 | 14 of 154 |
+| robots shoved onto it that cannot leave | 0 of 48 | 0 of 48 |
+| balls at 3 m/s that get over | 12 of 12 | 0 of 12 |
+| balls let down on the crest that stay there | 24 of 24 | 0 of 24 |
+
+A sharper crest reaches higher between the wheels, so more slow crossings stop: square and at 15° all
+of them, at 30° half, at 45° one in eight. What the old top got wrong is where a robot can be stuck.
+It held robots as far as 5 cm to either side of the middle. Now all 14 were set down on the middle
+itself, and a square robot is free from about 2 cm off it.
+
+A square crawl stops 14 mm short of the middle, inside that zone, and then neither reversing nor
+rocking frees it, where on the old bump both did (§4.5). With `bump_drag_mu` at 0.10, the low end of
+its range, a robot 10 mm short does come off, so this rests on a number nobody has measured.
+The wheels' friction on the bump stays at 1.2 (§4.7): the only outside figure found, 0.31 for one
+tread, is too weak a source to replace it.
