@@ -19,7 +19,7 @@ from pwrdrive.belief.bumpers import Noise, Out
 from pwrdrive.config.models import RobotSightConfig
 from pwrdrive.core.model import trench_legs
 from pwrdrive.dash_sim import contract as c
-from pwrdrive.fakerobot.robot_tracks import UNREAD, BumperDetection, SightTracker
+from pwrdrive.fakerobot.robot_tracks import COLOURS, BumperDetection, SightTracker
 from pwrdrive.perception.calibration import CAMERA_CALIB
 from pwrdrive.perception.robot_detect import StaticBox, band_cov, reject_static
 from pwrdrive.render.cameras import CAMERA_ORDER, reconciled_mounts
@@ -94,6 +94,7 @@ class RobotSight:
         self.slow = self.rng.standard_normal((len(self.cams), n, 2))
         self.blind_until = np.full((len(self.cams), n), -math.inf)
         self.lookalike_until = -math.inf
+        self.shown = np.zeros(n)  # each robot's best chance of a detection in the last frame
 
         self.tracker = SightTracker(self.c, self.length, self.width)
         self.t = 0.0  # never goes back, unlike sim_time
@@ -118,8 +119,8 @@ class RobotSight:
             self._expose(state.robot_pose)
         self.ticks += 1
         while self.queue and self.queue[0][0] <= self.t + 1e-9:
-            _, t, ego, seen = self.queue.popleft()
-            self.tracker.cycle(t, self._detections(seen), lambda xy, ego=ego: self._chance(ego, xy))
+            _, t, ego, out = self.queue.popleft()
+            self.tracker.cycle(t, self._detections(out), lambda xy, ego=ego: self._chance(ego, xy))
 
     def estimate(self) -> list[c.DetectedRobot]:
         return self.tracker.estimate(self.t)
@@ -141,8 +142,8 @@ class RobotSight:
                         self._noise(dt), self.wear, self.solid)  # fmt: skip
         lag = np.clip(self.rng.normal(self.c.latency, self.c.latency_sigma), *self.c.latency_range)
         self.arrived = max(self.arrived, self.t + float(lag))
-        seen = out[out[..., Out.SEEN] > 0]
-        self.queue.append((self.arrived, self.t, poses[self.us].copy(), seen))
+        self.shown = out[..., Out.P].max(axis=0)
+        self.queue.append((self.arrived, self.t, poses[self.us].copy(), out))
 
     def _noise(self, dt: float) -> np.ndarray:
         shape = self.slow.shape[:2]
@@ -194,9 +195,10 @@ class RobotSight:
                         np.zeros((len(self.cams), n, b.NOISES)))  # fmt: skip
         return 1.0 - np.prod(1.0 - out[:, : len(xy), Out.P], axis=0)
 
-    def _detections(self, seen: np.ndarray) -> list[BumperDetection]:
+    def _detections(self, out: np.ndarray) -> list[BumperDetection]:
         found = []
-        for row in seen:
+        for camera, robot in np.argwhere(out[..., Out.SEEN] > 0):
+            row = out[camera, robot]
             x, y = float(row[Out.X]), float(row[Out.Y])
             margin = ROBOT_CLEARANCE
             if not (margin < x < self.length - margin and margin < y < self.width - margin):
@@ -206,14 +208,14 @@ class RobotSight:
             pointed = row[Out.PERIOD] > 0.0
             found.append(BumperDetection(
                 body_xy=np.full(2, np.nan), field_xy=np.array([x, y]),
-                cov=band_cov(los, along, cross, 0.0), alliance=UNREAD,
+                cov=band_cov(los, along, cross, 0.0), alliance=COLOURS[int(row[Out.ALLIANCE])],
                 visible_fraction=float(row[Out.VISIBLE]), confidence=float(row[Out.P]),
                 range_m=float(row[Out.RANGE]), bearing_rad=los, elevation=0.0,
                 n_cols=int(row[Out.PIXELS]), estimator="bumpers", sigma_along=along,
                 sigma_cross=cross, field_bearing_rad=los, slow=slow,
                 heading=float(row[Out.HEADING]) if pointed else None,
                 heading_sigma=float(row[Out.HEADING_SIGMA]), period=float(row[Out.PERIOD]),
-                colour=int(row[Out.ALLIANCE]),
+                colour=int(row[Out.ALLIANCE]), robot=int(robot),
             ))  # fmt: skip
         return reject_static(found, self.solids, ROBOT_CLEARANCE)
 

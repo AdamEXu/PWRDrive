@@ -23,7 +23,7 @@ FULL_TURN = 2 * math.pi
 COASTING_S = 0.15
 MAX_VOTES = 15
 MIN_GAP = 0.5  # m, no two robots' centres come this close
-UNREAD = "any"  # RobotTracker tells detections apart by this name; the colour vote is kept here
+COLOURS = ("unread", "red", "blue")  # RobotTracker fuses only what has the same name
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,7 @@ class BumperDetection(RobotDetection):
     heading_sigma: float = 0.0
     period: float = 0.0
     colour: int = c.Alliance.UNKNOWN
+    robot: int = -1  # whose bumper it really is: for measuring the tracker, which never reads it
 
 
 @dataclass
@@ -46,6 +47,7 @@ class Memory:
     spin: float = 0.0
     period: float = 0.0  # 0: no heading
     heading_t: float = -math.inf
+    robot: int = -1  # of the last detection
 
     def alliance(self, needed: int) -> int:
         if abs(self.votes) < needed:
@@ -92,6 +94,16 @@ class SightTracker(RobotTracker):
         tr.x, tr.P, tr.t = f @ tr.x, f @ tr.P @ f.T + noise, t
         self._clip(tr)
 
+    def _clip(self, tr: RobotTrack) -> None:
+        """RobotTracker's limits, reached by scaling axes: capping its entries one by one can
+        leave a matrix that is no covariance."""
+        age, v = max(tr.age, 0.0), float(np.hypot(*tr.vel))
+        reach = min(self.cfg.vmax * age, v * age + self.cfg.amax * age * age / 2)
+        place = np.minimum(np.diag(tr.P_meas) + reach**2, np.square(self.cfg.field))
+        most = np.append(place, [self.cfg.vmax**2] * 2)
+        scale = np.sqrt(np.minimum(1.0, most / np.diag(tr.P)))
+        tr.P = scale[:, None] * tr.P * scale
+
     def predict(self, t: float) -> None:
         for tr in self.tracks:
             if t - tr.t_meas > COASTING_S:
@@ -99,12 +111,21 @@ class SightTracker(RobotTracker):
             self._advance(tr, t)
 
     def _associate(self, d: BumperDetection, claimed: set[int]) -> RobotTrack | None:
-        if d.colour:
-            needed = self.c.colour_votes
-            claimed = claimed | {
-                k for k, m in self.memory.items() if m.alliance(needed) == 3 - d.colour
-            }
-        return super()._associate(d, claimed)
+        """The likeliest track, if likelier than a robot not tracked yet: a gate in sigmas alone
+        lets a long lost track take over whoever drives by."""
+        best, best_score = None, 2.0 * math.log(2 * math.pi * self.c.new_density)
+        for tr in self.tracks:
+            known = self.memory[tr.track_id].alliance(self.c.colour_votes)
+            if tr.track_id in claimed or (known and d.colour and known != d.colour):
+                continue
+            (a, h), (_, b) = tr.P[:2, :2] + d.cov
+            x, y = d.field_xy - tr.x[:2]
+            det = a * b - h * h
+            far = (b * x * x - 2 * h * x * y + a * y * y) / det
+            score = -far - math.log(det)
+            if far < self.cfg.gate_chi2 and score > best_score:
+                best, best_score = tr, score
+        return best
 
     def _spawn(self, d: BumperDetection, t: float) -> None:
         if any(np.linalg.norm(tr.pos - d.field_xy) < MIN_GAP for tr in self.tracks):
@@ -128,6 +149,7 @@ class SightTracker(RobotTracker):
 
     def _remember(self, tr: RobotTrack, d: BumperDetection, t: float) -> None:
         m = self.memory[tr.track_id]
+        m.robot = d.robot
         if d.colour:
             step = 1 if d.colour == c.Alliance.RED else -1
             m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + step))

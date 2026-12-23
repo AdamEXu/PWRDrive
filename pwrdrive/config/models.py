@@ -1619,7 +1619,8 @@ class RobotSightConfig(BaseModel):
 
     # Tracker (pwrdrive/fakerobot/robot_tracks.py).
     gate_chi2: float = 11.8  # 3 sigma
-    accel_psd: float = 4.0  # m^2/s^3, how fast another robot's velocity wanders
+    new_density: float = 0.06  # 1/m^2, how readily a detection is taken for an untracked robot
+    accel_psd: float = 2.5  # m^2/s^3, how fast another robot's velocity wanders
     coast_tau: float = 0.8  # s, an unseen robot's estimated velocity dies out this fast
     init_vel_sigma: float = 2.0  # m/s, robot_detect.TrackerConfig
     confirm_hits: int = 4  # frames with a detection before a track is listed
@@ -1632,7 +1633,7 @@ class RobotSightConfig(BaseModel):
     exist_gain: float = 0.35  # share of the remaining doubt a detection removes
     exist_tau: float = 2.5  # s, existence fades this fast while nobody can look
     miss_weight: float = 0.08  # how much a miss counts where a robot should have been seen
-    conf_sigma: float = 0.6  # m, position sigma that halves the confidence
+    conf_sigma: float = 0.8  # m, position sigma that halves the confidence
     colour_votes: int = 5  # more reads of one colour than the other before the alliance is known
     velocity_sigma: float = 1.5  # m/s, a worse velocity is unknown
     heading_s: float = 0.5  # s, a heading older than this is unknown
