@@ -1688,9 +1688,9 @@ class Sim:
         # its shots are G407-refused until it drives home, which read as "shooting is
         # broken" in the first real session. Partial overlap counts as inside (that is
         # the manual's own G407 bar).
+        zones = fouls.alliance_zones(self._field, self._old)
         for i in range(self._n):
-            zone = self._field.alliance_zone(self._robot_alliance_name[i])
-            x_min, y_min, x_max, y_max = zone
+            x_min, y_min, x_max, y_max = zone = tuple(zones[self._sides[i]].round(4).tolist())
             bx0, by0, bx1, by1 = boxes[i]
             outside = bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max
             if outside:

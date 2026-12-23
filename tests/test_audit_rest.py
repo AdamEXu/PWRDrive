@@ -222,7 +222,7 @@ def _through_auto(held: bool) -> App:
             for k in (pygame.K_w, pygame.K_q, pygame.K_z, pygame.K_x):
                 app.down(k)
             pad.axes[0] = -1.0
-        yield 1150
+        yield 1300
 
     config = box_config(match={"strict_auto_lockout": True}, **DRIVERS)
     with pytest.MonkeyPatch.context() as mp:
@@ -243,7 +243,7 @@ def strict_controls_held() -> App:
 def _auto(app: App) -> tuple[int, int]:
     states = app.match_states()
     start, stop = states.index(AUTO), states.index(TELEOP)
-    assert stop - start == 1000, "AUTO is 20 s"
+    assert stop - start == 1150, "AUTO is 20 s and the pause 3 s"
     return start, stop
 
 
