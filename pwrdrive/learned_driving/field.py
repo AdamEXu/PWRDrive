@@ -25,6 +25,7 @@ from typing import NamedTuple
 import numpy as np
 
 from pwrdrive.config.models import RobotParams
+from pwrdrive.sim2d import physics
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIELD = REPO_ROOT / "assets" / "field" / "reefscape_2025.toml"
@@ -47,6 +48,10 @@ class FieldArrays(NamedTuple):
 
     length: float
     width: float
+    solid_v: np.ndarray  # structures, then a slab behind every wall, as `sim2d.physics.Field`
+    solid_h: np.ndarray
+    solid_n: np.ndarray
+    bump_box: np.ndarray  # (Z, 4) cx cy hx hy of the bumps
     bound: np.ndarray  # (B, 3) playing area is n.p <= offset
     poly_v: np.ndarray  # (O, V, 2) CCW vertices, padded by repeating the last
     poly_h: np.ndarray  # (O, V, 3) outward half-planes, padded likewise
@@ -90,6 +95,17 @@ def _half_planes(v: np.ndarray) -> np.ndarray:
     if np.any(v @ n.T > h[:, 2] + 1e-6):
         raise ValueError("field polygons must be convex")
     return h
+
+
+def _wall_slabs(boundary: np.ndarray) -> list[np.ndarray]:
+    """A metre-thick outline outside every edge of the anticlockwise, convex playing area."""
+    out = []
+    for p, q in zip(boundary, np.roll(boundary, -1, 0), strict=True):
+        d = (q - p) / np.linalg.norm(q - p)
+        away = np.array([d[1], -d[0]])
+        a, b = p - d, q + d
+        out.append(np.array([a, a + away, b + away, b]))
+    return out
 
 
 def _intersect(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -279,6 +295,7 @@ def load_field(
     for z, v in enumerate(zone_list):
         zone_v[z], zone_h[z] = pad(v, zmax), pad(zone_h_list[z], zmax)
 
+    solid = physics.solids([*polys, *_wall_slabs(boundary)])
     c = np.ascontiguousarray
     return FieldMap(
         name=raw["name"],
@@ -300,6 +317,12 @@ def load_field(
             zone_v=zone_v,
             zone_h=zone_h,
             zone_n=np.array([len(v) for v in zone_list], np.int64),
+            solid_v=solid[0],
+            solid_h=solid[1],
+            solid_n=solid[2],
+            bump_box=np.array(
+                [(*(v.min(0) + v.max(0)) / 2, *(v.max(0) - v.min(0)) / 2) for v in zone_list]
+            ).reshape(-1, 4),
             lane=c(lane),
             bump_mps=float(bump_mps),
             other_mps=float(other_mps),

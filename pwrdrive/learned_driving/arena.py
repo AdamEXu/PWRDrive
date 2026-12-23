@@ -21,10 +21,13 @@ See `arena_config` for the rules, the rewards and what training must not touch.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 import numpy as np
+
+from pwrdrive.sim2d.outlines import Detections, Outlines, outlines
+from pwrdrive.sim2d.robots import load_robots
 
 from . import arena_kernel as ak
 from . import kernel
@@ -51,7 +54,15 @@ class ArenaEnv:
         split: str = "train",
         autoreset: bool | None = None,
         threads: int = DEFAULT_THREADS,
+        detector: Callable[[Outlines], Detections] | None = None,
+        fuel: Callable[[ArenaEnv], np.ndarray] | None = None,
     ):
+        """`detector` is where the bumper-recognition model goes: what it reports is what drivers
+        see of each other. None: the true state with `ArenaRandomization`'s noise and dropouts.
+
+        `fuel` is where the ground heatmap of balls goes: called after every reset and step, its
+        (worlds, MAX_ROBOTS, ...) array becomes `env.fuel`. The arena has no balls, so there is no
+        truth to replace, and no observation of it: without `fuel`, `env.fuel` is None."""
         if split not in SEED_RANGES:
             raise ValueError(f"split must be one of {tuple(SEED_RANGES)}")
         if split == "held_out":
@@ -63,6 +74,11 @@ class ArenaEnv:
         self.split = split
         if self.config.lineup_weights[Lineup.UNSEEN] > 0 and split not in HELD_OUT_SPLITS:
             raise ValueError(f"{split!r} must not contain {[b.name for b in HELD_OUT_BEHAVIOURS]}")
+        if detector is not None and self.config.physics != "mujoco":
+            raise ValueError("a detector needs real outlines: ArenaConfig(physics='mujoco')")
+        self.detector = detector
+        self._see_fuel, self.fuel = fuel, None
+        self.robots = load_robots(*([self.config.robots] if self.config.robots else []))
         self.num_worlds = n = int(num_worlds)
         self.threads = int(threads)
         self.field = load_field(self.config.field_path, **self.config.field_options)
@@ -71,7 +87,7 @@ class ArenaEnv:
         )
         self._brains = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
         self._humans: HumanArrays | None = None
-        self._k = arena_kernel_config(self.config, self._brains)
+        self._k = self._kernel_config()
         self.state = np.zeros(n, ak.WORLD)
         self._ended = np.zeros(n, ak.EPISODE)
         self._obs = np.zeros((n, MAX_ROBOTS, ak.ARENA_OBS_SIZE), np.float32)
@@ -82,6 +98,11 @@ class ArenaEnv:
         self._terminated = np.zeros((n, MAX_ROBOTS), bool)
         self._truncated = np.zeros((n, MAX_ROBOTS), bool)
         self._ready = False
+
+    def _kernel_config(self):
+        return arena_kernel_config(
+            self.config, self._brains, self._humans, detected=self.detector is not None
+        )
 
     @property
     def brain(self) -> np.ndarray:
@@ -103,13 +124,35 @@ class ArenaEnv:
         for name, w in (("primary", primary), ("driver", driver), ("defender", defender)):
             if w is not None:
                 self._brains[name] = tuple(float(v) for v in w)
-        self._k = arena_kernel_config(self.config, self._brains, self._humans)
+        self._k = self._kernel_config()
 
     def set_humans(self, humans: HumanArrays) -> None:
         """Other human-like robots than the game file describes, such as `human_population`'s. What
         is drawn per robot applies from its next world on, the rest at once."""
         self._humans = humans
-        self._k = arena_kernel_config(self.config, self._brains, humans)
+        self._k = self._kernel_config()
+
+    def outlines(self) -> Outlines:
+        """The bumpers of every robot as they stand, for a detector or a drawing."""
+        s = self.state
+        pose, velocity = (np.stack([s[k] for k in names], -1) for names in (
+            ("x", "y", "yaw"), ("vx", "vy", "w"),
+        ))  # fmt: skip
+        return outlines(self.robots, s["b_kind"][:, 0], pose, velocity, s["n"])
+
+    def _look_for_fuel(self) -> None:
+        if self._see_fuel is not None:
+            self.fuel = np.asarray(self._see_fuel(self))
+            if self.fuel.shape[:2] != (self.num_worlds, MAX_ROBOTS):
+                raise ValueError("fuel must be (worlds, MAX_ROBOTS, ...)")
+
+    def _detect(self, mask: np.ndarray, first: bool) -> None:
+        d = self.detector(self.outlines())
+        ak.detected_batch(
+            self.state, self.field.arrays, self._k, mask, first,
+            *(np.ascontiguousarray(a, float) for a in (d.pose, d.velocity)),
+            np.ascontiguousarray(d.valid, bool), self._obs,
+        )  # fmt: skip
 
     def reset(
         self,
@@ -136,7 +179,10 @@ class ArenaEnv:
             raise ValueError(f"held-out behaviours are not available on split {self.split!r}")
         with thread_limit(self.threads):
             ak.reset_batch(self.state, self.field.arrays, self._k, seeds, kinds, self._obs)
+            if self.detector is not None:
+                self._detect(np.ones(n, bool), True)
         self._ready = True
+        self._look_for_fuel()
         return self._obs
 
     def step(
@@ -156,11 +202,14 @@ class ArenaEnv:
         if not np.isfinite(a).all():
             raise ValueError("actions must be finite")
         F = self.field.arrays
+        live = self.state["outcome"] == 0
         with thread_limit(self.threads):
             ak.step_batch(
                 self.state, F, self._k, a, self._obs, self._reward, self._terminated,
                 self._truncated,
             )  # fmt: skip
+            if self.detector is not None:
+                self._detect(live, False)
             done = self.state["outcome"] != 0
             if self.autoreset:
                 if done.any():
@@ -169,8 +218,11 @@ class ArenaEnv:
                         self.state, F, self._k, self._obs, self._final_obs, self._final_priv,
                         self._ended, hi - lo,
                     )  # fmt: skip
+                    if self.detector is not None:
+                        self._detect(done, True)
             else:
                 ak.record_batch(self.state, done, self._ended)
+        self._look_for_fuel()
         info = {"done": done, "final_obs": self._final_obs, "episodes": self._ended[done]}
         if self.autoreset:
             info["final_privileged"] = self._final_priv
@@ -248,7 +300,7 @@ def _mirror(S, M, F, K, obs):
             w.mark[:] = -1
             w.team[1:] = 1
         else:
-            ak.remember(w, 0)
+            ak.remember(w, 0, w.vx[0], w.vy[0], w.w[0])
         w.n = e.n + 1
         w.tick = e.tick
         w.x[0], w.y[0], w.yaw[0] = e.x, e.y, e.yaw

@@ -11,7 +11,6 @@ import json
 import math
 import tomllib
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 import numba as nb
@@ -21,6 +20,7 @@ from pwrdrive.config.models import DomainRandomization, RobotParams
 from pwrdrive.dynamics import from_robot_params
 
 from . import physics as ph
+from .outlines import Detections, Outlines, ground_truth, outlines
 from .robots import Robots, load_robots
 
 REPO = Path(__file__).resolve().parents[2]
@@ -88,38 +88,6 @@ def motor() -> ph.Motor:
         ceiling=p.battery_v_ceiling, lateral=p.module_lat_kp, max_vel=p.max_vel,
         max_omega=p.max_omega,
     )  # fmt: skip
-
-
-@dataclass(frozen=True)
-class Outlines:
-    """What is there to be recognised, for every robot in every world. All in field axes."""
-
-    pose: np.ndarray  # (W, R, 3) x, y, heading
-    velocity: np.ndarray  # (W, R, 3)
-    size: np.ndarray  # (W, R, 2) length and width over the bumpers
-    spans: np.ndarray  # (W, R, S, 4) x0, y0, x1, y1 on the outside of the bumper
-    state: np.ndarray  # (W, R, S) robots.GAP, SEEN or BLOCKED; -1 beyond the last span
-    present: np.ndarray  # (W, R) bool
-
-
-@dataclass(frozen=True)
-class Detections:
-    """What every robot knows of every other: [world, viewer, seen]."""
-
-    pose: np.ndarray  # (W, R, R, 3)
-    velocity: np.ndarray  # (W, R, R, 3)
-    size: np.ndarray  # (W, R, R, 2)
-    valid: np.ndarray  # (W, R, R)
-    source: str
-
-
-def ground_truth(outlines: Outlines) -> Detections:
-    """Stands in for the bumper-recognition model: every other robot, exactly, everywhere."""
-    w, r = outlines.present.shape
-    every = lambda a: np.broadcast_to(a[:, None], (w, r, *a.shape[1:])).copy()  # noqa: E731
-    valid = every(outlines.present) & outlines.present[:, :, None] & ~np.eye(r, dtype=bool)
-    return Detections(every(outlines.pose), every(outlines.velocity), every(outlines.size), valid,
-                      "ground truth")  # fmt: skip
 
 
 class BumperSim:
@@ -237,20 +205,8 @@ class BumperSim:
         return self.state
 
     def outlines(self) -> Outlines:
-        s, t = self.state, self.table
-        c, si = np.cos(s.pose[..., 2]), np.sin(s.pose[..., 2])
-        local = t.spans[s.kind]  # (W, R, S, 5)
-        out = np.empty((*local.shape[:3], 4))
-        for k in (0, 2):
-            x, y = local[..., k], local[..., k + 1]
-            out[..., k] = s.pose[..., None, 0] + c[..., None] * x - si[..., None] * y
-            out[..., k + 1] = s.pose[..., None, 1] + si[..., None] * x + c[..., None] * y
-        used = np.arange(local.shape[2]) < t.n_spans[s.kind][..., None]
-        return Outlines(
-            pose=s.pose.copy(), velocity=s.vel.copy(), size=t.size[s.kind], spans=out,
-            state=np.where(used, local[..., 4].astype(np.int8), np.int8(-1)),
-            present=np.arange(self.r) < s.n[:, None],
-        )  # fmt: skip
+        s = self.state
+        return outlines(self.table, s.kind, s.pose, s.vel, s.n)
 
     def observe(self) -> Detections:
         return self.detector(self.outlines())

@@ -25,6 +25,8 @@ from .arena_config import (
     Lineup,
 )
 from .baseline import BaselineConfig, _add_octagon
+from . import pose_error as pe
+from .bumper_tick import bodies, equip, world_fields
 from .config import TICK
 from .contact import (
     CONTACT,
@@ -164,6 +166,12 @@ R_POS_SIG, R_VEL_SIG, R_DROP, R_DROP_S = (
     _R["other_pos_sigma"], _R["other_vel_sigma"], _R["dropout_start"], _R["dropout_seconds"],
 )  # fmt: skip
 
+_TORQUE = np.array(
+    [_R[n] for n in ("drive_efficiency", "module_spread", "battery_v_oc", "battery_r_pack",
+                     "module_angle_deg")]
+)  # fmt: skip
+_POSE = np.array([_R[n] for n in pe.FIELDS])
+
 _BC = BaselineConfig()
 TRACK_Q = _BC.track_accel**2
 TRACK_RP, TRACK_RV = _BC.track_pos_sigma**2, _BC.track_vel_sigma**2
@@ -187,6 +195,8 @@ WORLD = np.dtype(
         ("tick", "i8"),
         ("n", "i8"),
         ("friction", "f8"),
+        *world_fields(_N),
+        *pe.world_fields(_N),
         # bodies
         *((name, "f8", (_N,)) for name in ("x", "y", "yaw", "vx", "vy", "w")),
         ("az", "f8", (_N, 4)),
@@ -456,6 +466,15 @@ def _equip(w, K, i):
     w.drop_p[i] = _draw(w, K, R_DROP)
     w.az[i] = _uni(w, -math.pi, math.pi)
     w.yaw[i] = _uni(w, -math.pi, math.pi)
+    B = K.bumpers[0]
+    if B.on:
+        ranges, noise = np.empty((5, 2)), np.empty((3, 4))
+        for k in range(5):
+            ranges[k] = K.rand[_TORQUE[k]]
+        kind = _pick(w, B.cdf)
+        for k in range(12):
+            noise[k // 4, k % 4] = _rnd(w)
+        equip(w, B, i, kind, ranges, noise)
 
 
 @njit
@@ -665,12 +684,33 @@ def reset_world(w, F, K, seed, lineup):
 
 
 @njit
+def _look(w, K, i, first):
+    """The estimate of its own pose robot `i` is given this decision."""
+    if not K.bumpers[0].pose_error:
+        return
+    if not first:
+        pe.look(w, i)
+        return
+    rand = np.empty((len(_POSE), 2))
+    for k in range(len(_POSE)):
+        rand[k] = K.rand[_POSE[k]]
+    pe.start(w, i, rand)
+    for k in range(HISTORY):
+        if w.past[i, k, 0] != 0.0 or w.past[i, k, 1] != 0.0 or w.past[i, k, 2] != 0.0:
+            _past_velocity(w, i, k, w.e_seen[i, 3], w.e_seen[i, 4], w.e_seen[i, 5])
+
+
+@njit
 def sense(w, K, i, first):
     """What robot `i` sees of the others this decision, then its filtered tracks of them.
 
     Sightings carry no noise of identity: FRC bumpers show the team number, so a track is never
-    attached to the wrong robot."""
+    attached to the wrong robot. With `detected` they come from `ArenaEnv.detector` instead,
+    through `detected_batch`."""
+    if K.bumpers[0].detected:
+        return
     dt = TICK * K.decision_ticks
+    _look(w, K, i, first)
     for j in range(w.n):
         if j == i:
             continue
@@ -682,12 +722,33 @@ def sense(w, K, i, first):
                 w.sdrop[i, j] -= dt
                 w.sage[i, j] += dt
                 seen = False
-        if seen:
+        if seen:  # stands in for a detector, see `ArenaEnv.detector`
             w.sx[i, j] = w.x[j] + w.pos_sigma[i] * _gauss(w)
             w.sy[i, j] = w.y[j] + w.pos_sigma[i] * _gauss(w)
             w.svx[i, j] = w.vx[j] + w.vel_sigma[i] * _gauss(w)
             w.svy[i, j] = w.vy[j] + w.vel_sigma[i] * _gauss(w)
+            if K.bumpers[0].pose_error:
+                pe.relocate(w, i, j)
             w.sage[i, j] = 0.0
+        update_track(w, i, j, dt, first)
+
+
+@njit
+def sense_detected(w, K, i, first, pose, velocity, valid):
+    """`sense` from a detector's output for viewer `i`: (R, 3), (R, 3) and (R,)."""
+    dt = TICK * K.decision_ticks
+    _look(w, K, i, first)
+    for j in range(w.n):
+        if j == i:
+            continue
+        if valid[j] or first:
+            w.sx[i, j], w.sy[i, j] = pose[j, 0], pose[j, 1]
+            w.svx[i, j], w.svy[i, j] = velocity[j, 0], velocity[j, 1]
+            if K.bumpers[0].pose_error:
+                pe.relocate(w, i, j)
+            w.sage[i, j] = 0.0
+        else:
+            w.sage[i, j] += dt
         update_track(w, i, j, dt, first)
 
 
@@ -780,7 +841,8 @@ def route_between(F, x, y, gx, gy, ox, oy, radii):
             keep[at - base] = radii[j]
             at += 1
     G = FieldArrays(
-        F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
+        F.length, F.width, F.solid_v, F.solid_h, F.solid_n, F.bump_box,
+        F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         F.route_radius, grown_h, grown_n, F.nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
         F.bump_mps, F.other_mps, F.route_mps, F.route_accel,
     )  # fmt: skip
@@ -1276,14 +1338,19 @@ def _send(w, K, i, cx, cy, cw):
 
 
 @njit
-def _drive(w, K, i, work):
-    """Wheel forces for one tick, under the newest command that has arrived."""
-    h = w.q_head[i]
+def _arrived(w, i):
+    """Where in the queue the newest command is that has arrived."""
     for back in range(CMD_QUEUE):
         at = (w.q_head[i] - back) % CMD_QUEUE
         if w.q_at[i, at] <= w.tick:
-            h = at
-            break
+            return at
+    return w.q_head[i]
+
+
+@njit
+def _drive(w, K, i, work):
+    """Wheel forces for one tick, under the newest command that has arrived."""
+    h = _arrived(w, i)
     c, s = math.cos(w.yaw[i]), math.sin(w.yaw[i])
     p = w.plant[i]
     cx, cy, vx, vy = w.q_cmd[i, h, 0], w.q_cmd[i, h, 1], w.vx[i], w.vy[i]
@@ -1604,7 +1671,53 @@ def _on_bumps(w, F, i):
 
 
 @njit
-def physics_tick(w, F, K, cs, V, H, work):
+def _stick(w, F, x, y, yaw):
+    """`_on_bumps` for a robot 0 that cannot cross bumps, after it has moved from (x, y, yaw)."""
+    held = w.stuck_for[0] > 0.0
+    depth = _bump_depth(F, w.x[0], w.y[0], w.yaw[0], w.half[0])
+    if held:
+        w.stuck_for[0] -= TICK
+        w.stuck_s[0] += TICK
+        if w.stuck_for[0] <= 0.0:
+            w.stuck_for[0] = -1.0
+    elif depth < 0.5 * BUMP_STUCK_DEPTH:
+        w.stuck_for[0] = 0.0
+    elif depth > BUMP_STUCK_DEPTH:
+        if w.stuck_for[0] == 0.0:
+            held = True
+            w.stuck_for[0] = BUMP_STUCK_S
+            w.stuck[0] += 1
+            w.via[0] |= VIA_BUMP
+        held = held or depth > _bump_depth(F, x, y, yaw, w.half[0])
+    if held:
+        w.x[0], w.y[0], w.yaw[0] = x, y, yaw
+        w.vx[0] = w.vy[0] = w.w[0] = 0.0
+
+
+@njit
+def _bumper_tick(w, F, K, cs):
+    """`physics_tick`'s motion and contacts under `ArenaConfig.physics` "mujoco"."""
+    x, y, yaw = w.x[0], w.y[0], w.yaw[0]
+    for i in range(w.n):
+        w.calm[i] = w.calm[i] + TICK if math.hypot(w.vx[i], w.vy[i]) < STILL_SPEED else 0.0
+        h = _arrived(w, i)
+        for a in range(3):
+            w.b_eff[0, i, a] = w.q_cmd[i, h, a]
+    count = bodies(w, F, K.bumpers[0], cs)
+    if F.zone_n.shape[0]:
+        if F.bump_mps <= 0.0:
+            _stick(w, F, x, y, yaw)
+        else:
+            for z in range(F.zone_n.shape[0]):
+                if in_zone(F, z, w.x[0], w.y[0]):
+                    w.via[0] |= VIA_BUMP
+    for i in range(w.n):
+        w.travel[i] += math.hypot(w.vx[i], w.vy[i]) * TICK
+    return count
+
+
+@njit
+def _tracker_tick(w, F, K, cs, V, H, work):
     n = w.n
     for i in range(n):
         w.calm[i] = w.calm[i] + TICK if math.hypot(w.vx[i], w.vy[i]) < STILL_SPEED else 0.0
@@ -1622,12 +1735,29 @@ def physics_tick(w, F, K, cs, V, H, work):
         w.travel[i] += math.hypot(w.vx[i], w.vy[i]) * TICK
     if count:
         separate(F, cs, count, w.x, w.y, w.yaw, w.half, w.mass, V, H)
+    return count
+
+
+@njit
+def physics_tick(w, F, K, cs, V, H, work):
+    if K.bumpers[0].on:
+        count = _bumper_tick(w, F, K, cs)
+    else:
+        count = _tracker_tick(w, F, K, cs, V, H, work)
     for k in range(F.lane.shape[0]):
         if in_passage(F, k, w.x[0], w.y[0]):
             w.via[0] |= VIA_PASSAGE
     w.tick += 1
     _judge_contacts(w, F, K, cs, count)
     _judge_pins(w, K, cs, count)
+    if K.bumpers[0].pose_error:
+        B = K.bumpers[0]
+        for i in range(w.n):
+            if w.behaviour[i] == BRAIN:
+                on_bump = F.zone_n.shape[0] > 0 and _bump_depth(
+                    F, w.x[i], w.y[i], w.yaw[i], w.half[i]
+                ) > 0.0  # fmt: skip
+                pe.follow(w, i, B.tags, B.n_tags, on_bump)
 
 
 # --- step -----------------------------------------------------------------------------
@@ -1729,11 +1859,16 @@ def _filter_cost(w, F, K, i, ax, ay):
 
 
 @njit
-def remember(w, i):
+def _past_velocity(w, i, k, vx, vy, omega):
+    w.past[i, k, 0], w.past[i, k, 1] = vx / VEL_SCALE, vy / VEL_SCALE
+    w.past[i, k, 2] = omega / OMEGA_SCALE
+
+
+@njit
+def remember(w, i, vx, vy, omega):
     for k in range(HISTORY - 1, 0, -1):
         w.past[i, k] = w.past[i, k - 1]
-    w.past[i, 0, 0], w.past[i, 0, 1] = w.vx[i] / VEL_SCALE, w.vy[i] / VEL_SCALE
-    w.past[i, 0, 2] = w.w[i] / OMEGA_SCALE
+    _past_velocity(w, i, 0, vx, vy, omega)
     for k in range(3):
         w.past[i, 0, 3 + k] = w.prev[i, k]
 
@@ -1758,7 +1893,10 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
             cx, cy, cw = decide(w, F, K, i)
             cw = clip(cw, -K.max_omega, K.max_omega)
         else:
-            remember(w, i)
+            if K.bumpers[0].pose_error:
+                remember(w, i, w.e_seen[i, 3], w.e_seen[i, 4], w.e_seen[i, 5])
+            else:
+                remember(w, i, w.vx[i], w.vy[i], w.w[i])
             ax, ay = clip(actions[i, 0], -1.0, 1.0), clip(actions[i, 1], -1.0, 1.0)
             aw = clip(actions[i, 2], -1.0, 1.0)
             size = max(math.hypot(ax, ay), 1.0)
@@ -1855,14 +1993,73 @@ def reset_batch(S, F, K, seeds, lineups, obs):
     for i in nb.prange(S.shape[0]):
         S[i] = _BLANK[0]
         reset_world(S[i], F, K, seeds[i], lineups[i])
-        _write_world(S[i], F, K, obs[i])
+        if not K.bumpers[0].detected:
+            _write_world(S[i], F, K, obs[i])
+
+
+@nb.njit(parallel=True, cache=True, error_model="numpy")
+def detected_batch(S, F, K, mask, first, pose, velocity, valid, obs):
+    """Tracks and observations of the worlds in `mask` from a detector's output, (W, viewer, seen,
+    ...). `first`: they have just been reset."""
+    for i in nb.prange(S.shape[0]):
+        if mask[i]:
+            w = S[i]
+            for r in range(w.n):
+                if w.behaviour[r] == BRAIN:
+                    sense_detected(w, K, r, first, pose[i, r], velocity[i, r], valid[i, r])
+            _write_world(w, F, K, obs[i])
+
+
+if "ppath" in WORLD.names:
+
+    @njit
+    def _swap_pricing(w, i):
+        w.plane[i], w.e_plane[i] = w.e_plane[i], w.plane[i]
+        w.palt[i], w.e_palt[i] = w.e_palt[i], w.palt[i]
+        w.ppath[i], w.e_ppath[i] = w.e_ppath[i], w.ppath[i]
+        w.pwait[i], w.e_pwait[i] = w.e_pwait[i], w.pwait[i]
+
+    @njit
+    def _true_pricing(w, F, i, o):
+        """The priced route rewards are measured along, from where the robot really is."""
+        ux, uy, _ = _unit(w.wx[i] - w.x[i], w.wy[i] - w.y[i])
+        write_route(w, F, i, o, w.path[i], w.wx[i], w.wy[i], ux, uy, w.role[i] == DEFENDER)
+
+else:
+
+    @njit
+    def _swap_pricing(w, i):
+        pass
+
+    @njit
+    def _true_pricing(w, F, i, o):
+        pass
+
+
+@njit
+def _write_estimated(w, F, K, i, o):
+    """`write_agent` for a robot that knows itself only by its estimate."""
+    _true_pricing(w, F, i, o)
+    held = w.e_seen[i].copy()
+    path, wx, wy = w.path[i], w.wx[i], w.wy[i]
+    pe.swap(w, i, held)
+    _swap_pricing(w, i)
+    if w.role[i] == DRIVER:
+        w.path[i], w.wx[i], w.wy[i] = route(F, w.table[i], w.x[i], w.y[i], w.tx[i], w.ty[i])
+    write_agent(w, F, K, i, o)
+    _swap_pricing(w, i)
+    pe.swap(w, i, held)
+    w.path[i], w.wx[i], w.wy[i] = path, wx, wy
 
 
 @njit
 def _write_world(w, F, K, obs):
     for i in range(MAX_ROBOTS):
         if i < w.n and w.behaviour[i] == BRAIN:
-            write_agent(w, F, K, i, obs[i])
+            if K.bumpers[0].pose_error:
+                _write_estimated(w, F, K, i, obs[i])
+            else:
+                write_agent(w, F, K, i, obs[i])
         else:
             obs[i] = 0.0
 
@@ -1882,7 +2079,7 @@ def step_batch(S, F, K, actions, obs, reward, terminated, truncated):
         w = S[i]
         live = w.outcome == 0
         step_world(w, F, K, actions[i], reward[i], terminated[i], truncated[i])
-        if live:
+        if live and not K.bumpers[0].detected:
             _write_world(w, F, K, obs[i])
 
 
@@ -1921,7 +2118,8 @@ def autoreset_batch(S, F, K, obs, final_obs, final_priv, ended, seed_span):
             nxt = (w.seed + np.uint64(S.shape[0])) % np.uint64(seed_span)
             S[i] = _BLANK[0]
             reset_world(w, F, K, nxt, -1)
-            _write_world(w, F, K, obs[i])
+            if not K.bumpers[0].detected:
+                _write_world(w, F, K, obs[i])
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
