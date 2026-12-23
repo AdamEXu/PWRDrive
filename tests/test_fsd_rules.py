@@ -240,7 +240,7 @@ def test_it_shoots_until_the_grace_period_ends_and_is_empty_by_then(side):
 def test_nothing_is_inside_when_the_match_ends(side):
     seen = played(side, 150.0, True, seconds=9.9)
     assert seen.counted and not seen.wasted
-    assert max(t for t, _ in seen.taken) < 160.0 - 1.5
+    assert max(t for t, _ in seen.taken) < 160.0 - Config().feed_times(0)[0]
     assert seen.said.startswith(("Scoring", "Shooting the last balls", "Too late"))
     assert seen.inside[-1][2] == 0
 
@@ -268,7 +268,8 @@ def test_a_ball_taken_in_just_inside_the_line_is_not_shot_at_the_hub_from_outsid
     sim, own = rig.sim, rig.pilot.drive
     ball = int(np.flatnonzero(rig.state.fuel_state == 0)[0])
     q, v = sim.fuel.qpos_slice(ball), sim.fuel.dof_slice(ball)
-    sim._data.qpos[q.start : q.start + 3] = *ours(side, 3.7, y)[:2], 0.075
+    at_x = 4.7 if lane == "trench" else 3.7
+    sim._data.qpos[q.start : q.start + 3] = *ours(side, at_x, y)[:2], 0.075
     sim._data.qvel[v] = 0.0
     out = speed if side == "blue" else -speed
 
@@ -279,7 +280,7 @@ def test_a_ball_taken_in_just_inside_the_line_is_not_shot_at_the_hub_from_outsid
         return d
 
     rig.start, rig.pilot.drive = rig.state.tick, driven_out
-    outside, taken_inside = [], False
+    outside, launched, taken_inside = [], 0, False
     for _ in range(200):
         pose = rig.state.robot_pose[0].copy()
         rig.step()
@@ -288,13 +289,13 @@ def test_a_ball_taken_in_just_inside_the_line_is_not_shot_at_the_hub_from_outsid
             if kind == "CAPTURE" and e.data[0] == ball:
                 taken_inside = reaches(side, pose)[0] < LINE
             elif kind == "FIRED":
-                fl = sim._shooting._flights[-1]
+                fl, launched = sim._shooting._flights[-1], launched + 1
                 at_hub = ballistics.opening_pass(fl.p0, fl.v0, rig.pilot.hub_xy, 1.8288, 1.2)[0]
                 assert not at_hub or reaches(side, pose)[1] < LINE
                 if reaches(side, pose)[0] > LINE:
                     outside.append(e.data[0])
-    assert outside
-    if lane == "trench":  # on the bump the roller may push it along first
+    assert launched >= 3
+    if lane == "trench":  # on the bump the ball is gone before the robot is off it
         assert taken_inside and ball in outside
 
 
@@ -338,7 +339,7 @@ def test_what_the_shooter_can_do_decides_where_balls_are_taken_in(monkeypatch):
     monkeypatch.setattr(pilot, "_ahead", lambda after: (3.0 - after, 4.0))
     assert pilot._useful(state, 1.0)
 
-    def not_away(config, pose, way, top, to, passes=False):
+    def not_away(config, pose, way, top, to, passes, robot):
         return top, SimpleNamespace(ok=np.dot(way, np.subtract(hub, pose[:2])) > 0.0, flight=1.0)
 
     monkeypatch.setattr("pwrdrive.fsd.pilot.fastest_shot", not_away)

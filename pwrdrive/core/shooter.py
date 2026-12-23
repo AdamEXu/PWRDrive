@@ -28,9 +28,8 @@ of chassis yaw, which is exactly the steady-state error of a first-order tracker
 it reproduces the model-free measured gate-open ladder (0.93 at 0-0.5 rad/s, 0.27-0.29 at
 3.1-5.2, 0.08 at 7.3-9.1) without fitting to it. The slew is capped at the robot's
 ``kMaxVelocity`` of 4.0 rad/s, so a chassis at its 7.6 rad/s ceiling out-runs the turret
-outright and the error winds up rather than settling. ``kMaxAccel`` is NOT modelled: it
-parameterises the robot's aim-TIME estimate, not the SPARK position loop, and whatever
-acceleration limit the real mechanism has is already inside the measured 1.66 deg/rad/s.
+outright and the error winds up rather than settling. Our own robot turns its turret at the
+30 rad/s and 170 rad/s^2 its logs show (``OurShooterConfig``), with the same lag.
 
 The tracker integrates the AIM ERROR in closed form over the tick rather than stepping the
 angle with an Euler rule. That matters here: the lag time constant (0.029 s) is smaller
@@ -46,7 +45,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pwrdrive.config.models import ShooterConfig
+from pwrdrive.config.models import OurShooterConfig, ShooterConfig, SpinupCheck
 from pwrdrive.core import ballistics
 
 
@@ -63,7 +62,9 @@ class ShooterSystem:
     one place (shooting.py).
     """
 
-    def __init__(self, config: ShooterConfig, n: int, dt: float):
+    def __init__(
+        self, config: ShooterConfig, n: int, dt: float, ours: OurShooterConfig | None = None
+    ):
         self._c = config
         self._n = n
         self._dt = dt
@@ -71,6 +72,17 @@ class ShooterSystem:
         self.setpoint = np.zeros(n, dtype=np.float64)
         self.turret = np.zeros(n, dtype=np.float64)  # robot-frame azimuth, rad
         self.turret_target = np.zeros(n, dtype=np.float64)
+        self.turret_rate = np.zeros(n, dtype=np.float64)
+        self._max_rate = np.full(n, config.max_rate)
+        self._loss = np.full(n, config.ball_speed_loss)
+        self._max_accel = np.full(n, np.inf)
+        self._checks_once = np.zeros(n, dtype=bool)
+        self._feeding = np.zeros(n, dtype=bool)
+        if ours is not None and ours.enabled and ours.robot < n:
+            i = ours.robot
+            self._max_rate[i], self._max_accel[i] = ours.max_rate, ours.max_accel
+            self._loss[i] = ours.ball_speed_loss
+            self._checks_once[i] = ours.spinup_check is SpinupCheck.BURST
         self.reset()
 
     def reset(self) -> None:
@@ -79,6 +91,8 @@ class ShooterSystem:
         self.setpoint[:] = self._c.base_rpm
         self.turret[:] = 0.0
         self.turret_target[:] = 0.0
+        self.turret_rate[:] = 0.0
+        self._feeding[:] = False
 
     def snap_to(self, distance: np.ndarray, bearing: np.ndarray, armed: np.ndarray) -> None:
         """Jump to the steady state for the given pose — the shooter as it would be after
@@ -89,6 +103,7 @@ class ShooterSystem:
         self.rpm[:] = self.setpoint[:, None]
         self.turret_target[:] = self._aim_target(bearing, armed)
         self.turret[:] = self.turret_target
+        self.turret_rate[:] = 0.0
 
     def spin_down(self) -> None:
         self.rpm[:] = 0.0
@@ -106,6 +121,7 @@ class ShooterSystem:
         from the just-rotated pose and therefore arrives as a moving target.
         """
         self.setpoint[:] = self._command_rpm(distance, armed)
+        self._feeding &= np.asarray(armed, dtype=bool)
         self._advance_flywheel()
         self._advance_turret(self._aim_target(bearing, armed))
 
@@ -130,9 +146,9 @@ class ShooterSystem:
 
     def _advance_turret(self, target: np.ndarray) -> None:
         """Closed-form first-order tracking of a target that ramps across the tick, then the
-        kMaxVelocity clamp. Solving e(t) = tau*Tdot + (e0 - tau*Tdot)*exp(-t/tau) instead of
-        Euler-stepping the angle is what makes the residual exactly ``tau * omega`` at any
-        tick rate — see the module doc."""
+        clamps on speed and, where there is one, on acceleration. Solving
+        e(t) = tau*Tdot + (e0 - tau*Tdot)*exp(-t/tau) instead of Euler-stepping the angle is
+        what makes the residual exactly ``tau * omega`` at any tick rate: see the module doc."""
         c = self._c
         tau = c.track_tau
         target_rate = wrap_pi(target - self.turret_target) / self._dt
@@ -140,15 +156,25 @@ class ShooterSystem:
         decay = np.exp(-self._dt / tau)
         err_end = tau * target_rate + (err - tau * target_rate) * decay
         want = wrap_pi(target - err_end - self.turret) / self._dt
-        rate = np.clip(want, -c.max_rate, c.max_rate)
+        for i in np.flatnonzero(np.isfinite(self._max_accel)):
+            a, dt = self._max_accel[i], self._dt
+            # What it can still brake from over the angle that is left.
+            left = err[i] - tau * target_rate[i]
+            fastest = a * (np.sqrt(dt * dt + 2.0 * abs(left) / a) - dt)
+            want[i] = target_rate[i] + np.clip(want[i] - target_rate[i], -fastest, fastest)
+            step = a * dt
+            want[i] = np.clip(want[i], self.turret_rate[i] - step, self.turret_rate[i] + step)
+        rate = np.clip(want, -self._max_rate, self._max_rate)
+        self.turret_rate[:] = rate
         self.turret[:] = wrap_pi(self.turret + rate * self._dt)
         self.turret_target[:] = target
 
     def on_shot(self, robot: int) -> None:
         """A ball just went through the wheels: knock both down by their measured fraction."""
-        c = self._c
-        self.rpm[robot, 0] *= 1.0 - c.ball_speed_loss
-        self.rpm[robot, 1] *= 1.0 - c.ball_speed_loss * c.follower_loss_ratio
+        loss = self._loss[robot]
+        self.rpm[robot, 0] *= 1.0 - loss
+        self.rpm[robot, 1] *= 1.0 - loss * self._c.follower_loss_ratio
+        self._feeding[robot] = True
 
     # -- readouts -----------------------------------------------------------------------
 
@@ -159,6 +185,10 @@ class ShooterSystem:
     def spun_up(self) -> np.ndarray:
         """(N,) bool: BOTH wheels inside the 60 RPM band (ShooterSubsystem.java:147-168)."""
         return self.rpm_error() <= self._c.spunup_band_rpm
+
+    def wheels_ready(self) -> np.ndarray:
+        """(N,) bool: the wheels do not hold a ball back, see ``SpinupCheck``."""
+        return self.spun_up() | (self._checks_once & self._feeding)
 
     def turret_error(self) -> np.ndarray:
         """(N,) signed shortest-path turret azimuth error (rad)."""

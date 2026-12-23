@@ -12,17 +12,17 @@ of `core/intake.py`. `enabled = false` brings the old intake back exactly;
   opposite force.
 - A ball goes into the lane once the roller holds it against the bumper, within 0.20 m of the
   middle. It is then carried from the place it was taken at.
-- Balls keep one diameter apart in the lane, which holds 5. The last 0.15 m runs at the feed measured
-  on the real robot, 0.341 m/s.
+- Balls keep one diameter apart in the lane, which holds 5. A ball on its own takes 0.5 s to the
+  launch; the last 0.15 m runs at `turret_feed`, which spaces the shots.
 - When the lane is full the roller holds what it has and pushes the rest along.
 
 ## Where the numbers come from
 
 | number | value | basis |
 |---|---|---|
-| balls inside | 5 | 0.749 m path; 2.20 s over 0.44 s between shots (`mechanism_parameters.md` 2) |
-| shots per second, sustained | 2.27 | the same 0.44 s, 5th percentile of 395 gaps |
-| lane | 5.3 balls/s | a published 2026 robot with 5 balls in its path and no hopper measured averages of 4 and 5.5 balls/s |
+| balls inside | 5 | 0.749 m path |
+| intake to launch, one ball | 0.5 s | match video of ours, 0.25 to 0.8 s |
+| shots per second, sustained | 4.5 | **assumed**, never measured: gaps of 0.083 s and 0.20 s seen once each, 3 balls in 0.6 s, wheels that recover in 0.20 to 0.30 s |
 | roller surface | 6.0 m/s | published rule of thumb: at least twice the robot's top speed; others report about 10 m/s |
 | roller force | 70 N | assumed: one motor at a 40 A limit |
 | stiffness, damping, friction | 1600 N/m, 15 N s/m, 0.8 | assumed: soft wheels on a foam ball |
@@ -35,7 +35,8 @@ The published figures are from the FRC 2026 REBUILT robot study at
 ## Results
 
 `scripts/intake_bench.py`, seeds 100 to 115, which nothing was tuned on. Old / new, share of the balls
-the intake's width passed over:
+the intake's width passed over, measured with the old 2.2 balls/s feed (see "The shooter behind it"
+for the present one):
 
 | layout | slow | | | fast |
 |---|---|---|---|---|
@@ -47,12 +48,33 @@ the intake's width passed over:
 Driving past our hub through loose fuel and shooting on the way, balls scored per pass: 9.6 / 20.3 at
 0.5 m/s, 5.7 / 12.4 at 1.0 m/s, 3.8 / 9.3 at 1.5 m/s.
 
-## The turret feed is the limit
+## The shooter behind it
 
-The mouth takes 4 to 5 balls/s while there is room and the turret passes on 2.27. With
-`turret_feed = 0.8`, a feed as fast as the lane, the shots reach 4.2 a second, a pile at 0.5 m/s goes
-from 50% to 73% and the pass at 1.0 m/s from 12.4 to 17.6 balls scored. That is a faster shooter than
-the one measured, so it is not the default.
+`[our_shooter]`, robot 0 only; `enabled = false` gives it the common shooter back, except the feed,
+which is `lane_speed` and `turret_feed` in `[our_intake]`.
+
+| | before | now |
+|---|---|---|
+| one ball, taken in to launched | 1.12 s | 0.5 s |
+| full supply | 2.2 balls/s | 4.5 balls/s, **assumed**, see above |
+| launch point | common robot | 0.50 m high, 0.02 m ahead of the turret axis |
+| turret | common robot | 30 rad/s, 170 rad/s2, no stop |
+| wheel speed checked | every ball | once per burst (`spinup_check`), aim every ball |
+
+A burst ends when the path is empty. The minimum gap is 0.22 s: the 0.083 s seen once is not
+reproduced. At that rate the wheels stay about 1.2% slow, so the aim keeps 3% spare at close range.
+
+Checking once costs nothing standing, turning or at a steady speed. While the robot changes speed,
+97.2% of the shots `aiming.shot` allows go in, against 99.8% with a check on every ball.
+
+Same bench, before / now, share of the balls caught (loose, 4 seeds) and balls scored per pass
+(shooting on the way, 6 seeds):
+
+| | slow | | | fast |
+|---|---|---|---|---|
+| loose, 1.0 / 1.5 / 2.0 / 3.0 m/s | 81 / 98% | 64 / 96% | 53 / 85% | 39 / 64% |
+| pile, 0.5 / 1.0 / 1.5 / 2.0 m/s | 51 / 77% | 31 / 48% | 22 / 37% | 16 / 27% |
+| scored, 0.5 / 1.0 / 1.5 m/s | 20.2 / 21.3 | 12.2 / 19.8 | 9.2 / 15.5 | |
 
 ## Weak spots
 

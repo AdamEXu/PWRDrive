@@ -3,9 +3,10 @@
 uv run python scripts/sim/shoot_on_the_move.py --out shots.json --procs 8 --seed 1000
 uv run python scripts/sim/shoot_on_the_move.py --show before.json after.json
 
-One robot, no obstacles, balls put in its path so that they reach the muzzle on time. `--root`
-measures another checkout's simulator. Seeds from 1000 up were not looked at while the aim was
-written.
+One robot, no obstacles, balls put in its path so that they reach the muzzle on time. A "burst" is
+five balls as fast as the robot feeds them, the third at the given range. `--root` measures another
+checkout's simulator, `--check` sets how often the wheels' speed is checked. Seeds from 1000 up were
+not looked at while the aim was written.
 """
 
 from __future__ import annotations
@@ -25,17 +26,18 @@ SPEEDS = (0.0, 1.0, 2.0, 3.0, 4.0)
 WAYS = {"towards": 0.0, "across": 90.0, "away": 180.0}
 TURNS = (1.0, 2.0, 2.5, 3.0)
 PASS_RANGES = (4.0, 5.0, 6.0, 7.0, 8.0)
-GIVE, WAIT, EARLY = 45, 30, 45  # ticks; a ball is put in the path EARLY before it is to go
+GIVE, WAIT, EARLY = 45, 30, 45  # ticks; a ball is put in the path up to EARLY before it is to go
+BURST = 5
 WEAVES, CHUNK = 4, 25  # weaving runs for each run of another line; runs in one job
 SENSORS = dict(gyro_noise=0.01, gyro_hold_hz=10.0, vel_noise=0.02, obs_latency_ticks=1)
 
 
 class Rig:
-    def __init__(self, noisy: bool = False):
+    def __init__(self, noisy: bool = False, check: str | None = None):
         from pwrdrive.config.models import Config, ObservationConfig, RobotEntry
         from pwrdrive.core.sim import Controls, Sim
 
-        c = Config()
+        c = Config(**({"our_shooter": {"spinup_check": check}} if check else {}))
         fuel = dict(pool_size=6, depot_count=0, chute_count=0, preload=0)
         self.sim = Sim(
             c.model_copy(
@@ -55,6 +57,14 @@ class Rig:
                 m.geom_contype[g] = m.geom_conaffinity[g] = 0
         self.sim.shooting._solid_boxes = []
         self.sim._validate_start_poses = lambda: None
+        path, ours = self.sim.intake, self.sim.intake.ours
+        self.feed = path._feed_speed if ours is None else ours.c.turret_feed or path._feed_speed
+        self.lane = self.feed if ours is None else ours.c.lane_speed
+        self.end = path._route(0).length
+        self.last = c.fuel.diameter
+        through = (self.end - self.last) / self.lane + self.last / self.feed
+        self.early = min(EARLY, int(through / 0.02))
+        self.gap = math.ceil(self.last / self.feed / 0.02 - 1e-6)
         self.hub = np.array(self.sim.shooting._field.hub_opening_center("blue", 1.8288)[:2])
 
     def start(self, seed, pose, vel):
@@ -74,7 +84,9 @@ class Rig:
 
         s = self.sim
         s.fuel.state[ball], s.fuel.owner[ball] = FuelState.HOPPERED, 0
-        s.intake._s[ball] = s.intake.path_length - EARLY * 0.02 * s.intake._feed_speed
+        before = self.early * 0.02 - self.last / self.feed
+        back = self.last + before * (self.lane if before > 0.0 else self.feed)
+        s.intake._s[ball] = max(self.end - back, 0.0)
         s.intake._path_state[ball] = PathState.MOVING
         s.fuel.hoppers[0].append(ball)
 
@@ -82,8 +94,8 @@ class Rig:
         """One row per ball given: what the robot did as it left, and where it went."""
         s, rows = self.sim, {}
         for tick in range(gives[-1] + WAIT):
-            if tick + EARLY in gives:
-                self.give(gives.index(tick + EARLY))
+            if tick + self.early in gives:
+                self.give(gives.index(tick + self.early))
             c = self.controls.zeros(1)
             c.chassis[0] = commands(tick)
             if to is not None:
@@ -132,8 +144,8 @@ class Rig:
         return aiming.shot(self.sim.config, (x, y, z, yaw), vel, target).ok
 
 
-def trial(rig, seed, r, speed, way, turn, passing):
-    """A steady drive that is `r` m from the target when the ball reaches the muzzle."""
+def trial(rig, seed, r, speed, way, turn, passing, balls=1):
+    """A steady drive that is `r` m from the target when the (middle) ball reaches the muzzle."""
     rng = np.random.default_rng(seed)
     r, speed = r + rng.uniform(-0.1, 0.1), speed and speed + rng.uniform(-0.1, 0.1)
     side, bearing = rng.choice((-1, 1)), rng.uniform(-math.pi, math.pi)
@@ -143,9 +155,10 @@ def trial(rig, seed, r, speed, way, turn, passing):
     vel = speed * np.array((math.cos(heading), math.sin(heading)))
     spin = turn * rng.choice((-1, 1))
     yaw = rng.uniform(-math.pi, math.pi)
-    rig.start(seed, (*(at - vel * GIVE * 0.02), yaw), (*vel, spin))
+    gives = [GIVE + rig.gap * k for k in range(balls)]
+    rig.start(seed, (*(at - vel * gives[balls // 2] * 0.02), yaw), (*vel, spin))
     to = None if passing is None else tuple(target)
-    return rig.fly(lambda t: (*vel, spin), [GIVE], to)
+    return rig.fly(lambda t: (*vel, spin), gives, to)
 
 
 def weave(rig, seed, passing):
@@ -171,23 +184,28 @@ def cells(passing):
     for r, v, w in itertools.product((5.0,) if passing else (3.0, 5.0), (0.0, 2.0), TURNS):
         yield "turning", r, v, "across", w
     yield "weaving", 0.0, 0.0, "any", 0.0
+    for r in ranges:
+        yield "burst", r, 0.0, "towards", 0.0
+    for r, way in itertools.product((5.0,) if passing else (3.0, 5.0), WAYS):
+        yield "burst", r, 2.0, way, 0.0
 
 
 _rigs: dict = {}
 
 
 def work(job):
-    (kind, r, v, way, turn), seeds, noisy, passing, root = job
+    (kind, r, v, way, turn), seeds, noisy, passing, root, check = job
     if root and root not in sys.path:
         sys.path.insert(0, root)
     if noisy not in _rigs:
-        _rigs[noisy] = Rig(noisy)
+        _rigs[noisy] = Rig(noisy, check)
     rig, rows = _rigs[noisy], []
     for seed in seeds:
         if kind == "weaving":
             rows += weave(rig, seed, passing)
         else:
-            rows += trial(rig, seed, r, v, WAYS[way], turn, passing)
+            balls = BURST if kind == "burst" else 1
+            rows += trial(rig, seed, r, v, WAYS[way], turn, passing, balls)
     return dict(kind=kind, r=r, v=v, way=way, turn=turn, rows=rows)
 
 
@@ -227,6 +245,7 @@ def show(paths):
         c = same[0]
         name = f"{c['r']:g} m, {c['v']:g} m/s {c['way'] if c['v'] else ''}"
         name += f" turning {c['turn']:g} rad/s" if c["turn"] else ""
+        name = f"burst, {name}" if c["kind"] == "burst" else name
         cols = [text(x, r["passing"]) for x, r in zip(same, runs, strict=True)]
         print(f"| {'changing speed' if c['kind'] == 'weaving' else name} | {' | '.join(cols)} |")
     for p, r in zip(paths, runs, strict=True):
@@ -247,6 +266,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--procs", type=int, default=1)
     p.add_argument("--noisy", action="store_true", help="the robot's sensors as measured")
+    p.add_argument("--only", default="", help="kinds of lines, by comma: steady, turning, ...")
+    p.add_argument("--check", choices=("ball", "burst"))
     p.add_argument("--passing", action="store_true", help="passes to a point on the floor")
     a = p.parse_args()
     if a.show:
@@ -255,10 +276,12 @@ def main() -> None:
     passing = True if a.passing else None
     jobs = []
     for k, cell in enumerate(cells(passing)):
+        if a.only and cell[0] not in a.only.split(","):
+            continue
         first = a.seed + 10_000 * k
         last = first + a.runs * (WEAVES if cell[0] == "weaving" else 1)
         jobs += [
-            (cell, range(s, min(s + CHUNK, last)), a.noisy, passing, a.root)
+            (cell, range(s, min(s + CHUNK, last)), a.noisy, passing, a.root, a.check)
             for s in range(first, last, CHUNK)
         ]
     if a.procs == 1:

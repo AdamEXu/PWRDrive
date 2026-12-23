@@ -81,7 +81,9 @@ def _walls(solid, balls):
     return out
 
 
-def fastest_shot(config, pose, way, top: float, to, passes=False) -> tuple[float, aiming.Shot]:
+def fastest_shot(
+    config, pose, way, top: float, to, passes=False, robot=0
+) -> tuple[float, aiming.Shot]:
     """The highest speed up to `top` at which a robot at `pose` (x, y, z, yaw), driving along the
     unit vector `way`, can launch at the point `to` (x, y, z), into our hub or as a pass, and that
     shot; `ok` is False when there is none. The one place that knows what the shooter can do: where
@@ -89,7 +91,7 @@ def fastest_shot(config, pose, way, top: float, to, passes=False) -> tuple[float
     for share in SLOWER:
         speed = share * top
         shot = aiming.shot(config, pose, (speed * way[0], speed * way[1], 0.0), to,
-                           PASS_SHORT if passes else None)  # fmt: skip
+                           PASS_SHORT if passes else None, robot)  # fmt: skip
         if passes and shot.why == aiming.TOO_CLOSE and shot.miss < PASS_LONG:
             shot = replace(shot, ok=True, why="")
         if shot.ok:

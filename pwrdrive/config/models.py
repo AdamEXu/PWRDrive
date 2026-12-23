@@ -59,6 +59,11 @@ class EventTierName(StrEnum):
     CHAMPIONSHIP = "championship"
 
 
+class SpinupCheck(StrEnum):
+    BALL = "ball"  # before every ball
+    BURST = "burst"  # before the first one, until the robot runs empty
+
+
 class StickLayout(StrEnum):
     """Gamepad stick assignment (DESIGN §4). ``standard`` — LEFT stick translates, RIGHT
     stick rotates — is the default: it is what every twin-stick game does. ``4765`` is FRC
@@ -1085,17 +1090,21 @@ class OurIntakeConfig(BaseModel):
 
     # The lane, over the bumper to the turret. Balls keep one diameter apart in it, so it takes
     # lane_speed / diameter of them a second. The last diameter runs at `turret_feed`, None for the
-    # feed MechanismConfig measured, so that the robot shoots no faster than before.
+    # slower feed of MechanismConfig.
     lane_points: tuple[tuple[float, float, float], ...] = (
         (0.540, 0.0, -0.175),
         (0.515, 0.0, -0.090),
         (0.440, 0.0, 0.000),
         (0.250, 0.0, 0.010),
         (0.080, 0.0, 0.030),
-        (-0.007431, -0.004719, 0.147),
+        (-0.007431, -0.004719, 0.250),
     )
-    lane_speed: float = 0.80  # m/s
-    turret_feed: float | None = None  # m/s
+    # A ball on its own takes 0.5 s to the launch (video of ours, 0.25 to 0.8 s). NOT MEASURED: the
+    # rate a full supply keeps up. turret_feed / diameter = 4.6 balls/s is assumed from gaps of
+    # 0.083 s and 0.20 s, each seen once, 3 balls in 0.6 s, and wheels that take 0.20 to 0.30 s to
+    # recover from a ball.
+    lane_speed: float = 2.10  # m/s
+    turret_feed: float | None = 0.69  # m/s
     shift_speed: float = 1.2  # m/s, at which a ball taken off the middle joins the lane
 
     jam_rate: float = 0.005  # P(a ball sticks as it enters)
@@ -1418,6 +1427,25 @@ class ShooterConfig(BaseModel):
     # live here was four GUESSes standing in for geometry the sim can just do.
 
 
+class OurShooterConfig(BaseModel):
+    """What our robot's shooter does differently from ShootingConfig's and ShooterConfig's, measured
+    from its code, logs, CAD and match video. `enabled = false` restores the common one."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: bool = True
+    robot: int = Field(default=0, ge=0)
+
+    turret_offset: tuple[float, float, float] = (-0.007431, -0.004719, 0.250)  # 0.50 m high
+    muzzle_radius: float = 0.02  # m ahead of the turret's axis
+    max_rate: float = Field(default=30.0, gt=0.0)  # rad/s; logs show 14 to 38
+    max_accel: float = Field(default=170.0, gt=0.0)  # rad/s^2; 172 deg took 0.22 s
+    ball_speed_loss: float = 0.124
+    # The robot code of CalGames checks the wheels' speed once and then feeds on; the turret's aim
+    # it checks for every ball.
+    spinup_check: SpinupCheck = SpinupCheck.BURST
+
+
 class RecirculationConfig(BaseModel):
     """HUB recirculation (DESIGN §3.6 / manual p23). A ball that reaches the hub waits a
     processing delay, then re-enters IN_PLAY ejected from one of the 4 HUB base exits
@@ -1730,6 +1758,7 @@ class Config(BaseModel):
     mechanism: MechanismConfig = Field(default_factory=MechanismConfig)
     shooting: ShootingConfig = Field(default_factory=ShootingConfig)
     shooter: ShooterConfig = Field(default_factory=ShooterConfig)
+    our_shooter: OurShooterConfig = Field(default_factory=OurShooterConfig)
     recirculation: RecirculationConfig = Field(default_factory=RecirculationConfig)
     chute: ChuteConfig = Field(default_factory=ChuteConfig)
     match: MatchConfig = Field(default_factory=MatchConfig)
@@ -1755,8 +1784,7 @@ class Config(BaseModel):
 
     @property
     def in_transit(self) -> int:
-        """Balls that fit in the path nose to tail: 5 in 0.749 m, which is also transit_time over
-        the measured 0.44 s between two shots."""
+        """Balls that fit in the path nose to tail: 5 in 0.749 m."""
         points = self.mechanism.path_points
         length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
         return int(length / self.fuel.diameter) + 1
@@ -1765,30 +1793,23 @@ class Config(BaseModel):
         own = self.our_intake
         return own.enabled and own.robot == robot and not self.stores_balls(robot)
 
-    def through_time(self, robot: int) -> float:
-        """Seconds a ball takes from the intake to the muzzle with nothing ahead of it."""
-        if not self.has_our_intake(robot):
-            return self.mechanism.transit_time
-        c, last = self.our_intake, self.fuel.diameter
-        length = sum(math.dist(a, b) for a, b in itertools.pairwise(c.lane_points))
-        feed = self.mechanism_feed if c.turret_feed is None else c.turret_feed
-        return (length - last) / c.lane_speed + last / feed
-
-    @property
-    def mechanism_feed(self) -> float:
-        """m/s along the old path, the measured feed."""
-        points = self.mechanism.path_points
-        length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
-        return length / self.mechanism.transit_time
-
-    def shot_gap(self, robot: int) -> float:
-        """Seconds between two shots of a full path."""
-        c = self.our_intake
-        own = self.has_our_intake(robot) and c.turret_feed is not None
-        return self.fuel.diameter / (c.turret_feed if own else self.mechanism_feed)
-
     def path_limit(self, robot: int) -> int:
         return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit
+
+    def launch(self, robot: int) -> ShootingConfig | OurShooterConfig:
+        """Where a robot's balls leave it: `turret_offset` and `muzzle_radius`."""
+        ours = self.our_shooter
+        return ours if ours.enabled and ours.robot == robot else self.shooting
+
+    def feed_times(self, robot: int) -> tuple[float, float]:
+        """(s a ball on its own takes from the intake to the launch, s between two that queue)."""
+        d, m, c = self.fuel.diameter, self.mechanism, self.our_intake
+        span = lambda points: sum(math.dist(a, b) for a, b in itertools.pairwise(points))  # noqa: E731
+        feed = span(m.path_points) / m.transit_time
+        if not (c.enabled and c.robot == robot):
+            return m.transit_time, d / feed
+        feed = c.turret_feed or feed
+        return (span(c.lane_points) - d) / c.lane_speed + d / feed, d / feed
 
     @property
     def effective_preload(self) -> int:

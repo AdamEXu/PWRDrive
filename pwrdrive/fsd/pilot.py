@@ -133,10 +133,10 @@ class Pilot:
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
         self._stuck = self._fire = self._at_hub = self._shot_at_hub = False
         self._home, self._opens, self._aim = 0.0, 0.0, None
-        self._way = self.config.through_time(self.robot)  # s from the intake to the muzzle
+        # s from the intake to the muzzle, s between two shots
+        self._way, self._gap = self.config.feed_times(self.robot)
         self._ways = deque([self._way] * 3, maxlen=9)
         self._quick = self._way - EARLY_S  # s the fastest ball takes
-        self._gap = self.config.shot_gap(self.robot)  # s between two shots
         self._full = self.config.path_limit(self.robot)
         self._holds = self.config.stores_balls(self.robot)
         self._clears_itself = self.config.has_our_intake(self.robot)
@@ -369,7 +369,8 @@ class Pilot:
 
     def _flight(self, x: float, y: float, vel=(0.0, 0.0)) -> float:
         """Seconds from the muzzle into our hub."""
-        return aiming.shot(self.config, (x, y, self._z, self._yaw), (*vel, 0.0), self._hub).flight
+        return aiming.shot(self.config, (x, y, self._z, self._yaw), (*vel, 0.0), self._hub,
+                           robot=self.robot).flight  # fmt: skip
 
     def _counts(self, state, x: float, y: float, after: float, vel=(0.0, 0.0)) -> bool:
         return shifts.pays(state.match, self._side, after + self._flight(x, y, vel))
@@ -389,7 +390,8 @@ class Pilot:
         way = step / max(pace, 1e-6)
         to = self._hub if home else (*self.goals.landing(x, y), self._floor)
         yaw = math.atan2(way[1], way[0]) if pace > 0.1 else self._yaw
-        _, shot = fastest_shot(self.config, (x, y, self._z, yaw), way, pace, to, not home)
+        _, shot = fastest_shot(self.config, (x, y, self._z, yaw), way, pace, to, not home,
+                               self.robot)  # fmt: skip
         return shot.ok and (not home or shifts.pays(state.match, self._side, after + shot.flight))
 
     def _point(self, state, x: float, y: float, yaw: float) -> None:
@@ -594,7 +596,7 @@ class Pilot:
             if home and not self.goals.may_launch(*pts[k], yaw):
                 continue
             speed, shot = fastest_shot(
-                self.config, (*pts[k], self._z, yaw), ways[k], cap[k], to, not home
+                self.config, (*pts[k], self._z, yaw), ways[k], cap[k], to, not home, self.robot
             )
             if shot.ok:
                 cap[k] = speed
@@ -719,9 +721,9 @@ class Pilot:
         """Where a ball let go now leaves from, and how fast. Moving sideways to where the turret
         aims makes it miss."""
         i, c = self.robot, self.config
-        ox, oy, oz = c.shooting.turret_offset
+        ox, oy, oz = c.launch(i).turret_offset
         azimuth = yaw + float(state.robot_turret[i])
-        r = c.shooting.muzzle_radius
+        r = c.launch(i).muzzle_radius
         muzzle = np.array((
             x + math.cos(yaw) * ox - math.sin(yaw) * oy + r * math.cos(azimuth),
             y + math.sin(yaw) * ox + math.cos(yaw) * oy + r * math.sin(azimuth),

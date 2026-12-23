@@ -845,9 +845,9 @@ tests = [
 ]
 file = "pwrdrive/core/shooter.py"
 old = '''
-        self.rpm[robot, 1] *= 1.0 - c.ball_speed_loss * c.follower_loss_ratio'''
+        self.rpm[robot, 1] *= 1.0 - loss * self._c.follower_loss_ratio'''
 new = '''
-        self.rpm[robot, 1] *= 1.0 - c.ball_speed_loss'''
+        self.rpm[robot, 1] *= 1.0 - loss'''
 breaks = "the follower wheel dips no deeper than the leader"
 
 [[mutation]]
