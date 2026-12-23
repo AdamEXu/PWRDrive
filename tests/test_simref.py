@@ -8,9 +8,11 @@ import pytest
 
 from pwrdrive.simref import Frame, Robot, Scenario, run
 from pwrdrive.simref.behaviours import ALL
+from pwrdrive.simref.behaviours.base import ball
 from pwrdrive.simref.catalogue import CATALOGUE, line
 from pwrdrive.simref.scenario import load, save
 from pwrdrive.simref.score import compare, failures, score, table
+from pwrdrive.simref.starts import bad_starts, overlaps
 from pwrdrive.simref.store import HERE, fingerprint, landed, read
 
 HAND_MADE = "ball rolling"
@@ -142,6 +144,39 @@ def test_mujoco_adapter_follows_the_scenario():
 def test_a_robot_with_nothing_to_do_stands_still():
     s = Scenario("", "", 0, 10, [Robot("blue", (8.0, 4.0, 0.0))])
     assert np.allclose(run(Toy(), s).pose[-1], (8.0, 4.0, 0.0))
+
+
+def test_every_condition_starts_clear_of_the_field_and_of_other_robots():
+    assert not bad_starts(ALL, runs=2)
+
+
+@pytest.mark.parametrize(
+    "robots, balls, found",
+    [
+        ([(10.27, -0.4, 0.5)], [], "robot 0 off the field"),
+        ([(10.27, 0.4, 0.0)], [], "robot 0 overlap"),
+        ([(8.0, 4.0, 0.0), (8.6, 4.3, 0.0)], [], "does not start"),
+        ([], [ball(4.6, 4.0, 0.5)], "ball 0 and"),
+        ([(8.0, 4.0, 0.0)], [ball(8.3, 4.0, 0.2)], "ball 0 and robot 0"),
+        ([], [ball(-3.0, 4.0)], "ball 0 off the field"),
+        ([(8.0, 4.0, 0.0), (9.5, 4.0, 0.0)], [ball(6.0, 4.0)], None),
+    ],
+)
+def test_a_start_inside_something_is_found(robots, balls, found):
+    from pwrdrive.simref.mujoco_sim import MujocoSim
+
+    s = Scenario("", "", 0, 10, [Robot("blue", p) for p in robots], balls)
+    bad = overlaps(MujocoSim(), s)
+    assert any(found in b for b in bad) if found else not bad
+
+
+def test_a_start_is_judged_before_the_robots_settle():
+    from pwrdrive.simref.mujoco_sim import MujocoSim
+
+    sim, clear = MujocoSim(), [Robot("blue", (8.0, 4.0, 0.0)), Robot("blue", (9.5, 4.0, 0.0))]
+    assert not overlaps(sim, Scenario("", "", 0, 10, clear))
+    close = [clear[0], Robot("blue", (8.0, 4.8, 0.0))]
+    assert "robot 0 and robot 1 overlap" in overlaps(sim, Scenario("", "", 0, 10, close))[0]
 
 
 def test_the_catalogue_points_at_code_and_scenarios_that_exist():

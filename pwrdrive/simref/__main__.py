@@ -1,6 +1,7 @@
 """The reference numbers of the MuJoCo simulator, and how close another one comes to them.
 
 uv run python -m pwrdrive.simref list
+uv run python -m pwrdrive.simref starts
 uv run python -m pwrdrive.simref score --sim pwrdrive.sim2d.simref:Sim2d
 uv run python -m pwrdrive.simref score --changes 'fuel.linear_damping*1.3'
 uv run python -m pwrdrive.simref regenerate
@@ -16,6 +17,7 @@ from .behaviours import ALL
 from .catalogue import text
 from .proof import prove
 from .score import check_scenarios, failures, score, table
+from .starts import bad_starts
 from .store import HERE, MUJOCO, landed, play, read
 
 RAW = Path("/Volumes/T9/pwrdrive-work/sim-reference")
@@ -35,7 +37,10 @@ def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("do", choices=("catalogue", "list", "score", "record", "regenerate", "proof"))
+    p.add_argument(
+        "do",
+        choices=("catalogue", "list", "starts", "score", "record", "regenerate", "proof"),
+    )
     p.add_argument("--sim", default=MUJOCO, help="module:Class of an api.Simulator")
     p.add_argument("--changes", default="", help="altered MuJoCo: section.name*1.3,module:NAME=2")
     p.add_argument(
@@ -68,6 +73,10 @@ def main() -> None:
             b = ALL[name]
             print(f"{name}: {', '.join(b.conditions)}{'  (*)' if b.stale else ''}")
         return
+    if a.do == "starts":
+        bad = bad_starts(names, a.runs, a.procs)
+        print("\n".join(bad) or "every robot and ball starts clear")
+        sys.exit(bool(bad))
     if a.do == "record":
         play(
             names,
