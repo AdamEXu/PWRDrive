@@ -32,6 +32,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 SCENARIOS = REPO / "tests" / "scenarios"
 FIELD = "assets/field/rebuilt_2026.toml"
+AS_RECORDED = {"field_file": REPO / FIELD, "robot_params": {"belly_drag_at_contact": False}}
 WRISTS = {"AUTO": -1, "BOTTOM": 0, "MIDDLE": 1, "TOP": 2}
 # Render groups that hold a collider. The drawn meshes are group 1.
 COLLIDERS = np.array([1, 0, 0, 1, 0, 0], np.uint8)
@@ -100,7 +101,8 @@ def _merge(base: dict, over: dict) -> dict:
 def config_of(table: dict, build: str):
     from pwrdrive.config.models import Config
 
-    return Config.model_validate(_merge(table, {"render": {"meshes": build == "cad"}}))
+    table = _merge(_merge(AS_RECORDED, table), {"render": {"meshes": build == "cad"}})
+    return Config.model_validate(table)
 
 
 @functools.cache
