@@ -207,7 +207,7 @@ def test_a_recording_keeps_where_the_turret_was_pointed(tmp_path):
         states.append(state)
     kept.close()
     reader = SessionReader(tmp_path / "s.parquet")
-    assert np.isnan(reader.controls_at(5).aim).all()
+    assert reader.controls_at(5).aim is None
     assert reader.controls_at(100).aim.tolist() == [[2.0, 7.0]]
     again = Sim(config)
     again.reset(9)
