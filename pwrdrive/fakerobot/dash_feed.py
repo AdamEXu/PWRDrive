@@ -128,15 +128,12 @@ class DashFeed:
         )
 
     def _answer(self, cmd: list[str]) -> list[int]:
-        """Nothing is ever applied. An engage is answered 1, "not allowed now"; the other
-        ``fsd.*`` commands 3, as from any robot without the FSD_CMD capability."""
+        """Nothing is ever applied. Every ``fsd.*`` command is answered 3, as from any robot
+        without the FSD_CMD capability; ``auto.select`` needs no capability and gets 1."""
         checked = self.commands.check(cmd, ())
         if not isinstance(checked, list):
             return [checked.nonce, int(c.Ack.NOT_ALLOWED)]
-        nonce, result = checked
-        if result == c.Ack.UNKNOWN_COMMAND and cmd[2] == c.FSD_GOTO:
-            result = c.Ack.NOT_ALLOWED
-        return [nonce, int(result)]
+        return [int(x) for x in checked]
 
     def close(self) -> None:
         if self.recorder is not None:

@@ -148,7 +148,7 @@ human-driven one. Capability bits: ROBOTS only.
 | `/dash/motion` | 50 Hz, 5 Hz parked and still | true pose and velocity, `localized` |
 | `/dash/robots` | 10 Hz | the other robots, true |
 | `/dash/fsd` | once | idle: there is no self-driving |
-| `/dash/ack` | per `/dash/cmd` | nothing is applied: `fsd.goto` 1, other `fsd.*` 3 |
+| `/dash/ack` | per `/dash/cmd` | nothing is applied: every `fsd.*` 3 (no FSD_CMD capability), `auto.select` 1 |
 
 `uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
 records the feed.

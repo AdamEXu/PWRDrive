@@ -26,19 +26,20 @@ from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.contract import Ack, Drive
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import Mode, Robot
-from pwrdrive.fakerobot.dash_feed import AUTO, POST_MATCH, PRE_MATCH, TELEOP, DashFeed
+from pwrdrive.fakerobot.dash_feed import AUTO, CAPS, POST_MATCH, PRE_MATCH, TELEOP, DashFeed
 from scripts.record_dash_feed import Session, realtime, six_robots
 
 SECONDS = 8
 PUBLISHED = {c.HELLO, c.STATE, c.CLOCK, c.MOTION, c.ROBOTS, c.FSD, c.ACK}
 STRUCT_TOPICS = (c.STATE, c.CLOCK, c.MOTION, c.ROBOTS, c.FSD)
 COMMANDS = [
-    (["{boot}", "1", "fsd.goto", "800", "400"], [1, Ack.NOT_ALLOWED]),
+    (["{boot}", "1", "fsd.goto", "800", "400"], [1, Ack.UNKNOWN_COMMAND]),
     (["{boot}", "2", "fsd.stance", "30"], [2, Ack.UNKNOWN_COMMAND]),
     (["{boot}", "3", "auto.select", ""], [3, Ack.NOT_ALLOWED]),
     (["{boot}", "4", "auto.select", "Left"], [4, Ack.BAD_ARGUMENTS]),
     (["1", "5", "fsd.goto", "800", "400"], [5, Ack.WRONG_BOOT_ID]),
     (["{boot}", "x", "fsd.goto"], [-1, Ack.MALFORMED]),
+    (["{boot}", "6", "fsd.clear"], [6, Ack.UNKNOWN_COMMAND]),
 ]
 
 
@@ -179,6 +180,16 @@ def test_robots_are_the_five_others(drive):
 @pytest.mark.build("box")
 def test_commands_are_answered_and_never_applied(drive):
     assert drive.acks == [want for _, want in COMMANDS]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("args", [(), ("800", "400"), ("800", "400", "1571"), ("30",), ("x",)])
+@pytest.mark.parametrize("name", [*c.FSD_COMMANDS, "fsd.engage"])
+def test_every_fsd_command_is_unknown_without_the_capability(name, args):
+    with Publishers(bare_sim(["blue"])) as p:
+        assert not CAPS & (c.CAP_FSD | c.CAP_FSD_CMD)
+        assert p.feed._answer(["123456789", "1", name, *args]) == [1, 3]
+        assert p.feed._answer(["123456789", "1", name, *args]) == [1, Ack.NOT_ALLOWED]
 
 
 @pytest.mark.build("box")
