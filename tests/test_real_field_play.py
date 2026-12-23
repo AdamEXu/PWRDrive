@@ -10,7 +10,6 @@ import pytest
 from pwrdrive.config.models import Config, RobotEntry
 from pwrdrive.core.sim import Sim
 from pwrdrive.sim2d.simref import Sim2d
-from pwrdrive.simref import drivers
 from pwrdrive.simref.api import FIELD, FLYING, IN_HUB, WAITING, run
 from pwrdrive.simref.behaviours.base import ball, go, scenario
 from pwrdrive.simref.mujoco_sim import MujocoSim
@@ -22,10 +21,8 @@ LOW, HIGH = 0.639, 7.430  # m, the middle of the trench lanes
 
 @pytest.fixture(scope="module")
 def both():
-    old, drivers.FIELD = drivers.FIELD, Config().field_file
     sims = MujocoSim(), Sim2d()
-    yield lambda s: [run(sim, s) for sim in sims]
-    drivers.FIELD = old
+    return lambda s: [run(sim, s) for sim in sims]
 
 
 def over(rec, robot, balls, tick=-1):

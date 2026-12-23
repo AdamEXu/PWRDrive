@@ -30,11 +30,13 @@ SHOTS = ("balls", 0.4)
 
 
 def place(rng, r, spread=60.0):
-    """A point `r` metres from the blue hub on its alliance's side, clear of tower and bumps."""
+    """A point `r` metres from the blue hub on its alliance's side, clear of tower, depot and bumps."""
     while True:
         a = math.radians(180 + rng.uniform(-spread, spread))
         x, y = BLUE_HUB[0] + r * math.cos(a), BLUE_HUB[1] + r * math.sin(a)
-        if 0.65 < x < 3.3 and 0.7 < y < WIDTH - 0.7 and not (x < 1.8 and abs(y - 3.75) < 1.3):
+        at_tower = x < 1.8 and abs(y - 3.75) < 1.3
+        at_depot = x < 1.4 and abs(y - 5.965) < 1.25
+        if 0.65 < x < 3.3 and 0.7 < y < WIDTH - 0.7 and not (at_tower or at_depot):
             return x, y
 
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -11,8 +10,6 @@ from .api import AUTO_ARM, Command, Frame
 from .scenario import Scenario
 
 AUTO = 1
-# The field the scenarios are laid out on and the reference numbers were measured on.
-FIELD = Path(__file__).parents[2] / "assets" / "field" / "rebuilt_2026.toml"
 
 
 def config_of(scenario: Scenario):
@@ -36,7 +33,6 @@ def config_of(scenario: Scenario):
     return base.model_copy(
         update=dict(
             robots=robots,
-            field_file=FIELD,
             match=base.match.model_copy(update=match),
             shooting=base.shooting.model_copy(update={"manual_fire": scenario.trigger}),
             render=base.render.model_copy(update={"meshes": False}),

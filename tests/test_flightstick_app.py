@@ -29,7 +29,9 @@ needs_video = pytest.mark.skipif(
 
 def primitives():
     config = load_config(None)
-    return config.model_copy(update={"render": config.render.model_copy(update={"meshes": False})})
+    robot = config.robots[0].model_copy(update={"start_pose": (2.4, 5.5585, 0.0)})
+    render = config.render.model_copy(update={"meshes": False})
+    return config.model_copy(update={"render": render, "robots": (robot,)})
 
 
 class Session(AppDriver):
