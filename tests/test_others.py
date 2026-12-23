@@ -11,11 +11,14 @@ from pwrdrive.app.cli import main
 from pwrdrive.config import Config, load_config
 from pwrdrive.config.models import OthersConfig
 from pwrdrive.control.scripted import ScriptedSource
+from pwrdrive.core.sim import Sim
 from pwrdrive.fsd.rig import CONFIG, Rig
 from pwrdrive.others.crew import Crew, OtherDriver
 from pwrdrive.others.drive import AUTO, BLUE, _pays
 from pwrdrive.others.field import field_map
 from pwrdrive.others.mind import DEFENDER, FEEDER, SCORER
+from pwrdrive.record.reader import SessionReader
+from pwrdrive.record.writer import ParquetRecorder
 
 SECONDS = 36  # AUTO, the ten seconds after it and the start of SHIFT 1
 
@@ -134,6 +137,30 @@ def test_without_the_setting_the_old_drivers_play_and_a_header_does_not_change()
     old, new = Rig(0, c).sources[1:], Rig(0, config(0.5)).sources[1:]
     assert {type(s) for s in old} == {ScriptedSource}
     assert {type(s) for s in new} == {OtherDriver}
+
+
+def test_a_recorded_match_runs_again_from_its_controls(tmp_path):
+    c = config(0.5)
+    rig, path = Rig(4, c), tmp_path / "others.parquet"
+    rec, poses = ParquetRecorder(c, path, batch_rows=64), []
+    controls = []
+    step = rig.sim.step
+    rig.sim.step = lambda sent: controls.append(sent) or step(sent)
+    first = rig.state.tick
+    for _ in range(600):
+        rig.step()
+        rec.record(rig.state.tick, rig.state, controls[-1], rig.sim.last_events)
+        poses.append(np.vstack([rig.state.robot_pose, rig.state.fuel_pos[:, :3]]))
+    rec.close()
+    reader = SessionReader(path)
+    assert reader.rebuild_config() == c and first == 0
+    sim = Sim(reader.rebuild_config())
+    sim.reset(4)
+    sim.start_match()
+    for t, seen in enumerate(poses):
+        s = sim.step(reader.controls_at(t))
+        assert np.array_equal(np.vstack([s.robot_pose, s.fuel_pos[:, :3]]), seen), t
+    assert sum(s.match.match_points) > 5
 
 
 def test_the_flag_takes_only_a_strength(capsys):

@@ -107,7 +107,7 @@ def _join(pieces: list[Path], tmp: Path, out: Path) -> None:
 
 
 def _window(job) -> None:
-    config, frames, out = job
+    config, frames, out, others = job
     os.environ["SDL_VIDEODRIVER"] = "dummy"
     warnings.simplefilter("ignore")
     import pygame
@@ -122,7 +122,7 @@ def _window(job) -> None:
     data = mujoco.MjData(sim.model)
     view, hud = TopDownRenderer(sim), HudRenderer(margin=config.render.margin)
     names = sim.robot_alliance_names
-    labels = ["keyboard"] + ["scripted"] * (len(names) - 1)
+    labels = ["keyboard", *others]
     ffmpeg = _encoder(out, 25)
     for qpos, state, shown in pickle.loads(Path(frames).read_bytes()):
         sync_render_data(sim.model, data, qpos)
@@ -152,13 +152,14 @@ def match(out: Path, seed: int, red: bool, config: Path | None, workers: int) ->
         if rig.state.tick % 2 == 0:
             frames.append((rig.sim._data.qpos.astype(np.float32), rig.state,  # noqa: SLF001
                            overlay(rig.pilot, rig.state)))  # fmt: skip
+    others = [getattr(source, "role", "scripted") for source in rig.sources[1:]]
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         jobs = []
         for part in np.array_split(np.arange(len(frames)), workers):
             kept = Path(tmp) / f"{len(jobs)}.pkl"
             kept.write_bytes(pickle.dumps(frames[part[0] : part[-1] + 1]))
-            jobs.append((c, kept, Path(tmp) / f"{len(jobs)}.mp4"))
+            jobs.append((c, kept, Path(tmp) / f"{len(jobs)}.mp4", others))
         frames.clear()
         with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
             list(pool.map(_window, jobs))
