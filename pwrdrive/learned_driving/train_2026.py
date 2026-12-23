@@ -30,7 +30,7 @@ written.
 The trainer waits while the machine is under heavy thermal pressure, swapping past its limit,
 short of disk, or, for a run on the T9, the T9 is gone; that time does not count. Swap already in
 use when the run first starts, beyond the 4 GB limit, raises the limit to that plus
-`SWAP_SLACK_MB` for the run.
+`--swap-slack-mb` for the run.
 """
 
 from __future__ import annotations
@@ -190,7 +190,7 @@ class Trainer2026(HumanTrainer):
                 "version": self.version, "iteration": 0, "steps": 0, "seconds": 0.0,
                 "pool": {"driver": []}, "best": {"driver": None}, "frozen": self.hash_frozen(),
                 "run_id": uuid4().hex,
-                "swap_limit_mb": max(SWAP_LIMIT_MB, swap_used_mb() + SWAP_SLACK_MB),
+                "swap_limit_mb": max(SWAP_LIMIT_MB, swap_used_mb() + args.swap_slack_mb),
             }  # fmt: skip
             self.meta["sessions"] = [mirror.session(self.meta)]
             learner = widen_to_casts(args.init, args.driver, args.lr, args.start_std,
@@ -513,6 +513,8 @@ def resume_option(p: argparse.ArgumentParser) -> None:
     p.add_argument("--resume", action="store_true",
                    help="continue the run's checkpoint, or its laptop copy; without it a run "
                    "that has one refuses to start")  # fmt: skip
+    p.add_argument("--swap-slack-mb", type=float, default=SWAP_SLACK_MB,
+                   help="swap that may be added to what is in use at the start")  # fmt: skip
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
