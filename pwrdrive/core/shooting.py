@@ -155,7 +155,7 @@ class ShootingSystem:
         self._field = field
         self._n = config.num_robots
         self._radius = config.fuel.diameter / 2.0
-        self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT)
+        self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT, config.our_shooter)
 
         # Per-robot alliance (scoring enum) + name string, resolved once.
         self._alliance: list[Alliance] = []
@@ -220,7 +220,8 @@ class ShootingSystem:
         ``aiming.shot``. ``vel`` is (N,3) field-frame vx, vy, yaw rate; None (reset) is at rest."""
         vel = np.zeros((self._n, 3)) if vel is None else vel
         shots = [
-            aiming.shot(self._config, pose4[i], vel[i], self.target(i)) for i in range(self._n)
+            aiming.shot(self._config, pose4[i], vel[i], self.target(i), robot=i)
+            for i in range(self._n)
         ]
         self._azimuth = np.array([s.azimuth for s in shots])
         armed = np.asarray(path_counts, dtype=np.int64) > 0
@@ -261,9 +262,9 @@ class ShootingSystem:
 
     def _turret_point(self, pose4: np.ndarray, robot: int) -> np.ndarray:
         """World-frame turret PIVOT for `robot` from its (x,y,z,yaw) pose (CAD: the
-        turret rig group's attachment origin, ``shooting.turret_offset``)."""
+        turret rig group's attachment origin, ``turret_offset``)."""
         rx, ry, rz, yaw = pose4[robot]
-        ox, oy, oz = self._sc.turret_offset
+        ox, oy, oz = self._config.launch(robot).turret_offset
         c, s = np.cos(yaw), np.sin(yaw)
         return np.array([rx + c * ox - s * oy, ry + s * ox + c * oy, rz + oz])
 
@@ -277,7 +278,7 @@ class ShootingSystem:
         yaw = float(pose4[robot, 3])
         azimuth = wrap_pi(yaw + float(self.shooter.turret[robot]))
         pivot = self._turret_point(pose4, robot)
-        r = self._sc.muzzle_radius
+        r = self._config.launch(robot).muzzle_radius
         return pivot + np.array([r * np.cos(azimuth), r * np.sin(azimuth), 0.0]), azimuth
 
     def _bumper_in_alliance_zone(self, pose4: np.ndarray, robot: int) -> bool:
@@ -571,7 +572,7 @@ class ShootingSystem:
         # real indexer stalls with the ball sitting against the stopped feed roller. The goal is
         # ahead of the aim while the robot turns, so the turret must be within reach of both.
         if self._config.shooter.enabled:
-            if not bool(self.shooter.spun_up()[robot]):
+            if not bool(self.shooter.wheels_ready()[robot]):
                 return ShotResult.HELD, ("spinup",)
             off = wrap_pi(self.shooter.turret[robot] - self._azimuth[robot])
             if not self.shooter.aim_ready()[robot] or abs(off) > self._config.shooter.aim_tolerance:

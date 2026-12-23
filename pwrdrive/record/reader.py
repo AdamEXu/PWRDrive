@@ -308,6 +308,7 @@ class SessionReader:
         raw = dict(self.header.config)
         # Recorded before our robot had an intake of its own, and when it could hold balls.
         raw.setdefault("our_intake", {"enabled": False})
+        raw.setdefault("our_shooter", {"enabled": False})
         if raw.get("robots") and "stores_balls" not in raw["robots"][0]:
             raw["robots"] = [r | {"stores_balls": True} for r in raw["robots"]]
         return Config.model_validate(raw)
