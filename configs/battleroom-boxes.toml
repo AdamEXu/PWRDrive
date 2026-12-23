@@ -1,7 +1,8 @@
 # configs/battleroom.toml's six robots in box visuals, run as on a real field.
 #
-#   uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash
+#   uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd
 #
+# With --fsd, T or two presses of the trim wheel let red0 drive itself in TELEOP.
 # Every robot is disabled until M starts the match, and red0 (ours) stands still through AUTO:
 # set its `auton` to "scripted:auton_shoot" to select a routine. `--practice` allows driving
 # before the match. See configs/battleroom.toml for the start poses and control sources.

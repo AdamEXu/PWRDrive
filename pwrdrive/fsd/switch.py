@@ -1,101 +1,256 @@
-"""Self-driving in the window: who has the robot, what turns it on and off, what is drawn."""
+"""Self-driving in the window: who has the robot, what turns it on and off, what is drawn.
+
+Engaging, trips, stance and end reasons are the 2D simulator's own calculator
+(`pwrdrive.dash_sim.fsd`), so `/dash/fsd` says here what it says there. The owner's rule replaces
+its engage check: an engage is refused only while the robot is disabled, runs its AUTO routine or
+has tipped over."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Sequence
+
+import numpy as np
 
 from pwrdrive.control.flightstick import FlightstickSource
 from pwrdrive.control.source import ControlSource
 from pwrdrive.core.sim import Controls, Sim
-from pwrdrive.dash_sim.contract import Source
-from pwrdrive.dash_sim.fsd import Stick, TakeoverRule
+from pwrdrive.dash_sim import contract as c
+from pwrdrive.dash_sim.commands import Command
+from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Trip
+from pwrdrive.dash_sim.fsd import FsdController, Inputs, Step, Stick, Target
 from pwrdrive.dash_sim.stick import TrimState, TrimWheel
+from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
-from .field_map import FieldMap
+from .field_map import FITS, FieldMap
 from .pilot import Pilot
 from .rig import apply, fire_at_once
 
+COVERED_M = 0.95  # m between centres: another robot stands on the point
+STANDING_MPS = 1.0
+WHY = {
+    Ended.DRIVER_TAKEOVER: "you are driving",
+    Ended.GAVE_UP: "the robot has tipped over",
+    Ended.NO_ROUTE: "no way to the point",
+    Ended.REACHED: "it is at the point",
+    Ended.DISABLED: "the robot is disabled",
+    Ended.CLEARED: "the dashboard cleared the trip",
+}
+
+
+class Rules(FsdController):
+    """`FsdController` with the owner's rule: an engage in HUMAN always starts at once."""
+
+    def _engage_control(self, inp: Inputs, out: Step) -> None:
+        if self._drive(inp) not in (Drive.HUMAN, Drive.FSD):
+            out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
+            return
+        super()._engage_control(inp, out)
+
+    def _apply(self, cmd: Command, inp: Inputs, out: Step) -> int | None:
+        if cmd.name != c.FSD_GOTO or self.engaged:
+            return super()._apply(cmd, inp, out)
+        if inp.base != Drive.HUMAN or not inp.inputs_ok:
+            out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
+            return Ack.NOT_ALLOWED
+        x, y = self.planner.adjust(cmd.args[0] / 100.0, cmd.args[1] / 100.0)
+        yaw = cmd.args[2] / 1000.0 if len(cmd.args) == 3 else None
+        self._engage(Trip.GOTO_THEN_STOP, Target(x, y, yaw), Source.CMD, out)
+        return Ack.APPLIED
+
+    def settle(self, base: Drive) -> Ended | None:
+        """The tick's step may have ended the match or begun AUTO. What is published with it is of
+        after the step, so an end this brings about belongs to the same tick."""
+        out = Step()
+        if self.engaged and base != Drive.HUMAN:
+            self._end(Ended.DISABLED, out)
+        drive = Drive.FSD if self.engaged else base
+        if drive == Drive.PARKED and self.drive != drive:
+            self.offense = 0
+        if drive != Drive.HUMAN and self.shown is not None and not self.engaged:
+            self.shown = None
+        self.drive = drive
+        return out.ended
+
+
+class Routes:
+    """What the calculator asks of the planner."""
+
+    def __init__(self, field: FieldMap, robot: int):
+        self.field, self.robot = field, robot
+        self.state = None
+        self._to: tuple[tuple[float, float], np.ndarray] | None = None
+
+    def adjust(self, x: float, y: float) -> tuple[float, float]:
+        return self.field.make_room(x, y)
+
+    def route_ok(self, target: Target) -> bool:
+        at = target.x, target.y
+        if self._to is None or self._to[0] != at:
+            self._to = at, self.field.distances(*at)
+        here = self.field.cell(*map(float, self.state.robot_pose[self.robot, :2]))
+        return self.field.clearance(*at) >= FITS and bool(np.isfinite(self._to[1][here]))
+
+    def covered(self, target: Target) -> bool:
+        gap = np.hypot(*(self.state.robot_pose[:, :2] - (target.x, target.y)).T)
+        gap[self.robot] = math.inf
+        gap[np.hypot(*self.state.robot_vel[:, :2].T) >= STANDING_MPS] = math.inf
+        return bool(gap.min() < COVERED_M)
+
+    def engage_check(self, target, trip) -> str:
+        return ""
+
 
 class Switch:
-    """The T key and the flightstick's trim wheel (two presses on, one off) toggle self-driving;
-    driving by hand takes over by the rule the 2D simulator had."""
+    """The T key, the flightstick's trim wheel (two presses on, one off, a roll for the stance)
+    and the dashboard's commands. Driving by hand takes over by the 2D simulator's rule."""
 
-    def __init__(self, sim: Sim, robot: int, session: bool = False):
-        """`session`: a `--fsd` run, in which robots not driving themselves fire at once."""
-        self.sim, self.robot, self.session = sim, robot, session
-        self.pilot: Pilot | None = None
-        self.rule = TakeoverRule()
+    def __init__(self, sim: Sim, robot: int):
+        self.sim, self.robot = sim, robot
+        self.field = FieldMap(sim.model)
+        self.pilot = Pilot(sim.config, self.field, robot)
+        self.routes = Routes(self.field, robot)
+        self.rules = Rules(self.routes, check_driver=False)
         self.wheel = TrimState(TrimWheel())
-        self.wanted = False
+        self.inbox: Callable[[], Sequence[Command]] = tuple
+        self.step = Step()
+        self.asked = self.interrupted = False
+        self.wanted = False  # engaged when the simulator was reset: again from the match's start
+        self.human_in_auto = not sim.config.match.strict_auto_lockout
         self.said: list[str] = []
 
     @property
     def engaged(self) -> bool:
-        return self.pilot is not None and self.pilot.engaged
+        return self.rules.engaged
 
-    def toggle(self, state) -> None:
-        if self.engaged or self.wanted:
-            self.off("off")
+    def base(self, state) -> Drive:
+        """Who drives while self-driving does not."""
+        practice = self.sim.config.match.practice_drive
+        return drive_state(int(state.match.match_state), self.human_in_auto, practice)
+
+    def warm_up(self, state) -> None:
+        """Compile and load the planner before the match, not at the first engage."""
+        pilot = Pilot(self.sim.config, self.field, self.robot)
+        pilot.engaged = True
+        pilot.refusal = lambda _state: ""
+        pilot.drive(state)
+        pilot.go_to(self.field.length / 2.0, self.field.width / 2.0)
+        pilot.drive(state)
+
+    def toggle(self) -> None:
+        """Takes effect in the next `apply`."""
+        if self.wanted:
+            self.wanted = False
         else:
-            self.on(state)
-
-    def on(self, state) -> None:
-        if self.pilot is None:
-            self.pilot = Pilot(self.sim.config, FieldMap(self.sim.model), self.robot)
-        why = self.pilot.engage(state)
-        self.wanted = False
-        self.said.append(f"self-driving refused: {why}" if why else "self-driving ON")
-        self.rule.reset()
-
-    def off(self, why: str) -> None:
-        self.wanted = False
-        if self.engaged:
-            self.pilot.disengage(why)
-            self.said.append(f"self-driving OFF: {why}")
+            self.asked = not self.asked
 
     def reset(self) -> None:
         """The simulator was reset: the plan is of a robot that is no longer there."""
-        self.wanted = self.engaged or self.wanted
-        if self.engaged:
-            self.pilot.disengage("reset")
+        self.wanted = self.engaged and self.sim.config.match.practice_drive
+        self.interrupted = self.engaged
+
+    def _stick(self, controls: Controls, source: ControlSource) -> Stick:
+        if isinstance(source, FlightstickSource) and not source.on_fallback:
+            s = source.raw()
+            return Stick(s.x, s.y, s.r)
+        # Keys and pads have had their own deadband: any command from them is the driver driving.
+        return Stick(*(float(v) for v in np.sign(controls.chassis[self.robot])))
+
+    def _trim(self, source: ControlSource, base: Drive):
+        if not isinstance(source, FlightstickSource):
+            return self.wheel.step((), 0, None)
+        if base == Drive.AUTO:
+            source.poll()  # nobody else does, and presses would wait there for TELEOP
+        return self.wheel.step(source.presses(), source.notches(), self.rules.started_by)
 
     def apply(self, controls: Controls, state, source: ControlSource) -> None:
         """Call each tick with the controls the hand-driven sources gave."""
-        x, y, omega = (float(v) for v in controls.chassis[self.robot])
-        if isinstance(source, FlightstickSource) and source.reports:
-            presses, roll = self.wheel.follow(source.reports)
-            source.reports = []
-            trim = self.wheel.step(presses, roll, Source.OWN_CONTROL if self.engaged else None)
-            if trim.cancel:
-                self.off("the wheel was pressed")
-            elif trim.engage and not self.engaged:
-                self.on(state)
-        if isinstance(source, FlightstickSource) and not source.on_fallback:
-            s = source.raw()
-            taken = self.rule.step(Stick(s.x, s.y, s.r))
-        else:
-            taken = bool(math.hypot(x, y) or omega)
-        if self.engaged and taken:
-            self.off("you are driving")
-        if self.wanted and int(state.match.match_state) in (1, 2):
-            self.on(state)
-        was = self.engaged
-        if self.session:
-            fire_at_once(controls)
-        if self.pilot is not None:
-            apply(self.pilot, controls, state)
-        if was and not self.engaged:
-            self.said.append(f"self-driving OFF: {self.pilot.why_off}")
+        base = Drive.PARKED if self.interrupted else self.base(state)
+        trim, rules = self._trim(source, base), self.rules
+        again = self.wanted and base == Drive.HUMAN and int(state.match.match_state) != PRE_MATCH
+        engage = trim.engage or again or (self.asked and not rules.engaged)
+        cancel = trim.cancel or (self.asked and rules.engaged)
+        self.wanted = self.wanted and not (again or engage)
+        tipped = self.pilot.tipped(state)
+        self.routes.state = state
+        x, y, yaw = (float(v) for v in state.robot_pose[self.robot])
+        vx, vy, omega = (float(v) for v in state.robot_vel[self.robot, [0, 1, 5]])
+        inputs = Inputs(
+            t=rules.loop * c.LOOP_S + c.LOOP_S,
+            base=base,
+            stick=self._stick(controls, source),
+            pose=(x, y, yaw, vx, vy, omega),
+            inputs_ok=rules.engaged or not tipped,
+            model_ok=not tipped,
+            engage_pressed=engage,
+            cancel_pressed=cancel,
+            stance_nudge=trim.stance,
+        )
+        self.asked = self.interrupted = False
+        self.step = rules.step(inputs, self.inbox())
+        self._tell(base, tipped, cancel)
+        self._follow_rules(state)
+        fire_at_once(controls)
+        apply(self.pilot, controls, state)
+        if not rules.engaged:
+            controls.chassis[self.robot] *= rules.mask
+
+    def settle(self, state) -> None:
+        """Call after the simulator's step, before anything is published of it."""
+        ended = self.rules.settle(self.base(state))
+        if ended is not None:
+            self.pilot.disengage(WHY[ended])
+            self.said.append(f"self-driving OFF: {WHY[ended]}")
+
+    def take_step(self) -> Step:
+        """What the rules answered and refused since the last call."""
+        out, self.step = self.step, Step()
+        return out
+
+    def _tell(self, base: Drive, tipped: bool, cancel: bool) -> None:
+        if self.step.ended is not None:
+            why = "you switched it off" if cancel else WHY[self.step.ended]
+            self.said.append(f"self-driving OFF: {why}")
+        if self.step.refusals:
+            why = "the robot has tipped over" if tipped and base == Drive.HUMAN else (
+                "AUTO runs its own routine" if base == Drive.AUTO else "the robot is disabled"
+            )  # fmt: skip
+            self.said.append(f"self-driving refused: {why}")
+        if self.step.engaged and self.rules.engaged:
+            self.said.append("self-driving ON")
+
+    def _follow_rules(self, state) -> None:
+        r, p = self.rules, self.pilot
+        if not r.engaged:
+            if p.engaged:
+                p.disengage()
+            return
+        if self.step.engaged or not p.engaged:
+            p.engage(state)
+        if r.target is None:
+            if p.point is not None:
+                p.own_play()
+        elif p.point is None or p.point.xy != (r.target.x, r.target.y) or p.heading != r.target.yaw:
+            p.go_to(r.target.x, r.target.y, r.target.yaw)
+
+    def path(self, state) -> np.ndarray | None:
+        """The plan as `/dash/path` has it, None while there is none."""
+        if not self.engaged or self.pilot.path is None:
+            return None
+        return self.pilot.ahead(state, c.PATH_POINTS, c.PATH_STEP_S)
 
     def overlay(self, state) -> dict:
         """The fields of `HudOverlayState` that show it."""
+        n = self.rules.offense
+        side = "offense" if n > 0 else "defense" if n < 0 else "neutral"
+        out = {"fsd_stance": f"STANCE {n:+d} {side}: shown only, changes nothing in this build"}
         if not self.engaged:
-            return {}
+            return out
         p = self.pilot
         speed = math.hypot(*state.robot_vel[self.robot, :2])
-        goals = [g for g in (p.goal, p.beyond) if g is not None]
-        doing = "" if p.goal is None else f"to {p.goal.kind.value}"
-        return {
+        goals = [p.point] if p.point is not None else [g for g in (p.goal, p.beyond) if g]
+        doing = "making a plan" if p.goal is None else f"to {p.goal.kind.value}"
+        return out | {
             "fsd_path": () if p.path is None else tuple(map(tuple, p.path.xy.tolist())),
             "fsd_goals": tuple(
                 (g.x, g.y, g.kind.value if k == 0 else f"then {g.kind.value}")
@@ -103,3 +258,4 @@ class Switch:
             ),
             "fsd_status": f"SELF-DRIVING {doing}   {speed:.1f} m/s   T = off",
         }
+

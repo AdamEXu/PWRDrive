@@ -5,8 +5,10 @@ publisher's own (``pwrdrive.dash_sim.contract`` and ``commands``). Our robot is 
 human-driven one, else robot 0. ``/dash/motion`` is its true pose, and ``/dash/robots`` lists
 the others as they truly are, as the 2D publisher does with ``--perfect-perception``. Velocities
 are the change of pose since the previous ``/dash/motion`` value, or since the previous tick in
-``/dash/robots``, over the simulation time between them. There is no self-driving here, so no
-capability bit but ROBOTS is set and ``/dash/fsd`` stays idle.
+``/dash/robots``, over the simulation time between them. Without self-driving no capability bit
+but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the commands go to its rules
+and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. ``/dash/path/meta`` is
+not sent: the planner does not predict contacts.
 """
 
 from __future__ import annotations
@@ -24,10 +26,11 @@ import numpy as np
 from pwrdrive.config.models import ControlSource
 from pwrdrive.core.match import AUTO_DURATION
 from pwrdrive.dash_sim import contract as c
-from pwrdrive.dash_sim.commands import CommandHandler
+from pwrdrive.dash_sim.commands import Command, CommandHandler, Field
 from pwrdrive.dash_sim.record import Recorder, info
 
 CAPS = c.CAP_ROBOTS
+FSD_CAPS = CAPS | c.CAP_FSD | c.CAP_FSD_CMD | c.CAP_REFUSALS
 PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
 
@@ -87,8 +90,11 @@ class DashFeed:
         record: str | Path | None = None,
         now: Callable[[], int] = ntcore._now,
         boot: int | None = None,
+        driver: Any = None,
     ) -> None:
-        self.inst, self.now = inst, now
+        """``driver``: the self-driving of our robot, a ``pwrdrive.fsd.switch.Switch``."""
+        self.inst, self.now, self.driver = inst, now, driver
+        self.caps = CAPS if driver is None else FSD_CAPS
         self.boot = secrets.randbits(31) if boot is None else boot
         self.alliances = [ALLIANCES[name] for name in sim.robot_alliance_names]
         self.us = next(
@@ -97,6 +103,15 @@ class DashFeed:
         self.others = [i for i in range(len(self.alliances)) if i != self.us][: c.MAX_ROBOTS]
         self.practice_drive = sim.config.match.practice_drive
         self.commands = CommandHandler(self.boot)
+        if driver is not None:
+            field = Field(round(driver.field.length * 100), round(driver.field.width * 100))
+            self.commands = CommandHandler(self.boot, True, field)
+            driver.inbox = self._inbox
+        self.acks: list[list[int]] = []
+        self.last_fsd = c.pack_fsd(c.START_FSD)
+        self.last_path: int | None = None
+        self.was_driving = False
+        self.refusals = 0
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
         self.last_motion: tuple[float, np.ndarray] | None = None
@@ -113,6 +128,8 @@ class DashFeed:
         self.state, self.clock = self._raw(c.STATE), self._raw(c.CLOCK)
         self.motion, self.robots = self._raw(c.MOTION), self._raw(c.ROBOTS)
         self.fsd = self._raw(c.FSD)
+        self.path = None if driver is None else self._raw(c.PATH)
+        self.refusal: ntcore.RawPublisher | None = None
         self.ack = inst.getIntegerArrayTopic(c.ACK).publish(
             ntcore.PubSubOptions(keepDuplicates=c.TOPICS[c.ACK].keep_duplicates)
         )
@@ -120,8 +137,8 @@ class DashFeed:
             [],
             ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
         )
-        self.hello.set(c.hello(self.boot, CAPS))
-        self.fsd.set(c.pack_fsd(c.START_FSD), now())
+        self.hello.set(c.hello(self.boot, self.caps))
+        self.fsd.set(self.last_fsd, now())
 
     def _raw(self, name: str) -> ntcore.RawPublisher:
         t = c.TOPICS[name]
@@ -136,7 +153,11 @@ class DashFeed:
             bool(human_in_auto and human_in_auto[self.us]),
             self.practice_drive,
         )
+        if self.driver is not None and self.driver.engaged:
+            drive = c.Drive.FSD
         self.state.set(c.pack_state(drive, self.alliances[self.us]), now)
+        if self.driver is not None:
+            self._self_driving(state, now)
         self.clock.set(clock_value(state.match), now)
 
         x, y, yaw = map(float, state.robot_pose[self.us])
@@ -151,9 +172,51 @@ class DashFeed:
             self.robots.set(c.pack_robots([self._robot(state, i) for i in self.others]), now)
         self.last_tick = here
 
-        for v in self.cmd.readQueue():
-            self.ack.set(self._answer(list(v.value)), now)
+        if self.driver is None:
+            for v in self.cmd.readQueue():
+                self.ack.set(self._answer(list(v.value)), now)
         self.loops += 1
+
+    def _inbox(self) -> list[Command]:
+        """The commands for self-driving that came since the last tick. The rest is answered."""
+        out = []
+        for v in self.cmd.readQueue():
+            checked = self.commands.check(list(v.value), ())
+            if isinstance(checked, Command) and checked.name in c.FSD_COMMANDS:
+                out.append(checked)
+            elif isinstance(checked, Command):
+                self.acks.append([checked.nonce, int(c.Ack.NOT_ALLOWED)])
+            else:
+                self.acks.append([int(x) for x in checked])
+        return out
+
+    def _self_driving(self, state: Any, now: int) -> None:
+        """What the driver decided this tick. The dashboard pairs a change of ``/dash/state``'s
+        drive with the ``/dash/fsd`` value of exactly the same timestamp."""
+        value = c.pack_fsd(self.driver.rules.value())
+        if value != self.last_fsd:
+            self.fsd.set(value, now)
+            self.last_fsd = value
+        step, engaged = self.driver.take_step(), self.driver.engaged
+        for ack in (*self.acks, *step.acks):
+            self.ack.set(ack, now)
+        self.acks = []
+        for reason, source in step.refusals:
+            if self.refusal is None:
+                self.refusal = self._raw(c.FSD_REFUSAL)
+            self.refusals = (self.refusals + 1) % 256
+            self.refusal.set(c.pack_refusal(self.refusals, reason, source), now)
+        due = self.last_path is None or self.loops - self.last_path >= c.PATH_LOOPS
+        points = None
+        if engaged and (due or not self.was_driving):
+            points = self.driver.path(state)
+        if points is not None:
+            self.path.set(c.pack_path(points), now)
+            self.last_path = self.loops
+        elif self.last_path is not None and (due or not engaged):
+            self.path.set(c.pack_path(()), now)
+            self.last_path = None
+        self.was_driving = engaged
 
     def _robot(self, state: Any, i: int) -> c.DetectedRobot:
         x, y, yaw = map(float, state.robot_pose[i])
@@ -175,6 +238,9 @@ class DashFeed:
         if self.recorder is not None:
             self.recorder.close()
             self.recorder = None
+        if self.driver is not None:
+            self.driver.inbox = tuple
         for handle in (self.hello, self.state, self.clock, self.motion, self.robots, self.fsd,
-                       self.ack, self.cmd):  # fmt: skip
-            handle.close()
+                       self.ack, self.cmd, self.path, self.refusal):  # fmt: skip
+            if handle is not None:
+                handle.close()

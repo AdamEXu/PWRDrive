@@ -31,6 +31,7 @@ CENTER_KEEP = 1.0  # m, how far short of the centre line AUTO keeps us (G403)
 class Kind(Enum):
     PICKUP = "pickup"
     SCORE = "score"
+    POINT = "point"  # given from outside: the robot stops there
 
 
 @dataclass(frozen=True, slots=True)

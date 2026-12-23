@@ -202,6 +202,9 @@ def test_the_wheel_engages_on_two_presses_and_the_stick_takes_over(monkeypatch):
             return publish(pipeline, state, **k)
 
         monkeypatch.setattr(RenderPipeline, "publish", seen)
-        s.drive(monkeypatch, 200, small(), auto_start=True)
+        config = small()
+        waits = config.match.model_copy(update={"practice_drive": False})
+        config = config.model_copy(update={"match": waits})
+        s.drive(monkeypatch, 200, config, auto_start=True, fsd=True)
     assert not any(shown[:44]) and all(shown[52:88])
     assert not any(shown[96:130]) and all(shown[142:168]) and not any(shown[176:])

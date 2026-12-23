@@ -188,4 +188,10 @@ def make_path(
     return Path(pts, s, _profile(pts, s, cap(pts, s, via), along), via)
 
 
-__all__ = ["CELL", "Path", "make_path"]
+def straight(a: tuple[float, float], b: tuple[float, float], speed: float) -> Path:
+    xy = np.linspace(a, b, 5)
+    s = np.linspace(0.0, math.dist(a, b), 5)
+    return Path(xy, s, np.minimum(speed, np.sqrt(ACCEL * (s[-1] - s))), 4)
+
+
+__all__ = ["CELL", "Path", "make_path", "straight"]

@@ -51,11 +51,17 @@ ACTIONS = {
 }
 
 
+WHEEL_LINES = (
+    "  trim wheel     two presses: self-driving on; one press: off; moving the stick takes over",
+    "                 roll: stance, up = defense (shown only, changes nothing in this build)",
+)
+
+
 def button_name(button: int) -> str:
     return BUTTON_NAMES[button] if button < len(BUTTON_NAMES) else "unnamed"
 
 
-def control_map_lines(red: bool = False) -> list[str]:
+def control_map_lines(red: bool = False, fsd: bool = False) -> list[str]:
     convention = (
         [
             "  RED alliance: push = -x, left on the top-down view, as on the real robot. The",
@@ -71,6 +77,7 @@ def control_map_lines(red: bool = False) -> list[str]:
         "  twist          rotate",
         *convention,
         *(f"  {button_name(b):<14} {action}" for b, action in ACTIONS.items()),
+        *(WHEEL_LINES if fsd else ()),
     ]
 
 

@@ -88,13 +88,13 @@ _HELP_LINES: tuple[tuple[str, str], ...] = (
     ("X", "unclog (spit path fuel back out the mouth)"),
     ("", "shooting is AUTOMATIC: intaked fuel fires from YOUR alliance zone;"),
     ("", "no shoot button: a ball leaves as soon as the wheels and turret are ready"),
-    ("T", "self-driving on / off; driving yourself also turns it off"),
     ("M", "start / restart the match (free-drive until you press it)"),
     ("R", "full reset — reseed back to PRE-MATCH (re-arms M for a fresh match)"),
     ("C", "toggle the camera-feed side panel (needs meshes built)"),
     ("H / ?", "toggle this help overlay"),
     ("ESC", "quit"),
 )
+_HELP_FSD = ("T", "self-driving on / off; driving yourself also turns it off")
 _HELP_M_DISABLED = "start / restart the match (your robot is disabled until you press it)"
 _HELP_HEADER = "PWRDRIVE — KEYS & RULES"
 # AUTO-behavior footer, per match.strict_auto_lockout (DESIGN §4).
@@ -106,11 +106,14 @@ _HELP_FOOTER_SANDBOX = (
 )
 
 
-def help_lines(practice_drive: bool) -> list[tuple[str, str]]:
-    return [
+def help_lines(practice_drive: bool, fsd: bool = False) -> list[tuple[str, str]]:
+    lines = [
         (key, _HELP_M_DISABLED if key == "M" and not practice_drive else desc)
         for key, desc in _HELP_LINES
     ]
+    if fsd:
+        lines.insert(next(i for i, (key, _) in enumerate(lines) if key == "M"), _HELP_FSD)
+    return lines
 
 
 def hub_schedule_line(game_data_latched: bool, period: int, game_data: int) -> str | None:
@@ -178,10 +181,12 @@ class HudOverlayState:
     # said which robot was theirs before (reviewer's "which robot is YOU" gap).
     you_markers: tuple = ()
     # Self-driving: the planned path as world points, the current goal and the one after it as
-    # (x, y, label), and one line of status. Nothing is drawn while it is off.
+    # (x, y, label), and one line of status. While it is off only the stance is drawn, and
+    # without `--fsd` not even that.
     fsd_path: tuple = ()
     fsd_goals: tuple = ()
     fsd_status: str | None = None
+    fsd_stance: str | None = None
 
 
 class HudRenderer:
@@ -392,12 +397,11 @@ class HudRenderer:
         # the sim's own match block, so live/replay/headless all agree.
         self._phase_banner(surf, w, h, m, ov)
 
-        if ov.fsd_status:
-            width = self._text_w(self._font_small, ov.fsd_status) + 24
-            self._panel(surf, (w // 2 - width // 2, h - 40, width, 30))
-            self._blit_text(
-                surf, ov.fsd_status, self._font_small, _FSD, (w // 2, h - 36), center=True
-            )
+        for text, color, y in ((ov.fsd_status, _FSD, h - 74), (ov.fsd_stance, _DIM, h - 40)):
+            if text:
+                width = self._text_w(self._font_small, text) + 24
+                self._panel(surf, (w // 2 - width // 2, y, width, 30))
+                self._blit_text(surf, text, self._font_small, color, (w // 2, y + 4), center=True)
 
         # --- persistent "H = help" corner hint -----------------------------------------
         self._blit_text(
@@ -658,7 +662,9 @@ class HudRenderer:
         footer = _HELP_FOOTER_STRICT if strict else _HELP_FOOTER_SANDBOX
         wrapped: list[tuple[str, list[str]]] = [
             (key, self._wrap(desc, self._font_tiny, desc_w) or [""])
-            for key, desc in help_lines(ov is None or ov.practice_drive)
+            for key, desc in help_lines(
+                ov is None or ov.practice_drive, ov is not None and ov.fsd_stance is not None
+            )
         ]
         line_h = self._font_tiny.get_height() + 2
         row_gap = 8

@@ -124,7 +124,8 @@ class FakeRobotNTServer:
     the config seed; only read-only accessors are used. ``external_pose`` (optional) feeds
     ``Global/pose`` — defaults to the null source (topic stays absent) until the real
     pos-extrapolator is wired in. ``dash`` adds the dashboard's ``/dash`` topics
-    (:mod:`.dash_feed`), recorded to the wpilog ``dash_record`` if one is given.
+    (:mod:`.dash_feed`), recorded to the wpilog ``dash_record`` if one is given, with the
+    self-driving of ``dash_driver`` on them.
     """
 
     def __init__(
@@ -138,6 +139,7 @@ class FakeRobotNTServer:
         server_name: str = "PWRDrive-FakeRobot",
         dash: bool = False,
         dash_record: str | Path | None = None,
+        dash_driver: Any = None,
     ) -> None:
         self._sim = sim
         self._n = sim.config.num_robots
@@ -167,6 +169,7 @@ class FakeRobotNTServer:
         self._started = False
         self._dash_enabled = dash
         self._dash_record = dash_record
+        self._dash_driver = dash_driver
         self.dash: Any = None
 
     # -- app-facing API -----------------------------------------------------------------
@@ -201,7 +204,9 @@ class FakeRobotNTServer:
         if self._dash_enabled:
             from pwrdrive.fakerobot.dash_feed import DashFeed
 
-            self.dash = DashFeed(self._inst, self._sim, record=self._dash_record)
+            self.dash = DashFeed(
+                self._inst, self._sim, record=self._dash_record, driver=self._dash_driver
+            )
         self._started = True
         self._thread = threading.Thread(
             target=self._run, name="fakerobot-nt", daemon=True
