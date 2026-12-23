@@ -25,6 +25,7 @@ representative slice of it that runs in test time.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry
 from pwrdrive.core.sim import (
