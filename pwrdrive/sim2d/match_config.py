@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
 
 import numpy as np
 
 from pwrdrive.config.models import Config, ShotPolicy
+from pwrdrive.core import aiming, ballistics
 from pwrdrive.core import model as core_model
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.intake import PathGeometry
@@ -86,6 +88,7 @@ def _arm(config: Config) -> mg.Arm:
 
 def _shooter(config: Config) -> mg.Shooter:
     c, s, r = config.shooter, config.shooting, config.recirculation
+    up = ballistics.LAUNCH_ELEVATION
     if not (s.enabled and c.enabled):
         raise ValueError("a match without a shooter, or with one that is always ready")
     return mg.Shooter(
@@ -98,6 +101,8 @@ def _shooter(config: Config) -> mg.Shooter:
         handoff=s.handoff_z, processing=_ticks(r.processing_delay),
         eject_foul=s.policy is ShotPolicy.MISS_EJECT, exit_speed=r.exit_speed,
         exit_jitter=r.exit_speed_jitter, exit_lateral=r.exit_lateral_jitter,
+        cos=math.cos(up), sin=math.sin(up), tan=math.tan(up), softest=aiming.SOFTEST,
+        firm=aiming.FIRM, past=aiming.PAST,
     )  # fmt: skip
 
 
@@ -171,9 +176,9 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         path_s=(float, n, mg.PATH), path_ds=(float, n, mg.PATH), path_state=(i, n, mg.PATH),
         path_off=(float, n, mg.PATH, 3), shover=(i, n), eject_wait=(i, n), dry=(i, n), left=(b, n),
         ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), turret=(float, n),
-        turret_to=(float, n), azimuth=(float, n), fire_wait=(i, n), flywheel=(float, n), inrush=(float, n),
-        damage=(float, n), episodes=(float, n, mg.EPISODES, 6), dwell=(np.int32, balls),
-        dwell_by=(np.int8, balls), barred=(np.int32, balls), barred_by=(np.int8, balls),
+        turret_to=(float, n), azimuth=(float, n), fire_wait=(i, n), flywheel=(float, n),
+        inrush=(float, n), damage=(float, n), episodes=(float, n, mg.EPISODES, 6),
+        dwell=(np.int32, balls), dwell_by=(np.int8, balls), barred=(np.int32, balls), barred_by=(np.int8, balls),
         p0=(float, balls, 3), v0=(float, balls, 3), launched=(np.int32, balls),
         arrives=(np.int32, balls), returns=(np.int32, balls), shot_by=(np.int8, balls),
         counts=(b, balls), at_hub=(b, balls),

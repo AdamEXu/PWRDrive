@@ -1,7 +1,7 @@
 """What `core.sim` does around the physics, once a tick in one world: clock, hubs, points, arm,
 intake, the way through the robot, shooter, flights, human players, damage. The rules and the order
-are those of `core/match.py`, `intake.py`, `our_intake.py`, `shooter.py`, `shooting.py` and `sim.py`,
-and every number comes from the shared `Config` (`match_config.py`)."""
+are those of `core/match.py`, `intake.py`, `our_intake.py`, `shooter.py`, `aiming.py`, `shooting.py`
+and `sim.py`, and every number comes from the shared `Config` (`match_config.py`)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,6 @@ from collections import namedtuple
 
 import numpy as np
 
-from pwrdrive.core import aiming
-from pwrdrive.core.ballistics import LAUNCH_ELEVATION
-
 from . import match_physics as mp
 from . import match_shapes as sh
 from . import physics as ph
@@ -20,8 +17,6 @@ from .match_physics import BALL_R, FIELD, FLYING, HELD, IN_HUB, WAITING
 
 njit = ph.njit
 TICK = ph.DT * ph.SUBSTEPS
-COS, SIN = math.cos(LAUNCH_ELEVATION), math.sin(LAUNCH_ELEVATION)
-TAN = math.tan(LAUNCH_ELEVATION)
 RED, BLUE = 0, 1
 MOVING, STUCK_IN, STUCK_END, READY, STAGED = range(5)
 PATH = 8  # balls in a robot at most
@@ -66,7 +61,7 @@ Shooter = namedtuple(
     "Shooter",
     "rpm_per_m rpm_intercept min_rpm max_rpm base_rpm ramp tau coast loss follower band max_rate "
     "track_tau aim_tolerance park offset muzzle_r wait handoff processing "
-    "eject_foul exit_speed exit_jitter exit_lateral",
+    "eject_foul exit_speed exit_jitter exit_lateral cos sin tan softest firm past",
 )
 Field = namedtuple(
     "Field",
@@ -194,28 +189,28 @@ def _stuck(G, w, i):
 
 
 @njit
-def _limit(G, I, w, i):
-    most = I.limit_store if G.stores[w, i] else I.limit_flow
+def _limit(G, T, w, i):
+    most = T.limit_store if G.stores[w, i] else T.limit_flow
     return min(most + (1 if _stuck(G, w, i) else 0), PATH)
 
 
 @njit
-def has_room(G, I, w, i):
+def has_room(G, T, w, i):
     n = G.path_n[w, i]
-    if n >= _limit(G, I, w, i):
+    if n >= _limit(G, T, w, i):
         return False
     if n == 0:
         return True
     last = G.path_s[w, i, n - 1]
-    return last >= I.pitch if G.ours[w, i] else last >= -1e-9
+    return last >= T.pitch if G.ours[w, i] else last >= -1e-9
 
 
 @njit
-def capture(S, F, G, I, w, i, b, jam, s):
+def capture(S, F, G, T, w, i, b, jam, s):
     if G.path_n[w, i]:
-        s = min(s, G.path_s[w, i, G.path_n[w, i] - 1] - I.pitch)
+        s = min(s, G.path_s[w, i, G.path_n[w, i] - 1] - T.pitch)
     if not G.ours[w, i]:
-        s = max(s, -I.pitch)
+        s = max(s, -T.pitch)
     stuck = ph.uniform(S.seed, w) < jam
     _take(F, G, w, i, b, s, STUCK_IN if stuck else MOVING)
     G.shover[w, i] = b
@@ -254,7 +249,7 @@ def nearest_s(P, x, y, z):
 
 
 @njit
-def _shove(S, G, I, w, i):
+def _shove(S, G, T, w, i):
     """A ball pressed in behind stuck ones frees them, and may stick itself."""
     n, k = G.path_n[w, i], -1
     for j in range(n):
@@ -264,7 +259,7 @@ def _shove(S, G, I, w, i):
         return
     end = -1
     for j in range(k - 1, -1, -1):
-        if G.path_s[w, i, j] - G.path_s[w, i, j + 1] > I.pitch + 1e-6:
+        if G.path_s[w, i, j] - G.path_s[w, i, j + 1] > T.pitch + 1e-6:
             break
         if G.path_state[w, i, j] in (STUCK_IN, STUCK_END):
             end = j
@@ -274,49 +269,49 @@ def _shove(S, G, I, w, i):
         if G.path_state[w, i, j] in (STUCK_IN, STUCK_END):
             G.path_state[w, i, j] = MOVING
     G.shover[w, i] = -1
-    if ph.uniform(S.seed, w) < I.jam_shove:
+    if ph.uniform(S.seed, w) < T.jam_shove:
         G.path_state[w, i, k] = STUCK_END
 
 
 @njit
-def _advance(S, G, I, w, i):
-    limit = I.path.length
+def _advance(S, G, T, w, i):
+    limit = T.path.length
     for k in range(G.path_n[w, i]):
         st, s = G.path_state[w, i, k], G.path_s[w, i, k]
         if st in (STAGED, STUCK_IN, STUCK_END):
             G.path_ds[w, i, k] = 0.0
-            limit = s - I.pitch
+            limit = s - T.pitch
             continue
-        new = max(s, min(s + I.feed * TICK, limit))
+        new = max(s, min(s + T.feed * TICK, limit))
         G.path_s[w, i, k], G.path_ds[w, i, k] = new, new - s
-        if st == MOVING and new >= I.path.length - 1e-9:
-            G.path_state[w, i, k] = STUCK_END if ph.uniform(S.seed, w) < I.jam_end else READY
-        limit = new - I.pitch
+        if st == MOVING and new >= T.path.length - 1e-9:
+            G.path_state[w, i, k] = STUCK_END if ph.uniform(S.seed, w) < T.jam_end else READY
+        limit = new - T.pitch
 
 
 @njit
-def _advance_lane(S, G, I, O, w, i):
-    length = limit = O.lane.length
+def _advance_lane(S, G, T, U, w, i):
+    length = limit = U.lane.length
     for k in range(G.path_n[w, i]):
         st, s = G.path_state[w, i, k], G.path_s[w, i, k]
-        if st in (STUCK_IN, STUCK_END) and ph.uniform(S.seed, w) < TICK / O.jam_clear:
+        if st in (STUCK_IN, STUCK_END) and ph.uniform(S.seed, w) < TICK / U.jam_clear:
             st = G.path_state[w, i, k] = MOVING
-        v = O.turret_feed if s >= length - I.pitch else O.lane_speed
+        v = U.turret_feed if s >= length - T.pitch else U.lane_speed
         fixed = st in (STAGED, STUCK_IN, STUCK_END)
         new = s if fixed else max(s, min(s + v * TICK, limit))
         G.path_s[w, i, k], G.path_ds[w, i, k] = new, new - s
         if st == MOVING and new >= length - 1e-9:
-            stuck = s < length - 1e-9 and ph.uniform(S.seed, w) < O.jam_end
+            stuck = s < length - 1e-9 and ph.uniform(S.seed, w) < U.jam_end
             G.path_state[w, i, k] = STUCK_END if stuck else READY
-        limit = new - I.pitch
+        limit = new - T.pitch
 
 
 @njit
-def _reverse_lane(S, B, F, G, I, O, w, i):
+def _reverse_lane(S, B, F, G, T, U, w, i):
     n = G.path_n[w, i]
     if n == 0:
         return
-    back = min(O.lane_speed * TICK, G.path_s[w, i, n - 1])
+    back = min(U.lane_speed * TICK, G.path_s[w, i, n - 1])
     for k in range(n):
         G.path_s[w, i, k] -= back
         G.path_ds[w, i, k] = -back
@@ -325,36 +320,36 @@ def _reverse_lane(S, B, F, G, I, O, w, i):
         return
     R = np.empty(9)
     sh.matrix(B.quat[w, i], R)
-    x, y, z, _ = point_at(O.lane, 0.0)
+    x, y, z, _ = point_at(U.lane, 0.0)
     o = G.path_off[w, i, n - 1]
     x, y, z = sh.to_world(R, x + o[0], y + o[1], z + o[2])
     x, y, z = B.pos[w, i, 0] + x, B.pos[w, i, 1] + y, B.pos[w, i, 2] + z
-    near = (0.95 * I.pitch) ** 2
+    near = (0.95 * T.pitch) ** 2
     for b in range(F.state.shape[1]):
         if F.state[w, b] == FIELD:
             p = F.pos[w, b]
             if (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2 < near:
                 return
-    fwd = I.eject_speed + I.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
-    vx, vy, vz = sh.to_world(R, fwd, I.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0), 0.0)
+    fwd = T.eject_speed + T.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
+    vx, vy, vz = sh.to_world(R, fwd, T.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0), 0.0)
     v = B.vel[w, i]
     b = _drop(G, w, i, n - 1)
     _loose(F, w, b, x, y, z, v[0] + vx, v[1] + vy, v[2] + vz)
 
 
 @njit
-def _eject(S, B, F, G, I, w, i, yaw):
+def _eject(S, B, F, G, T, w, i, yaw):
     c, s = math.cos(yaw), math.sin(yaw)
-    x = ph.clip(B.pos[w, i, 0] + c * I.eject_x, I.x0, I.x1)
-    y = ph.clip(B.pos[w, i, 1] + s * I.eject_x, I.y0, I.y1)
-    v = I.eject_speed + I.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
-    u = I.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
+    x = ph.clip(B.pos[w, i, 0] + c * T.eject_x, T.x0, T.x1)
+    y = ph.clip(B.pos[w, i, 1] + s * T.eject_x, T.y0, T.y1)
+    v = T.eject_speed + T.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
+    u = T.eject_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
     b = _drop(G, w, i, G.path_n[w, i] - 1)
     _loose(F, w, b, x, y, BALL_R + 0.002, c * v - s * u, s * v + c * u, 0.0)
 
 
 @njit
-def _our_mouth(S, B, F, G, I, O, w, i):
+def _our_mouth(S, B, F, G, T, U, w, i):
     """Take in what the roller has gripped at the throat, the ball nearest the middle first."""
     R = np.empty(9)
     sh.matrix(B.quat[w, i], R)
@@ -366,16 +361,16 @@ def _our_mouth(S, B, F, G, I, O, w, i):
             continue
         px, py, pz = sh.to_local(R, F.pos[w, b, 0] - x[0], F.pos[w, b, 1] - x[1],
                                  F.pos[w, b, 2] - x[2])  # fmt: skip
-        if not 0.3 < px < 0.8 or px >= O.throat_x or abs(py) >= min(O.throat_half, O.half_width):
+        if not 0.3 < px < 0.8 or px >= U.throat_x or abs(py) >= min(U.throat_half, U.half_width):
             continue
         ox, oy, oz = px - c[0], py - c[1], pz - c[2]
-        t = ph.clip(ox * a[0] + oy * a[1] + oz * a[2], -O.half_width, O.half_width)
+        t = ph.clip(ox * a[0] + oy * a[1] + oz * a[2], -U.half_width, U.half_width)
         ox, oy, oz = ox - t * a[0], oy - t * a[1], oz - t * a[2]
-        if ox * ox + oy * oy + oz * oz >= (O.roller_r + BALL_R) ** 2:
+        if ox * ox + oy * oy + oz * oz >= (U.roller_r + BALL_R) ** 2:
             continue
         v, u = F.vel[w, b], B.vel[w, i]
         vx, vy, _ = sh.to_local(R, v[0] - u[0], v[1] - u[1], v[2] - u[2])
-        if math.hypot(vx, vy) >= O.grip_speed or n == 8:
+        if math.hypot(vx, vy) >= U.grip_speed or n == 8:
             continue
         ids[n], off[n] = b, abs(py)
         at[n, 0], at[n, 1], at[n, 2] = px, py, pz
@@ -387,31 +382,31 @@ def _our_mouth(S, B, F, G, I, O, w, i):
                 k = j
         off[k] += 1e9
         b = ids[k]
-        if (G.barred[w, b] > 0 and G.barred_by[w, b] == i) or not has_room(G, I, w, i):
+        if (G.barred[w, b] > 0 and G.barred_by[w, b] == i) or not has_room(G, T, w, i):
             continue
-        s = max(nearest_s(O.lane, at[k, 0], at[k, 1], at[k, 2]), 0.0)
-        capture(S, F, G, I, w, i, b, O.jam_abreast if n > 1 else O.jam, s)
+        s = max(nearest_s(U.lane, at[k, 0], at[k, 1], at[k, 2]), 0.0)
+        capture(S, F, G, T, w, i, b, U.jam_abreast if n > 1 else U.jam, s)
         m = G.path_n[w, i] - 1
-        x0, y0, z0, _ = point_at(O.lane, G.path_s[w, i, m])
+        x0, y0, z0, _ = point_at(U.lane, G.path_s[w, i, m])
         o = G.path_off[w, i, m]
         o[0], o[1], o[2] = at[k, 0] - x0, at[k, 1] - y0, at[k, 2] - z0
 
 
 @njit
-def _mouth(S, B, F, G, I, w, i, yaw, seen):
+def _mouth(S, B, F, G, T, w, i, yaw, seen):
     """The intake every other robot has: a roll of the dice for each ball at the roller bar."""
     x, a, d = B.pos[w, i], B.arm_pos[w, i], B.arm_axis[w, i]
     c, s = math.cos(yaw), math.sin(yaw)
     vx, vy = B.vel[w, i, 0], B.vel[w, i, 1]
     into, across = vx * c + vy * s, -vx * s + vy * c
     speed = math.hypot(into, across)
-    rate = I.rate
-    if speed > I.v_good:
-        rate /= 1.0 + ((speed - I.v_good) / I.v_falloff) ** 2
-    rate = max(rate, I.rate_min)
-    if speed > I.angle_min_v:
-        rate *= max(0.0, into / speed) ** I.angle_power
-    jam = min(0.95, I.jam_in + I.slow_extra * max(0.0, 1.0 - speed / I.slow_v))
+    rate = T.rate
+    if speed > T.v_good:
+        rate /= 1.0 + ((speed - T.v_good) / T.v_falloff) ** 2
+    rate = max(rate, T.rate_min)
+    if speed > T.angle_min_v:
+        rate *= max(0.0, into / speed) ** T.angle_power
+    jam = min(0.95, T.jam_in + T.slow_extra * max(0.0, 1.0 - speed / T.slow_v))
     for b in range(F.state.shape[1]):
         if F.state[w, b] != FIELD:
             continue
@@ -420,9 +415,9 @@ def _mouth(S, B, F, G, I, w, i, yaw, seen):
             continue
         lx, ly, lz = c * dx + s * dy, -s * dx + c * dy, F.pos[w, b, 2] - x[2]
         ox, oy, oz = lx - a[0], ly - a[1], lz - a[2]
-        t = ph.clip(ox * d[0] + oy * d[1] + oz * d[2], -I.half, I.half)
+        t = ph.clip(ox * d[0] + oy * d[1] + oz * d[2], -T.half, T.half)
         ox, oy, oz = ox - t * d[0], oy - t * d[1], oz - t * d[2]
-        if ox * ox + oy * oy + oz * oz > I.grab * I.grab:
+        if ox * ox + oy * oy + oz * oz > T.grab * T.grab:
             continue
         if G.barred[w, b] > 0 and G.barred_by[w, b] == i:
             continue
@@ -430,34 +425,34 @@ def _mouth(S, B, F, G, I, w, i, yaw, seen):
         if G.dwell_by[w, b] == -1 or G.dwell_by[w, b] == i:
             G.dwell_by[w, b] = i
             G.dwell[w, b] += 1
-        if G.dwell_by[w, b] != i or G.dwell[w, b] < I.dwell:
+        if G.dwell_by[w, b] != i or G.dwell[w, b] < T.dwell:
             continue
-        if has_room(G, I, w, i) and ph.uniform(S.seed, w) < rate:
-            capture(S, F, G, I, w, i, b, jam, nearest_s(I.path, lx, ly, lz))
-        elif abs(into) >= I.bounce_min_v:
-            fwd = abs(into) * I.bounce_keep
+        if has_room(G, T, w, i) and ph.uniform(S.seed, w) < rate:
+            capture(S, F, G, T, w, i, b, jam, nearest_s(T.path, lx, ly, lz))
+        elif abs(into) >= T.bounce_min_v:
+            fwd = abs(into) * T.bounce_keep
             mag = 2.0 * ph.uniform(S.seed, w) - 1.0
             side = math.copysign(1.0, ly if abs(ly) > 0.02 else mag)
-            lat = side * (I.bounce_lat_min + I.bounce_lat * abs(mag))
+            lat = side * (T.bounce_lat_min + T.bounce_lat * abs(mag))
             v = F.vel[w, b]
             v[0], v[1] = c * fwd - s * lat, s * fwd + c * lat
-            v[2] = I.bounce_pop * (0.5 + 0.5 * ph.uniform(S.seed, w))
+            v[2] = T.bounce_pop * (0.5 + 0.5 * ph.uniform(S.seed, w))
             F.still[w, b] = 0
-            G.barred[w, b], G.barred_by[w, b] = I.bounce_ticks, i
+            G.barred[w, b], G.barred_by[w, b] = T.bounce_ticks, i
         else:
             continue
         G.dwell[w, b], G.dwell_by[w, b] = 0, -1
 
 
 @njit
-def _note_stop(S, G, I, w, i, on):
+def _note_stop(S, G, T, w, i, on):
     """A robot that lets its balls through and is stopped with some inside may start up clogged."""
     if not on:
         G.stopped[w, i] |= G.ran[w, i]
         G.ran[w, i] = False
         return
     n = G.path_n[w, i]
-    if G.stopped[w, i] and n and ph.uniform(S.seed, w) < I.restart:
+    if G.stopped[w, i] and n and ph.uniform(S.seed, w) < T.restart:
         G.path_state[w, i, 0] = STUCK_END
         G.shover[w, i] = -1
     G.stopped[w, i] = False
@@ -468,7 +463,7 @@ def _note_stop(S, G, I, w, i, on):
 
 @njit
 def _intake_tick(S, B, F, G, K, w, n, active, extake, on, seen):
-    I, O = K.intake, K.ours
+    T, U = K.intake, K.ours
     for b in range(F.state.shape[1]):
         seen[b] = False
         if G.barred[w, b] > 0:
@@ -484,28 +479,28 @@ def _intake_tick(S, B, F, G, K, w, n, active, extake, on, seen):
             out = extake[i] and on[i]
             B.roller[w, i, 1] = -1.0 if out else (1.0 if active[i] else 0.0)
             if out:
-                _reverse_lane(S, B, F, G, I, O, w, i)
-            elif active[i] and B.roller[w, i, 0] >= 0.25 * O.surface:
-                _our_mouth(S, B, F, G, I, O, w, i)
+                _reverse_lane(S, B, F, G, T, U, w, i)
+            elif active[i] and B.roller[w, i, 0] >= 0.25 * U.surface:
+                _our_mouth(S, B, F, G, T, U, w, i)
         elif extake[i]:
             if G.eject_wait[w, i] == 0 and G.path_n[w, i]:
-                _eject(S, B, F, G, I, w, i, S.pose[w, i, 2])
-                G.eject_wait[w, i] = I.eject_ticks
+                _eject(S, B, F, G, T, w, i, S.pose[w, i, 2])
+                G.eject_wait[w, i] = T.eject_ticks
         elif active[i]:
-            _mouth(S, B, F, G, I, w, i, S.pose[w, i, 2], seen)
+            _mouth(S, B, F, G, T, w, i, S.pose[w, i, 2], seen)
     for b in range(F.state.shape[1]):
         if G.dwell_by[w, b] >= 0 and not seen[b]:
             G.dwell[w, b], G.dwell_by[w, b] = 0, -1
     for i in range(n):
         if not G.stores[w, i]:
-            _note_stop(S, G, I, w, i, on[i])
+            _note_stop(S, G, T, w, i, on[i])
         if not on[i]:
             continue
-        _shove(S, G, I, w, i)
+        _shove(S, G, T, w, i)
         if not G.ours[w, i]:
-            _advance(S, G, I, w, i)
+            _advance(S, G, T, w, i)
         elif not extake[i]:
-            _advance_lane(S, G, I, O, w, i)
+            _advance_lane(S, G, T, U, w, i)
 
 
 @njit
@@ -559,9 +554,11 @@ def pose_arm(B, A, D, w, i, u, roller):
         m = A.turn[r]
         B.arm_pos[w, i, r] = m[0] * x + m[1] * y + m[2] * z + A.shift[r]
         B.arm_axis[w, i, r] = m[0]
-        B.roller_axis[w, i, r] = roller[1, 0] * m[0] + (m[1] * c + m[2] * s) * roller[1, 1] + (
-            m[2] * c - m[1] * s
-        ) * roller[1, 2]
+        B.roller_axis[w, i, r] = (
+            roller[1, 0] * m[0]
+            + (m[1] * c + m[2] * s) * roller[1, 1]
+            + (m[2] * c - m[1] * s) * roller[1, 2]
+        )
         B.roller_at[w, i, r] = (
             m[0] * roller[0, 0] + (m[1] * c + m[2] * s) * roller[0, 1]
             + (m[2] * c - m[1] * s) * roller[0, 2] + A.shift[r]
@@ -634,15 +631,15 @@ def _amps(G, K, w, i, roller, indexing, climbing, on, shots):
 
 
 @njit
-def _topping_out(at, rise):
-    return 2.0 * rise / TAN * (at + math.sqrt(at * (at - 1.0)))
+def _topping_out(H, at, rise):
+    return 2.0 * rise / H.tan * (at + math.sqrt(at * (at - 1.0)))
 
 
 @njit
 def _off(H, far, rise, up, dx, dy, vx, vy):
     """How far short a shot with the wheels set for range `far` falls, its flight time, its way."""
-    across = far * math.sqrt(mp.G / (2.0 * (far * TAN - rise)))
-    climb = across * TAN
+    across = far * math.sqrt(mp.G / (2.0 * (far * H.tan - rise)))
+    climb = across * H.tan
     t = (climb + math.sqrt(max(climb * climb - 2.0 * mp.G * up, 0.0))) / mp.G
     px, py = dx - vx * t, dy - vy * t
     return math.hypot(px, py) - H.muzzle_r - across * t, t, math.atan2(py, px)
@@ -670,11 +667,14 @@ def _solve(H, open_z, x, y, z, yaw, vx, vy, tx, ty, tz):
     c, s, o = math.cos(yaw), math.sin(yaw), H.offset
     dx, dy = tx - x - c * o[0] + s * o[1], ty - y - s * o[0] - c * o[1]
     rise, up = open_z - z - o[2], tz - z - o[2]
-    near = _topping_out(aiming.SOFTEST, rise)
+    near = _topping_out(H, H.softest, rise)
     far = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, near)
-    best, firm = _reaching(H, 0.0, near, far, rise, up, dx, dy, vx, vy), _topping_out(aiming.FIRM, rise)
+    best, firm = (
+        _reaching(H, 0.0, near, far, rise, up, dx, dy, vx, vy),
+        _topping_out(H, H.firm, rise),
+    )
     if up > 0.0 and best < firm:
-        best = max(best, _reaching(H, aiming.PAST, near, firm, rise, up, dx, dy, vx, vy))
+        best = max(best, _reaching(H, H.past, near, firm, rise, up, dx, dy, vx, vy))
     return best, _off(H, best, rise, up, dx, dy, vx, vy)[2]
 
 
@@ -698,10 +698,10 @@ def aim_at(G, K, w, i, pose, z, vx, vy, spin, aim):
         swing = 0.0
     trailing = (soon - distance) / lag * H.rpm_per_m * (H.tau - TICK)
     rise = open_z - z - H.offset[2]
-    gain = 1.0 / distance - TAN / (2.0 * (distance * TAN - rise))
+    gain = 1.0 / distance - H.tan / (2.0 * (distance * H.tan - rise))
     wheels = distance + trailing / (H.rpm_per_m * distance + H.rpm_intercept) / max(gain, 0.05)
     hardest = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, distance)
-    wheels = min(max(wheels, _topping_out(aiming.SOFTEST, rise)), hardest)
+    wheels = min(max(wheels, _topping_out(H, H.softest, rise)), hardest)
     return wheels, _around(azimuth - yaw + swing), _around(azimuth - yaw)
 
 
@@ -739,7 +739,7 @@ def _spin(G, H, w, i, d, bearing):
 def _inside(X, x, y, z):
     for k in range(X.solid.shape[0]):
         cx, cy, hx, hy, top = X.solid[k]
-        if (z < top + BALL_R and abs(x - cx) < hx + BALL_R and abs(y - cy) < hy + BALL_R):
+        if z < top + BALL_R and abs(x - cx) < hx + BALL_R and abs(y - cy) < hy + BALL_R:
             return True
     return False
 
@@ -812,9 +812,9 @@ def in_zone(X, alliance, x, y, yaw):
 
 @njit
 def exit_speed(H, rpm, setpoint, rise):
-    """`ballistics.muzzle_speed` at 60 degrees."""
-    d = max((setpoint - H.rpm_intercept) / H.rpm_per_m, 2.0 * rise / TAN * 1.0001)
-    v = math.sqrt(mp.G * d * d / (2.0 * COS * COS * (d * TAN - rise)))
+    """`ballistics.muzzle_speed`."""
+    d = max((setpoint - H.rpm_intercept) / H.rpm_per_m, 2.0 * rise / H.tan * 1.0001)
+    v = math.sqrt(mp.G * d * d / (2.0 * H.cos * H.cos * (d * H.tan - rise)))
     return v * rpm / setpoint if setpoint > 0.0 else 0.0
 
 
@@ -841,8 +841,8 @@ def _fire(S, B, F, G, K, w, i, aim):
     a = G.alliance[w, i]
     hub = X.hub[a]
     v = exit_speed(H, 0.5 * (G.rpm[w, i, 0] + G.rpm[w, i, 1]), to, X.open_z - pz)
-    vx, vy = v * COS * math.cos(az) + B.vel[w, i, 0], v * COS * math.sin(az) + B.vel[w, i, 1]
-    vz = v * SIN
+    vx, vy = v * H.cos * math.cos(az) + B.vel[w, i, 0], v * H.cos * math.sin(az) + B.vel[w, i, 1]
+    vz = v * H.sin
     G.rpm[w, i, 0] *= 1.0 - H.loss
     G.rpm[w, i, 1] *= 1.0 - H.loss * H.follower
     b = _drop(G, w, i, 0)
@@ -900,7 +900,13 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
                     if G.path_state[w, j, k] == STAGED:
                         G.path_state[w, j, k] = MOVING
         if not waiting:
-            to = A.u_bottom if arm == 0 or (arm < 0 and active[i]) else A.u_top if arm == 2 else A.u_mid
+            to = (
+                A.u_bottom
+                if arm == 0 or (arm < 0 and active[i])
+                else A.u_top
+                if arm == 2
+                else A.u_mid
+            )
             _move_arm(G, A, w, i, to)
         pose_arm(B, A, D, w, i, G.wrist[w, i], D.roller)
     lit = active.copy()
@@ -1055,9 +1061,13 @@ def after(S, B, F, G, K, Q, D, w):
             continue
         near = False
         for i in range(n):
-            near |= G.alliance[w, i] == X.chute_of[end] and math.hypot(
-                S.pose[w, i, 0] - X.outpost[end, 0], S.pose[w, i, 1] - X.outpost[end, 1]
-            ) <= X.chute_r
+            near |= (
+                G.alliance[w, i] == X.chute_of[end]
+                and math.hypot(
+                    S.pose[w, i, 0] - X.outpost[end, 0], S.pose[w, i, 1] - X.outpost[end, 1]
+                )
+                <= X.chute_r
+            )
         if not near:
             continue
         b = G.chute[w, end, 0]

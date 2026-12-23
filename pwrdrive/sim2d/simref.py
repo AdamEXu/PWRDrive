@@ -1,4 +1,4 @@
-"""`MatchSim` behind the interface of the kit that compares it with MuJoCo, `simref.api.Simulator`."""
+"""`MatchSim` as a `simref.api.Simulator`, for the kit that compares it with MuJoCo."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ class Sim2d:
         self.spare = list(range(k, self.pool))
 
     def _give(self, i: int, where: int) -> None:
-        S, F, G, I = self.sim.state, self.sim.balls, self.sim.game, self.sim.rules.intake
+        S, F, G, T = self.sim.state, self.sim.balls, self.sim.game, self.sim.rules.intake
         if self.spare:
             b = self.spare.pop(0)
         else:
@@ -74,9 +74,9 @@ class Sim2d:
         mg._park(F, 0, b)
         ours, G.ours[0, i] = G.ours[0, i], False  # the kit gives balls by the old intake's way in
         if where == AT_MUZZLE:
-            mg._take(F, G, 0, i, b, I.path.length, mg.READY)
-        elif mg.has_room(G, I, 0, i):
-            mg.capture(S, F, G, I, 0, i, b, I.jam_in, 0.0)
+            mg._take(F, G, 0, i, b, T.path.length, mg.READY)
+        elif mg.has_room(G, T, 0, i):
+            mg.capture(S, F, G, T, 0, i, b, T.jam_in, 0.0)
         else:
             F.state[0, b], F.owner[0, b] = mp.WAITING, -1
             self.spare.insert(0, b)

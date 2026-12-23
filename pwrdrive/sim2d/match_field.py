@@ -16,9 +16,7 @@ def compiled(config: Config):
     """The model `core.sim.Sim` would build, with one robot and one ball."""
     from pwrdrive.core.model import build_model
 
-    fuel = config.fuel.model_copy(
-        update=dict(pool_size=1, depot_count=0, chute_count=0, preload=0)
-    )
+    fuel = config.fuel.model_copy(update=dict(pool_size=1, depot_count=0, chute_count=0, preload=0))
     render = config.render.model_copy(update={"meshes": False})
     away = RobotEntry(name="robot0", start_pose=(2.0, 1.5, 0.0))
     update = {"fuel": fuel, "render": render, "robots": (away,)}
@@ -88,7 +86,7 @@ def arm_joint(config: Config) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _roller(ours, config: Config) -> np.ndarray:
-    """Middle and axis of our roller in the frame of the wrist joint, `core.model.our_roller_pose`."""
+    """Middle and axis of our roller in the wrist joint's frame, `core.model.our_roller_pose`."""
     from pwrdrive.core.model import wrist_qpos
 
     if ours is None:
@@ -141,8 +139,8 @@ def body(model, config: Config) -> mp.Body:
         lever=rp.module_lever_arm, ceiling=rp.traction_normal_ceiling,
         up_floor=rp.traction_level_floor, up_full=rp.traction_upright_full,
         up_zero=rp.traction_upright_zero, tipped=rp.tipped_drag_mu, bump_mu=rp.bump_drag_mu,
-        tilt_moi=float(model.body("robot0").inertia[0] / model.body("robot0").mass[0]), contact=table,
-        ball_m=float(fuel.mass[0]), ball_i=float(fuel.inertia[0]),
+        tilt_moi=float(model.body("robot0").inertia[0] / model.body("robot0").mass[0]),
+        contact=table, ball_m=float(fuel.mass[0]), ball_i=float(fuel.inertia[0]),
         ball_damping=float(model.dof_damping[model.body_dofadr[fuel.id]]),
         reach=math.hypot(half[0], half[1]) + 0.02, roller=_roller(ours, config),
         grip=_grip(ours, float(fuel.mass[0]), float(fuel.inertia[0])),

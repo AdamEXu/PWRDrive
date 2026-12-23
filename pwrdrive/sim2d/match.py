@@ -3,7 +3,7 @@
     sim = MatchSim(config, worlds=1024)          # the robots, balls and rules of a `Config`
     sim.reset(seed=0)                            # stages the balls and lets them settle
     sim.start()                                  # the match clock runs from here
-    sim.command.chassis[:] = ...                 # (worlds, robots, 3), field-relative, m/s and rad/s
+    sim.command.chassis[:] = ...                # (worlds, robots, 3), field-relative, m/s and rad/s
     sim.step()
 
 Everything is in plain arrays by world: `state.pose`, `bots`, `balls.pos`, `game`. The driving-only
@@ -161,9 +161,9 @@ class MatchSim:
             np.asarray(seed, np.uint64) if np.ndim(seed)
             else np.random.SeedSequence(int(seed)).generate_state(len(at), np.uint64)
         )  # fmt: skip
-        for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown, S.recover,
-                  B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total, B.touched, B.wheel_l,
-                  B.roller, F.vel, F.spin, F.still):  # fmt: skip
+        for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown,
+                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total,
+                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
         keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")
@@ -304,8 +304,8 @@ class MatchSim:
 
     def nbytes(self) -> int:
         total = 0
-        parts = [self.state, self.plant, self.bots, self.balls, self.game, self.command, self.script,
-                 *self.work]  # fmt: skip
+        parts = [self.state, self.plant, self.bots, self.balls, self.game, self.command,
+                 self.script, *self.work]  # fmt: skip
         for part in parts:
             total += sum(a.nbytes for a in part if isinstance(a, np.ndarray))
         return total

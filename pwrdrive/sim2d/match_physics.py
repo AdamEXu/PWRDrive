@@ -82,8 +82,8 @@ def work(balls: int) -> Work:
         head=f(64 * 32, i), after=f(balls, i), pts=f((24, 7)), box=sh.scratch(),
         R=f((MAX_ROBOTS, 9)), log=f((MAX_LOG, 8)), log_i=f((MAX_LOG, 6), i), old=f((MAX_LOG, 8)),
         old_i=f((MAX_LOG, 6), i), queue=f(balls, i), speed=f(balls), counts=f(8, i),
-        mouth=f((MAX_ROBOTS, MAX_BOTS), i), mouth_n=f(MAX_ROBOTS, i), outside=f((n, 6)), moved=f(n, i),
-        looked=f(MAX_ROWS, i), pair=f((MAX_ROWS, 23)), pair_of=f((MAX_ROWS, 2), i),
+        mouth=f((MAX_ROBOTS, MAX_BOTS), i), mouth_n=f(MAX_ROBOTS, i), outside=f((n, 6)),
+        moved=f(n, i), looked=f(MAX_ROWS, i), pair=f((MAX_ROWS, 23)), pair_of=f((MAX_ROWS, 2), i),
         pair_seen=f(MAX_ROWS, i), floor_l=f((balls, 4)),
     )  # fmt: skip
 
@@ -378,7 +378,10 @@ def terrain(Q, x, y, top):
             z = Q.pos[o, 2] + Q.half[o, 2]
         else:
             z = Q.pos[o, 2] + (Q.half[o, 2] - nx * (x - Q.pos[o, 0])) / nz
-            if abs((x - Q.pos[o, 0]) * Q.rot[o, 0] + (z - Q.pos[o, 2]) * Q.rot[o, 6]) > Q.half[o, 0]:
+            if (
+                abs((x - Q.pos[o, 0]) * Q.rot[o, 0] + (z - Q.pos[o, 2]) * Q.rot[o, 6])
+                > Q.half[o, 0]
+            ):
                 continue
         if z <= top:
             best = max(best, z)
@@ -565,7 +568,9 @@ def _gather(B, F, Q, D, W, w, n):
                     s = r + 0.02 * own
                     dx, dy = F.pos[w, b, 0] - x, F.pos[w, b, 1] - y
                     if dx * dx + dy * dy < s * s and m < MAX_BOTS:
-                        lx, ly, lz = sh.to_local(B.seen[w, i], dx, dy, F.pos[w, b, 2] - B.pos[w, i, 2])
+                        lx, ly, lz = sh.to_local(
+                            B.seen[w, i], dx, dy, F.pos[w, b, 2] - B.pos[w, i, 2]
+                        )
                         move = 0.02 * (fast + own)
                         slack = BALL_R + 0.02 + move
                         close = (abs(lx) < D.half[0] + slack and abs(ly) < D.half[1] + slack
@@ -708,7 +713,9 @@ def _robots(B, D, Q, W, A, w, n, k, olds, near_fixed, near_n):
                     continue
                 c = sh.sphere_box(px, py, pz, D.wheel_r, Q.pos[o], Q.rot[o], Q.half[o], W.pts, 0)
                 if c:
-                    k = _log(L, A, D.contact, k, i, -1, n, x, o0, WHEEL + m, 0, o, P_WHEEL, tran, c, olds)
+                    k = _log(
+                        L, A, D.contact, k, i, -1, n, x, o0, WHEEL + m, 0, o, P_WHEEL, tran, c, olds
+                    )
         low = centre[i, 2] - (abs(R[6]) * D.half[0] + abs(R[7]) * D.half[1] + abs(R[8]) * D.half[2])
         if low < 0.0:
             c = sh.box_floor(centre[i], R, D.half, W.pts, 0)
@@ -730,7 +737,9 @@ def _robots(B, D, Q, W, A, w, n, k, olds, near_fixed, near_n):
                 c = sh.capsule_box(arm[i], axis[i], D.arm_half, D.arm_r, Q.pos[o], Q.rot[o],
                                    Q.half[o], W.pts, 0)  # fmt: skip
                 if c:
-                    k = _log(L, A, D.contact, k, i, -1, n, x, o0, ARM, 0, o, _arm(B, w, i), tran, c, olds)
+                    k = _log(
+                        L, A, D.contact, k, i, -1, n, x, o0, ARM, 0, o, _arm(B, w, i), tran, c, olds
+                    )
         for j in range(i):
             y = B.pos[w, j]
             dx, dy, dz = x[0] - y[0], x[1] - y[1], x[2] - y[2]
@@ -741,20 +750,28 @@ def _robots(B, D, Q, W, A, w, n, k, olds, near_fixed, near_n):
             if c:
                 k = _log(L, A, D.contact, k, j, i, n, y, x, BOX, BOX, 0, P_BOX, both, c, olds)
             if B.arm_on[w, j]:
-                c = sh.capsule_box(arm[j], axis[j], D.arm_half, D.arm_r, centre[i], R, D.half, W.pts, 0)
+                c = sh.capsule_box(
+                    arm[j], axis[j], D.arm_half, D.arm_r, centre[i], R, D.half, W.pts, 0
+                )
                 if c:
-                    k = _log(L, A, D.contact, k, j, i, n, y, x, ARM, BOX, 0, _arm(B, w, j), both, c, olds)
+                    k = _log(
+                        L, A, D.contact, k, j, i, n, y, x, ARM, BOX, 0, _arm(B, w, j), both, c, olds
+                    )
             if B.arm_on[w, i]:
                 c = sh.capsule_box(arm[i], axis[i], D.arm_half, D.arm_r, centre[j], W.R[j], D.half,
                                    W.pts, 0)  # fmt: skip
                 if c:
-                    k = _log(L, A, D.contact, k, i, j, n, x, y, ARM, BOX, 0, _arm(B, w, i), both, c, olds)
+                    k = _log(
+                        L, A, D.contact, k, i, j, n, x, y, ARM, BOX, 0, _arm(B, w, i), both, c, olds
+                    )
                 if B.arm_on[w, j]:
                     c = sh.capsule_capsule(arm[j], axis[j], arm[i], axis[i], D.arm_half, D.arm_r,
                                            W.pts, 0)  # fmt: skip
                     kind = P_TWO_ARMS if B.ours[w, i] != B.ours[w, j] else _arm(B, w, i)
                     if c:
-                        k = _log(L, A, D.contact, k, j, i, n, y, x, ARM, ARM, 0, kind, both, c, olds)
+                        k = _log(
+                            L, A, D.contact, k, j, i, n, y, x, ARM, ARM, 0, kind, both, c, olds
+                        )
             if abs(dz) > 0.03 or R[8] < 0.995 or W.R[j, 8] < 0.995:
                 for p, r in ((i, j), (j, i)):
                     for m in range(4):
@@ -766,8 +783,24 @@ def _robots(B, D, Q, W, A, w, n, k, olds, near_fixed, near_n):
                         c = sh.sphere_box(v[0] + px, v[1] + py, v[2] + pz, D.wheel_r, centre[r],
                                           W.R[r], D.half, W.pts, 0)  # fmt: skip
                         if c:
-                            k = _log(L, A, D.contact, k, p, r, n, v, B.pos[w, r], WHEEL + m, BOX, 0, P_WHEEL_BOX,
-                                     both, c, olds)  # fmt: skip
+                            k = _log(
+                                L,
+                                A,
+                                D.contact,
+                                k,
+                                p,
+                                r,
+                                n,
+                                v,
+                                B.pos[w, r],
+                                WHEEL + m,
+                                BOX,
+                                0,
+                                P_WHEEL_BOX,
+                                both,
+                                c,
+                                olds,
+                            )
     return k
 
 
@@ -893,11 +926,14 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
             if math.hypot(p[0] - x[0], p[1] - x[1]) < under:
                 for j in range(4):
                     px, py, pz = sh.to_world(
-                        R, D.wheel_z[1] * (1 if j < 2 else -1), D.wheel_z[1] * (1 if j % 2 == 0 else -1),
+                        R,
+                        D.wheel_z[1] * (1 if j < 2 else -1),
+                        D.wheel_z[1] * (1 if j % 2 == 0 else -1),
                         D.wheel_z[0],
-                    )  # fmt: skip
-                    if sh.sphere_sphere(x[0] + px, x[1] + py, x[2] + pz, D.wheel_r, p[0], p[1], p[2],
-                                        BALL_R, pts, 0):  # fmt: skip
+                    )
+                    if sh.sphere_sphere(
+                        x[0] + px, x[1] + py, x[2] + pz, D.wheel_r, p[0], p[1], p[2], BALL_R, pts, 0
+                    ):
                         warm[0] = 0.0
                         k = _contact(A, k, i, n + q, n, W.inv_m[i] + im, pts[0], x, p,
                                      D.contact[P_WHEEL], warm)  # fmt: skip
@@ -915,8 +951,23 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
                 far = max(math.sqrt(far), 1e-12)
                 r = W.index[o]
                 at = pairs
-                pairs = _pair(A, pairs, n + q, n + r if r >= 0 else -1, 2.0 * im, dx / far, dy / far, dz / far,
-                          far - 2.0 * BALL_R, 0.5 * far, 0.5 * far, im, ii, ball, near_l[b, m])  # fmt: skip
+                pairs = _pair(
+                    A,
+                    pairs,
+                    n + q,
+                    n + r if r >= 0 else -1,
+                    2.0 * im,
+                    dx / far,
+                    dy / far,
+                    dz / far,
+                    far - 2.0 * BALL_R,
+                    0.5 * far,
+                    0.5 * far,
+                    im,
+                    ii,
+                    ball,
+                    near_l[b, m],
+                )
                 near_l[b, m, 0] = -1.0 - at
                 W.busy[q] = True
                 if r >= 0:
@@ -928,24 +979,25 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
         while mask:
             if (mask & np.uint64(1) and pz < Q.high[o, 2] + BALL_R and px < Q.high[o, 0] + BALL_R
                     and px > Q.low[o, 0] - BALL_R and py < Q.high[o, 1] + BALL_R
-                    and py > Q.low[o, 1] - BALL_R):  # fmt: skip
-                if sh.sphere_box(px, py, pz, BALL_R, Q.pos[o], Q.rot[o], Q.half[o], pts, 0):
-                    slot = -1
-                    for j in range(3):
-                        if fixed[b, j] == o or (fixed[b, j] < 0 and slot < 0):
-                            slot = j
-                            if fixed[b, j] == o:
-                                break
-                    if slot >= 0:
-                        if fixed[b, slot] != o:
-                            fixed[b, slot] = o
-                            fixed_l[b, slot, :] = 0.0
-                        at = pairs
-                        gap = pts[0, 6]
-                        pairs = _pair(A, pairs, n + q, -1, im, pts[0, 3], pts[0, 4], pts[0, 5], gap,
-                                  BALL_R + 0.5 * gap, 0.0, im, ii, ball, fixed_l[b, slot])  # fmt: skip
-                        fixed_l[b, slot, 0] = -1.0 - at
-                        W.busy[q] = True
+                    and py > Q.low[o, 1] - BALL_R
+                    and sh.sphere_box(px, py, pz, BALL_R, Q.pos[o], Q.rot[o], Q.half[o], pts,
+                                      0)):  # fmt: skip
+                slot = -1
+                for j in range(3):
+                    if fixed[b, j] == o or (fixed[b, j] < 0 and slot < 0):
+                        slot = j
+                        if fixed[b, j] == o:
+                            break
+                if slot >= 0:
+                    if fixed[b, slot] != o:
+                        fixed[b, slot] = o
+                        fixed_l[b, slot, :] = 0.0
+                    at = pairs
+                    nx, ny, nz, gap = pts[0, 3], pts[0, 4], pts[0, 5], pts[0, 6]
+                    pairs = _pair(A, pairs, n + q, -1, im, nx, ny, nz, gap, BALL_R + 0.5 * gap, 0.0,
+                                  im, ii, ball, fixed_l[b, slot])  # fmt: skip
+                    fixed_l[b, slot, 0] = -1.0 - at
+                    W.busy[q] = True
             mask >>= np.uint64(1)
             o += 1
     s = ball
@@ -960,7 +1012,9 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
         arm = BALL_R + 0.5 * gap
         if gap < 0.0 and W.busy[q]:
             at = pairs
-            pairs = _pair(A, pairs, -1, n + q, im, 0.0, 0.0, 1.0, gap, 0.0, arm, im, ii, ball, W.floor_l[b])
+            pairs = _pair(
+                A, pairs, -1, n + q, im, 0.0, 0.0, 1.0, gap, 0.0, arm, im, ii, ball, W.floor_l[b]
+            )
             W.floor_l[b, 0] = -1.0 - at
             u[0] -= slow * u[0]
             u[1] -= slow * u[1]
@@ -985,7 +1039,9 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
             keep_u = (u[0], u[1], u[2])
             u[0], u[1], u[2] = vx, vy, vz
             at = pairs
-            pairs = _pair(A, pairs, -1, n + q, im, 0.0, 0.0, 1.0, gap, 0.0, arm, im, ii, ball, W.floor_l[b])
+            pairs = _pair(
+                A, pairs, -1, n + q, im, 0.0, 0.0, 1.0, gap, 0.0, arm, im, ii, ball, W.floor_l[b]
+            )
             W.floor_l[b, 0] = -1.0 - at
             u[0], u[1], u[2] = keep_u
             continue

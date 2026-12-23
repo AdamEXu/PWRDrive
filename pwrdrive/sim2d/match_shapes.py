@@ -151,8 +151,18 @@ def capsule_capsule(P, A, Q, B, half, r, out, n):
         s = min(max(s, -half), half)
         t = min(max(b * s + v, -half), half)
         s = min(max(b * t + u, -half), half)
-        return sphere_sphere(P[0] + s * A[0], P[1] + s * A[1], P[2] + s * A[2], r,
-                             Q[0] + t * B[0], Q[1] + t * B[1], Q[2] + t * B[2], r, out, n)  # fmt: skip
+        return sphere_sphere(
+            P[0] + s * A[0],
+            P[1] + s * A[1],
+            P[2] + s * A[2],
+            r,
+            Q[0] + t * B[0],
+            Q[1] + t * B[1],
+            Q[2] + t * B[2],
+            r,
+            out,
+            n,
+        )
     first = n
     for s in (-half, half):
         t = min(max(b * s + v, -half), half)
@@ -262,7 +272,13 @@ def box_box(A, Ra, ha, B, Rb, hb, out, n, work):
     poly, other = work[0], work[1]
     m = 0
     for s1, s2 in ((1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)):
-        qx = Q[0] - P[0] + out_sign * hq[face] * Rq[face] + s1 * hq[f1] * Rq[f1] + s2 * hq[f2] * Rq[f2]
+        qx = (
+            Q[0]
+            - P[0]
+            + out_sign * hq[face] * Rq[face]
+            + s1 * hq[f1] * Rq[f1]
+            + s2 * hq[f2] * Rq[f2]
+        )
         qy = (Q[1] - P[1] + out_sign * hq[face] * Rq[3 + face] + s1 * hq[f1] * Rq[3 + f1]
               + s2 * hq[f2] * Rq[3 + f2])  # fmt: skip
         qz = (Q[2] - P[2] + out_sign * hq[face] * Rq[6 + face] + s1 * hq[f1] * Rq[6 + f1]
@@ -284,7 +300,11 @@ def box_box(A, Ra, ha, B, Rb, hb, out, n, work):
         if gap >= 0.0 or n - first >= 8:
             continue
         gx, gy, gz = to_world(Rp, poly[q, 0], poly[q, 1], poly[q, 2])
-        gx, gy, gz = P[0] + gx - 0.5 * gap * nx, P[1] + gy - 0.5 * gap * ny, P[2] + gz - 0.5 * gap * nz
+        gx, gy, gz = (
+            P[0] + gx - 0.5 * gap * nx,
+            P[1] + gy - 0.5 * gap * ny,
+            P[2] + gz - 0.5 * gap * nz,
+        )
         twin = False
         for e in range(first, n):
             twin |= abs(out[e, 0] - gx) + abs(out[e, 1] - gy) + abs(out[e, 2] - gz) < 1e-6

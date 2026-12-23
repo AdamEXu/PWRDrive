@@ -107,7 +107,9 @@ def _auton(S, F, G, T, A, C, w, i):
         if step * T.nudge_step > T.nudge_max:
             step = 1
         A.nudge[w, i] = -step if A.nudge[w, i] >= 0 else step
-    _toward(C, w, i, T.hold_x[a] - x, A.start_y[w, i] + A.nudge[w, i] * T.nudge_step - y, T.top, 0.4)
+    _toward(
+        C, w, i, T.hold_x[a] - x, A.start_y[w, i] + A.nudge[w, i] * T.nudge_step - y, T.top, 0.4
+    )
 
 
 @njit
