@@ -1,0 +1,90 @@
+"""The compiled substep loop does what the reference in Python does: to the last bit on a Mac, where
+it copies how numpy's library fuses its sums, and to rounding elsewhere."""
+
+from __future__ import annotations
+
+import platform
+
+import mujoco
+import numpy as np
+import pytest
+
+from pwrdrive.config import load_config
+from pwrdrive.core.sim import Controls, Sim
+
+MAC = platform.machine() == "arm64"
+CONFIG = "configs/battleroom-boxes.toml"
+
+
+@pytest.fixture(scope="module")
+def pair():
+    reference, compiled = (Sim(load_config(CONFIG)) for _ in range(2))
+    return reference, compiled
+
+
+def start(pair, seed):
+    reference, compiled = pair
+    for s in pair:
+        s.reset(seed)
+        s.start_match()
+    assert compiled._fast is not None
+    reference._fast = None
+
+
+def commands(seed, ticks):
+    rng, c = np.random.default_rng(seed), Controls.zeros(6)
+    for k in range(ticks):
+        if k % 20 == 0:
+            c.chassis[:] = rng.uniform(-3.5, 3.5, (6, 3))
+            c.intake_active[:], c.extake[:] = rng.random(6) < 0.8, rng.random(6) < 0.1
+            c.shoot[:] = rng.random(6) < 0.5
+        yield c
+
+
+def same(a, b, what):
+    if MAC:
+        assert np.array_equal(a, b), what
+    else:
+        np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-6, err_msg=str(what))
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_a_match_goes_the_same_way(pair, seed):
+    start(pair, seed)
+    a, b = pair
+    for k, c in enumerate(commands(seed, 300)):
+        a.step(c)
+        b.step(c)
+        same(a._data.qpos, b._data.qpos, k)
+        same(a._data.qvel, b._data.qvel, k)
+        for name in ("_f_cap_m", "_frame_share", "_frame_drag", "_wheel_nz", "_cmd_vel"):
+            same(getattr(a._drivetrain, name), getattr(b._drivetrain, name), (k, name))
+        for name in ("force_body", "slip", "wheel_speed", "stator_current", "bus_voltage"):
+            same(getattr(a._drivetrain._out, name), getattr(b._drivetrain._out, name), (k, name))
+        if not MAC:
+            for name in ("qpos", "qvel", "qacc_warmstart"):
+                getattr(b._data, name)[:] = getattr(a._data, name)
+
+
+def test_one_that_watches_each_physics_step_sees_them_all(pair, monkeypatch):
+    start(pair, 2)
+    a, b = pair
+    real, steps = mujoco.mj_step, []
+    for c in commands(2, 10):
+        a.step(c)
+        monkeypatch.setattr(mujoco, "mj_step", lambda m, d: (steps.append(d), real(m, d)))
+        b.step(c)
+        monkeypatch.undo()
+        same(a._data.qpos, b._data.qpos, "qpos")
+    assert len(steps) == 10 * b._substeps
+
+
+def test_one_that_hooks_the_drivetrain_is_called(pair, monkeypatch):
+    start(pair, 3)
+    b = pair[1]
+    calls, real = [], b._drivetrain.apply_substep
+    hook = lambda *a, **k: (calls.append(1), real(*a, **k))  # noqa: E731
+    monkeypatch.setattr(b._drivetrain, "apply_substep", hook)
+    for c in commands(3, 3):
+        b.step(c)
+    assert len(calls) == 3 * b._substeps

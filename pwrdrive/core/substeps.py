@@ -30,10 +30,9 @@ from pwrdrive.core.drivetrain import (
     _TREAD_TOUCH,
     SwerveDrivetrain,
 )
+from pwrdrive.core.exact import fma, njit, python_hypot, sin
 from pwrdrive.core.model import our_roller_pose
 from pwrdrive.core.our_intake import OurIntake
-
-njit = nb.njit(cache=True, error_model="numpy", nogil=True)
 
 _SIZES = {"int": 4, "float": 4, "char": 1, "mjtByte": 1, "mjtBool": 1, "mjtNum": 8, "mjtSize": 8,
           "size_t": 8, "uintptr_t": 8, "uint64_t": 8}  # fmt: skip
@@ -90,9 +89,6 @@ _mj_ray = types.ExternalFunction(
 )
 _rot_vec_quat = types.ExternalFunction("mju_rotVecQuat", types.void(_P, _P, _P))
 _quat2mat = types.ExternalFunction("mju_quat2Mat", types.void(_P, _P))
-# Under its own name: LLVM makes one call of a sine and a cosine, which rounds the sine differently.
-llvm.add_symbol("pwrdrive_sin", ctypes.cast(ctypes.CDLL(None).sin, ctypes.c_void_p).value)
-_sin = types.ExternalFunction("pwrdrive_sin", types.float64(types.float64))
 
 
 @intrinsic
@@ -101,14 +97,6 @@ def _pointer(typingctx, address):
         return builder.inttoptr(args[0], context.get_value_type(_P))
 
     return _P(types.int64), codegen
-
-
-@intrinsic
-def _fma(typingctx, a, b, c):
-    def codegen(context, builder, sig, args):
-        return builder.fma(*args)
-
-    return types.float64(types.float64, types.float64, types.float64), codegen
 
 
 DRIVE = np.dtype([(k, "f8") for k in (
@@ -131,27 +119,6 @@ def _wrap(a):
 @njit
 def _clip(x, lo, hi):
     return min(max(x, lo), hi)
-
-
-@njit
-def _python_hypot(x, y):
-    """`math.hypot`, which Python does not take from the C library and rounds better."""
-    most = max(abs(x), abs(y))
-    if most == 0.0:
-        return 0.0
-    scale = math.ldexp(1.0, -math.frexp(most)[1])
-    total, low, lost = 1.0, 0.0, 0.0
-    for v in (x * scale, y * scale):
-        square = v * v
-        low += _fma(v, v, -square)
-        total, was = total + square, total
-        lost += (was - total) + square
-    h = math.sqrt(total - 1.0 + (low + lost))
-    square = -h * h
-    low += _fma(-h, h, -square)
-    total, was = total + square, total
-    lost += (was - total) + square
-    return (h + (total - 1.0 + (low + lost)) / (2.0 * h)) / scale
 
 
 @njit
@@ -228,7 +195,7 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
             square = support[i].min() >= 1.0
             floor = weight[i] * up if up >= d.up_floor and square else 0.0
             n = floor if total[i] < floor else min(total[i], most_normal[i])
-        h = _python_hypot(r[0], r[3])
+        h = python_hypot(r[0], r[3])
         c, s = (r[0] / h, r[3] / h) if h > 1e-9 else (1.0, 0.0)
         clamped[i, 0] = _clip(cmd[i, 0], -d.max_vel, d.max_vel)
         clamped[i, 1] = _clip(cmd[i, 1], -d.max_vel, d.max_vel)
@@ -275,7 +242,7 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
                 turn = 0.0
             az[i, m] = _wrap(az[i, m] + turn)
             theta = az[i, m] + offset[i, m]
-            ca, sa = math.cos(theta), _sin(theta)
+            ca, sa = math.cos(theta), sin(theta)
             gx, gy = bx - om * xy[m, 1], by + om * xy[m, 0]
             roll, side = gx * ca + gy * sa, gy * ca - gx * sa
 
@@ -320,9 +287,9 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
             px, py = force[i, m, 0], force[i, m, 1]
             qx, qy = c * px - s * py, s * px + c * py
             lx, ly, lz = patch[m]
-            ax = _fma(r[2], lz, r[0] * lx) + r[1] * ly
-            ay = _fma(r[5], lz, r[3] * lx) + r[4] * ly
-            a_z = _fma(r[8], lz, r[6] * lx) + r[7] * ly
+            ax = fma(r[2], lz, r[0] * lx) + r[1] * ly
+            ay = fma(r[5], lz, r[3] * lx) + r[4] * ly
+            a_z = fma(r[8], lz, r[6] * lx) + r[7] * ly
             fx, fy = fx + qx, fy + qy
             tx, ty, tz = tx + a_z * qy, ty + a_z * qx, tz + (ax * qy - ay * qx)
         size, twist, most = math.hypot(fx, fy), abs(tz), cap * d.lever
@@ -342,7 +309,7 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
 
 @njit
 def _dot(a0, a1, a2, b0, b1, b2):
-    return _fma(a2, b2, _fma(a1, b1, a0 * b0))
+    return fma(a2, b2, fma(a1, b1, a0 * b0))
 
 
 @njit

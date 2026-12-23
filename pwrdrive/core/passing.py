@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import math
 
+import numba as nb
 import numpy as np
+
+from pwrdrive.core.exact import njit, python_hypot
 
 PASS_DEPTH, PASS_SIDE = 2.9, 2.3  # m from our wall and from the hub's middle: where passes land
 PASS_SHORT, PASS_LONG = 0.7, 2.0  # m a pass may come down before and beyond where it is meant to
@@ -14,6 +17,54 @@ LANDS = 0.35  # m inside the edges of our zone that a pass must come down
 HUB_KEEP = 0.7  # m a pass stays off both hubs, seen from above: nobody takes it for a shot
 MUZZLE = 0.15  # m from a trench roof the robot's centre stays while it fires
 INSIDE = 0.10  # m from the line to the nearest bumper when launching at the hub
+POINTS = 40  # along a pass that are looked at
+
+
+@njit
+def _over(x, y, x0, y0, x1, y1):
+    inside = (x > x0 - HUB_KEEP) & (x < x1 + HUB_KEEP)
+    return inside & (y > y0 - HUB_KEEP) & (y < y1 + HUB_KEEP)
+
+
+@nb.njit("b1(f8[:, :], f8[:, :])", cache=True)
+def _crosses(arc, hubs):
+    for h in range(hubs.shape[0]):
+        x0, y0, x1, y1 = hubs[h]
+        for k in range(arc.shape[0]):
+            if _over(arc[k, 0], arc[k, 1], x0, y0, x1, y1):
+                return True
+    return False
+
+
+@njit
+def _straight_crosses(x, y, to_x, to_y, hubs):
+    """`_crosses` for `np.linspace((x, y), (to_x, to_y), POINTS)`, to the same last digit."""
+    dx, dy = to_x - x, to_y - y
+    sx, sy = dx / (POINTS - 1), dy / (POINTS - 1)
+    flat = sx == 0.0 or sy == 0.0
+    for h in range(hubs.shape[0]):
+        x0, y0, x1, y1 = hubs[h]
+        if _over(to_x, to_y, x0, y0, x1, y1):
+            return True
+        for k in range(POINTS - 1):
+            if flat:
+                px, py = k / (POINTS - 1) * dx + x, k / (POINTS - 1) * dy + y
+            else:
+                px, py = k * sx + x, k * sy + y
+            if _over(px, py, x0, y0, x1, y1):
+                return True
+    return False
+
+
+@nb.njit("i8(f8, f8, f8[:, :], f8[:, :], f8)", cache=True)
+def passes_from(x, y, spots, hubs, middle):
+    """Which of `spots`, the lower one first, a pass from here can come down at; -1 for neither."""
+    for k in (1, 0) if y > middle else (0, 1):
+        to_x, to_y = spots[k]
+        far = python_hypot(to_x - x, to_y - y) >= SHORTEST
+        if far and not _straight_crosses(x, y, to_x, to_y, hubs):
+            return k
+    return -1
 
 
 class Passes:
@@ -26,6 +77,8 @@ class Passes:
         self._middle = [(0.5 * (a + c), 0.5 * (b + d)) for a, b, c, d in hubs]
         self.outside = max(self.length - r[0] if red else r[2] for r in hubs
                            if (r[0] > self.length / 2.0) == red)  # fmt: skip
+        self._rects = np.array(hubs, float).reshape(-1, 4)
+        self._to = np.array(self._spots(-math.inf))
 
     def depth(self, x):
         """Metres from our alliance wall."""
@@ -38,10 +91,8 @@ class Passes:
     def landing(self, x: float, y: float) -> tuple[float, float] | None:
         """Where a pass from here comes down: on our side, past the nearer side of the hub if the
         way there is clear of both hubs, else past the other."""
-        for to in self._spots(y):
-            if math.dist(to, (x, y)) >= SHORTEST and self.pass_lands(np.linspace((x, y), to, 40)):
-                return to
-        return None
+        k = passes_from(x, y, self._to, self._rects, self.width / 2.0)
+        return None if k < 0 else (float(self._to[k, 0]), float(self._to[k, 1]))
 
     def next_landing(self, x: float, y: float) -> tuple[float, float]:
         """Where to point while there is no pass from here: at the nearer spot."""
@@ -60,9 +111,7 @@ class Passes:
     def pass_lands(self, arc: np.ndarray) -> bool:
         """Whether a pass along `arc`, (n, 2) points until it comes down, stays off the hubs and
         ends well inside our zone."""
-        for x0, y0, x1, y1 in self.hubs:
-            over = (arc[:, 0] > x0 - HUB_KEEP) & (arc[:, 0] < x1 + HUB_KEEP)
-            if (over & (arc[:, 1] > y0 - HUB_KEEP) & (arc[:, 1] < y1 + HUB_KEEP)).any():
-                return False
+        arc = np.asarray(arc, float)
         depth, y = self.depth(arc[-1, 0]), arc[-1, 1]
-        return LANDS < depth < self.line - LANDS and LANDS < y < self.width - LANDS
+        inside = LANDS < depth < self.line - LANDS and LANDS < y < self.width - LANDS
+        return bool(inside and not _crosses(arc, self._rects))

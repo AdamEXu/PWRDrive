@@ -606,8 +606,8 @@ class Pilot:
 
     def _field_caps(self, pts: np.ndarray, yaw: float) -> np.ndarray:
         cap = np.full(len(pts), TOP_SPEED)
-        room = np.array([self.field.solid_clearance(*q) for q in pts])
-        open_ = np.array([not self.field.trench_at(*q, 0.3) for q in pts])
+        room = self.field.solid_clearances(pts)
+        open_ = ~self.field.in_trench(pts, 0.3)
         beside = np.maximum(BESIDE_SPEED + 6.0 * (room - 0.55), BESIDE_SPEED)
         cap[open_] = np.minimum(cap[open_], beside[open_])
         for x0, _, x1, _ in self.field.trenches:
@@ -775,9 +775,7 @@ class Pilot:
 
     def _square(self, p: Path, k: int, x, y) -> bool:
         ahead = p.xy[k : k + TRENCH_AHEAD]
-        return bool(self.field.trench_at(x, y, 0.75)) or any(
-            self.field.trench_at(*q, 0.3) for q in ahead
-        )
+        return self.field.trench_at(x, y, 0.75) or bool(self.field.in_trench(ahead, 0.3).any())
 
     def _heading(self, p: Path, k: int, x, y, yaw) -> float:
         """Face along the path; square to a trench, which is too narrow to turn in, either way
