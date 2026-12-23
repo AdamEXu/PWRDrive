@@ -72,7 +72,7 @@ Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer,
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 
 import mujoco
 import numpy as np
@@ -240,7 +240,11 @@ class Controls:
     # (N, 2) field point the turret aims at. None or NaN: the own hub, and a ready ball leaves
     # by itself. A robot with a point here fires only while its `shoot` is set. Not a field:
     # the fields are CONTROL_SCHEMA_V3, which the golden sessions pin.
-    aim = None
+    aim: InitVar[np.ndarray | None] = None
+
+    def __post_init__(self, aim) -> None:
+        if aim is not None:
+            self.aim = aim
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:

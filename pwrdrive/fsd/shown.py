@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from .goals import FULL, Kind
+from .goals import Kind
 from .pilot import Pilot
 
 GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "shoot from here"}
@@ -23,7 +23,7 @@ def overlay(pilot: Pilot, state) -> dict:
     left = math.ceil(hub.left)
     lit = f"ON {left} s" if hub.on else f"OFF {left} s"
     detail = (
-        f"holds {int(state.robot_hopper[i])} of {FULL}",
+        f"{pilot.in_zone} balls in our zone, {int(state.robot_hopper[i])} passing through",
         f"our hub ({name}) " + (f"ON, {left} s left" if hub.on else f"OFF, on in {left} s"),
         f"{name} {int(m.match_points[us])} - {other} {int(m.match_points[them])}",
         "T = off",

@@ -15,7 +15,7 @@ from pwrdrive.config import load_config
 from pwrdrive.config.models import Alliance, Config
 from pwrdrive.control.scripted import ScriptedSource
 from pwrdrive.core.model import load_field
-from pwrdrive.core.sim import Sim
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, Sim
 
 from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
@@ -38,8 +38,8 @@ def mirrored(config: Config) -> Config:
 
 
 def fire_at_once(controls) -> None:
-    """configs/fsd.toml has the shooter wait for a trigger, so that self-driving can hold its balls
-    until it is home. Everyone else holds the trigger down, which is how they always shoot."""
+    """configs/fsd.toml has the shooter wait for a trigger, so that self-driving decides when a
+    ball leaves. Everyone else holds the trigger down, which is how they always shoot."""
     controls.shoot[:] = True
 
 
@@ -51,7 +51,7 @@ def apply(pilot: Pilot, controls, state) -> None:
     d = pilot.drive(state)
     controls.chassis[i] = d.vx, d.vy, d.omega
     controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
-    controls.extake[i], controls.wrist_cmd[i] = d.extake, -1
+    controls.extake[i], controls.wrist_cmd[i] = d.extake, WRIST_CMD_BOTTOM
     if controls.aim is None:
         controls.aim = np.full((len(controls.shoot), 2), np.nan)
     controls.aim[i] = d.aim or pilot.hub_xy

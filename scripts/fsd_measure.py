@@ -29,6 +29,7 @@ import numpy as np
 
 from pwrdrive.config import load_config
 from pwrdrive.core import ballistics
+from pwrdrive.core.intake import PathState
 from pwrdrive.fsd.field_map import BUMP, HALF, REACH, STRUCTURE
 from pwrdrive.fsd.goals import Kind
 from pwrdrive.fsd.lookahead import OUTLINE
@@ -53,12 +54,15 @@ HANG_S = 1.0  # s under SLOW on a bump or in a trench mouth
 
 
 HUB_M = 1.2  # m from the middle of the opening: a ball that comes down this near was shot at it
-GOING_S, GOING_M = 1.5, 0.5  # a loaded robot heads for its zone when the route shortens this much
+COUNTS_S = 3.0  # s after a hub goes off in which FUEL still counts (section 6.5)
+AT_CHANGE = 6.0  # s either side of a hub change a wasted shot is put down to it
+WAITING = 25  # ticks at the muzzle after which a ball is being held
 
 
 class Rules:
-    """Robot 0 against the game manual: where each ball was launched from and where to, the balls
-    it brought to its own side while its hub was off, and the time it sat on a full load."""
+    """Robot 0 against the game manual. A shot at the hub is illegal by position alone: no part of
+    the bumpers in our zone, whether the hub is on or not. It is wasted when it is not credited,
+    for whatever reason. Balls inside are noted at the moments when it is too late to use them."""
 
     def __init__(self, rig: Rig):
         self.rig, self.count, self.time = rig, Counter(), Counter()
@@ -69,102 +73,136 @@ class Rules:
         self.hub = np.array(field.hub(name)["center"])
         self.brought: dict[int, str] = {}  # balls on our side that we moved there, and how
         self.moving: dict[int, str] = {}
-        self.taken: dict[int, bool] = {}  # held balls: taken outside our zone with our hub off
-        self.loaded, self.fired, self.route = [], [], []
+        self.aimed: dict[int, bool] = {}  # shots at the hub in the air: launched legally
+        self.taken: dict[int, bool] = {}  # balls inside: taken in at home
+        self.from_us: dict[int, bool] = {}  # balls we have taken in: brought to our side by us
+        self.ready: Counter = Counter()  # ticks each ball inside has been at the muzzle
+        self.credited, self.wasted, self.flips = [], [], []
+        self.off_at = -math.inf
         self.was = rig.state
 
     def _ours(self, x):
         return x <= self.zone[2] if self.side else x >= self.zone[0]
 
+    def _waste(self, now: float, why: str) -> None:
+        self.count["wasted"] += 1
+        self.count[f"wasted_{why}"] += 1
+        self.wasted.append(now)
+
     def tick(self, events) -> None:
         was, st = self.was, self.rig.state
         self.was, on = st, bool(st.match.hub_active[self.side])
+        now, before = float(st.match.elapsed), bool(was.match.hub_active[self.side])
+        if on != before and was.match.running:
+            self.flips.append((now, on))
+            self.off_at = self.off_at if on else now
         x, y, yaw = (float(v) for v in was.robot_pose[0])
         reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
         legal = bool(self._ours(x - reach if self.side else x + reach))
         whole = bool(self._ours(x + reach if self.side else x - reach))
-        shot = False
         for e in events:
             mine, ball = getattr(e, "robot", None) == 0, e.data[0] if e.data else None
             if e.kind == "CAPTURE" and mine:
-                self.taken[ball] = not legal and not on
-                self.brought.pop(ball, None)
+                self.taken[ball] = legal
+                self.from_us[ball] = self.brought.pop(ball, None) is not None
                 self.moving.pop(ball, None)
+            elif e.kind == "EXTAKE" and mine:
+                self.taken.pop(ball, None)
             elif e.kind == "FIRED":
                 fl = next(f for f in reversed(self.rig.sim._shooting._flights)  # noqa: SLF001
                           if f.ball == ball)  # fmt: skip
-                at = ballistics.opening_pass(fl.p0, fl.v0, self.hub, 1.8288, HUB_M)
                 if not mine:
                     self.count["others_illegal"] += bool(e.data[2]) and not fl.score
                     continue
-                shot = True
                 self.taken.pop(ball, None)
-                if at[0]:
+                self.ready.pop(ball, None)
+                if ballistics.opening_pass(fl.p0, fl.v0, self.hub, 1.8288, HUB_M)[0]:
                     key = "legal" if legal else "illegal"
                     self.count[f"hub_{key}_{'on' if on else 'off'}"] += 1
-                    self.count["illegal_in"] += bool(e.data[2]) and not legal
                     self.count["hub_across"] += legal and not whole
+                    self.aimed[ball] = legal
                 else:
                     self.count["passes"] += 1
-                    if not legal and not on:
-                        self.moving[ball] = "passed"
+                    self.moving[ball] = "passed"
             elif e.kind == "ARRIVAL":
-                how = self.brought.pop(ball, None)
-                self.count["brought_scored"] += bool(how) and bool(e.data[2])
-                self.count["brought_scored_us"] += bool(how) and bool(e.data[2]) and mine
+                self.brought.pop(ball, None)
                 self.moving.pop(ball, None)
-                self.count["hub_unpaid"] += mine and not e.data[2]
+                self.count["brought_scored"] += mine and self.from_us.pop(ball, False) and e.data[2]
+                if mine:
+                    was_legal = self.aimed.pop(ball, legal)
+                    if e.data[2]:
+                        self.credited.append(now)
+                    else:
+                        self._waste(now, "hub_off" if was_legal else "outside")
+            elif e.kind == "MISSED" and mine and self.aimed.pop(ball, None) is not None:
+                self._waste(now, "missed")
         self._balls(was, st, on)
-        zone_x = x if self.side else self.length - x
+        self._inside(st, on, legal, now)
         goal, plan = self.rig.pilot.goal, getattr(self.rig.pilot, "plan", None)
         doing = "" if plan is None else f"{plan.value}: "
         doing += "no goal" if goal is None else goal.kind.value
         self.time[f"{'on' if on else 'off'} {doing}"] += 1
-        held = int(st.robot_hopper[0])
-        self.time[f"held {held}"] += 1
-        if np.hypot(*st.robot_vel[0, :2]) < SLOW:
-            self.time[f"slow {held}"] += 1
-        self.time["outside zone, hub on"] += on and zone_x > self.zone[2] - self.zone[0]
-        i, j = self.rig.pilot.field.cell(*(float(v) for v in st.robot_pose[0, :2]))
-        self.route.append(float(self.rig.pilot.goals.to_zone[i, j]))
-        self.loaded.append(on and held >= FULL)
-        self.fired.append(shot)
+        self.time["hub on"] += on
+        self.time["outside zone, hub on"] += on and not self._ours(x)
+
+    def _inside(self, st, on: bool, legal: bool, now: float) -> None:
+        """Balls that were inside when they could no longer be launched to any use."""
+        held = list(self.rig.sim.fuel.hoppers[0])
+        x, _, yaw = (float(v) for v in st.robot_pose[0])
+        reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
+        still = bool(self._ours(x - reach if self.side else x + reach))
+        if legal and not still:
+            for b in held:
+                self.count["inside_left_zone"] += self.taken.get(b, False)
+                self.taken[b] = False
+        if legal and not on and now - DT < self.off_at + COUNTS_S - 1.0 <= now:
+            self.count["inside_hub_off"] += len(held)
+        if now - DT < 160.0 - DT <= now:
+            self.count["inside_at_end"] += len(held)
+        path = self.rig.sim._intake._path_state  # noqa: SLF001
+        for b in held:
+            if path.get(b) is PathState.READY:
+                self.ready[b] += 1
+                self.count["held_back"] += self.ready[b] == WAITING
+                self.time["a ball held at the muzzle"] += self.ready[b] > WAITING
 
     def _balls(self, was, st, on) -> None:
         free = (st.fuel_state == 0) & (was.fuel_state == 0)
         inside, before = self._ours(st.fuel_pos[:, 0]), self._ours(was.fuel_pos[:, 0])
         near = np.hypot(*(st.fuel_pos[:, :2] - st.robot_pose[0, :2]).T) < 0.9
-        for b in np.flatnonzero(free & inside & ~before & near) if not on else ():
+        for b in np.flatnonzero(free & inside & ~before & near):
             self.moving.setdefault(int(b), "pushed")
         for b, how in list(self.moving.items()):
             if st.fuel_state[b] == 0 and np.hypot(*st.fuel_vel[b, :2]) < 0.3:
                 del self.moving[b]
                 if inside[b]:
                     self.brought[b] = how
-                    self.count[how] += 1
+                    self.count[f"{how}_{'on' if on else 'off'}"] += 1
         for b in np.flatnonzero(free & ~inside & before):
             self.brought.pop(int(b), None)
-        if on or self._ours(float(st.robot_pose[0, 0])):
-            for b, outside in self.taken.items():
-                if outside:
-                    self.taken[b] = False
-                    self.brought[b] = "carried"
-                    self.count["carried"] += 1
 
     def summary(self) -> dict:
-        route, n, idle = np.array(self.route), len(self.route), 0
-        ahead, soon = round(GOING_S / DT), round(2.0 / DT)
-        for k in np.flatnonzero(self.loaded):
-            gone = route[k] - route[k : min(k + ahead, n)].min()
-            idle += gone < GOING_M and not any(self.fired[k : k + soon])
-        c = self.count
-        keys = ("hub_legal_on", "hub_legal_off", "hub_illegal_on", "hub_illegal_off", "illegal_in",
-                "hub_across", "hub_unpaid",
-                "passes", "passed", "pushed", "carried", "brought_scored", "brought_scored_us",
+        c, minutes = self.count, self.time["hub on"] * DT / 60.0
+        moved_off, moved_on = (c[f"passed_{k}"] + c[f"pushed_{k}"] for k in ("off", "on"))
+        near = {True: 0, False: 0}
+        for t in self.wasted:
+            close = [(abs(t - at), on) for at, on in self.flips if abs(t - at) < AT_CHANGE]
+            if close:
+                near[min(close)[1]] += 1
+        ons = [at for at, on in self.flips if on]
+        keys = ("hub_legal_on", "hub_legal_off", "hub_illegal_on", "hub_illegal_off", "hub_across",
+                "wasted", "wasted_outside", "wasted_hub_off", "wasted_missed", "passes",
+                "passed_off", "pushed_off", "passed_on", "pushed_on", "brought_scored",
+                "inside_left_zone", "inside_hub_off", "inside_at_end", "held_back",
                 "others_illegal")  # fmt: skip
         return {k: c[k] for k in keys} | {
-            "moved": c["passed"] + c["pushed"] + c["carried"],
-            "loaded_idle_s": idle * DT, "loaded_s": sum(self.loaded) * DT,
+            "credited": len(self.credited),
+            "per_minute_on": round(len(self.credited) / max(minutes, 1e-6), 1),
+            "wasted_at_on": near[True], "wasted_at_off": near[False],
+            "first_3s": sum(0.0 <= t - at < 3.0 for t in self.credited for at in ons),
+            "changes_on": len(ons), "changes_off": len(self.flips) - len(ons),
+            "moved_off": moved_off, "moved_on": moved_on,
+            "share_scored": round(100.0 * c["brought_scored"] / max(moved_off + moved_on, 1)),
             "time": {k: round(v * DT, 1) for k, v in sorted(self.time.items())},
         }  # fmt: skip
 
@@ -514,17 +552,30 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0,
 RULES = {
     "hub_legal_on": "at the hub from our zone, hub on",
     "hub_legal_off": "at the hub from our zone, hub off",
-    "hub_illegal_on": "at the hub from outside (G407), hub on",
-    "hub_illegal_off": "at the hub from outside (G407), hub off",
-    "illegal_in": "  of the last two, into the hub",
+    "hub_illegal_on": "ILLEGAL: at the hub from outside, hub on",
+    "hub_illegal_off": "ILLEGAL: at the hub from outside, hub off",
     "hub_across": "at the hub with the bumpers across the line",
-    "hub_unpaid": "into the hub for no points",
-    "passes": "launched elsewhere",
-    "moved": "balls brought to our side with our hub off",
-    "passed": "  passed", "pushed": "  pushed", "carried": "  carried",
-    "brought_scored": "  later scored by anyone", "brought_scored_us": "  later scored by us",
-    "loaded_s": "s holding 3 with our hub on",
-    "loaded_idle_s": "  neither shooting nor nearing our zone",
+    "credited": "credited",
+    "per_minute_on": "  per minute of our hub being on",
+    "first_3s": "  in the first 3 s after it comes on",
+    "changes_on": "    (times it came on)",
+    "wasted": "WASTED: at the hub and not credited",
+    "wasted_outside": "  launched from outside",
+    "wasted_hub_off": "  hub no longer or not yet counting",
+    "wasted_missed": "  missed the opening",
+    "wasted_at_on": "  of all, within 6 s of our hub coming on",
+    "wasted_at_off": "  of all, within 6 s of it going off",
+    "changes_off": "    (times it went off)",
+    "moved_off": "balls moved to our side, hub off",
+    "passed_off": "  passed", "pushed_off": "  pushed",
+    "moved_on": "balls moved to our side, hub on",
+    "passed_on": "  passed", "pushed_on": "  pushed",
+    "brought_scored": "of all moved, later scored by us",
+    "share_scored": "  percent",
+    "inside_left_zone": "taken in at home, still inside on leaving it",
+    "inside_hub_off": "inside at home when the hub stops counting",
+    "inside_at_end": "inside at the end of the match",
+    "held_back": "at the muzzle for over 0.5 s",
     "others_illegal": "other robots, into their hub from outside",
 }  # fmt: skip
 
@@ -611,7 +662,7 @@ def report_engage(rows: list[dict]) -> None:
         share("  " + kind, [r for r in rows if r["where"] == kind], lambda r: r["ok"])
     share("  standing still", [r for r in rows if not any(r["vel"])], lambda r: r["ok"])
     for key, text in RULES.items():
-        if key.startswith(("hub_", "illegal", "passes")):
+        if key.startswith(("hub_", "credited", "wasted")):
             print(f"  {text:46s}{sum(r['rules'][key] for r in rows):5d} in all tries")
     for r in rows:
         if not r["ok"]:

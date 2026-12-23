@@ -14,7 +14,7 @@ from pwrdrive.core.model import load_field
 
 from . import shifts
 from .field_map import FieldMap
-from .goals import CRUISE, FULL, REACHED_M, UNLOAD, Goal, Goals, Kind, Plan
+from .goals import CRUISE, MUZZLE, REACHED_M, Goal, Goals, Kind, Plan, over_lead
 from .lookahead import OUTLINE, candidates, choose, steer, way_out
 from .path import Path, make_path
 
@@ -24,7 +24,7 @@ TOP_SPEED = 3.0
 TRENCH_SPEED = 2.4
 BESIDE_SPEED = 1.0  # as close to a structure as the robot can turn
 PICKUP_SPEED = 1.0  # above this the intake starts to bounce balls away
-FIRING_SPEED = 0.75  # sideways to the hub; faster and the shots miss
+FIRING_SPEED = 1.5  # sideways to the hub; faster and the shots miss
 IN_THE_HUB = 0.45  # m from the middle of the opening, which is 0.53 m in radius
 TURN_RATE = 5.0
 REACT_S = 0.15  # s before a new command has moved the robot: the wheels steer first
@@ -40,15 +40,18 @@ TRENCH_AHEAD = 12  # path points
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 UPRIGHT = 0.8
-WAY_THROUGH = 115  # ticks a ball takes from the intake to the muzzle
 NEXT_BALL = 32  # ticks between two balls of a full robot
 JAMMED_TICKS = 15  # that a ball due to leave has not left
 UNCLOG_TICKS = 3  # one ball back out of the intake
 FLIGHT_S = 1.2  # s a ball is in the air, about
-LOAD_S = 5.0  # s kept for filling up before our hub comes back
-OUT_AND_BACK = 12.0  # s below which leaving our zone for more balls is not worth it
-LATE_S = 3.0  # s after that by which a ball fetched from outside may still arrive
-ENOUGH = 4  # balls on our side that make the trip outside unnecessary for the first load
+WAIT_S = 1.0  # s a ball at the muzzle may wait for our hub to come on
+AGAIN_S = 0.4  # s after a ball is due in which it can still leave, should it be late
+LINE_UP_S = 1.0  # s kept for lining up on the first ball at home
+OUT_AND_BACK = 9.0  # s below which leaving our zone for more balls is not worth it
+ENOUGH = 6  # balls on our side worth driving home for while our hub pays
+EACH_S = 1.5  # s that scoring one of them takes
+LAST_PASS = 12.0  # s before the end of the match after which a pass is of no more use
+STANDOFF = 0.8  # m from the first ball at which the robot waits for its time
 AT_WALL = 0.12  # m from its goal at which a robot up against a wall has arrived
 WALL_SPEED = 0.6
 TAKEN = 0.95  # m from its centre: a ball another robot is about to take or stands on
@@ -64,7 +67,7 @@ class Drive:
     vx: float = 0.0
     vy: float = 0.0
     omega: float = 0.0
-    intake: bool = True
+    intake: bool = False
     shoot: bool = False
     extake: bool = False
     aim: tuple[float, float] | None = None  # where the turret points, None for our hub
@@ -100,21 +103,24 @@ class Pilot:
                           *np.add(h["center"], h["half"][:2])) for h in both])  # fmt: skip
         self.goals = Goals(self.field, (spec.length, spec.width), spec.alliance_zone(alliance),
                            alliance == "red", hubs)  # fmt: skip
-        self.plan = Plan.SCORE
+        self.plan: Plan | None = None
         self.now = shifts.Hub(True, 0.0)
         self._stock, self._last_pass, self._last_score = 0, -(10**9), -(10**9)
-        self._ticks = 0
+        self._ticks = self._held = 0
         self._slow = self._backing = self._shove = 0
         self._way_out = np.zeros(2)
         self._blocked_at: tuple[int, float, float] | None = None
         self._avoid: list[tuple[int, tuple[float, float]]] = []
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
         self._stuck = self._fire = self._at_hub = self._shot_at_hub = False
-        self._home, self._aim = 0.0, None
+        self._home, self._opens, self._aim = 0.0, 0.0, None
+        self._way = self.config.mechanism.transit_time  # s from the intake to the muzzle
+        self._full = self.config.mechanism.path_capacity
+        self._collect = self._waited = False
+        self.in_zone = 0  # balls on the floor of our zone
         self._pushed = 0
         self._stuck_at = 0
         self._last_shot = self._overdue = self._due = self._unclog = self._freed = 0
-        self._unloading = False
         self._wheels, self._sent, self._yaw = np.zeros(4), np.zeros(3), 0.0
         self._now = (0.0, 0.0)
         opening = spec.hub_opening_center(alliance, self.config.shooting.hub_opening_z)
@@ -142,11 +148,10 @@ class Pilot:
             return why
         self.engaged, self.why_off = True, ""
         self.goal = self.beyond = self.path = None
-        self.plan = Plan.SCORE
+        self.plan = None
         self._ticks = self._slow = self._backing = self._shove = 0
         self._blocked_at = None
         self._avoid.clear()
-        self._unloading = False
         self._wheels = np.zeros(4)
         self._sent = state.robot_last_controls[self.robot].astype(float)
         self._yaw = float(state.robot_pose[self.robot, 2])
@@ -174,19 +179,20 @@ class Pilot:
         why = self.refusal(state)
         if why:
             self.disengage(why)
-            return Drive(intake=False)
+            return Drive()
         x, y, yaw = (float(v) for v in state.robot_pose[self.robot])
         self._now = x, y
-        self._choose_plan(state, x, y, yaw)
         vx, vy = (float(v) for v in state.robot_vel[self.robot, :2])
         speed = math.hypot(vx, vy)
         robots = self._others(state)
         if self._shove:
             self._shove -= 1
             robots = robots[:0]
+        self._track(state)
+        self._choose_plan(state, x, y)
+        self._point(state, x, y)
         if self.goal is not None and self._reached(state, x, y):
             self._advance(state, True, "")
-        self._switch(state)
         self._slow = self._slow + 1 if speed < BLOCKED_SPEED else 0
         if self._slow * DT >= BLOCKED_S and self.goal is not None:
             self._avoid.append((state.tick, self.goal.xy))
@@ -205,7 +211,7 @@ class Pilot:
         if self.path is None:
             return Drive(aim=self._aim)
         out = self._follow(state, x, y, yaw, robots)
-        out.aim = self._aim
+        out.aim, out.intake = self._aim, self._collect
         if self._mouth_blocked(state, x, y, yaw):
             self._unclog = UNCLOG_TICKS
         out.extake, self._unclog = self._unclog > 0, max(self._unclog - 1, 0)
@@ -221,7 +227,7 @@ class Pilot:
         c, s = math.cos(yaw), math.sin(yaw)
         ahead, aside = c * dx + s * dy, c * dy - s * dx
         there = (state.fuel_state == 0) & (ahead > 0.4) & (ahead < 0.6) & (np.abs(aside) < 0.25)
-        room = 0 < held < FULL or (held and self._stuck)
+        room = self._collect and (0 < held < self._full or (held and self._stuck))
         clear = held == 0 or state.tick - self._aboard[-1] > OUT_OF_THE_MOUTH
         pushing = there.any() and room and clear and self._unclog == 0
         self._pushed = self._pushed + 1 if pushing else 0
@@ -230,31 +236,87 @@ class Pilot:
         self._pushed, self._stuck_at = 0, int(state.tick)
         return True
 
-    def _choose_plan(self, state, x: float, y: float, yaw: float) -> None:
-        """Score while our hub pays, pass while it does not, and be home and full when it comes
-        back. Whatever the plan, the turret looks at our hub only while a launch at it is legal or
-        the robot is on its way home to make one."""
-        if self._ticks % REPLAN_TICKS == 0:
-            self._stock = self.goals.stock(state)
+    def _choose_plan(self, state, x: float, y: float) -> None:
+        """At home shooting the balls on our side while that pays, else outside passing more of them
+        there. The times are those of a pickup: what is taken in then drops into the hub a trip
+        through the robot and a flight later."""
         self.now = hub = shifts.hub(state.match, self._side)
+        lead = self._way + FLIGHT_S
         self._home = home = self._way_home(x, y)
-        if hub.on:
-            last = hub.left > shifts.END - float(state.match.elapsed) - 1.0
-            late = hub.left + shifts.GRACE - FLIGHT_S < home
-            plan = Plan.PASS if late and not last else Plan.SCORE
+        self._opens = 0.0 if hub.on else max(hub.left - lead, 0.0)
+        if self._ticks % REPLAN_TICKS == 0:
+            on_floor = (state.fuel_state == 0) & (state.fuel_pos[:, 2] < 0.3)
+            self.in_zone = int((on_floor & (self.goals.depth(state.fuel_pos[:, 0])
+                                            < self.goals.line)).sum())  # fmt: skip
+            self._stock = self.goals.stock(state, self._avoided(state))
+        to_end = shifts.END - float(state.match.elapsed)
+        last = hub.on and hub.left > to_end - 1.0
+        closes = hub.left - self._way if last else hub.left + shifts.GRACE - lead
+        left, stock = closes - home, self._stock
+        if self.plan is Plan.SCORE:
+            if hub.on:
+                stay = stock > 0 and closes > 0.0
+            else:
+                stay = stock > 0 and self._opens < OUT_AND_BACK
+            stay |= self._held > 0 or to_end < OUT_AND_BACK
+        elif hub.on:
+            stay = stock > 0 and left > 0.0
+            stay &= stock >= ENOUGH or left < LINE_UP_S + EACH_S * (stock + 1) or self.plan is None
         else:
-            soon = hub.left < (home + LOAD_S if home else OUT_AND_BACK)
-            plan = Plan.LOAD if soon or self.plan is Plan.LOAD else Plan.PASS
+            stay = stock > 0 and self._opens < home + LINE_UP_S
+        plan = Plan.SCORE if stay else Plan.PASS
         if plan is not self.plan:
-            self.plan, self._unloading = plan, False
+            self.plan = plan
             self.goal = self.beyond = self.path = None
-        self._at_hub = plan is not Plan.PASS or self.goals.bumpers_in_zone(x, yaw)
+
+    def _avoided(self, state) -> list[tuple[float, float]]:
+        return [xy for t, xy in self._avoid if state.tick - t < 250]
+
+    def _ahead(self, after: float) -> tuple[float, float]:
+        """Where the path has the robot `after` s from now."""
+        p = self.path
+        if p is None or self._backing or after <= 0.0:
+            return self._now
+        k = int(np.argmin(np.hypot(*(p.xy[:15] - self._now).T)))
+        pace = np.maximum(0.5 * (p.v[k + 1 :] + p.v[k:-1]), 0.3)
+        at = np.concatenate(([0.0], np.cumsum(np.diff(p.s[k:]) / pace)))
+        return tuple(float(np.interp(after, at, p.xy[k:, c])) for c in (0, 1))
+
+    def _useful(self, state, after: float) -> bool:
+        """Whether a ball that reaches the muzzle `after` s from now can be launched from where the
+        robot is by then, to score or as a pass that somebody still gets to shoot."""
+        to_end = shifts.END - float(state.match.elapsed)
+        x, y = self._ahead(after)
+        if after >= to_end:
+            return False
+        if self.goals.may_launch(x, y, math.pi / 4):
+            return shifts.pays(state.match, self._side, after + FLIGHT_S)
+        return to_end - after > LAST_PASS and self.goals.can_pass(x, y)
+
+    def _point(self, state, x: float, y: float) -> None:
+        """Turn the turret to where the next ball can be launched at from where it will be ready,
+        run the intake only for balls that can be launched, and say whether to launch now."""
+        wait = max((self._due - state.tick) * DT, 0.0) if self._held else self._way
+        if self._ticks % REPLAN_TICKS == 0:
+            ready = max(wait + (self._held - 1) * NEXT_BALL * DT, self._way) if self._held \
+                else self._way  # fmt: skip
+            self._collect = all(self._useful(state, t) for t in (ready, ready + AGAIN_S))
+            place = self._ahead(wait)
+            if self.goals.may_launch(*place, math.pi / 4):
+                pays = (shifts.pays(state.match, self._side, wait + late + FLIGHT_S)
+                        for late in (0.0, WAIT_S))  # fmt: skip
+                self._at_hub = any(pays) or self.goals.landing(*place) is None
+            elif self.goals.can_pass(*place):
+                self._at_hub = False
+        vx, vy = (float(v) for v in state.robot_vel[self.robot, :2])
+        rise = self._hub[2] - self.config.shooting.turret_offset[2]
         if self._at_hub:
-            self._aim = self._hub[:2]
+            far = max(math.dist(self._hub[:2], (x, y)), 1.0)
+            late = over_lead(far, far, rise)
+            self._aim = self._hub[0] + vx * late, self._hub[1] + vy * late
         else:
-            vx, vy = (float(v) for v in state.robot_vel[self.robot, :2])
-            rise = self._hub[2] - self.config.shooting.turret_offset[2]
             self._aim = self.goals.pass_aim(x, y, vx, vy, rise)
+        self._fire = bool(self._held and self._may_fire(state))
 
     def _way_home(self, x: float, y: float) -> float:
         i, j = self.field.cell(x, y)
@@ -268,32 +330,27 @@ class Pilot:
         left = np.hypot(state.fuel_pos[:, 0] - g.ball[0], state.fuel_pos[:, 1] - g.ball[1]) < 0.2
         return d <= AT_WALL or (d < 0.7 and not (left & (state.fuel_state == 0)).any())
 
-    def _go_home(self) -> bool:
-        """Whether a robot outside has to leave now for its balls to count."""
-        return self.now.on and self.now.left + shifts.GRACE < self._home + UNLOAD + 1.0
-
-    def _switch(self, state) -> None:
-        """Between filling up and emptying. A ball stuck in the robot is only freed by the next
-        one pushing it, so a jam sends it for one ball more than it holds."""
+    def _track(self, state) -> None:
+        """The balls on their way through. One that is due and may leave but does not is stuck; the
+        next one pushes it free."""
         held, now = int(state.robot_hopper[self.robot]), int(state.tick)
+        way = round(self._way / DT)
         if state.robot_shot_exit[self.robot]:
+            if self._aboard and not self._waited and self._last_shot < self._aboard[0]:
+                self._way += 0.3 * ((now - self._aboard[0]) * DT - self._way)
             self._last_shot, self._aboard, self._stuck = now, self._aboard[1:], False
-        if held > len(self._aboard) and self._stuck:
-            self._stuck, self._freed = False, now + WAY_THROUGH  # by then it is pushed out
-            pushed = True
-        else:
-            pushed = False
-        self._aboard = self._aboard[:held] + [now] * (held - len(self._aboard))
-        self._due = held and max(
-            self._aboard[0] + WAY_THROUGH, self._last_shot + NEXT_BALL, self._freed
-        )
-        due = held and now > self._due and not self._stuck
-        self._fire = bool(held and self._may_fire(state))
-        if state.robot_shot_exit[self.robot]:
+            self._waited = False
             if self._shot_at_hub:
                 self._last_score = now
             else:
                 self._last_pass = now
+        if held > len(self._aboard) and self._stuck:
+            self._stuck, self._freed = False, now + way
+        self._held = held
+        self._aboard = self._aboard[:held] + [now] * (held - len(self._aboard))
+        self._due = held and max(self._aboard[0] + way, self._last_shot + NEXT_BALL, self._freed)
+        due = held and now > self._due and not self._stuck
+        self._waited |= bool(due and not self._fire)
         self._shot_at_hub = self._at_hub
         may = due and self._fire
         self._overdue = self._overdue + 1 if may else (self._overdue if due else 0)
@@ -302,50 +359,18 @@ class Pilot:
             self._stuck_at = now
         if jammed:
             self._stuck, self._overdue = True, 0
-            self._unclog = UNCLOG_TICKS if held > FULL else 0
-        full = pushed or (held >= FULL and not self._stuck)
-        if self.plan is Plan.PASS:
-            full = False
-        elif held and self._home > 0.0:
-            full |= self._go_home() or (self.plan is Plan.LOAD and self.now.left < self._home + 1.0)
-        more = self.now.on and held < FULL and self._stock > 0 and self._home == 0.0
-        if self._unloading and (held == 0 or jammed or more):
-            self._unloading = False
-            why = "jammed" if jammed else "empty"
-        elif not self._unloading and full:
-            self._unloading, why = True, "full"
-        elif self.path is None and self.goal is not None:
-            why = ""  # just moved on to a goal chosen before it was known what the last one gave
-        else:
-            return
-        kind = Kind.SCORE if self._unloading else Kind.PICKUP
-        if self.goal is not None and self.goal.kind is not kind:
-            if why:
-                self._advance(state, False, why)
-            if self.goal is not None and self.goal.kind is not kind:
-                self.goal = self.beyond = None
+            self._unclog = UNCLOG_TICKS if held > self._full else 0
 
     def _advance(self, state, reached: bool, why: str) -> None:
         self.changes.append(GoalChange(int(state.tick), self.goal, reached, why))
         self.goal, self.beyond = self.beyond, None
         self.path = None
 
-    def _pick(self, kind: Kind, start, heading, state, robots, dist) -> Goal | None:
-        avoid = [xy for t, xy in self._avoid if state.tick - t < 250]
-        if kind is Kind.PICKUP:
-            auto = int(state.match.match_state) == 1
-            need = 1 if self._stuck else max(FULL - int(state.robot_hopper[self.robot]), 1)
-            if self._unloading:
-                need = FULL
-            budget = self.now.left + (shifts.GRACE if self.now.on else LATE_S + UNLOAD)
-            if self.plan is Plan.LOAD and self._stock >= ENOUGH:
-                budget = 0.0
-            found = self.goals.pickup(
-                start, heading, state, robots, dist, need, self.plan, budget, auto, avoid
-            )
-            if found is not None:
-                return found
-        return self.goals.score(start, heading, robots, dist, avoid)
+    def _pick(self, start, heading, state, robots, dist) -> Goal:
+        avoid = self._avoided(state)
+        auto = int(state.match.match_state) == 1
+        ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid)
+        return ball or self.goals.score(start, heading, robots, dist, avoid)
 
     def _plan(self, state, x, y, vx, vy, robots) -> None:
         f = self.field
@@ -355,7 +380,6 @@ class Pilot:
             x = span[2] + 0.6 if side > 0.0 else span[0] - 0.6
         robots = robots[:, [0, 1, 3, 4]]
         cost = f.with_robots(robots, x, y)
-        held = int(state.robot_hopper[self.robot])
         speed = math.hypot(vx, vy)
         fuel = state.fuel_pos[:, :2]
         self._keep_on_ball(state, fuel)
@@ -369,25 +393,18 @@ class Pilot:
                 self._advance(state, False, "its balls are gone" if gone else "a robot has it")
                 self.goal = self.beyond = None
         if self.goal is None:
-            kind = Kind.SCORE if self._unloading else Kind.PICKUP
             heading = np.array((vx, vy)) / speed if speed > 0.5 else None
             here = f.distances(x, y, cost)
-            self.goal = self._pick(kind, (x, y), heading, state, robots, here)
-            if self.goal is None:
-                return
+            self.goal = self._pick((x, y), heading, state, robots, here)
         to_goal = f.distances(*self.goal.xy, cost)
         near = self.goal.distance(x, y)
         settled = self.beyond is not None and near < 1.2
         if not settled and (self.beyond is None or self._ticks % (5 * REPLAN_TICKS) == 0):
-            around = np.hypot(fuel[:, 0] - self.goal.x, fuel[:, 1] - self.goal.y) < 0.5
-            fills = self._stuck or held + int((around & (state.fuel_state == 0)).sum()) >= FULL
-            again = self.goal.kind is Kind.SCORE or not fills
             back = f.descend(to_goal, x, y)
             tail = back[-1] - back[max(len(back) - 9, 0)]
             n = float(np.hypot(*tail))
             arriving = tail / n if n > 1e-6 else None
-            self.beyond = self._pick(Kind.PICKUP if again else Kind.SCORE, self.goal.xy, arriving,
-                                     state, robots, to_goal)  # fmt: skip
+            self.beyond = self._pick(self.goal.xy, arriving, state, robots, to_goal)
         to_beyond = f.distances(*self.beyond.xy, cost)
         self.path = make_path(f, (x, y), (vx, vy), self.goal.xy, self.beyond.xy, to_goal, to_beyond,
                               lambda p, s, via: self._caps(p, state), TOLERANCE,
@@ -415,6 +432,9 @@ class Pilot:
                 cap[gap < 0.9] = PICKUP_SPEED
                 if g.face is not None:
                     cap[gap < 0.4] = WALL_SPEED
+        if self._opens > 0.0 and self.plan is Plan.SCORE and self.goal.kind is Kind.PICKUP:
+            left = self.goal.distance(*self._now) - STANDOFF
+            cap = np.minimum(cap, max(left, 0.0) / self._opens)
         room = np.array([self.field.solid_clearance(*q) for q in pts])
         open_ = np.array([not self.field.trench_at(*q, 0.3) for q in pts])
         beside = np.maximum(BESIDE_SPEED + 6.0 * (room - 0.55), BESIDE_SPEED)
@@ -426,8 +446,7 @@ class Pilot:
             turn = abs(math.sin(float(state.robot_pose[self.robot, 2])))
             if turn > 0.2 and not self.field.trench_at(*self._now, 0.0):
                 cap[mouth] = np.minimum(cap[mouth], BESIDE_SPEED)
-        pays = shifts.pays(state.match, self._side, FLIGHT_S)
-        if pays and state.robot_hopper[self.robot] > 0 and state.tick > self._due - SOON:
+        if self._at_hub and self._held and state.tick > self._due - SOON:
             yaw = float(state.robot_pose[self.robot, 2])
             zone = np.array([self.goals.may_launch(*q, yaw) for q in pts])
             way = np.gradient(pts, axis=0)
@@ -445,10 +464,10 @@ class Pilot:
         shoot = self._fire
         if self._backing:
             self._backing -= 1
-            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), 0.0, True, shoot)
+            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), 0.0, shoot=shoot)
         side = self._off_bump(x, y, vel[0], robots)
         if side:
-            return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, True, shoot)
+            return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, shoot=shoot)
 
         soon = x + vel[0] * REACT_S, y + vel[1] * REACT_S
         k = int(np.argmin(np.hypot(*(p.xy[:15] - soon).T)))
@@ -463,7 +482,7 @@ class Pilot:
         cands = candidates(base, last, self.config.robot_params.max_vel)
         best = choose(cands, want, self._wheels, np.array((x, y, yaw)), vel, last,
                       self.field.near, OUTLINE, robots)  # fmt: skip
-        return Drive(*(float(c) for c in cands[best]), True, shoot)
+        return Drive(*(float(c) for c in cands[best]), shoot=shoot)
 
     def _straight_in(self, x: float, y: float, yaw: float) -> Path | None:
         """The last stretch to a ball against a wall. A path that comes back out rounds off its
@@ -529,7 +548,7 @@ class Pilot:
             hx, hy, hz = self._hub
             goes_in, after, _ = ballistics.opening_pass(muzzle, v, (hx, hy), hz, IN_THE_HUB)
             return goes_in and shifts.pays(state.match, self._side, after)
-        if self.goals.bumpers_in_zone(x, yaw) or self.field.trench_at(x, y, 0.3):
+        if self.field.trench_at(x, y, MUZZLE):
             return False
         down = ballistics.descent_time(muzzle[2], v[2], self.config.shooting.handoff_z)
         t = np.linspace(0.0, down, 40)[:, None]
@@ -557,33 +576,30 @@ class Pilot:
 
     def doing(self, state) -> tuple[str, str]:
         """What the robot is doing and why, in plain words."""
-        tick, held = int(state.tick), int(state.robot_hopper[self.robot])
-        left = f"{math.ceil(self.now.left)} s"
-        balls = "1 ball" if held == 1 else f"{held} balls"
+        tick, left = int(state.tick), f"{math.ceil(self.now.left)} s"
         if self.now.on:
             why = f"hub on, {left} left"
-        elif shifts.pays(state.match, self._side, FLIGHT_S) and self._fire:
+        elif shifts.pays(state.match, self._side, FLIGHT_S) and self.now.left > shifts.GRACE + 2.0:
             why = "hub just went off, these still count"
         else:
             why = f"hub off, back in {left}"
         if self._backing or self._shove:
             return "Getting unstuck", why
+        if tick - max(self._last_score, self._last_pass) < SAID_TICKS:
+            if self._last_score > self._last_pass:
+                return "Scoring", why
+            return "Passing balls to our side", why
         if self.plan is Plan.PASS:
-            if tick - self._last_pass < SAID_TICKS:
-                return "Passing balls to our side", why
             if self._home == 0.0:
                 return "Going out to pass balls to our side", why
             return "Collecting balls to pass to our side", why
-        if self.plan is Plan.SCORE and tick - self._last_score < SAID_TICKS:
-            return "Scoring", why
-        if self._unloading:
-            if self._home > 0.0:
-                return f"Taking {balls} to our zone", why
-            return ("Lining up to score" if self.now.on else f"Waiting to score {balls}"), why
+        if self._home > 0.0:
+            return "Going home to score the balls in our zone", why
+        if self._opens > 0.0:
+            return "Lining up on the balls in our zone", why
         if self.goal is None or self.goal.kind is Kind.SCORE:
-            return ("Looking for balls" if self.now.on else f"Waiting to score {balls}"), why
-        where = "in our zone " if self.goals.depth(self.goal.x) < self.goals.line else ""
-        return f"Collecting balls {where}to score", why
+            return "Finishing the balls inside" if self._held else "Looking for balls", why
+        return "Collecting balls in our zone to score", why
 
     def _square(self, p: Path, k: int, x, y) -> bool:
         ahead = p.xy[k : k + TRENCH_AHEAD]
