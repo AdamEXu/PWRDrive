@@ -17,6 +17,7 @@ from pwrdrive.config.models import (
     FuelConfig,
     MatchConfig,
     ObservationConfig,
+    OurIntakeConfig,
     RobotEntry,
     ShooterConfig,
     ShootingConfig,
