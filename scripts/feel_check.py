@@ -157,14 +157,15 @@ def maneuver_wall_release(out: Path, png: bool) -> dict:
 
 
 def maneuver_transitions(out: Path, png: bool) -> dict:
-    """C: sprint +x -> strafe +y -> diagonal (-x,-y), 1.6 s legs at full command on the
+    """C: sprint +x -> strafe +y -> diagonal (-x,-y), 1.5 s legs at full command on the
     open mid-field lane. Per leg: time to align 90% with the new direction + worst
     speed overshoot over the 3.5 m/s envelope (rubber-banding check)."""
-    sim = _sim((5.3, 2.0, 0.0))
+    sim = _sim((5.7, 2.0, 0.0))
     strip = _Strip(sim, png)
     legs = [
         ("sprint+x", np.array([3.5, 0.0])),
-        ("strafe+y", np.array([0.0, 3.5])),
+        # Turned by exactly 90 degrees the wheels may swing either way round.
+        ("strafe+y", np.array([0.06, 3.5])),
         ("diag-x-y", np.array([-2.4749, -2.4749])),
     ]
     c = Controls.zeros(1)
@@ -174,14 +175,14 @@ def maneuver_transitions(out: Path, png: bool) -> dict:
         c.chassis[0] = [v[0], v[1], 0.0]
         vhat = v / np.linalg.norm(v)
         align_t = float("nan")
-        for t in range(80):  # 1.6 s
+        for t in range(75):  # 1.5 s
             s = sim.step(c)
             vel = s.robot_vel[0, :2]
             speed = float(np.linalg.norm(vel))
             overshoot = max(overshoot, speed - 3.5)
             if np.isnan(align_t) and speed > 3.1 and float(vel @ vhat) > 0.9 * speed:
                 align_t = (t + 1) * TICK
-            if t in (0, 40, 79):
+            if t in (0, 48, 74):
                 strip.snap()
         out_metrics[f"{name}_settle_s"] = align_t
     out_metrics["speed_overshoot_mps"] = overshoot
