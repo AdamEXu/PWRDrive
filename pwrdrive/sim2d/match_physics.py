@@ -1168,7 +1168,8 @@ def _finish(P, B, F, D, W, w, n, todo, Q):
 
 @njit
 def _rest(F, W, w, n, todo):
-    """Count the ticks a ball has lain still. One that leans on a robot does not sleep."""
+    """Count the ticks a ball has lain still. One that leans on a robot does not sleep. One that
+    only turns on the spot does, and keeps its spin: nothing in MuJoCo's model slows that down."""
     for k in range(todo):
         W.busy[k] = False
     for i in range(n):
@@ -1177,11 +1178,11 @@ def _rest(F, W, w, n, todo):
     for k in range(todo):
         b = W.queue[k]
         v, s = F.vel[w, b], F.spin[w, b]
-        fast = max(abs(v[0]), abs(v[1]), abs(v[2]), BALL_R * max(abs(s[0]), abs(s[1]), abs(s[2])))
+        fast = max(abs(v[0]), abs(v[1]), abs(v[2]), BALL_R * max(abs(s[0]), abs(s[1])))
         if fast < STILL_V and not W.busy[k]:
             F.still[w, b] = min(F.still[w, b] + 1, STILL_TICKS)
             if F.still[w, b] == STILL_TICKS:
-                F.vel[w, b, :], F.spin[w, b, :] = 0.0, 0.0
+                F.vel[w, b, :], F.spin[w, b, :2] = 0.0, 0.0
         else:
             F.still[w, b] = 0
 
