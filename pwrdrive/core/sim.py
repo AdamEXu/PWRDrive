@@ -99,7 +99,6 @@ from pwrdrive.core.model import (
     intake_collider_pose,
     our_intake_geoms,
     load_field,
-    trench_legs,
 )
 from pwrdrive.core.observe import Observation, ObservationModel
 from pwrdrive.core.randomize import DomainSample
@@ -115,6 +114,7 @@ from pwrdrive.dynamics import (
     from_mechanism_config,
     step_flywheel,
 )
+from pwrdrive.field_plan import trench_legs
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An

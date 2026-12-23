@@ -38,6 +38,7 @@ STILL_V, STILL_TICKS = 0.004, 12
 SWEEPS, ENOUGH = 60, 2e-5  # m/s
 
 BOX, ARM, WHEEL, BALL = 0, 1, 2, 6  # WHEEL to WHEEL + 3
+NEAR = 32  # boxes of the field one robot can be among
 FLOOR = 1000  # what is hit: a box of the scene, the carpet, or a robot
 STRUCTURE, BUMP, CURB, CEILING = range(4)
 P_BOX, P_WHEEL, P_ARM, P_BALL, P_BALL_BOX, P_WHEEL_BOX, P_OUR_ARM, P_TWO_ARMS = range(8)
@@ -50,7 +51,7 @@ Bots = namedtuple(
 )
 Balls = namedtuple("Balls", "pos vel spin state owner still let_go")
 Scene = namedtuple(
-    "Scene", "pos half rot robot arm kind low high cells nx ny",
+    "Scene", "pos half rot robot arm kind low high first boxes nx ny",
 )  # fmt: skip
 # contact: solref time constant and damping ratio, solimp dmin dmax width, friction, by P_*
 Body = namedtuple(
@@ -368,10 +369,19 @@ def _solve(Q, U, who, inv_m, inv_i, moved, looked, rows, bodies, counts, C, of, 
 
 
 @njit
+def _cell(Q, x, y):
+    cx = min(max(int((x + 0.3) / CELL), 0), Q.nx - 1)
+    cy = min(max(int((y + 0.3) / CELL), 0), Q.ny - 1)
+    return cx * Q.ny + cy
+
+
+@njit
 def terrain(Q, x, y, top):
     """Height of the highest surface under `top`, as MuJoCo's ray down from there finds it."""
     best = 0.0
-    for o in range(Q.pos.shape[0]):
+    c = _cell(Q, x, y)
+    for at in range(Q.first[c], Q.first[c + 1]):
+        o = Q.boxes[at]
         if x < Q.low[o, 0] or x > Q.high[o, 0] or y < Q.low[o, 1] or y > Q.high[o, 1]:
             continue
         nx, nz = Q.rot[o, 2], Q.rot[o, 8]
@@ -525,13 +535,6 @@ def _drive(S, P, M, B, D, w, i, out):
 
 
 # --- which balls take part ---------------------------------------------------------------
-
-
-@njit
-def _cell(Q, x, y):
-    cx = min(max(int((x + 0.3) / CELL), 0), Q.nx - 1)
-    cy = min(max(int((y + 0.3) / CELL), 0), Q.ny - 1)
-    return cx * Q.ny + cy
 
 
 @njit
@@ -982,10 +985,10 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
                     W.busy[r] = True
             else:
                 near_l[b, m, 0] = near_l[b, m, 1] = near_l[b, m, 2] = near_l[b, m, 3] = 0.0
-        mask = Q.cells[_cell(Q, px, py)]
-        o = 0
-        while mask:
-            if (mask & np.uint64(1) and pz < Q.high[o, 2] + BALL_R and px < Q.high[o, 0] + BALL_R
+        c = _cell(Q, px, py)
+        for in_cell in range(Q.first[c], Q.first[c + 1]):
+            o = Q.boxes[in_cell]
+            if (pz < Q.high[o, 2] + BALL_R and pz > Q.low[o, 2] - BALL_R and px < Q.high[o, 0] + BALL_R
                     and px > Q.low[o, 0] - BALL_R and py < Q.high[o, 1] + BALL_R
                     and py > Q.low[o, 1] - BALL_R
                     and sh.sphere_box(px, py, pz, BALL_R, Q.pos[o], Q.rot[o], Q.half[o], pts,
@@ -1006,8 +1009,6 @@ def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven):
                                   im, ii, ball, fixed_l[b, slot])  # fmt: skip
                     fixed_l[b, slot, 0] = -1.0 - at
                     W.busy[q] = True
-            mask >>= np.uint64(1)
-            o += 1
     s = ball
     mu = s[5]
     damp, spring_k = 2.0 / (s[3] * s[0]), 1.0 / (s[3] * s[0] * s[1]) ** 2
@@ -1215,12 +1216,12 @@ def plan(S, B, w, i):
 @njit
 def _move(S, P, M, B, F, Q, D, W, w, steps, driven):
     n = S.n[w]
-    near_fixed = np.empty((MAX_ROBOTS, 16), np.int64)
+    near_fixed = np.empty((MAX_ROBOTS, NEAR), np.int64)
     near_n = np.zeros(MAX_ROBOTS, np.int64)
     for i in range(n):
         x = B.pos[w, i]
         for o in range(Q.pos.shape[0]):
-            if (near_n[i] < 16 and (Q.robot[o] or Q.arm[o])
+            if (near_n[i] < NEAR and (Q.robot[o] or Q.arm[o])
                     and x[0] - 0.9 < Q.high[o, 0] and x[0] + 0.9 > Q.low[o, 0]
                     and x[1] - 0.9 < Q.high[o, 1] and x[1] + 0.9 > Q.low[o, 1]):  # fmt: skip
                 near_fixed[i, near_n[i]] = o

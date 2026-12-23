@@ -1483,16 +1483,15 @@ def field_static_boxes(field_toml: str | None = None) -> list[StaticBox]:
     import tomllib
     from pathlib import Path
 
+    from pwrdrive.field_plan import blocks, tops
+
     if field_toml is None:
         root = Path(__file__).resolve().parents[2]
         field_toml = str(root / "assets" / "field" / "rebuilt_2026_v2.toml")
     with open(field_toml, "rb") as fh:
         d = tomllib.load(fh)
-    boxes: list[StaticBox] = []
-    for key in ("hubs", "towers", "outposts"):
-        for e in d.get(key, []):
-            c, hf = e["center"], e["half"]
-            boxes.append(StaticBox(c[0], c[1], hf[0], hf[1], hf[2]))
+    top = tops(d)
+    boxes = [StaticBox(*at, top[name]) for name, *at in blocks(d) if "_leg_" not in name]
     for e in d.get("bumps", []):
         c = e["center"]
         boxes.append(StaticBox(c[0], c[1], e["depth_x"] / 2.0, e["width_y"] / 2.0, e["height"]))

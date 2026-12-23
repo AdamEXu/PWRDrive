@@ -21,6 +21,7 @@ import numpy as np
 
 from pwrdrive.bump_shape import bump_shape
 from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
+from pwrdrive.field_plan import trench_legs
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core
@@ -347,7 +348,9 @@ class FieldData:
         which the opening is a circle and the hub a closed box."""
         return float(self.raw["hubs"][0].get("opening_flats", 0.0)) / 2.0
 
-    def hub_exits(self, alliance: str, radius: float, inset: float) -> tuple[np.ndarray, np.ndarray]:
+    def hub_exits(
+        self, alliance: str, radius: float, inset: float
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Where a ball comes out of each of the four exits, (4, 3), and which way, (4, 2)."""
         h = self.hub(alliance)
         if "exits" in h:
@@ -561,31 +564,6 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
         )
 
 
-def trench_legs(t: dict) -> list[tuple[str, float, float, float, float]]:
-    """The leg columns of one trench arm as (name, cx, cy, half_x, half_y).
-
-    The CAD arm is ASYMMETRIC: one end is carried by the guardrail and has no leg to the
-    carpet at all, so the legs fill the arm on either side of the measured opening rather
-    than as a symmetric pair. Building them symmetrically put a full-height collider
-    across carpet the mesh shows as open — Adam's invisible wall in the trench. Shared so
-    the 3D geoms and the 2D collider mirrors cannot drift apart.
-    """
-    cx, cy = t["center"]
-    hx = float(t["depth_x"]) / 2.0
-    half_clear = float(t["clear_span"]) / 2.0
-    arm_lo = float(t.get("arm_lo", cy - float(t["span_y"]) / 2.0))
-    arm_hi = float(t.get("arm_hi", cy + float(t["span_y"]) / 2.0))
-    out = []
-    for tag, lo, hi in (
-        ("leg_lo", arm_lo, float(cy) - half_clear),
-        ("leg_hi", float(cy) + half_clear, arm_hi),
-    ):
-        if hi - lo < 0.02:
-            continue
-        out.append((f"{t['name']}_{tag}", float(cx), (lo + hi) / 2.0, hx, (hi - lo) / 2.0))
-    return out
-
-
 def _build_trenches(world: ET.Element, fd: FieldData) -> None:
     """TRENCH: leg boxes framing the drive-through opening + a ceiling collider whose
     underside sits at exactly `ceiling_z` (DESIGN §3.3). The arm runs along y (guardrail
@@ -733,13 +711,17 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
     red faces -x). Robots of the same alliance stagger along y; the stagger is offset off
     the hub's y-shadow so no auto-placed robot starts nose-to-hub with zero runway (bug 7,
     cold-start review). A lone robot is aimed at the widest gap in the structure it faces,
-    which is what actually leaves the field length open ahead of it (see _lone_runway_y)."""
+    which is what actually leaves the field length open ahead of it (see _lone_runway_y).
+
+    A field file that says where the starting line is gets robots with their front bumper on it."""
     n_blue = sum(
         1 for e in config.robots if e.start_pose is None and e.alliance == Alliance.BLUE
     )
     n_red = sum(
         1 for e in config.robots if e.start_pose is None and e.alliance != Alliance.BLUE
     )
+    if "start" in fd.raw:
+        return _poses_on_the_line(config, fd, n_blue, n_red)
     poses: list[tuple[float, float, float]] = []
     blue_i = red_i = 0
     for entry in config.robots:
@@ -762,6 +744,33 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
         else:
             y = fd.width / 2.0 + (idx - (count - 1) / 2.0) * _START_STAGGER_Y
         poses.append((x, y, yaw))
+    return poses
+
+
+def _poses_on_the_line(
+    config: Config, fd: FieldData, n_blue: int, n_red: int
+) -> list[tuple[float, float, float]]:
+    """Trench lanes first, then the hub, then the bumps. In front of a hub or a bump a lowered
+    intake has no room, so a robot there faces its own wall."""
+    x = sum(fd.raw["start"]["line"]) / 2.0 - config.robot_params.bumper_length / 2.0
+    lanes = sorted(float(t["center"][1]) for t in fd.raw["trenches"][:2])
+    bumps = sorted({float(b["center"][1]) for b in fd.raw["bumps"]})
+    slots = [*lanes, float(fd.hub("blue")["center"][1]), *bumps]
+    taken = {}
+    for blue, n in ((True, n_blue), (False, n_red)):
+        spread = [fd.width / 2.0 + (i - (n - 1) / 2.0) * _START_STAGGER_Y for i in range(n)]
+        taken[blue] = sorted(slots[:n]) if 1 < n <= len(slots) else spread
+        if n == 1:
+            taken[blue] = [lanes[-1]]
+    poses = []
+    for entry in config.robots:
+        if entry.start_pose is not None:
+            poses.append(entry.start_pose)
+            continue
+        blue = entry.alliance == Alliance.BLUE
+        y = taken[blue].pop(0)
+        yaw = 0.0 if blue == (y in lanes) else math.pi
+        poses.append((x if blue else fd.length - x, y, yaw))
     return poses
 
 

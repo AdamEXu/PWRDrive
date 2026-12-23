@@ -56,9 +56,10 @@ class Goals:
         spots = [(2.7, mid + dy) for dy in (-2.8, -1.6, 0.0, 1.6, 2.8)] + [
             (1.9, mid + dy) for dy in (-1.3, 1.3)
         ]
-        self.roof = min(x0 for x0, *_ in field.trenches) - MUZZLE
         if red:
-            self.roof = field.length + 0.05 - self.roof
+            self.roof = max(x1 for _, _, x1, _ in field.roofs) + MUZZLE
+        else:
+            self.roof = min(x0 for x0, *_ in field.roofs) - MUZZLE
         self.spots = [(field.length - x, field.width - y) if red else (x, y) for x, y in spots]
         home = [field.distances(*s) for s in self.spots]
         self.to_zone = np.minimum.reduce(home)

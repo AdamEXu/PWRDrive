@@ -16,6 +16,7 @@ import numba as nb
 import numpy as np
 
 from pwrdrive.bump_shape import bump_shape
+from pwrdrive.field_plan import blocks, inner_faces
 from pwrdrive.config.models import DomainRandomization, RobotParams
 from pwrdrive.dynamics import from_robot_params
 
@@ -42,26 +43,18 @@ def load_bump(lip: float) -> np.ndarray:
 
 def load_field(path: str | Path = FIELD_2026) -> ph.Field:
     """The field's structures as MuJoCo collides with them."""
-    from pwrdrive.core.model import trench_legs  # loads MuJoCo, which a trainer does without
-
     with Path(path).open("rb") as fh:
         raw = tomllib.load(fh)
-    length, width = raw["field"]["length"], raw["field"]["width"]
-    # The inner faces, as `core.model._build_walls` places them: 0.05 m inside the nominal field.
-    skins = [w["half"][1] if w["half"][0] > w["half"][1] else w["half"][0] for w in raw.get("walls", [])]
-    x0 = y0 = max(skins, default=0.0)
-    x1, y1 = length - x0, width - y0
-    t = 0.5
+    x0, y0, x1, y1 = inner_faces(raw)
+    length, width, t = raw["field"]["length"], raw["field"]["width"], 0.5
     boxes = [
         (length / 2, y0 - t, length, t), (length / 2, y1 + t, length, t),
         (x0 - t, width / 2, t, width), (x1 + t, width / 2, t, width),
     ]  # fmt: skip
-    for key in ("hubs", "towers", "outposts"):
-        boxes += [(*e["center"], *e["half"][:2]) for e in raw.get(key, [])]
-    gates = []
-    for tr in raw.get("trenches", []):
-        boxes += [leg[1:] for leg in trench_legs(tr)]
-        gates.append((*tr["center"], tr["depth_x"] / 2, tr["clear_span"] / 2))
+    boxes += [b[1:] for b in blocks(raw)]
+    gates = [
+        (*tr["center"], tr["depth_x"] / 2, tr["clear_span"] / 2) for tr in raw.get("trenches", [])
+    ]
     bumps, height, top, lip = [], 0.0, 0.0, 0.0
     for b in raw.get("bumps", []):
         shape = bump_shape(b)

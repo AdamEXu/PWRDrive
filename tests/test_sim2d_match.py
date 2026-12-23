@@ -90,7 +90,7 @@ def test_no_ball_is_lost_and_ours_holds_no_more_than_flow_through_it(config):
 
 
 def test_the_aim_is_the_shared_one(config):
-    rules, game, rng = mc.rules(config), mc.game(1, 1, 1), np.random.default_rng(0)
+    rules, game, rng = mc.rules(config, strikes.NONE), mc.game(1, 1, 1), np.random.default_rng(0)
     hubs, high = rules.field.hub, rules.field.open_z
     for k in range(300):
         game.alliance[0, 0] = k % 2

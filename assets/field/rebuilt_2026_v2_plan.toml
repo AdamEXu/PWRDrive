@@ -14,12 +14,20 @@ name = "hub_red"
 vertices = [[11.3185, 3.4376], [12.5123, 3.4376], [12.5123, 4.6314], [11.3185, 4.6314]]
 
 [[obstacles]]
-name = "tower_blue"
-vertices = [[0.0000, 3.1265], [1.1445, 3.1265], [1.1445, 4.3647], [0.0000, 4.3647]]
+name = "tower_blue_upright_hi"
+vertices = [[1.0160, 4.1550], [1.1048, 4.1550], [1.1048, 4.1932], [1.0160, 4.1932]]
 
 [[obstacles]]
-name = "tower_red"
-vertices = [[15.3965, 3.7043], [16.5410, 3.7043], [16.5410, 4.9425], [15.3965, 4.9425]]
+name = "tower_blue_upright_lo"
+vertices = [[1.0160, 3.2977], [1.1048, 3.2977], [1.1048, 3.3359], [1.0160, 3.3359]]
+
+[[obstacles]]
+name = "tower_red_upright_hi"
+vertices = [[15.4362, 3.8758], [15.5250, 3.8758], [15.5250, 3.9140], [15.4362, 3.9140]]
+
+[[obstacles]]
+name = "tower_red_upright_lo"
+vertices = [[15.4362, 4.7331], [15.5250, 4.7331], [15.5250, 4.7713], [15.4362, 4.7713]]
 
 [[obstacles]]
 name = "trench_blue_low_leg_hi"
@@ -73,18 +81,72 @@ lip = 0.01544
 name = "trench_blue_low"
 axis = "x"
 rect = [4.0287, 0.0000, 5.2225, 1.2786]
+under = 0.5652
+roofs = [[4.5751, -0.0827, 4.6761, 1.0935], [4.5241, 1.0936, 4.7271, 1.1956], [4.7271, 1.0936, 4.8031, 1.5590], [4.4481, 1.0936, 4.5241, 1.5590]]
 
 [[passages]]
 name = "trench_blue_high"
 axis = "x"
 rect = [4.0287, 6.7904, 5.2225, 8.0690]
+under = 0.5652
+roofs = [[4.5491, 6.4856, 4.7021, 8.2890]]
 
 [[passages]]
 name = "trench_red_low"
 axis = "x"
 rect = [11.3185, 0.0000, 12.5123, 1.2786]
+under = 0.5652
+roofs = [[11.8649, -0.0827, 11.9659, 1.0935], [11.8139, 1.0936, 12.0169, 1.1956], [12.0169, 1.0936, 12.0929, 1.5590], [11.7379, 1.0936, 11.8139, 1.5590]]
 
 [[passages]]
 name = "trench_red_high"
 axis = "x"
 rect = [11.3185, 6.7904, 12.5123, 8.0690]
+under = 0.5652
+roofs = [[11.8389, 6.4856, 11.9919, 8.2890]]
+
+[[terrain]]
+name = "depot_blue_bar_front"
+kind = "depot"
+rect = [0.6096, 5.4315, 0.6858, 6.4983]
+height = 0.0286
+
+[[terrain]]
+name = "depot_blue_bar_hi"
+kind = "depot"
+rect = [0.0000, 6.4221, 0.6096, 6.4983]
+height = 0.0286
+
+[[terrain]]
+name = "depot_blue_bar_lo"
+kind = "depot"
+rect = [0.0000, 5.4315, 0.6096, 5.5077]
+height = 0.0286
+
+[[terrain]]
+name = "depot_red_bar_front"
+kind = "depot"
+rect = [15.8552, 1.5707, 15.9314, 2.6375]
+height = 0.0286
+
+[[terrain]]
+name = "depot_red_bar_hi"
+kind = "depot"
+rect = [15.9314, 1.5707, 16.5410, 1.6469]
+height = 0.0286
+
+[[terrain]]
+name = "depot_red_bar_lo"
+kind = "depot"
+rect = [15.9314, 2.5613, 16.5410, 2.6375]
+height = 0.0286
+
+[[outposts]]
+name = "outpost_blue"
+chute = [0.0800, 0.6660, 0.7937, 1.0000, 0.0000]
+floor_opening = [0.2596, 1.0724, 0.0478, 0.2256]
+
+[[outposts]]
+name = "outpost_red"
+chute = [16.4610, 7.4030, 0.7937, -1.0000, 0.0000]
+floor_opening = [6.9966, 7.8094, 0.0478, 0.2256]

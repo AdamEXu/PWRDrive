@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.core import strikes
 
 from . import match_config as mc
 from . import match_drivers as md
@@ -74,13 +75,17 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
 _BUILT: dict[str, tuple] = {}
 
 
-def built(config: Config) -> tuple[mp.Scene, mp.Body]:
-    """The scene and the robot's body, compiled once per process for each field and robot."""
+def built(config: Config) -> tuple[mp.Scene, mp.Body, strikes.Parts]:
+    """The scene, the robot's body and what a ball in the air can strike, compiled once per process
+    for each field and robot."""
     parts = ("field_file", "robot_params", "fuel", "our_intake", "solver")
-    key = repr([getattr(config, p, None) for p in parts])
+    above = config.shooting.handoff_z - mp.BALL_R
+    key = repr([getattr(config, p, None) for p in parts] + [above])
     if key not in _BUILT:
         model = mf.compiled(config)
-        _BUILT[key] = mf.scene(model), mf.body(model, config)
+        _BUILT[key] = (
+            mf.scene(model), mf.body(model, config), strikes.parts(model, above)
+        )  # fmt: skip
     return _BUILT[key]
 
 
@@ -123,8 +128,8 @@ class MatchSim:
         self.config, self.worlds = config, worlds
         self.robots = n = config.num_robots
         self.pool = p = config.fuel.pool_size if balls is None else max(balls, 1)
-        self.scene, self.body = built(config)
-        self.rules = mc.rules(config)
+        self.scene, self.body, parts = built(config)
+        self.rules = mc.rules(config, parts)
         self.motor = motor()
         self.state, self.plant = drive_state(worlds, max(n, 1))
         self.state.n[:] = n

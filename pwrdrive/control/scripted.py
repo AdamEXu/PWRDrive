@@ -37,6 +37,32 @@ from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.model import load_field
 
 _FIELD_WIDTH = 8.069
+_HUB_X = {"blue": 4.6256, "red": 11.9154}
+_TURN_ROOM = 1.3  # m from the middle of the hub's line at which a turning robot clears it
+_TURN_GAIN = 4.0  # 1/s
+_TURN_MAX = 4.0  # rad/s
+_TURN_DONE = 0.05  # rad
+
+
+class HomeTurn:
+    """Turns a robot that started with its back to its hub, once, as soon as it has room."""
+
+    def __init__(self, alliance: str):
+        self._home = 0.0 if alliance == "blue" else np.pi
+        self._hub_x = _HUB_X[alliance]
+        self.reset()
+
+    def reset(self) -> None:
+        self._due: bool | None = None
+
+    def omega(self, x: float, yaw: float) -> float:
+        off = float(np.arctan2(np.sin(self._home - yaw), np.cos(self._home - yaw)))
+        if self._due is None:
+            self._due = abs(off) > np.pi / 2
+        self._due = self._due and abs(off) > _TURN_DONE
+        if not self._due or abs(x - self._hub_x) < _TURN_ROOM:
+            return 0.0
+        return float(np.clip(_TURN_GAIN * off, -_TURN_MAX, _TURN_MAX))
 
 
 @lru_cache(maxsize=1)
@@ -98,6 +124,7 @@ class ScriptedSource:
         self._alliance = alliance  # "blue" or "red"
         self._obs: _Obs | None = None
         self._spot = _shoot_spot(alliance)
+        self._turn = HomeTurn(alliance)
 
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
@@ -130,25 +157,26 @@ class ScriptedSource:
         # are unaffected (they are a different source type; sandbox free-drive is the feature).
         if not obs.match_running:
             return RobotCommand()
+        turn = self._turn.omega(obs.x, obs.yaw)
 
         # HOLD + AUTO-FIRE: in own zone with fuel in the path -> hold; the flow-through
         # mechanism auto-fires it out the turret (no shoot button, mechanism rebuild). Keep
         # the intake ready so a ball we roll over still feeds.
         if obs.hopper > 0 and self._in_own_zone(obs.x):
-            return RobotCommand(vx=0.0, vy=0.0, omega=0.0, intake_active=True)
+            return RobotCommand(vx=0.0, vy=0.0, omega=turn, intake_active=True)
 
         # RETURN: have fuel but not yet in the zone -> drive to the shooting spot (it
         # auto-fires once the bumpers are inside the alliance zone).
         if obs.hopper > 0:
             vx, vy = self._drive_toward(*self._spot)
-            return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+            return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
         # SEEK: path empty -> drive to the nearest IN_PLAY fuel with intake running.
         if obs.fuel_xy is not None and len(obs.fuel_xy):
             d2 = (obs.fuel_xy[:, 0] - obs.x) ** 2 + (obs.fuel_xy[:, 1] - obs.y) ** 2
             k = int(np.argmin(d2))
             vx, vy = self._drive_toward(float(obs.fuel_xy[k, 0]), float(obs.fuel_xy[k, 1]))
-            return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+            return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
         # No fuel visible -> idle with intake ready.
         return RobotCommand(intake_active=True)
@@ -239,6 +267,7 @@ class AutonShootSource:
             self._collect_x = _CENTER_X - _AUTON_COLLECT_STANDOFF
         else:
             self._collect_x = _CENTER_X + _AUTON_COLLECT_STANDOFF
+        self._turn = HomeTurn(alliance)
         self.reset()
 
     def reset(self) -> None:
@@ -249,6 +278,7 @@ class AutonShootSource:
         self._nudge = 0  # signed nudge index; magnitude*step = current y offset.
         self._collecting = False  # True while driving out to grab a ball.
         self._unclog = 0  # ticks of extake left to run.
+        self._turn.reset()
 
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
@@ -286,6 +316,8 @@ class AutonShootSource:
             self._stall = 0
             return RobotCommand(extake=True)
 
+        turn = self._turn.omega(obs.x, obs.yaw)
+
         # PHASE 2 — path empty: collect from the near pile, then return to fire.
         if obs.hopper <= 0:
             self._prev_hopper = obs.hopper
@@ -307,7 +339,7 @@ class AutonShootSource:
                     k = int(np.argmin(d2))
                     tx, ty = float(own[k, 0]), float(own[k, 1])
             vx, vy = self._drive_toward(tx, ty)
-            return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+            return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
         # PHASE 1/RETURN — path has fuel: return to the hold line (auto-fire does the rest).
         # A ball just entered the path -> stop collecting and head home to fire it.
@@ -332,7 +364,7 @@ class AutonShootSource:
         # Drive to the hold point; keep the intake ready so a ball we pass over still feeds.
         # The flow-through mechanism auto-fires whenever the bumpers are in the zone + valid.
         vx, vy = self._drive_toward(tx, ty)
-        return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+        return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
 
 def build_auton_source(routine: str, robot_params: RobotParams, alliance: str):

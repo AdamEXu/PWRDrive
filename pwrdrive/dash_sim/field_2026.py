@@ -3,9 +3,11 @@
     uv run python -m pwrdrive.dash_sim.field_2026          # rewrite the plan file
     uv run python -m pwrdrive.dash_sim.field_2026 --check  # fail if it is out of date
 
-Hubs, towers and the trench legs are walls. Bumps are zones, which a robot that can cross them
-drives over, slowly. Trench openings are passages, driven under along their length. The outposts
-stand outside the field.
+Hubs, tower uprights and the trench legs are walls. Bumps are zones, which a robot that can cross
+them drives over, slowly. Trench openings are passages, driven under along their length: `under` is
+the height that is free and `roofs` are the arms above. `[[terrain]]` of kind "depot" is a steel edge
+a robot rolls over, and `[[outposts]]` are openings in the wall: the chute balls come out of and the
+one at the floor. `learned_driving.field` reads none of these last four.
 """
 
 from __future__ import annotations
@@ -16,36 +18,18 @@ import tomllib
 from pathlib import Path
 
 from pwrdrive.bump_shape import bump_shape
+from pwrdrive.field_plan import blocks, solids
 from pwrdrive.learned_driving.field import REPO_ROOT
 
 SOURCE = REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
 PLAN = REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2_plan.toml"
-MIN_SIZE = 0.02
-
-
-def trench_legs(t: dict) -> list[tuple[str, float, float, float, float]]:
-    """Mirrors `pwrdrive.core.model.trench_legs`, which needs MuJoCo to import."""
-    cx, cy = t["center"]
-    hx = float(t["depth_x"]) / 2.0
-    half_clear = float(t["clear_span"]) / 2.0
-    lo_arm, hi_arm = float(t["arm_lo"]), float(t["arm_hi"])
-    out = []
-    for tag, lo, hi in (("leg_lo", lo_arm, cy - half_clear), ("leg_hi", cy + half_clear, hi_arm)):
-        if hi - lo >= MIN_SIZE:
-            out.append((f"{t['name']}_{tag}", float(cx), (lo + hi) / 2.0, hx, (hi - lo) / 2.0))
-    return out
+MIN_SIZE = 0.02  # m of a block inside the field
 
 
 def boxes(raw: dict) -> list[tuple[str, float, float, float, float]]:
     length, width = raw["field"]["length"], raw["field"]["width"]
-    found = []
-    for key in ("hubs", "towers", "outposts"):
-        for e in raw.get(key, []):
-            found.append((e["name"], *e["center"], e["half"][0], e["half"][1]))
-    for t in raw.get("trenches", []):
-        found += trench_legs(t)
     out = []
-    for name, cx, cy, hx, hy in found:
+    for name, cx, cy, hx, hy in blocks(raw):
         x0, x1 = max(cx - hx, 0.0), min(cx + hx, length)
         y0, y1 = max(cy - hy, 0.0), min(cy + hy, width)
         if x1 - x0 >= MIN_SIZE and y1 - y0 >= MIN_SIZE:
@@ -73,6 +57,11 @@ def passages(raw: dict) -> list[tuple[str, float, float, float, float]]:
     return out
 
 
+def _rect(b: dict) -> str:
+    (x, y, _), (hx, hy, _) = b["at"], b["half"]
+    return f"[{x - hx:.4f}, {y - hy:.4f}, {x + hx:.4f}, {y + hy:.4f}]"
+
+
 def render(raw: dict) -> str:
     length, width = raw["field"]["length"], raw["field"]["width"]
     lines = [
@@ -95,8 +84,21 @@ def render(raw: dict) -> str:
                   f"height = {shape.height:.5f}", f"half_top = {shape.top:.5f}",
                   f"lip = {shape.lip:.5f}"]  # fmt: skip
     for name, x0, y0, x1, y1 in passages(raw):
+        roofs = [b for b in solids(raw) if b["name"].startswith(name) and "_ceiling" in b["name"]]
         lines += ["", "[[passages]]", f'name = "{name}"', 'axis = "x"',
-                  f"rect = [{x0:.4f}, {y0:.4f}, {x1:.4f}, {y1:.4f}]"]  # fmt: skip
+                  f"rect = [{x0:.4f}, {y0:.4f}, {x1:.4f}, {y1:.4f}]",
+                  f"under = {min(b['at'][2] - b['half'][2] for b in roofs):.4f}",
+                  f"roofs = [{', '.join(_rect(b) for b in roofs)}]"]  # fmt: skip
+    for b in solids(raw):
+        if b["name"].startswith("depot_"):
+            lines += ["", "[[terrain]]", f'name = "{b["name"]}"', 'kind = "depot"',
+                      f"rect = {_rect(b)}", f"height = {b['at'][2] + b['half'][2]:.4f}"]  # fmt: skip
+    walls = {w["name"].removeprefix("alliance_wall_"): w.get("opening") for w in raw["walls"]}
+    for o in raw["outposts"]:
+        side = o["name"].removeprefix("outpost_")
+        lines += ["", "[[outposts]]", f'name = "{o["name"]}"',
+                  f"chute = [{', '.join(f'{v:.4f}' for v in o['chute'])}]",
+                  f"floor_opening = [{', '.join(f'{v:.4f}' for v in walls[side])}]"]  # fmt: skip
     return "\n".join(lines) + "\n"
 
 

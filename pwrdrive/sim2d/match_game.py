@@ -10,6 +10,8 @@ from collections import namedtuple
 
 import numpy as np
 
+from pwrdrive.core import strikes
+
 from . import match_physics as mp
 from . import match_shapes as sh
 from . import physics as ph
@@ -17,6 +19,7 @@ from .match_physics import BALL_R, FIELD, FLYING, HELD, IN_HUB, WAITING
 
 njit = ph.njit
 TICK = ph.DT * ph.SUBSTEPS
+LID_REACH = 0.05  # `core.shooting.LID_REACH`
 RED, BLUE = 0, 1
 MOVING, STUCK_IN, STUCK_END, READY, STAGED = range(5)
 PATH = 8  # balls in a robot at most
@@ -36,7 +39,8 @@ Game = namedtuple(
     "rpm rpm_set feeding turret turret_to turret_v azimuth fire_wait flywheel inrush damage "
     "episodes "
     # balls
-    "dwell dwell_by barred barred_by p0 v0 launched arrives returns shot_by counts at_hub",
+    "dwell dwell_by barred barred_by p0 v0 launched arrives returns shot_by counts at_hub "
+    "strikes hub",
 )
 Command = namedtuple("Command", "chassis intake extake shoot arm aim gated")
 Path = namedtuple("Path", "points way cum length")
@@ -67,8 +71,8 @@ Shooter = namedtuple(
 Launch = namedtuple("Launch", "offset muzzle_r max_rate max_accel loss check_once softest")
 Field = namedtuple(
     "Field",
-    "length width hub open_z open_r exits exit_way zone solid outpost chute_at chute_way chute_of "
-    "chute_r chute_ticks middle margin bumper",
+    "length width hub open_z open_r flat parts exits exit_way zone solid outpost chute_at chute_way "
+    "chute_of chute_r chute_ticks middle margin bumper",
 )
 Power = namedtuple(
     "Power",
@@ -760,7 +764,11 @@ def _inside(X, x, y, z):
 
 
 @njit
-def _land(F, X, w, b, x, y, z, vx, vy, vz):
+def _land(F, G, X, H, w, b, x, y, z, vx, vy, vz):
+    if X.flat:
+        _loose(F, w, b, x, y, z, vx, vy, vz)
+        _drop_in(F, G, X, H, w, b)
+        return
     pad = BALL_R + 0.02
     for k in range(X.solid.shape[0]):
         cx, cy, hx, hy, top = X.solid[k]
@@ -774,15 +782,32 @@ def _land(F, X, w, b, x, y, z, vx, vy, vz):
 
 
 @njit
+def _drop_in(F, G, X, H, w, b):
+    """A loose ball that a bounce took into a hub's opening, whoever's hub it is."""
+    x, y, z = F.pos[w, b]
+    if not X.open_z < z < X.open_z + BALL_R + LID_REACH:
+        return
+    for a in range(2):
+        if strikes.in_hexagon(x - X.hub[a, 0], y - X.hub[a, 1], X.flat):
+            if G.counts[w, b] and G.running[w]:
+                _arrive(G, w, a, max(0, G.tick[w] - G.began[w]) * TICK)
+            G.hub[w, b], G.returns[w, b] = a, G.tick[w] + H.processing
+            F.state[w, b] = IN_HUB
+            _park(F, w, b)
+
+
+@njit
 def _flights(S, F, G, K, w):
     H, X = K.shooter, K.field
     tick = G.tick[w]
     for b in range(F.state.shape[1]):
+        if X.flat and F.state[w, b] == FIELD and F.pos[w, b, 2] > X.open_z:
+            _drop_in(F, G, X, H, w, b)
         if F.state[w, b] != FLYING:
             continue
         if 0 <= G.arrives[w, b] <= tick:
             if G.counts[w, b]:
-                _arrive(G, w, G.alliance[w, G.shot_by[w, b]],
+                _arrive(G, w, G.hub[w, b],
                         max(0, G.arrives[w, b] - G.began[w]) * TICK)  # fmt: skip
             G.returns[w, b] = G.arrives[w, b] + H.processing
             F.state[w, b] = IN_HUB
@@ -793,13 +818,18 @@ def _flights(S, F, G, K, w):
         x, y, z = p[0] + v[0] * t, p[1] + v[1] * t, p[2] + v[2] * t - 0.5 * mp.G * t * t
         vz = v[2] - mp.G * t
         free = G.arrives[w, b] < 0
-        struck = free and _inside(X, x, y, z)
+        if X.flat:
+            struck = 0.0 <= G.strikes[w, b] <= t
+            before = G.strikes[w, b]
+        else:
+            struck = free and _inside(X, x, y, z)
+            before = max(0.0, t - TICK)
         if struck:
-            t = max(0.0, t - TICK)
+            t = before
             x, y, z = p[0] + v[0] * t, p[1] + v[1] * t, p[2] + v[2] * t - 0.5 * mp.G * t * t
             vz = v[2] - mp.G * t
         if struck or (free and vz < 0.0 and z <= H.handoff):
-            _land(F, X, w, b, x, y, z, v[0], v[1], vz)
+            _land(F, G, X, H, w, b, x, y, z, v[0], v[1], vz)
             continue
         q, u = F.pos[w, b], F.vel[w, b]
         q[0], q[1], q[2], u[0], u[1], u[2] = x, y, z, v[0], v[1], vz
@@ -810,11 +840,11 @@ def _hub_returns(S, F, G, K, w):
     H, X = K.shooter, K.field
     for b in range(F.state.shape[1]):
         if F.state[w, b] == IN_HUB and G.tick[w] >= G.returns[w, b]:
-            a = G.alliance[w, G.shot_by[w, b]]
-            e = X.exits[a, min(int(4.0 * ph.uniform(S.seed, w)), 3)]
+            a, k = G.hub[w, b], min(int(4.0 * ph.uniform(S.seed, w)), 3)
+            e, d = X.exits[a, k], X.exit_way[a, k]
             v = H.exit_speed + H.exit_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
             u = H.exit_lateral * (2.0 * ph.uniform(S.seed, w) - 1.0)
-            _loose(F, w, b, e[0], e[1], e[2], X.exit_way[a] * v, u, 0.0)
+            _loose(F, w, b, e[0], e[1], e[2], d[0] * v, d[1] * v + u, 0.0)
 
 
 @njit
@@ -864,15 +894,26 @@ def _fire(S, B, F, G, K, w, i, aim):
     G.feeding[w, i] = True
     b = _drop(G, w, i, 0)
     G.arrives[w, b] = -1
+    t = -1.0
     disc = vz * vz - 2.0 * mp.G * (X.open_z - pz)
     if disc >= 0.0:
         t = (vz + math.sqrt(disc)) / mp.G
-        if t > 0.0 and math.hypot(px + vx * t - hub[0], py + vy * t - hub[1]) <= X.open_r:
+    if t > 0.0:
+        dx, dy = px + vx * t - hub[0], py + vy * t - hub[1]
+        falls_in = strikes.in_hexagon(dx, dy, X.flat) if X.flat else math.hypot(dx, dy) <= X.open_r
+        if falls_in:
             G.arrives[w, b] = G.tick[w] + max(1, int(np.rint(t / TICK)))
+    if X.flat:
+        s = G.strikes[w, b] = strikes.arc_strike(
+            X.parts, px, py, pz, vx, vy, vz, BALL_R, a if G.arrives[w, b] >= 0 else -1, TICK,
+            H.handoff,
+        )  # fmt: skip
+        if 0.0 <= s < t:
+            G.arrives[w, b] = -1
     home = in_zone(X, a, x, y, yaw)
     G.p0[w, b, 0], G.p0[w, b, 1], G.p0[w, b, 2] = px, py, pz
     G.v0[w, b, 0], G.v0[w, b, 1], G.v0[w, b, 2] = vx, vy, vz
-    G.launched[w, b], G.shot_by[w, b] = G.tick[w], i
+    G.launched[w, b], G.shot_by[w, b], G.hub[w, b] = G.tick[w], i, a
     G.counts[w, b] = G.running[w] and home
     G.at_hub[w, b] = at_own_hub(hub, aim)
     F.state[w, b], F.owner[w, b] = FLYING, i
@@ -1095,7 +1136,7 @@ def after(S, B, F, G, K, Q, D, w):
         v = 1.0 + 0.4 * (2.0 * ph.uniform(S.seed, w) - 1.0)
         u = 0.3 * (2.0 * ph.uniform(S.seed, w) - 1.0)
         d = X.chute_way[end]
-        _loose(F, w, b, X.chute_at[end, 0], X.chute_at[end, 1], BALL_R + 0.002,
+        _loose(F, w, b, X.chute_at[end, 0], X.chute_at[end, 1], X.chute_at[end, 2],
                d[0] * v - d[1] * u, d[1] * v + d[0] * u, 0.0)  # fmt: skip
     if G.running[w] and state_of(G, w) == AUTO:
         for i in range(n):
