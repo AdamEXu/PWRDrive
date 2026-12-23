@@ -31,6 +31,7 @@ make assets                                      # (once) build the CAD meshes â
 
 uv run pwrdrive run                              # window, keyboard-driven (WASD, ESC quits)
 uv run pwrdrive run --config configs/battleroom.toml   # full 6-robot 3v3, HID controllers
+uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd  # self-driving on T or two trim wheel presses
 
 uv run pwrdrive run --record                     # record to sessions/<ts>_<seed>.parquet
 uv run pwrdrive run --record my_run.parquet      # ...to a chosen path
