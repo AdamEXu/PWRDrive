@@ -365,7 +365,13 @@ def test_the_old_field_still_has_the_bumps_its_recordings_were_made_on(
     assert kept["wheel_radius_m"] == 0.0445
     for name in BUMPS:
         x, y = kept["bumps"][name]["F-BUMP-X"], kept["bumps"][name]["F-BUMP-Y"]
-        assert live["bumps"][name]["F-BUMP-X"] == pytest.approx(x, abs=2e-3)
+        now = live["bumps"][name]["F-BUMP-X"]
+        # Both toes stand equally far above the CAD, so rounding decides which one is named.
+        centre = CENTRE_X[name.split("_")[1]]
+        for outline in (x, now):
+            at = outline.pop("surface_highest_above_cad_at_x_m")
+            outline["highest_from_centre_m"] = abs(at - centre)
+        assert now == pytest.approx(x, abs=2e-3)
         assert x["depth_x_mm"] == pytest.approx(207.08, abs=0.01)
         assert x["crest_width_mm"] == pytest.approx(91.84, abs=0.01)
         assert y["width_y_mm"] == pytest.approx(377.04, abs=0.01)
