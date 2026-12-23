@@ -49,6 +49,7 @@ TRENCH_AHEAD = 12  # path points
 LEFT_TRENCH = 0.6  # m from a trench at which a robot crosswise in it may turn
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
+OFF_PATH = 0.5  # m, farther than this from its path the robot has to get there first
 UPRIGHT = 0.8
 JAMMED_TICKS = 15  # that a ball due to leave has not left
 NOT_COMING_TICKS = 50  # the same, when nothing says that it may leave now
@@ -129,6 +130,8 @@ class Pilot:
         self._ticks = self._unknown = self._held = self._none_left = 0
         self._slow = self._backing = self._shove = 0
         self._way_out = np.zeros(2)
+        self._preview = False
+        self._previewed = 0  # the tick
         self._turn: int | None = None  # the path's at the goal, None until there is one
         self._blocked_at: tuple[int, float, float] | None = None
         self._avoid: list[tuple[int, tuple[float, float]]] = []
@@ -174,6 +177,7 @@ class Pilot:
         return bool(1.0 - 2.0 * (x * x + y * y) < UPRIGHT)
 
     def engage(self, state) -> str:
+        """Starts on the goals of the last `preview`, if there was one."""
         why = self.refusal(state)
         if why:
             self.why_off = why
@@ -184,11 +188,9 @@ class Pilot:
         self._aboard, self._stuck, self._at_hub = [], False, False
         self._last_shot = self._last_pass = self._last_score = -(10**9)
         self._overdue = self._unclog = self._freed = self._pushed = self._stuck_at = 0
-        self.goal = self.beyond = self.path = self.point = None
-        self.plan = None
+        self.path = self.point = None
         self._ticks = self._slow = self._backing = self._shove = 0
         self._blocked_at = None
-        self._avoid.clear()
         self._wheels = np.zeros(4)
         self._sent = state.robot_last_controls[self.robot].astype(float)
         self._yaw = float(state.robot_pose[self.robot, 2])
@@ -196,7 +198,24 @@ class Pilot:
 
     def disengage(self, why: str = "off") -> None:
         self.engaged, self.why_off = False, why
-        self.goal = self.beyond = self.path = self.point = None
+        self.goal = self.beyond = self.path = self.point = self.plan = None
+        self._none_left, self._turn = 0, None
+        self._avoid.clear()
+
+    def preview(self, state) -> None:
+        """Plan as if engaged now, without driving."""
+        since, self._previewed = int(state.tick) - self._previewed, int(state.tick)
+        why = self.engage(state)
+        if why:
+            self.disengage(why)
+            return
+        self._z = float(state.robot_z[self.robot])
+        self._preview = True
+        self._decide(state)
+        self._preview = self.engaged = False
+        self.changes.clear()
+        if self._none_left:
+            self._none_left += since - 1
 
     def go_to(self, x: float, y: float, heading: float | None = None) -> None:
         """Drive to a point and stop there, until `own_play`."""
@@ -214,8 +233,12 @@ class Pilot:
         ds = np.diff(p.s[k:])
         at = np.concatenate(([0.0], np.cumsum(ds / np.maximum(0.5 * (p.v[k + 1 :] + p.v[k:-1]),
                                                               0.1))))  # fmt: skip
-        s = np.interp(np.arange(points) * step_s, at, p.s[k:])
+        t, off = np.arange(points) * step_s, p.xy[k] - here
+        gap = float(np.hypot(*off))
+        lead = gap / LEAVE_BUMP if gap > OFF_PATH else 0.0
+        s = np.interp(t - lead, at, p.s[k:])
         out = np.column_stack([np.interp(s, p.s, p.xy[:, c]) for c in (0, 1)])
+        out[t < lead] = here + np.outer(t[t < lead] / max(lead, 1e-6), off)
         out[0] = here
         return out
 
@@ -280,7 +303,7 @@ class Pilot:
         if self.path is None or self.goal is None or self._ticks % REPLAN_TICKS == 0:
             self._plan(state, x, y, vx, vy, robots)
         self._ticks += 1
-        if self.path is None:
+        if self.path is None or self._preview:
             return Drive(aim=self._aim)
         if docked and not self._backing and not on_bump:
             return replace(self._dock(x, y, yaw, robots), aim=self._aim)
@@ -512,12 +535,14 @@ class Pilot:
                 self._avoid.append((state.tick, self.goal.xy))
                 self._advance(state, False, "its balls are gone" if gone else "a robot has it")
                 self.goal = self.beyond = None
-        if self.goal is None:
+        if self.goal is None or self._preview:
             heading = np.array((vx, vy)) / speed if speed > 0.5 else None
-            here = f.distances(x, y, cost)
-            self.goal = self._pick((x, y), heading, state, robots, here)
+            here, old = f.distances(x, y, cost), self.goal
+            self.goal = self._pick((x, y), heading, state, robots, here, old)
             if self.goal is None:
                 return
+            if not self.goal.same(old):
+                self.beyond = None
         to_goal = f.distances(*self.goal.xy, cost)
         near = self.goal.distance(x, y)
         settled = self.beyond is not None and near < 1.2

@@ -148,7 +148,7 @@ human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FS
 | `/dash/motion` | 50 Hz, 5 Hz parked and still | true pose and velocity, `localized` |
 | `/dash/robots` | 10 Hz | the other robots as our cameras and a tracker see them (`[robot_sight]`); `--robots-truth` for the exact ones |
 | `/dash/fsd` | once, with `--fsd` on change | idle without `--fsd` |
-| `/dash/path` | `--fsd`: 10 Hz while there is a plan | 16 points 0.2 s apart, empty when it ends |
+| `/dash/path` | `--fsd`: 10 Hz while there is a plan | 16 points 0.2 s apart, empty when it ends. In HUMAN it is the path self-driving would start on if engaged now, planned anew every 0.3 s; `/dash/state` tells which of the two it is |
 | `/dash/fsd/refusal` | `--fsd`: per refused engage | reason 1 only: disabled, AUTO or tipped over |
 | `/dash/ack` | per `/dash/cmd` | without `--fsd` nothing is applied: every `fsd.*` 3 (no FSD_CMD capability), `auto.select` 1 |
 

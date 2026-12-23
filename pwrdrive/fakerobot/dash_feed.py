@@ -8,7 +8,8 @@ they truly are, as the 2D publisher does with ``--perfect-perception``. Velociti
 are the change of pose since the previous ``/dash/motion`` value, or since the previous tick for
 the true robots, over the simulation time between them. Without self-driving no capability bit
 but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the commands go to its rules
-and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. ``/dash/path/meta`` is
+and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. In HUMAN the path is
+the one self-driving would start on if engaged now. ``/dash/path/meta`` is
 not sent: the planner does not predict contacts. The driver does not read this feed: it goes by
 the exact robots whatever ``/dash/robots`` says.
 """
@@ -118,8 +119,8 @@ class DashFeed:
             driver.inbox = self._inbox
         self.acks: list[list[int]] = []
         self.last_fsd = c.pack_fsd(c.START_FSD)
-        self.last_path: int | None = None
-        self.was_driving = False
+        self.last_drive: c.Drive | None = None
+        self.path_loop, self.path_sent = 0, False
         self.refusals = 0
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
@@ -173,7 +174,7 @@ class DashFeed:
             drive = c.Drive.FSD
         self.state.set(c.pack_state(drive, self.alliances[self.us]), now)
         if self.driver is not None:
-            self._self_driving(state, now)
+            self._self_driving(state, now, drive)
         self.clock.set(clock_value(state.match), now)
 
         x, y, yaw = map(float, state.robot_pose[self.us])
@@ -208,14 +209,14 @@ class DashFeed:
                 self.acks.append([int(x) for x in checked])
         return out
 
-    def _self_driving(self, state: Any, now: int) -> None:
+    def _self_driving(self, state: Any, now: int, drive: c.Drive) -> None:
         """What the driver decided this tick. The dashboard pairs a change of ``/dash/state``'s
         drive with the ``/dash/fsd`` value of exactly the same timestamp."""
         value = c.pack_fsd(self.driver.rules.value())
         if value != self.last_fsd:
             self.fsd.set(value, now)
             self.last_fsd = value
-        step, engaged = self.driver.take_step(), self.driver.engaged
+        step = self.driver.take_step()
         for ack in (*self.acks, *step.acks):
             self.ack.set(ack, now)
         self.acks = []
@@ -224,17 +225,16 @@ class DashFeed:
                 self.refusal = self._raw(c.FSD_REFUSAL)
             self.refusals = (self.refusals + 1) % 256
             self.refusal.set(c.pack_refusal(self.refusals, reason, source), now)
-        due = self.last_path is None or self.loops - self.last_path >= c.PATH_LOOPS
-        points = None
-        if engaged and (due or not self.was_driving):
-            points = self.driver.path(state)
+        changed, self.last_drive = drive != self.last_drive, drive
+        if not changed and self.loops - self.path_loop < c.PATH_LOOPS:
+            return
+        self.path_loop = self.loops
+        points = self.driver.path(state)
         if points is not None:
             self.path.set(c.pack_path(points), now)
-            self.last_path = self.loops
-        elif self.last_path is not None and (due or not engaged):
+        elif self.path_sent:
             self.path.set(c.pack_path(()), now)
-            self.last_path = None
-        self.was_driving = engaged
+        self.path_sent = points is not None
 
     def _robots(self, state: Any) -> list[c.DetectedRobot]:
         if self.sight is not None:
