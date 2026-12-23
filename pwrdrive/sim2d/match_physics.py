@@ -1,0 +1,867 @@
+"""Robots and balls of a whole match in one world: MuJoCo's contact model for the shapes it has.
+
+A robot is a box on four soft wheels with an intake capsule, free to tilt; a ball is a sphere with
+spin. Every contact is MuJoCo's: the same reference acceleration, impedance and pyramid of friction,
+solved by Gauss-Seidel instead of Newton. `physics` still runs the command delay and the module
+setpoints; the drive forces here add what tilt, bumps and lifted wheels do to them.
+
+A ball that lies still sleeps, and one that touches nothing but the carpet is solved in closed form.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import namedtuple
+
+import numba as nb
+import numpy as np
+
+from . import match_shapes as sh
+from . import physics as ph
+
+njit = ph.njit
+DT, G, SUBSTEPS = ph.DT, ph.G, ph.SUBSTEPS
+FIELD, HELD, FLYING, WAITING, IN_HUB = range(5)
+BALL_R = 0.075
+MAX_ROBOTS = 8
+MAX_NEAR = 32  # balls beside one ball
+MAX_BOTS = 160  # balls beside one robot
+MAX_ROWS = 12000
+MAX_LOG = 160
+CELL = 0.3
+STILL_V, STILL_TICKS = 0.004, 12
+SWEEPS, ENOUGH = 60, 2e-5  # m/s
+
+BOX, ARM, WHEEL, BALL = 0, 1, 2, 6  # WHEEL to WHEEL + 3
+FLOOR = 1000  # what is hit: a box of the scene, the carpet, or a robot
+STRUCTURE, BUMP, CURB, CEILING = range(4)
+P_BOX, P_WHEEL, P_ARM, P_BALL, P_BALL_BOX, P_WHEEL_BOX = range(6)
+
+Bots = namedtuple(
+    "Bots",
+    "pos quat vel spin seen seen_z wheel_n frame_n frame_drag total touched support arm_pos "
+    "arm_axis arm_on wheel_l",
+)
+Balls = namedtuple("Balls", "pos vel spin state owner still")
+Scene = namedtuple(
+    "Scene", "pos half rot robot arm kind low high cells nx ny",
+)  # fmt: skip
+# contact: solref time constant and damping ratio, solimp dmin dmax width, friction, by P_*
+Body = namedtuple(
+    "Body",
+    "half centre wheel_r wheel_z arm_r arm_half cg rest lever ceiling up_floor up_full up_zero "
+    "tipped bump_mu tilt_moi contact ball_m ball_i ball_damping reach",
+)
+Work = namedtuple(
+    "Work",
+    "bodies rows U inv_m inv_i index awake busy near near_n near_l pushed push_n push_l fixed "
+    "fixed_l head after pts box R log log_i old old_i queue speed counts",
+)
+
+
+def work(balls: int) -> Work:
+    n, f, i = balls + MAX_ROBOTS, np.zeros, np.int64
+    return Work(
+        bodies=f((MAX_ROWS, 2), i), rows=f((MAX_ROWS, 14)), U=f((n, 6)), inv_m=f(n),
+        inv_i=f((n, 3)), index=f(balls, i), awake=f(balls, i), busy=f(balls, bool),
+        near=f((balls, MAX_NEAR), i), near_n=f(balls, i), near_l=f((balls, MAX_NEAR, 4)),
+        pushed=f((MAX_ROBOTS, MAX_BOTS), i), push_n=f(MAX_ROBOTS, i),
+        push_l=f((MAX_ROBOTS, MAX_BOTS)), fixed=f((balls, 3), i), fixed_l=f((balls, 3, 4)),
+        head=f(64 * 32, i), after=f(balls, i), pts=f((24, 7)), box=sh.scratch(),
+        R=f((MAX_ROBOTS, 9)), log=f((MAX_LOG, 8)), log_i=f((MAX_LOG, 6), i), old=f((MAX_LOG, 8)),
+        old_i=f((MAX_LOG, 6), i), queue=f(balls, i), speed=f(balls), counts=f(8, i),
+    )  # fmt: skip
+
+
+# --- contact rows ----------------------------------------------------------------------
+
+
+@njit
+def _row(W, k, a, b, n, dx, dy, dz, ax, ay, az, bx, by, bz, soft, damp, spring, warm):
+    """Row k: direction d, felt at arm a of body a and arm b of body b. W.U is still the velocity
+    before this step's forces."""
+    q, U = W.rows[k], W.U
+    W.bodies[k, 0], W.bodies[k, 1] = a, b
+    q[0], q[1], q[2] = dx, dy, dz
+    dd = dx * dx + dy * dy + dz * dz
+    eff = speed = 0.0
+    if a >= 0:
+        x, y, z = ay * dz - az * dy, az * dx - ax * dz, ax * dy - ay * dx
+        if a < n:
+            x, y, z = sh.to_local(W.R[a], x, y, z)
+        q[3], q[4], q[5] = x, y, z
+        i, u = W.inv_i[a], U[a]
+        eff += W.inv_m[a] * dd + i[0] * x * x + i[1] * y * y + i[2] * z * z
+        speed -= dx * u[0] + dy * u[1] + dz * u[2] + x * u[3] + y * u[4] + z * u[5]
+    if b >= 0:
+        x, y, z = by * dz - bz * dy, bz * dx - bx * dz, bx * dy - by * dx
+        if b < n:
+            x, y, z = sh.to_local(W.R[b], x, y, z)
+        q[6], q[7], q[8] = x, y, z
+        i, u = W.inv_i[b], U[b]
+        eff += W.inv_m[b] * dd + i[0] * x * x + i[1] * y * y + i[2] * z * z
+        speed += dx * u[0] + dy * u[1] + dz * u[2] + x * u[3] + y * u[4] + z * u[5]
+    q[9], q[10], q[11] = 1.0 / (eff + soft), soft, speed - DT * (damp * speed + spring)
+    q[12], q[13] = warm, eff
+
+
+@njit
+def impedance(s, gap):
+    z = min(-gap / s[4], 1.0)
+    return s[2] + (s[3] - s[2]) * (2.0 * z * z if z < 0.5 else 1.0 - 2.0 * (1.0 - z) ** 2)
+
+
+@njit
+def tangents(nx, ny, nz):
+    """MuJoCo's own choice; the pyramid has corners, so it matters."""
+    if -0.5 < ny < 0.5:
+        x, y, z = -ny * nx, 1.0 - ny * ny, -ny * nz
+    else:
+        x, y, z = -nz * nx, -nz * ny, 1.0 - nz * nz
+    s = 1.0 / math.sqrt(x * x + y * y + z * z)
+    x, y, z = x * s, y * s, z * s
+    return x, y, z, ny * z - nz * y, nz * x - nx * z, nx * y - ny * x
+
+
+@njit
+def _contact(W, k, a, b, n, tran, c, xa, xb, s, warm):
+    """The rows of contact `c` between bodies centred at xa and xb."""
+    if k + 4 > MAX_ROWS:
+        return k
+    px, py, pz, nx, ny, nz, gap = c[0], c[1], c[2], c[3], c[4], c[5], c[6]
+    ax, ay, az, bx, by, bz = px - xa[0], py - xa[1], pz - xa[2], px - xb[0], py - xb[1], pz - xb[2]
+    imp = impedance(s, gap)
+    soft = (1.0 - imp) / imp * tran
+    damp, spring = 2.0 / (s[3] * s[0]), imp * gap / (s[3] * s[0] * s[1]) ** 2
+    mu = s[5]
+    if mu <= 0.0:
+        _row(W, k, a, b, n, nx, ny, nz, ax, ay, az, bx, by, bz, soft, damp, spring, warm[0])
+        return k + 1
+    soft *= 2.0 * mu * mu * (1.0 + mu * mu)
+    x, y, z, u, v, w = tangents(nx, ny, nz)
+    for j in range(4):
+        m = mu if j % 2 == 0 else -mu
+        tx, ty, tz = (x, y, z) if j < 2 else (u, v, w)
+        _row(W, k + j, a, b, n, nx + m * tx, ny + m * ty, nz + m * tz, ax, ay, az, bx, by, bz,
+             soft, damp, spring, warm[j])  # fmt: skip
+    return k + 4
+
+
+@njit
+def _apply(W, a, b, q, d):
+    if a >= 0:
+        u, m, i = W.U[a], W.inv_m[a] * d, W.inv_i[a]
+        u[0] -= m * q[0]
+        u[1] -= m * q[1]
+        u[2] -= m * q[2]
+        u[3] -= d * i[0] * q[3]
+        u[4] -= d * i[1] * q[4]
+        u[5] -= d * i[2] * q[5]
+    if b >= 0:
+        u, m, i = W.U[b], W.inv_m[b] * d, W.inv_i[b]
+        u[0] += m * q[0]
+        u[1] += m * q[1]
+        u[2] += m * q[2]
+        u[3] += d * i[0] * q[6]
+        u[4] += d * i[1] * q[7]
+        u[5] += d * i[2] * q[8]
+
+
+@njit
+def solve(W, rows):
+    """Every impulse f >= 0 obeys J u + R f = target."""
+    Q, U, who = W.rows, W.U, W.bodies
+    for k in range(rows):
+        if Q[k, 12] > 0.0:
+            _apply(W, who[k, 0], who[k, 1], Q[k], Q[k, 12])
+    for sweep in range(SWEEPS):
+        worst = 0.0
+        for j in range(rows):
+            k = j if sweep % 2 == 0 else rows - 1 - j
+            q = Q[k]
+            a, b = who[k, 0], who[k, 1]
+            v = 0.0
+            if b >= 0:
+                u = U[b]
+                v += (q[0] * u[0] + q[1] * u[1] + q[2] * u[2] + q[6] * u[3] + q[7] * u[4]
+                      + q[8] * u[5])  # fmt: skip
+            if a >= 0:
+                u = U[a]
+                v -= (q[0] * u[0] + q[1] * u[1] + q[2] * u[2] + q[3] * u[3] + q[4] * u[4]
+                      + q[5] * u[5])  # fmt: skip
+            new = max(q[12] + (q[11] - v - q[10] * q[12]) * q[9], 0.0)
+            d = new - q[12]
+            if d == 0.0:
+                continue
+            q[12] = new
+            worst = max(worst, abs(d) * q[13])
+            _apply(W, a, b, q, d)
+        if worst < ENOUGH:
+            break
+    W.counts[1] += sweep + 1
+
+
+# --- the drivetrain ---------------------------------------------------------------------
+
+
+@njit
+def terrain(Q, x, y, top):
+    """Height of the highest surface under `top`, as MuJoCo's ray down from there finds it."""
+    best = 0.0
+    for o in range(Q.pos.shape[0]):
+        if x < Q.low[o, 0] or x > Q.high[o, 0] or y < Q.low[o, 1] or y > Q.high[o, 1]:
+            continue
+        nx, nz = Q.rot[o, 2], Q.rot[o, 8]
+        if nx == 0.0:
+            z = Q.pos[o, 2] + Q.half[o, 2]
+        else:
+            z = Q.pos[o, 2] + (Q.half[o, 2] - nx * (x - Q.pos[o, 0])) / nz
+            if abs((x - Q.pos[o, 0]) * Q.rot[o, 0] + (z - Q.pos[o, 2]) * Q.rot[o, 6]) > Q.half[o, 0]:
+                continue
+        if z <= top:
+            best = max(best, z)
+    return best
+
+
+@njit
+def _supported(B, M, D, Q, w, i):
+    R = B.seen[w, i]
+    for m in range(4):
+        rx, ry = M.arm * (1 if m < 2 else -1), M.arm * (1 if m % 2 == 0 else -1)
+        x, y, z = sh.to_world(R, rx, ry, -D.rest)
+        x, y, z = B.seen_z[w, i, 0] + x, B.seen_z[w, i, 1] + y, B.seen_z[w, i, 2] + z
+        gap = z - terrain(Q, x, y, z + 0.35)
+        B.support[w, i, m] = ph.clip(1.0 - (gap - 0.002) / 0.005, 0.0, 1.0)
+
+
+@njit
+def _begin(S, P, M, B, D, Q, w, i, cmd, held):
+    """What the robot's code does once a tick, on the attitude MuJoCo last computed."""
+    R = B.seen[w, i]
+    yaw = S.pose[w, i, 2]
+    S.pose[w, i, 2] = math.atan2(R[3], R[0])
+    ph._command(S, P, M, w, i, cmd, held)
+    upright = ph.clip((R[8] - D.up_zero) / (D.up_full - D.up_zero), 0.0, 1.0)
+    if upright < 1.0 and not S.held[w, i]:
+        x, y, z = S.eff[w, i]
+        S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2] = x * upright, y * upright, z * upright
+        ph.setpoints(S, M, w, i)
+        S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2] = x, y, z
+    S.pose[w, i, 2] = yaw
+    _supported(B, M, D, Q, w, i)
+
+
+@njit
+def _drive(S, P, M, B, D, w, i, out):
+    """World force (2,) and torque (3,) of the drivetrain, `core.drivetrain._apply_module`."""
+    R = B.seen[w, i]
+    up = R[8]
+    upright = ph.clip((up - D.up_zero) / (D.up_full - D.up_zero), 0.0, 1.0)
+    weight = P.mass[w, i] * G
+    down, wheels = 0.0, 0.0
+    square = True
+    for m in range(4):
+        down += B.support[w, i, m]
+        wheels += B.wheel_n[w, i, m]
+        square &= B.support[w, i, m] >= 1.0
+    normal = 0.0
+    if B.touched[w, i] or B.seen_z[w, i, 2] <= D.rest + 0.03:
+        floor = weight * up if up >= D.up_floor and square else 0.0
+        total = B.total[w, i]
+        normal = floor if total < floor else min(total, D.ceiling * weight)
+    all_ = wheels + B.frame_n[w, i]
+    on_frame = B.frame_n[w, i] / all_ if all_ > 1e-9 else 0.0
+    c, s = R[0], R[3]
+    h = math.hypot(c, s)
+    c, s = (c / h, s / h) if h > 1e-9 else (1.0, 0.0)
+    vx, vy, om = B.vel[w, i, 0], B.vel[w, i, 1], B.spin[w, i, 2]
+    bx, by = c * vx + s * vy, -s * vx + c * vy
+    drag = 0.25 * (1.0 - upright) * D.tipped * weight if normal > 0.0 and upright < 1.0 else 0.0
+    share = 4.0 * (1.0 - on_frame) / down if down > 1e-9 else 0.0
+    vb = S.vbus[w, i]
+    p_lim = M.supply * vb
+    fx = fy = tx = ty = tz = draw = caps = 0.0
+    for m in range(4):
+        rx, ry = M.arm * (1 if m < 2 else -1), M.arm * (1 if m % 2 == 0 else -1)
+        cap = 0.25 * P.cof[w, i] * normal * upright * B.support[w, i, m] * share + drag
+        caps += cap
+        err = ph.wrap(S.set_az[w, i, m] - S.az[w, i, m])
+        if abs(err) >= M.steer_dead:
+            step = err * (1.0 - math.exp(-P.steer_k[w, i, m] * DT))
+            S.az[w, i, m] = ph.wrap(
+                S.az[w, i, m] + ph.clip(step, -M.steer_cap * DT, M.steer_cap * DT)
+            )
+        th = S.az[w, i, m] + P.offset[w, i, m]
+        ca, sa = math.cos(th), math.sin(th)
+        gx, gy = bx - om * ry, by + om * rx
+        roll, side = gx * ca + gy * sa, gy * ca - gx * sa
+        want = S.set_v[w, i, m]
+        bemf = M.volts_per_mps * roll
+        volts = ph.clip(M.kv * want + M.kp * (want - roll), -vb, vb)
+        amps = ph.clip((volts - bemf) / M.resistance, -M.stator, M.stator)
+        applied = bemf + amps * M.resistance
+        if amps * applied > p_lim:
+            sg = 1.0 if amps > 0.0 else -1.0
+            b = bemf * sg
+            amps = ph.clip(
+                sg * (-b + math.sqrt(b * b + 4.0 * M.resistance * p_lim)) * 0.5 / M.resistance,
+                -M.stator, M.stator,
+            )  # fmt: skip
+            applied = bemf + amps * M.resistance
+        if S.brown[w, i]:
+            amps, applied = 0.0, bemf
+        draw += amps * applied
+        along = ph.clip(P.efficiency[w, i, m] * M.newton_per_amp * amps, -cap, cap)
+        rest = math.sqrt(max(cap * cap - along * along, 0.0))
+        across = ph.clip(-M.lateral * side, -rest, rest)
+        px, py = along * ca - across * sa, along * sa + across * ca
+        px, py = c * px - s * py, s * px + c * py
+        ax, ay, az = sh.to_world(R, rx, ry, -D.cg)
+        fx += px
+        fy += py
+        tx -= az * py
+        ty += az * px
+        tz += ax * py - ay * px
+    load = draw / max(vb, 1e-6) + (0.0 if S.brown[w, i] else P.amps[w, i])
+    goal = ph.clip(P.voc[w, i] - P.rpack[w, i] * load, 0.0, M.ceiling)
+    S.vbus[w, i] += min(1.0, DT / M.tau) * (goal - vb)
+    if S.vbus[w, i] < M.floor:
+        S.brown[w, i] = True
+    if S.vbus[w, i] >= M.v_recover:
+        S.recover[w, i] += DT
+        if S.recover[w, i] >= M.t_recover:
+            S.brown[w, i] = False
+    else:
+        S.recover[w, i] = 0.0
+    f, t = math.hypot(fx, fy), abs(tz)
+    k = min(caps / f if f > caps else 1.0, caps * D.lever / t if t > caps * D.lever else 1.0)
+    fx, fy, tx, ty, tz = fx * k, fy * k, tx * k, ty * k, tz * k
+    brake = B.frame_drag[w, i] * upright if normal > 0.0 else 0.0
+    if brake > 0.0:
+        v = math.hypot(vx, vy)
+        f = min(brake, P.mass[w, i] * v / DT) / max(v, 1e-6)
+        fx -= f * vx
+        fy -= f * vy
+        t = min(brake * D.lever, P.moi[w, i] * abs(om) / DT)
+        tz -= t * om / max(abs(om), 1e-6)
+    out[0], out[1], out[2], out[3], out[4] = fx, fy, tx, ty, tz
+
+
+# --- which balls take part ---------------------------------------------------------------
+
+
+@njit
+def _cell(Q, x, y):
+    cx = min(max(int((x + 0.3) / CELL), 0), Q.nx - 1)
+    cy = min(max(int((y + 0.3) / CELL), 0), Q.ny - 1)
+    return cx * Q.ny + cy
+
+
+@njit
+def _gather(B, F, Q, D, W, w, n):
+    """The balls that move or may be moved in this tick, and who is near whom."""
+    P = F.state.shape[1]
+    cells = Q.nx * Q.ny
+    for c in range(cells):
+        W.head[c] = -1
+    todo = 0
+    for b in range(P):
+        W.index[b] = -1
+        if F.state[w, b] != FIELD:
+            continue
+        x, y = F.pos[w, b, 0], F.pos[w, b, 1]
+        c = _cell(Q, x, y)
+        W.after[b], W.head[c] = W.head[c], b
+        if F.still[w, b] < STILL_TICKS:
+            v = F.vel[w, b]
+            W.speed[b] = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+            W.index[b] = todo
+            W.queue[todo] = b
+            todo += 1
+    for i in range(n):
+        x, y = B.pos[w, i, 0], B.pos[w, i, 1]
+        fast = math.hypot(B.vel[w, i, 0], B.vel[w, i, 1]) + D.reach * abs(B.spin[w, i, 2])
+        r = D.reach + BALL_R + 0.02 + 0.02 * fast
+        m = 0
+        x0, x1 = _cell(Q, x - r - 0.1, 0.0) // Q.ny, _cell(Q, x + r + 0.1, 0.0) // Q.ny
+        y0, y1 = _cell(Q, 0.0, y - r - 0.1) % Q.ny, _cell(Q, 0.0, y + r + 0.1) % Q.ny
+        for cx in range(x0, x1 + 1):
+            for cy in range(y0, y1 + 1):
+                b = W.head[cx * Q.ny + cy]
+                while b >= 0:
+                    own = W.speed[b] if W.index[b] >= 0 else 0.0
+                    s = r + 0.02 * own
+                    dx, dy = F.pos[w, b, 0] - x, F.pos[w, b, 1] - y
+                    if dx * dx + dy * dy < s * s and m < MAX_BOTS:
+                        lx, ly, lz = sh.to_local(B.seen[w, i], dx, dy, F.pos[w, b, 2] - B.pos[w, i, 2])
+                        slack = BALL_R + 0.02 + 0.02 * (fast + own)
+                        if (abs(lx) < D.half[0] + slack and abs(ly) < D.half[1] + slack
+                                and abs(lz) < D.half[2] + slack + 0.06):  # fmt: skip
+                            if W.index[b] < 0:
+                                W.speed[b] = 0.0
+                                W.index[b] = todo
+                                W.queue[todo] = b
+                                todo += 1
+                            W.speed[b] = max(own, 1.5 * fast)
+                            W.pushed[i, m] = b
+                            W.push_l[i, m] = 0.0
+                            m += 1
+                    b = W.after[b]
+        W.push_n[i] = m
+    at = 0
+    while at < todo:
+        b = W.queue[at]
+        at += 1
+        m = 0
+        x, y, z = F.pos[w, b]
+        mine = W.speed[b]
+        ring = 1 if mine < 5.0 else 2
+        c = _cell(Q, x, y)
+        cx, cy = c // Q.ny, c % Q.ny
+        for ix in range(max(cx - ring, 0), min(cx + ring, Q.nx - 1) + 1):
+            for iy in range(max(cy - ring, 0), min(cy + ring, Q.ny - 1) + 1):
+                o = W.head[ix * Q.ny + iy]
+                while o >= 0:
+                    if o != b:
+                        dx, dy, dz = F.pos[w, o, 0] - x, F.pos[w, o, 1] - y, F.pos[w, o, 2] - z
+                        d2 = dx * dx + dy * dy + dz * dz
+                        asleep = W.index[o] < 0
+                        r = 2.0 * BALL_R + 0.004 + 0.02 * (mine + (0.0 if asleep else W.speed[o]))
+                        if d2 < r * r:
+                            if asleep and mine > 0.02:
+                                W.speed[o] = 0.7 * mine
+                                W.index[o] = todo
+                                W.queue[todo] = o
+                                todo += 1
+                                asleep = False
+                            if (asleep or b < o) and m < MAX_NEAR:
+                                W.near[b, m] = o
+                                for j in range(4):
+                                    W.near_l[b, m, j] = 0.0
+                                m += 1
+                            elif not asleep and W.speed[o] < 0.5 * mine:
+                                W.speed[o] = 0.5 * mine
+                    o = W.after[o]
+        W.near_n[b] = m
+        for j in range(3):
+            W.fixed[b, j] = -1
+    return todo
+
+
+# --- one step --------------------------------------------------------------------------
+
+
+@njit
+def _remember(W, a, b, sa, sb, geom, c, olds):
+    """The impulse this contact had a step ago, and the way to file it for the next."""
+    for k in range(olds):
+        i, f = W.old_i[k], W.old[k]
+        if (i[0] == a and i[1] == b and i[2] == sa and i[3] == sb and i[4] == geom
+                and abs(f[0] - c[0]) + abs(f[1] - c[1]) + abs(f[2] - c[2]) < 0.05):  # fmt: skip
+            i[0] = -9
+            return f[7]
+    return 0.0
+
+
+@njit
+def _log(W, D, k, a, b, n, xa, xb, sa, sb, geom, kind, tran, count, olds):
+    """Rows and log entries for the contacts in W.pts between robots, or a robot and the field."""
+    warm = np.empty(1)
+    for q in range(count):
+        c = W.pts[q]
+        L = W.counts[0]
+        warm[0] = _remember(W, a, b, sa, sb, geom, c, olds)
+        if L < MAX_LOG:
+            i = W.log_i[L]
+            i[0], i[1], i[2], i[3], i[4], i[5] = a, b, sa, sb, geom, k
+            W.log[L, :7] = c
+            W.counts[0] = L + 1
+        k = _contact(W, k, a, b, n, tran, c, xa, xb, D.contact[kind], warm)
+    return k
+
+
+@njit
+def _robots(B, D, Q, W, w, n, k, olds, near_fixed, near_n):
+    """Contacts of robots with the carpet, the field and each other."""
+    o0 = np.zeros(3)
+    warm = np.empty(1)
+    centre, arm = np.empty((MAX_ROBOTS, 3)), np.empty((MAX_ROBOTS, 3))
+    axis = np.empty((MAX_ROBOTS, 3))
+    for i in range(n):
+        R, x = W.R[i], B.pos[w, i]
+        centre[i] = sh.to_world(R, D.centre[0], D.centre[1], D.centre[2])
+        arm[i] = sh.to_world(R, B.arm_pos[w, i, 0], B.arm_pos[w, i, 1], B.arm_pos[w, i, 2])
+        axis[i] = sh.to_world(R, B.arm_axis[w, i, 0], B.arm_axis[w, i, 1], B.arm_axis[w, i, 2])
+        centre[i] += x
+        arm[i] += x
+        tran = W.inv_m[i]
+        for m in range(4):
+            px, py, pz = sh.to_world(
+                R, D.wheel_z[1] * (1 if m < 2 else -1), D.wheel_z[1] * (1 if m % 2 == 0 else -1),
+                D.wheel_z[0],
+            )  # fmt: skip
+            px, py, pz = x[0] + px, x[1] + py, x[2] + pz
+            if pz < D.wheel_r:
+                gap = pz - D.wheel_r
+                sh.put(W.pts, 0, px, py, 0.5 * gap, 0.0, 0.0, 1.0, gap)
+                warm[0] = B.wheel_l[w, i, m]
+                L = W.counts[0]
+                if L < MAX_LOG:
+                    g = W.log_i[L]
+                    g[0], g[1], g[2], g[3], g[4], g[5] = -1, i, 0, WHEEL + m, FLOOR, k
+                    W.log[L, :7] = W.pts[0]
+                    W.counts[0] = L + 1
+                k = _contact(W, k, -1, i, n, tran, W.pts[0], o0, x, D.contact[P_WHEEL], warm)
+            else:
+                B.wheel_l[w, i, m] = 0.0
+            for j in range(near_n[i]):
+                o = near_fixed[i, j]
+                if not Q.robot[o] or pz - D.wheel_r > Q.high[o, 2]:
+                    continue
+                c = sh.sphere_box(px, py, pz, D.wheel_r, Q.pos[o], Q.rot[o], Q.half[o], W.pts, 0)
+                k = _log(W, D, k, i, -1, n, x, o0, WHEEL + m, 0, o, P_WHEEL, tran, c, olds)
+        low = centre[i, 2] - (abs(R[6]) * D.half[0] + abs(R[7]) * D.half[1] + abs(R[8]) * D.half[2])
+        if low < 0.0:
+            c = sh.box_floor(centre[i], R, D.half, W.pts, 0)
+            k = _log(W, D, k, -1, i, n, o0, x, 0, BOX, FLOOR, P_BOX, tran, c, olds)
+        ex = abs(R[0]) * D.half[0] + abs(R[1]) * D.half[1] + abs(R[2]) * D.half[2]
+        ey = abs(R[3]) * D.half[0] + abs(R[4]) * D.half[1] + abs(R[5]) * D.half[2]
+        ez = centre[i, 2] - low
+        for j in range(near_n[i]):
+            o = near_fixed[i, j]
+            lo, hi = Q.low[o], Q.high[o]
+            if (Q.robot[o] and centre[i, 0] - ex < hi[0] and centre[i, 0] + ex > lo[0]
+                    and centre[i, 1] - ey < hi[1] and centre[i, 1] + ey > lo[1]
+                    and centre[i, 2] - ez < hi[2] and centre[i, 2] + ez > lo[2]):  # fmt: skip
+                c = sh.box_box(centre[i], R, D.half, Q.pos[o], Q.rot[o], Q.half[o], W.pts, 0, W.box)
+                k = _log(W, D, k, i, -1, n, x, o0, BOX, 0, o, P_BOX, tran, c, olds)
+            if Q.arm[o] and B.arm_on[w, i]:
+                c = sh.capsule_box(arm[i], axis[i], D.arm_half, D.arm_r, Q.pos[o], Q.rot[o],
+                                   Q.half[o], W.pts, 0)  # fmt: skip
+                k = _log(W, D, k, i, -1, n, x, o0, ARM, 0, o, P_ARM, tran, c, olds)
+        for j in range(i):
+            y = B.pos[w, j]
+            dx, dy, dz = x[0] - y[0], x[1] - y[1], x[2] - y[2]
+            if dx * dx + dy * dy > (2.0 * D.reach) ** 2 or abs(dz) > 1.2:
+                continue
+            both = tran + W.inv_m[j]
+            c = sh.box_box(centre[j], W.R[j], D.half, centre[i], R, D.half, W.pts, 0, W.box)
+            k = _log(W, D, k, j, i, n, y, x, BOX, BOX, 0, P_BOX, both, c, olds)
+            if B.arm_on[w, j]:
+                c = sh.capsule_box(arm[j], axis[j], D.arm_half, D.arm_r, centre[i], R, D.half, W.pts, 0)
+                k = _log(W, D, k, j, i, n, y, x, ARM, BOX, 0, P_ARM, both, c, olds)
+            if B.arm_on[w, i]:
+                c = sh.capsule_box(arm[i], axis[i], D.arm_half, D.arm_r, centre[j], W.R[j], D.half,
+                                   W.pts, 0)  # fmt: skip
+                k = _log(W, D, k, i, j, n, x, y, ARM, BOX, 0, P_ARM, both, c, olds)
+                if B.arm_on[w, j]:
+                    c = sh.capsule_capsule(arm[j], axis[j], arm[i], axis[i], D.arm_half, D.arm_r,
+                                           W.pts, 0)  # fmt: skip
+                    k = _log(W, D, k, j, i, n, y, x, ARM, ARM, 0, P_ARM, both, c, olds)
+            if abs(dz) > 0.03 or R[8] < 0.995 or W.R[j, 8] < 0.995:
+                for p, r in ((i, j), (j, i)):
+                    for m in range(4):
+                        px, py, pz = sh.to_world(
+                            W.R[p], D.wheel_z[1] * (1 if m < 2 else -1),
+                            D.wheel_z[1] * (1 if m % 2 == 0 else -1), D.wheel_z[0],
+                        )  # fmt: skip
+                        v = B.pos[w, p]
+                        c = sh.sphere_box(v[0] + px, v[1] + py, v[2] + pz, D.wheel_r, centre[r],
+                                          W.R[r], D.half, W.pts, 0)  # fmt: skip
+                        k = _log(W, D, k, p, r, n, v, B.pos[w, r], WHEEL + m, BOX, 0, P_WHEEL_BOX,
+                                 both, c, olds)  # fmt: skip
+    return k
+
+
+@njit
+def _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n):
+    im, ii = 1.0 / D.ball_m, 1.0 / D.ball_i
+    o0 = np.zeros(3)
+    U, pts = W.U, W.pts
+    ball = D.contact[P_BALL]
+    centre = np.empty(3)
+    for i in range(n):
+        sh.matrix(B.quat[w, i], W.R[i])
+        U[i, :3], U[i, 3:] = B.vel[w, i], B.spin[w, i]
+        W.inv_m[i] = 1.0 / P.mass[w, i]
+        W.inv_i[i, 0] = W.inv_i[i, 1] = 1.0 / (D.tilt_moi * P.mass[w, i])
+        W.inv_i[i, 2] = 1.0 / P.moi[w, i]
+    for q in range(todo):
+        b = W.queue[q]
+        U[n + q, :3], U[n + q, 3:] = F.vel[w, b], F.spin[w, b]
+        W.inv_m[n + q] = im
+        W.inv_i[n + q, :] = ii
+        W.busy[q] = False
+    olds = W.counts[0]
+    W.old[:olds], W.old_i[:olds] = W.log[:olds], W.log_i[:olds]
+    W.counts[0] = 0
+    k = _robots(B, D, Q, W, w, n, 0, olds, near_fixed, near_n)
+    first_ball_row = k
+    warm = np.empty(1)
+    for i in range(n):
+        R, x = W.R[i], B.pos[w, i]
+        cx, cy, cz = sh.to_world(R, D.centre[0], D.centre[1], D.centre[2])
+        centre[0], centre[1], centre[2] = x[0] + cx, x[1] + cy, x[2] + cz
+        lifted = x[2] > D.rest + 0.02 or R[8] < 0.998
+        for m in range(W.push_n[i]):
+            b = W.pushed[i, m]
+            p, q = F.pos[w, b], W.index[b]
+            if sh.sphere_box(p[0], p[1], p[2], BALL_R, centre, R, D.half, pts, 0):
+                warm[0] = W.push_l[i, m]
+                W.push_l[i, m] = -1.0 - k
+                k = _contact(W, k, n + q, i, n, W.inv_m[i] + im, pts[0], p, x,
+                             D.contact[P_BALL_BOX], warm)  # fmt: skip
+                W.busy[q] = True
+            else:
+                W.push_l[i, m] = 0.0
+            if lifted:
+                for j in range(4):
+                    px, py, pz = sh.to_world(
+                        R, D.wheel_z[1] * (1 if j < 2 else -1), D.wheel_z[1] * (1 if j % 2 == 0 else -1),
+                        D.wheel_z[0],
+                    )  # fmt: skip
+                    if sh.sphere_sphere(x[0] + px, x[1] + py, x[2] + pz, D.wheel_r, p[0], p[1], p[2],
+                                        BALL_R, pts, 0):  # fmt: skip
+                        warm[0] = 0.0
+                        k = _contact(W, k, i, n + q, n, W.inv_m[i] + im, pts[0], x, p,
+                                     D.contact[P_WHEEL], warm)  # fmt: skip
+                        W.busy[q] = True
+    for q in range(todo):
+        b = W.queue[q]
+        p = F.pos[w, b]
+        for m in range(W.near_n[b]):
+            o = W.near[b, m]
+            t = F.pos[w, o]
+            dx, dy, dz = t[0] - p[0], t[1] - p[1], t[2] - p[2]
+            if dx * dx + dy * dy + dz * dz < 4.0 * BALL_R * BALL_R:
+                sh.sphere_sphere(p[0], p[1], p[2], BALL_R, t[0], t[1], t[2], BALL_R, pts, 0)
+                r = W.index[o]
+                row = k
+                k = _contact(W, k, n + q, n + r if r >= 0 else -1, n, 2.0 * im, pts[0], p, t, ball,
+                             W.near_l[b, m])  # fmt: skip
+                W.near_l[b, m, 0] = -1.0 - row
+                W.busy[q] = True
+                if r >= 0:
+                    W.busy[r] = True
+            else:
+                W.near_l[b, m, 0] = W.near_l[b, m, 1] = 0.0
+                W.near_l[b, m, 2] = W.near_l[b, m, 3] = 0.0
+        mask = Q.cells[_cell(Q, p[0], p[1])]
+        o = 0
+        while mask:
+            if mask & np.uint64(1) and p[2] < Q.high[o, 2] + BALL_R:
+                if sh.sphere_box(p[0], p[1], p[2], BALL_R, Q.pos[o], Q.rot[o], Q.half[o], pts, 0):
+                    slot = -1
+                    for j in range(3):
+                        if W.fixed[b, j] == o or (W.fixed[b, j] < 0 and slot < 0):
+                            slot = j
+                            if W.fixed[b, j] == o:
+                                break
+                    if slot >= 0:
+                        if W.fixed[b, slot] != o:
+                            W.fixed[b, slot] = o
+                            W.fixed_l[b, slot, :] = 0.0
+                        row = k
+                        k = _contact(W, k, n + q, -1, n, im, pts[0], p, o0, ball, W.fixed_l[b, slot])
+                        W.fixed_l[b, slot, 0] = -1.0 - row
+                        W.busy[q] = True
+            mask >>= np.uint64(1)
+            o += 1
+    zero = np.zeros(4)
+    s = ball
+    mu = s[5]
+    damp, spring_k = 2.0 / (s[3] * s[0]), 1.0 / (s[3] * s[0] * s[1]) ** 2
+    slow = DT * D.ball_damping * im
+    fall = G * DT
+    for q in range(todo):
+        u = U[n + q]
+        p = F.pos[w, W.queue[q]]
+        gap = p[2] - BALL_R
+        if gap < 0.0 and W.busy[q]:
+            sh.put(pts, 0, p[0], p[1], 0.5 * gap, 0.0, 0.0, 1.0, gap)
+            k = _contact(W, k, -1, n + q, n, im, pts[0], o0, p, ball, zero)
+            u[0] -= slow * u[0]
+            u[1] -= slow * u[1]
+            u[2] -= slow * u[2] + fall
+            continue
+        vx, vy, vz, wx, wy = u[0], u[1], u[2], u[3], u[4]
+        u[0] -= slow * vx
+        u[1] -= slow * vy
+        u[2] -= slow * vz + fall
+        if gap >= 0.0:
+            continue
+        imp = impedance(s, gap)
+        soft = (1.0 - imp) / imp * im * 2.0 * mu * mu * (1.0 + mu * mu)
+        arm = BALL_R + 0.5 * gap
+        up = vz - DT * (damp * vz + spring_k * imp * gap)
+        keep = 1.0 - DT * damp
+        across = 1.0 / D.ball_m + arm * arm * ii
+        press = 2.0 * (up - u[2]) / (soft + 4.0 * im)
+        gx, gy = u[0] - arm * wy, u[1] + arm * wx
+        turn = 2.0 * mu / (soft + 2.0 * mu * mu * across)
+        dx, dy = turn * (keep * (vx - arm * wy) - gx), turn * (keep * (vy + arm * wx) - gy)
+        if press <= 0.0 or abs(dx) > press or abs(dy) > press:
+            sh.put(pts, 0, p[0], p[1], 0.5 * gap, 0.0, 0.0, 1.0, gap)
+            keep_u = (u[0], u[1], u[2])
+            u[0], u[1], u[2] = vx, vy, vz
+            _contact(W, k, -1, n + q, n, im, pts[0], o0, p, ball, zero)
+            u[0], u[1], u[2] = keep_u
+            k += 4
+            continue
+        u[0] += im * mu * dx
+        u[1] += im * mu * dy
+        u[2] += im * 2.0 * press
+        u[3] += ii * arm * mu * dy
+        u[4] -= ii * arm * mu * dx
+    f = np.empty(5)
+    for i in range(n):
+        _drive(S, P, M, B, D, w, i, f)
+        u, R = U[i], W.R[i]
+        tx, ty, tz = sh.to_local(R, f[2], f[3], f[4])
+        a, b, c = B.spin[w, i]
+        ix, iz = D.tilt_moi * P.mass[w, i], P.moi[w, i]
+        u[0] += DT * f[0] / P.mass[w, i]
+        u[1] += DT * f[1] / P.mass[w, i]
+        u[2] -= fall
+        u[3] += DT * (tx - (iz - ix) * b * c) / ix
+        u[4] += DT * (ty - (ix - iz) * a * c) / ix
+        u[5] += DT * tz / iz
+    if k:
+        solve(W, k)
+    W.counts[2] += k
+    for i in range(n):
+        for m in range(W.push_n[i]):
+            if W.push_l[i, m] < 0.0:
+                W.push_l[i, m] = W.rows[int(-W.push_l[i, m]) - 1, 12]
+    if k > first_ball_row:
+        for q in range(todo):
+            b = W.queue[q]
+            for m in range(W.near_n[b]):
+                if W.near_l[b, m, 0] < 0.0:
+                    r = int(-W.near_l[b, m, 0]) - 1
+                    for j in range(4):
+                        W.near_l[b, m, j] = W.rows[r + j, 12]
+            for m in range(3):
+                if W.fixed[b, m] >= 0 and W.fixed_l[b, m, 0] < 0.0:
+                    r = int(-W.fixed_l[b, m, 0]) - 1
+                    for j in range(4):
+                        W.fixed_l[b, m, j] = W.rows[r + j, 12]
+    _finish(P, B, F, D, W, w, n, todo, Q)
+
+
+@njit
+def _finish(P, B, F, D, W, w, n, todo, Q):
+    """Keep the forces for the next step's traction, then move everything."""
+    for i in range(n):
+        B.wheel_n[w, i, :] = 0.0
+        B.wheel_l[w, i, :] = 0.0
+        B.frame_n[w, i] = B.frame_drag[w, i] = B.total[w, i] = 0.0
+        B.touched[w, i] = False
+    for c in range(W.counts[0]):
+        g = W.log_i[c]
+        f = W.rows[g[5], 12]
+        W.log[c, 7] = f
+        up = abs(W.log[c, 5])
+        load = up * f / DT
+        for side in range(2):
+            i, shape = g[side], g[2 + side]
+            if i < 0:
+                continue
+            if shape >= WHEEL:
+                B.wheel_n[w, i, shape - WHEEL] += load
+                if g[4] == FLOOR:
+                    B.wheel_l[w, i, shape - WHEEL] = f
+            if up >= 0.5:
+                B.total[w, i] += load
+                B.touched[w, i] = True
+                if shape == BOX:
+                    B.frame_n[w, i] += load
+                    on_bump = g[4] < FLOOR and g[1 - side] < 0 and Q.kind[g[4]] == BUMP
+                    B.frame_drag[w, i] += load * (D.bump_mu if on_bump else D.tipped)
+    for i in range(n):
+        B.seen[w, i] = W.R[i]
+        B.seen_z[w, i] = B.pos[w, i]
+        u, q = W.U[i], B.quat[w, i]
+        for a in range(3):
+            B.vel[w, i, a], B.spin[w, i, a] = u[a], u[3 + a]
+            B.pos[w, i, a] += DT * u[a]
+        t = math.sqrt(u[3] * u[3] + u[4] * u[4] + u[5] * u[5])
+        half = 0.5 * DT * t
+        c, s = math.cos(half), (math.sin(half) / t if t > 1e-12 else 0.5 * DT)
+        x, y, z = s * u[3], s * u[4], s * u[5]
+        a, b, d, e = q[0], q[1], q[2], q[3]
+        q[0] = a * c - b * x - d * y - e * z
+        q[1] = a * x + b * c + d * z - e * y
+        q[2] = a * y - b * z + d * c + e * x
+        q[3] = a * z + b * y - d * x + e * c
+        t = 1.0 / math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
+        for a in range(4):
+            q[a] *= t
+    damped = 1.0 / (1.0 + DT * D.ball_damping / D.ball_m)
+    for k in range(todo):
+        b, u = W.queue[k], W.U[n + k]
+        for a in range(3):
+            v = F.vel[w, b, a]
+            v += (u[a] - v) * damped
+            F.vel[w, b, a], F.spin[w, b, a] = v, u[3 + a]
+            F.pos[w, b, a] += DT * v
+
+
+@njit
+def _rest(F, W, w, n, todo):
+    """Count the ticks a ball has lain still. One that leans on a robot does not sleep."""
+    for k in range(todo):
+        W.busy[k] = False
+    for i in range(n):
+        for m in range(W.push_n[i]):
+            W.busy[W.index[W.pushed[i, m]]] |= W.push_l[i, m] > 0.0
+    for k in range(todo):
+        b = W.queue[k]
+        v, s = F.vel[w, b], F.spin[w, b]
+        fast = max(abs(v[0]), abs(v[1]), abs(v[2]), BALL_R * max(abs(s[0]), abs(s[1]), abs(s[2])))
+        if fast < STILL_V and not W.busy[k]:
+            F.still[w, b] = min(F.still[w, b] + 1, STILL_TICKS)
+            if F.still[w, b] == STILL_TICKS:
+                F.vel[w, b, :], F.spin[w, b, :] = 0.0, 0.0
+        else:
+            F.still[w, b] = 0
+
+
+@njit
+def tick(S, P, M, B, F, Q, D, W, w, cmd, held):
+    """20 ms. Leaves the last step's robot contacts in W.log."""
+    n = S.n[w]
+    near_fixed = np.empty((MAX_ROBOTS, 16), np.int64)
+    near_n = np.zeros(MAX_ROBOTS, np.int64)
+    for i in range(n):
+        _begin(S, P, M, B, D, Q, w, i, cmd[i], held[i])
+        x = B.pos[w, i]
+        for o in range(Q.pos.shape[0]):
+            if (near_n[i] < 16 and (Q.robot[o] or Q.arm[o])
+                    and x[0] - 0.9 < Q.high[o, 0] and x[0] + 0.9 > Q.low[o, 0]
+                    and x[1] - 0.9 < Q.high[o, 1] and x[1] + 0.9 > Q.low[o, 1]):  # fmt: skip
+                near_fixed[i, near_n[i]] = o
+                near_n[i] += 1
+    todo = _gather(B, F, Q, D, W, w, n)
+    W.counts[0] = 0
+    for _ in range(SUBSTEPS):
+        _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n)
+    _rest(F, W, w, n, todo)
+    for i in range(n):
+        q = B.quat[w, i]
+        S.pose[w, i, 0], S.pose[w, i, 1] = B.pos[w, i, 0], B.pos[w, i, 1]
+        S.pose[w, i, 2] = math.atan2(
+            2.0 * (q[0] * q[3] + q[1] * q[2]), 1.0 - 2.0 * (q[2] * q[2] + q[3] * q[3])
+        )
+        S.vel[w, i, 0], S.vel[w, i, 1] = B.vel[w, i, 0], B.vel[w, i, 1]
+        S.vel[w, i, 2] = B.spin[w, i, 2]
+    W.counts[3] = todo
+    return todo
+
+
+@nb.njit(cache=True, parallel=True, error_model="numpy")
+def tick_all(S, P, M, B, F, Q, D, Ws, cmd, held):
+    worlds, parts = S.pose.shape[0], len(Ws)
+    for t in nb.prange(parts):
+        for w in range(t, worlds, parts):
+            tick(S, P, M, B, F, Q, D, Ws[t], w, cmd[w], held[w])
