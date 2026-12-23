@@ -18,32 +18,37 @@ RENAMED = {
 }  # fmt: skip
 
 
+def prepare(cases: list[Case], ref: dict, lot: bool, bump, table=None):
+    """A simulator standing where MuJoCo's robots stood, after the pack has settled, with the
+    commands and overruns to give it: (sim, commands (T, W, 2, 3), held (T, W, 2))."""
+    table = table or load_robots(names=[OURS])
+    field = load_field(OPEN_LOT) if lot else load_field(mujoco_bumps=True)
+    sim = BumperSim(len(cases), 2, field=field, table=table, randomize=False, bump=bump)
+    start = np.zeros((len(cases), 2, 3))
+    cmd, held = np.zeros((TICKS, len(cases), 2, 3)), np.zeros((TICKS, len(cases), 2), np.int64)
+    for w, c in enumerate(cases):
+        n = len(c.start)
+        sim.state.n[w] = n
+        start[w, :n], cmd[:, w, :n] = ref["pose"][w, 0, :n], c.commands
+        held[:, w, :n] = ref["held"][w, :, :n]
+    sim.reset(start, np.zeros(len(cases), int), kinds=0)
+    for k in DOMAIN:
+        getattr(sim.plant, RENAMED.get(k, k))[:] = np.where(np.isfinite(ref[k]), ref[k], 1)
+    sim.state.vbus[:] = sim.plant.voc
+    for _ in range(25):
+        sim.step(np.zeros((len(cases), 2, 3)), np.zeros((len(cases), 2), int))
+    return sim, cmd, held
+
+
 def run_new(cases: list[Case], ref: dict, bump=None, table=None) -> dict:
     out = {k: np.full((len(cases), TICKS + 1, 2, 3), np.nan) for k in ("pose", "vel")}
     out["touch"] = np.zeros((len(cases), TICKS, 2), np.uint8)
-    table = table or load_robots(names=[OURS])
-    fields = {True: load_field(OPEN_LOT), False: load_field(mujoco_bumps=True)}
     for lot in (True, False):
         at = np.array([i for i, c in enumerate(cases) if c.lot == lot], int)
         if not len(at):
             continue
-        sim = BumperSim(len(at), 2, field=fields[lot], table=table, randomize=False,
-                        bump=bump or load_bump())  # fmt: skip
-        start = np.zeros((len(at), 2, 3))
-        cmd, held = np.zeros((TICKS, len(at), 2, 3)), np.zeros((TICKS, len(at), 2), np.int64)
-        for w, i in enumerate(at):
-            n = len(cases[i].start)
-            sim.state.n[w] = n
-            start[w, :n], cmd[:, w, :n] = cases[i].start, cases[i].commands
-            held[:, w, :n] = ref["held"][i, :, :n]
-        sim.reset(start, np.zeros(len(at), int), kinds=0)
-        for k in DOMAIN:
-            v = ref[k][at]
-            getattr(sim.plant, RENAMED.get(k, k))[:] = np.where(np.isfinite(v), v, 1)
-        sim.state.vbus[:] = sim.plant.voc
-        # MuJoCo's robots stand for 75 ticks first, long enough for the pack to settle.
-        for _ in range(25):
-            sim.step(np.zeros((len(at), 2, 3)), np.zeros((len(at), 2), int))
+        sim, cmd, held = prepare([cases[i] for i in at], {k: v[at] for k, v in ref.items()}, lot,
+                                 bump, table)  # fmt: skip
         there = np.arange(2) < sim.state.n[:, None]
         for t in range(TICKS + 1):
             out["pose"][at, t] = np.where(there[..., None], sim.state.pose, np.nan)
@@ -52,5 +57,3 @@ def run_new(cases: list[Case], ref: dict, bump=None, table=None) -> dict:
                 sim.step(cmd[t], held[t])
                 out["touch"][at, t] = sim.state.touch & 3
     return out
-
-

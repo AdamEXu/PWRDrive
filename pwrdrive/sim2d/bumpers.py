@@ -36,10 +36,10 @@ CREST = 0.05  # m, half the flat top of MuJoCo's bump
 REAL_BUMP = (0.5638, 0.5 * (2.2333 - 0.377))
 
 
-def load_bump(path: Path = BUMP_FIT) -> ph.Bump:
-    if not path.exists():
-        return ph.Bump(1.0, 1.0, 0.0, 0.0, 0.06, 0.02, 0.15, 1.0)
-    return ph.Bump(**json.loads(path.read_text())["parameters"])
+def load_bump(path: Path = BUMP_FIT) -> np.ndarray:
+    """The parameters `parity.fit_bump` found, in the order of `physics.BUMP_KEYS`."""
+    found = json.loads(path.read_text())["parameters"]
+    return np.array([found[k] for k in ph.BUMP_KEYS])
 
 
 def load_field(path: str | Path = FIELD_2026, *, mujoco_bumps: bool = False) -> ph.Field:
@@ -134,7 +134,7 @@ class BumperSim:
         field: ph.Field | None = None,
         table: Robots | None = None,
         randomize: bool = True,
-        bump: ph.Bump | None = None,
+        bump: np.ndarray | None = None,
         friction: tuple[float, float] = (0.0, 0.0),
         detector: Callable[[Outlines], Detections] = ground_truth,
         threads: int | None = None,

@@ -49,6 +49,12 @@ def _hold(v, ticks: int = TICKS) -> np.ndarray:
     return np.tile(np.asarray(v, float), (ticks, 1))
 
 
+def _tilt(rng) -> float:
+    """A degree or two. A command at exactly 90 degrees to the wheels turns them either way,
+    depending on the last bit, and no two simulators agree on that."""
+    return rng.choice([-1.0, 1.0]) * rng.uniform(0.02, 0.05)
+
+
 def _clip(cmd: np.ndarray) -> np.ndarray:
     cmd[..., :2] = np.clip(cmd[..., :2], -VMAX, VMAX)
     cmd[..., 2] = np.clip(cmd[..., 2], -WMAX, WMAX)
@@ -64,7 +70,7 @@ def straight(rng):
     a, v = rng.uniform(-math.pi, math.pi), rng.uniform(2.0, 3.5)
     cmd = _hold((v * math.cos(a), v * math.sin(a), 0.0))
     cmd[int(rng.uniform(1.2, 2.4) / DT) :] = 0.0
-    return _lot(rng, cmd, yaw=a + rng.choice([0.0, 0.0, math.pi, 0.5 * math.pi]))
+    return _lot(rng, cmd, yaw=a + rng.choice([0.0, 0.0, math.pi, 0.5 * math.pi]) + _tilt(rng))
 
 
 def strafe(rng):
@@ -193,7 +199,7 @@ def _pair(rng, offset, yaw_a, yaw_b, cmd_b, v, gap):
 
 
 def _quarter(rng):
-    return 0.5 * math.pi * rng.integers(0, 4)
+    return 0.5 * math.pi * rng.integers(0, 4) + _tilt(rng)
 
 
 def push_head_on(rng):
@@ -278,9 +284,23 @@ def bump_diagonal_fast(rng):
     return _diagonal(rng, rng.uniform(3.1, 3.5))
 
 
+def bump_any_way(rng):
+    """Any speed and direction, turning on the bump or changing its mind there."""
+    out = _bump(rng, rng.uniform(0.5, 3.5), rng.uniform(-0.6, 0.6))
+    cmd, kind = out["cmd"][0], rng.integers(0, 4)
+    out["start"][0] = (*out["start"][0][:2], rng.uniform(-math.pi, math.pi))
+    if kind == 0:
+        cmd[:, 2] = rng.uniform(-2.5, 2.5)
+    elif kind == 1:
+        v = np.hypot(*cmd[0, :2])
+        t = int(rng.uniform(1.3, 2.1) / v / DT)
+        cmd[t : t + 75] = -cmd[0] * rng.uniform(0.3, 1.0)
+    return out
+
+
 def trench(rng):
-    """Through the trench along its lane, sometimes brushing the guardrail or the leg."""
-    v, off = rng.uniform(1.0, 3.5), rng.uniform(-0.15, 0.13)
+    """Through the trench along its lane, sometimes brushing the leg."""
+    v, off = rng.uniform(1.0, 3.5), rng.uniform(-0.1, 0.17)
     a = math.pi + rng.uniform(-0.02, 0.02)
     d = rng.uniform(1.6, 2.4)
     start = (BUMP_X + d, TRENCH_Y + off, a + rng.choice([0.0, math.pi]) + rng.uniform(-0.04, 0.04))
@@ -294,7 +314,7 @@ MANOEUVRES = (
     wall_head_on, wall_45, wall_slide, corner, hub, trench_leg,
     push_head_on, push_offset, being_pushed, glance,
     bump_slow, bump_medium, bump_fast, bump_diagonal_slow, bump_diagonal_medium,
-    bump_diagonal_fast, trench,
+    bump_diagonal_fast, trench, bump_any_way,
 )  # fmt: skip
 
 

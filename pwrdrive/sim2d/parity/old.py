@@ -39,7 +39,7 @@ def run_sim2d(cases: list[Case], ref: dict) -> dict:
                 wheel_cof=float(ref["wheel_cof"][i, 0]), steer_k=ref["steer_k"][i, 0].mean(),
             )  # fmt: skip
         sim = Sim2D(1, n, randomizer=None, params=base, field=lot if c.lot else field,
-                    start_poses=c.start)  # fmt: skip
+                    start_poses=ref["pose"][i, 0, :n])  # fmt: skip
         s = sim.state
         for t in range(TICKS + 1):
             out["pose"][i, t, :n, :2], out["pose"][i, t, :n, 2] = s.pos[0], s.yaw[0]
@@ -80,7 +80,7 @@ def run_arena(cases: list[Case], ref: dict) -> dict:
         w = S[0]
         w["n"], w["friction"] = n, 0.4
         for r in range(n):
-            w["x"][r], w["y"][r], w["yaw"][r] = c.start[r]
+            w["x"][r], w["y"][r], w["yaw"][r] = ref["pose"][i, 0, r]
             w["half"][r], w["plant"][r] = 0.4572, plant
             if c.plants:
                 w["plant"][r][4:] = (ref["steer_k"][i, r].mean(), ref["wheel_cof"][i, r],

@@ -46,7 +46,16 @@ Shapes = namedtuple("Shapes", "verts count radius soft parts reach tall")
 # boxes (B, 4) cx cy hx hy; gates (G, 4) solid for a robot too tall for a trench;
 # bumps (Z, 4) cx cy, half length, half width
 Field = namedtuple("Field", "boxes gates bumps bump_height crest")
-Bump = namedtuple("Bump", "up down lift toe belly_at belly_span drag grip")
+# What `fit_bump` fits. up, down: share of the weight's pull along the slope that is felt going up
+# and coming down. strike, strike_2: speed lost by a wheel at the foot of the ramp, the second for
+# a robot that already stands on it. crest: the same at the top edges. fly_v, fly_k: m/s above
+# which the wheels leave the ground and how fast grip goes with it, from fly_from to fly_to +
+# fly_far * speed (m past the middle). belly_at, belly_span, belly_lag: m, where the belly touches
+# the top. drag, grip: what it costs there. twist: how much of all this turns the robot.
+BUMP_KEYS = (
+    "up", "down", "strike", "strike_2", "crest", "fly_v", "fly_k", "fly_from", "fly_to", "fly_far",
+    "belly_at", "belly_span", "belly_lag", "drag", "grip", "twist",
+)  # fmt: skip
 
 # MuJoCo's contact parameters, `core/model.py`: solref time constant, then solimp dmin, dmax, width.
 RIGID = (0.02, 0.9, 0.95, 0.001)
@@ -181,10 +190,18 @@ def _drive(S, P, M, w, i, grip, out):
 
 
 @njit
+def _height(F, z, u):
+    """Height of a bump at `u` m from its middle line."""
+    hx = F.bumps[z, 2]
+    if u >= hx:
+        return 0.0
+    return F.bump_height * min(1.0, (hx - u) / (hx - F.crest))
+
+
+@njit
 def _bump(S, P, M, F, B, w, i, grip, out):
-    """What a bump does to a robot, wheel by wheel: it is held back on the way up and let go on
-    the way down, loses speed at every edge, and near the top rests on its belly, where the wheels
-    lose grip and the belly drags. Returns whether any wheel is on a bump."""
+    """What a bump does to a robot, wheel by wheel (see `BUMP_KEYS`). Adds a world force and a yaw
+    torque to `out`, takes grip away and returns whether any wheel is on a bump."""
     x, y, yaw = S.pose[w, i]
     out[0] = out[1] = out[2] = 0.0
     z = -1
@@ -195,64 +212,72 @@ def _bump(S, P, M, F, B, w, i, grip, out):
             break
     if z < 0:
         return False
+    up, down, strike, strike_2, crest, fly_v, fly_k, fly_from = B[:8]
+    fly_to, fly_far, belly_at, belly_span, belly_lag, drag, grip_loss, twist = B[8:]
     cx, cy, hx, hy = F.bumps[z]
-    tan = F.bump_height / (hx - F.crest)
+    top = F.bump_height
+    tan = top / (hx - F.crest)
     c, s = math.cos(yaw), math.sin(yaw)
-    load = 0.25 * P.mass[w, i] * G
+    quarter = 0.25 * P.mass[w, i]
     vx, vy, om = S.vel[w, i]
     on = False
-    mean = gx = 0.0
+    mean = 0.0
+    for m in range(4):
+        rx, ry = M.arm * (1 if m < 2 else -1), M.arm * (1 if m % 2 == 0 else -1)
+        dx, dy = x + c * rx - s * ry - cx, y + s * rx + c * ry - cy
+        if abs(dx) < hx and abs(dy) < hy:
+            on = True
+            mean += 0.25 * _height(F, z, abs(dx))
+    if not on:
+        return False
+    along = math.copysign(1.0, vx)
+    past = (x - cx) * along
+    speed = abs(vx)
+    hold = 1.0
+    if fly_from < past < fly_to + fly_far * speed:
+        hold = clip(1.0 - fly_k * (speed - fly_v), 0.0, 1.0)
+        for m in range(4):
+            grip[m] *= hold
     for m in range(4):
         rx, ry = M.arm * (1 if m < 2 else -1), M.arm * (1 if m % 2 == 0 else -1)
         qx, qy = c * rx - s * ry, s * rx + c * ry
         dx, dy = x + qx - cx, y + qy - cy
-        if abs(dx) >= hx or abs(dy) >= hy:
+        if abs(dy) >= hy:
             continue
-        on = True
-        u = abs(dx)
-        height = F.bump_height if u < F.crest else tan * (hx - u)
-        mean += 0.25 * height
-        gx += height * qx
-        speed = vx - om * qy
-        slope = 0.0 if u < F.crest else (-tan if dx > 0.0 else tan)
-        climb = slope * speed
-        if slope != 0.0:
-            if climb >= 0.0:
-                f = -B.up * load * slope
-            else:
-                # Driven over the top fast enough the wheels hang in the air on the way down.
-                stays = clip(1.0 + B.lift * climb, 0.0, 1.0)
-                f = -B.down * load * slope * stays
-                grip[m] *= stays
-            out[0] += f
-            out[2] -= qy * f
-        after = dx + speed * DT
-        ua = abs(after)
-        kinks = (1 if (u - hx) * (ua - hx) <= 0.0 else 0) + (
-            1 if (u - F.crest) * (ua - F.crest) <= 0.0 else 0
-        )
-        if kinks:
-            f = -B.toe * tan * tan * 0.25 * P.mass[w, i] * speed / DT * kinks
-            out[0] += f
-            out[2] -= qy * f
-    if not on:
-        return False
-    # The wheels' plane under the crest line, against the crest: how far the belly is into it.
-    spread = 4.0 * M.arm * M.arm
-    slope_x = gx / spread
-    if abs(x - cx) < 0.75 and abs(y - cy) < hy:
-        plane = mean + slope_x * (cx - x)
-        share = clip((F.bump_height - plane - B.belly_at) / B.belly_span, 0.0, 1.0)
+        v = vx - om * qy
+        u, after = abs(dx), abs(dx + v * DT)
+        f = 0.0
+        if F.crest <= u < hx:
+            slope = -tan if dx > 0.0 else tan
+            f -= hold * (up if slope * v >= 0.0 else down) * quarter * G * slope
+        lost = 0.0
+        if after < hx <= u:
+            lost = strike + strike_2 * mean / top
+        elif (after - F.crest) * (u - F.crest) <= 0.0:
+            lost = crest
+        f -= min(lost, 1.0) * quarter * v / DT
+        out[0] += f
+        out[2] -= twist * qy * f
+    # The wheels' plane over the top edge, and how far the belly is into it.
+    xb = x - belly_lag * along
+    under = slope_x = 0.0
+    for m in range(4):
+        rx, ry = M.arm * (1 if m < 2 else -1), M.arm * (1 if m % 2 == 0 else -1)
+        qx = c * rx - s * ry
+        h = _height(F, z, abs(xb + qx - cx))
+        under += 0.25 * h
+        slope_x += h * qx / (4.0 * M.arm * M.arm)
+    if abs(xb - cx) < 0.6 and abs(y - cy) < hy:
+        share = clip((top - under - slope_x * (cx - xb) - belly_at) / belly_span, 0.0, 1.0)
         if share > 0.0:
             for m in range(4):
-                grip[m] *= 1.0 - B.grip * share
+                grip[m] *= 1.0 - grip_loss * share
             v = math.hypot(vx, vy)
-            weight = P.mass[w, i] * G * share
-            f = min(B.drag * weight, P.mass[w, i] * v / DT) / max(v, 1e-6)
+            f = min(drag * share * G, v / DT) * P.mass[w, i] / max(v, 1e-6)
             out[0] -= f * vx
             out[1] -= f * vy
-            t = min(B.drag * weight * 1.4142 * M.arm, P.moi[w, i] * abs(om) / DT)
-            out[2] -= math.copysign(t, om)
+            t = drag * share * G * P.mass[w, i] * 1.4142 * M.arm
+            out[2] -= math.copysign(min(t, P.moi[w, i] * abs(om) / DT), om)
     return True
 
 
