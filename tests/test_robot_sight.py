@@ -374,8 +374,34 @@ def test_no_robot_is_inside_ours():
     t = follow(tracker, 0.0, 20, (5.0, 4.0)) - 0.04
     (seen,) = tracker.estimate(t, np.array([5.3, 4.0]))
     assert math.dist((seen.x, seen.y), (5.3, 4.0)) == pytest.approx(0.85) and seen.x < 5.3
-    assert len(tracker.estimate(t + 0.5, np.array([5.6, 4.0]))) == 1
-    assert not tracker.estimate(t + 0.5, np.array([5.3, 4.0])) and not tracker.tracks
+    for us in ((5.6, 4.0), (5.3, 4.0), (5.0, 4.0)):
+        (unseen,) = tracker.estimate(t + 0.5, np.array(us))
+        assert math.dist((unseen.x, unseen.y), us) == pytest.approx(0.85)
+
+
+@pytest.mark.parametrize("speed", [1.5, 3.0, 4.5])
+def test_a_robot_that_rams_us_unseen_stays_listed_where_it_hit(speed):
+    tracker, us = SightTracker(SIGHT, 16.5, 8.0), np.array([8.0, 4.0])
+    for k in range(26):
+        t = 0.04 * k
+        tracker.cycle(t, view(6.6 - speed * (1.0 - t), 1), nobody)
+    for k in range(1, 100):
+        listed = tracker.estimate(t + 0.02 * k, us)
+        assert all(math.dist((r.x, r.y), us) > 0.84 for r in listed)
+        if 0.5 < 0.02 * k < 1.2:
+            assert len(listed) == 1 and math.dist((listed[0].x, listed[0].y), (7.1, 4.0)) < 0.3
+    assert not tracker.estimate(t + 2.05, us) and not tracker.tracks
+
+
+def test_a_track_left_beside_us_goes_once_its_place_is_seen_empty():
+    tracker, us = SightTracker(SIGHT, 16.5, 8.0), np.array([8.0, 4.0])
+    t = follow(tracker, 0.0, 25, (7.1, 4.0))
+    assert tracker.estimate(t, us)
+    for _ in range(40):
+        tracker.cycle(t, [], lambda xy: np.full(len(xy), 0.95))
+        listed = tracker.estimate(t, us)
+        t += 0.04
+    assert not listed and not tracker.tracks
 
 
 def test_two_drop_limits():

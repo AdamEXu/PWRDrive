@@ -27,8 +27,6 @@ TWO_VIEWS = 1.2  # m, two cameras' views of one robot lie no farther apart
 OTHERS = 5  # robots on the field besides ours
 STRAY_DENSITY = 0.03  # 1/m^2, detections that fit no track though every robot has one
 OURS = 0.85  # m from our centre to that of a robot touching us
-IN_US = 0.45  # m from our centre: whoever was thought to be here is not
-UNSEEN_S = 0.3  # s without a detection before that counts against a track
 DISPUTED_S = 0.15  # s that two tracks of different colours may be in one place
 COLOURS = ("unread", "red", "blue")  # RobotTracker fuses only what has the same name
 
@@ -298,7 +296,8 @@ class SightTracker(RobotTracker):
                 self.memory[tr.track_id].exist *= 1.0 - self.c.miss_weight * float(p)
 
     def _by(self, t: float, us: np.ndarray | None) -> dict[int, RobotTrack]:
-        """The tracks carried on to ``t``, none of them inside our robot, which stands at ``us``."""
+        """The tracks carried on to ``t``, none of them inside our robot, which stands at ``us``.
+        One that coasts into it has hit it on a side no camera sees, and stops there."""
         out = {}
         for tr in self.tracks:
             now = RobotTrack(tr.track_id, tr.alliance, tr.x, tr.P, tr.t, tr.t_meas, tr.n_updates,
@@ -308,13 +307,12 @@ class SightTracker(RobotTracker):
             if us is None:
                 continue
             gap = float(np.hypot(*(now.pos - us)))
-            if gap < IN_US and t - tr.t_meas > UNSEEN_S:
-                self._forget(tr)
-                del out[tr.track_id]
-            elif gap < OURS:
+            if gap < OURS:
                 off = (now.pos - us) / gap if gap > 1e-6 else np.array([1.0, 0.0])
                 now.x = np.concatenate((us + OURS * off, now.x[2:]))
-        self.tracks = [tr for tr in self.tracks if tr.track_id in out]
+                if t - tr.t_meas > COASTING_S:
+                    now.x[2:] = 0.0
+                    tr.x = now.x.copy()
         return out
 
     def estimate(self, t: float, us: np.ndarray | None = None) -> list[c.DetectedRobot]:
