@@ -423,10 +423,10 @@ row = "LOOP-16"
 tests = ["tests/test_app_loop_parity.py::test_held_and_missed_shot_feedback_wording"]
 file = "pwrdrive/app/cli.py"
 old = '''
-                if mine and ev.data:
+                if mine and ev.data and (self.told is None or ev.data[0] == "manual"):
 '''
 new = '''
-                if ev.data:
+                if ev.data and (self.told is None or ev.data[0] == "manual"):
 '''
 breaks = "the driver is told about another robot's held shot"
 

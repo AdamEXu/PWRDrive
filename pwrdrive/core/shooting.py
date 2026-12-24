@@ -50,7 +50,8 @@ Manual p65: a robot may not launch into its HUB unless its BUMPERS are partially
 within its own ALLIANCE ZONE. That is a rule the referees enforce, not something the robot
 refuses to do — the real robot shoots from wherever it is. So an out-of-zone launch still
 flies and still lands; it just is not scoring-eligible, and under
-``shooting.policy == miss_eject`` it credits a MAJOR foul to the opponent (Table 6-6).
+``shooting.policy == miss_eject`` it credits a MAJOR foul to the opponent (Table 6-6). Only the
+robot named in ``shooting.legal_robot`` holds such a ball back, see ``_strays``.
 
 Determinism (DESIGN §3.1): all randomness draws from an injected ``numpy.Generator`` child
 stream in a documented call order (see ``ShootingSystem.tick``). Flight is analytic, so a
@@ -62,7 +63,7 @@ Purity: mujoco + numpy + config + core only. No renderer, no GL.
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import mujoco
 import numpy as np
@@ -73,6 +74,7 @@ from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
+from pwrdrive.core.passing import INSIDE, MUZZLE, PASS_LONG, PASS_SHORT, Passes
 from pwrdrive.core.scoring import Alliance, FoulLevel
 from pwrdrive.core.shooter import ShooterSystem, wrap_pi
 
@@ -88,6 +90,7 @@ class ShotResult(enum.Enum):
     HELD = "HELD"  # the indexer did NOT feed (ContinuousShooter's two gates, or manual_fire).
 
 
+CROSSING_S = 0.1  # s of driving out of our zone that a launch at the hub leaves room for
 AT_HUB_M = 1.0  # m from the middle of the hub: a point aimed at this near is a shot at the hub
 
 
@@ -107,6 +110,16 @@ class ShotEvent:
     robot: int
     kind: str
     data: tuple = ()
+
+
+@dataclass(frozen=True)
+class Aiming:
+    """What `ShootingConfig.legal_robot` can do from where it is."""
+
+    home: bool = False  # in its zone: it launches at the hub, elsewhere it passes
+    blocked: str = ""  # why no pass can be made from here: "roof", "line", "hub", "close" or "far"
+    held: str = ""  # why the ball at the muzzle did not leave this tick
+    flight: float = 0.0  # s from the muzzle to the target
 
 
 @dataclass
@@ -184,12 +197,27 @@ class ShootingSystem:
                 self._solid_boxes.append((float(cx), float(cy), float(hx), float(hy), 2.0 * hz))
 
         self._model: mujoco.MjModel | None = None
+        self._roofs: list[tuple[float, float, float, float]] = []
+        self._legal = self._sc.legal_robot
+        self._passes: Passes | None = None
+        if self._legal is not None:
+            name = self._alliance_name[self._legal]
+            hubs = np.array([(*np.subtract(h["center"], h["half"][:2]),
+                              *np.add(h["center"], h["half"][:2]))
+                             for h in map(field.hub, ("blue", "red"))])  # fmt: skip
+            self._passes = Passes((field.length, field.width), field.alliance_zone(name),
+                                  name == "red", hubs)  # fmt: skip
 
         self.reset()
 
     def bind_model(self, model: mujoco.MjModel, robot_body_ids: list[int]) -> None:
         """Give the shooter the compiled model (kept for call-site stability)."""
         self._model = model
+        self._roofs = [
+            (*(model.geom_pos[g, :2] - model.geom_size[g, :2]),
+             *(model.geom_pos[g, :2] + model.geom_size[g, :2]))
+            for g in range(model.ngeom) if model.geom(g).name.endswith("_ceiling")
+        ]  # fmt: skip
 
     def reset(self) -> None:
         self._cooldown = np.zeros(self._n, dtype=np.int32)
@@ -197,6 +225,7 @@ class ShootingSystem:
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
         self._aim = np.full((self._n, 2), np.nan)
+        self.aiming = Aiming()
         self.shooter.reset()
 
     def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
@@ -226,6 +255,7 @@ class ShootingSystem:
             for i in range(self._n)
         ]
         self._azimuth = np.array([s.azimuth for s in shots])
+        self._shots = shots
         armed = np.asarray(path_counts, dtype=np.int64) > 0
         return np.array([s.distance for s in shots]), np.array([s.turret for s in shots]), armed
 
@@ -303,6 +333,39 @@ class ShootingSystem:
         x_min, y_min, x_max, y_max = self._field.alliance_zone(self._alliance_name[robot])
         return rx + ax >= x_min and rx - ax <= x_max and ry + ay >= y_min and ry - ay <= y_max
 
+    def _home(self, pose4: np.ndarray, vel: np.ndarray | None) -> bool:
+        """Whether a ball `legal_robot` lets go now may go into its hub, with room to spare."""
+        i, p = self._legal, self._passes
+        rp, (x, _, _, yaw) = self._config.robot_params, pose4[i]
+        reach = 0.5 * (rp.bumper_length * abs(np.cos(yaw)) + rp.bumper_width * abs(np.sin(yaw)))
+        leaving = 0.0 if vel is None else max(float(vel[i, 0]) * (-1.0 if p.red else 1.0), 0.0)
+        return bool(p.depth(x) - reach + INSIDE + CROSSING_S * leaving < p.line)
+
+    def _aim_legally(self, pose4: np.ndarray, vel: np.ndarray | None) -> None:
+        """Outside its zone `legal_robot` aims a pass, unless it was given a point to aim at."""
+        i, p = self._legal, self._passes
+        x, y = (float(v) for v in pose4[i, :2])
+        home, to, blocked = self._home(pose4, vel), p.landing(x, y), ""
+        if np.isnan(self._aim[i, 0]) and not home:
+            self._aim[i] = to or p.next_landing(x, y)
+        if not home:
+            if any(x0 - MUZZLE < x < x1 + MUZZLE and y0 < y < y1 for x0, y0, x1, y1 in self._roofs):
+                blocked = "roof"
+            elif to is None:
+                blocked = "line" if p.depth(x) < p.outside + INSIDE else "hub"
+        self.aiming = Aiming(home, blocked)
+
+    def _strays(self, robot: int, p0: np.ndarray, v0: np.ndarray) -> bool:
+        """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
+        there."""
+        if robot != self._legal or self.aiming.home:
+            return False
+        down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
+        if down is None:
+            return True
+        t = np.linspace(0.0, down, 40)[:, None]
+        return not self._passes.pass_lands(p0[:2] + v0[:2] * t)
+
     def _turret_distance_to_hub(self, pose4: np.ndarray, robot: int) -> float:
         pnt = self._turret_point(pose4, robot)
         target = np.array(
@@ -366,11 +429,23 @@ class ShootingSystem:
         omega = np.zeros(self._n) if yaw_rate is None else np.asarray(yaw_rate, dtype=float)
         self._yaw_rate = omega
         self._aim[:] = np.nan if aim is None else aim
+        given = ~np.isnan(self._aim[:, 0])
+        if self._legal is not None:
+            self._aim_legally(pose4, vel)
         if seen is None:
             seen = np.column_stack((np.zeros((self._n, 2)) if vel is None else vel, omega))
         dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), seen)
         if powered:
             self.shooter.update(dist, bearing, armed)
+        if self._legal is not None:
+            shot, now = self._shots[self._legal], self.aiming
+            blocked = now.blocked
+            if not (now.home or blocked):
+                if shot.why == aiming.TOO_FAR and shot.miss > PASS_SHORT:
+                    blocked = "far"
+                elif shot.why == aiming.TOO_CLOSE and shot.miss > PASS_LONG:
+                    blocked = "close"
+            self.aiming = replace(now, blocked=blocked, flight=shot.flight)
 
         # 1) Move every ball in the air along its arc; resolve the ones whose arc ended.
         events.extend(self._advance_flights(data, tick, fsm))
@@ -378,7 +453,7 @@ class ShootingSystem:
         # 2) Process fire requests, in the order the intake produced them (robot index order).
         for req in fire_requests:
             i = req.robot
-            if not np.isnan(self._aim[i, 0]) and not bool(shoot[i]):
+            if given[i] and not bool(shoot[i]):
                 continue
             # manual_fire gate: a ready ball only leaves when the trigger is asserted.
             if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):
@@ -390,6 +465,8 @@ class ShootingSystem:
             )
             if result is not ShotResult.NONE:
                 events.append(ShotEvent(tick, i, result.value, data=result_data))
+            if result is ShotResult.HELD and i == self._legal:
+                self.aiming = replace(self.aiming, held=str(result_data[0]))
             if self._pending_foul is not None:
                 robot, opp = self._pending_foul
                 events.append(ShotEvent(tick, robot, "FOUL_G407", data=(opp, 15)))
@@ -558,11 +635,12 @@ class ShootingSystem:
     ) -> tuple[ShotResult, tuple]:
         """Feed one ready front ball, or don't. Returns ``(result, event_data)``:
           * FIRED -> ``(ball, arrival_tick, accurate)``, the ball left the muzzle;
-          * HELD  -> ``(reason,)``, the indexer did not feed (``"spinup"`` / ``"aim"``);
+          * HELD  -> ``(reason,)``, the indexer did not feed;
           * NONE  -> fire-rate cooldown or shooting disabled in config.
 
-        The two HELD reasons are the two conditions in ContinuousShooter.java:115-123, and
-        there are no others: the real robot has nothing that refuses a shot on position.
+        ``"spinup"`` and ``"aim"`` are the two conditions in ContinuousShooter.java:115-123; the
+        real robot has nothing that refuses a shot on position. ``shooting.legal_robot`` has: the
+        reasons in ``Aiming.blocked``, and ``"stray"``, a ball that would land somewhere else.
         """
         if not self._sc.enabled:
             return ShotResult.NONE, ()
@@ -571,6 +649,9 @@ class ShootingSystem:
         # The ball must actually be the front of the path (defensive; the intake guarantees it).
         if not self._fuel.hoppers[robot] or self._fuel.hoppers[robot][0] != ball:
             return ShotResult.NONE, ()
+
+        if robot == self._legal and self.aiming.blocked == "roof":
+            return ShotResult.HELD, ("roof",)
 
         # ContinuousShooter.java:115-120 — the indexer runs only when the turret is within
         # kTurretOffByMs of its goal AND both wheels are inside kShooterVelocityTolerance.
@@ -584,7 +665,6 @@ class ShootingSystem:
             if not self.shooter.aim_ready()[robot] or abs(off) > self._config.shooter.aim_tolerance:
                 return ShotResult.HELD, ("aim",)
 
-        self._cooldown[robot] = self._cooldown_ticks
         p0, azimuth = self.muzzle(pose4, robot)
         opening = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
         speed = self.shooter.exit_speed(robot, float(opening[2]) - float(p0[2]))
@@ -592,6 +672,9 @@ class ShootingSystem:
         if vel is not None:
             # The ball leaves the robot carrying the robot's own motion.
             v0 = v0 + np.array([float(vel[robot, 0]), float(vel[robot, 1]), 0.0])
+        if self._strays(robot, p0, v0):
+            return ShotResult.HELD, (self.aiming.blocked or "stray",)
+        self._cooldown[robot] = self._cooldown_ticks
         self.shooter.on_shot(robot)
 
         passes, t_open, off = ballistics.opening_pass(
@@ -624,7 +707,8 @@ class ShootingSystem:
         self._notify_fired(robot, fired)
         if not at_hub and not passes:
             return ShotResult.FIRED, (fired, -1, False)
-        if self._sc.policy is ShotPolicy.MISS_EJECT and not in_zone and match_running:
+        fouls = self._sc.policy is ShotPolicy.MISS_EJECT or robot == self._legal
+        if fouls and not in_zone and match_running:
             opponent = self._alliance[robot].opponent
             fsm.score.register_foul(opponent, FoulLevel.MAJOR)
             self._pending_foul = (robot, opponent.value)

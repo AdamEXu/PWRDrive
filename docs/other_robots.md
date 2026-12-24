@@ -7,6 +7,7 @@ function, `drive.part`, gives every command, in MuJoCo (`others/crew.py`) and in
 
 `others.strength` in the config turns them on: 0 the simple drivers from before, 0.2 weak, 0.5 a usual
 qualification match, 1 strong. Each driver is as good as that give or take 0.13, by the seed.
+`configs/fsd.toml` and `configs/battleroom-boxes.toml` set 0.5; `pwrdrive run --others 0.8` sets it for one run.
 
 ## In a batch of worlds
 
@@ -79,7 +80,7 @@ of all robot time. Chance gives a gap like that about 1 time in 11.
 
 ## Speed
 
-World steps a second on omarchy with 3 threads while other work kept it busy (load 45), strength 0.5,
+World steps a second on a 16-thread Linux PC, using 3 threads while other work kept it busy (load 45), strength 0.5,
 all six robots driven. Compare within a row; an idle machine is faster.
 
 | worlds | | step alone | with the drivers |

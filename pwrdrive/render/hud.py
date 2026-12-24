@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import numba as nb
 import numpy as np
 
 # AUTO ends 20 s into the match (match.AUTO_DURATION). Kept as a local literal so the HUD
@@ -79,6 +80,7 @@ _ACCENT_WARN = (235, 205, 55)  # yellow — match over / attention
 _BANNER_BG = (10, 11, 15)
 _FSD = (80, 220, 255)
 _FSD_PANEL_H = 66
+_TAG_DY = (20, -40, 42, -62)  # px from a goal to its label, the first that is free
 
 # The keybinding/help overlay text (deliverable 3). One line each; the mechanism-legality
 # lines spell out what the real game requires so a first-time driver isn't guessing.
@@ -203,6 +205,18 @@ class HudOverlayState:
     fsd_robot: tuple = ()
 
 
+_MASKS = (0xFF0000, 0xFF00, 0xFF, 0)  # of the window
+_TEXTS_KEPT = 512
+
+
+@nb.njit("void(u1[:, :, :], u4[:, ::1])", cache=True, nogil=True)
+def _pack(rgb, out):
+    for y in range(rgb.shape[0]):
+        for x in range(rgb.shape[1]):
+            r, g, b = np.uint32(rgb[y, x, 0]), np.uint32(rgb[y, x, 1]), np.uint32(rgb[y, x, 2])
+            out[y, x] = (r << np.uint32(16)) | (g << np.uint32(8)) | b
+
+
 class HudRenderer:
     """Composites the match HUD onto a top-down RGB frame using pygame fonts (offscreen).
 
@@ -235,10 +249,30 @@ class HudRenderer:
         self._field_wid = field_width
         self._margin = margin
         self._world_marks = world_marks
+        self._texts: dict[tuple, object] = {}
         self._font_big = pygame.font.SysFont("monospace", 48, bold=True)
         self._font_med = pygame.font.SysFont("monospace", 26, bold=True)
         self._font_small = pygame.font.SysFont("monospace", 18)
         self._font_tiny = pygame.font.SysFont("monospace", 15)
+
+    def _text(self, font, text: str, color):
+        from pwrdrive.render import FONT_LOCK
+
+        key = font, text, tuple(color)
+        if key not in self._texts:
+            if len(self._texts) >= _TEXTS_KEPT:
+                self._texts.clear()
+            with FONT_LOCK:  # SDL_ttf thread safety: HUD renders on a pipeline worker thread
+                self._texts[key] = font.render(text, True, color)
+        return self._texts[key]
+
+    def _surface(self, frame: np.ndarray):
+        """What `surfarray.make_surface` gives, without holding Python's lock over the pixels."""
+        h, w = frame.shape[:2]
+        surf = self._pygame.Surface((w, h), 0, 32, _MASKS)
+        pixels = np.frombuffer(surf.get_buffer(), np.uint32).reshape(h, -1)
+        _pack(frame, pixels)
+        return surf
 
     def _world_to_px(self, w: int, h: int, x: float, y: float) -> tuple[int, int]:
         """World (x, y) -> frame pixel for the top-down ortho camera (core.model fovy
@@ -260,10 +294,7 @@ class HudRenderer:
         return f"{s // 60}:{s % 60:02d}"
 
     def _blit_text(self, surf, text, font, color, pos, *, right=False, center=False):
-        from pwrdrive.render import FONT_LOCK
-
-        with FONT_LOCK:  # SDL_ttf thread safety: HUD renders on a pipeline worker thread
-            img = font.render(text, True, color)
+        img = self._text(font, text, color)
         rect = img.get_rect()
         if right:
             rect.topright = pos
@@ -353,9 +384,8 @@ class HudRenderer:
         This is the hot path for the decoupled pipeline (render/pipeline.py): the app
         blits the surface as-is, skipping the surface->array->surface round-trip (two
         full-frame copies of a 1600x900 frame, several ms of GIL-holding CPU per frame)."""
-        pg = self._pygame
         h, w = frame.shape[:2]
-        surf = pg.surfarray.make_surface(np.transpose(frame, (1, 0, 2)))
+        surf = self._surface(frame)
 
         m = state.match
         ov = overlay or HudOverlayState()
@@ -403,7 +433,10 @@ class HudRenderer:
 
         # --- shot refusal/miss reason (above the hopper panel; never a silent no-op) ---
         if ov.shot_msg:
-            self._shot_msg_panel(surf, 8, h, w, state, ov.shot_msg)
+            over = 0  # in a narrow window the self-driving panels are above the robots panel
+            if ov.fsd_status and w - (616 if source_labels else 476) < 560:
+                over = _FSD_PANEL_H + 40
+            self._shot_msg_panel(surf, 8, h - over, w, state, ov.shot_msg)
 
         # --- match-phase communication banners (UX pass, deliverable 1) ----------------
         # These are the load-bearing first-run fix: the driver must know what AUTO is
@@ -472,12 +505,17 @@ class HudRenderer:
             px = [self._world_to_px(w, h, float(x), float(y)) for x, y in ov.fsd_path]
             pg.draw.lines(surf, (10, 30, 40), False, px, 9)
             pg.draw.lines(surf, _FSD, False, px, 5)
-        for k, (x, y, label) in enumerate(ov.fsd_goals):
-            at = self._world_to_px(w, h, float(x), float(y))
-            color = _FSD if k == 0 else _DIM
+        goals = [(self._world_to_px(w, h, float(x), float(y)), label, _DIM if k else _FSD)
+                 for k, (x, y, label) in enumerate(ov.fsd_goals)]  # fmt: skip
+        for at, _, color in goals:
             pg.draw.circle(surf, (10, 30, 40), at, 17, 7)
             pg.draw.circle(surf, color, at, 15, 3)
-            self._tag(surf, label, color, (at[0], at[1] + 20))
+        taken = []
+        for at, label, color in goals:
+            spots = [self._tag_rect(surf, label, (at[0], at[1] + dy)) for dy in _TAG_DY]
+            rect = next((r for r in spots if r.collidelist(taken) < 0), spots[0])
+            taken.append(rect)
+            self._tag(surf, label, color, (at[0], rect.y))
 
     def _fsd_robot(self, surf, w, h, xy) -> None:
         """Rings our robot, over the panels: they cover the trenches."""
@@ -490,10 +528,14 @@ class HudRenderer:
 
     def _tag(self, surf, text: str, color, at: tuple[int, int]) -> None:
         """Small text on its own backing, centred on `at`, for labels over the field."""
+        rect = self._tag_rect(surf, text, at)
+        self._panel(surf, tuple(rect), 210)
+        self._blit_text(surf, text, self._font_tiny, color, (rect.x + 5, rect.y + 1))
+
+    def _tag_rect(self, surf, text: str, at: tuple[int, int]):
         width = self._text_w(self._font_tiny, text) + 10
         x = min(max(at[0] - width // 2, 0), surf.get_width() - width)
-        self._panel(surf, (x, at[1], width, 20), 210)
-        self._blit_text(surf, text, self._font_tiny, color, (x + 5, at[1] + 1))
+        return self._pygame.Rect(x, at[1], width, 20)
 
     def _fsd_panel(self, surf, x: int, bottom: int, room: int, ov: HudOverlayState) -> None:
         """What self-driving does and why."""

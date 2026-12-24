@@ -7,10 +7,11 @@ import time
 import numpy as np
 import pytest
 
-from pwrdrive.app.cli import main
+from pwrdrive.app.cli import _build_sources, main
 from pwrdrive.config import Config, load_config
 from pwrdrive.config.models import OthersConfig
 from pwrdrive.control.scripted import ScriptedSource
+from pwrdrive.control.source import IdleSource
 from pwrdrive.core.sim import Sim
 from pwrdrive.fsd.rig import CONFIG, Rig
 from pwrdrive.others.crew import Crew, OtherDriver
@@ -137,6 +138,15 @@ def test_without_the_setting_the_old_drivers_play_and_a_header_does_not_change()
     old, new = Rig(0, c).sources[1:], Rig(0, config(0.5)).sources[1:]
     assert {type(s) for s in old} == {ScriptedSource}
     assert {type(s) for s in new} == {OtherDriver}
+
+
+def test_the_owners_parked_robots_play_unless_the_strength_is_0():
+    c = load_config("configs/battleroom-boxes.toml")
+    assert [type(s) for s in _build_sources(c, None)[1:]] == [OtherDriver] * 5
+    c = c.model_copy(update={"others": OthersConfig(strength=0.0)})
+    assert [type(s) for s in _build_sources(c, None)[1:]] == [
+        ScriptedSource, IdleSource, ScriptedSource, ScriptedSource, IdleSource
+    ]  # fmt: skip
 
 
 def test_a_recorded_match_runs_again_from_its_controls(tmp_path):

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.app.pacing import Pacer
 from pwrdrive.config import Config, load_config, render_meshes_explicit
 from pwrdrive.config.models import ControlSource as ControlSourceKind
 from pwrdrive.config.models import OthersConfig
@@ -265,8 +266,9 @@ def _build_sources(
       * ``human`` whose pad slot has a controller CONNECTED -> that slot's HidSource.
       * any other ``human`` -> the keyboard, first such robot only (so the sim is drivable
         at a desk whether or not hardware is plugged in); the rest idle.
-      * ``scripted`` -> the placeholder policy, or with ``others.strength`` above 0 a driver of
-        ``pwrdrive.others``, dealt from ``seed`` (the config's, unless the sim is reset to another).
+      * not ``human``, with ``others.strength`` above 0 -> a driver of ``pwrdrive.others``, dealt
+        from ``seed`` (the config's, unless the sim is reset to another).
+      * ``scripted`` -> the placeholder policy.
       * else -> idle.
 
     Called again whenever the manager's connection set changes, so a pad appearing takes the
@@ -285,7 +287,7 @@ def _build_sources(
                 keyboard_assigned = True
             else:
                 sources.append(IdleSource())
-        elif entry.control == ControlSourceKind.SCRIPTED and crew is not None:
+        elif crew is not None:
             sources.append(crew.source(i))
         elif entry.control == ControlSourceKind.SCRIPTED:
             sources.append(ScriptedSource(config.robot_params, str(entry.alliance.value)))
@@ -554,11 +556,16 @@ class ShotFeedback:
         self._hub_xy = {a: tuple(field.hub(a)["center"]) for a in ("red", "blue")}
         self._feedback_robots = set(feedback_robots)
         self.fire_key: str | None = None  # what the driver fires with, if balls wait for it
+        self.told = None  # a `ShooterLine`, which says all the time what the shooter does
         self.reset()
 
     def reset(self) -> None:
         self._msg: str | None = None
         self._msg_until = -1.0
+        self._miss: str | None = None
+        self._line: str | None = None
+        if self.told is not None:
+            self.told.reset()
         self._flashes: list[tuple[float, float, float]] = []  # (x, y, expiry)
         self._tracers: dict[int, tuple[float, float, float, float, int, int]] = {}
         self._hub_until = [-1.0, -1.0]  # per alliance idx [RED, BLUE]
@@ -631,7 +638,7 @@ class ShotFeedback:
             mine = int(getattr(ev, "robot", -1)) in self._feedback_robots
             # HELD: the indexer didn't feed this tick. data is (reason,).
             if kind == "HELD":
-                if mine and ev.data:
+                if mine and ev.data and (self.told is None or ev.data[0] == "manual"):
                     self._msg = self._reason_msg(int(ev.robot), str(ev.data[0]))
                     self._msg_until = now + self._MSG_SECS
             elif kind == "MISSED":
@@ -639,7 +646,7 @@ class ShotFeedback:
                 self._tracers.pop(int(ev.data[0]), None)
                 self._fired_by.pop(int(ev.data[0]), None)
                 if mine and len(ev.data) >= 3:
-                    self._msg = self._miss_msg(float(ev.data[1]), float(ev.data[2]))
+                    self._msg = self._miss = self._miss_msg(float(ev.data[1]), float(ev.data[2]))
                     self._msg_until = now + self._MSG_SECS
             elif kind == "FOUL_G407":
                 if mine:
@@ -666,10 +673,16 @@ class ShotFeedback:
                     # hub isn't active this shift (manual p44), or G407 — and G407 already
                     # gets its own message off the foul event, so this is the hub case.
                     robot = self._fired_by.pop(ball, None)
-                    if robot is not None and self._hub_inactive(state, idx):
+                    dead = self.told is None and self._hub_inactive(state, idx)
+                    if robot is not None and dead:
                         self._msg = self._inactive_hub_msg()
                         self._msg_until = now + self._MSG_SECS
                 self._fired_by.pop(ball, None)
+
+    def tell(self, state, pulled: bool, running: bool) -> None:
+        self._line = self.told.line(state, pulled, running)
+        if self._msg == self._miss and (self._line or "").startswith("HOLDING"):
+            self._msg_until = -1.0
 
     def snapshot(self, now: float, tick: int) -> dict:
         """The shot-feedback fields for this frame's HudOverlayState (all world-space)."""
@@ -689,7 +702,7 @@ class ShotFeedback:
                 hx, hy = self._hub_xy[name]
                 hub_pulses.append((hx, hy, (self._hub_until[idx] - now) / self._HUB_SECS, idx))
         return {
-            "shot_msg": self._msg if self._msg_until > now else None,
+            "shot_msg": self._msg if self._msg_until > now else self._line,
             "muzzle_flashes": flashes,
             "tracers": tuple(tracers),
             "hub_pulses": tuple(hub_pulses),
@@ -929,7 +942,9 @@ def run_windowed(
 
     by_trigger = fsd or stick is not None
     if by_trigger:
-        shooting = config.shooting.model_copy(update={"manual_fire": True})
+        ours = next((i for i, e in enumerate(config.robots)
+                     if e.control == ControlSourceKind.HUMAN), None)  # fmt: skip
+        shooting = config.shooting.model_copy(update={"manual_fire": True, "legal_robot": ours})
         config = config.model_copy(update={"shooting": shooting})
     visual = _try_build_visual(config)
 
@@ -959,9 +974,21 @@ def run_windowed(
     state = sim.reset(config.seed)
     td_w, td_h = config.render.width, config.render.height
 
+    human_robots = [i for i, e in enumerate(config.robots) if e.control == ControlSourceKind.HUMAN]
+    # What there is to compile, on the first run ever, is compiled before there is a window.
+    import pwrdrive.render.hud  # noqa: F401
+
+    self_driving = None
+    if fsd and human_robots:
+        from pwrdrive.fsd.switch import Switch
+
+        self_driving = Switch(sim, human_robots[0])
+        self_driving.warm_up(state)
+    if config.others.strength:
+        Crew(config, config.seed)
+
     screen = pygame.display.set_mode((td_w + (panel_w if show_feeds else 0), td_h))
     pygame.display.set_caption("PWRDrive")
-    clock = pygame.time.Clock()
 
     # Turn the run loop once before ANY joystick call. Constructing the ControllerManager
     # below calls backend.init() -> pygame.joystick.init(), which is this process's first
@@ -1024,7 +1051,6 @@ def run_windowed(
     # Human-driven robot indices (keyboard/pad). Used for the shot-feedback attribution AND
     # the "YOU" find-your-robot chevron drawn over each of them (reviewer: nothing said which
     # robot was yours). Alliance index per robot for the chevron tint.
-    human_robots = [i for i, e in enumerate(config.robots) if e.control == ControlSourceKind.HUMAN]
     alliance_names = sim.robot_alliance_names
     you_idx = [(i, 0 if alliance_names[i] == "red" else 1) for i in human_robots]
 
@@ -1035,17 +1061,17 @@ def run_windowed(
         sim.robot_alliance_names,
         human_robots,
     )
-    self_driving = trigger = None
-    if fsd and human_robots:
-        from pwrdrive.fsd.switch import Switch
-
-        self_driving = Switch(sim, human_robots[0])
-        self_driving.warm_up(state)
+    trigger = None
+    if self_driving is not None:
         trigger = self_driving.trigger
     elif by_trigger and human_robots:
         from pwrdrive.fakerobot.dash_feed import drive_state
 
         trigger = Trigger(config, human_robots[0])
+    if trigger is not None:
+        from pwrdrive.app.shooter_line import ShooterLine
+
+        shots.told = ShooterLine(sim, trigger.robot)
     t_start = pygame.time.get_ticks() / 1000.0
     _print_control_summary(config, sources, manager)
     if manager is not None:
@@ -1133,6 +1159,7 @@ def run_windowed(
     panel_surf = None
     running = True
     frame_i = 0
+    pacer = Pacer()
     try:
         while running:
             now = pygame.time.get_ticks() / 1000.0 - t_start
@@ -1249,6 +1276,11 @@ def run_windowed(
             if self_driving is not None and self_driving.engaged:
                 shot_events = [e for e in shot_events if tuple(e.data) != ("manual",)]
             shots.consume(shot_events, state, now)
+            if trigger is not None:
+                driven = self_driving is not None and self_driving.engaged
+                pulled = bool(controls.intake_active[trigger.robot] if driven
+                              else controls.shoot[trigger.robot])  # fmt: skip
+                shots.tell(state, pulled, driven or trigger.running)
             you_markers = tuple(
                 (float(state.robot_pose[i, 0]), float(state.robot_pose[i, 1]), a)
                 for i, a in you_idx
@@ -1264,11 +1296,11 @@ def run_windowed(
             pipeline.publish(state, labels=labels, toasts=toasts, overlay=overlay)
             pipeline.check_health()
 
-            # Frames arrive as pygame Surfaces; .convert() once per NEW frame makes the
-            # 50 Hz re-blits of a cached frame cheap (display-format match).
+            # Frames arrive as pygame Surfaces; one that is not in the window's format is converted
+            # once per NEW frame, which makes the 50 Hz re-blits of a cached frame cheap.
             pkt = pipeline.topdown_frames.take()
             if pkt is not None:
-                td_surf = pkt.payload.convert()
+                td_surf = _for_window(pkt.payload, screen)
             if td_surf is not None:
                 screen.blit(td_surf, (0, 0))
 
@@ -1281,7 +1313,7 @@ def run_windowed(
             if show_feeds:
                 ppkt = pipeline.panel_frames.take()
                 if ppkt is not None:
-                    panel_surf = ppkt.payload.convert()
+                    panel_surf = _for_window(ppkt.payload, screen)
                 if help_up:
                     screen.fill((6, 7, 10), (td_w, 0, panel_w, td_h))
                 elif panel_surf is not None:
@@ -1291,7 +1323,7 @@ def run_windowed(
             # by the HUD worker via the overlay — no main-thread SDL_ttf here.)
 
             pygame.display.flip()
-            clock.tick(TICK_HZ)
+            pacer.tick(TICK_HZ)
             frame_i += 1
     finally:
         recorder.close()
@@ -1303,6 +1335,11 @@ def run_windowed(
             perception_stack.close()
         pipeline.close()
         pygame.quit()
+
+
+def _for_window(surf, screen):
+    same = surf.get_bitsize() == screen.get_bitsize() and surf.get_masks() == screen.get_masks()
+    return surf if same and not surf.get_flags() else surf.convert()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1352,7 +1389,7 @@ def main(argv: list[str] | None = None) -> int:
         "--others",
         type=float,
         metavar="STRENGTH",
-        help="how well the scripted robots play, from 0 (nearly idle) to 1 (strong), instead of "
+        help="how well the other robots play, from 0 (nearly idle) to 1 (strong), instead of "
         "the config's others.strength",
     )
     run_p.add_argument(

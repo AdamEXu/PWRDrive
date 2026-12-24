@@ -39,8 +39,8 @@ new_tests = 110
 [meta.counts]
 EXISTING = 91
 NEW = 97
-BYTE = 12
-ABSENT = 2
+BYTE = 11
+ABSENT = 3
 
 # Version 2 of this ledger, confirmed by an independent count in the round-2 review.
 [meta.counts_v2]
@@ -124,6 +124,7 @@ tranche_2_baseline_test_due_P1 = 7
 # edited them. Until a file's [first_edit] phase it must stay at the recorded blob. The three files of
 # delta D-2 are not here: P0 restored them, and they stay byte identical until F-BUMP-Y.
 [inherited]
+".github/workflows/ci.yml" = { blob = "deleted", reason = "the project has no CI" }
 "pwrdrive/app/cli.py" = { blob = "18ab3385898d061b1ba05d1186ea751c458ced3d", reason = "merge of the read-only flightstick source as staged for Gate 0 (083b7e0): --flightstick" }
 "pwrdrive/config/models.py" = { blob = "86e2254411f32ff415bd9587b1447dde9b49c9ff", reason = "delta D-1 (48d76b0): two routing keys" }
 "pyproject.toml" = { blob = "39890370ad61d4130b8986ebf8c2c425596e415b", reason = "hidapi for the stick, the dash branch's dependencies" }
@@ -181,6 +182,12 @@ file = "tests/test_fakerobot.py"
 phase = "P0"
 how = "edits"
 reason = "test_nt_roundtrip_topic_tree_and_pose_provenance waits for x, y and yaw together before asserting: a race, not a changed expectation. Ports are free ones, not 16000 upwards in every process, so that two runs do not hear each other. The rate test's client reads every 10 ms: at ntcore's default of 100 ms it counted its own reads, about 10 against a limit of 10"
+
+[[test_edit]]
+file = "tests/test_polish.py"
+phase = "P0"
+how = "edits"
+reason = "the test that the CI workflow exists went with the workflow"
 
 [[test_edit]]
 file = "tests/test_record_replay.py"
@@ -876,16 +883,17 @@ asserts = "ESC ends the loop; recorder closed (file readable), NT port free, wor
 id = "LOOP-01"
 class = "NEW"
 classification = "PRESERVE"
-capability = "Loop paces to 50 Hz with pygame Clock; no catch up, so a slow tick makes the sim run slower than real time"
+capability = "Loop paces to 50 Hz on the wall clock, one step per iteration; a slow tick is made up by slightly short ones, within a bound"
 impl = [
-  "pwrdrive/app/cli.py:1175",
+  "pwrdrive/app/cli.py:1278",
+  "pwrdrive/app/pacing.py:24",
 ]
 existing = []
-note = "The base pacing stays the default of plain `pwrdrive run`. The paced loop is a new flag (SPEC 5.3)."
+note = "The owner asked for real-time pacing in plain `pwrdrive run`, in place of the base's loop that never caught up."
 [[row.new]]
-id = "tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up"
+id = "tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result"
 due = "P0"
-asserts = "with an injected 30 ms tick the plain loop does not run extra steps afterwards (the base behaviour, pinned)"
+asserts = "after a tick 50 ms late the loop still takes one step per iteration, is back on time within 20 ticks, and every state is the one of a run with no late tick"
 
 [[row]]
 id = "LOOP-02"
@@ -3684,18 +3692,11 @@ byte = [
 
 [[row]]
 id = "PRF-08"
-class = "BYTE"
-classification = "PRESERVE"
-capability = "CI: full suite on macOS, headless core subset on ubuntu without GL"
-impl = [
-  ".github/workflows/ci.yml:29",
-]
-existing = [
-  "tests/test_polish.py::test_ci_workflow_present_and_headless",
-]
-byte = [
-  ".github/workflows/ci.yml",
-]
+class = "ABSENT"
+classification = "ABSENT"
+capability = "There is NO CI: the workflow of a22e8e9 was removed on purpose, the checks are run by hand"
+impl = []
+existing = []
 
 [[row]]
 id = "PRF-09"

@@ -484,6 +484,15 @@ def test_home_and_empty_it_no_longer_says_that_it_passes(rig):
     assert pilot.doing(rig.state)[0].startswith("Passing")
 
 
+@pytest.mark.parametrize("side", SIDES)
+def test_it_stops_saying_scoring_the_moment_shots_stop_counting(side):
+    for elapsed, scoring in ((32.5, True), (33.5, False)):
+        rig = at(side, elapsed, True)
+        pilot, tick = rig.pilot, int(rig.state.tick)
+        pilot._last_score, pilot._last_pass, pilot.plan = tick, tick - 500, Plan.SCORE
+        assert (pilot.doing(rig.state)[0] == "Scoring") == scoring
+
+
 def test_the_window_says_whose_hub_it_is_and_why_the_robot_does_what_it_does(rig):
     rig.pilot.disengage()
     assert overlay(rig.pilot, rig.state) == {}

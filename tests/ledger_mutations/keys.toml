@@ -654,35 +654,22 @@ breaks = "any key ends the loop"
 
 [[mutation]]
 row = "LOOP-01"
-tests = ["tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up", "tests/test_loop_pacing.py::test_the_real_pygame_clock_never_runs_the_sim_ahead_or_makes_up_a_stall"]
+tests = ["tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result"]
 file = "pwrdrive/app/cli.py"
 old = '''
             state = sim.step(controls)
-            recorder.record(frame_i'''
+            if self_driving is not None'''
 new = '''
             owed = int((pygame.time.get_ticks() / 1000.0 - t_start) * TICK_HZ) - frame_i
             for _ in range(max(0, min(owed, 5))):
                 sim.step(controls)
             state = sim.step(controls)
-            recorder.record(frame_i'''
-breaks = "after a slow tick the loop runs the steps it missed"
+            if self_driving is not None'''
+breaks = "after a slow tick the loop runs the steps it missed at once"
 
 [[mutation]]
 row = "LOOP-01"
-tests = ["tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up"]
-file = "pwrdrive/app/cli.py"
-old = '''
-            clock.tick(TICK_HZ)
-'''
-new = '''
-            late = (pygame.time.get_ticks() / 1000.0 - t_start) * TICK_HZ > frame_i + 1
-            clock.tick(0 if late else TICK_HZ)
-'''
-breaks = "after a slow tick the loop stops waiting until it is back on time"
-
-[[mutation]]
-row = "LOOP-01"
-tests = ["tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up"]
+tests = ["tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result"]
 file = "pwrdrive/app/cli.py"
 old = '''
 TICK_HZ = 50'''
@@ -692,15 +679,30 @@ breaks = "the loop runs at 60 Hz"
 
 [[mutation]]
 row = "LOOP-01"
-tests = ["tests/test_loop_pacing.py::test_base_loop_takes_one_step_per_iteration_and_never_catches_up", "tests/test_loop_pacing.py::test_the_real_pygame_clock_never_runs_the_sim_ahead_or_makes_up_a_stall"]
-file = "pwrdrive/app/cli.py"
+tests = ["tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result", "tests/test_loop_pacing.py::test_sleeping_too_long_costs_no_time", "tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short"]
+file = "pwrdrive/app/pacing.py"
 old = '''
-            state = sim.step(controls)
-            recorder.record(frame_i'''
+        self._due += period'''
 new = '''
-            if (pygame.time.get_ticks() / 1000.0 - t_start) * TICK_HZ > frame_i + 2:
-                frame_i += 1
-                sim.step(controls)
-            state = sim.step(controls)
-            recorder.record(frame_i'''
-breaks = "a loop that is more than a tick late takes two steps per iteration until it is back"
+        self._due = self._started + period'''
+breaks = "each wait counts from the previous tick, so lost time stays lost"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short"]
+file = "pwrdrive/app/pacing.py"
+old = '''
+start = max(self._due, self._started + period / MAX_SPEED_UP)'''
+new = '''
+start = self._due'''
+breaks = "after a slow tick the loop does not wait until it is back on time"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_a_long_stall_is_given_up_except_for_the_bound", "tests/test_loop_pacing.py::test_a_machine_that_cannot_keep_up_runs_evenly_slow_and_owes_only_the_bound"]
+file = "pwrdrive/app/pacing.py"
+old = '''
+        self._due = max(self._due, self._started - MAX_BEHIND_S)'''
+new = '''
+        pass'''
+breaks = "every stall is made up in full, however long"

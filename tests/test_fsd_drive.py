@@ -258,15 +258,16 @@ def test_engaging_from_standstill_is_accepted_and_the_robot_moves_off(b):
 
 
 @pytest.mark.build("box")
-def test_engaging_without_a_plan_yet_is_accepted_and_holds_still(b, monkeypatch):
+def test_engaging_without_a_plan_yet_is_accepted_and_holds_still(make, monkeypatch):
     monkeypatch.setattr(Pilot, "_pick", lambda *a: None)
-    b.engage()
+    b = make().teleop().engage()
     b.run(25)
-    assert b.engaged and b.drive == Drive.FSD and b.log[c.PATH] == []
+    assert b.engaged and b.drive == Drive.FSD and {v for _, v in b.log[c.PATH]} == {b""}
     assert np.abs(b.m.state.robot_last_controls[0]).max() == 0.0
     monkeypatch.undo()
-    b.run(3)
-    assert b.engaged and b.log[c.PATH] and np.abs(b.m.state.robot_last_controls[0]).max() > 0.0
+    b.run(c.PATH_LOOPS)
+    assert b.engaged and b.log[c.PATH][-1][1]
+    assert np.abs(b.m.state.robot_last_controls[0]).max() > 0.0
 
 
 @pytest.mark.build("box")
@@ -383,36 +384,104 @@ def test_a_reset_and_the_end_of_the_match_end_it_in_the_tick_the_robot_is_parked
 
 
 @pytest.mark.build("box")
-def test_the_path_starts_at_the_robot_and_is_cleared_when_it_ends(b):
-    assert b.log[c.PATH] == []
-    b.engage()
-    entered = b.log[c.STATE][-1][0]
+def test_the_path_starts_at_the_robot_and_goes_on_whoever_drives(b):
     b.run(60)
-    path = b.log[c.PATH]
-    assert path[0][0] == entered
-    assert set(np.diff([t for t, _ in path])) == {c.PATH_LOOPS * 20_000}
-    for _, v in path:
+    b.engage()
+    b.run(60)
+    b.press()
+    b.run(60)
+    human = next(t for t, v in b.log[c.STATE] if c.unpack_state(v)[0] == Drive.HUMAN)
+    path, motion = [(t, v) for t, v in b.log[c.PATH] if t >= human], dict(b.log[c.MOTION])
+    for t, v in path:
         points = np.array(c.unpack_path(v))
         assert len(points) == c.PATH_POINTS and len(v) == 8 * c.PATH_POINTS
         assert np.hypot(*np.diff(points, axis=0).T).max() < 3.6 * c.PATH_STEP_S
-    motion = dict(b.log[c.MOTION])
-    for t, v in path:
         assert c.unpack_path(v)[0] == c.unpack_motion(motion[t])[:2]
-    b.press()
-    left = b.log[c.STATE][-1][0]
-    b.run(60)
-    empties = [t for t, v in b.log[c.PATH] if v == b""]
-    assert empties == [left] == [b.log[c.PATH][-1][0]]
+    states = [t for t, _ in b.log[c.STATE]][-3:]
+    drives = b.drives()[-3:]
+    assert drives == [Drive.HUMAN, Drive.FSD, Drive.HUMAN]
+    sent = np.array([t for t, _ in path])
+    assert set(states) <= set(sent)
+    assert np.diff(sent[sent >= states[0]]).max() == c.PATH_LOOPS * 20_000
 
 
 @pytest.mark.build("box")
-def test_a_plan_that_is_lost_while_engaged_is_cleared_too(b, monkeypatch):
-    b.engage()
+def test_self_driving_starts_on_the_path_shown_while_a_person_drove(b):
+    b.run(40)
+    pilot = b.m.switch.pilot
+    b.m.stick.press()
+    b.run(8)
+    b.m.stick.press()
+    while not b.engaged:
+        goal, beyond = pilot.goal, pilot.beyond
+        shown = np.array(c.unpack_path(b.log[c.PATH][-1][1]))
+        b.run()
+    assert pilot.goal.same(goal) and pilot.beyond.same(beyond)
+    first = np.array(c.unpack_path(b.log[c.PATH][-1][1]))
+    assert np.hypot(*(first - shown).T).max() < 0.5
+
+
+@pytest.mark.build("box")
+def test_a_person_driving_is_not_moved_or_marked_as_self_driving_by_the_path(make):
+    logs = []
+    for hidden in (False, True):
+        bench = make()
+        if hidden:
+            bench.m.switch.path = lambda _state: None
+        bench.teleop()
+        bench.m.stick.axes[1] = -0.6
+        bench.run(100)
+        logs.append(bench.log)
+        assert Drive.FSD not in bench.drives()
+        assert {v for _, v in bench.log[c.FSD]} == {c.pack_fsd(c.START_FSD)}
+    shown, hidden = logs
+    assert len([v for _, v in shown[c.PATH] if v]) >= 20
+    assert {v for _, v in hidden[c.PATH]} == {b""}
+    assert {n for n in FEED if shown[n] != hidden[n]} == {c.PATH}
+
+
+@pytest.mark.build("box")
+def test_there_is_no_path_where_self_driving_cannot_be_engaged(make):
+    b = make()
+    b.run(30)
+    assert [v for _, v in b.log[c.PATH]] == [b""] and b.drive == Drive.PARKED
+    b.m.sim.start_match()
+    b.run(30)
+    assert [v for _, v in b.log[c.PATH]] == [b""] * 7 and b.drive == Drive.AUTO
+    b.skip_to(AUTO_DURATION)
+    b.run(30)
+    first = next(t for t, v in b.log[c.PATH] if v)
+    assert first == b.log[c.STATE][-1][0] and b.drive == Drive.HUMAN
+    b.place(*STAND, tilt=2.0)
+    b.run(6)
+    assert b.log[c.PATH][-1][1] == b""
+    b.place(*STAND)
+    b.run(30)
+    assert b.log[c.PATH][-1][1] != b""
+    b.skip_to(FULL_MATCH_DURATION)
+    b.run(6)
+    assert b.log[c.PATH][-1] == (b.log[c.STATE][-1][0], b"") and b.drive == Drive.PARKED
+
+
+@pytest.mark.build("box")
+def test_a_robot_on_a_bump_gets_off_it_before_the_path_begins(b):
+    b.place(4.62, 2.4, 0.7)
     b.run(20)
+    points = np.array(c.unpack_path(b.log[c.PATH][-1][1]))
+    assert np.hypot(*np.diff(points, axis=0).T).max() < 3.6 * c.PATH_STEP_S
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("engaged", [False, True])
+def test_a_plan_that_is_lost_is_cleared(b, monkeypatch, engaged):
+    if engaged:
+        b.engage()
+    b.run(20)
+    lost = b.log[c.PATH][-1][0]
     monkeypatch.setattr(type(b.m.switch), "path", lambda *a: None)
     b.run(20)
-    assert b.engaged and [v for _, v in b.log[c.PATH]].count(b"") == 1
-    assert b.log[c.PATH][-1][1] == b""
+    assert b.engaged == engaged
+    assert [v for t, v in b.log[c.PATH] if t > lost] == [b""] * 4
 
 
 @pytest.mark.build("box")
