@@ -16,6 +16,8 @@ from pwrdrive.config.models import Alliance, Config, FuelConfig, MatchConfig, Ro
 from pwrdrive.core.sim import Controls, Sim
 
 SCENARIOS = Path(__file__).parent / "scenarios"
+# The cases and their depths were measured on this field.
+OLD_FIELD = Path(__file__).parents[1] / "assets" / "field" / "rebuilt_2026.toml"
 WRIST = {"AUTO": -1, "BOTTOM": 0, "MIDDLE": 1, "TOP": 2}
 SUBSTEP_S = 0.004
 SUBSTEPS_PER_TICK = 5
@@ -238,6 +240,7 @@ def robot_config(start, other=None, balls: int = 0) -> Config:
         )
     return Config(
         seed=0,
+        field_file=OLD_FIELD,
         match=MatchConfig(practice_mode=True),
         fuel=FuelConfig(
             pool_size=balls, depot_count=0, chute_count=0, preload=0, out_of_bounds_margin=-1.0
