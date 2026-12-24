@@ -19,6 +19,12 @@ OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
 BUMP = 3
 
+ARRIVES = 2.5  # m/s, how soon ours gets anywhere
+AHEAD_S = 1.2  # s that another robot is taken to keep its velocity
+STRAYS = 0.5  # 1/m, how fast a robot's whereabouts blur with the way it goes until then
+LEAVES_S = 3.0  # s that waiting for a moving robot to clear the way would take at most
+SAME_WAY = 0.6  # m to the side within which it is still the same way round
+
 RES = 0.05  # m, cells of the grid the look-ahead reads
 
 njit = nb.njit(cache=True, error_model="numpy")
@@ -194,22 +200,48 @@ def _descend(dist, i, j, limit):
 
 @njit
 def _add_robots(cost, robots, x, y):
-    """Price the cells around where each other robot will be when ours could get there."""
+    """Price the cells around where each other robot will be when ours could get to them, the less
+    the farther a moving one can go while ours gets there and waits: it is not worth a long way
+    round."""
     out = cost.copy()
     nx, ny = cost.shape
     for r in range(robots.shape[0]):
         rx, ry, vx, vy = robots[r]
-        t = min(1.2, math.hypot(rx - x, ry - y) / 2.5)
-        for px, py in ((rx, ry), (rx + vx * t, ry + vy * t)):
-            for i in range(max(0, int((px - 1.6) / CELL)), min(nx, int((px + 1.6) / CELL) + 1)):
-                for j in range(max(0, int((py - 1.6) / CELL)), min(ny, int((py + 1.6) / CELL) + 1)):
-                    d = math.hypot((i + 0.5) * CELL - px, (j + 0.5) * CELL - py)
-                    if d < 0.95:
-                        out[i, j] += 40.0
-                    elif d < 1.05:
-                        out[i, j] += 14.0
-                    elif d < 1.6:
-                        out[i, j] += 4.0 * (1.6 - d) / 0.55
+        speed = math.hypot(vx, vy)
+        ex, ey = rx + vx * AHEAD_S, ry + vy * AHEAD_S
+        i0, i1 = int((min(rx, ex) - 1.6) / CELL), int((max(rx, ex) + 1.6) / CELL)
+        j0, j1 = int((min(ry, ey) - 1.6) / CELL), int((max(ry, ey) + 1.6) / CELL)
+        for i in range(max(0, i0), min(nx, i1 + 1)):
+            for j in range(max(0, j0), min(ny, j1 + 1)):
+                cx, cy = (i + 0.5) * CELL, (j + 0.5) * CELL
+                after = math.hypot(cx - x, cy - y) / ARRIVES
+                t = min(after, AHEAD_S)
+                d = math.hypot(cx - rx - vx * t, cy - ry - vy * t)
+                if d >= 1.6:
+                    continue
+                strayed = STRAYS * speed * (after + LEAVES_S)
+                sure = 1.0 / (1.0 + strayed * strayed)
+                if d < 0.95:
+                    out[i, j] += 40.0 * sure
+                elif d < 1.05:
+                    out[i, j] += 14.0 * sure
+                else:
+                    out[i, j] += 4.0 * (1.6 - d) / 0.55 * sure
+    return out
+
+
+@njit
+def _keep_to(cost, way, more):
+    """Make every cell away from the points of `way` dearer."""
+    out = cost + more
+    nx, ny = cost.shape
+    n = int(SAME_WAY / CELL)
+    for k in range(way.shape[0]):
+        i, j = int(way[k, 0] / CELL), int(way[k, 1] / CELL)
+        for a in range(max(0, i - n), min(nx, i + n + 1)):
+            for b in range(max(0, j - n), min(ny, j + n + 1)):
+                if (a - i) ** 2 + (b - j) ** 2 <= n * n:
+                    out[a, b] = cost[a, b]
     return out
 
 
@@ -282,7 +314,12 @@ class FieldMap:
         return (float(spots[k, 0]), float(spots[k, 1])) if gap[k] <= ROOM_WITHIN else (x, y)
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
-        return _add_robots(self.static, robots, x, y)
+        return _add_robots(self.static, np.ascontiguousarray(robots), x, y)
+
+    def keep_to(self, way: np.ndarray, cost: np.ndarray, more: float) -> np.ndarray:
+        """`cost` with which `way`, the points of a path, stays the way to go unless another is
+        clearly shorter: a metre of any other is priced `more` higher."""
+        return _keep_to(cost, way, more)
 
     def distances(self, x: float, y: float, cost: np.ndarray | None = None) -> np.ndarray:
         """Priced distance from every cell to a point."""

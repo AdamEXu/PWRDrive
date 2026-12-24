@@ -31,6 +31,7 @@ class Path:
     v: np.ndarray  # (n,) planned speed
     via: int  # index of the point nearest the current goal, -1 when beyond the path
     turn: int = 0  # how it swings round at the goal: 1 to the left, -1 to the right, 0 not at all
+    start: int = 0  # the same for how it sets off
 
 
 def _resample(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -132,20 +133,22 @@ def make_path(
     standing: np.ndarray,
     swing: bool = True,
     turn: int | None = None,
+    start: int | None = None,
 ) -> Path:
     """`to_goal` and `to_beyond` are the distance grids of the two goals; `cap(xy, s, via)` gives
     the speed limit of each point; `standing` are robots to go around. The path passes within
     `tolerance` of the goal. Without `swing` it turns back at once, however the robot moves.
-    `turn` is that of the last path when it had the same goals."""
+    `turn` and `start` are those of the last path when it had the same goals."""
     first = field.descend(to_goal, *pos)
     second = field.descend(to_beyond, *goal)
     before = first[max(len(first) - 8, 0)] if len(first) > 3 else np.array(pos)
     second, turn = _turn_wide(second, np.array(goal), np.array(goal) - before, 0.4,
                               field.clearance, turn)  # fmt: skip
-    speed = math.hypot(*vel)
+    speed, off = math.hypot(*vel), 0
     if speed > 0.5 and swing:
         radius = min(max(speed**2 / LATERAL, ARC[0]), ARC[1])
-        first, _ = _turn_wide(first, np.array(pos), np.array(vel), radius, field.clearance)
+        first, off = _turn_wide(first, np.array(pos), np.array(vel), radius, field.clearance,
+                                start)  # fmt: skip
     route = np.concatenate((np.array([pos]), first[1:-1], np.array([goal]), second[1:],
                             np.array([beyond])))  # fmt: skip
     raw, _ = _resample(route)
@@ -199,7 +202,7 @@ def make_path(
     if speed > 0.1 and s[2] > 1e-6:
         d = (pts[2] - pts[0]) / max(np.hypot(*(pts[2] - pts[0])), 1e-6)
         along = max(float(d @ np.array(vel)), 0.0)
-    return Path(pts, s, _profile(pts, s, cap(pts, s, via), along), via, turn)
+    return Path(pts, s, _profile(pts, s, cap(pts, s, via), along), via, turn, off)
 
 
 def straight(a: tuple[float, float], b: tuple[float, float], speed: float) -> Path:

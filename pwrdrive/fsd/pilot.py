@@ -19,6 +19,7 @@ from .goals import (
     CRUISE,
     MUZZLE,
     REACHED_M,
+    STAY,
     Goal,
     Goals,
     Kind,
@@ -47,7 +48,15 @@ SHOVE_TICKS = 75  # that the other robots are left out of the plan when they box
 TURN_WEIGHT, SQUARE_WEIGHT = 0.35, 2.0  # of the heading, in the open and at a trench
 TRENCH_AHEAD = 12  # path points
 LEFT_TRENCH = 0.6  # m from a trench at which a robot crosswise in it may turn
+OTHER_WAY = 0.5, 1.0  # added to the price of a metre of another way round; while a person drives
+HELD = 0.4  # by which another goal must be better while a person drives
+HOLD_TICKS = 50  # that it has to stay so all along
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
+TURNS_WITHIN = 1.8  # m before a trench by which it is square to it unless it still is not
+EITHER_SIDE = 0.35  # m about the middle of a bump within which it goes on the way it had chosen
+BESIDE_IT = 40  # points of the last path among which the robot is looked for
+STRAIGHT_ON = 60  # points of a path that are looked at for the way round it takes
+ANOTHER_WAY = 0.9  # m off the last path
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 OFF_PATH = 0.5  # m, farther than this from its path the robot has to get there first
 UPRIGHT = 0.8
@@ -59,6 +68,7 @@ EARLY_S = 0.2  # s before that at which it may be
 SWING_S = 0.5  # s before a ball is due from which the turret points where it may go from here
 LINE_UP_S = 2.0  # s kept for lining up on the first ball at home
 OUT_AND_BACK = 9.0  # s below which leaving our zone for more balls is not worth it
+CHANGE_BACK_S = 2.0  # s later than that before what was decided on the way home is undone
 ENOUGH = 6  # balls on our side worth driving home for while our hub pays
 EACH_S = 1.5  # s that scoring one of them takes
 LAST_PASS = 12.0  # s before the end of the match after which a pass is of no more use
@@ -134,6 +144,10 @@ class Pilot:
         self._grids: tuple[np.ndarray, np.ndarray] | None = None  # to the path's two goals
         self._previewed = 0  # the tick
         self._turn: int | None = None  # the path's at the goal, None until there is one
+        self._start: int | None = None  # the same for how it sets off
+        self._leaving = 0.0  # which way off the bump it is on
+        self._way_there: np.ndarray | None = None  # the points of the last path
+        self._tempted: list[int | None] = [None, None]  # since when another goal, next is better
         self._blocked_at: tuple[int, float, float] | None = None
         self._avoid: list[tuple[int, tuple[float, float]]] = []
         self._aboard: list[int] = []  # the tick each ball was taken in, the next to leave first
@@ -200,7 +214,8 @@ class Pilot:
     def disengage(self, why: str = "off") -> None:
         self.engaged, self.why_off = False, why
         self.goal = self.beyond = self.path = self.point = self.plan = None
-        self._none_left, self._turn = 0, None
+        self._none_left, self._turn, self._start, self._way_there = 0, None, None, None
+        self._tempted = [None, None]
         self._avoid.clear()
 
     def preview(self, state) -> None:
@@ -221,7 +236,8 @@ class Pilot:
             self._none_left += since - 1
 
     def refresh(self, state) -> None:
-        """The path of the last `preview` anew from where the robot is now, to the same goals."""
+        """The path of the last `preview` anew from where the robot is now, to the same goals. What
+        that was made of is of a moment ago: where it leads another way round, a new `preview`."""
         if self.path is None:
             return
         x, y, self._yaw = (float(v) for v in state.robot_pose[self.robot])
@@ -231,16 +247,21 @@ class Pilot:
         self._opens = self._until_open(self._flight(x, y))
         robots = self._others(state)
         x, y = self._begin(x, y, vx, robots)
-        self.path = self._route(state, x, y, vx, vy, robots[:, [0, 1, 3, 4]])
+        path = self._route(state, x, y, vx, vy, robots[:, [0, 1, 3, 4]])
+        off = path.xy[:STRAIGHT_ON:5, None] - self._from_here(x, y)[None]
+        if np.hypot(off[..., 0], off[..., 1]).min(axis=1).max() > ANOTHER_WAY:
+            self.preview(state)
+        else:
+            self.path = path
 
     def go_to(self, x: float, y: float, heading: float | None = None) -> None:
         """Drive to a point and stop there, until `own_play`."""
         self.point, self.heading = Goal(Kind.POINT, x, y), heading
         self.goal = self.beyond = self.point
-        self.path = None
+        self.path = self._way_there = None
 
     def own_play(self) -> None:
-        self.point = self.goal = self.beyond = self.path = None
+        self.point = self.goal = self.beyond = self.path = self._way_there = None
 
     def ahead(self, state, points: int, step_s: float) -> np.ndarray:
         """Where the plan has the robot now and every `step_s` from now on, at its planned speed."""
@@ -323,7 +344,7 @@ class Pilot:
             if self.point is None:
                 self._avoid.append((state.tick, self.goal.xy))
                 self._advance(state, False, "blocked")
-                self.goal = self.beyond = None
+                self.goal = self.beyond = self._way_there = None
             self._slow = 0
             again, self._blocked_at = self._blocked_at, (int(state.tick), x, y)
             way = way_out(self.field.near, robots, np.array((x, y, yaw)))
@@ -394,7 +415,8 @@ class Pilot:
                 stay = self._none_left < NONE_LEFT_TICKS and closes > 0.0
             else:
                 still = self._counts(state, x, y, self._way + EARLY_S)
-                stay = stock > 0 and (still or self._opens < OUT_AND_BACK)
+                late = max(OUT_AND_BACK, home + LINE_UP_S + CHANGE_BACK_S)
+                stay = stock > 0 and (still or self._opens < late)
             stay |= (self._held > 0 and not self._stuck) or to_end < OUT_AND_BACK
         elif hub.on:
             stay = stock > 0 and left > 0.0
@@ -545,11 +567,39 @@ class Pilot:
         self.goal, self.beyond = self.beyond, None
         self.path = None
 
-    def _pick(self, start, heading, state, robots, dist, keep=None) -> Goal | None:
+    @property
+    def _settling(self) -> bool:
+        """While a person drives, and long enough after for self-driving to start on the plan
+        shown."""
+        return self._preview or self._ticks <= SETTLE_TICKS
+
+    def _pick(self, start, heading, state, robots, dist, keep=None, stay=STAY) -> Goal | None:
+        if stay >= 1.0 and keep.kind is Kind.SCORE:
+            return keep
         avoid = self._avoided(state)
         auto = int(state.match.match_state) == 1
-        ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid, keep)
+        ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid,
+                                 keep, stay)  # fmt: skip
         return ball or self.goals.score(start, heading, robots, dist, avoid, keep)
+
+    def _choose(self, n: int, start, heading, state, robots, dist, keep) -> Goal | None:
+        """The goal, or with `n` 1 the next. A person may drive anywhere for a moment: while one
+        does, and just after, what was chosen stays until something else has been better all along
+        for a while."""
+        best = self._pick(start, heading, state, robots, dist, keep,
+                          HELD if self._settling else STAY)  # fmt: skip
+        if keep is None or not self._settling or (best is not None and best.same(keep)):
+            self._tempted[n] = None
+            return best
+        now = int(state.tick)
+        since = self._tempted[n]
+        self._tempted[n] = now if since is None else since
+        if now - self._tempted[n] < HOLD_TICKS:
+            held = self._pick(start, heading, state, robots, dist, keep, 1.0)
+            if held is not None and held.same(keep):
+                return held
+        self._tempted[n] = None
+        return best
 
     def _plan(self, state, x, y, vx, vy, robots) -> None:
         f = self.field
@@ -574,11 +624,13 @@ class Pilot:
         if self.goal is None or self._preview:
             heading = np.array((vx, vy)) / speed if speed > 0.5 else None
             here, old = f.distances(x, y, cost), self.goal
-            self.goal = self._pick((x, y), heading, state, robots, here, old)
+            self.goal = self._choose(0, (x, y), heading, state, robots, here, old)
             if self.goal is None:
                 return
             if not self.goal.same(old):
-                self.beyond = None
+                self.beyond = self._way_there = self._start = self._tempted[1] = None
+        if self._way_there is not None:
+            cost = f.keep_to(self._from_here(x, y), cost, OTHER_WAY[self._settling])
         to_goal = f.distances(*self.goal.xy, cost)
         near = self.goal.distance(x, y)
         settled = self.beyond is not None and near < 1.2
@@ -588,12 +640,19 @@ class Pilot:
             n = float(np.hypot(*tail))
             arriving = tail / n if n > 1e-6 else None
             old = self.beyond
-            self.beyond = self._pick(self.goal.xy, arriving, state, robots, to_goal, old)
+            self.beyond = self._choose(1, self.goal.xy, arriving, state, robots, to_goal, old)
             if not self.beyond.same(old):
                 self._turn = None
         self._grids = to_goal, f.distances(*self.beyond.xy, cost)
         self.path = self._route(state, x, y, vx, vy, robots)
-        self._turn = self.path.turn
+        self._turn, self._start, self._way_there = self.path.turn, self.path.start, self.path.xy
+
+    def _from_here(self, x: float, y: float) -> np.ndarray:
+        """The points of the last path from where the robot is now, off it or not."""
+        way = self._way_there
+        k = int(np.argmin(np.hypot(*(way[:BESIDE_IT] - (x, y)).T)))
+        joins = way[min(k + 5, len(way) - 1)]
+        return np.concatenate((np.linspace((x, y), joins, 10), way[k:]))
 
     def _begin(self, x, y, vx, robots) -> tuple[float, float]:
         """Where the path starts: at the robot, or beside the bump it is on."""
@@ -608,7 +667,8 @@ class Pilot:
         return make_path(self.field, (x, y), (vx, vy), self.goal.xy, self.beyond.xy, *self._grids,
                          lambda p, s, via: self._caps(p, state), TOLERANCE,
                          robots[np.hypot(robots[:, 2], robots[:, 3]) < 0.5, :2],
-                         swing=self._ticks > SETTLE_TICKS, turn=self._turn)  # fmt: skip
+                         swing=self._ticks > SETTLE_TICKS, turn=self._turn,
+                         start=self._start)  # fmt: skip
 
     def _plan_to_point(self, x, y, vx, vy, robots, cost) -> None:
         f, end = self.field, np.array(self.point.xy)
@@ -694,6 +754,7 @@ class Pilot:
             mouth = (pts[:, 0] > x0 - 0.9) & (pts[:, 0] < x1 + 0.9)
             turn = abs(math.sin(yaw))
             if turn > 0.2 and not self.field.trench_at(*self._now, 0.0):
+                mouth &= np.hypot(*(pts - self._now).T) < TURNS_WITHIN
                 cap[mouth] = np.minimum(cap[mouth], BESIDE_SPEED)
         return cap
 
@@ -762,14 +823,23 @@ class Pilot:
         return x, y, self._heading(p, k, x, y, yaw), way, round(t / DT) - 1, weight
 
     def _off_bump(self, x: float, y: float, vx: float, robots) -> float:
-        """Which way to drive straight off a bump the robot is on, 0 when it is on none: the nearer
-        way unless a robot stands in it."""
+        """Which way to drive straight off a bump the robot is on, 0 when it is on none: over it to
+        the goal, back where it is already too far the other way, neither where a robot stands."""
         for x0, y0, x1, y1 in self.field.bump_spans:
             if x0 - 0.1 < x < x1 + 0.1 and y0 < y < y1:
-                side = 1.0 if x + 0.3 * vx > 0.5 * (x0 + x1) else -1.0
+                middle = 0.5 * (x0 + x1)
+                past = x + 0.3 * vx - middle
+                side = 1.0 if past > 0.0 else -1.0
+                to = 0.0 if self.goal is None else math.copysign(1.0, self.goal.x - middle)
+                if to * vx > 0.3:
+                    side = to
+                elif abs(past) < EITHER_SIDE:
+                    side = self._leaving or to or side
                 ahead = robots[np.abs(robots[:, 1] - y) < 0.8, 0] - x
                 taken = [bool(((s * ahead > 0.0) & (s * ahead < 1.4)).any()) for s in (side, -side)]
-                return -side if taken[0] and not taken[1] else side
+                self._leaving = -side if taken[0] and not taken[1] else side
+                return self._leaving
+        self._leaving = 0.0
         return 0.0
 
     def _clear_of_ends(self, x: float, y: float) -> float:
