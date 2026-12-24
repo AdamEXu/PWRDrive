@@ -1335,6 +1335,10 @@ class ShootingConfig(BaseModel):
     # makes a ball that finishes transit wait for it (a policy seam the robot does not
     # have). `Controls.shoot` is retained for schema stability regardless.
     manual_fire: bool = False
+    # The robot that launches at its hub only from its own zone (G407) and anywhere else only passes
+    # to its own side: a ball that would do neither is held. An illegal launch by it is a foul,
+    # whatever `policy` says. None: nobody.
+    legal_robot: int | None = Field(default=None, ge=0)
     # A per-robot ceiling with NO counterpart in the robot code. The real cadence is set by
     # the mechanism: a ball has to travel one queue pitch to reach the muzzle, and the wheels
     # have to climb back through the 12.7% dip the last ball cost before IsSpunUp reopens the
@@ -1497,6 +1501,18 @@ class MatchConfig(BaseModel):
     # True = FMS-parity behavior: every robot runs its `auton` routine through AUTO and
     # human input is locked out until TELEOP (the banner shows the countdown).
     strict_auto_lockout: bool = False
+
+
+class OthersConfig(BaseModel):
+    """Who drives the robots no person does (`pwrdrive/others`).
+
+    0 leaves that to each robot's `control`: "scripted" shoots what it starts with and soon stands
+    still, "idle" stands still. Above that, up to 1, both have a role and a driver about this good;
+    0.5 is an ordinary qualification match."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    strength: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
 class RobotEntry(BaseModel):
@@ -1762,6 +1778,10 @@ class Config(BaseModel):
     recirculation: RecirculationConfig = Field(default_factory=RecirculationConfig)
     chute: ChuteConfig = Field(default_factory=ChuteConfig)
     match: MatchConfig = Field(default_factory=MatchConfig)
+    # Left out of a dump while default, like robot_sight: older recordings have the older drivers.
+    others: OthersConfig = Field(
+        default_factory=OthersConfig, exclude_if=lambda others: others == OthersConfig()
+    )
     robots: tuple[RobotEntry, ...] = (
         RobotEntry(name="robot0", alliance=Alliance.BLUE, control=ControlSource.HUMAN),
     )
@@ -1788,6 +1808,10 @@ class Config(BaseModel):
         points = self.mechanism.path_points
         length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
         return int(length / self.fuel.diameter) + 1
+
+    def has_our_intake(self, robot: int) -> bool:
+        own = self.our_intake
+        return own.enabled and own.robot == robot and not self.stores_balls(robot)
 
     def path_limit(self, robot: int) -> int:
         return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit

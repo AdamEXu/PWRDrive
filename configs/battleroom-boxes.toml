@@ -1,4 +1,5 @@
-# configs/battleroom.toml's six robots in box visuals, run as on a real field.
+# configs/battleroom.toml's six robots in box visuals, run as on a real field: the other five
+# all play, as well as [others] says.
 #
 #   uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd
 #
@@ -13,6 +14,9 @@ seed = 0
 practice_mode = true    # the match waits for M (or --auto-start)
 practice_drive = false  # and every robot is disabled until then
 strict_auto_lockout = true
+
+[others]
+strength = 0.5  # the other robots: 0 as their `control` says, 0.5 a usual qualification match, 1 strong
 
 [render]
 meshes = false
