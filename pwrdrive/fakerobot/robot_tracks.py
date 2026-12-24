@@ -235,7 +235,7 @@ class SightTracker(RobotTracker):
     def _merge(self, t: float, now: dict[int, RobotTrack] | None = None) -> None:
         """Two cameras' views of one robot can start a track each, which close in on each other
         later. Tracks closer than MIN_GAP are one robot. Those closer than TOUCHING are too if both
-        are seen now, their reads so far say one colour and no camera ever saw both at once. When
+        are seen now, both are known by one colour and no camera ever saw both at once. When
         their colours differ, one of them has gone over to the other's robot: the one seen in its
         colour last stays, or the one seen in it more often."""
         at = {tr.track_id: (now or {}).get(tr.track_id, tr).pos for tr in self.tracks}
@@ -244,8 +244,10 @@ class SightTracker(RobotTracker):
             m = self.memory[tr.track_id]
             for k, old in enumerate(kept):
                 other = self.memory[old.track_id]
+                colour, known = (q.alliance(self.c.colour_votes) for q in (m, other))
                 alike = (
-                    m.votes * other.votes > 0
+                    colour
+                    and colour == known
                     and t - min(tr.t_meas, old.t_meas) <= COASTING_S
                     and old.track_id not in m.beside
                     and tr.track_id not in other.beside
@@ -253,7 +255,6 @@ class SightTracker(RobotTracker):
                 near = TOUCHING if alike else MIN_GAP
                 if np.linalg.norm(at[old.track_id] - at[tr.track_id]) >= near:
                     continue
-                colour, known = (q.alliance(self.c.colour_votes) for q in (m, other))
                 if not (known and colour and known != colour):
                     self._absorb(old, tr)
                     break
