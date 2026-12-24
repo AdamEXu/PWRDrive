@@ -314,7 +314,7 @@ class FieldMap:
         return (float(spots[k, 0]), float(spots[k, 1])) if gap[k] <= ROOM_WITHIN else (x, y)
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
-        return _add_robots(self.static, robots, x, y)
+        return _add_robots(self.static, np.ascontiguousarray(robots), x, y)
 
     def keep_to(self, way: np.ndarray, cost: np.ndarray, more: float) -> np.ndarray:
         """`cost` with which `way`, the points of a path, stays the way to go unless another is
