@@ -766,7 +766,8 @@ class Sim:
             self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
         if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
-            self._fast = Substeps(self._model, self._data, self._drivetrain, self._intake.ours)
+            ours = self._intake.ours.values()
+            self._fast = Substeps(self._model, self._data, self._drivetrain, ours)
             self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its

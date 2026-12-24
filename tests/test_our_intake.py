@@ -248,7 +248,7 @@ def test_the_robots_named_have_it_and_no_other():
         assert (f"robot{i}_intake_roller" in drawn) == ours
         assert sim.model.geom(f"robot{i}_intake").priority == (4 if ours else 3)
         assert c.launch(i) is (c.our_shooter if ours else common)
-        assert c.stores_balls(i) != ours and sim.intake.flows[i] == ours
+        assert c.stores_balls(i) != ours and sim.intake.flows[i] == c.has_our_intake(i) == ours
         assert np.isfinite(sim.shooting.shooter._max_accel[i]) == ours
         assert (c.feed_times(i)[0] < 1.0) == ours
 
@@ -274,6 +274,28 @@ def test_two_rollers_on_one_ball_push_it_together():
         one.speed = other.speed = C.surface_speed
         sim.intake.apply_substep(d, 0.004)
         np.testing.assert_allclose(d.xfrc_applied, alone[0] + alone[1], atol=1e-12)
+
+
+def test_the_compiled_loop_has_two_rollers_on_one_ball_too():
+    reference, compiled = pair(), pair()
+    assert compiled._fast is not None
+    reference._fast = None
+    c, shared = Controls.zeros(4), 0
+    c.intake_active[[1, 3]] = True
+    for sim in (reference, compiled):
+        put(sim, 0, X0 + 0.64, Y0 + 0.02)
+    for _ in range(25):
+        for sim in (reference, compiled):
+            sim.step(c)
+        shared += all(len(o._pushed) for o in compiled.intake.ours.values())
+        for i in (1, 3):
+            one, other = compiled.intake.ours[i], reference.intake.ours[i]
+            assert one.speed == pytest.approx(other.speed, abs=1e-9)
+        for name in ("qpos", "qvel", "qacc_warmstart"):
+            mine, theirs = getattr(compiled._data, name), getattr(reference._data, name)
+            np.testing.assert_allclose(mine, theirs, atol=1e-9)
+            mine[:] = theirs  # an unstable balance: rounding would grow from tick to tick
+    assert shared
 
 
 def test_what_one_spits_out_the_other_takes_in():

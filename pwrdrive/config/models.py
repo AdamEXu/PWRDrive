@@ -1819,8 +1819,7 @@ class Config(BaseModel):
         return int(length / self.fuel.diameter) + 1
 
     def has_our_intake(self, robot: int) -> bool:
-        own = self.our_intake
-        return own.enabled and own.robot == robot and not self.stores_balls(robot)
+        return self.our_intake.on(robot) and not self.stores_balls(robot)
 
     def path_limit(self, robot: int) -> int:
         return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit
