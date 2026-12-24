@@ -383,6 +383,7 @@ SLEWING = (
 NEVER_UP = (
     "the ball never got up to the hub opening \N{EM DASH} the wheels were short of speed"
 )
+TOO_LOW = "the ball hit the hub on the way in: it came in too low"
 INACTIVE = (
     "hub inactive \N{EM DASH} your shift is next (shots don't score until it's active)"
 )
@@ -488,7 +489,7 @@ def test_held_and_missed_shot_feedback_wording(monkeypatch):
     aim_off(distance=1.65)
     app, fired, said = shoot((2.4, 4.0, 0.0), None, 0, 250, preload=2)
     assert opening_offset(app, *fired[1]) is None, "the second ball got up there"
-    assert said[app.kinds("MISSED")[0]] == NEVER_UP
+    assert [said[t] for t in app.kinds("MISSED")] == [TOO_LOW, NEVER_UP]
     aim_off()
 
     screen = Screen(monkeypatch)

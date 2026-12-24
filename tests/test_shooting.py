@@ -1636,7 +1636,7 @@ def _volley(press_m: str):
     """Shoot three preloads at the own hub, unstaged by running the intake. M is pressed
     "before" the first tick, "in_flight" just after the first launch, or "never".
     -> launch ticks, arrivals (tick, scored, BLUE fuel points so far), M tick, sim."""
-    cfg = _blue_cfg(mechanism=MechanismConfig(jam_end_rate=0.0)).model_copy(
+    cfg = _blue_cfg((2.2, 4.0, 0.0), mechanism=MechanismConfig(jam_end_rate=0.0)).model_copy(
         update={"fuel": _only_preloads()}
     )
     sim = Sim(cfg)

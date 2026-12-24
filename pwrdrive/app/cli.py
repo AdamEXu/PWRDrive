@@ -527,6 +527,7 @@ class ShotFeedback:
         self._alliance_names = list(alliance_names)
         self._hub_xy = {a: tuple(field.hub(a)["center"]) for a in ("red", "blue")}
         self._feedback_robots = set(feedback_robots)
+        self._opening = field.opening_flats
         self.reset()
 
     def reset(self) -> None:
@@ -571,6 +572,8 @@ class ShotFeedback:
         it."""
         if not math.isfinite(long_m):
             return "the ball never got up to the hub opening — the wheels were short of speed"
+        if math.hypot(long_m, left_m) < self._opening:
+            return "the ball hit the hub on the way in: it came in too low"
         if abs(long_m) >= abs(left_m):
             return f"missed {abs(long_m):.1f} m {'long' if long_m > 0 else 'short'} of the hub"
         return f"missed {abs(left_m):.1f} m {'left' if left_m > 0 else 'right'} of the hub"
