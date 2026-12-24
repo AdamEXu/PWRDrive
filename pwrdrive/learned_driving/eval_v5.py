@@ -2,6 +2,8 @@
 filter, on seeds that no training or choice has seen.
 
     uv run python -m pwrdrive.learned_driving.eval_v5 --out runs/learned_driving/v5/eval
+    uv run python -m pwrdrive.learned_driving.eval_v5 --drivers v5 --skip-dash --at 100000 \
+        --guards "" +shield +before --out runs/learned_driving/shield_handoff/eval_fresh
 
 The plan, fixed before version 5 was trained:
 
@@ -229,15 +231,20 @@ def layer_effect(plain: np.ndarray, shielded: np.ndarray) -> dict:
     return out
 
 
-def run_arena(drivers: list[str], n: int, threads: int, workers: int, results: dict) -> None:
+def run_arena(
+    drivers: list[str], n: int, threads: int, workers: int, results: dict, *,
+    at: int = 0, guards: tuple[str, ...] = ("", "+shield"),
+) -> None:  # fmt: skip
+    """`at` moves every condition's seeds that far into the block, for seeds no run has seen."""
     for name, cond in conditions(n).items():
         g, cfg = cond["game"], cond["config"]
         F = load_field(cfg.field_path, **cfg.field_options).arrays
-        seeds = seeds_for(SPLIT, HUMAN_MATCH, cond["at"] + cond["n"])[cond["at"] :]
+        first = at + cond["at"]
+        seeds = seeds_for(SPLIT, HUMAN_MATCH, first + cond["n"])[first:]
         best, records = None, {}
         results.setdefault(name, {})
         for who in (d for d in cond["drivers"] if d in drivers):
-            for guard in ("", "+shield"):
+            for guard in guards:
                 key = who + guard
                 started = time.perf_counter()
                 e, c, track, halves, buckets = play(key, g, cfg, seeds, threads)
@@ -252,10 +259,11 @@ def run_arena(drivers: list[str], n: int, threads: int, workers: int, results: d
                       f"timeout {100 * s['timed_out'][0]:4.1f} trench touch "
                       f"{100 * s['trench_touch'][0]:4.1f} ratio {s['ratio_median'][0]:.2f} "
                       f"({time.perf_counter() - started:.0f} s)", flush=True)  # fmt: skip
-            if who in records and f"{who}+shield" in records:
-                results[name][f"{who}+shield"]["layer"] = layer_effect(
-                    records[who], records[f"{who}+shield"]
-                )
+            for guard in guards:
+                if guard and who in records and who + guard in records:
+                    results[name][who + guard]["layer"] = layer_effect(
+                        records[who], records[who + guard]
+                    )
         yield name
 
 
@@ -377,13 +385,17 @@ def main() -> None:
     p.add_argument("--skip-arena", action="store_true")
     p.add_argument("--skip-dash", action="store_true")
     p.add_argument("--drivers", nargs="+", default=list(DRIVERS), choices=DRIVERS)
+    p.add_argument("--at", type=int, default=0, help="seed offset into each condition's block")
+    p.add_argument("--guards", nargs="+", default=["", "+shield"],
+                   help="'' for the driver alone, '+shield', '+before' (the default filter)")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.json"
     results = json.loads(path.read_text()) if path.exists() else {}
     runs = []
     if not args.skip_arena:
-        runs.append(partial(run_arena, args.drivers, args.episodes, args.threads, args.threads))
+        runs.append(partial(run_arena, args.drivers, args.episodes, args.threads, args.threads,
+                            at=args.at, guards=tuple(args.guards)))  # fmt: skip
     if not args.skip_dash:
         runs.append(partial(run_dash, args.drivers, args.trips, args.threads))
     for run in runs:

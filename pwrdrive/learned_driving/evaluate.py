@@ -15,6 +15,7 @@ import argparse
 import importlib
 import json
 import math
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +23,7 @@ from typing import Protocol
 
 import numpy as np
 
+from . import gpu_lock
 from .baseline import Baseline, PathFollower
 from .config import EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv, EnvSpec
@@ -34,12 +36,24 @@ class Controller(Protocol):
 BUILT_IN = {"baseline": Baseline, "path_follower": PathFollower}
 
 
+class LockBeforeMlx:
+    """An import finder. A controller named at run time can bring MLX in, even as late as its first
+    `act`. The process is a GPU job from then on, so it takes the GPU lock first or exits 6."""
+
+    @staticmethod
+    def find_spec(name: str, path=None, target=None) -> None:
+        if name == "mlx":
+            gpu_lock.require()
+
+
 def load_controller(name: str, spec: EnvSpec) -> Controller:
     if name in BUILT_IN:
         return BUILT_IN[name](spec)
     module, _, attr = name.partition(":")
     if not attr:
         raise SystemExit(f"controller must be one of {sorted(BUILT_IN)} or module:factory")
+    if LockBeforeMlx not in sys.meta_path:
+        sys.meta_path.insert(0, LockBeforeMlx)
     return getattr(importlib.import_module(module), attr)(spec)
 
 

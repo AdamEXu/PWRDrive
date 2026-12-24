@@ -17,7 +17,9 @@ It also has:
 - **Perception in the loop**: rendered camera frames go through the team's real AprilTag and pose
   code on three emulated Pis (`--perception`, [guide](docs/USING_PERCEPTION.md)).
 - **Recording and replay** of whole sessions.
-- **A fast 2D simulator** for training driving ([docs/sim2d.md](docs/sim2d.md)).
+- **Fast 2D simulators** for training: driving matched to MuJoCo
+  ([docs/sim2d_from_mujoco.md](docs/sim2d_from_mujoco.md)), whole matches with balls
+  (`pwrdrive/sim2d/match.py`), and an older one ([docs/sim2d.md](docs/sim2d.md)).
 
 The physics core runs without a display and is deterministic.
 
@@ -200,7 +202,7 @@ then `pick`). `--driver PATH` uses another file.
 
 Details: [docs/dash_sim.md](docs/dash_sim.md) for its modes, scenarios, faults and logs, and
 [docs/learned_driving.md](docs/learned_driving.md) for the learned driver, its safety filter and
-their measured results.
+their measured results. [docs/defense.md](docs/defense.md) has the strategist and what defense gains.
 
 ## Code map
 
@@ -221,7 +223,8 @@ pwrdrive/
   belief/           # tracking of what the cameras saw
   dash_sim/         # dashboard simulator
   learned_driving/  # learned driver, human-like robots, safety filter, training
-  sim2d/            # batched 2D simulator
+  sim2d/            # batched 2D simulators, whole matches included
+  simref/           # reference runs from MuJoCo that grade another simulator
 assets/field/       # field geometry
 infra/pis/          # the emulated Pis
 ```

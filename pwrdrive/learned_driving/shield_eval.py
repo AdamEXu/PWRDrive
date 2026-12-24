@@ -29,12 +29,12 @@ from .config import TICK, Outcome, seeds_for
 from .env import EnvSpec
 from .human_config import game
 from .human_population import V3
-from .shield import CAUSES, LEGACY, Intervention, Shield, ShieldConfig
+from .shield import CAUSES, LEGACY, Intervention, Shield, ShieldConfig, config_for
 
 TUNING_SEED = 200_000
 FIRST_SEED = 300_000
 DRIVERS = {"v3": str(V3 / "driver.npz"), "v4": str(V3.parent / "v4" / "driver.npz"),
-           "v5": str(V3.parent / "v5" / "driver.npz"),
+           "v5": str(V3.parent / "v5" / "driver.npz"), "v6": str(V3.parent / "v6" / "driver.npz"),
            "planner": "baseline"}  # fmt: skip
 
 
@@ -119,8 +119,10 @@ def track_change(c, obs: np.ndarray, out: np.ndarray, rows: np.ndarray) -> None:
 
 
 def make(name: str, config: ShieldConfig | None = None, game_name: str | None = None):
-    """'v3', 'planner', or either with '+shield', '+legacy' or '+barrier'. '+legacy' is the
-    filter as it was before it could turn the robot or hand it over until clear (`LEGACY`).
+    """'v3', 'planner', or either with '+shield', '+legacy', '+before' or '+barrier'. '+shield'
+    is the filter `config_for` the driver gives; '+before' the default filter whatever the
+    driver; '+legacy' the filter as it was before it could turn the robot or hand it over until
+    clear (`LEGACY`).
     '+shield+planner' hands over to the whole planner instead of its route-following layer;
     '+shield+parked' also keeps off robots that stand still. `game_name` gives the filter the
     game's protected zones."""
@@ -128,11 +130,14 @@ def make(name: str, config: ShieldConfig | None = None, game_name: str | None = 
     inner = factory(DRIVERS.get(base, base))
     if not guards:
         return lambda spec: Plain(inner(spec))
-    if guards[0] not in ("shield", "barrier", "legacy") or guards[1:] not in (
+    if guards[0] not in ("shield", "barrier", "legacy", "before") or guards[1:] not in (
         [], ["planner"], ["parked"]
     ):  # fmt: skip
         raise ValueError(f"unknown guard in {name!r}")
-    config = config or (LEGACY if guards[0] == "legacy" else ShieldConfig())
+    if config is None:
+        config = {"legacy": LEGACY, "before": ShieldConfig()}.get(guards[0]) or config_for(
+            DRIVERS.get(base, base)
+        )
     planner = factory(DRIVERS["planner"]) if guards[1:] == ["planner"] else None
     if guards[1:] == ["parked"]:
         config = replace(config, avoid_parked=True)

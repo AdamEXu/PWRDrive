@@ -67,7 +67,7 @@ def begin_masked(S, F, K, action, own, mask, live):
         w.c_hit[i] = w.c_shit[i] = w.c_scrape[i] = w.c_bump[i] = 0.0
         w.c_foul[i] = w.verdict[i] = 0
         if i == 0 and w.behaviour[0] == BRAIN:
-            ak.remember(w, 0)
+            ak.remember(w, 0, w.vx[0], w.vy[0], w.w[0])
             ax, ay = clip(action[0], -1.0, 1.0), clip(action[1], -1.0, 1.0)
             aw = clip(action[2], -1.0, 1.0)
             size = max(math.hypot(ax, ay), 1.0)

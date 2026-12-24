@@ -18,8 +18,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+from .arena_config import ARENA_RUNS as RUNS  # noqa: E402
+from .arena_config import DRIVER_LINEUPS  # noqa: E402
 from .arena_policy import CHECKPOINTS  # noqa: E402
-from .arena_train import DRIVER_LINEUPS, RUNS  # noqa: E402
 
 V2, BASELINE, V1 = "#2a78d6", "#eb6834", "#1baf7a"
 INK, MUTED = "#0b0b0b", "#52514e"

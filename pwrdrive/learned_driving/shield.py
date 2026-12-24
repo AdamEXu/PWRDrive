@@ -23,7 +23,11 @@ the last second, or corrected without progress, or gets no nearer than ever for
 toward the target heading near the end, or the whole planner where one is given. The
 route-following command is never faster toward a surface than lets it stop. It hands back
 once its command has passed for `clear_s` away from structures, and never within `finish_path`
-of the target. When nothing passes for `give_up_s`, the filter says it gave up.
+of the target. When nothing passes for `give_up_s`, the filter says it gave up. `LIGHT`, for a
+driver trained against the filter (`config_for`), keeps smaller margins, leaves the driver's
+turning alone in a passage until it steps in, counts only step-ins for structures and an idle
+driver's standing still toward the hand-over, and hands back once the driver's own command has
+passed for `own_clear_s` or the planner has gained nothing for `planner_stall_s`.
 
     shield = Shield(field.arrays, rules=game.rules, mirrored=game.mirrored)
     safe, kinds = shield.filter(obs, actions)      # (N, ARENA_OBS_SIZE), (N, 3)
@@ -35,6 +39,7 @@ import math
 from collections import namedtuple
 from dataclasses import dataclass, fields
 from enum import IntEnum
+from pathlib import Path
 from typing import NamedTuple
 
 import numba as nb
@@ -138,11 +143,39 @@ class ShieldConfig:
     finish_path: float = 1.5  # m of route left within which the planner finishes the trip
     route_brake: bool = True  # the route-following command no faster toward a surface than
     # lets it stop before it, as `barrier_one` limits any command
+    square_driver: bool = True  # in or near a passage the driver's own command is turned square
+    # too, not only the filter's own
+    partner_share: float = 0.0  # a hard hit on a partner counts only where we bring at least
+    # this share of the closing speed, as the arena blames
+    structure_escalates: bool = False  # only step-ins for structures count toward handing the
+    # robot to the planner, not those for robots
+    still_idle: float = 0.0  # share of top speed and turn rate below which the driver's own
+    # command counts as idle; above 0, `escalate_still_s` counts only while it is idle
+    own_clear_s: float = 0.0  # escalated, this long with the driver's own command passing hands
+    # back, wherever it is, unless the driver idles; 0 leaves it out
+    planner_stall_s: float = 0.0  # escalated, this long without the planner getting 0.3 m
+    # nearer hands back, outside `finish_path`; 0 leaves it out
+    stall_hold_s: float = 3.0  # after that, this long before the planner may drive again
 
 
 # The filter before it could turn the robot or hand it over for long: `stuck_s` of correction
 # without progress gave the planner's route-following command `fallback_s`.
 LEGACY = ShieldConfig(stop_cost=0.0, turn_gain=0.0, escalate=False, route_brake=False)
+# For a driver trained against this filter's margins and lanes (versions 5 and 6): it squares
+# itself in a passage and keeps off structures on its own, and the planner drives worse than it
+# in traffic even when it stalls, so the filter keeps only the margin safety needs, leaves its
+# turning alone until it steps in, hands it the planner only when it keeps driving into
+# structures or idles, and takes the robot back as soon as its own command is safe again.
+LIGHT = ShieldConfig(
+    margin=0.03, margin_growth=0.02, headway_s=0.0, square_driver=False, partner_share=0.5,
+    structure_escalates=True, still_idle=0.1, own_clear_s=0.5, planner_stall_s=1.5,
+)  # fmt: skip
+TRAINED_AGAINST_FILTER = ("v5", "v6")
+
+
+def config_for(driver) -> ShieldConfig:
+    """The filter for a driver checkpoint, by the version directory it is in."""
+    return LIGHT if Path(str(driver)).parent.name in TRAINED_AGAINST_FILTER else ShieldConfig()
 
 ShieldParams = namedtuple(
     "ShieldParams",
@@ -195,6 +228,11 @@ STATE = np.dtype(
         ("since_least", "f8"),  # seconds since it last shrank by 0.3 m
         ("escalated", "f8"),  # seconds the planner has been driving, 0 when it is not
         ("clear", "f8"),  # escalated, seconds in a row its command passed
+        ("own_clear", "f8"),  # escalated, seconds in a row the driver's own command passed
+        ("esc_best", "f8"),  # escalated, shortest route length since the planner last gained
+        ("esc_since", "f8"),  # escalated, seconds since then
+        ("hold", "f8"),  # seconds before the planner may drive again
+        ("idle_s", "f8"),  # seconds in a row the driver's own command was idle
     ],
     align=True,
 )
@@ -340,7 +378,8 @@ def _foul_room(P, others, n_oth, x, y, yaw, half, vx, vy, t, ox, oy, gaps0):
         if kind == PARTNER:
             gap = _square_to_disc(rx, ry, yaw, half, others[j, 5])
             closing = closing_speed(rx, ry, vx, vy, others[j, 3], others[j, 4])
-            if hard_partner_hit(gap, closing, ours, P.partner_hard_mps):
+            if hard_partner_hit(gap, closing, ours, P.partner_hard_mps) and (
+                    ours >= P.partner_share * closing):  # fmt: skip
                 room = min(room, gap - TOUCH)
             continue
         if ours < max(-(others[j, 3] * rx + others[j, 4] * ry) / d, 0.1):
@@ -709,6 +748,8 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.gave_up = st.wheels = st.recent = 0
         st.least_path = 1e9
         st.since_least = st.escalated = st.clear = 0.0
+        st.own_clear = st.esc_since = st.hold = st.idle_s = 0.0
+        st.esc_best = 1e9
     hist = np.empty((HISTORY, 3))
     _sent(P, o, b, hist)
     others = np.empty((MAX_ROBOTS, 6))
@@ -747,6 +788,10 @@ def shield_one(F, P, R, o, a, st, out, planner):
     to_target = math.atan2(o[OBS_TARGET_YAW + 1], o[OBS_TARGET_YAW])
     want = np.empty(3)
     _normalize(P, b, a, want)
+    own = want.copy()
+    idle = (math.hypot(own[0], own[1]) < P.still_idle * b.vmax
+            and abs(own[2]) < P.still_idle * P.max_omega)  # fmt: skip
+    st.idle_s = st.idle_s + P.period if idle else 0.0
     escalated = st.escalated > 0.0
     fallback = st.fallback > 0.0 or escalated
     if escalated:
@@ -760,7 +805,10 @@ def shield_one(F, P, R, o, a, st, out, planner):
         elif escalated:
             near_end = path < 2.0 * P.finish_path
             want[2] = clip(P.turn_gain * to_target, -P.max_omega, P.max_omega) if near_end else 0.0
-    square = F.lane.shape[0] > 0 and _square_up(F, P, b, o, want)
+    squared = want.copy()
+    square = F.lane.shape[0] > 0 and _square_up(F, P, b, o, squared)
+    if P.square_driver or fallback:
+        want[2] = squared[2]
 
     kind = FALLBACK if fallback else NONE
     st.gap = gap0
@@ -768,6 +816,7 @@ def shield_one(F, P, R, o, a, st, out, planner):
     lead = np.full((N_LEADS, LEAD_SIZE), -1.0)
     lead[0, LEAD_FIRST] = 0.0
     args = (hist, az, near, n_near, others, n_oth, gaps0, gap0, work, lead)
+    counts = False
     if _slack(F, P, b, want, *args, 0.0, st) >= 0.0:
         chosen = want
         st.blocked = 0.0
@@ -775,6 +824,10 @@ def shield_one(F, P, R, o, a, st, out, planner):
     else:
         if P.explain:
             st.cause = _cause(F, P, b, want, others, n_oth, args, st)
+        elif P.structure_escalates:
+            alone = _slack(F, P, b, want, hist, az, near, n_near, others, 0, gaps0, gap0, work,
+                           lead, 0.0, st)  # fmt: skip
+            st.cause = STRUCTURE if alone < 0.0 else NO_CAUSE
         cands = np.zeros((N_CANDIDATES, 3))
         kinds = np.zeros(N_CANDIDATES, np.int64)
         m = 0
@@ -792,7 +845,7 @@ def shield_one(F, P, R, o, a, st, out, planner):
             for f in SPEEDS:
                 cands[m, 0] = speed * f * math.cos(base + turn)
                 cands[m, 1] = speed * f * math.sin(base + turn)
-                cands[m, 2] = want[2] if square else 0.0
+                cands[m, 2] = squared[2] if square else 0.0
                 kinds[m] = STEERED
                 m += 1
         cands[m, 0], cands[m, 1] = rx, ry
@@ -860,20 +913,43 @@ def shield_one(F, P, R, o, a, st, out, planner):
         st.blocked = 0.0 if safe else st.blocked + P.period
         if st.blocked >= P.give_up_s:
             st.gave_up = 1
-        st.corrected += P.period
-    st.recent = ((st.recent << 1) | (kind != NONE and not fallback)) & ((1 << WINDOW) - 1)
+        counts = not P.structure_escalates or st.cause == STRUCTURE
+        if counts:
+            st.corrected += P.period
+    counts = counts and kind != NONE and not fallback
+    st.recent = ((st.recent << 1) | counts) & ((1 << WINDOW) - 1)
+    st.hold = max(st.hold - P.period, 0.0)
     stuck = st.since_best >= P.stuck_s and st.corrected >= 0.5 * st.since_best
+    still = st.since_least >= P.escalate_still_s and (
+        P.still_idle <= 0.0 or st.idle_s >= P.escalate_still_s)
     if escalated:
         st.clear = st.clear + P.period if kind == FALLBACK else 0.0
-        if (st.escalated >= P.fallback_s and st.clear >= P.clear_s and gap0 >= P.clear_gap
-                and path >= P.finish_path):  # fmt: skip
+        if P.own_clear_s > 0.0 and not (idle and P.still_idle > 0.0):
+            passes = _slack(F, P, b, own, *args, 0.0, st) >= 0.0
+            st.own_clear = st.own_clear + P.period if passes else 0.0
+        else:
+            st.own_clear = 0.0
+        if path < st.esc_best - 0.3:
+            st.esc_best, st.esc_since = path, 0.0
+        else:
+            st.esc_since += P.period
+        stalled = (P.planner_stall_s > 0.0 and st.esc_since >= P.planner_stall_s
+                   and path >= P.finish_path)  # fmt: skip
+        clear = st.clear >= P.clear_s and gap0 >= P.clear_gap
+        own_clear = P.own_clear_s > 0.0 and st.own_clear >= P.own_clear_s
+        if stalled or (st.escalated >= P.fallback_s and path >= P.finish_path
+                       and (clear or own_clear)):  # fmt: skip
             st.escalated = st.clear = st.since_least = st.since_best = st.corrected = 0.0
+            st.own_clear = 0.0
             st.recent = 0
-    elif P.escalate and not fallback and (stuck or st.since_least >= P.escalate_still_s
-                                          or _bits(st.recent) >= P.escalate_overrides):
+            if stalled:
+                st.hold = P.stall_hold_s
+    elif P.escalate and not fallback and st.hold <= 0.0 and (
+            stuck or still or _bits(st.recent) >= P.escalate_overrides):  # fmt: skip
         st.escalated, st.clear = 1e-9, 0.0
         st.since_best = st.corrected = 0.0
-    elif not fallback and stuck:
+        st.own_clear, st.esc_best, st.esc_since = 0.0, path, 0.0
+    elif not fallback and stuck and not (P.escalate and st.hold > 0.0):
         st.fallback = P.fallback_s
         st.since_best, st.corrected = 0.0, 0.0
     out[0], out[1] = chosen[0] / b.vmax, chosen[1] / b.vmax

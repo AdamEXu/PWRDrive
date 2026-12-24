@@ -14,9 +14,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from .config import TRAIN_RUNS as RUNS  # noqa: E402
 from .config import Scenario  # noqa: E402
 from .field import REPO_ROOT  # noqa: E402
-from .train import RUNS  # noqa: E402
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, MUTED = "#191919", "#666666"
