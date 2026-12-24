@@ -16,8 +16,9 @@ from test_flightstick_app import Session
 from pwrdrive.config import load_config
 from pwrdrive.config.models import OthersConfig
 from pwrdrive.core.sim import Sim
+from pwrdrive.fsd import shifts
 from pwrdrive.fsd.field_map import FieldMap
-from pwrdrive.fsd.goals import Plan
+from pwrdrive.fsd.goals import Goal, Kind, Plan
 from pwrdrive.fsd.lookahead import OUTLINE, STEPS, candidates, choose, roll
 from pwrdrive.fsd.path import _turn_wide, make_path
 from pwrdrive.fsd.pilot import Pilot
@@ -73,18 +74,108 @@ def test_a_chosen_ball_stays_the_goal_unless_another_is_clearly_better(rig):
     robots, start = np.zeros((0, 5)), (7.0, 4.0)
     dist = pilot.field.distances(*start)
 
-    def pick(near, far, keep=None):
+    def pick(near, far, keep=None, **kw):
         pos, fuel = state.fuel_pos.copy(), np.full_like(state.fuel_state, 9)
         pos[:2], fuel[:2] = [(7.0, 4.0 + near, 0.075), (7.0, 4.0 - far, 0.075)], 0
         still = np.zeros_like(state.fuel_vel)
         seen = replace(state, fuel_pos=pos, fuel_state=fuel, fuel_vel=still)
-        return pilot.goals.pickup(start, None, seen, robots, dist, Plan.PASS, False, keep=keep)
+        return pilot.goals.pickup(start, None, seen, robots, dist, Plan.PASS, False,
+                                  keep=keep, **kw)  # fmt: skip
 
-    up = pick(2.0, 9.0)
-    assert up.y == 6.0 and pick(2.0, 1.6).y < 4.0
-    assert pick(2.0, 1.6, keep=up).y == 6.0
+    first = pick(2.0, 9.0)
+    assert first.y == 6.0 and pick(2.0, 1.6).y < 4.0
+    assert pick(2.0, 1.6, keep=first).y == 6.0
     up = pick(3.0, 9.0)
     assert pick(3.0, 1.6, keep=up).y < 4.0
+    start, dist = (7.0, 5.4), pilot.field.distances(7.0, 5.4)
+    assert pick(2.0, 9.0) is None and pick(2.0, 9.0, keep=first).y == 6.0
+    assert pick(3.0, 1.6, keep=replace(up, y=7.0), stay=1.0).y == 7.0
+
+
+def test_the_way_round_a_robot_stays_while_it_moves_a_little_across_it(field):
+    here, goal = (8.3, 1.8), (8.3, 6.2)
+
+    def way(x, last=None):
+        cost = field.with_robots(np.array([[x, 4.0, 0.0, 0.0]]), *here)
+        if last is not None:
+            cost = field.keep_to(last, cost, 0.5)
+        return field.descend(field.distances(*goal, cost), *here)
+
+    def side(route):
+        return np.sign(route[np.argmin(np.abs(route[:, 1] - 4.0)), 0] - 8.3)
+
+    left, right = way(8.5), way(8.1)
+    assert (side(left), side(right)) == (-1, 1)
+    assert side(way(8.1, left)) == -1 and side(way(8.5, right)) == 1
+    assert side(way(7.3, left)) == 1
+
+
+def test_a_robot_on_its_way_out_of_a_gap_is_no_reason_for_a_long_way_round(field):
+    here, goal = (6.2, 7.3), (2.8, 7.3)
+
+    def through(vx):
+        cost = field.with_robots(np.array([[4.6, 7.4, vx, 0.0]]), *here)
+        route = field.descend(field.distances(*goal, cost), *here)
+        return bool(np.abs(route[:, 1] - 7.4).max() < 1.0)
+
+    assert not through(0.0) and through(-2.0)
+
+
+def test_another_goal_has_to_be_better_all_along_for_a_while(rig, monkeypatch):
+    pilot, state = Pilot(rig.sim.config, rig.pilot.field, 0), rig.state.copy()
+    a, b = Goal(Kind.PICKUP, 7.0, 4.0), Goal(Kind.PICKUP, 9.0, 2.0)
+    best = [a]
+    monkeypatch.setattr(pilot, "_pick", lambda *_: _[5] if _[6] >= 1.0 else best[0])
+    pilot._preview = True
+
+    def after(ticks):
+        state.tick += ticks
+        return pilot._choose(0, (6.0, 4.0), None, state, NOBODY, None, a)
+
+    assert after(0) is a
+    best[0] = b
+    assert [after(0), after(45)] == [a, a]
+    best[0] = a
+    assert after(5) is a
+    best[0] = b
+    assert [after(5), after(45), after(10)] == [a, a, b]
+
+
+def test_the_way_home_is_not_decided_twice(rig, monkeypatch):
+    pilot, state = Pilot(rig.sim.config, rig.pilot.field, 0), rig.state.copy()
+    monkeypatch.setattr(pilot, "_way_home", lambda *_: 9.0)
+    monkeypatch.setattr(pilot.goals, "stock", lambda *_: 9)
+    monkeypatch.setattr(pilot, "_counts", lambda *_: False)
+    off = replace(shifts.hub(state.match, pilot._side), on=False)
+    monkeypatch.setattr(shifts, "hub", lambda *_: off)
+    plans = []
+    for opens in (11.5, 10.8, 11.2, 12.5, 13.5):
+        monkeypatch.setattr(pilot, "_until_open", lambda _, opens=opens: opens)
+        pilot._choose_plan(state, 8.0, 4.0)
+        plans.append(pilot.plan)
+    assert plans == [Plan.PASS, Plan.SCORE, Plan.SCORE, Plan.SCORE, Plan.PASS]
+
+
+def test_only_a_trench_close_by_slows_a_robot_that_is_crosswise(field):
+    pilot = Pilot(load_config(CONFIG), field, 0)
+    x0, _, x1, y1 = field.trenches[0]
+    pts = np.array([[0.5 * (x0 + x1), 7.4]])
+    speeds = []
+    for away in (1.2, 3.0):
+        pilot._now = (0.5 * (x0 + x1) + away, 7.4)
+        speeds.append([pilot._field_caps(pts, yaw)[0] for yaw in (0.0, math.pi / 2)])
+    assert speeds[0][1] < speeds[0][0] and speeds[1][1] == speeds[1][0]
+
+
+def test_a_bump_is_left_on_the_side_of_the_goal(field):
+    pilot = Pilot(load_config(CONFIG), field, 0)
+    x0, y0, x1, y1 = field.bump_spans[0]
+    middle, y = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+    pilot.goal = Goal(Kind.POINT, x1 + 3.0, y)
+    assert pilot._off_bump(middle - 0.1, y, 0.0, NOBODY) == 1.0
+    assert pilot._off_bump(middle - 0.5, y, 0.0, NOBODY) == -1.0
+    assert pilot._off_bump(middle - 0.1, y, 0.0, NOBODY) == -1.0
+    assert pilot._off_bump(middle - 0.1, y, 1.0, NOBODY) == 1.0
 
 
 def test_a_path_into_a_wall_is_followed_along_it_without_touching(field):

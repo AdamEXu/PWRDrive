@@ -140,6 +140,7 @@ class Switch:
         pilot.engaged = True
         pilot.refusal = lambda _state: ""
         pilot.drive(state)
+        self.field.keep_to(np.array([pilot._now]), self.field.static, 0.0)
         pilot.go_to(self.field.length / 2.0, self.field.width / 2.0)
         pilot.drive(state)
         boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
