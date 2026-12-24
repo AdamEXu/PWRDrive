@@ -82,11 +82,12 @@ physics changes.
 - `core` may call only the physics API: `mujoco.MjModel/MjData/mj_*` functions. It
   must NEVER touch `mujoco.Renderer`, `mujoco.gl*`, or any GL context — that boundary
   is *inside* the mujoco package, so an import-graph lint is insufficient.
-- Enforcement is a CI job (and local `make headless-test`) that runs the full
-  reset → step → state → record cycle with **`MUJOCO_GL=disable` and no GL libraries
-  available**, plus a grep-lint banning `Renderer|GLContext|glfw|egl|osmesa` tokens in
-  `core/`. This same job run on a bare Linux container is the "headless core proven on
-  plain Linux host" DoD item — it is exactly this test, not a vague smoke run.
+- Enforcement is run by hand: `make headless-test` runs the purity and determinism tests
+  with **`MUJOCO_GL=disable`**, including a grep-lint banning
+  `Renderer|GLContext|glfw|egl|osmesa` tokens in `core/`. `make linux-proof` runs the full
+  reset → step → state → record cycle and the same tests in a bare Linux container with
+  **no GL libraries available**: that is the "headless core proven on plain Linux host"
+  DoD item, not a vague smoke run.
 - `control/` initializes only SDL's joystick subsystem (no video); the app owns all
   display/video init. Headless hosts never touch SDL video.
 
@@ -105,8 +106,8 @@ physics changes.
   same machine — not tolerance-bounded, and not cross-platform. All model RNG (staging
   jitter, hub-exit selection, capture rolls, FMS tiebreak) draws from one seeded
   `numpy.Generator` in a documented call order.
-- **CI determinism test**: run the same seeded session twice (scripted controls),
-  diff full state trajectories for bit-equality; runs in the headless CI job.
+- **Determinism test**: run the same seeded session twice (scripted controls),
+  diff full state trajectories for bit-equality; runs in `make headless-test`.
 - Recorded *replay* is state playback (supports scrubbing), but recordings are also
   re-simulatable: the session header carries seed + full resolved config + package
   versions, and the per-tick control inputs are recorded — so BC/training can re-run,
@@ -595,13 +596,13 @@ _Status (2026-07-04): steps 1–6 done; step 7 in progress._
 1. **[done]** **Walking skeleton**: config + field collision MJCF + 1 box-robot with
    traction-capped drive + keyboard control + top-down view. *Drivable end-to-end in days.*
 2. **[done]** Fuel pool + staging + intake capture + shove physics tuning. Acceptance: BUMP
-   climb test; pile-scatter eyeball test; determinism CI test green.
+   climb test; pile-scatter eyeball test; determinism test green.
 3. **[done]** Match FSM + two-part scoring + abstracted shooting + HUD. *Playable 1-robot game.*
 4. **[done]** 6 robots, HID hot-plug, scripted placeholder. *Battleroom-ready.*
 5. **[done]** Real meshes: GLB→OBJ pipeline, robot visual + joints, field visuals, bumper
    colors, camera feeds from real mounts.
 6. **[done]** Recording + replay (schema lands with step 2's State work; files + replay UI here).
-7. **[in progress]** Polish: Linux headless CI proof (§3.0), determinism test in CI (§3.1), docs.
+7. **[in progress]** Polish: Linux headless proof (§3.0), determinism test (§3.1), docs.
 
 Steps 1–4 use primitive visuals so gameplay tuning never waits on the asset pipeline.
 

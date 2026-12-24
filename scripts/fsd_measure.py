@@ -2,9 +2,12 @@
 
     uv run python -m scripts.fsd_measure                     # both parts, about 6 minutes
     uv run python -m scripts.fsd_measure --part drive --record DIR    # and keep the states
+    uv run python -m scripts.fsd_measure --part drive --whole --alliance both --config FILE
 
 drive: whole matches among the five scripted robots, engaged from the start of TELEOP to the end,
-and the same matches again with the simulator's scripted driver in our robot's place.
+and the same matches again with the simulator's scripted driver in our robot's place. `--whole`
+engages at the start of AUTO, as `run --fsd` does. Shots are sorted by the arc the ball flew and by
+where the bumpers were, not by what the pilot says it did.
 engage: random poses, headings and speeds, a third of them standing still; whether each engage is
 accepted, and whether the robot is 0.5 m of route nearer to its goal within 2 s. One that is not
 is followed for 10 s more.
@@ -24,11 +27,14 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.config import load_config
+from pwrdrive.core import ballistics
+from pwrdrive.core.intake import PathState
 from pwrdrive.fsd.field_map import BUMP, HALF, REACH, STRUCTURE
 from pwrdrive.fsd.goals import Kind
 from pwrdrive.fsd.lookahead import OUTLINE
 from pwrdrive.fsd.pilot import DT
-from pwrdrive.fsd.rig import Rig
+from pwrdrive.fsd.rig import CONFIG, Rig, mirrored
 
 AUTO_TICKS = 1000
 SLOW = 0.15  # m/s
@@ -45,6 +51,194 @@ FIELD_NAMES = ("guardrail", "alliance_wall", "hub", "tower", "outpost", "bump", 
 FULL = 3  # balls, all the robot holds
 HARD = 0.3  # m/s, a contact above this is a hit
 HANG_S = 1.0  # s under SLOW on a bump or in a trench mouth
+
+
+HUB_M = 1.2  # m from the middle of the opening: a ball that comes down this near was shot at it
+COUNTS_S = 3.0  # s after a hub goes off in which FUEL still counts (section 6.5)
+AT_CHANGE = 6.0  # s either side of a hub change a wasted shot is put down to it
+STANDING = 0.3  # m/s, below which a shot counts as taken standing
+WAYS = ("towards", "across", "away", "still")
+WAITING = 25  # ticks at the muzzle after which a ball is being held
+
+
+class Rules:
+    """Robot 0 against the game manual. A shot at the hub is illegal by position alone: no part of
+    the bumpers in our zone, whether the hub is on or not. It is wasted when it is not credited,
+    for whatever reason. Balls inside are noted at the moments when it is too late to use them."""
+
+    def __init__(self, rig: Rig):
+        self.rig, self.count, self.time = rig, Counter(), Counter()
+        self.side = 0 if rig.sim.robot_alliance_names[0] == "red" else 1
+        name = ("red", "blue")[self.side]
+        field = rig.sim._shooting._field  # noqa: SLF001
+        self.zone, self.length = field.alliance_zone(name), field.length
+        self.hub = np.array(field.hub(name)["center"])
+        self.brought: dict[int, str] = {}  # balls on our side that we moved there, and how
+        self.moving: dict[int, str] = {}
+        self.aimed: dict[int, bool] = {}  # shots at the hub in the air: launched legally
+        self.shot: dict[int, tuple] = {}
+        self.way: dict[int, str] = {}  # how the robot was driving as each left
+        self.taken: dict[int, bool] = {}  # balls inside: taken in at home
+        self.from_us: dict[int, bool] = {}  # balls we have taken in: brought to our side by us
+        self.ready: Counter = Counter()  # ticks each ball inside has been at the muzzle
+        self.credited, self.wasted, self.flips = [], [], []
+        self.off_at = -math.inf
+        self.was = rig.state
+
+    def _ours(self, x):
+        return x <= self.zone[2] if self.side else x >= self.zone[0]
+
+    def _driving(self, st) -> str:
+        to = self.hub - st.robot_pose[0, :2]
+        v = st.robot_vel[0, :2].astype(float)
+        speed, closing = float(np.hypot(*v)), float(v @ to / np.hypot(*to))
+        if speed < STANDING:
+            return "still"
+        if abs(closing) < 0.5 * speed:
+            return "across"
+        return "towards" if closing > 0.0 else "away"
+
+    def _at_hub(self, ball: int) -> None:
+        legal, on, whole = self.shot[ball]
+        key = "legal" if legal else "illegal"
+        self.count[f"hub_{key}_{'on' if on else 'off'}"] += 1
+        self.count["hub_across"] += legal and not whole
+        self.count[f"shots_{self.way[ball]}"] += 1
+        self.aimed[ball] = legal
+
+    def _waste(self, now: float, why: str) -> None:
+        self.count["wasted"] += 1
+        self.count[f"wasted_{why}"] += 1
+        self.wasted.append(now)
+
+    def tick(self, events) -> None:
+        was, st = self.was, self.rig.state
+        self.was, on = st, bool(st.match.hub_active[self.side])
+        now, before = float(st.match.elapsed), bool(was.match.hub_active[self.side])
+        if on != before and was.match.running:
+            self.flips.append((now, on))
+            self.off_at = self.off_at if on else now
+        x, y, yaw = (float(v) for v in was.robot_pose[0])
+        reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
+        legal = bool(self._ours(x - reach if self.side else x + reach))
+        whole = bool(self._ours(x + reach if self.side else x - reach))
+        for e in events:
+            mine, ball = getattr(e, "robot", None) == 0, e.data[0] if e.data else None
+            if e.kind == "CAPTURE" and mine:
+                self.count["taken_in"] += 1
+                self.taken[ball] = legal
+                self.from_us[ball] = self.brought.pop(ball, None) is not None
+                self.moving.pop(ball, None)
+            elif e.kind == "EXTAKE" and mine:
+                self.taken.pop(ball, None)
+            elif e.kind == "FIRED":
+                fl = next(f for f in reversed(self.rig.sim._shooting._flights)  # noqa: SLF001
+                          if f.ball == ball)  # fmt: skip
+                if not mine:
+                    self.count["others_illegal"] += bool(e.data[2]) and not fl.score
+                    continue
+                self.taken.pop(ball, None)
+                self.ready.pop(ball, None)
+                self.shot[ball] = legal, on, whole
+                self.way[ball] = self._driving(was)
+                if ballistics.opening_pass(fl.p0, fl.v0, self.hub, 1.8288, HUB_M)[0]:
+                    self._at_hub(ball)
+                else:
+                    self.count["passes"] += 1
+                    self.moving[ball] = "passed"
+            elif e.kind == "ARRIVAL":
+                self.brought.pop(ball, None)
+                self.moving.pop(ball, None)
+                self.count["brought_scored"] += mine and self.from_us.pop(ball, False) and e.data[2]
+                self.count["in_hub"] += mine
+                if mine:
+                    was_legal = self.aimed.pop(ball, legal)
+                    if e.data[2]:
+                        self.credited.append(now)
+                    else:
+                        self._waste(now, "hub_off" if was_legal else "outside")
+            elif e.kind == "MISSED" and mine:
+                if ball not in self.aimed:  # wide of it by more than HUB_M
+                    self._at_hub(ball)
+                    self.count["passes"] -= 1
+                self.moving.pop(ball, None)
+                self.count[f"missed_{self.way[ball]}"] += 1
+                self._waste(now, "missed" if self.aimed.pop(ball) else "outside")
+        self._balls(was, st, on)
+        self._inside(st, on, legal, now)
+        goal, plan = self.rig.pilot.goal, getattr(self.rig.pilot, "plan", None)
+        doing = "" if plan is None else f"{plan.value}: "
+        doing += "no goal" if goal is None else goal.kind.value
+        self.time[f"{'on' if on else 'off'} {doing}"] += 1
+        self.time["hub on"] += on
+        self.time["outside zone, hub on"] += on and not self._ours(x)
+
+    def _inside(self, st, on: bool, legal: bool, now: float) -> None:
+        """Balls that were inside when they could no longer be launched to any use."""
+        held = list(self.rig.sim.fuel.hoppers[0])
+        x, _, yaw = (float(v) for v in st.robot_pose[0])
+        reach = HALF * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
+        still = bool(self._ours(x - reach if self.side else x + reach))
+        path = self.rig.sim._intake._path_state  # noqa: SLF001
+        stuck = sum(path.get(b) in (PathState.JAMMED_INTAKE, PathState.JAMMED_END) for b in held)
+        if legal and not still:
+            late = sum(self.taken.get(b, False) for b in held)
+            self.count["inside_left_zone"] += late
+            self.count["left_zone_stuck"] += late if stuck else 0
+            self.taken.update(dict.fromkeys(held, False))
+        if legal and not on and now - DT < self.off_at + COUNTS_S - 1.0 <= now:
+            self.count["inside_hub_off"] += len(held)
+            self.count["hub_off_stuck"] += len(held) if stuck else 0
+        if now - DT < 160.0 - DT <= now:
+            self.count["inside_at_end"] += len(held)
+        for b in held:
+            if path.get(b) is PathState.READY:
+                self.ready[b] += 1
+                self.count["held_back"] += self.ready[b] == WAITING
+                self.time["a ball held at the muzzle"] += self.ready[b] > WAITING
+
+    def _balls(self, was, st, on) -> None:
+        free = (st.fuel_state == 0) & (was.fuel_state == 0)
+        inside, before = self._ours(st.fuel_pos[:, 0]), self._ours(was.fuel_pos[:, 0])
+        near = np.hypot(*(st.fuel_pos[:, :2] - st.robot_pose[0, :2]).T) < 0.9
+        for b in np.flatnonzero(free & inside & ~before & near):
+            self.moving.setdefault(int(b), "pushed")
+        for b, how in list(self.moving.items()):
+            if st.fuel_state[b] == 0 and np.hypot(*st.fuel_vel[b, :2]) < 0.3:
+                del self.moving[b]
+                if inside[b]:
+                    self.brought[b] = how
+                    self.count[f"{how}_{'on' if on else 'off'}"] += 1
+        for b in np.flatnonzero(free & ~inside & before):
+            self.brought.pop(int(b), None)
+
+    def summary(self) -> dict:
+        c, minutes = self.count, self.time["hub on"] * DT / 60.0
+        moved_off, moved_on = (c[f"passed_{k}"] + c[f"pushed_{k}"] for k in ("off", "on"))
+        near = {True: 0, False: 0}
+        for t in self.wasted:
+            close = [(abs(t - at), on) for at, on in self.flips if abs(t - at) < AT_CHANGE]
+            if close:
+                near[min(close)[1]] += 1
+        ons = [at for at, on in self.flips if on]
+        keys = ("taken_in", "in_hub",
+                "hub_legal_on", "hub_legal_off", "hub_illegal_on", "hub_illegal_off", "hub_across",
+                "wasted", "wasted_outside", "wasted_hub_off", "wasted_missed", "passes",
+                "passed_off", "pushed_off", "passed_on", "pushed_on", "brought_scored",
+                "inside_left_zone", "left_zone_stuck",
+                "inside_hub_off", "hub_off_stuck", "inside_at_end", "held_back",
+                "others_illegal", *(f"{k}_{w}" for w in WAYS for k in ("shots", "missed"))
+                )  # fmt: skip
+        return {k: c[k] for k in keys} | {
+            "credited": len(self.credited),
+            "per_minute_on": round(len(self.credited) / max(minutes, 1e-6), 1),
+            "wasted_at_on": near[True], "wasted_at_off": near[False],
+            "first_3s": sum(0.0 <= t - at < 3.0 for t in self.credited for at in ons),
+            "changes_on": len(ons), "changes_off": len(self.flips) - len(ons),
+            "moved_off": moved_off, "moved_on": moved_on,
+            "share_scored": round(100.0 * c["brought_scored"] / max(moved_off + moved_on, 1)),
+            "time": {k: round(v * DT, 1) for k, v in sorted(self.time.items())},
+        }  # fmt: skip
 
 
 class Log:
@@ -106,7 +300,7 @@ class Game:
     def summary(self) -> dict:
         c = self.count
         return {
-            "picked_up": c["CAPTURE"], "fired": c["FIRED"], "scored": c["ARRIVAL"],
+            "picked_up": c["CAPTURE"], "fired": c["FIRED"], "in_hub": c["ARRIVAL"],
             "points": c["points"], "missed": c["MISSED"], "spat_out": c["EXTAKE"],
             "cycles": sum(hit > 0 for _, hit in self.loads),
             "full_loads": sum(n >= FULL for n, _ in self.loads),
@@ -126,18 +320,24 @@ def _place(rig: Rig) -> str:
     return "trench mouth" if f.trench_at(x, y, 0.75) else "open"
 
 
-def drive(seed: int, seconds: float, record: Path | None, scripted: bool = False) -> dict:
+def _config(path: Path | None, red: bool):
+    config = load_config(path or CONFIG)
+    return mirrored(config) if red else config
+
+
+def drive(seed: int, seconds: float, record: Path | None, scripted: bool = False,
+          config: Path | None = None, red: bool = False, whole: bool = False) -> dict:  # fmt: skip
     warnings.simplefilter("ignore")
-    rig = Rig(seed)
-    while rig.state.tick < AUTO_TICKS:
+    rig = Rig(seed, _config(config, red))
+    while rig.state.tick < AUTO_TICKS and not whole:
         rig.step()
     rig.contacts.touches.clear()
     if scripted:
         rig.hand_to_script()
     else:
         rig.pilot.engage(rig.state)
-    game, places = Game(), []
-    points0 = int(rig.state.match.match_points[1])
+    game, places, rules = Game(), [], Rules(rig)
+    points0 = int(rig.state.match.match_points[rules.side])
     log = Log(rig)
     speed, xy, start = [], [], rig.state.tick
     for _ in range(round(seconds / DT)):
@@ -148,18 +348,19 @@ def drive(seed: int, seconds: float, record: Path | None, scripted: bool = False
         xy.append(rig.state.robot_pose[0, :2].copy())
         places.append(_place(rig))
         game.tick(rig.sim.last_events, int(rig.state.robot_hopper[0]))
+        rules.tick([e for e in rig.sim.last_events if hasattr(e, "kind")])
         if record:
             log.tick(game.count["ARRIVAL"], game.count["points"])
     changes = [(c.tick - start, c.goal.kind.value, c.reached, c.why) for c in rig.pilot.changes]
     if record:
-        log.save(record / f"drive_{seed}.npz", seed=seed,
+        log.save(record / f"drive_{'red' if red else 'blue'}_{seed}.npz", seed=seed, red=red,
                  changes=np.array([(t + start, r) for t, _, r, _ in changes]))  # fmt: skip
     return {
         "seed": seed, "speed": speed, "xy": np.array(xy).tolist(), "changes": changes,
         "touches": [(t - start, n, v, *(round(float(q), 2) for q in xy[t - start - 1]))
                     for t, n, v in rig.contacts.touches],
-        "places": places, "game": game.summary(),
-        "alliance_points": int(rig.state.match.match_points[1]) - points0,
+        "places": places, "game": game.summary(), "rules": rules.summary(), "red": red,
+        "alliance_points": int(rig.state.match.match_points[rules.side]) - points0,
         "off": rig.pilot.why_off, "damage": float(rig.state.robot_intake_damage[0]),
     }  # fmt: skip
 
@@ -205,6 +406,7 @@ def drive_summary(runs: list[dict]) -> dict:
         "reached_score": sum(c[2] and c[1] == "score" for c in done),
         "dropped": dict(Counter(c[3] for c in done if not c[2])),
         "reached_per_135s": sum(c[2] for c in done) * per,
+        "rules": [r["rules"] | {"seed": r["seed"], "red": r["red"]} for r in runs],
         "games": [r["game"] | {"seed": r["seed"], "alliance_points": r["alliance_points"]}
                   for r in runs],
         "touches": [(r["seed"], *t) for r in runs for t in r["touches"]],
@@ -259,7 +461,7 @@ def _place_kind(rig: Rig, x, y) -> str:
         return "on a bump"
     if f.trench_at(x, y, 0.9):
         return "in a trench mouth"
-    if min(np.hypot(*(rig.state.robot_pose[1:, :2] - (x, y)).T)) < 1.3:
+    if min(np.hypot(*(rig.state.robot_pose[1:, :2] - (x, y)).T), default=9.0) < 1.3:
         return "against a robot"
     return "near a structure" if f.clearance(x, y) < 0.8 else "open"
 
@@ -309,12 +511,13 @@ def _doing(rig: Rig) -> str:
 
 
 def engage(seed: int, count: int, record: Path | None, linger: int = 0,
-           only: tuple[int, ...] = ()) -> list[dict]:  # fmt: skip
+           only: tuple[int, ...] = (), config: Path | None = None, red: bool = False,
+           ) -> list[dict]:  # fmt: skip
     """Every try starts from a world no earlier try has touched, so a seed gives the same starts
     whatever the pilot does. `linger`: ticks to go on driving after each try is judged, for the
     film."""
     warnings.simplefilter("ignore")
-    rig, rng = Rig(1000 + seed), np.random.default_rng(seed)
+    rig, rng = Rig(1000 + seed, _config(config, red)), np.random.default_rng(seed)
     while rig.state.tick < AUTO_TICKS:
         rig.step()
     log, out, saved = Log(rig), [], rig.save()
@@ -331,10 +534,12 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0,
             continue
         rig.place(x, y, yaw, vx, vy)
         refused = rig.pilot.engage(rig.state)
+        rules = Rules(rig)
         rows0 = len(log.rows.get("tick", ()))
         first, best, goal, took, moving, trail = len(rig.pilot.changes), 0.0, None, None, None, []
         for n in range(1, 1 if refused else ENGAGE_TICKS + FOLLOW_TICKS + 1):
             rig.step()
+            rules.tick([e for e in rig.sim.last_events if hasattr(e, "kind")])
             if record:
                 log.tick()
             px, py = rig.state.robot_pose[0, :2]
@@ -363,17 +568,72 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0,
         moved = float(np.hypot(*(rig.state.robot_pose[0, :2] - (x, y))))
         for _ in range(linger if rig.pilot.engaged else 0):
             rig.step()
-            log.tick()
+            rules.tick([e for e in rig.sim.last_events if hasattr(e, "kind")])
+            if record:
+                log.tick()
         rows = len(log.rows.get("tick", ()))
         out.append({"seed": seed, "k": k, "where": kind, "pose": (x, y, yaw), "vel": (vx, vy),
                     "refused": refused, "ok": good, "progress": best, "took": took,
                     "moving": moving, "off": "" if refused else rig.pilot.why_off,
                     "mean_speed": float(np.mean([v for v, _ in trail] or [0.0])),
                     "doing": ", ".join(f"{d} {c * DT:.1f} s" for d, c in doing),
-                    "moved": moved, "rows": (rows0, rows)})  # fmt: skip
+                    "moved": moved, "rows": (rows0, rows), "rules": rules.summary()})  # fmt: skip
     if record:
         log.save(record / f"engage_{seed}.npz", seed=seed)
     return out
+
+
+RULES = {
+    "taken_in": "balls taken in",
+    "in_hub": "balls in our hub",
+    "hub_legal_on": "at the hub from our zone, hub on",
+    "hub_legal_off": "at the hub from our zone, hub off",
+    "hub_illegal_on": "ILLEGAL: at the hub from outside, hub on",
+    "hub_illegal_off": "ILLEGAL: at the hub from outside, hub off",
+    "hub_across": "at the hub with the bumpers across the line",
+    "credited": "  credited",
+    "per_minute_on": "  per minute of our hub being on",
+    "first_3s": "  in the first 3 s after it comes on",
+    "changes_on": "    (times it came on)",
+    "wasted": "WASTED: at the hub and not credited",
+    "wasted_outside": "  launched from outside",
+    "wasted_hub_off": "  hub no longer or not yet counting",
+    "wasted_missed": "  missed the opening",
+    "wasted_at_on": "  of all, within 6 s of our hub coming on",
+    "wasted_at_off": "  of all, within 6 s of it going off",
+    "changes_off": "    (times it went off)",
+    "moved_off": "balls moved to our side, hub off",
+    "passed_off": "  passed", "pushed_off": "  pushed",
+    "moved_on": "balls moved to our side, hub on",
+    "passed_on": "  passed", "pushed_on": "  pushed",
+    "brought_scored": "of all moved, later scored by us",
+    "share_scored": "  percent",
+    "inside_left_zone": "taken in at home, still inside on leaving it",
+    "left_zone_stuck": "  behind a jam",
+    "inside_hub_off": "inside at home when the hub stops counting",
+    "hub_off_stuck": "  behind a jam",
+    "inside_at_end": "inside at the end of the match",
+    "held_back": "at the muzzle for over 0.5 s",
+    "others_illegal": "other robots, into their hub from outside",
+    "shots_towards": "shots at the hub, driving towards it", "missed_towards": "  missed",
+    "shots_across": "shots at the hub, driving across", "missed_across": "  missed",
+    "shots_away": "shots at the hub, driving away", "missed_away": "  missed",
+    "shots_still": "shots at the hub, under 0.3 m/s", "missed_still": "  missed",
+}  # fmt: skip
+
+
+def report_rules(rows: list[dict]) -> None:
+    print("\nBy the rules, per match")
+    names = [f"{'red' if r['red'] else 'blue'} {r['seed']}" for r in rows]
+    print(f"  {'':46s}{'mean':>7s}" + "".join(f"{n:>10s}" for n in names))
+    for key, text in RULES.items():
+        v = [r[key] for r in rows]
+        print(f"  {text:46s}{np.mean(v):7.1f}" + "".join(f"{q:10.4g}" for q in v))
+    total = Counter()
+    for r in rows:
+        total.update(r["time"])
+    for key, t in sorted(total.items()):
+        print(f"  s: {key:43s}{t / len(rows):7.1f}")
 
 
 def _when(spans: list) -> str:
@@ -381,7 +641,7 @@ def _when(spans: list) -> str:
                      for a, t, d, *w in spans[:6])  # fmt: skip
 
 
-GAME = ("picked_up", "fired", "scored", "points", "missed", "spat_out", "cycles", "full_loads",
+GAME = ("picked_up", "fired", "in_hub", "points", "missed", "spat_out", "cycles", "full_loads",
         "alliance_points")  # fmt: skip
 
 
@@ -443,6 +703,9 @@ def report_engage(rows: list[dict]) -> None:
     for kind in sorted({r["where"] for r in rows}):
         share("  " + kind, [r for r in rows if r["where"] == kind], lambda r: r["ok"])
     share("  standing still", [r for r in rows if not any(r["vel"])], lambda r: r["ok"])
+    for key, text in RULES.items():
+        if key.startswith(("hub_", "credited", "wasted")):
+            print(f"  {text:46s}{sum(r['rules'][key] for r in rows):5d} in all tries")
     for r in rows:
         if not r["ok"]:
             x, y, yaw = r["pose"]
@@ -463,7 +726,12 @@ def main() -> None:
     p.add_argument("--matches", type=int, default=4)
     p.add_argument("--seconds", type=float, default=139.0, help="engaged per match, at most 139")
     p.add_argument("--poses", type=int, default=240)
+    p.add_argument("--follow", type=float, default=0.0, metavar="S",
+                   help="go on for this long after each engage, to see where it shoots from")
     p.add_argument("--first-seed", type=int, default=0)
+    p.add_argument("--alliance", choices=("blue", "red", "both"), default="blue")
+    p.add_argument("--whole", action="store_true", help="engage at the start of AUTO")
+    p.add_argument("--config", type=Path, help="instead of configs/fsd.toml")
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--no-baseline", action="store_true", help="skip the scripted driver's matches")
     p.add_argument("--record", type=Path, help="keep the states of every tick here")
@@ -474,12 +742,17 @@ def main() -> None:
     each = math.ceil(args.poses / batches)
     with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
         seeds = range(args.first_seed, args.first_seed + args.matches)
+        sides = {"blue": (False,), "red": (True,), "both": (False, True)}[args.alliance]
+        seconds = args.seconds + 20.0 * args.whole
+        play = lambda k, red, record, script: pool.submit(  # noqa: E731
+            drive, k, seconds, record, script, args.config, red, args.whole)
         drives, scripts = ([], []) if args.part == "engage" else (
-            [pool.submit(drive, k, args.seconds, args.record) for k in seeds],
+            [play(k, red, args.record, False) for red in sides for k in seeds],
             [] if args.no_baseline
-            else [pool.submit(drive, k, args.seconds, None, True) for k in seeds],
+            else [play(k, red, None, True) for red in sides for k in seeds],
         )  # fmt: skip
-        tries = [pool.submit(engage, args.first_seed + i, each, args.record)
+        tries = [pool.submit(engage, args.first_seed + i, each, args.record,
+                             round(args.follow / DT), (), args.config, sides[i % len(sides)])
                  for i in range(batches)] if args.part != "drive" else []  # fmt: skip
         if drives:
             out["drive"] = drive_summary([f.result() for f in drives])
@@ -489,6 +762,7 @@ def main() -> None:
     if "drive" in out:
         report_drive(out["drive"], out["scripted"] or out["drive"])
         report_game(out["drive"], out["scripted"] or out["drive"])
+        report_rules(out["drive"]["rules"])
     if "engage" in out:
         report_engage(out["engage"])
     print(f"\n{time.time() - began:.0f} s")

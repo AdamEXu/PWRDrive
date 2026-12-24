@@ -14,6 +14,7 @@ import numpy as np
 
 from pwrdrive.control.flightstick import FlightstickSource
 from pwrdrive.control.source import ControlSource
+from pwrdrive.control.trigger import Trigger
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command
@@ -23,9 +24,12 @@ from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
 from .field_map import FITS, FieldMap
+from .lookahead import way_out
 from .pilot import Pilot
-from .rig import apply, fire_at_once
+from .rig import apply
+from .shown import overlay
 
+GHOST_TICKS = 15  # between plans while a person drives
 COVERED_M = 0.95  # m between centres: another robot stands on the point
 STANDING_MPS = 1.0
 WHY = {
@@ -112,12 +116,14 @@ class Switch:
         self.routes = Routes(self.field, robot)
         self.rules = Rules(self.routes, check_driver=False)
         self.wheel = TrimState(TrimWheel())
+        self.trigger = Trigger(sim.config, robot)
         self.inbox: Callable[[], Sequence[Command]] = tuple
         self.step = Step()
         self.asked = self.interrupted = False
         self.wanted = False  # engaged when the simulator was reset: again from the match's start
         self.human_in_auto = not sim.config.match.strict_auto_lockout
         self.said: list[str] = []
+        self._ghosted: int | None = None  # the tick of the last plan made while a person drives
 
     @property
     def engaged(self) -> bool:
@@ -134,8 +140,12 @@ class Switch:
         pilot.engaged = True
         pilot.refusal = lambda _state: ""
         pilot.drive(state)
+        self.field.keep_to(np.array([pilot._now]), self.field.static, 0.0)
+        self.field.clearance(*pilot._now)
         pilot.go_to(self.field.length / 2.0, self.field.width / 2.0)
         pilot.drive(state)
+        boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
+        way_out(self.field.near, boxed_in, state.robot_pose[self.robot].astype(float))
 
     def toggle(self) -> None:
         """Takes effect in the next `apply`."""
@@ -146,8 +156,11 @@ class Switch:
 
     def reset(self) -> None:
         """The simulator was reset: the plan is of a robot that is no longer there."""
+        if not self.engaged:
+            self.pilot.disengage()
         self.wanted = self.engaged and self.sim.config.match.practice_drive
         self.interrupted = self.engaged
+        self.trigger.reset()
 
     def _stick(self, controls: Controls, source: ControlSource) -> Stick:
         if isinstance(source, FlightstickSource) and not source.on_fallback:
@@ -190,8 +203,8 @@ class Switch:
         self.step = rules.step(inputs, self.inbox())
         self._tell(base, tipped, cancel)
         self._follow_rules(state)
-        fire_at_once(controls)
         apply(self.pilot, controls, state)
+        self.trigger.apply(controls, state, base, self.pilot.engaged)
         if not rules.engaged:
             controls.chassis[self.robot] *= rules.mask
 
@@ -234,8 +247,19 @@ class Switch:
             p.go_to(r.target.x, r.target.y, r.target.yaw)
 
     def path(self, state) -> np.ndarray | None:
-        """The plan as `/dash/path` has it, None while there is none."""
-        if not self.engaged or self.pilot.path is None:
+        """The plan as `/dash/path` has it, None while there is none. While a person drives it is
+        the one self-driving would start on if engaged now."""
+        if self.engaged:
+            self._ghosted = None
+        elif self.base(state) != Drive.HUMAN or self.pilot.tipped(state):
+            self._ghosted = None
+            self.pilot.disengage()
+        elif self._ghosted is None or not 0 <= state.tick - self._ghosted < GHOST_TICKS:
+            self._ghosted = int(state.tick)
+            self.pilot.preview(state)
+        else:
+            self.pilot.refresh(state)
+        if self.pilot.path is None:
             return None
         return self.pilot.ahead(state, c.PATH_POINTS, c.PATH_STEP_S)
 
@@ -244,18 +268,4 @@ class Switch:
         n = self.rules.offense
         side = "offense" if n > 0 else "defense" if n < 0 else "neutral"
         out = {"fsd_stance": f"STANCE {n:+d} {side}: changes nothing in this build"}
-        if not self.engaged:
-            return out
-        p = self.pilot
-        speed = math.hypot(*state.robot_vel[self.robot, :2])
-        goals = [p.point] if p.point is not None else [g for g in (p.goal, p.beyond) if g]
-        doing = "making a plan" if p.goal is None else f"to {p.goal.kind.value}"
-        return out | {
-            "fsd_path": () if p.path is None else tuple(map(tuple, p.path.xy.tolist())),
-            "fsd_goals": tuple(
-                (g.x, g.y, g.kind.value if k == 0 else f"then {g.kind.value}")
-                for k, g in enumerate(goals)
-            ),
-            "fsd_status": f"SELF-DRIVING {doing}   {speed:.1f} m/s   T = off",
-        }
-
+        return out | overlay(self.pilot, state) if self.engaged else out

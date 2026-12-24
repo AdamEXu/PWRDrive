@@ -1630,7 +1630,6 @@ tests/test_perf_step5.py::test_meshed_topdown_render_is_realtime_capable
 tests/test_polish.py::test_linux_proof_driver_runs_headless_cycle
 tests/test_polish.py::test_linux_proof_driver_imports_only_headless_layers
 tests/test_polish.py::test_makefile_has_required_targets
-tests/test_polish.py::test_ci_workflow_present_and_headless
 tests/test_polish.py::test_gitignore_covers_generated_artifacts
 tests/test_polish.py::test_headless_proof_doc_present
 tests/test_polish.py::test_no_stray_main_stub

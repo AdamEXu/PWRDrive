@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -23,6 +23,11 @@ FULL_TURN = 2 * math.pi
 COASTING_S = 0.15
 MAX_VOTES = 15
 MIN_GAP = 0.5  # m, no two robots' centres come this close
+TWO_VIEWS = 1.2  # m, two cameras' views of one robot lie no farther apart
+OTHERS = 5  # robots on the field besides ours
+STRAY_DENSITY = 0.03  # 1/m^2, detections that fit no track though every robot has one
+OURS = 0.85  # m from our centre to that of a robot touching us
+DISPUTED_S = 0.15  # s that two tracks of different colours may be in one place
 COLOURS = ("unread", "red", "blue")  # RobotTracker fuses only what has the same name
 
 
@@ -34,6 +39,7 @@ class BumperDetection(RobotDetection):
     period: float = 0.0
     colour: int = c.Alliance.UNKNOWN
     robot: int = -1  # whose bumper it really is: for measuring the tracker, which never reads it
+    camera: int = -1
 
 
 @dataclass
@@ -43,6 +49,7 @@ class Memory:
     exist: float
     id: int = 0  # the dashboard's; 0 until confirmed
     votes: int = 0  # red reads less blue reads
+    colour_t: float = -math.inf  # of the last read of the colour it is known by
     heading: float = 0.0
     spin: float = 0.0
     period: float = 0.0  # 0: no heading
@@ -110,22 +117,71 @@ class SightTracker(RobotTracker):
                 self.memory[tr.track_id].exist *= math.exp(-max(t - tr.t, 0.0) / self.c.exist_tau)
             self._advance(tr, t)
 
+    def update(self, dets: list[BumperDetection], t: float) -> list[RobotTrack]:
+        self._seen_by: dict[int, set[int]] = {}
+        return super().update(dets, t)
+
+    def _fuse(self, dets: list[BumperDetection]) -> list[BumperDetection]:
+        """One camera may read the colour of a robot that another one only makes out."""
+        read = [d for d in dets if d.colour]
+        named = []
+        for d in dets:
+            same = [
+                r
+                for r in read
+                if not d.colour
+                and r.camera != d.camera
+                and np.linalg.norm(r.field_xy - d.field_xy) <= self.cfg.fuse_radius_m
+            ]
+            if same:
+                d = replace(d, alliance=same[0].alliance, colour=same[0].colour)
+            named.append(d)
+        return super()._fuse(named)
+
+    def _strange(self) -> float:
+        """How readily a detection is taken for a robot not tracked yet: the fewer of them are left
+        the less."""
+        known = sum(1 for tr in self.tracks if self.memory[tr.track_id].id)
+        return STRAY_DENSITY + self.c.new_density * max(OTHERS - known, 0) / OTHERS
+
+    def _far(self, tr: RobotTrack, d: BumperDetection) -> tuple[float, float]:
+        """Squared distance in sigmas, and the determinant of their covariance."""
+        (a, h), (_, b) = tr.P[:2, :2] + d.cov
+        x, y = d.field_xy - tr.x[:2]
+        det = a * b - h * h
+        return (b * x * x - 2 * h * x * y + a * y * y) / det, det
+
+    def _may_be(self, tr: RobotTrack, d: BumperDetection) -> bool:
+        known = self.memory[tr.track_id].alliance(self.c.colour_votes)
+        return not (known and d.colour and known != d.colour)
+
     def _associate(self, d: BumperDetection, claimed: set[int]) -> RobotTrack | None:
         """The likeliest track, if likelier than a robot not tracked yet: a gate in sigmas alone
         lets a long lost track take over whoever drives by."""
-        best, best_score = None, 2.0 * math.log(2 * math.pi * self.c.new_density)
+        best, best_score = None, 2.0 * math.log(2 * math.pi * self._strange())
         for tr in self.tracks:
-            known = self.memory[tr.track_id].alliance(self.c.colour_votes)
-            if tr.track_id in claimed or (known and d.colour and known != d.colour):
+            if tr.track_id in claimed or not self._may_be(tr, d):
                 continue
-            (a, h), (_, b) = tr.P[:2, :2] + d.cov
-            x, y = d.field_xy - tr.x[:2]
-            det = a * b - h * h
-            far = (b * x * x - 2 * h * x * y + a * y * y) / det
+            far, det = self._far(tr, d)
             score = -far - math.log(det)
             if far < self.cfg.gate_chi2 and score > best_score:
                 best, best_score = tr, score
+        best = best or self._second_view(d, claimed)
+        if best is not None:
+            self._seen_by.setdefault(best.track_id, set()).add(d.camera)
         return best
+
+    def _second_view(self, d: BumperDetection, claimed: set[int]) -> RobotTrack | None:
+        """The robot another camera has just seen, if this can be a view of it too."""
+        near = [
+            (self._far(tr, d)[0], tr.track_id, tr)
+            for tr in self.tracks
+            if tr.track_id in claimed
+            and d.camera not in self._seen_by[tr.track_id]
+            and np.linalg.norm(tr.pos - d.field_xy) < TWO_VIEWS
+            and self._may_be(tr, d)
+        ]
+        return min(near)[2] if near and min(near)[0] < self.cfg.gate_chi2 else None
 
     def _spawn(self, d: BumperDetection, t: float) -> None:
         if any(np.linalg.norm(tr.pos - d.field_xy) < MIN_GAP for tr in self.tracks):
@@ -153,6 +209,8 @@ class SightTracker(RobotTracker):
         if d.colour:
             step = 1 if d.colour == c.Alliance.RED else -1
             m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + step))
+            if m.votes * step > 0:
+                m.colour_t = t
         if d.heading is None:
             return
         dt = t - m.heading_t
@@ -168,6 +226,59 @@ class SightTracker(RobotTracker):
         m.spin = max(-10.0, min(10.0, m.spin + 0.3 * trust * off / max(dt, 0.02)))
         m.heading_t = t
 
+    def _merge(self, t: float, now: dict[int, RobotTrack] | None = None) -> None:
+        """Two cameras' views of one robot can start a track each, which close in on each other
+        later. Tracks closer than two robots can be are one robot. When their colours differ, one
+        of them has gone over to the other's robot: the one seen in its colour last stays, or the
+        one seen in it more often."""
+        at = {tr.track_id: (now or {}).get(tr.track_id, tr).pos for tr in self.tracks}
+        kept: list[RobotTrack] = []
+        for tr in sorted(self.tracks, key=lambda tr: tr.track_id):
+            m = self.memory[tr.track_id]
+            for k, old in enumerate(kept):
+                if np.linalg.norm(at[old.track_id] - at[tr.track_id]) >= MIN_GAP:
+                    continue
+                other = self.memory[old.track_id]
+                colour, known = (q.alliance(self.c.colour_votes) for q in (m, other))
+                if not (known and colour and known != colour):
+                    self._absorb(old, tr)
+                    break
+                late = m.colour_t - other.colour_t
+                if abs(late) <= DISPUTED_S:
+                    if t - max(m.colour_t, other.colour_t) <= DISPUTED_S:
+                        continue
+                    late = abs(m.votes) - abs(other.votes)
+                self._forget(old if late > 0 else tr)
+                if late > 0:
+                    kept[k] = tr
+                break
+            else:
+                kept.append(tr)
+        self.tracks = kept
+
+    def _forget(self, tr: RobotTrack) -> None:
+        m = self.memory.pop(tr.track_id)
+        if m.id:
+            self.ids.drop(m.id, tr.t)
+
+    def _absorb(self, old: RobotTrack, new: RobotTrack) -> None:
+        """``old`` keeps its id and takes the surer of the two states."""
+        m, other = self.memory[old.track_id], self.memory.pop(new.track_id)
+        if np.trace(new.P[:2, :2]) < np.trace(old.P[:2, :2]):
+            old.x, old.P, old.P_meas, old.t_meas = new.x, new.P, new.P_meas, new.t_meas
+            m.robot = other.robot
+        old.n_updates = max(old.n_updates, new.n_updates)
+        m.exist = max(m.exist, other.exist)
+        m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + other.votes))
+        if other.heading_t > m.heading_t:
+            m.heading, m.spin = other.heading, other.spin
+            m.period, m.heading_t = other.period, other.heading_t
+        if other.id:
+            if m.id:
+                self.ids.drop(other.id, old.t)
+            else:
+                m.id = other.id
+
     def cycle(
         self,
         t: float,
@@ -177,20 +288,40 @@ class SightTracker(RobotTracker):
         """One frame of all cameras, exposed at ``t``. ``expected(xy)`` is the chance that a robot
         standing at each point would have been detected in it."""
         self.update(list(detections), t)
+        self._merge(t)
         missed = [tr for tr in self.tracks if tr.t_meas < t]
         if missed:
             chance = expected(np.array([tr.pos for tr in missed]))
             for tr, p in zip(missed, chance, strict=True):
                 self.memory[tr.track_id].exist *= 1.0 - self.c.miss_weight * float(p)
 
-    def estimate(self, t: float) -> list[c.DetectedRobot]:
-        """Drops what is lost at ``t`` and lists the most confident MAX_ROBOTS confirmed tracks."""
-        listed, kept = [], []
+    def _by(self, t: float, us: np.ndarray | None) -> dict[int, RobotTrack]:
+        """The tracks carried on to ``t``, none of them inside our robot, which stands at ``us``.
+        One that coasts into it has hit it on a side no camera sees, and stops there."""
+        out = {}
         for tr in self.tracks:
-            m = self.memory[tr.track_id]
             now = RobotTrack(tr.track_id, tr.alliance, tr.x, tr.P, tr.t, tr.t_meas, tr.n_updates,
                              tr.P_meas)  # fmt: skip
             self._advance(now, t)
+            out[tr.track_id] = now
+            if us is None:
+                continue
+            gap = float(np.hypot(*(now.pos - us)))
+            if gap < OURS:
+                off = (now.pos - us) / gap if gap > 1e-6 else np.array([1.0, 0.0])
+                now.x = np.concatenate((us + OURS * off, now.x[2:]))
+                if t - tr.t_meas > COASTING_S:
+                    now.x[2:] = 0.0
+                    tr.x = now.x.copy()
+        return out
+
+    def estimate(self, t: float, us: np.ndarray | None = None) -> list[c.DetectedRobot]:
+        """Drops what is lost at ``t`` and lists the most confident MAX_ROBOTS confirmed tracks."""
+        by = self._by(t, us)
+        self._merge(t, by)
+        listed, kept = [], []
+        for tr in self.tracks:
+            m, now = self.memory[tr.track_id], by[tr.track_id]
             sigma = math.sqrt((now.P[0, 0] + now.P[1, 1]) / 2)
             confirmed = m.id or tr.n_updates >= self.c.confirm_hits
             age = t - tr.t_meas

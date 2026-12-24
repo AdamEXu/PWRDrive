@@ -167,8 +167,14 @@ def replaced(*swaps: tuple[object, str, object]) -> Iterator[None]:
             setattr(owner, name, old)
 
 
-def run_without_window(config, rec: Recorder) -> None:
+def pacing(cli) -> tuple[object, str]:
+    """Where the loop of this tree gets its wait from. Trees before app/pacing.py used pygame's."""
     import pygame
+
+    return (cli, "Pacer") if hasattr(cli, "Pacer") else (pygame.time, "Clock")
+
+
+def run_without_window(config, rec: Recorder) -> None:
 
     from pwrdrive.app import cli
     from pwrdrive.core.sim import Sim
@@ -178,7 +184,8 @@ def run_without_window(config, rec: Recorder) -> None:
     sources = cli._build_sources(config, keyboard=None)
     autons = cli._build_auton_sources(config)
     sim.start_match()
-    clock = pygame.time.Clock()
+    owner, name = pacing(cli)
+    clock = getattr(owner, name)()
     for _ in range(rec.ticks):
         if rec.begin():
             state = sim.reset(config.seed)
@@ -217,7 +224,9 @@ def run_with_window(config, rec: Recorder, desktop: tuple[int, int] | None) -> N
 
     if desktop is None and os.environ["SDL_VIDEODRIVER"] == "dummy":
         desktop = main_display()
-    get_events, flip, clock_type = pygame.event.get, pygame.display.flip, pygame.time.Clock
+    get_events, flip = pygame.event.get, pygame.display.flip
+    clock_owner, clock_name = pacing(cli)
+    clock_type = getattr(clock_owner, clock_name)
     step, publish, take = Sim.step, RenderPipeline.publish, FrameMailbox.take
 
     def events(*args, **kwargs):
@@ -248,7 +257,7 @@ def run_with_window(config, rec: Recorder, desktop: tuple[int, int] | None) -> N
     swaps = [
         (pygame.event, "get", events),
         (pygame.display, "flip", flip_and_note),
-        (pygame.time, "Clock", Clock),
+        (clock_owner, clock_name, Clock),
         (Sim, "step", lambda sim, controls: rec.step(step, sim, controls)),
         (RenderPipeline, "publish", lambda *a, **k: rec.publish(publish, *a, **k)),
         (FrameMailbox, "take", lambda mailbox: rec.take(take, mailbox)),

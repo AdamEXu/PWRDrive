@@ -2,8 +2,10 @@
 
     uv run python -m scripts.fsd_film drive STATES.npz OUT.mp4
     uv run python -m scripts.fsd_film engages OUT.mp4 SEED:TRY ...    # runs them again
+    uv run python -m scripts.fsd_film match OUT.mp4 --seed 0 --alliance red    # plays one
 
-The motion is the box build's, tick for tick, resampled from 50 to 30 frames a second. The view is
+`match` shows the window as `pwrdrive run --fsd` draws it, at 25 frames a second. For the others the
+motion is the box build's, tick for tick, resampled from 50 to 30 frames a second. The view is
 the simulator's own top-down camera with the box shapes, the trench roofs made see-through.
 """
 
@@ -12,6 +14,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import pickle
 import subprocess
 import tempfile
 import warnings
@@ -55,12 +58,7 @@ def _render(job) -> None:
     data = mujoco.MjData(sim.model)
     view, hud = TopDownRenderer(sim), HudRenderer(margin=render.margin)
     d = dict(np.load(states))
-    ffmpeg = subprocess.Popen(
-        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-         "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "20",
-         "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
-        stdin=subprocess.PIPE,
-    )  # fmt: skip
+    ffmpeg = _encoder(out, FPS)
     for (at, last), caption in zip(frames, captions, strict=True):
         k = min(int(at), last)
         n = min(k + 1, last)
@@ -92,6 +90,85 @@ def _render(job) -> None:
     view.close()
 
 
+def _encoder(out: Path, fps: int) -> subprocess.Popen:
+    return subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{WIDTH}x{HEIGHT}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "20",
+         "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)],
+        stdin=subprocess.PIPE,
+    )  # fmt: skip
+
+
+def _join(pieces: list[Path], tmp: Path, out: Path) -> None:
+    (tmp / "list").write_text("".join(f"file '{p}'\n" for p in pieces))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i",
+                    str(tmp / "list"), "-c", "copy", "-movflags", "+faststart", str(out)],
+                   check=True)  # fmt: skip
+
+
+def _window(job) -> None:
+    config, frames, out, others = job
+    os.environ["SDL_VIDEODRIVER"] = "dummy"
+    warnings.simplefilter("ignore")
+    import pygame
+
+    from pwrdrive.core.sim import Sim
+    from pwrdrive.render.hud import HudOverlayState, HudRenderer
+    from pwrdrive.render.pipeline import sync_render_data
+    from pwrdrive.render.topdown import TopDownRenderer
+
+    sim = Sim(config)
+    sim.reset(0)
+    data = mujoco.MjData(sim.model)
+    view, hud = TopDownRenderer(sim), HudRenderer(margin=config.render.margin)
+    names = sim.robot_alliance_names
+    labels = ["keyboard", *others]
+    ffmpeg = _encoder(out, 25)
+    for qpos, state, shown in pickle.loads(Path(frames).read_bytes()):
+        sync_render_data(sim.model, data, qpos)
+        ov = HudOverlayState(auto_human=True, strict_auto=False, **shown)
+        surf = hud.render_surface(view.render_from(data), state, names, labels, None, ov)
+        ffmpeg.stdin.write(np.transpose(pygame.surfarray.array3d(surf), (1, 0, 2)).tobytes())
+    ffmpeg.stdin.close()
+    if ffmpeg.wait() != 0:
+        raise RuntimeError("ffmpeg failed")
+    view.close()
+
+
+def match(out: Path, seed: int, red: bool, config: Path | None, workers: int) -> None:
+    from pwrdrive.config import load_config
+    from pwrdrive.fsd.rig import CONFIG, Rig, mirrored
+    from pwrdrive.fsd.shown import overlay
+
+    warnings.simplefilter("ignore")
+    c = load_config(config or CONFIG)
+    c = mirrored(c) if red else c
+    render = c.render.model_copy(update={"width": WIDTH, "height": HEIGHT})
+    c = c.model_copy(update={"render": render})
+    rig, frames = Rig(seed, c), []
+    rig.pilot.engage(rig.state)
+    while int(rig.state.match.match_state) != 3 and rig.pilot.engaged:
+        rig.step()
+        if rig.state.tick % 2 == 0:
+            frames.append((rig.sim._data.qpos.astype(np.float32), rig.state,  # noqa: SLF001
+                           overlay(rig.pilot, rig.state)))  # fmt: skip
+    others = [getattr(source, "role", "scripted") for source in rig.sources[1:]]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        jobs = []
+        for part in np.array_split(np.arange(len(frames)), workers):
+            kept = Path(tmp) / f"{len(jobs)}.pkl"
+            kept.write_bytes(pickle.dumps(frames[part[0] : part[-1] + 1]))
+            jobs.append((c, kept, Path(tmp) / f"{len(jobs)}.mp4", others))
+        frames.clear()
+        with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+            list(pool.map(_window, jobs))
+        _join([j[2] for j in jobs], Path(tmp), out)
+    points = rig.state.match.match_points
+    print(f"{out}: seed {seed}, we are {'red' if red else 'blue'}, "
+          f"red {int(points[0])} blue {int(points[1])}")  # fmt: skip
+
+
 def film(parts: list[tuple], out: Path, workers: int) -> None:
     """`parts`: (states, frames, captions) each, shown one after another."""
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -104,10 +181,7 @@ def film(parts: list[tuple], out: Path, workers: int) -> None:
                      for n, (a, b) in enumerate(zip(cut[:-1], cut[1:], strict=True))]  # fmt: skip
         with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
             list(pool.map(_render, jobs))
-        (Path(tmp) / "list").write_text("".join(f"file '{j[3]}'\n" for j in jobs))
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i",
-                        str(Path(tmp) / "list"), "-c", "copy", "-movflags", "+faststart", str(out)],
-                       check=True)  # fmt: skip
+        _join([j[3] for j in jobs], Path(tmp), out)
     print(f"{out}: {sum(len(p[1]) for p in parts) / FPS:.0f} s")
 
 
@@ -168,11 +242,18 @@ def main() -> None:
     b = sub.add_parser("engages")
     b.add_argument("out", type=Path)
     b.add_argument("tries", nargs="+", metavar="SEED:TRY", help="as the measure names them")
-    for q in (a, b):
+    c = sub.add_parser("match")
+    c.add_argument("out", type=Path)
+    c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--alliance", choices=("blue", "red"), default="blue")
+    c.add_argument("--config", type=Path, help="instead of configs/fsd.toml")
+    for q in (a, b, c):
         q.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
     if args.what == "drive":
         drive(args.states, args.out, args.seconds, args.workers)
+    elif args.what == "match":
+        match(args.out, args.seed, args.alliance == "red", args.config, args.workers)
     else:
         engages(args.out, args.tries, args.workers)
 

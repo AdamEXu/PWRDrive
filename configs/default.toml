@@ -167,6 +167,14 @@
 # pad = "pad0"            # optional HID slot; drop it for keyboard
 # start_pose = [2.4, 4.0, 0.0]
 
+# --- The other robots: who drives those no person does ----------------------------------
+# [others]
+# strength = 0.0          # 0 (default) = as their `control` says: "scripted" shoots its preload
+                          # and then mostly stands still, "idle" stands still. Above 0, up to 1,
+                          # both get a driver: each robot is a scorer, a feeder
+                          # or a defender, by the seed, and plays about this well: 0.2 weak,
+                          # 0.5 a usual qualification match (configs/fsd.toml), 1 strong.
+
 # --- Rendering (DESIGN §5; not in the physics hot path) --------------------------------
 # [render]
 # width = 1600
