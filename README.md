@@ -13,9 +13,9 @@ It also has:
 - **Perception in the loop**: rendered camera frames go through the team's real AprilTag and pose
   code on three emulated Pis (`--perception`, [guide](docs/USING_PERCEPTION.md)).
 - **Recording and replay** of whole sessions.
-- **Fast 2D simulators** for training: driving with MuJoCo's motor and contact behaviour, and whole
-  matches with balls ([docs/sim2d_from_mujoco.md](docs/sim2d_from_mujoco.md)); an older one is in
-  [docs/sim2d.md](docs/sim2d.md).
+- **Fast 2D simulators** for training: driving matched to MuJoCo
+  ([docs/sim2d_from_mujoco.md](docs/sim2d_from_mujoco.md)), whole matches with balls
+  (`pwrdrive/sim2d/match.py`), and an older one ([docs/sim2d.md](docs/sim2d.md)).
 
 The physics core runs without a display and is deterministic.
 
