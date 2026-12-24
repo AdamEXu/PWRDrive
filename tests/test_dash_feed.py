@@ -10,6 +10,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import mujoco
 import ntcore
@@ -398,8 +399,10 @@ class Publishers:
             cycle=parse_cycle(cycle), fsd_caps=False, perfect_perception=True, teleop_clock_s=140,
             alliance=c.Alliance.RED if names[0] == "red" else c.Alliance.BLUE,
         )  # fmt: skip
-        self.flat = SimRobot(self.world, options, self.insts[1], now=lambda: self.now,
-                             boot=123456789)  # fmt: skip
+        with patch("pwrdrive.dash_sim.server.Strategy") as strategist:
+            strategist.return_value.step.return_value = None
+            self.flat = SimRobot(self.world, options, self.insts[1], now=lambda: self.now,
+                                 boot=123456789)  # fmt: skip
 
     def __enter__(self):
         return self

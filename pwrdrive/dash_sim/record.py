@@ -79,7 +79,7 @@ class Recorder:
         self.boot_id: int | None = None
         self.raw_entry = RawLogEntry(self.log, RAW_PATH, "", c.TOPICS[c.PATH].type_string, start)
         self.intervention_entry = StringLogEntry(self.log, INTERVENTION, "", start)
-        self.strategy_entry = StringLogEntry(self.log, STRATEGY, "json", "", start)
+        self.strategy_entry = StringLogEntry(self.log, STRATEGY, "json", start)
         self.stick_entry: StringLogEntry | None = None
 
     def boot(self, boot_id: int, nt_time_us: int) -> None:
