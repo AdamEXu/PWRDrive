@@ -331,10 +331,7 @@ def test_ids_are_unique_never_0_in_order_and_not_reused_within_10_s():
 
 
 @pytest.mark.parametrize(("colours", "left"), [((0, 1), 1), ((1, 0), 1), ((1, 2), 2)])
-def test_two_tracks_that_close_in_on_each_other_are_one_robot_unless_of_two_colours(colours, left):
-    def view(x, colour):
-        return [replace(d, alliance=COLOURS[colour]) for d in seen_at((x, 4.0), colour=colour)]
-
+def test_two_tracks_that_close_in_are_one_robot_unless_both_colours_are_read(colours, left):
     tracker = SightTracker(SIGHT, 16.5, 8.0)
     for k in range(80):
         t, gap = 0.04 * k, max(0.9 - 0.01 * k, 0.3)
@@ -345,6 +342,40 @@ def test_two_tracks_that_close_in_on_each_other_are_one_robot_unless_of_two_colo
     ids = [r.id for r in tracker.estimate(t)]
     assert len(tracker.tracks) == len(ids) == left and older in ids
     assert set(tracker.memory) == {tr.track_id for tr in tracker.tracks}
+
+
+def view(x, colour=0, camera=0, y=4.0, sigma=0.1):
+    return [replace(d, alliance=COLOURS[colour], camera=camera)
+            for d in seen_at((x, y), colour=colour, sigma=sigma)]  # fmt: skip
+
+
+def test_of_two_colours_in_one_place_the_one_still_read_stays():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(60):
+        tracker.cycle(0.04 * k, view(5.0, 1) + view(5.0 + max(0.9 - 0.02 * k, 0.1), 2), nobody)
+    assert len(tracker.estimate(0.04 * k)) == 2
+    for k in range(60, 66):
+        tracker.cycle(0.04 * k, view(5.0, 1), nobody)
+    listed = tracker.estimate(0.04 * k)
+    assert [r.alliance for r in listed] == [c.Alliance.RED]
+
+
+@pytest.mark.parametrize(("camera", "robots"), [(1, 1), (0, 2)])
+def test_another_cameras_view_beside_a_robot_is_the_same_robot(camera, robots):
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(20):
+        both = view(5.0, 1) + (view(5.0, 0, camera, 4.75, 0.3) if k > 9 else [])
+        tracker.cycle(0.04 * k, both, nobody)
+    assert len(tracker.tracks) == robots
+
+
+def test_no_robot_is_inside_ours():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    t = follow(tracker, 0.0, 20, (5.0, 4.0)) - 0.04
+    (seen,) = tracker.estimate(t, np.array([5.3, 4.0]))
+    assert math.dist((seen.x, seen.y), (5.3, 4.0)) == pytest.approx(0.85) and seen.x < 5.3
+    assert len(tracker.estimate(t + 0.5, np.array([5.6, 4.0]))) == 1
+    assert not tracker.estimate(t + 0.5, np.array([5.3, 4.0])) and not tracker.tracks
 
 
 def test_two_drop_limits():
