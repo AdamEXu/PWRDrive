@@ -156,6 +156,16 @@ def test_a_robot_left_to_a_learned_driver_is_not_touched():
     assert np.abs(sim.command.chassis[:, 5]).max() > 0.5
 
 
+def test_parked_robots_get_a_driver_here_when_they_do_in_mujoco():
+    c = load_config("configs/battleroom-boxes.toml")
+    crew, sim = Crew(c, 6), MatchSim(c, 1, threads=1)
+    np.testing.assert_array_equal(sim.driven, crew.who)
+    sim.reset([r.start_pose for r in c.robots], np.array([6], np.uint64))
+    np.testing.assert_array_equal(sim.others.mind.role, crew.mind.role)
+    parked = c.model_copy(update={"others": OthersConfig(strength=0.0)})
+    assert MatchSim(parked, 1, threads=1).driven[0].tolist() == [0, 1, 0, 1, 1, 0]
+
+
 def test_without_a_strength_the_simple_drivers_play():
     sim = started(1, [1], strength=0.0)
     assert sim.others is None

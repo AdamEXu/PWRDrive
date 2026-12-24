@@ -13,7 +13,7 @@ qualification match, 1 strong. Each driver is as good as that give or take 0.13,
 
 ```python
 sim = MatchSim(config, worlds=1024)       # config.others.strength above 0
-sim.driven[:, 0] = False                  # robot 0 is somebody else's; the rest have control = "scripted"
+sim.driven[:, 0] = False                  # robot 0 is somebody else's; at first all but `human` ones are driven
 sim.others.strength[:] = rng.uniform(0.2, 1.0, sim.driven.shape)
 sim.others.role[:, 3] = DEFENDER          # SCORER, FEEDER, DEFENDER, or ANY: by the seed
 sim.reset(poses, seeds)                   # reads the three and deals the drivers

@@ -142,7 +142,8 @@ class MatchSim:
         self.held, self._all = np.full(r, -1, np.int64), np.ones(worlds, bool)
         self.plan, self.script = md.plan(config), md.script(worlds, max(n, 1))
         self.driven = np.zeros(r, bool)
-        self.driven[:, :n] = [e.control.value == "scripted" for e in config.robots]
+        play = ("scripted", "idle") if config.others.strength > 0.0 else ("scripted",)
+        self.driven[:, :n] = [e.control.value in play for e in config.robots]
         self.others = mo.Others(self) if config.others.strength > 0.0 else None
         g = self.game
         for i, e in enumerate(config.robots):
