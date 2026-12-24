@@ -141,6 +141,28 @@ def test_field_mesh_geom_aligns_with_collider(meshed_sim):
     assert abs(vis[1] - col[1]) < 0.05, f"hub y: mesh {vis[1]:.3f} vs collider {col[1]:.3f}"
 
 
+def test_the_drawn_trench_arms_are_those_the_robots_hit(meshed_sim):
+    import mujoco
+
+    m, d = meshed_sim.model, meshed_sim._data
+    drawn, solid = ([int(g == k) for g in range(6)] for k in (1, 3))
+    hit = np.zeros(1, np.int32)
+
+    def edges(middle, y, groups):
+        xs = np.arange(middle - 0.2, middle + 0.2, 0.002)
+        up = [
+            mujoco.mj_ray(m, d, np.array([x, y, 0.3]), np.array([0.0, 0, 1]),
+                          np.array(groups, np.uint8), 1, -1, hit)
+            for x in xs
+        ]  # fmt: skip
+        under = xs[[0.0 <= u < 0.4 for u in up]]
+        return under.min(), under.max()
+
+    for middle in (4.6256, 11.9154):
+        for y in (0.3, 7.77):
+            assert edges(middle, y, drawn) == pytest.approx(edges(middle, y, solid), abs=0.004)
+
+
 def test_tag_quads_flush_on_cad_faces(visual):
     """By-construction guarantee (Adam: "just use the CAD"): every HUB / TRENCH / OUTPOST
     AprilTag panel must lie within a few mm of the corresponding CAD element's structural

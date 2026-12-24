@@ -1233,6 +1233,11 @@ def _add_field_visuals(world: ET.Element, fd: FieldData, visual: VisualAssets) -
             }
             if dz:
                 attrs["pos"] = f"0.000000 0.000000 {dz:.6f}"
+            if "Trench" in fm.name:
+                # The converted CAD is half a turn from the WPILib frame, and the trenches are
+                # the one structure that looks different after it (scripts/gen_field_from_cad.py).
+                attrs["pos"] = f"{fd.length:.6f} {fd.width:.6f} 0.000000"
+                attrs["quat"] = "0 0 0 1"
             ET.SubElement(world, "geom", attrs)
 
 

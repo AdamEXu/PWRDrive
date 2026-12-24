@@ -68,7 +68,7 @@ def test_an_upright_stops_a_robot_at_full_speed(both, y, arm):
 @pytest.mark.parametrize(
     "start, face",
     (((3.0, 4.1741, 1.2), 1.1048), ((3.0, 3.3168, 1.2), 1.1048), ((7.2, 4.0345, 2.5), 5.4),
-     ((6.6, LOW, 0.76), 4.67), ((6.6, HIGH, 0.76), 4.70)),
+     ((6.6, HIGH, 0.76), 4.67), ((6.6, LOW, 0.76), 4.70)),
     ids=("upright", "other upright", "net", "hinged arm", "fixed arm"),
 )  # fmt: skip
 def test_nothing_thin_lets_a_fast_ball_through(both, start, face):

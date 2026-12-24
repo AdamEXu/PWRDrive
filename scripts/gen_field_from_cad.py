@@ -115,31 +115,33 @@ def _slope(name: str, a, b, y, thick: float) -> Box:
 
 def _trench_boxes(name: str, t: dict) -> list[Box]:
     cx, low = t["cx"], name.endswith("low")
+    hinged = not low
     lo, hi = t["cy"] - t["clear_span"] / 2, t["cy"] + t["clear_span"] / 2
     base = (hi, t["arm_hi"]) if low else (t["arm_lo"], lo)
     leg, hx, r = f"{name}_leg_{'hi' if low else 'lo'}", t["depth_x"] / 2, of.RISER.m / 2
     foot, top = of.SKIRT_FOOT.m, of.SKIRT_TOP.m
     under, over = t["ceiling_z"], of.ARM_TOP.m
     mount, tag = of.TAG_MOUNT[1].m / 2, of.TAG_MOUNT_Y[0 if low else 1].m
-    arm = (of.HINGED_ARM if low else of.FIXED_ARM).m / 2
-    fork = hi - of.FORK_FROM_BASE.m
-    reach = (t["arm_lo"], fork) if low else (t["arm_lo"], t["arm_hi"])
+    arm = (of.HINGED_ARM if hinged else of.FIXED_ARM).m / 2
+    fork = lo + of.FORK_FROM_BASE.m
+    reach = (fork if hinged else t["arm_lo"], t["arm_hi"])
     deep = of.TAG_MOUNT[0].m / 2
     out = [
         _span(leg, (cx - hx, cx + hx), base, (0.0, foot)),
         _slope(f"{leg}_skirt_lo", (cx - hx, foot), (cx - r, top), base, 0.04),
         _slope(f"{leg}_skirt_hi", (cx + r, top), (cx + hx, foot), base, 0.04),
-        _span(f"{leg}_riser", (cx - r, cx + r), base, (0.0, of.HINGE_TOP.m if low else under)),
+        _span(f"{leg}_riser", (cx - r, cx + r), base, (0.0, of.HINGE_TOP.m if hinged else under)),
         _span(f"{name}_ceiling", (cx - arm, cx + arm), reach, (under, over)),
         _span(f"{name}_tag", (cx - deep, cx + deep), (tag - mount, tag + mount),
               (over, t["structure_height"])),
     ]  # fmt: skip
-    if low:
+    if hinged:
         wide, tube = of.FORK_DEPTH.m / 2, of.FORK_TUBE.m
         cross = (cx - r - 0.025, cx + r + 0.025)
-        out.append(_span(f"{name}_cross_ceiling", cross, (fork, fork + 0.102), (under, over)))
+        tubes = (lo - of.FORK_OVER_BASE.m, fork)
+        out.append(_span(f"{name}_cross_ceiling", cross, (fork - 0.102, fork), (under, over)))
         for tag_, x in (("lo", (cx - wide, cx - wide + tube)), ("hi", (cx + wide - tube, cx + wide))):
-            out.append(_span(f"{name}_fork_{tag_}_ceiling", x, (fork, 1.559), (under, over)))
+            out.append(_span(f"{name}_fork_{tag_}_ceiling", x, tubes, (under, over)))
     return out
 
 
@@ -267,10 +269,13 @@ def build_toml(man: dict) -> str:
     # TRENCH: split the single per-side group into its two arms by the y-gap, per arm
     # derive the x-line, arm y-extent, depth, structure height, and the CAD ceiling
     # underside (lowest z of structure spanning the opening).
+    # The converted CAD is half a turn from the WPILib frame: its red tape and tags 1, 6, 7 and
+    # 12 are at low x. Only the trenches differ after that turn, so only they are turned here.
     trench = {}
-    for side, key in (("blue", "GE-26200_Trench_1"), ("red", "GE-26200_Trench_2")):
+    for side, key in (("blue", "GE-26200_Trench_2"), ("red", "GE-26200_Trench_1")):
         v = _group_verts(man, key)
-        mn, mx = _bbox(man, key)
+        v[:, :2] = np.array([L, W]) - v[:, :2]
+        mn, mx = v.min(0), v.max(0)
         depth_x = float(mx[0] - mn[0])
         cx = float((mn[0] + mx[0]) / 2)
         struct_h = float(v[:, 2].max())

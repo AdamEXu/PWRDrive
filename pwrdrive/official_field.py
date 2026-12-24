@@ -9,7 +9,8 @@ CAD   official field CAD, part
 `scripts/gen_field_from_cad.py` builds the field file from them where the converted CAD meshes do
 not show a part on its own, and `tests/test_real_field.py` measures the compiled model against them.
 Blue side, from the inner corner of the blue wall and the scoring table. Red is the same turned by
-180 degrees, but for the trenches, whose hinged arms are both at the scoring table.
+180 degrees, but for the trenches: both fixed arms are on the scoring table's side, low y, and both
+hinged arms on the audience's side, high y (MAN 5.6, field manual 3.7 and 3.8, `TRENCH_TAGS`).
 """
 
 from __future__ import annotations
@@ -61,8 +62,11 @@ ARM_TOP = _cad(0.667, "GE-26200 arm")
 FIXED_ARM = _cad(0.153, "GE-26200 fixed arm, depth")
 HINGED_ARM = _cad(0.101, "GE-26200 hinged arm, depth")
 FORK_FROM_BASE = _cad(0.185, "GE-26200 fork of the hinged arm, reach over the opening")
+FORK_OVER_BASE = _cad(0.280, "GE-26200 fork of the hinged arm, reach over the base")
 FORK_DEPTH = _cad(0.355, "GE-26200 fork of the hinged arm, outside")
 FORK_TUBE = _cad(0.076, "GE-26200 fork of the hinged arm, a side tube")
+# The AprilTags on each arm, by the CAD parts they are fixed to: GE-26202 and GE-26201.
+TRENCH_TAGS = {"fixed": (6, 7, 17, 28), "hinged": (1, 12, 22, 23)}
 TAG_MOUNT = (_cad(0.075, "GE-26200 tag mount, depth"), _cad(0.292, "GE-26200 tag mount, width"))
 TAG_MOUNT_Y = (_cad(0.644, "GE-26200 low side"), _cad(7.425, "GE-26200 high side"))
 SKIRT_FOOT = _cad(0.200, "GE-26200 base, top of its upright face")

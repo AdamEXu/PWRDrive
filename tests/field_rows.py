@@ -65,8 +65,8 @@ def rows(p: Probe) -> list[tuple[str, float, float, str]]:
     row("red alliance zone, its line", of.ZONE, L - p.field.alliance_zone("red")[0])
 
     for side, cx in (("blue", of.HUB_X.m), ("red", L - of.HUB_X.m)):
-        for end, y, clear, arm in (("low", 0.5, 0.9, of.HINGED_ARM),
-                                   ("high", 7.6, 7.0, of.FIXED_ARM)):  # fmt: skip
+        for end, y, clear, arm in (("low", 0.5, 0.9, of.FIXED_ARM),
+                                   ("high", 7.6, 7.0, of.HINGED_ARM)):  # fmt: skip
             t = f"{side} {end} trench"
             row(f"{t}, opening", of.TRENCH_OPENING, p.y((cx, y, 0.1)) - p.y((cx, y, 0.1), -1))
             row(f"{t}, free height", of.TRENCH_CLEAR, 0.1 + p.ray((cx, y, 0.1), (0, 0, 1)))

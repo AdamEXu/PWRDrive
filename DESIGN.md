@@ -169,7 +169,7 @@ documents the original dimension intent, now assertion-only):
 | Guardrails | boxes, 0.508 m tall | fuel/robot containment |
 | Alliance walls | boxes, ~2.0 m tall (0.935 m base + 1.07 m polycarb, manual p29) | containment defense-in-depth: nothing physical leaves over an alliance wall |
 | BUMP ×4 | two 15° ramp boxes ending in the CAD's 15 mm toe lip + 8 mm flat crest | robots drive over without face-planting; fuel rolls over/settles against |
-| TRENCH ×4 | base plates and leg boxes + **a roof arm at 0.565 m** (22.25 in clearance), 0.10 m deep on the hinged arm and 0.15 m on the fixed one, with the tag plate on top | robots pass under iff actually short enough; fuel passes under, and over the arm |
+| TRENCH ×4 | base plates and leg boxes + **a roof arm at 0.565 m** (22.25 in clearance), 0.15 m deep on the fixed arm (low y, scoring table side) and 0.10 m on the hinged one (high y, audience side), with the tag plate on top | robots pass under iff actually short enough; fuel passes under, and over the arm |
 | HUB ×2 | 1.19 m square body to 1.83 m around a hexagonal opening 1.06 m across flats, net on the NEUTRAL ZONE side; shots are caught at the opening | robots/fuel collide with the outside; four exit lanes give balls back 0.765 m up, onto a robot parked there |
 | DEPOT ×2 | three bars 76 mm wide and 28.6 mm tall, open to the wall | staged fuel stays put, robots feel the bars; a lowered intake passes over them (the real rollers ride 58 mm up) |
 | TOWER ×2 | two uprights 0.82 m apart, 1.016 m from the wall, three rungs and a low base plate | robots and fuel get between and behind the uprights; no climb interaction |
