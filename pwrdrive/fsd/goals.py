@@ -226,23 +226,25 @@ class Goals(Passes):
         return int((ok & (self.depth(balls[:, 0]) < self.line)).sum())
 
     def pickup(self, start, heading, state, robots, dist, plan: Plan, auto: bool,
-               avoid=(), keep: Goal | None = None) -> Goal | None:  # fmt: skip
+               avoid=(), keep: Goal | None = None, stay=STAY) -> Goal | None:  # fmt: skip
         """The ball from which each ball costs the least time; None when there is none to be had.
-        `keep`, chosen before, stays unless another is clearly better."""
+        `keep`, chosen before, stays unless another costs less by a share `stay`, or for as long
+        as it can be had when that is 1."""
         balls, stand, wall, cells, ok = self._stands(state)
         if len(balls) == 0:
             return None
         route = dist[cells[:, 0], cells[:, 1]] / CRUISE
         depth = self.depth(balls[:, 0])
         ok &= np.isfinite(route)
-        ok &= np.hypot(stand[:, 0] - start[0], stand[:, 1] - start[1]) >= np.where(
-            wall, 0.3, MIN_PICKUP)  # fmt: skip
         if plan is Plan.PASS:
             ok &= (depth > self.outside + 0.4) & (depth < PASS_FAR)
         else:
             ok &= depth < self.line
         if auto:
             ok &= self.on_our_half(balls[:, 0])
+        leg = np.hypot(stand[:, 0] - start[0], stand[:, 1] - start[1])
+        kept = self._kept(keep, stand, ok & (leg > np.where(wall, 0.12, REACHED_M)), plan)
+        ok &= leg >= np.where(wall, 0.3, MIN_PICKUP)
         for g in avoid:
             ok &= np.hypot(stand[:, 0] - g[0], stand[:, 1] - g[1]) > np.where(wall, 0.5, 1.0)
         if plan is Plan.PASS:
@@ -253,6 +255,8 @@ class Goals(Passes):
                 clear = self.can_pass_from(legs.reshape(-1, 2)).reshape(4, -1).all(axis=0)
                 if clear.any():
                     ok[np.flatnonzero(ok)] = clear
+        if kept is not None:
+            ok[kept] = True
         if not ok.any():
             return None
         near = _company(balls, ok).astype(float)
@@ -262,22 +266,28 @@ class Goals(Passes):
         rough[ok] = (extra + route)[ok] / got[ok] - 0.02 * near[ok]
         best = np.argsort(rough)[:40]
         best = best[np.isfinite(rough[best])]
-        kept = None
-        if keep is not None and keep.kind is Kind.PICKUP:
-            gap = np.where(ok, np.hypot(*(stand - keep.xy).T), np.inf)
-            if gap.min() < SAME:
-                kept = int(np.argmin(gap))
-                best = np.append(best[best != kept], kept)
+        if kept is not None:
+            best = np.array([kept]) if stay >= 1.0 else np.append(best[best != kept], kept)
         price = self._price(cells[best], stand[best], dist, heading, robots)
         cost = (extra[best] + price) / got[best] - 0.02 * near[best]
         if kept is not None:
-            cost[-1] -= max(STAY * cost[-1], STAY_BALL_S)
+            cost[-1] -= max(stay * cost[-1], STAY_BALL_S)
         k = best[int(np.argmin(cost))]
         ball = float(balls[k, 0]), float(balls[k, 1])
         if not wall[k]:
             return Goal(Kind.PICKUP, *ball, ball=ball)
         face = math.atan2(balls[k, 1] - stand[k, 1], balls[k, 0] - stand[k, 0])
         return Goal(Kind.PICKUP, float(stand[k, 0]), float(stand[k, 1]), face, ball)
+
+    def _kept(self, keep: Goal | None, stand, ok, plan: Plan) -> int | None:
+        """The ball of the goal chosen before, if it can still be had."""
+        if keep is None or keep.kind is not Kind.PICKUP:
+            return None
+        gap = np.where(ok, np.hypot(*(stand - keep.xy).T), np.inf)
+        k = int(np.argmin(gap))
+        if gap[k] >= SAME or (plan is Plan.PASS and not self.can_pass(*stand[k])):
+            return None
+        return k
 
     def _crosses(self, dist, xy) -> bool:
         """Whether the route there leads out of where a pass can be made and back into it."""

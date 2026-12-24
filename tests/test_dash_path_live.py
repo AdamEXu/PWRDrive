@@ -314,8 +314,10 @@ def test_while_a_person_drives_the_goal_does_not_flip_between_two_as_good(live):
         m.state.fuel_vel[:] = 0.0
         return m.state
 
-    def goal(y) -> float:
-        pilot.preview(seen(y))
+    def goal(y, later=0) -> float:
+        state = seen(y)
+        state.tick += later
+        pilot.preview(state)
         assert pilot.goal.kind is Kind.PICKUP
         return pilot.goal.y
 
@@ -331,7 +333,8 @@ def test_while_a_person_drives_the_goal_does_not_flip_between_two_as_good(live):
     assert pilot.engage(state) == ""
     pilot.drive(state)
     assert pilot.goal.y == first
-    assert goal(y0 - 1.0) < y0, "it does not change to one that is clearly better"
+    assert [goal(y0 - 1.0, later) for later in (0, 45)] == [first] * 2
+    assert goal(y0 - 1.0, 60) < y0, "it does not change to one that stays clearly better"
 
 
 def test_passes_are_checked_all_at_once_as_one_by_one(live):

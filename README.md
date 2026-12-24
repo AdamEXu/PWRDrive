@@ -4,6 +4,10 @@ A simulator of FRC team 4765's robot in the 2026 game, **REBUILT**. Up to six ro
 with real ball physics in MuJoCo, and you drive one of them with a keyboard, a game controller or a
 flightstick.
 
+![Four robots among hundreds of yellow balls on the REBUILT field: our blue robot takes in balls in front while passed balls fly toward the blue hub](docs/img/readme/match.webp)
+
+*Our robot (front) passes balls to its own side while two partners and an opponent work the middle.*
+
 It also has:
 
 - **Self-driving** for our robot, with hand-written goals and planning (`--fsd`).
@@ -49,9 +53,17 @@ still through the 20 s of AUTO. You can drive, or turn on self-driving, once TEL
 | `--auto-start` | Start the match without pressing M |
 | `--record [PATH]` | Record the session |
 
+![The field seen from behind the blue alliance wall, with score, clock, hub status and robot list on screen](docs/img/readme/driver-view.webp)
+
+*`--view driver`: the match as seen from the blue driver station, here with self-driving on.*
+
 **CAD visuals and camera feeds** need a mesh cache that `make assets` builds once. The CAD files
 (GLB) it reads are not in this repo; `uv run python -m pwrdrive.assets.pipeline --help` lists the
 options for their paths. Without the cache the app draws boxes and has no camera feeds.
+
+![The whole field from straight above, with six CAD robots among the balls](docs/img/readme/field-from-above.webp)
+
+*The default view with CAD meshes, on-screen display left out.*
 
 **Without a window**, `uv run pwrdrive run --frames 60 --headless --out frames` runs 60 ticks and
 saves pictures.
@@ -102,6 +114,10 @@ press, or by driving: the stick takes over at 50% deflection at once, or above 1
 any drive key or controller stick at once. It is refused while the robot is disabled, during its
 AUTO routine, and when the robot has tipped over.
 
+![Top-down view with a cyan line from our robot through the trench to the next balls, and a status bar saying what self-driving is doing](docs/img/readme/self-driving.webp)
+
+*Self-driving shows its planned path (cyan), the next two stops, and what it is doing and why.*
+
 ### Game controllers
 
 Xbox, Switch Pro and generic pads can be plugged in before or during a session, up to five. Each
@@ -124,6 +140,10 @@ flag, our robot takes balls in and shoots only while you hold fire; let go and i
 still inside and stops. It then shoots at our hub from our own zone and passes to our side from
 elsewhere, or holds the ball if neither is possible. A line on screen says which and why.
 Self-driving fires by itself.
+
+![Clip: our robot drives through a pile of balls, takes them in at the front and shoots them out of the turret](docs/img/readme/intake-and-pass.webp)
+
+*Balls go in at the front, through the robot and out of the turret.*
 
 ## Configuration
 

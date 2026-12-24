@@ -14,7 +14,7 @@ from pwrdrive.core.ballistics import G
 from pwrdrive.core.passing import HUB_KEEP, SHORTEST
 from pwrdrive.core.sim import Sim
 from pwrdrive.fsd import lookahead as la
-from pwrdrive.fsd.field_map import CELL, FieldMap, njit
+from pwrdrive.fsd.field_map import CELL, FieldMap, _add_robots, njit
 from pwrdrive.fsd.pilot import Pilot
 from pwrdrive.fsd.rig import CONFIG
 
@@ -63,6 +63,14 @@ def test_route_distances(pilot):
         x, y = rng.uniform((0.5, 0.5), (16.0, 7.5))
         cost = f.with_robots(crowd(rng), x, y) if k % 4 else f.static
         assert np.array_equal(f.distances(x, y, cost), with_a_heap(cost, *f.cell(x, y)))
+
+
+def test_no_robots_at_all_need_no_code_of_their_own(pilot):
+    f, some = pilot.field, np.ones((3, 5))[:, [0, 1, 3, 4]]
+    f.with_robots(some, 8.0, 4.0)
+    ready = len(_add_robots.signatures)
+    f.with_robots(some[:0], 8.0, 4.0)
+    assert len(_add_robots.signatures) == ready
 
 
 def full_cost(track, want, last, cmd, grid, robots, clear0, robot0):
