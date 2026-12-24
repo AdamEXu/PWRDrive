@@ -11,6 +11,7 @@ without touching the physics.
   and per-module contracts.
 - **Requirements / definition of done:** [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - **Ground-truth game facts** (manual dims, robot constants): [docs/ground_truth/](docs/ground_truth/).
+  The game manual itself is [FIRST's PDF](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf).
 - **Recording schema:** [docs/recording_schema.md](docs/recording_schema.md).
 - **Linux headless proof** (DoD): [docs/linux_headless_proof.md](docs/linux_headless_proof.md).
 - **BUMP terrain — PROVISIONAL, no validation data:**
