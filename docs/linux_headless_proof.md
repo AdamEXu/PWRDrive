@@ -8,7 +8,6 @@ container — not a smoke run, the exact `reset → step → state → record` c
 Reproduce with `make linux-proof` (requires a running Docker daemon). It runs
 `scripts/linux_proof.sh`, which spins a clean container, installs the project with `uv`,
 and runs `scripts/linux_proof.py` + the purity/determinism pytest contracts inside it.
-The same payload is the ubuntu `headless-core` job in `.github/workflows/ci.yml`.
 
 ## Run of record
 
@@ -79,7 +78,7 @@ ALL_LINUX_CHECKS_OK
 
 - `python:3.12-slim` is used (not full `python:3.12`) precisely because it is the leaner,
   GL-free base — if the core needed a display stack, it would fail here.
-- The proof is `arm64` to match this machine's Docker platform; the CI ubuntu job runs the
-  identical payload on `linux/amd64` GitHub runners. The determinism guarantee is
+- The proof is `arm64` to match this machine's Docker platform; set
+  `PWRDRIVE_LINUX_PLATFORM=linux/amd64` for the other one. The determinism guarantee is
   same-machine (§3.1), so cross-arch bit-equality is explicitly *not* claimed — each host
   is internally bit-exact.

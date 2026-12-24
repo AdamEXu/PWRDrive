@@ -1,10 +1,10 @@
 """Build step 7 (final polish) checks: the headless Linux-proof driver, the shipped
-dev-task/CI/ignore artifacts, and config ergonomics.
+dev-task/ignore artifacts, and config ergonomics.
 
 These guard the polish deliverables against silent rot:
   * scripts/linux_proof.py runs the full reset->step->state->record + determinism cycle
     and imports only the headless core/config/record layers (no render/app/GL).
-  * the Makefile, CI workflow, .gitignore, and headless-proof doc exist with their
+  * the Makefile, .gitignore, and headless-proof doc exist with their
     load-bearing targets/entries.
   * both checked-in configs load, and the all-commented default.toml == code defaults.
 """
@@ -28,8 +28,8 @@ REPO = Path(__file__).resolve().parents[1]
 def test_linux_proof_driver_runs_headless_cycle():
     """scripts/linux_proof.py's cycle runs and its purity/determinism assertions pass.
 
-    Run in a FRESH subprocess with MUJOCO_GL=disable — exactly how the CI ubuntu job and
-    the container invoke it. (Running it in-process would fail the driver's own purity
+    Run in a FRESH subprocess with MUJOCO_GL=disable — exactly how the
+    container invokes it. (Running it in-process would fail the driver's own purity
     assertion, since an earlier pytest test in the shared interpreter may already have
     imported pygame — which is precisely the pollution the subprocess boundary avoids.)"""
     env = dict(os.environ, MUJOCO_GL="disable")
@@ -78,15 +78,6 @@ def test_makefile_has_required_targets():
         "lint",
     ):
         assert f"{target}:" in mk, f"Makefile missing '{target}' target"
-
-
-def test_ci_workflow_present_and_headless():
-    ci = REPO / ".github" / "workflows" / "ci.yml"
-    assert ci.exists(), "CI workflow missing"
-    text = ci.read_text()
-    # Two jobs, and the headless job pins MUJOCO_GL=disable.
-    assert "macos" in text and "headless-core" in text
-    assert "MUJOCO_GL: disable" in text
 
 
 def test_gitignore_covers_generated_artifacts():
