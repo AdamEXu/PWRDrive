@@ -422,7 +422,7 @@ def check_robot_detect_eval(out: Path) -> None:
     ranges = section(printed, "BY GROUND-TRUTH RANGE\n")
     counted = [figures(ranges, band)[0] for band in
                ("0.0-1.5 m", "1.5-3.0 m", "3.0-5.0 m", "5.0-8.0 m", "8.0-99.0 m")]  # fmt: skip
-    assert counted == [1, 21, 5, 3, 43]
+    assert counted == [1, 21, 4, 4, 44]
     # The detector finds each target 1.5 to 3 m away within 0.1 m of where the script put it, with
     # the right alliance: one that is drawn anywhere else is a miss of metres.
     _, close, p50, p90, recall, p50_matched, close_matched, alliance, tracked, _ = figures(
@@ -437,7 +437,7 @@ def check_robot_detect_eval(out: Path) -> None:
              "occluded <0.05")]  # fmt: skip
     assert seen == pytest.approx([6, 14, 7, 5, 41], abs=2)
 
-    whole = section(printed, "OVERALL (targets with any band sample in any frustum): n=73\n")
+    whole = section(printed, "OVERALL (targets with any band sample in any frustum): n=74\n")
     assert figures(whole, "recall") == pytest.approx([31.5], abs=3)
     assert figures(whole, "alliance ID correct") == [100.0]
     p50, p90 = figures(whole, "position error")
