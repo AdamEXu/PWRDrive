@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config, RobotEntry
+from pwrdrive.core import strikes
+from pwrdrive.core.model import build_model, load_field
 from pwrdrive.core.sim import Sim
 from pwrdrive.sim2d.simref import Sim2d
 from pwrdrive.simref.api import FIELD, FLYING, IN_HUB, WAITING, run
@@ -16,6 +18,8 @@ from pwrdrive.simref.mujoco_sim import MujocoSim
 from pwrdrive.simref.scenario import ARM_DOWN, ARM_MID, ARM_UP, AT_MUZZLE, Robot
 
 HALF = 0.4572
+HUB = (4.6256, 4.0345)
+R = 0.075  # m, a ball
 LOW, HIGH = 0.639, 7.430  # m, the middle of the trench lanes
 
 
@@ -50,6 +54,27 @@ def test_a_robot_fits_between_the_tower_and_the_wall(both):
     s = scenario(190, [robot], schedule=[go(0, 0, 0.0, 1.5, arm=ARM_MID)])
     for rec in both(s):
         assert rec.pose[-1, 0, 1] > 5.0
+
+
+@pytest.mark.parametrize("arm", (ARM_DOWN, ARM_UP))
+@pytest.mark.parametrize("y", (3.7456, 4.1741))
+def test_an_upright_stops_a_robot_at_full_speed(both, y, arm):
+    robot = Robot("blue", (3.2, y, math.pi))
+    s = scenario(120, [robot], schedule=[go(0, 0, arm=arm), go(20, 0, -4.4, arm=arm)])
+    for rec in both(s):
+        assert rec.pose[:, 0, 0].min() > 1.1048 + HALF - 0.08
+
+
+@pytest.mark.parametrize(
+    "start, face",
+    (((3.0, 4.1741, 1.2), 1.1048), ((3.0, 3.3168, 1.2), 1.1048), ((7.2, 4.0345, 2.5), 5.4),
+     ((6.6, LOW, 0.76), 4.67), ((6.6, HIGH, 0.76), 4.70)),
+    ids=("upright", "other upright", "net", "hinged arm", "fixed arm"),
+)  # fmt: skip
+def test_nothing_thin_lets_a_fast_ball_through(both, start, face):
+    s = scenario(60, [Robot("blue", (8.0, 1.8, 0.0))], balls=[ball(*start, vx=-12.0)])
+    for rec in both(s):
+        assert rec.ball_pos[:, 0, 0].min() > face
 
 
 def test_balls_roll_between_the_uprights(both):
@@ -119,6 +144,7 @@ def test_the_depots_edge_holds_slow_balls(both, way):
     (
         ((2.4, 4.0345), (8.0, 4.03), "net, then in"),
         ((3.3, 3.0), (8.0, 4.03), "side of the net"),
+        ((2.8, 4.0345), (4.6256, 4.0345), "front edge"),
         ((2.4, 4.0345), (3.4, 4.03), "slope beside the opening"),
         ((3.55, LOW), (4.6, 5.7), "in, from the side"),
         ((4.6256, LOW), (8.0, 4.03), "the trench above"),
@@ -138,6 +164,37 @@ def test_a_shot_stops_at_what_is_really_there(both, at, target, end):
             assert stop.tick - gone[0] <= 1
         seen.append((stop.tick, *rec.ball_pos[stop.tick, 0]))
     assert seen[0] == pytest.approx(seen[1], abs=0.01)
+
+
+@pytest.mark.parametrize("turn", (0.0, 30.0, -30.0))
+@pytest.mark.parametrize("away, goes_in", ((1.5, False), (1.75, False), (1.95, False), (2.4, True)))
+def test_a_shot_goes_in_over_the_rim_and_not_through_the_front(both, away, turn, goes_in):
+    a = math.radians(turn)
+    at = HUB[0] - away * math.cos(a), HUB[1] - away * math.sin(a)
+    s = scenario(130, [Robot("blue", (*at, a))], spare=1, aims=[(0, 0, *HUB)],
+                 gives=[(60, 0, AT_MUZZLE)], schedule=[go(0, 0, shoot=True)])  # fmt: skip
+    for rec in both(s):
+        assert any(c.now == FLYING for c in rec.changes)
+        assert any(c.now == IN_HUB for c in rec.changes) == goes_in
+
+
+@pytest.mark.parametrize("side", ("blue", "red"))
+def test_the_opening_lets_balls_in_from_above_only(side):
+    fd = load_field(Config().field_file)
+    parts = strikes.parts(build_model(Config()), 0.5)
+    x, y, rim = fd.hub_opening_center(side, 1.8288)
+    away = -1.0 if side == "blue" else 1.0
+
+    def met(dx, up, u, w):
+        start = x + away * dx, y, rim + up
+        lid = strikes.LIDS[side]
+        return strikes.arc_strike(parts, *start, -away * u, 0.0, w, R, lid, 0.02, 0.6)
+
+    through_the_front, onto_the_edge = met(1.0, -0.4, 3.0, 2.0), met(0.9, 0.0, 3.0, 0.8)
+    assert 0.0 <= through_the_front < 0.2 and 0.0 <= onto_the_edge < 0.2
+    falls_in = met(0.9, 0.3, 3.0, 0.5)
+    t = (0.5 + math.sqrt(0.5**2 + 2 * 9.81 * 0.3)) / 9.81
+    assert falls_in < 0.0 or falls_in >= t - 1e-6
 
 
 def test_robots_start_with_their_bumpers_over_the_line_and_touch_nothing():

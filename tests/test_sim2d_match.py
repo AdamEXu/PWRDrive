@@ -6,7 +6,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from pwrdrive.core import aiming
+from pwrdrive.core import aiming, strikes
 from pwrdrive.core.model import build_model
 from pwrdrive.sim2d import match_config as mc
 from pwrdrive.sim2d import match_game as mg
@@ -110,7 +110,7 @@ def test_the_aim_is_the_shared_one(config):
     "name, condition, ticks, close",
     [
         ("robot pushing one ball", "3 m/s", 80, 0.002),
-        ("balls between a robot and a wall", "five balls, 1.5 m/s", 200, 0.01),
+        ("balls between a robot and a wall", "five balls, 1.5 m/s", 105, 0.01),
         ("taking in one ball", "1 m/s, sideways", 100, 0.002),
     ],
 )

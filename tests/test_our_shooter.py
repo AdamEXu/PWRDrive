@@ -175,9 +175,9 @@ def test_the_aim_is_for_the_robot_that_asks():
 
 
 def test_the_last_ball_of_a_burst_from_the_shortest_range_still_goes_in():
-    ranges = np.arange(1.0, 2.0, 0.01)
+    ranges = np.arange(1.0, 3.0, 0.01)
     shortest = next(r for r in ranges if aiming.shot(
         Config(), (HUB[0] - r, HUB[1], 0.25, 0.0), (0.0, 0.0, 0.0), HUB).ok)  # fmt: skip
-    assert shortest < 1.45
+    assert shortest < 2.2
     _, left, into = supply(rig(pose=(HUB[0] - shortest, HUB[1], 0.0)), 8, 160)
     assert len(left) == 8 and all(into)

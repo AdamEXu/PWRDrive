@@ -35,6 +35,7 @@ SENSORS = dict(gyro_noise=0.01, gyro_hold_hz=10.0, vel_noise=0.02, obs_latency_t
 class Rig:
     def __init__(self, noisy: bool = False, check: str | None = None):
         from pwrdrive.config.models import Config, ObservationConfig, RobotEntry
+        from pwrdrive.core import strikes
         from pwrdrive.core.sim import Controls, Sim
 
         c = Config(**({"our_shooter": {"spinup_check": check}} if check else {}))
@@ -56,6 +57,7 @@ class Rig:
             if int(m.geom_bodyid[g]) == 0 and m.geom(g).name != "carpet":
                 m.geom_contype[g] = m.geom_conaffinity[g] = 0
         self.sim.shooting._solid_boxes = []
+        self.sim.shooting._parts = strikes.NONE
         self.sim._validate_start_poses = lambda: None
         path, ours = self.sim.intake, self.sim.intake.ours
         self.feed = path._feed_speed if ours is None else ours.c.turret_feed or path._feed_speed

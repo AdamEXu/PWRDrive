@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 from pwrdrive.config.models import Config
 from pwrdrive.core.ballistics import LAUNCH_ELEVATION, G
@@ -96,6 +98,32 @@ def _solve(config: Config, launch, softest, x, y, z, yaw, vx, vy, target):
     return best, azimuth, t, short
 
 
+@lru_cache
+def _opening_flats(field_file: Path) -> float:
+    from pwrdrive.core.model import load_field
+
+    return load_field(field_file).opening_flats
+
+
+def _over_the_rim(flat, radius, rise, slowed, azimuth, distance, flight, short, vx, vy) -> bool:
+    """Whether a ball that leaves at `slowed` of its speed clears the edge of the six-sided
+    opening on its way in."""
+    across = distance * math.sqrt(G / (2.0 * (distance * _TAN - rise)))
+    c, s = math.cos(azimuth), math.sin(azimuth)
+    x, y = -short * c - (across * c + vx) * flight, -short * s - (across * s + vy) * flight
+    across *= slowed
+    u, v = across * c + vx, across * s + vy
+    t = 0.0
+    for k in range(6):
+        nx, ny = math.cos(math.pi * (2 * k + 1) / 6.0), math.sin(math.pi * (2 * k + 1) / 6.0)
+        inwards = -(u * nx + v * ny)
+        if inwards > 1e-9:
+            t = max(t, (x * nx + y * ny - flat) / inwards)
+    climb = across * _TAN - G * t
+    above = across * _TAN * t - 0.5 * G * t * t - rise
+    return above * math.hypot(u, v) >= radius * math.hypot(u, v, climb)
+
+
 def shot(
     config: Config, pose, vel, target, within: float | None = None, robot: int = 0
 ) -> Shot:
@@ -128,9 +156,16 @@ def shot(
     wheels = distance + trailing / (s.rpm_per_m * distance + s.rpm_intercept) / max(gain, 0.05)
     hardest = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, distance)
     wheels = min(max(wheels, _topping_out(softest, rise)), hardest)
+    flat = _opening_flats(config.field_file)
+    at_hub = flat and target[2] > z + launch.turret_offset[2]
     why = ""
     if abs(short) > within:
         why = TOO_FAR if short > 0.0 else TOO_CLOSE
+    elif at_hub and not _over_the_rim(
+        flat, 0.5 * config.fuel.diameter, rise, math.sqrt(SOFTEST / softest), azimuth, distance,
+        flight, short, vx, vy,
+    ):  # fmt: skip
+        why = TOO_CLOSE
     elif too_fast:
         why = TURNING
     elif trailing > s.spunup_band_rpm:

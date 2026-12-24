@@ -63,14 +63,25 @@ def _gap(P, k, x, y, z):
 
 
 @njit
+def in_hexagon(dx, dy, flat):
+    """Whether a point is inside a hexagon with two sides along x, `flat` from its middle."""
+    a, b = abs(dx), abs(dy)
+    return b <= flat and 0.8660254037844386 * a + 0.5 * b <= flat
+
+
+@njit
+def _over_opening(P, k, x, y, z):
+    top = P.pos[k, 2] + P.half[k, 2]
+    return z > top and in_hexagon(x - P.pos[k, 0], y - P.pos[k, 1], P.half[k, 1])
+
+
+@njit
 def first_strike(P, x, y, z, u, v, w, radius, open_lid):
     """Share of the way (u, v, w) from (x, y, z) at which a ball touches one of `P`, 2.0 if none.
-    `open_lid`: the hub into whose opening it falls."""
+    `open_lid`: the hub into whose opening it falls, which is open from above only."""
     far = math.sqrt(u * u + v * v + w * w)
     best = 2.0
     for k in range(P.pos.shape[0]):
-        if open_lid >= 0 and P.lid[k] == open_lid:
-            continue
         h = P.half[k]
         near = radius + far + math.sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2])
         dx, dy, dz = x - P.pos[k, 0], y - P.pos[k, 1], z - P.pos[k, 2]
@@ -79,9 +90,11 @@ def first_strike(P, x, y, z, u, v, w, radius, open_lid):
         gone = 0.0
         while gone <= far and gone < best * far:
             s = gone / far if far > 0.0 else 0.0
-            gap = _gap(P, k, x + s * u, y + s * v, z + s * w) - radius
+            at = (x + s * u, y + s * v, z + s * w)
+            gap = _gap(P, k, *at) - radius
             if gap < CLOSE:
-                best = min(best, s)
+                if open_lid < 0 or P.lid[k] != open_lid or not _over_opening(P, k, *at):
+                    best = min(best, s)
                 break
             gone += gap
     return best
@@ -89,7 +102,7 @@ def first_strike(P, x, y, z, u, v, w, radius, open_lid):
 
 @njit
 def arc_strike(P, x, y, z, u, v, w, radius, open_lid, dt, down_to):
-    """Seconds after launch at which a ball meets one of `P`, -1.0 if it first falls below `down_to`."""
+    """Seconds after launch at which a ball meets one of `P`, -1.0 if it falls below `down_to`."""
     for k in range(10_000):
         s = first_strike(P, x, y, z, u * dt, v * dt, w * dt - 0.5 * G * dt * dt, radius, open_lid)
         if s <= 1.0:
@@ -99,10 +112,3 @@ def arc_strike(P, x, y, z, u, v, w, radius, open_lid, dt, down_to):
         if w < 0.0 and z <= down_to:
             break
     return -1.0
-
-
-@njit
-def in_hexagon(dx, dy, flat):
-    """Whether a point is inside a hexagon with two sides along x, `flat` from its middle."""
-    a, b = abs(dx), abs(dy)
-    return b <= flat and 0.8660254037844386 * a + 0.5 * b <= flat
