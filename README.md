@@ -537,6 +537,10 @@ to trade feed freshness for top-down fps (DESIGN allows feeds at 20–30 fps). D
 unaffected by rendering on/off/slow — workers get read-only snapshot copies, never the live
 `MjData` (`tests/test_render_pipeline.py`).
 
+Python's full garbage collections stop every thread, so the window collects once before the first
+tick and at each reset, and exempts what is alive then from the collections during a match
+(`pwrdrive/app/collector.py`).
+
 ---
 
 ## Known limitations (v1)
