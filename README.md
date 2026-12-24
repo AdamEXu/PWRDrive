@@ -244,7 +244,6 @@ version 1), [docs/ground_truth/](docs/ground_truth/) for game and robot facts, a
   ([#6](https://github.com/AdamEXu/PWRDrive/issues/6)).
 - The top-down view is slow with CAD meshes: one frame takes about 44 ms
   ([#7](https://github.com/AdamEXu/PWRDrive/issues/7)).
-- The simulator can stall for 0.2 s ([#10](https://github.com/AdamEXu/PWRDrive/issues/10)).
 - With `strict_auto_lockout`, the driver's command still acts on the first two ticks of AUTO
   ([#4](https://github.com/AdamEXu/PWRDrive/issues/4)).
 - The alliance wall stands in front of the OUTPOST, so robots touch the wall first
