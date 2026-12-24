@@ -11,6 +11,7 @@ without touching the physics.
   and per-module contracts.
 - **Requirements / definition of done:** [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - **Ground-truth game facts** (manual dims, robot constants): [docs/ground_truth/](docs/ground_truth/).
+  The game manual itself is [FIRST's PDF](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf).
 - **Recording schema:** [docs/recording_schema.md](docs/recording_schema.md).
 - **Linux headless proof** (DoD): [docs/linux_headless_proof.md](docs/linux_headless_proof.md).
 - **BUMP terrain — PROVISIONAL, no validation data:**
@@ -79,7 +80,7 @@ essentials:
 - **Restart** the match with **R** (full reset back to PRE-MATCH — deterministic for a fixed
   seed) or, once a match is over, **M** to run it again.
 
-Headless / CI-friendly path (no window, saves PNG frames — lets a non-GUI host verify the
+Headless path (no window, saves PNG frames — lets a non-GUI host verify the
 full app loop end to end):
 
 ```sh
@@ -725,9 +726,9 @@ sim cameras → the team's REAL april-servers + pos-extrapolator on 3 emulated P
 
 **Core-purity rule (DESIGN §3.0):** `pwrdrive/core` touches only the MuJoCo physics API —
 no GL, no rendering, no pygame. `render`/`control`/`app`/`record` import `core`, never the
-reverse. This is *enforced* (not asserted) by `tests/test_purity.py` and the ubuntu
-`headless-core` CI job (`MUJOCO_GL=disable`, no GL libraries), and proven end-to-end on a
-plain Linux container by `make linux-proof` (see [docs/linux_headless_proof.md](docs/linux_headless_proof.md)).
+reverse. This is *enforced* (not asserted) by `tests/test_purity.py`
+(`make headless-test`, with `MUJOCO_GL=disable`), and proven end-to-end on a plain Linux
+container without GL libraries by `make linux-proof` (see [docs/linux_headless_proof.md](docs/linux_headless_proof.md)).
 
 ---
 
