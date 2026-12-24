@@ -279,7 +279,8 @@ def _build_sources(
             else:
                 sources.append(IdleSource())
         elif entry.control == ControlSourceKind.SCRIPTED:
-            sources.append(ScriptedSource(config.robot_params, str(entry.alliance.value)))
+            alliance = str(entry.alliance.value)
+            sources.append(ScriptedSource(config.robot_params, alliance, config.field_file))
         else:
             sources.append(IdleSource())
     return sources

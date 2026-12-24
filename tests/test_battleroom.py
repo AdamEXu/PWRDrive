@@ -187,10 +187,10 @@ def test_scripted_source_outputs_zero_in_pre_match():
     """A scripted TELEOP source is a DISABLED robot until the match starts (B2 fix): with
     match not running it outputs a zero command (no drive, no intake), so battleroom's
     scripted robots stay on their starting lines until M. Once the match runs it drives."""
-    from pwrdrive.config.models import RobotParams
+    from pwrdrive.config.models import Config, RobotParams
     from pwrdrive.control.scripted import ScriptedSource, _Obs
 
-    src = ScriptedSource(RobotParams(), "blue")
+    src = ScriptedSource(RobotParams(), "blue", Config().field_file)
     fuel = np.array([[6.0, 4.0]])  # a ball downfield to chase once enabled.
 
     # PRE_MATCH (match_running=False): zero command, full stop.

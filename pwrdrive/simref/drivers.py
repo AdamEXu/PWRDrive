@@ -89,7 +89,9 @@ class Drivers:
         rp = self.config.robot_params
         robots = scenario.robots
         self.script = {
-            i: ScriptedSource(rp, r.alliance) for i, r in enumerate(robots) if r.drive == "script"
+            i: ScriptedSource(rp, r.alliance, self.config.field_file)
+            for i, r in enumerate(robots)
+            if r.drive == "script"
         }
         self.auto = {
             i: build_auton_source("auton_shoot", rp, r.alliance)

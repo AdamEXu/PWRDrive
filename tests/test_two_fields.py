@@ -9,12 +9,14 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config
+from pwrdrive.control.scripted import ScriptedSource
 from pwrdrive.core.bump_shape import bump_shape
 from pwrdrive.learned_driving.bumper_tick import OLD_BUMP, bumper_record
 from pwrdrive.learned_driving.field import load_field as load_plan
 from pwrdrive.learned_driving.field_mix import jittered_game
 from pwrdrive.learned_driving.human_config import game
 from pwrdrive.sim2d.bumpers import BumperSim, load_bump, load_field
+from pwrdrive.sim2d.match_drivers import plan as script_plan
 
 FIELDS = Path(__file__).resolve().parents[1] / "assets" / "field"
 OLD, NEW = FIELDS / "rebuilt_2026.toml", FIELDS / "rebuilt_2026_v2.toml"
@@ -88,6 +90,17 @@ def test_an_old_recording_is_simulated_on_its_own_field_with_its_own_drag():
     kind = next(c for c in vars(reader).values() if hasattr(c, "rebuild_config"))
     config = kind.rebuild_config(SimpleNamespace(header=SimpleNamespace(config=raw)))
     assert config.field_file == OLD and not config.robot_params.belly_drag_at_contact
+
+
+@pytest.mark.parametrize(("path", "red", "blue"), [(OLD, 12.5377, 4.0033), (NEW, 12.5126, 4.0284)])
+def test_the_scripted_drivers_use_the_lines_of_the_field_they_play_on(path, red, blue):
+    config = Config(field_file=path)
+    both = script_plan(config)
+    np.testing.assert_allclose(both.zone, [red, blue], atol=1e-4)
+    for i, (side, line) in enumerate((("red", red + 1.2), ("blue", blue - 1.2))):
+        spot = ScriptedSource(config.robot_params, side, path)._spot
+        np.testing.assert_allclose(spot, (line, 8.069 / 2.0), atol=1e-4)
+        assert spot == (both.spot_x[i], both.spot_y[i])
 
 
 @pytest.mark.parametrize("bump_mps", [0.0, 1.5])

@@ -903,7 +903,7 @@ def test_determinism_with_mechanism():
         )
         sim = Sim(cfg)
         s = sim.reset(11)
-        srcs = [ScriptedSource(cfg.robot_params, a) for a in ("blue", "red")]
+        srcs = [ScriptedSource(cfg.robot_params, a, cfg.field_file) for a in ("blue", "red")]
         checkpoints = []
         for t in range(400):
             c = Controls.zeros(2)

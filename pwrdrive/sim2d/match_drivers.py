@@ -33,11 +33,12 @@ def script(w: int, n: int) -> Script:
 
 def plan(config) -> Plan:
     top = config.robot_params.max_vel
-    spots = np.array([cs._shoot_spot(a) for a in ("red", "blue")], float)
+    spots = np.array([cs._shoot_spot(a, config.field_file) for a in ("red", "blue")], float)
     away = cs._AUTON_COLLECT_STANDOFF
     return Plan(
-        zone=np.array([cs._red_zone_xmin(), cs._blue_zone_xmax()]), spot_x=spots[:, 0],
-        spot_y=spots[:, 1], hold_x=np.array([cs._AUTON_HOLD_X_RED, cs._AUTON_HOLD_X_BLUE]),
+        zone=np.array([cs._zone_line(a, config.field_file) for a in ("red", "blue")]),
+        spot_x=spots[:, 0], spot_y=spots[:, 1],
+        hold_x=np.array([cs._AUTON_HOLD_X_RED, cs._AUTON_HOLD_X_BLUE]),
         collect_x=np.array([cs._CENTER_X + away, cs._CENTER_X - away]), top=float(top),
         nudge_max=cs._AUTON_NUDGE_MAX, nudge_step=cs._AUTON_NUDGE_STEP, stall=cs._AUTON_STALL_TICKS,
         unclog_after=cs._AUTON_UNCLOG_AFTER, unclog=cs._AUTON_UNCLOG_TICKS,

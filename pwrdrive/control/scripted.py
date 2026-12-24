@@ -28,10 +28,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.config.models import RobotParams
 from pwrdrive.control.source import RobotCommand
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.model import load_field
@@ -65,13 +66,10 @@ class HomeTurn:
         return float(np.clip(_TURN_GAIN * off, -_TURN_MAX, _TURN_MAX))
 
 
-@lru_cache(maxsize=1)
-def _zone_bounds() -> dict[str, tuple[float, float]]:
-    """(x_min, x_max) of each ALLIANCE ZONE from the field data (CAD painted-tape lines).
-
-    Read once (cached) from the default field file on first use — NOT at import — so the
-    module imports without touching the filesystem."""
-    fd = load_field(Config().field_file)
+@lru_cache
+def _zone_bounds(field_file: Path) -> dict[str, tuple[float, float]]:
+    """(x_min, x_max) of each ALLIANCE ZONE from the field data (CAD painted-tape lines)."""
+    fd = load_field(field_file)
     out = {}
     for alliance in ("blue", "red"):
         x_min, _, x_max, _ = fd.alliance_zone(alliance)
@@ -79,20 +77,16 @@ def _zone_bounds() -> dict[str, tuple[float, float]]:
     return out
 
 
-def _blue_zone_xmax() -> float:
-    return _zone_bounds()["blue"][1]  # ~4.003 (CAD blue tape line)
+def _zone_line(alliance: str, field_file: Path) -> float:
+    blue = alliance == "blue"
+    return _zone_bounds(field_file)[alliance][1 if blue else 0]
 
 
-def _red_zone_xmin() -> float:
-    return _zone_bounds()["red"][0]  # ~12.538 (CAD red tape line)
-
-
-def _shoot_spot(alliance: str) -> tuple[float, float]:
+def _shoot_spot(alliance: str, field_file: Path) -> tuple[float, float]:
     """A shooting spot ~1.2 m inside the alliance's ZONE boundary, centered on width, so
     G407 (bumper in own zone) is comfortably met while the robot faces its hub."""
-    if alliance == "blue":
-        return (_blue_zone_xmax() - 1.2, _FIELD_WIDTH / 2.0)
-    return (_red_zone_xmin() + 1.2, _FIELD_WIDTH / 2.0)
+    inwards = -1.2 if alliance == "blue" else 1.2
+    return (_zone_line(alliance, field_file) + inwards, _FIELD_WIDTH / 2.0)
 
 
 @dataclass
@@ -119,11 +113,12 @@ class ScriptedSource:
     """A scripted placeholder policy for one robot (DESIGN §4). Stateless across resets
     apart from the coarse phase; a pure function of the observation otherwise."""
 
-    def __init__(self, robot_params: RobotParams, alliance: str):
+    def __init__(self, robot_params: RobotParams, alliance: str, field_file: Path):
         self._rp = robot_params
         self._alliance = alliance  # "blue" or "red"
         self._obs: _Obs | None = None
-        self._spot = _shoot_spot(alliance)
+        self._line = _zone_line(alliance, field_file)
+        self._spot = _shoot_spot(alliance, field_file)
         self._turn = HomeTurn(alliance)
 
     def observe(self, obs: _Obs) -> None:
@@ -131,8 +126,8 @@ class ScriptedSource:
 
     def _in_own_zone(self, x: float) -> bool:
         if self._alliance == "blue":
-            return x <= _blue_zone_xmax()
-        return x >= _red_zone_xmin()
+            return x <= self._line
+        return x >= self._line
 
     def _drive_toward(self, tx: float, ty: float) -> tuple[float, float]:
         """Field-relative velocity toward (tx, ty), capped to the command envelope."""
