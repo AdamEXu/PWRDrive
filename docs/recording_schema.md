@@ -31,8 +31,9 @@ Timestamp/seed are also inside the header, so a renamed file is still fully iden
 ## Tick table (`<stem>.parquet`)
 
 One row per control tick, in tick order (row `i` == control tick `i`). **Every row is
-exactly the same width** regardless of gameplay: parked balls (HOPPERED / IN_FLIGHT /
-CHUTE_QUEUED) carry their parking pose and zero velocity, and per-robot/per-ball arrays are
+exactly the same width** regardless of gameplay: a HOPPERED ball carries its real position
+inside the robot at its place in the intestine queue (STATE_SCHEMA_V7), IN_FLIGHT and
+CHUTE_QUEUED balls carry their parking pose, and per-robot/per-ball arrays are
 Arrow `fixed_size_list`s of a config-determined length. Captures, shots, and recirculations
 change *values*, never widths.
 
@@ -86,6 +87,16 @@ The tick-table schema also carries file-level Arrow metadata: `recording_schema`
 | `robot_hopper` | 1 | int16 | **flow-through-path** ball count (mechanism rebuild — there is no hopper; `HOPPERED` now means "in the robot's intestine"). |
 | `robot_intake_impacts` | 1 | int32 | **STATE_SCHEMA_V4** — cumulative `INTAKE_IMPACT` count (another robot slamming this robot's deployed intake). |
 | `robot_intake_down` | 1 | bool | **STATE_SCHEMA_V4** — intake deployed (wrist down) this tick. |
+| `robot_flywheel_rpm` | 2 | float64 | **STATE_SCHEMA_V6** — leader, follower wheel speed. Kept separate because `IsSpunUp` needs BOTH inside the 60 RPM band and they diverge by up to 435 RPM in transients. |
+| `robot_flywheel_sp` | 1 | float64 | **STATE_SCHEMA_V6** — commanded RPM: `135·d + 1928` clamped to [1500, 3000] while the path holds fuel, else the 1500 RPM idle base speed. |
+| `robot_spun_up` | 1 | bool | **STATE_SCHEMA_V6** — both wheels inside the band. Gates whether the indexer feeds. |
+| `robot_turret` | 1 | float64 | **STATE_SCHEMA_V6** — robot-frame turret azimuth, radians. A rate-limited slew, not the hub bearing. |
+| `robot_turret_err` | 1 | float64 | **STATE_SCHEMA_V6** — signed shortest-path aim error, radians. Feeding needs \|error\| ≤ 0.08 rad (4.584 deg). |
+| `robot_intake_damage` | 1 | float32 | **STATE_SCHEMA_V5** — cumulative impact severity on the intake. |
+| `robot_intake_destroyed` | 1 | bool | **STATE_SCHEMA_V5** — intake written off. |
+| `robot_path_jammed` | 1 | uint8 | **STATE_SCHEMA_V7** — jammed balls in the flow-through path. **PRIVILEGED**: like `robot_hopper`, no sensor on the real robot can produce it (no ball sensor, no roller encoder, no limit switch, and `STALL_WARNING` is false in all 35 March logs). Reward shaping and diagnostics only. |
+| `robot_shot_exit` | 1 | bool | **STATE_SCHEMA_V7** — a ball left the turret this tick. **Observable**: the flywheel velocity dip (`ShooterSubsystem.periodic` logs velocity; 395 inter-shot gaps segmented in `docs/mechanism_parameters.md` §3). |
+| `robot_feed_dry` | 1 | int32 | **STATE_SCHEMA_V7** — control ticks the roller has run deployed with no turret exit; 0 while the intake is not running. **Observable**: wrist absolute encoder + the robot's own roller command + those flywheel dips. This is the jam signal a driver actually reads. |
 
 ### Applied controls (the re-simulation inputs) — `fixed_size_list`, length `N·K`
 
@@ -99,6 +110,7 @@ phase-gating + latency; `ctrl_chassis` is the *commanded* value pre-gating.)
 | `ctrl_intake_active` | 1 | bool | intake deployed + running. |
 | `ctrl_extake` | 1 | bool | reversed intake (eject). |
 | `ctrl_shoot` | 1 | bool | shot request. |
+| `ctrl_aim` | 2 | float64 | field point the turret aims at; NaN = the own hub. Absent in older files. |
 
 ### Fuel[POOL] arrays — `fixed_size_list`, length `POOL·K`, row-major
 
@@ -106,8 +118,8 @@ Index == stable ball id for the whole session (`fuel.pool_size`, default 504).
 
 | column | K | dtype | meaning |
 |---|---|---|---|
-| `fuel_pos` | 3 | float32 | world position; parking pose when parked. |
-| `fuel_vel` | 3 | float32 | linear velocity; zeros when parked. |
+| `fuel_pos` | 3 | float32 | world position; inside the robot on the intestine polyline while `HOPPERED`, parking pose while `IN_FLIGHT` / `CHUTE_QUEUED`. |
+| `fuel_vel` | 3 | float32 | linear velocity; the prescribed feed velocity while `HOPPERED`, zeros while parked. |
 | `fuel_state` | 1 | uint8 | FuelState: `0` IN_PLAY, `1` HOPPERED, `2` IN_FLIGHT, `3` CHUTE_QUEUED. |
 | `fuel_owner` | 1 | int16 | owning robot id, `-1` when unowned. |
 
@@ -142,24 +154,23 @@ From the **shooting system** (`core.shooting.ShotEvent`):
 
 | kind | payload |
 |---|---|
-| `FIRED` | `(ball_id, arrival_tick)` — valid auto-fire → ball in flight to the hub. |
-| `DRIBBLE` | `(ball_id, reason)` — invalid auto-fire (`reason` ∈ `zone`/`range`/`los`); with `mechanism.eject_invalid=True` (default) the ball dribble-ejects low+slow out the turret (rejoins IN_PLAY next to the robot), NO flight, NO foul. |
-| `HELD` | `(reason,)` — invalid + `eject_invalid=False`, or `manual_fire` with no trigger: the ready front ball waits at the path end. |
-| `FOUL_G407` | `(beneficiary_alliance, 15)` — legacy G407 path preserved for `shooting.policy=miss_eject`: an out-of-zone dribble credits a MAJOR foul to the opponent. |
-| `ARRIVAL` | `(ball_id, alliance, scored_bool)` |
+| `FIRED` | `(ball_id, arrival_tick, goes_in)` — the indexer fed and the ball left the muzzle. `arrival_tick` is the tick its ARC crosses the hub opening plane, or `-1` when the arc does not go in; `goes_in` is the same fact as a bool. Both are decided at release from the launch state — flight is analytic. |
+| `HELD` | `(reason,)` — the indexer did NOT feed. `reason` ∈ `spinup`/`aim` (the two gates in `ContinuousShooter.java:115-120`) or `manual` (`shooting.manual_fire` with no trigger — a sim-only seam). There are no others: the real robot has no position, range or line-of-sight check. |
+| `MISSED` | `(ball_id, long_m, left_m)` — the ball came down without going in, and WHERE it crossed the opening plane relative to the opening centre: metres along the shot line (positive = long) and across it (positive = left). Both `NaN` when the shot never climbed to the opening height at all. The ball is handed back to the physics engine and becomes loose IN_PLAY fuel where it lands. |
+| `FOUL_G407` | `(beneficiary_alliance, 15)` — `shooting.policy=miss_eject`: launching from outside your own ALLIANCE ZONE credits a MAJOR foul to the opponent (manual p65). The ball still flies; G407 is a scoring rule, not an interlock. |
+| `ARRIVAL` | `(ball_id, alliance, scored_bool, True)` — the ball fell through the opening. `scored=False` when the hub was inactive or G407 applied. The fourth field is retained for schema stability and is always `True` (a ball that did not go in emits `MISSED`, not `ARRIVAL`). |
 | `RECIRC` | `(ball_id, alliance)` |
 
-> **Mechanism rebuild** (`REFUSED` / `MISS_EJECT` retired). The real robot has no shoot
-> button and no hopper: an intaked ball flows through the "intestine" and AUTO-FIRES out the
-> turret. Invalid auto-fires now `DRIBBLE` (or `HELD`) rather than the old `REFUSED` /
-> `MISS_EJECT`. The `EventKind` class still lists the retired tags for back-compat readers.
+> `REFUSED`, `MISS_EJECT` and `DRIBBLE` are retired. The first two predate the mechanism
+> rebuild; `DRIBBLE` went with the out-of-zone dribble-eject, which had no counterpart in the
+> robot code — the real robot shoots from wherever it is standing.
 
 Synthesized from the **fuel-state diff** / detected in `Sim` (read-only):
 
 | kind | payload |
 |---|---|
 | `CAPTURE` | `(ball_id,)` — IN_PLAY → HOPPERED (into the flow-through path; owner = `robot`). |
-| `EXTAKE` | `(ball_id,)` — HOPPERED → IN_PLAY via the driver's **Unclog** (reverse-eject the frontmost path ball; owner_before = `robot`). A `DRIBBLE` is *not* synthesized as an `EXTAKE`. |
+| `EXTAKE` | `(ball_id,)` — HOPPERED → IN_PLAY via the driver's **Unclog** (reverse-eject the frontmost path ball; owner_before = `robot`). A launch is *not* synthesized as an `EXTAKE`. |
 | `INTAKE_IMPACT` | `(victim, aggressor, impulse_newtons)` — another robot slammed `victim`'s DEPLOYED intake with normal force ≥ `mechanism.impact_min_force`. A future-RL signal (no damage modeling); also bumps `robot_intake_impacts[victim]`. |
 
 Events **align** with the tick table: an event with tick `i` was produced during
@@ -173,7 +184,7 @@ arrival-scored fuel — this is intentional and mirrors the FSM's assessment sem
 | field | meaning |
 |---|---|
 | `recording_schema` | `"RECORDING_SCHEMA_V1"` — validated on load. |
-| `state_schema` | the `State` schema the rows encode (`"STATE_SCHEMA_V4"` — mechanism rebuild: adds `robot_intake_impacts` + `robot_intake_down`; `robot_hopper` re-interpreted as flow-through-path occupancy). |
+| `state_schema` | the `State` schema the rows encode (`"STATE_SCHEMA_V7"` — adds `robot_path_jammed` / `robot_shot_exit` / `robot_feed_dry`, and a `HOPPERED` ball now reports its real position inside the robot rather than a parking slot. V6 added the flywheel/turret block; V5 the intake-damage fields; V4 `robot_intake_impacts` + `robot_intake_down` and the re-interpretation of `robot_hopper` as flow-through-path occupancy). |
 | `rng_stream_doc_version` | version of the documented RNG spawn/draw order (sim.py). |
 | `seed` | the seed passed to `sim.reset` — re-simulation reseeds from this. |
 | `num_robots`, `pool_size`, `num_alliances` | fixed shapes the reader reshapes to. |

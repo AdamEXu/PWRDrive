@@ -1,0 +1,1187 @@
+{
+ "package": "gates",
+ "mutations": [
+  {
+   "key": "c53e290bed4fe1f2",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "an untracked file, which pytest or Python may load, does not make the tree dirty",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:282: assert code == 1 and seen == {}",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "1bd9888cf5033d43",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "a git setting that hides untracked files hides them from the gate too",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:282: assert code == 1 and seen == {}",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "a28b84bbf8fd775b",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "a change behind git's skip-worktree bit is not seen",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:282: assert code == 1 and seen == {}",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "b1a3eea78cd23cb6",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "a dirty tree is a warning, and the run starts",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:282: assert code == 1 and seen == {}",
+     "message": "AssertionError: assert (0 == 1)"
+    },
+    "tests/test_gate_scripts.py::test_g_p0_refuses_a_dirty_tree": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:415: assert checkout.runs() == [] and checkout.calls.read_text() == \"\"",
+     "message": "AssertionError: assert ([PosixPath('/...eeaba-m3max')] == []\n  \n  Left contains one more item: PosixPath('/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3225/test_g_p0_refuses_a_dirty_tree0/h/evidence/G-P0/20261222T181243Z-cdeeaba-m3max')\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 3.8
+  },
+  {
+   "key": "8c025ad9ffeabd6a",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "after a refusal the variables of an earlier run are still set, and commands write into its folder",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_a_dirty_tree_and_starts_no_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:190: assert \"SHELL []\" in out, \"a refusal must not leave a variable of an earlier run\"",
+     "message": "AssertionError: a refusal must not leave a variable of an earlier run\nassert 'SHELL []' in 'CODE 1\\nSHELL [G1m3maxold/old/old]\\nSHELL=/bin/zsh\\nCOREPACK_ENABLE_AUTO_PIN=0\\nLEDGER_MUTATE_REPORT=/private/var/fol..._env_refuses_a_dirty_tree_0/h/evidence\\nCLAUDE_CODE_MESSAGING_TOKEN=f1b01b6873a94539001eab81939ecec3\\n_=/usr/bin/env\\n'"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "119267936418f92e",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "a second run with the same id writes into the first one's folder",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_never_reuses_an_evidence_folder": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:297: assert code == 1 and seen == {}",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "3889d2a55fba76a0",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "the run id holds local time and calls it UTC",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_sets_the_five_variables_and_a_new_evidence_folder": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:245: assert abs(utc - time.mktime(time.gmtime())) < 300",
+     "message": "AssertionError: assert 28800.0 < 300\n +  where 28800.0 = abs((1797963163.0 - 1797991963.0))\n +    where 1797991963.0 = <built-in function mktime>(time.struct_time(tm_year=2026, tm_mon=12, tm_mday=22, tm_hour=18, tm_min=12, tm_sec=43, tm_wday=1, tm_yday=356, tm_isdst=0))\n +      where <built-in function mktime> = time.mktime\n +      and   time.struct_time(tm_year=2026, tm_mon=12, tm_mday=22, tm_hour=18, tm_min=12, tm_sec=43, tm_wday=1, tm_yday=356, tm_isdst=0) = <built-in function gmtime>()\n +        where <built-in function gmtime> = time.gmtime"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "50c3b9a98117d4bf",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "EVID is the gate's folder, so every run of the gate writes into one place",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_sets_the_five_variables_and_a_new_evidence_folder": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:246: assert seen[\"EVID\"] == str(checkout.evidence / \"G-P0\" / seen[\"RUN_ID\"])",
+     "message": "AssertionError: assert '/private/var...evidence/G-P0' == '/private/var...d1b5c5f-m3max'\n  \n  Skipping 120 identical leading characters in diff, use -v to show\n  - idence/G-P0/20261222T181244Z-d1b5c5f-m3max\n  + idence/G-P0"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "707e3cfe5d91dce2",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "the default evidence folder is inside the fixtures folder",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_evidence_goes_beside_the_fixture_store_unless_told_otherwise": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:258: assert seen[\"EVID\"] == str(checkout.home / \"work/evidence/G-P0\" / seen[\"RUN_ID\"])",
+     "message": "AssertionError: assert '/private/var...906dd03-m3max' == '/private/var...906dd03-m3max'\n  \n  Skipping 113 identical leading characters in diff, use -v to show\n  - _0/h/work/evidence/G-P0/20261222T181244Z-906dd03-m3max\n  + _0/h/work/fixtures/evidence/G-P0/20261222T181244Z-906dd03-m3max\n  ?          +++++++++"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "4700ee2793a9289a",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "PYTEST_ADDOPTS from the caller's shell can deselect the tests of a gate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_what_would_measure_something_else": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:318: assert code == 1 and seen == {}",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "53ac54dfc3ed0934",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "env.sh of one checkout can be sourced in another folder, whose files the commands then use",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_refuses_what_would_measure_something_else": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:319: assert says in err",
+     "message": "AssertionError: assert 'at the root of its own checkout' in 'env.sh refuses: the tree is not clean:\\n?? tests/scripts/fixtures.py\\n?? tests/scripts/gates/a_base_6.py\\n?? tests/sc...s/gates/measure.sh\\n?? tests/scripts/ledger_check.py\\n?? tests/scripts/ledger_mutate.py\\n?? tests/scripts/standin.py\\n'"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "afc7eecebad5d38b",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "any other machine is recorded as the development Mac",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_names_the_machine_from_its_model_and_refuses_another": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:331: assert seen.get(\"MACHINE\") == machine",
+     "message": "AssertionError: assert 'm3max' == None\n +  where 'm3max' = <built-in method get of dict object at 0x106b5a240>('MACHINE')\n +    where <built-in method get of dict object at 0x106b5a240> = {'GATE': 'G-P0', 'MACHINE': 'm3max', 'RUN_ID': '20261222T181245Z-bdc712a-m3max', 'EVID': '/private/var/folders/7s/m52k...00gn/T/pytest-of-adam/pytest-3233/test_env_names_the_machine_fro2/h/evidence/G-P0/20261222T181245Z-bdc712a-m3max', ...}.get"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "329a507ac0d96e49",
+   "row": "-",
+   "file": "scripts/gates/env.sh",
+   "breaks": "running env.sh under zsh makes a run that nobody can use or close",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_env_run_instead_of_sourced_starts_no_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:339: assert done.returncode == 1 and \"source it, do not run it\" in done.stderr",
+     "message": "AssertionError: assert (0 == 1)\n +  where 0 = CompletedProcess(args=('zsh', 'scripts/gates/env.sh', 'G-P0'), returncode=0, stdout='G-P0 run 20261222T181245Z-6eaf0d5...ytest-of-adam/pytest-3234/test_env_run_instead_of_source2/h/evidence/G-P0/20261222T181245Z-6eaf0d5-m3max\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/env.sh": "5f1e22323a190c7907dec488fe011c8efa7d91113b4217049680c95bb35c6c83",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "d892d20409546a1a",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a check that exits 1, as pytest does when tests fail, is recorded as passed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_one_failing_check_fails_the_gate_and_the_others_still_run": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:387: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181245Z-b6969e7-m3max\\nevide...20261222T181245Z-b6969e7-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 13.5
+  },
+  {
+   "key": "22fd14c5e57f43bd",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a check killed by a signal is recorded as passed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_check_that_dies_or_cannot_start_is_a_failure": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:564: assert run.check(\"A-BASE-1\", do={\"test_golden_session\": \"die\"}).returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-1', '--', 'uv', 'run', 'pytes...0/h/evidence/G-P0/20261222T181246Z-d1e012a-m3max/checks/01-A-BASE-1.log\\n\\n    pass, exit code -9, 0.0 s\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-1', '--', 'uv', 'run', 'pytes...0/h/evidence/G-P0/20261222T181246Z-d1e012a-m3max/checks/01-A-BASE-1.log\\n\\n    pass, exit code -9, 0.0 s\\n', stderr='') = check('A-BASE-1', do={'test_golden_session': 'die"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "18659087e54f754f",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a failing check can be repeated until it passes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_check_that_failed_once_stays_failed_when_it_passes_later": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:556: assert run.close_py().returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='fail          PASS     ...20261222T181246Z-7dec5dd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='fail          PASS     ...20261222T181246Z-7dec5dd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "d054db9e2971cdd3",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a check that was left out is not missed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_check_that_was_left_out_or_killed_midway_fails_the_gate": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:576: assert run.result()[\"why\"] == [\"A-BASE-7 did not run\", \"A-COL-1: fail\"]",
+     "message": "AssertionError: assert ['A-COL-1: fail'] == ['A-BASE-7 di...-COL-1: fail']\n  \n  At index 0 diff: 'A-COL-1: fail' != 'A-BASE-7 did not run'\n  Right contains one more item: 'A-COL-1: fail'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "ee1ecefd8002ab4e",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a check that was killed before it had a result is reported as never started, its log unmentioned",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_check_that_was_left_out_or_killed_midway_fails_the_gate": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:576: assert run.result()[\"why\"] == [\"A-BASE-7 did not run\", \"A-COL-1: fail\"]",
+     "message": "AssertionError: assert ['A-BASE-7 di... did not run'] == ['A-BASE-7 di...-COL-1: fail']\n  \n  At index 1 diff: 'A-COL-1 did not run' != 'A-COL-1: fail'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "514f0f2c15160cb7",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a shell line that merely mentions the check's command counts as the check",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_no_other_command_and_no_word_can_stand_for_a_check": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:592: assert run.close_py(*args).returncode == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-0', '--', 'sh', '-c', 'uv run...SE-0.log\\n    | stand-in: uv run python scripts/ledger_check.py base-files\\n    pass, exit code 0, 0.0 s\\n\", stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-0', '--', 'sh', '-c', 'uv run...SE-0.log\\n    | stand-in: uv run python scripts/ledger_check.py base-files\\n    pass, exit code 0, 0.0 s\\n\", stderr='') = close_py(*('check', 'A-BASE-0', '--', 'sh', '-c',"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.1
+  },
+  {
+   "key": "f79491946d232108",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a log can be edited between its check and the closing of the run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_log_edited_after_its_check_fails_the_gate": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:603: assert run.close_py().returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181250Z-eed98f4-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181250Z-eed98f4-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "4eed84d4b0dc2199",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a commit made during the run is not noticed, and later checks saw other code",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_tree_that_changed_during_the_run_fails_the_gate": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:619: assert run.close_py().returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181255Z-775d1bd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181255Z-775d1bd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "b5ab2dda47566bcf",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a file moved out of the mutation results into the product counts as a change of the results",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_tree_that_changed_during_the_run_fails_the_gate": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:619: assert run.close_py().returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181302Z-05473c1-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181302Z-05473c1-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "b79255998f318a78",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "product code edited during the run does not fail the gate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_tree_that_changed_during_the_run_fails_the_gate": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:619: assert run.close_py().returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181258Z-996ebdd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode\n +    where CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=0, stdout='pass          PASS     ...20261222T181258Z-996ebdd-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='') = close_py()\n +      where close_py = <test_gate_sc"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "6c3d6a7f1a5cef6e",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "the walk's own mutation audit makes the gate fail",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_the_mutation_audit_may_rewrite_its_results_and_the_run_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:628: assert done.returncode == 0, done.stdout",
+     "message": "AssertionError: G-P0 run 20261222T181259Z-e853904-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3245/test_the_mutation_audit_may_re0/h/evidence/G-P0/20261222T181259Z-e853904-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3245/test_the_mutation_audit_may_re0/h/evidence/G-P0/20261222T181259Z-e853904-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "71d607c963dff228",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a measurement that wrote nothing and exits 0 counts as measured",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181305Z-71c9662-m3max\\nevide...20261222T181305Z-71c9662-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 8.8
+  },
+  {
+   "key": "8f6b609db6099c3a",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a MEASURE that exits non-zero keeps the gate from passing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:454: assert done.returncode == 0, done.stdout + done.stderr",
+     "message": "AssertionError: G-P0 run 20261222T181304Z-2a0e1f1-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3247/test_a_failing_measure_does_no0/h/evidence/G-P0/20261222T181304Z-2a0e1f1-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3247/test_a_failing_measure_does_no0/h/evidence/G-P0/20261222T181304Z-2a0e1f1-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "30e8c2447b02c0a4",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "the committed list hides that a MEASURE failed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:460: assert entry[\"measured\"][\"A-RT-0\"][\"exit_code\"] == 3",
+     "message": "AssertionError: assert 0 == 3"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "f8f7946df465d29b",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "the logs and reports in subfolders of the evidence have no hash",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_run_json_holds_the_hash_of_every_evidence_file": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:374: assert set(run[\"evidence\"]) == files - {\"run.json\"}",
+     "message": "AssertionError: assert {'a_col_2.jso...win.csv', ...} == {'a_col_2.jso...E-0.log', ...}\n  \n  Extra items in the right set:\n  'checks/05-A-BASE-3.log'\n  'checks/02-A-BASE-0.log'\n  'checks/04-A-BASE-1.json'\n  'checks/01-A-FIX-1.json'\n  'checks/06-A-BASE-6.json'...\n  \n  ...Full output truncated (20 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "50ffdde8d5824104",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a new run replaces the list of earlier ones",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_appending_keeps_every_earlier_entry_byte_for_byte": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:658: assert [e[\"result\"] for e in checkout.listed()] == wanted",
+     "message": "AssertionError: assert ['pass'] == ['fail', 'pass']\n  \n  At index 0 diff: 'pass' != 'fail'\n  Right contains one more item: 'pass'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 4.4
+  },
+  {
+   "key": "0da9ac812afd8bb5",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a failed run is not listed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_appending_keeps_every_earlier_entry_byte_for_byte": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:658: assert [e[\"result\"] for e in checkout.listed()] == wanted",
+     "message": "AssertionError: assert [] == ['fail']\n  \n  Right contains one more item: 'fail'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "22ea6aeabe1dcf5d",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "an earlier failure can be edited into a pass, or removed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_list_whose_earlier_entries_were_changed_is_refused": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:688: assert done.returncode != 0 and \"gates/G-P0.json\" in done.stderr",
+     "message": "AssertionError: assert (0 != 0)\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181314Z-8e30457-m3max\\nevide...20261222T181314Z-8e30457-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 19.6
+  },
+  {
+   "key": "1bd2d6436a6262f6",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "checks can be added to a run whose evidence was already hashed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_closed_run_takes_no_more_checks_and_is_not_closed_twice": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:697: assert again.returncode == 2 and \"is closed\" in again.stderr",
+     "message": "AssertionError: assert (0 == 2)\n +  where 0 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py', 'check', 'A-BASE-0', '--', 'uv', 'run', 'pytho...n python scripts/ledger_check.py base-files --baseline a22e8e9 --gate G-P0\\n    pass, exit code 0, 0.0 s\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "bef299adbcf7800c",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a failing run that was abandoned leaves no mark",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_run_that_was_never_closed_is_named_by_the_next_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:706: assert run.checkout.listed()[-1][\"unclosed_runs\"] == [run.evid.name]",
+     "message": "AssertionError: assert [] == ['20261222T18...0b71af-m3max']\n  \n  Right contains one more item: '20261222T181310Z-f0b71af-m3max'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "c9c379e427c2c5dc",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "a run can be closed under another gate's name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_close_needs_the_variables_of_env_sh_and_the_folder_it_made": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:712: assert done.returncode == 2 and done.stderr.startswith(\"close.py: \"), changed",
+     "message": "AssertionError: {'GATE': 'G1'}\nassert (1 == 2)\n +  where 1 = CompletedProcess(args=('uv', 'run', 'python', 'scripts/gates/close.py'), returncode=1, stdout='\\nG-P0: FAIL\\n    A-FIX...20261222T181310Z-c31f9f8-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "95c61ad7aaa38d6b",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "the physics digest holds file names only, and stays when the physics changes",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:647: assert len(set(digests[2:])) == 1 + len(physics)",
+     "message": "AssertionError: assert 5 == (1 + 5)\n +  where 5 = len({'07995cf46ad64d4103ac43903bb70b3ae076608c6d78e9455eea2610c5a532cb', '121e0360d3dc873467401d955116b5c3552ddc6cd2b44c1e...8929f9de25c331ddff50006cefe7c38429c08215e801c2939', 'f19e654e6e920e4a0af97c87eacebe41c6f0fe1c29109c333c6f548056baeaa0'})\n +    where {'07995cf46ad64d4103ac43903bb70b3ae076608c6d78e9455eea2610c5a532cb', '121e0360d3dc873467401d955116b5c3552ddc6cd2b44c1e...8929f9de25c331ddff50006cefe7c38429c08215e801c2939', 'f19e654e6e920e4a0af97c87eacebe41c6f0fe1c29109c333c6f548056baeaa0'} = set(['121e0360d3dc873467401d955116b5c3552ddc6cd2b"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 10.0
+  },
+  {
+   "key": "b479871cf6dd5172",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "the physics digest moves with every commit, so equal physics cannot be recognised",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:646: assert digests[0] == digests[1] == digests[2]",
+     "message": "AssertionError: assert '9f3d24de22f1...64e621028df84' == 'c775fbdde958...76c6fa83f440c'\n  \n  - c775fbdde9587c9f6c164da8d536bee854f8a5db549aca0871976c6fa83f440c\n  + 9f3d24de22f17f140065d968a04828c96d3fb743ccc82f9b3db64e621028df84"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 10.0
+  },
+  {
+   "key": "529d031383c1c8d5",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "another field file gives the same physics digest",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_the_physics_digest_moves_with_the_physics_and_with_nothing_else": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:647: assert len(set(digests[2:])) == 1 + len(physics)",
+     "message": "AssertionError: assert 5 == (1 + 5)\n +  where 5 = len({'2d6415ab07dd5520c19f294a12aa74eb3370dbea261aa245e69f69e0edf73437', '31b7ba7d78543d76815e8e65d4dbc28f9c1836e78c718542...db9b9f6d1a6be4a4209ecf284fac77de646dabc072b285d42', 'e12a277cbfaee89bec9f8e1bd46b2fe921b7c37fd1c52f0fab8bb6606435d66d'})\n +    where {'2d6415ab07dd5520c19f294a12aa74eb3370dbea261aa245e69f69e0edf73437', '31b7ba7d78543d76815e8e65d4dbc28f9c1836e78c718542...db9b9f6d1a6be4a4209ecf284fac77de646dabc072b285d42', 'e12a277cbfaee89bec9f8e1bd46b2fe921b7c37fd1c52f0fab8bb6606435d66d'} = set(['e12a277cbfaee89bec9f8e1bd46b2fe921b7c37fd1c"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 10.1
+  },
+  {
+   "key": "e8b0a91de97075aa",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "A-RT-0 counts as measured after one of its four ways",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181329Z-61868d0-m3max\\nevide...20261222T181329Z-61868d0-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 8.7
+  },
+  {
+   "key": "4290ab2e2210724c",
+   "row": "-",
+   "file": "scripts/gates/close.py",
+   "breaks": "an empty file counts as numbers",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181336Z-72138be-m3max\\nevide...20261222T181336Z-72138be-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/close.py": "be7076df611dd5d087eeded5438d61fc644eaba50a4f43574f51f7cb3784ebcd",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 8.8
+  },
+  {
+   "key": "4fd915301f9d7678",
+   "row": "-",
+   "file": "scripts/gates/g_p0.sh",
+   "breaks": "A-COL-1 also runs the visible nodes, which are known to fail and are a MEASURE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_g_p0_runs_the_block_of_the_spec_in_order_and_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:352: assert [\" \".join(c[\"command\"]) for c in run[\"checks\"]] == wanted",
+     "message": "AssertionError: assert ['uv run pyth...capture', ...] == ['uv run pyth...capture', ...]\n  \n  At index 7 diff: 'uv run pytest tests/test_protrusion_collision.py --no-skips' != 'uv run pytest tests/test_protrusion_collision.py --no-skips -k not visible'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "332dcec625a60cc1",
+   "row": "-",
+   "file": "scripts/gates/g_p0.sh",
+   "breaks": "the log replay is compared at the gate where its baseline is captured",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_g_p0_runs_the_block_of_the_spec_in_order_and_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:352: assert [\" \".join(c[\"command\"]) for c in run[\"checks\"]] == wanted",
+     "message": "AssertionError: assert ['uv run pyth...d-m3max', ...] == ['uv run pyth...capture', ...]\n  \n  At index 5 diff: 'scripts/gates/a_base_6.sh /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3262/test_g_p0_runs_the_block_of_th0/h/evidence/G-P0/20261222T181332Z-b619ecd-m3max' != 'scripts/gates/a_base_6.sh /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3262/test_g_p0_runs_the_block_of_th0/h/evidence/G-P0/20261222T181332Z-b619ecd-m3max --capture'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "c582bfd60c96c417",
+   "row": "-",
+   "file": "scripts/gates/g_p0.sh",
+   "breaks": "a missing script is found only when its turn comes, hours into the run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_g_p0_without_a_script_of_another_package_says_so_and_starts_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:407: assert f\"scripts/gates/{missing} is missing\" in done.stderr",
+     "message": "AssertionError: assert 'scripts/gates/a_base_6.sh is missing' in ''\n +  where '' = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=1, stdout=\"G-P0 run 20261222T181333Z-0fd3782-m3max\\nevide...20261222T181333Z-0fd3782-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').stderr"
+    }
+   },
+   "sha256": {
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "9b1bcf44e4626e6c",
+   "row": "-",
+   "file": "scripts/gates/g_p0.sh",
+   "breaks": "a gate that was interrupted leaves no entry",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_an_interrupted_gate_is_closed_as_failed_and_listed": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:439: assert [e[\"result\"] for e in checkout.listed()] == [\"fail\"], out",
+     "message": "AssertionError: G-P0 run 20261222T181334Z-5116292-m3max\n  evidence: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3264/test_an_interrupted_gate_is_cl0/h/evidence/G-P0/20261222T181334Z-5116292-m3max\n  A-FIX-1  uv run python scripts/fixtures.py verify --gate G-P0\n      log: /private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3264/test_an_interrupted_gate_is_cl0/h/evidence/G-P0/20261222T181334Z-5116292-m3max/checks/01-A-FIX-1.log\n      | stand-in: uv run python scripts/fixtures.py verify --gate G-P0\n      pass, exit code 0, 0.0 s\n  A-BAS"
+    }
+   },
+   "sha256": {
+    "scripts/gates/g_p0.sh": "f07f1b31c8b0d37a5e7e97ed72b5124eb16c2cc325fc38bd5cf534fb03d142d1",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "3a1819cc3563df6f",
+   "row": "-",
+   "file": "scripts/gates/measure.sh",
+   "breaks": "the measurement names the good cases and leaves out the bad ones",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_failing_measure_does_not_fail_the_gate_and_is_not_hidden": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:461: assert entry[\"measured\"][\"A-COL-V\"][\"says\"] == [",
+     "message": "AssertionError: assert ['a_col_v: 3 ..._rest 3.0 mm'] == ['a_col_v: 3 ..._ram 44.0 mm']\n  \n  At index 1 diff: 'a_col_v: PASS wall_rest 3.0 mm' != 'a_col_v: FAIL wall_ram 61.5 mm'\n  Right contains one more item: 'a_col_v: OPEN D2 rear_ram 44.0 mm'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "2f698ddc76425aef",
+   "row": "-",
+   "file": "scripts/gates/measure.sh",
+   "breaks": "numbers of a measurement that crashed are taken for whole",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout='G-P0 run 20261222T181336Z-76705d6-m3max\\nevide...20261222T181336Z-76705d6-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.0
+  },
+  {
+   "key": "2cce41370e4b04d1",
+   "row": "-",
+   "file": "scripts/gates/measure.sh",
+   "breaks": "a measurement of no case at all counts as measured",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_a_measure_that_wrote_no_numbers_has_not_run_and_the_gate_does_not_pass": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:497: assert done.returncode == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = CompletedProcess(args=('scripts/gates/g_p0.sh',), returncode=0, stdout=\"G-P0 run 20261222T181339Z-959cc79-m3max\\nevide...20261222T181339Z-959cc79-m3max/run.json\\nCommit gates/G-P0.json: env.sh refuses the next run until then.\\n\", stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.0
+  },
+  {
+   "key": "401df190f5e2d950",
+   "row": "-",
+   "file": "scripts/gates/measure.sh",
+   "breaks": "a second measurement overwrites the first one's numbers",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_measure_refuses_an_unknown_name_and_numbers_that_exist": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:512: assert checkout.run(measure, \"a_col_v\", str(evid)).returncode == 2",
+     "message": "AssertionError: assert 0 == 2\n +  where 0 = CompletedProcess(args=('scripts/gates/measure.sh', 'a_col_v', '/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/..., 1 OPEN D2, 1 PASS\\nMEASURED a_col_v: FAIL wall_ram 61.5 mm\\nMEASURED a_col_v: OPEN D2 rear_ram 44.0 mm\\n', stderr='').returncode\n +    where CompletedProcess(args=('scripts/gates/measure.sh', 'a_col_v', '/private/var/folders/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/..., 1 OPEN D2, 1 PASS\\nMEASURED a_col_v: FAIL wall_ram 61.5 mm\\nMEASURED a_col_v: OPEN D2 rear_ram 44.0 mm\\n', stderr='') = run('scripts/gates/measure.sh', 'a_col_v', '/priv"
+    }
+   },
+   "sha256": {
+    "scripts/gates/measure.sh": "bf2134d40ac208a43d6a5e12d9cd789e2b3efeefd4a3e50d37280d9ab1c9270d",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "7bd633d10c0b1e32",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "only the export is run, and changed physics in the branch goes unseen",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_fails_on_one_changed_physics_line_in_the_branch": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:813: assert code == 1, out",
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.35s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "fb8820d28d89cdc5",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "the run called branch is the export again",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_fails_on_one_changed_physics_line_in_the_branch": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:813: assert code == 1, out",
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.36s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.3
+  },
+  {
+   "key": "cd456649c7f4b5a4",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "an export that differs from a22e8e9 is run all the same",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_refuses_an_export_that_is_not_a22e8e9": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:829: assert code == 1, out",
+     "message": "AssertionError: 20c20\n  < 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive\n  ---\n  > 040000 tree 38fd416e4b82e26ebb795ae8d4ec154a7f314541\tpwrdrive\n  the exported tree is not a22e8e9's outside tests/ and scripts/\n  pwrdrive/ of the export: 040000 tree 38fd416e4b82e26ebb795ae8d4ec154a7f314541\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.36s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 27.0
+  },
+  {
+   "key": "f6804d2cef5bead2",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "the run called export is the branch, and says nothing of the unmodified code",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_fails_when_the_baseline_itself_plays_another_session": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:846: assert code == 1, out",
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree f38a6d4d8a230a5add5043f93658da32eb12a522\tpwrdrive, the hash of 319c442d9fc111af10111552d5896a68b2a85aa0's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  activity of the export's sessions: 1 passed in 2.35s\n  inherited.sh: PASS\n  \nassert 0 == 1"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.4
+  },
+  {
+   "key": "9c249a4c8e9ac6f6",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "a session that was cut short or dropped is not missed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_refuses_a_session_that_is_not_compared_whole": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:862: assert \"do not hold the same sessions\" in out",
+     "message": "AssertionError: assert 'do not hold the same sessions' in 'pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\\tpwrdrive, the hash of a22e8e9\\'s\\nG-AU...eed\": \"1\"}\\n   equal on all 200 ticks\\ninherited.sh: FAIL: the export did not compare G-AUTOSTART over its 250 ticks\\n'"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "307e5b90e59d66a1",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "with no session at all there is nothing that differs",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_refuses_a_session_that_is_not_compared_whole": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:862: assert \"do not hold the same sessions\" in out",
+     "message": "AssertionError: assert 'do not hold the same sessions' in \"pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\\tpwrdrive, the hash of a22e8e9's\\ninherited.sh: FAIL: the export did not compare  over its  ticks\\n\""
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "dd87631aebf94d11",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "sessions in which nothing happened are accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_fails_when_a_session_no_longer_does_what_it_is_for": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:868: assert code == 1, out",
+     "message": "AssertionError: pwrdrive/ of the export: 040000 tree e4566feea9c8b6f7e064fe5d7f4817a404c73243\tpwrdrive, the hash of a22e8e9's\n  export: G-AUTOSTART: 0 of 250 ticks differ\n  branch: G-AUTOSTART: 0 of 250 ticks differ\n  E        +  where 3 = len([65, 88, 111])\n  E        +    where [65, 88, 111] = event_ticks('FIRED')\n  E        +      where event_ticks = Session(scenario=Scenario(id='G-AUTOSTART', ticks=250, flags=('--auto-start',), base_config=None, config={}, pad=False...RECIRC', data=(503, 'B')))], mesh_count=0, frames_rendered={'topdown': 8}, record_path=None, seconds=2.098999416004517).eve"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.3
+  },
+  {
+   "key": "e82e42e441850c87",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "the export lacks files of a22e8e9, and an honest branch is refused",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_accepts_a_branch_that_plays_the_session_as_a22e8e9_does": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:803: assert code == 0, out",
+     "message": "AssertionError: 1,9d0\n  < 040000 tree 9f235fa98ad977720423eeba602226a94e81ef4f\t.claude\n  < 040000 tree 1c632bb34cb8481f6bf67b16dd86cebf9d3c71ec\t.github\n  < 100644 blob db2fb4cfdc9f278804003ddd9133324507f1be38\t.gitignore\n  < 100644 blob e4fba2183587225f216eeada4c78dfab6b2e65f5\t.python-version\n  < 100644 blob 4f5e4f8950c571158c08728f0b85ec5e0b707cab\tCLAUDE.md\n  < 100644 blob e1624cb2e7e9a6f1d7da58260b4c7ff42701e39c\tDESIGN.md\n  < 100644 blob 375df111bd701cba813c0c3bf5a907db6c60c616\tMakefile\n  < 100644 blob 835c24b7753afec90db817a288c83d25e2e1a4c4\tManual.pdf\n  < 100644 blob a97ac775a7121def2571d6b"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "f8339bbda65a3738",
+   "row": "-",
+   "file": "scripts/gates/inherited.sh",
+   "breaks": "a second run overwrites the logs of the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gate_scripts.py::test_inherited_never_writes_over_earlier_evidence": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gate_scripts.py:875: assert code == 1 and \"evidence is never overwritten\" in out",
+     "message": "AssertionError: assert (0 == 1)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/inherited.sh": "573e04f5b5970dde1d59b5faab77de594ba63140b1eaae4e093a70bc10c6d92e",
+    "tests/test_gate_scripts.py": "ea10454aaa4c7d2caf74794b2ed5aef535c9f018cd1166f3b52bb825a43ab7f8"
+   },
+   "seconds": 9.4
+  }
+ ]
+}

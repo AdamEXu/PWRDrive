@@ -1,0 +1,5 @@
+[[defect]]
+node = "tests/test_protrusion_collision.py::test_the_outpost_is_met_before_the_wall_around_it"
+design_item = "F-WALL"
+assertion = 'OUTPOST hidden: first contact is alliance_wall_red'
+why = "The alliance wall stands 5 cm inside the field edge and hides the OUTPOST box 42 mm behind its face."

@@ -60,7 +60,10 @@ def _read_obj_verts(path: Path) -> np.ndarray:
 
 
 def _group_verts(man: dict, key: str) -> np.ndarray:
-    return _read_obj_verts(_BUILD_FIELD / man["groups"][key]["file"])
+    """All vertices of a group — the pipeline splits each group into per-material parts."""
+    parts = [_read_obj_verts(_BUILD_FIELD / p["file"]) for p in man["groups"][key]["parts"]]
+    parts = [p for p in parts if len(p)]
+    return np.concatenate(parts) if parts else np.zeros((0, 3))
 
 
 def _bbox(man: dict, key: str) -> tuple[np.ndarray, np.ndarray]:
@@ -149,13 +152,41 @@ def build_toml(man: dict) -> str:
                 if col_zmin > 0.2:
                     ceil_candidates.append(col_zmin)
             ceil_z = min(ceil_candidates) if ceil_candidates else 0.565
+            # Drive-through opening, MEASURED: the longest contiguous run of leg-free
+            # columns, clamped to the carpet. This used to be fabricated as 76% of the arm
+            # span centred on the arm, which is both narrower than the CAD opening and
+            # off-centre from it — the collider then put a full-height leg across carpet
+            # the mesh shows as open, and a robot hit an invisible wall driving the trench.
+            step = 0.02
+            legs = []
+            ys_fine = np.arange(ay_lo, ay_hi, step)
+            for y0 in ys_fine:
+                col = a[(a[:, 1] >= y0) & (a[:, 1] < y0 + step)]
+                legs.append(len(col) >= 3 and float(col[:, 2].min()) <= 0.20)
+            best = cur = best_start = cur_start = 0
+            for i, is_leg in enumerate(legs):
+                if is_leg:
+                    cur = 0
+                    continue
+                cur_start = cur_start if cur else i
+                cur += 1
+                if cur > best:
+                    best, best_start = cur, cur_start
+            clear_lo = max(0.0, float(ys_fine[best_start])) if best else ay_lo
+            clear_hi = min(W, float(ys_fine[best_start]) + best * step) if best else ay_hi
+            # `center` is the OPENING centre, not the arm centre: every consumer treats
+            # (center, clear_span) as the drive-through gate, so anchoring it here makes
+            # them all correct without each having to know the arm is asymmetric.
             trench[f"trench_{side}_{arm}"] = {
                 "cx": cx,
-                "cy": (ay_lo + ay_hi) / 2.0,
+                "cy": (clear_lo + clear_hi) / 2.0,
                 "span_y": ay_hi - ay_lo,
+                "arm_lo": round(ay_lo, 4),
+                "arm_hi": round(ay_hi, 4),
                 "depth_x": depth_x,
                 "structure_height": struct_h,
                 "ceiling_z": round(ceil_z, 4),
+                "clear_span": round(clear_hi - clear_lo, 4),
             }
 
     # TOWER / OUTPOST: base-slice footprint; full-bbox height.
@@ -307,17 +338,17 @@ def build_toml(man: dict) -> str:
     A("# (`ceiling_z`) are read from the CAD; the builder frames the clear opening with legs.")
     for nm in ("trench_blue_low", "trench_blue_high", "trench_red_low", "trench_red_high"):
         t = trench[nm]
-        # clear_span: the leg-free opening; keep a fraction of the arm span (opening ~76%).
-        clear = round(min(t["span_y"] * 0.76, t["span_y"] - 0.2), 4)
         A("[[trenches]]")
         A(f'name = "{nm}"')
         A('kind = "trench"')
-        A(f"center = [{_f(t['cx'])}, {_f(t['cy'])}]")
+        A(f"center = [{_f(t['cx'])}, {_f(t['cy'])}]   # x line, y centre of the OPENING")
         A(f"span_y = {_f(t['span_y'])}               # CAD arm length along y")
+        A(f"arm_lo = {_f(t['arm_lo'])}                # CAD arm y extent, low edge")
+        A(f"arm_hi = {_f(t['arm_hi'])}                # CAD arm y extent, high edge")
         A(f"depth_x = {_f(t['depth_x'])}              # CAD arm depth along x")
         A(f"structure_height = {_f(t['structure_height'])}     # CAD top of structure")
         A(f"ceiling_z = {_f(t['ceiling_z'])}             # CAD clearance (ceiling underside)")
-        A(f"clear_span = {_f(clear)}            # clear opening width along y")
+        A(f"clear_span = {_f(t['clear_span'])}            # CAD drive-through opening width")
         A("cost = 0.0")
         A("")
 

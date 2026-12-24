@@ -8,12 +8,16 @@ cleanly when that cache is absent.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pwrdrive.assets.meshes import DEFAULT_BUILD_DIR, _read_obj, _weld, prepare_asset
+from pwrdrive.assets.meshes import (
+    DEFAULT_BUILD_DIR,
+    _weld,
+    group_vertices,
+    prepare_asset,
+)
 
 _ROBOT_MANIFEST = DEFAULT_BUILD_DIR / "robot" / "manifest.json"
 _FIELD_MANIFEST = DEFAULT_BUILD_DIR / "field" / "manifest.json"
@@ -24,8 +28,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _bbox(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    v, _ = _read_obj(path)
+def _bbox(group) -> tuple[np.ndarray, np.ndarray]:
+    v = group_vertices(group)
     return v.min(axis=0), v.max(axis=0)
 
 
@@ -61,7 +65,7 @@ def test_decimation_preserves_group_bboxes():
     la = prepare_asset("field", force=False)
     for key, g in la.groups.items():
         src = manifest["groups"][key]
-        lo, hi = _bbox(g.obj_path)
+        lo, hi = _bbox(g)
         src_lo = np.array(src["bbox_min"])
         src_hi = np.array(src["bbox_max"])
         # tolerance scales with group size; quadric decimation can nibble a few cm off
@@ -77,7 +81,7 @@ def test_hub_mesh_footprint_is_sane():
     mesh renders at its native CAD position (no anchoring) and the collider base footprint
     is where the AprilTags mount, so tags sit flush (test_visual_scene)."""
     la = prepare_asset("field", force=False)
-    lo, hi = _bbox(la.groups["GE-26300_Hub_1"].obj_path)
+    lo, hi = _bbox(la.groups["GE-26300_Hub_1"])
     assert 0.9 < (hi[0] - lo[0]) < 2.0
     assert 0.9 < (hi[1] - lo[1]) < 2.0
     assert (hi[2] - lo[2]) == pytest.approx(3.057, abs=0.05)  # tallest structure
@@ -92,7 +96,7 @@ def test_hub_collider_is_cad_base_slice_not_full_bbox():
     import tomllib
 
     la = prepare_asset("field", force=False)
-    lo, hi = _bbox(la.groups["GE-26300_Hub_1"].obj_path)
+    lo, hi = _bbox(la.groups["GE-26300_Hub_1"])
     field = tomllib.loads((DEFAULT_BUILD_DIR.parent / "field" / "rebuilt_2026.toml").read_text())
     blue_hub = next(h for h in field["hubs"] if h["alliance"] == "blue")
     mesh_full_cx = (lo[0] + hi[0]) / 2

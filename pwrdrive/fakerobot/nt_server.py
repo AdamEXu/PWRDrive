@@ -38,6 +38,8 @@ from __future__ import annotations
 import contextlib
 import threading
 import time
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -121,7 +123,10 @@ class FakeRobotNTServer:
     ``sim`` supplies the robot count, per-robot alliance names, and (for the odometry seed)
     the config seed; only read-only accessors are used. ``external_pose`` (optional) feeds
     ``Global/pose`` — defaults to the null source (topic stays absent) until the real
-    pos-extrapolator is wired in.
+    pos-extrapolator is wired in. ``dash`` adds the dashboard's ``/dash`` topics
+    (:mod:`.dash_feed`), recorded to the wpilog ``dash_record`` if one is given, with the
+    self-driving of ``dash_driver`` on them; ``robots_truth`` lists the other robots exactly
+    instead of as our cameras see them.
     """
 
     def __init__(
@@ -133,6 +138,10 @@ class FakeRobotNTServer:
         odometry_config: OdometryConfig | None = None,
         external_pose: ExternalPoseSource | None = None,
         server_name: str = "PWRDrive-FakeRobot",
+        dash: bool = False,
+        dash_record: str | Path | None = None,
+        dash_driver: Any = None,
+        robots_truth: bool = False,
     ) -> None:
         self._sim = sim
         self._n = sim.config.num_robots
@@ -160,6 +169,11 @@ class FakeRobotNTServer:
         self._pubs: dict[str, Any] = {}
         self._last_tick_seen = -1  # detect sim reset (tick goes backwards) to re-seed odom.
         self._started = False
+        self._dash_enabled = dash
+        self._dash_record = dash_record
+        self._dash_driver = dash_driver
+        self._robots_truth = robots_truth
+        self.dash: Any = None
 
     # -- app-facing API -----------------------------------------------------------------
 
@@ -190,18 +204,38 @@ class FakeRobotNTServer:
             port4=self._port,
         )
         self._build_publishers()
+        if self._dash_enabled:
+            from pwrdrive.fakerobot.dash_feed import DashFeed
+
+            self.dash = DashFeed(
+                self._inst, self._sim, record=self._dash_record, driver=self._dash_driver,
+                robots_truth=self._robots_truth,
+            )
         self._started = True
         self._thread = threading.Thread(
             target=self._run, name="fakerobot-nt", daemon=True
         )
         self._thread.start()
 
-    def publish(self, state: Any) -> None:
+    def publish(self, state: Any, *, human_in_auto: Sequence[bool] = ()) -> None:
         """Hand this tick's ``State`` to the publisher thread (PHYSICS thread; O(1)).
 
         Never blocks on NT. Safe to call every ``sim.step``; the publisher paces to
-        ``publish_hz`` and drops stale snapshots."""
+        ``publish_hz`` and drops stale snapshots. ``/dash`` is set here and not on that thread:
+        a dropped snapshot is a gap in its 50 Hz, and its timestamps are the tick's.
+        ``human_in_auto`` is for :meth:`.DashFeed.publish`."""
+        if self.dash is not None:
+            try:
+                self.dash.publish(state, human_in_auto)
+            except Exception as exc:  # noqa: BLE001 (a publish error must not kill the app)
+                print(f"note: the /dash feed stopped ({type(exc).__name__}: {exc})")
+                self._close_dash()
         self._bus.publish(state)
+
+    def _close_dash(self) -> None:
+        dash, self.dash = self.dash, None
+        if dash is not None:
+            dash.close()
 
     def close(self) -> None:
         """Stop the publisher thread and the NT4 server."""
@@ -209,6 +243,7 @@ class FakeRobotNTServer:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
+        self._close_dash()
         if self._inst is not None:
             import ntcore
 
@@ -303,6 +338,14 @@ class FakeRobotNTServer:
             int_pub(f"{p}/Mechanism/PathOccupancy")
             bool_pub(f"{p}/IntakeSubsystem/Deployed")
             int_pub(f"{p}/Mechanism/IntakeImpacts")
+            dbl_pub(f"{p}/Mechanism/IntakeDamage")
+            # Shooter telemetry, matching the real ShooterSubsystem topic names. VelocityRPM
+            # is the two wheels' MEAN, as on the robot — which is why IsSpunUp is published
+            # separately rather than derived from it (they diverge by up to 435 RPM).
+            dbl_pub(f"{p}/Shooter/VelocityRPM")
+            dbl_pub(f"{p}/Shooter/TargetRPM")
+            bool_pub(f"{p}/Shooter/IsSpunUp")
+            dbl_pub(f"{p}/Turret/ErrorRot")
 
         # Match block (shared) under a sensible MatchStatus tree (deliverable 1).
         m = f"{AK_ROOT}/MatchStatus"
@@ -413,6 +456,17 @@ class FakeRobotNTServer:
             pubs[f"{p}/Mechanism/PathOccupancy"].set(hopper, now_us)
             pubs[f"{p}/IntakeSubsystem/Deployed"].set(deployed, now_us)
             pubs[f"{p}/Mechanism/IntakeImpacts"].set(int(state.robot_intake_impacts[i]), now_us)
+            pubs[f"{p}/Mechanism/IntakeDamage"].set(
+                float(state.robot_intake_damage[i]), now_us
+            )
+            rpm = getattr(state, "robot_flywheel_rpm", None)
+            if rpm is not None and i < len(rpm):
+                pubs[f"{p}/Shooter/VelocityRPM"].set(float(np.mean(rpm[i])), now_us)
+                pubs[f"{p}/Shooter/TargetRPM"].set(float(state.robot_flywheel_sp[i]), now_us)
+                pubs[f"{p}/Shooter/IsSpunUp"].set(bool(state.robot_spun_up[i]), now_us)
+                pubs[f"{p}/Turret/ErrorRot"].set(
+                    float(state.robot_turret_err[i]) / _TWO_PI, now_us
+                )
 
         self._publish_match(state, now_us)
         self._publish_hud(state, now_us)
@@ -420,10 +474,14 @@ class FakeRobotNTServer:
     def _turret_rot(self, state: Any, i: int, x: float, y: float, yaw: float, hopper: int) -> float:
         """Turret angle as a fraction of a turn (rotations) for the dashboard rig.
 
-        Mirrors core's visual-joint logic (sim.py ``_update_visual_joints``): the turret
-        yaw-tracks the robot's OWN hub while it holds fuel, else points forward (0). The
-        dashboard reads PositionRot as rotations (dashboard_assets.md §1), so we emit the
-        robot-frame bearing / 2pi, signed-unit-wrapped to [-0.5, 0.5)."""
+        The SIMULATED turret azimuth (core/shooter.py) — the same quantity the real
+        `Turret/PositionRot` reports, so the dashboard shows the tracking lag rather than a
+        recomputed bearing. Pre-V5 states fall back to the bearing they used to carry. The
+        dashboard reads rotations (dashboard_assets.md §1), signed-unit-wrapped."""
+        turret = getattr(state, "robot_turret", None)
+        if turret is not None and i < len(turret):
+            rot = float(turret[i]) / _TWO_PI
+            return rot - np.floor(rot + 0.5)
         if hopper <= 0:
             return 0.0
         alliance = self._alliance_names[i] if i < len(self._alliance_names) else "blue"

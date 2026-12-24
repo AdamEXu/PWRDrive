@@ -9,6 +9,7 @@ Purity: imports only mujoco / numpy / stdlib / config. No renderer, no GL.
 
 from __future__ import annotations
 
+import functools
 import math
 import tomllib
 import xml.etree.ElementTree as ET
@@ -17,15 +18,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import mujoco
+import numpy as np
 
-from pwrdrive.config.models import Alliance, Config
+from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core
     # (pwrdrive.assets.scene) and handed to build_mjcf as data — core never imports the
     # asset/render layers at runtime, keeping the dependency arrow pointing inward and
     # the headless-purity contract intact (no GL, no renderer here).
-    from pwrdrive.assets.scene import CameraMountData, VisualAssets
+    from pwrdrive.assets.scene import CameraMountData, VisualAssets, VisualMesh
 
 # Visual bumper colors (DESIGN §3.4 / dashboard parity): red 0xdd1111 / blue 0x1111dd.
 _RED_RGBA = "0.867 0.067 0.067 1"
@@ -40,14 +42,30 @@ _FUEL_RGBA = "0.95 0.82 0.15 1"
 # Bumper material RGB tuples (dashboard parity), for the visual mesh materials.
 _RED_RGB = "0.867 0.067 0.067 1"
 _BLUE_RGB = "0.067 0.067 0.867 1"
-# Neutral CAD material for the chassis + articulated mechanism meshes (the CAD carries
-# per-part flat colors we do not preserve; a clean brushed-metal grey reads well at
-# battleroom distance and keeps the alliance bumper the only colored surface). Kept a
-# mid-grey (NOT the near-white the raw CAD reads as) so, top-down, the dark carpet, the
-# colored field markings, and the alliance bumper are the loud surfaces — the chassis is
-# a legible-but-quiet body, matching the primitive view's read (M6 visual-readability).
-_CHASSIS_RGBA = "0.52 0.55 0.60 1"
-_MECH_RGBA = "0.40 0.43 0.48 1"
+
+# An AprilTag is matte paper. Emission is self-luminance, so an emissive tag cannot be
+# shadowed, dimmed or reddened — precisely the variable a real detector has to survive,
+# and the one this simulator existed to rehearse. 0.55 was propping the tags up against a
+# camera-attached headlight; with fixed overhead lights there is nothing left to prop up.
+#
+# Measured cost of dropping it (scripts/perception/lighting_ab.py tags, tag 20 head-on):
+# the detection envelope is 1.5-6.0 m either way — the 6.5 m cliff is angular resolution,
+# the tag subtending ~12 px — and corner reprojection error is identical to 0.01 px. What
+# changes is decision margin, which halves (120 -> 59 at 2 m, 42 -> 20 at 6 m): the
+# detector keeps the same reach with realistic headroom instead of a 2x synthetic cushion.
+#
+# The tag now reads DIMMER than a real one would (white modules ~99/255 against a p99
+# frame level of ~194), because MuJoCo has no global illumination: a vertical surface
+# under downward fixtures is lit by grazing light plus the flat `ambient` term, with no
+# bounce off the venue's walls. That errs pessimistic on tag detection, which is the safe
+# direction for sim2real.
+_TAG_EMISSION = 0.0
+
+def cad_material_name(rgba: tuple[float, float, float, float]) -> str:
+    """MJCF material name for a CAD base color — keyed by the color so it is shared."""
+    r, g, b, a = (int(round(min(1.0, max(0.0, c)) * 255)) for c in rgba)
+    return f"mat_cad_{r:02x}{g:02x}{b:02x}{a:02x}"
+
 
 # --- Field-mesh materials (M6 visual readability) ------------------------------------
 # The meshed field was one flat light grey over every group (hub/bump/trench/carpet all
@@ -95,10 +113,177 @@ WRIST_JOINT = "index_wrist"
 # sim._update_visual_joints compensates the turret hinge by the same yaw (MESH_YAW).
 MESH_YAW = math.pi / 2.0  # rad about +Z applied to the robot mesh root
 _MESH_YAW_QUAT = f"{math.cos(MESH_YAW / 2):.9f} 0 0 {math.sin(MESH_YAW / 2):.9f}"
-# Intake wrist deployed/stowed angles within the rig limit [-2.22, 0.02] rad (deployed
-# reaches down to intake; stowed is up). Chosen inside the limits.
-WRIST_DEPLOYED = -2.0
-WRIST_STOWED = -0.05
+# Intake wrist rig joint, in the encoder's own coordinate: q = -2*pi*u rad, u in
+# rotations on the unwrapped absolute-encoder axis (docs/mechanism_parameters.md §1.1,
+# validated three ways: the 0.338 rot span against the 128.3 deg rig limit, CAD direction,
+# and the three March hold plateaus).
+#
+# The two constants below used to be hand-picked at -2.0 (called DEPLOYED) and -0.05
+# (called STOWED), which is BACKWARDS: sweeping the compiled rig puts the wrist geom at
+# z = 0.080 m at q = 0 and z = 0.508 m at q = -2.0, i.e. q = 0 is the arm down and out.
+# The articulation had been raising the wrist to intake and dropping it to stow.
+def wrist_qpos(u: float) -> float:
+    return -2.0 * math.pi * u
+
+
+_MC = MechanismConfig()
+WRIST_DEPLOYED = wrist_qpos(_MC.wrist_u_bottom)  # -0.0314 rad, resting on the hard stop
+WRIST_IDLE = wrist_qpos(_MC.wrist_u_mid)  # -0.6283 rad, the MID setpoint it idles at
+WRIST_STOWED = wrist_qpos(_MC.wrist_u_top)  # -2.1237 rad, onto the rear stop
+
+# --- Intake collider (docs/intake_damage_and_trench.md §2.1a) -------------------------
+# ONE capsule per robot, lying along the wrist hinge axis at the far end of the arm: the
+# ROLLER BAR, which is the only part of the mechanism that reaches past the bumper and
+# therefore the only part that hits anything. Dimensions come from the `index_wrist` CAD
+# group's joint-local bbox (0.674 m along the hinge, 0.259 x 0.436 m swept cross-section):
+# radius = half the cross-section thickness, centred a radius in from the arm's far face,
+# so the capsule's reach reproduces the measured mesh envelope to within 1 mm at BOTTOM
+# (x 0.636 vs 0.634, z -0.011..0.247 in the robot frame) instead of over-reaching it by the
+# 76 mm a corner of the full CAD bbox adds at MIDDLE.
+#
+# The shape is not decoration. The design doc's OBB wedges: two frictionless boxes meeting
+# corner-first pick a tilted separating axis, and a 671 N duel through a 30-degree normal
+# flips a 57 kg robot (measured: up_z -0.002 in the step-7 single-ball wedge scenario, i.e.
+# on its side). A capsule has no corners, so the contact normal against a wall or another
+# robot's box always runs from that surface to the capsule axis — horizontal whenever the
+# roller is at the same height, which it is. Same scenario with the capsule: up_z 0.998.
+# The arm between hinge and roller is NOT modelled; it sits inside the bumper footprint for
+# most of the sweep and behind the roller for the rest.
+#
+# The numbers are transcribed from `assets/build/robot/manifest.json` rather than read
+# from it: the collider must exist on the primitive path too, where no VisualAssets bundle
+# (and possibly no built manifest) is present.
+INTAKE_RADIUS = 0.129244  # m, half the CAD cross-section thickness
+INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  # m, capsule cylinder half-length along the hinge
+_INTAKE_CENTER = (0.260912, 0.093690, -0.270806)  # m, joint-local roller axis centre
+# index_wrist `attachment_transform_zup` rotation/translation: joint frame -> mesh-root
+# frame (CAD z-up, origin at the robot centre on the carpet). Pre-composed with the mesh
+# root's own +90 deg yaw (MESH_YAW), since both are constant.
+_INTAKE_M = (
+    (0.0, -0.004118, -0.999992),
+    (1.0, 0.0, 0.0),
+    (0.0, -0.999992, 0.004118),
+)
+_INTAKE_T = (0.233869, -0.260294, 0.204286)  # R_z(MESH_YAW) @ attachment translation
+
+# Collision bitmasks. Bit 0 is the ordinary world (carpet, FUEL, trench ceilings, robot
+# boxes); bit 1 is the INTAKE layer, which only the geoms the intake is allowed to hit opt
+# into — walls, HUB, TOWER, OUTPOST, trench LEGS, the BUMP and the robot boxes.
+# The exclusions are deliberate and each is load-bearing (§2.1a): FUEL, because the intake
+# collider sits exactly on top of intake.py's kinematic capture volume and a solid one
+# would bat balls away before capture; the carpet, because the CAD roller bottoms 11 mm
+# below z = 0 at BOTTOM and would jack the robot up on its own intake; and the trench
+# ceilings, because a 29 mm rigid interference between carpet and slab is exactly the
+# over-constrained squeeze MuJoCo resolves by squirting the body sideways (the trench is
+# handled analytically instead, sim._check_trench_strike).
+#
+# The BUMP is deliberately NOT excluded: a deployed intake is meant to foul it, which is why
+# the team raises to MIDDLE or TOP first (docs/bump_terrain.md §4.6).
+MASK_WORLD = 1
+MASK_INTAKE = 2
+MASK_BOTH = MASK_WORLD | MASK_INTAKE
+
+# --- Wheel colliders + bumper ground clearance (DESIGN §3.5) --------------------------
+# The robot stands on four WHEEL colliders at the module track, not on the bumper box.
+# That is the whole of the support polygon: a pitch or roll moment is resisted about
+# +-module_offset (0.2921 m), the track a real swerve base stands on, and not about the
+# +-0.4572 m bumper perimeter, which is 1.57x wider and puts traction-induced tip-over out
+# of reach at any achievable acceleration. It is also what makes the per-module normal
+# force a MEASURED quantity: `drivetrain._load_share` reads these four contacts, so load
+# transfer reaches the friction circle instead of every module being handed m*g/4.
+#
+# The box is lifted BUMPER_CLEARANCE off the carpet so it cannot short-circuit that support
+# polygon -- and it is also the robot's UNDERSIDE, which is what grounds out on the BUMP
+# crest and what `drivetrain._load_share` weighs against the wheels. So it is the real
+# chassis underside clearance, 60 mm on 4765's 2026 frame, 3.5 mm below the 63.5 mm BUMPER
+# ZONE floor the bumper's own bottom edge sits at. DERIVED (frame CAD).
+#
+# Do not lower it for margin. On a 15 deg ramp a 20 mm underside grounds 75 mm past the toe,
+# BEFORE the front wheels reach the ramp, so the frame lifts the robot off its own wheels at
+# the foot of every bump (measured: beached 77 mm short of the toe, all four wheels reading
+# full support, 80% of the weight on the box). 60 mm grounds 224 mm past the toe, by which
+# point the pitch has carried the bumper edge clear. docs/bump_terrain.md 3.2.
+#
+# The box TOP stays at robot_height (the trench clearance the superstructure is checked
+# against), so the box is shorter rather than higher; a 75 mm FUEL ball still cannot pass
+# under it.
+BUMPER_CLEARANCE = 0.06
+# Vertical compliance of one wheel: tread + module + frame, the only path by which a
+# suspension-free robot pitches at all. An ESTIMATE, in the same class as cg_height. The
+# constraint timeconst is stated rather than a stiffness because that is MuJoCo's unit;
+# what it buys is calibratable: it puts the robot's own bounce frequency at 11.9 Hz
+# (1.77 mm of static sag under m*g, measured off the compiled model), and hard braking then
+# pitches the nose down 0.19 deg where the MuJoCo default 0.02 gives 0.013. Load transfer
+# itself does NOT depend on this number -- the braking front/rear split is 216.6/63.0 N at
+# every value swept from 0.02 to 0.20 -- so softening it further buys visible attitude and
+# nothing else, at the cost of sinking into the BUMP ramps.
+WHEEL_SOLREF = 0.12
+# Canonical module order FL, FR, RL, RR -- `drivetrain._r_m` and `dynamics.MODULE_SIGNS`.
+# The wheel colliders must be index-aligned with it: the drivetrain attributes a measured
+# contact normal to a module by geom name.
+MODULE_SIGNS = ((1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0))
+
+
+def frame_drag_mu(model: Any, carpet_mu: float, bump_mu: float) -> np.ndarray:
+    """(ngeom,) Coulomb coefficient for the robot's UNDERSIDE sliding on each geom.
+
+    The shell is condim=1, so MuJoCo contributes no tangential force anywhere and
+    `drivetrain._add_belly_drag` is the whole friction model for a grounded frame. Carpet and
+    HDPE differ by more than a factor of two (RobotParams.bump_drag_mu) and only the geom
+    knows which it is.
+
+    The WHEELS are deliberately NOT split this way; see docs/bump_terrain.md §4.7 for the
+    measurement that rejected it.
+    """
+    mu = np.full(model.ngeom, carpet_mu)
+    for g in range(model.ngeom):
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
+        if name.startswith("bump_"):
+            mu[g] = bump_mu
+    return mu
+
+
+@functools.lru_cache(maxsize=256)
+def intake_collider_pose(
+    u: float, box_hz: float
+) -> tuple[tuple[float, float, float], tuple[float, float, float, float]]:
+    """(pos, quat) of the intake collider in the robot BASE body frame at wrist angle `u`
+    (rotations). The rotation is `R_z(MESH_YAW) @ T_attach @ R_x(q) @ R_y(90 deg)`; the last
+    factor maps the capsule's own +Z axis onto the hinge axis (joint-local +X), and the
+    translation adds the mesh root's -box_hz drop so the collider lands on the same carpet
+    datum as the visual mesh it stands in for."""
+    q = wrist_qpos(u)
+    c, s = math.cos(q), math.sin(q)
+    # R_x(q) columns, then M @ R_x(q). Written out because this runs per robot per tick.
+    rx = ((1.0, 0.0, 0.0), (0.0, c, -s), (0.0, s, c))
+    rot = tuple(
+        tuple(sum(_INTAKE_M[r][k] * rx[k][col] for k in range(3)) for col in range(3))
+        for r in range(3)
+    )
+    rot = tuple((-row[2], row[1], row[0]) for row in rot)  # @ R_y(+90 deg)
+    local = tuple(sum(rx[r][k] * _INTAKE_CENTER[k] for k in range(3)) for r in range(3))
+    pos = tuple(
+        sum(_INTAKE_M[r][k] * local[k] for k in range(3)) + _INTAKE_T[r] - (box_hz if r == 2 else 0)
+        for r in range(3)
+    )
+    return pos, _mat3_to_quat(rot)
+
+
+def our_roller_pose(
+    c: OurIntakeConfig, u: float, box_hz: float, x: float | None = None, z: float | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """(centre, axis) of our intake's roller in the robot's frame with the wrist at `u`. It is
+    fixed to the arm that carries the intake collider. `x`, `z`: another point of the arm."""
+    down = MechanismConfig().wrist_u_bottom
+    p0, q0 = intake_collider_pose(down, box_hz)
+    p1, q1 = intake_collider_pose(u, box_hz)
+    r0, r1 = np.zeros(9), np.zeros(9)
+    mujoco.mju_quat2Mat(r0, np.array(q0))
+    mujoco.mju_quat2Mat(r1, np.array(q1))
+    turn = r1.reshape(3, 3) @ r0.reshape(3, 3).T
+    at = np.array((c.roller_x if x is None else x, 0.0, (c.roller_z if z is None else z) - box_hz))
+    return np.array(p1) + turn @ (at - np.array(p0)), turn @ np.array((0.0, 1.0, 0.0))
+
 
 # Out-of-play parking grid for fuel bodies (DESIGN §3.6 / fuel.py). Below the carpet
 # plane so parked balls are hidden from every camera (the floor occludes them), well
@@ -184,6 +369,7 @@ def _add_box_geom(
     rgba: str,
     cost: float,
     quat: str | None = None,
+    intake: bool = False,
 ) -> None:
     attrs = {
         "name": name,
@@ -193,6 +379,9 @@ def _add_box_geom(
         "rgba": rgba,
         "class": "field",
     }
+    if intake:
+        attrs["contype"] = str(MASK_BOTH)
+        attrs["conaffinity"] = str(MASK_BOTH)
     if quat is not None:
         attrs["quat"] = quat
     g = ET.SubElement(parent, "geom", attrs)
@@ -200,21 +389,56 @@ def _add_box_geom(
     g.set("user", f"{cost:.4f}")
 
 
+# Anti-tunneling wall pad. MuJoCo has no CCD and contact detection runs on the
+# start-of-step pose, so a ball only gets caught once its center is within
+# (half_thin + r_ball) of the wall midplane — a ball moving at v must satisfy
+# half_thin >= v*dt - r_ball or it can free-fly past the midplane in one step and be
+# ejected OUTWARD by the wrong-side contact (measured: escape at 49.4 m/s normal /
+# 67.5 m/s at 45 deg with the old 0.05 m half walls; every escape crossed at ball-center
+# height z~0.075, none went over the top). With dt=0.004 s, r_ball=0.075 m and a 150 m/s
+# design speed (21x the 7.15 m/s max emergent gameplay ball speed — the shooter is
+# abstracted and never gives a ball a physical velocity) that needs
+# half_thin >= 150*0.004 - 0.075 = 0.525, rounded up to 0.55 (pad = 0.55 - 0.05 = 0.50).
+# That bound guarantees DETECTION to 156 m/s; STOPPING is the real limiter above
+# ~110 m/s — a deep-pen foam contact sheds only ~20 m/s per 4 ms step (measured), so the
+# as-built containment envelope is ~110 m/s everywhere (15x the gameplay max, vs
+# 49.4 m/s before the pad), then ballistic over-the-top exits (never through) up to
+# ~165 m/s where true tunneling returns. The pad is added OUTWARD into dead space, so
+# every inner face plane, geom name, top height — and thus gameplay, tag alignment, what any
+# onboard camera can see (all mounts sit below the wall tops) — is bit-for-bit unchanged.
+_WALL_TUNNEL_PAD = 0.50  # m, added outward to the thin axis of each perimeter wall
+
+
 def _build_walls(world: ET.Element, fd: FieldData) -> None:
     """Perimeter walls. A wall entry may override the field-wide `wall_height` with its
     own `height` (the alliance walls are ~2.0 m — base + polycarb, manual p29 — while
-    the guardrails stay 0.508 m)."""
+    the guardrails stay 0.508 m).
+
+    Each wall's thin collision axis is thickened outward by ``_WALL_TUNNEL_PAD`` (a
+    build-time physics overlay, not persisted to the field toml); the center shifts out
+    by exactly the pad so the inner face the game plays against does not move."""
+    cx, cy = fd.length / 2.0, fd.width / 2.0
     for w in fd.raw.get("walls", []):
         hx, hy = w["half"]
         height = float(w.get("height", fd.wall_height))
+        wx, wy = w["center"]
+        if hx < hy:
+            out = -1.0 if wx < cx else 1.0
+            hx += _WALL_TUNNEL_PAD
+            wx += out * _WALL_TUNNEL_PAD
+        else:
+            out = -1.0 if wy < cy else 1.0
+            hy += _WALL_TUNNEL_PAD
+            wy += out * _WALL_TUNNEL_PAD
         _add_box_geom(
             world,
             w["name"],
-            tuple(w["center"]),
+            (wx, wy),
             height / 2.0,
             (hx, hy, height / 2.0),
             _FIELD_RGBA,
             w.get("cost", 1.0),
+            intake=True,
         )
 
 
@@ -230,6 +454,7 @@ def _build_boxes(world: ET.Element, fd: FieldData, key: str, rgba: str) -> None:
             (hx, hy, hz),
             rgba,
             e.get("cost", 1.0),
+            intake=True,
         )
 
 
@@ -273,6 +498,7 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
             _BUMP_RGBA,
             cost,
             quat=_quat_about_y(-ang),
+            intake=True,
         )
         _add_box_geom(
             world,
@@ -283,6 +509,7 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
             _BUMP_RGBA,
             cost,
             quat=_quat_about_y(ang),
+            intake=True,
         )
         # Flat crest: top face at exactly z=h, meeting both ramp planes at its edges.
         _add_box_geom(
@@ -293,39 +520,68 @@ def _build_bumps(world: ET.Element, fd: FieldData) -> None:
             (crest_hx, hy, thick / 2.0),
             _BUMP_RGBA,
             cost,
+            intake=True,
         )
 
 
+def trench_legs(t: dict) -> list[tuple[str, float, float, float, float]]:
+    """The leg columns of one trench arm as (name, cx, cy, half_x, half_y).
+
+    The CAD arm is ASYMMETRIC: one end is carried by the guardrail and has no leg to the
+    carpet at all, so the legs fill the arm on either side of the measured opening rather
+    than as a symmetric pair. Building them symmetrically put a full-height collider
+    across carpet the mesh shows as open — Adam's invisible wall in the trench. Shared so
+    the 3D geoms and the 2D collider mirrors cannot drift apart.
+    """
+    cx, cy = t["center"]
+    hx = float(t["depth_x"]) / 2.0
+    half_clear = float(t["clear_span"]) / 2.0
+    arm_lo = float(t.get("arm_lo", cy - float(t["span_y"]) / 2.0))
+    arm_hi = float(t.get("arm_hi", cy + float(t["span_y"]) / 2.0))
+    out = []
+    for tag, lo, hi in (
+        ("leg_lo", arm_lo, float(cy) - half_clear),
+        ("leg_hi", float(cy) + half_clear, arm_hi),
+    ):
+        if hi - lo < 0.02:
+            continue
+        out.append((f"{t['name']}_{tag}", float(cx), (lo + hi) / 2.0, hx, (hi - lo) / 2.0))
+    return out
+
+
 def _build_trenches(world: ET.Element, fd: FieldData) -> None:
-    """TRENCH: leg boxes framing a clear opening + a ceiling collider whose underside
-    sits at exactly `ceiling_z` (DESIGN §3.3). The arm runs along y (guardrail toward
-    the bump); robots drive under it along x through the `clear_span`-wide (along y)
-    opening. Robots short enough pass under; the ceiling collider enforces it."""
+    """TRENCH: leg boxes framing the drive-through opening + a ceiling collider whose
+    underside sits at exactly `ceiling_z` (DESIGN §3.3). The arm runs along y (guardrail
+    toward the bump); robots drive under it along x through the opening between
+    `clear_lo` and `clear_hi`. Robots short enough pass under; the ceiling enforces it.
+
+    The opening is asymmetric in the CAD — one arm end is carried by the guardrail with no
+    leg at all — so the legs are built to fill the arm on EITHER SIDE of the measured
+    opening rather than as a symmetric pair. A symmetric pair centred on the arm put a
+    full-height leg across carpet the mesh shows as open (Adam's invisible wall in the
+    trench); the leg-free end must stay leg-free."""
     for t in fd.raw.get("trenches", []):
         cx, cy = t["center"]
-        span_y = t["span_y"]
         depth_x = t["depth_x"]
         struct_h = t["structure_height"]
         ceil_z = t["ceiling_z"]
         clear = t["clear_span"]
         cost = t.get("cost", 0.0)
-
         hx = depth_x / 2.0
-        # Two leg columns: full height, flanking the clear opening along y (one at the
-        # guardrail end of the arm, one at the bump end).
-        leg_hy = max((span_y - clear) / 4.0, 0.03)
-        leg_off = clear / 2.0 + leg_hy
-        for sign, tag in ((-1.0, "leg_lo"), (1.0, "leg_hi")):
+
+        for name, lx, ly, lhx, lhy in trench_legs(t):
             _add_box_geom(
                 world,
-                f"{t['name']}_{tag}",
-                (cx, cy + sign * leg_off),
+                name,
+                (lx, ly),
                 struct_h / 2.0,
-                (hx, leg_hy, struct_h / 2.0),
+                (lhx, lhy, struct_h / 2.0),
                 _TRENCH_RGBA,
                 cost,
+                intake=True,
             )
-        # Ceiling collider: underside exactly at ceil_z, spanning the clear opening.
+        # Ceiling collider: underside exactly at ceil_z, spanning the clear opening. NOT on
+        # the intake layer — see MASK_INTAKE; sim._check_trench_strike is the honest test.
         ceil_thick = struct_h - ceil_z
         _add_box_geom(
             world,
@@ -338,9 +594,23 @@ def _build_trenches(world: ET.Element, fd: FieldData) -> None:
         )
 
 
-def _build_depots(world: ET.Element, fd: FieldData) -> None:
-    """DEPOT: 4 curb boxes framing a tray (DESIGN §3.3). Curbs `curb_height` tall retain
-    staged fuel."""
+def _build_depots(world: ET.Element, fd: FieldData) -> list[str]:
+    """DEPOT: 4 curb boxes framing a tray (DESIGN §3.3). Curbs `curb_height` (25.4 mm) tall
+    retain staged FUEL.
+
+    Fix for Adam's "invisible wall at the depot": the curbs keep the ordinary field
+    collision mask (they retain FUEL exactly as before — masks/heights unchanged, so the
+    24-ball settle is byte-identical), but each depot's four curbs live in their OWN body
+    so we can add explicit ``<exclude>`` pairs that suppress ROBOT–curb contacts only (see
+    the caller). The real 25.4 mm steel curb sits below the 63.5 mm BUMPER ZONE floor
+    (manual §5), so a robot's bumper reaches OVER it; but our robot collision box spans the
+    full superstructure down to the carpet, so with contacts on it climbs/hangs on the low
+    curb and stalls ~0.1 m short of the tray — the wall Adam hit. Excluding just the
+    robot–curb pair models the honest "bumper clears the low rail" without perturbing the
+    fuel-retention physics at all.
+
+    Returns the list of curb body names so the caller can emit the robot-exclude pairs."""
+    curb_bodies: list[str] = []
     for d in fd.raw.get("depots", []):
         cx, cy = d["center"]
         tx = d["tray_x"]
@@ -349,7 +619,10 @@ def _build_depots(world: ET.Element, fd: FieldData) -> None:
         thick = d["curb_thickness"]
         cost = d.get("cost", 0.0)
         hx, hy = tx / 2.0, ty / 2.0
-        # Four curbs around the tray perimeter.
+        body_name = f"{d['name']}_curbs"
+        curb_body = ET.SubElement(world, "body", {"name": body_name, "pos": "0 0 0"})
+        curb_bodies.append(body_name)
+        # Four curbs around the tray perimeter (field mask + heights UNCHANGED from baseline).
         specs = [
             (f"{d['name']}_curb_xlo", (cx - hx, cy), (thick / 2, hy, ch / 2)),
             (f"{d['name']}_curb_xhi", (cx + hx, cy), (thick / 2, hy, ch / 2)),
@@ -357,7 +630,8 @@ def _build_depots(world: ET.Element, fd: FieldData) -> None:
             (f"{d['name']}_curb_yhi", (cx, cy + hy), (hx, thick / 2, ch / 2)),
         ]
         for name, ctr, half in specs:
-            _add_box_geom(world, name, ctr, ch / 2.0, half, _HUB_RGBA, cost)
+            _add_box_geom(curb_body, name, ctr, ch / 2.0, half, _HUB_RGBA, cost)
+    return curb_bodies
 
 
 # ROBOT STARTING LINE x offset from each alliance wall (manual §2: "at edge of an
@@ -367,14 +641,53 @@ def _build_depots(world: ET.Element, fd: FieldData) -> None:
 # battleroom pitch.
 _START_LINE_X = 2.4
 _START_STAGGER_Y = 2.7345  # battleroom spacing (y = 1.3 / 4.0345 / 6.769)
-# The HUB is centered on the field width (y = width/2), so a robot auto-placed dead-center
-# on the starting line faces its own hub only ~0.6 m ahead — the cold-start reviewer held
-# W (drive toward the hub) and face-planted into it with no runway. A single/odd auto-placed
-# robot is therefore given the OUTER starting-line slot (y = width/2 + this offset) instead
-# of dead-center, so the whole field length ahead of it is open runway and it still starts
-# on its ROBOT STARTING LINE inside its own ALLIANCE ZONE, facing downfield toward the hub /
-# neutral zone. Even-count staggers already straddle the center line (no robot lands on it).
-_START_LONE_Y_OFFSET = _START_STAGGER_Y  # 2.7345 m -> y = 6.769 (battleroom's outer slot)
+# Fallback lone-robot y when a field carries no trenches to aim at (see _lone_runway_y).
+_START_LONE_Y_OFFSET = _START_STAGGER_Y
+
+
+def _lone_runway_y(fd: FieldData, x: float) -> float:
+    """Starting-line y for a lone auto-placed robot: the middle of the widest gap in the
+    wall of structure it is pointed at.
+
+    Each alliance's solid structures share one x line 1.63 m ahead of the starting line —
+    HUB and both trench arms at x = 4.6256 blue / 11.9154 red — so a slot either lines up
+    with a gap or faces a face about a metre away. Dead-center faces the HUB (bug 7,
+    cold-start review) and the battleroom outer slot y = 6.769, the previous choice here,
+    faces trench_blue_high_leg_lo: full throttle downfield travelled 1.00 m and stopped.
+    The four gaps are the two trench lanes (1.26 m) and the two HUB-to-trench-arm gaps
+    (1.86 m); the widest is picked because clearance is what survives CAD regeneration —
+    the 2026 rebuild already moved a trench opening 0.05 m and narrowed it 0.107 m — and
+    because the trench lanes leave a robot boxed against the guardrail with 0.12 m of
+    strafe. The winning gap spans a drive-over BUMP, which costs 0.25 m of the 2 s
+    downfield run and none of the cruise speed. Ties break high, keeping the documented
+    outer-slot placement clear of the hub's y-shadow."""
+    on_own_half = [
+        e
+        for key in ("hubs", "trenches")
+        for e in fd.raw.get(key, [])
+        if (float(e["center"][0]) < fd.length / 2.0) == (x < fd.length / 2.0)
+    ]
+    blocked: list[tuple[float, float]] = []
+    for e in on_own_half:
+        if "clear_span" in e:  # a trench arm blocks only where its legs stand
+            blocked += [(cy - hy, cy + hy) for _, _, cy, _, hy in trench_legs(e)]
+        else:
+            cy, hy = float(e["center"][1]), float(e["half"][1])
+            blocked.append((cy - hy, cy + hy))
+    if not blocked:
+        return fd.width / 2.0 + _START_LONE_Y_OFFSET
+    gaps: list[tuple[float, float]] = []
+    edge = 0.0
+    for lo, hi in sorted(blocked):
+        if lo > edge:
+            gaps.append((edge, lo))
+        edge = max(edge, hi)
+    if edge < fd.width:
+        gaps.append((edge, fd.width))
+    # Width to the millimetre, then the outer gap: the two HUB-to-trench gaps are the same
+    # 1.854 m to 15 decimal places, so an exact compare picks between them on float noise.
+    lo, hi = max(gaps, key=lambda g: (round(g[1] - g[0], 3), g[0] + g[1]))
+    return (lo + hi) / 2.0
 
 
 def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, float, float]]:
@@ -382,8 +695,8 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
     STARTING LINE, inside their own ALLIANCE ZONE, facing their own hub (blue faces +x,
     red faces -x). Robots of the same alliance stagger along y; the stagger is offset off
     the hub's y-shadow so no auto-placed robot starts nose-to-hub with zero runway (bug 7,
-    cold-start review). A lone robot lands on the outer starting-line slot with the full
-    field length open ahead of it."""
+    cold-start review). A lone robot is aimed at the widest gap in the structure it faces,
+    which is what actually leaves the field length open ahead of it (see _lone_runway_y)."""
     n_blue = sum(
         1 for e in config.robots if e.start_pose is None and e.alliance == Alliance.BLUE
     )
@@ -405,10 +718,10 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
             idx, count = red_i, n_red
             red_i += 1
         # Center the stagger on the field width for multi-robot alliances (they straddle the
-        # center line, none dead-ahead of the hub). A LONE auto-placed robot is nudged to the
-        # outer slot so it isn't nose-to-hub (bug 7): W/forward then gives it open runway.
+        # center line, none dead-ahead of the hub). A LONE auto-placed robot goes to the
+        # trench lane instead, the only slot where W/forward has open runway.
         if count == 1:
-            y = fd.width / 2.0 + _START_LONE_Y_OFFSET
+            y = _lone_runway_y(fd, x)
         else:
             y = fd.width / 2.0 + (idx - (count - 1) / 2.0) * _START_STAGGER_Y
         poses.append((x, y, yaw))
@@ -431,7 +744,7 @@ def _add_robot(
     # Free-floating base body. Spawn at bumper-zone mid-height so the collision box
     # sits in the BUMPER ZONE; z is refined by the free joint under gravity.
     box_hz = rp.robot_height / 2.0
-    spawn_z = box_hz  # box bottom flush with carpet -> in contact at reset
+    spawn_z = box_hz  # wheel colliders flush with carpet -> in contact at reset
     quat = f"{math.cos(yaw / 2):.9f} 0 0 {math.sin(yaw / 2):.9f}"
 
     body = ET.SubElement(
@@ -445,31 +758,112 @@ def _add_robot(
     )
     ET.SubElement(body, "freejoint", {"name": f"robot{entry_index}_free"})
     # Inertial: mass + MOI (about z drives yaw dynamics). ixx/iyy from box, izz = MOI.
+    # The CoM sits `cg_height` above the wheel contact patches, which is what sets the
+    # overturning moment a tractive force generates (drivetrain applies module forces at
+    # the patch). The default 0.25 m is exactly box_hz, so this offset is zero and the
+    # pre-existing trajectories are untouched; raising cg_height makes the robot tippier
+    # in the 3D sim as well as in the planar one.
     ixx = rp.mass * (rp.bumper_width**2 + rp.robot_height**2) / 12.0
     iyy = rp.mass * (rp.bumper_length**2 + rp.robot_height**2) / 12.0
     ET.SubElement(
         body,
         "inertial",
         {
-            "pos": "0 0 0",
+            "pos": f"0 0 {rp.cg_height - box_hz:.6f}",
             "mass": f"{rp.mass:.6f}",
             "diaginertia": f"{ixx:.6f} {iyy:.6f} {rp.moi:.6f}",
         },
     )
-    # Collision box: bumper footprint, spanning the superstructure height. When real
-    # meshes are shown the box stays as the collider but becomes invisible (group 3, so
-    # it is not drawn) — the traction/contact model is unchanged; the mesh is decoration.
+    # Collision box: bumper footprint, spanning the superstructure height above
+    # BUMPER_CLEARANCE. When real meshes are shown the box stays as the collider but
+    # becomes invisible (group 3, so it is not drawn) — the mesh is decoration.
+    box_hz2 = (rp.robot_height - BUMPER_CLEARANCE) / 2.0
     box_attrs = {
         "name": f"robot{entry_index}_box",
         "type": "box",
-        "size": f"{rp.bumper_length / 2:.6f} {rp.bumper_width / 2:.6f} {box_hz:.6f}",
+        "pos": f"0 0 {BUMPER_CLEARANCE / 2:.6f}",
+        "size": f"{rp.bumper_length / 2:.6f} {rp.bumper_width / 2:.6f} {box_hz2:.6f}",
         "rgba": rgba,
         "class": "robot",
+        "contype": str(MASK_BOTH),
+        "conaffinity": str(MASK_BOTH),
     }
     if visual is not None:
         box_attrs["group"] = "3"  # hidden render group; collision unaffected
         box_attrs["rgba"] = f"{rgba.rsplit(' ', 1)[0]} 0"  # alpha 0 as a belt-and-braces
     ET.SubElement(body, "geom", box_attrs)
+
+    # Wheel colliders: the support polygon (see BUMPER_CLEARANCE). Massless — the
+    # calibrated mass/MOI come from the <inertial> above — and condim=1 like the rest of
+    # the shell, because the drivetrain IS the tangential model and applies its forces at
+    # these patches itself. Hidden on both render paths: they sit inside the box footprint
+    # and only their bottom caps clear it.
+    for k, (sx, sy) in enumerate(MODULE_SIGNS):
+        ET.SubElement(
+            body,
+            "geom",
+            {
+                "name": f"robot{entry_index}_wheel{k}",
+                "type": "sphere",
+                "pos": (
+                    f"{sx * rp.module_offset:.6f} {sy * rp.module_offset:.6f} "
+                    f"{rp.wheel_radius - box_hz:.6f}"
+                ),
+                "size": f"{rp.wheel_radius:.6f}",
+                "mass": "0",
+                "class": "robot",
+                "contype": str(MASK_WORLD),
+                "conaffinity": str(MASK_WORLD),
+                "group": "3",
+                "rgba": "0.1 0.1 0.1 0",
+                "solref": f"{WHEEL_SOLREF} 1",
+            },
+        )
+
+    # Articulated intake collider. It rides the SAME body as the box (massless, so the
+    # robot's calibrated mass/MOI are untouched) and its geom_pos/geom_quat are rewritten
+    # from the wrist state each control tick by sim._update_intake_collider. Giving the
+    # wrist a real hinge with real mass instead would change the inertia tensor the
+    # drivetrain fit was calibrated against, and a stiff servo on a 1e-6 kg body fighting a
+    # contact is a reliable MuJoCo blow-up; a massless geom welded to the base routes
+    # contacts into the base's inertia, which is where they belong — what stops when the
+    # intake hits a wall is the whole 57 kg robot. Geoms of one body never self-collide, so
+    # the tucked-in TOP pose costs nothing.
+    ipos, iquat = intake_collider_pose(config.mechanism.wrist_u_bottom, box_hz)
+    intake_attrs = {
+        "name": f"robot{entry_index}_intake",
+        "type": "capsule",
+        "pos": f"{ipos[0]:.6f} {ipos[1]:.6f} {ipos[2]:.6f}",
+        "quat": _quat_str(iquat),
+        "size": f"{INTAKE_RADIUS:.6f} {INTAKE_HALF_LEN:.6f}",
+        "mass": "0",
+        "class": "robot",
+        "contype": str(MASK_INTAKE),
+        "conaffinity": str(MASK_INTAKE),
+        # Compliant, and priority 3 so these params always win over the near-rigid robot
+        # shell. The intake is polycarbonate and rubber on a back-drivable 80:1 arm that
+        # measurably deflects under load (the 74-125 A back-drive transients in
+        # docs/intake_damage_and_trench.md §3.4), not a steel bumper: measured 7 mm of give
+        # under a full 671 N traction-capped shove into a wall. It also keeps a start pose
+        # authored before the collider existed — one that buries the deployed roller in the
+        # HUB, say — from being ejected across the field by the reset settle.
+        "priority": "3",
+        "solref": "0.05 1",
+        "solimp": "0.6 0.95 0.03",
+        "rgba": "0.95 0.62 0.10 1",
+    }
+    ours = config.our_intake
+    if ours.enabled and ours.robot == entry_index:
+        intake_attrs["priority"] = "4"
+        intake_attrs["solref"] = " ".join(map(str, ours.collider_solref))
+        intake_attrs["solimp"] = " ".join(map(str, ours.collider_solimp))
+        if visual is None:
+            intake_attrs["rgba"] = "0.95 0.62 0.10 0.25"
+            _add_our_intake(body, entry_index, ours, box_hz)
+    if visual is not None:
+        intake_attrs["group"] = "3"  # the CAD wrist mesh is the visible intake
+        intake_attrs["rgba"] = "0.95 0.62 0.10 0"
+    ET.SubElement(body, "geom", intake_attrs)
 
     if visual is None:
         # Primitive-visual path (steps 1-4): a small heading marker (visual only).
@@ -515,50 +909,39 @@ def _add_robot(
                 {"name": f"robot{entry_index}_camroot", "pos": f"0 0 {-box_hz:.6f}"},
             )
             _add_robot_cameras(cam_root, entry_index, visual.camera_mounts)
-        # Solid top plate (first-real-session visual fix): from ortho distance the raw CAD
-        # chassis reads as a washed-out grey jumble inside the bumper ring — "the robot
-        # looks missing". Cap the superstructure with a solid alliance-tinted plate so the
-        # top-down reads exactly like the primitive view did: one solid alliance body +
-        # bumper ring + heading nose. Slightly darker than the bumpers so the ring still
-        # pops; visual-only and massless; the perspective feeds still see the full CAD
-        # from the side.
-        plate_rgba = (
-            "0.055 0.055 0.62 1" if entry.alliance == Alliance.BLUE else "0.62 0.055 0.055 1"
-        )
-        ET.SubElement(
-            body,
-            "geom",
-            {
-                "name": f"robot{entry_index}_topplate",
-                "type": "box",
-                "pos": f"0 0 {box_hz + 0.005:.4f}",
-                "size": f"{rp.frame / 2:.4f} {rp.frame / 2:.4f} 0.006",
-                "rgba": plate_rgba,
-                "contype": "0",
-                "conaffinity": "0",
-                "mass": "0",
-                "group": "1",
-            },
-        )
-        # Heading indicator (M6 readability): the primitive path had a white nose so a
-        # driver reads facing at a glance top-down. The CAD mesh's grey silhouette alone
-        # does not, so add the same marker here — a bright wedge at the front edge, raised
-        # just above the superstructure so it is unambiguous from above. Visual-only
-        # (contype/conaffinity 0), sits on the base body so it turns with the robot.
-        ET.SubElement(
-            body,
-            "geom",
-            {
-                "name": f"robot{entry_index}_nose",
-                "type": "box",
-                "pos": f"{rp.bumper_length / 2 - 0.02:.4f} 0 {box_hz + 0.02:.4f}",
-                "size": "0.10 0.05 0.02",
-                "rgba": "1 1 1 1",
-                "contype": "0",
-                "conaffinity": "0",
-                "group": "1",
-            },
-        )
+
+
+def _add_our_intake(body: ET.Element, i: int, c: OurIntakeConfig, box_hz: float) -> None:
+    """What box visuals show of core/our_intake.py. Nothing collides with these."""
+    look = {"mass": "0", "contype": "0", "conaffinity": "0"}
+    roller = {"type": "cylinder", "size": f"{c.roller_radius} {c.half_width}",
+              "rgba": "0.15 0.75 0.35 1"}  # fmt: skip
+    plate = {"type": "box", "size": f"{(c.plate_x[1] - c.plate_x[0]) / 2} {c.plate_radius} 0.07",
+             "rgba": "0.20 0.22 0.25 1"}  # fmt: skip
+    # Placed off the body's own frame: MuJoCo ignores later moves of a geom compiled onto it.
+    for name, pos, quat in our_intake_geoms(c, MechanismConfig().wrist_u_bottom, box_hz):
+        ET.SubElement(body, "geom", look | (roller if name == "intake_roller" else plate) | {
+            "name": f"robot{i}_{name}", "pos": " ".join(f"{v:.9f}" for v in pos),
+            "quat": _quat_str(quat),
+        })  # fmt: skip
+
+
+def our_intake_geoms(
+    c: OurIntakeConfig, u: float, box_hz: float
+) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """(name after the robot's, position, quaternion) of the shapes `_add_our_intake` adds."""
+    centre, axis = our_roller_pose(c, u, box_hz)
+    middle, _ = our_roller_pose(c, u, box_hz, sum(c.plate_x) / 2, 0.13)
+    front, _ = our_roller_pose(c, u, box_hz, c.plate_x[1], 0.13)
+    x = (front - middle) / np.linalg.norm(front - middle)
+    turn = np.zeros(4)
+    mujoco.mju_mat2Quat(turn, np.column_stack([x, axis, np.cross(x, axis)]).ravel())
+    roll = np.zeros(4)
+    mujoco.mju_quatZ2Vec(roll, axis)
+    out = [("intake_roller", centre, roll)]
+    for k, y in enumerate((-c.half_width, c.half_width)):
+        out.append((f"intake_plate{k}", middle + y * axis, turn))
+    return out
 
 
 def _quat_str(q: tuple[float, float, float, float]) -> str:
@@ -604,8 +987,6 @@ def _add_visual_asset_block(
         },
     )
     # Materials (shared).
-    ET.SubElement(asset, "material", {"name": "mat_chassis", "rgba": _CHASSIS_RGBA})
-    ET.SubElement(asset, "material", {"name": "mat_mech", "rgba": _MECH_RGBA})
     ET.SubElement(asset, "material", {"name": "mat_bumper_red", "rgba": _RED_RGB})
     ET.SubElement(asset, "material", {"name": "mat_bumper_blue", "rgba": _BLUE_RGB})
     # Per-group field-mesh materials (M6 readability): distinct colors per structural
@@ -625,10 +1006,41 @@ def _add_visual_asset_block(
             },
         )
 
+    # One <mesh> per single-color part, plus one shared material per distinct CAD color.
+    # MuJoCo binds a single material per geom, so the split is what makes the CAD's own
+    # colors renderable at all; the materials are keyed by color so six robots and every
+    # repeated part share them.
+    # inertia="shell": splitting by material yields parts that are legitimately flat (a
+    # single sheet-metal panel, a decal), and MuJoCo's default volume-based inertia
+    # refuses to compile a zero-volume mesh. Every one of these is a massless visual geom,
+    # so the inertia it computes is never read.
+    cad_colors: set[tuple[float, float, float, float]] = set()
     for fm in visual.field_meshes:
-        ET.SubElement(asset, "mesh", {"name": fm.name, "file": fm.file})
+        for part in fm.parts:
+            ET.SubElement(
+                asset, "mesh", {"name": part.name, "file": part.file, "inertia": "shell"}
+            )
     for rm in visual.robot_meshes.values():
-        ET.SubElement(asset, "mesh", {"name": rm.name, "file": rm.file})
+        for part in rm.parts:
+            ET.SubElement(
+                asset, "mesh", {"name": part.name, "file": part.file, "inertia": "shell"}
+            )
+            cad_colors.add(part.rgba)
+    for rgba in sorted(cad_colors):
+        ET.SubElement(
+            asset,
+            "material",
+            {
+                "name": cad_material_name(rgba),
+                "rgba": " ".join(f"{c:.4f}" for c in rgba),
+                # CAD baseColor is already the diffuse albedo; a broad specular highlight
+                # keeps machined aluminium from reading as flat paper without blowing the
+                # darker anodized and polycarbonate parts out to white.
+                "specular": "0.3",
+                "shininess": "0.25",
+                "reflectance": "0",
+            },
+        )
 
     # Shared AprilTag panel quad (UV-mapped slab; MuJoCo won't texture a box face).
     if visual.tag_panels and visual.tag_quad_obj:
@@ -649,12 +1061,10 @@ def _add_visual_asset_block(
                 "name": f"mat_tag{tp.tag_id}",
                 "texture": tex_name,
                 # UV-mapped quad mesh -> texuniform stays false (explicit texcoords).
-                # Matte print + emission so the black/white squares read cleanly on
-                # camera regardless of light angle (an AprilTag is flat matte paper).
                 "specular": "0",
                 "shininess": "0",
                 "reflectance": "0",
-                "emission": "0.55",
+                "emission": f"{_TAG_EMISSION}",
             },
         )
 
@@ -758,18 +1168,23 @@ def _add_field_visuals(world: ET.Element, fd: FieldData, visual: VisualAssets) -
         # meshes keep z=0 (they stand well proud of the carpet already). XY is always the
         # native CAD position — no re-anchoring.
         dz = _TAPE_LIFT_Z if _is_tape_group(fm.name) else 0.0
-        attrs = {
-            "name": f"vis_{fm.name}",
-            "type": "mesh",
-            "mesh": fm.name,
-            "material": material,
-            "contype": "0",
-            "conaffinity": "0",
-            "group": "1",
-        }
-        if dz:
-            attrs["pos"] = f"0.000000 0.000000 {dz:.6f}"
-        ET.SubElement(world, "geom", attrs)
+        # The field keeps its per-group readability palette rather than the CAD's own
+        # colors (M6): a top-down driver has to tell hub from bump from trench instantly,
+        # which the real field's uniform greys do not do. Its parts exist only because the
+        # pipeline splits every group by material; they all take the group's material.
+        for i, part in enumerate(fm.parts):
+            attrs = {
+                "name": f"vis_{fm.name}__p{i:02d}",
+                "type": "mesh",
+                "mesh": part.name,
+                "material": material,
+                "contype": "0",
+                "conaffinity": "0",
+                "group": "1",
+            }
+            if dz:
+                attrs["pos"] = f"0.000000 0.000000 {dz:.6f}"
+            ET.SubElement(world, "geom", attrs)
 
 
 def _add_tag_panels(world: ET.Element, visual: VisualAssets) -> None:
@@ -820,27 +1235,33 @@ def _add_robot_visual_meshes(
     # over the collision box (which carries all the robot's mass/inertia). mass=0 keeps the
     # articulated joint bodies out of the dynamics (they are position-set, not simulated),
     # avoiding a free hinge/slide swinging under gravity into a solver blow-up.
-    def _vis_geom(parent: ET.Element, name: str, mesh_name: str, material: str) -> None:
-        ET.SubElement(
-            parent,
-            "geom",
-            {
-                "name": name,
-                "type": "mesh",
-                "mesh": mesh_name,
-                "material": material,
-                "contype": "0",
-                "conaffinity": "0",
-                "mass": "0",
-                "group": "1",
-            },
-        )
+    #
+    # One geom per single-color part; each takes its own CAD material unless ``material``
+    # overrides (the bumper, which is alliance-colored, not CAD-colored).
+    def _vis_geoms(
+        parent: ET.Element, name: str, mesh: VisualMesh, material: str | None = None
+    ) -> None:
+        for i, part in enumerate(mesh.parts):
+            ET.SubElement(
+                parent,
+                "geom",
+                {
+                    "name": f"{name}__p{i:02d}",
+                    "type": "mesh",
+                    "mesh": part.name,
+                    "material": material or cad_material_name(part.rgba),
+                    "contype": "0",
+                    "conaffinity": "0",
+                    "mass": "0",
+                    "group": "1",
+                },
+            )
 
     # Chassis + bumper: rigid on the base body.
     if "chassis" in rm:
-        _vis_geom(body, f"robot{entry_index}_mesh_chassis", rm["chassis"].name, "mat_chassis")
+        _vis_geoms(body, f"robot{entry_index}_mesh_chassis", rm["chassis"])
     if "bumper" in rm:
-        _vis_geom(body, f"robot{entry_index}_mesh_bumper", rm["bumper"].name, bumper_mat)
+        _vis_geoms(body, f"robot{entry_index}_mesh_bumper", rm["bumper"], bumper_mat)
 
     # Articulated rig groups: one child body per group at its attachment transform.
     for group, mesh in rm.items():
@@ -895,7 +1316,7 @@ def _add_robot_visual_meshes(
                     "stiffness": "0",
                 },
             )
-        _vis_geom(child, f"robot{entry_index}_mesh_{group}", mesh.name, "mat_mech")
+        _vis_geoms(child, f"robot{entry_index}_mesh_{group}", mesh)
 
 
 def _add_robot_cameras(
@@ -912,6 +1333,78 @@ def _add_robot_cameras(
                 "pos": f"{m.pos[0]:.6f} {m.pos[1]:.6f} {m.pos[2]:.6f}",
                 "quat": _quat_str(m.quat),
                 "fovy": f"{m.fovy_deg:.6f}",
+            },
+        )
+
+
+def _add_lighting_visual(visual_el: ET.Element, lt: Lighting) -> None:
+    """The <visual> half of the lighting model: headlight level and shadow-map size.
+
+    Under ``overhead`` the headlight is switched off entirely rather than merely dimmed.
+    A dim headlight is not a cheap approximation of bounce light — it is still glued to
+    the lens, so it reintroduces exactly the artefact the fixed rig exists to remove
+    (measured: with a 0.10 headlight a carpet patch still brightens 1.15x as the camera
+    tilts from grazing to overhead; with it off, 1.06x). World-invariant fill belongs in
+    the headlight's `ambient` term, which is a constant and does not track the camera.
+    """
+    if lt.mode == "headlight":
+        ET.SubElement(
+            visual_el, "headlight", {"diffuse": "0.7 0.7 0.7", "ambient": "0.4 0.4 0.4"}
+        )
+        return
+    amb = f"{lt.ambient:.4f}"
+    ET.SubElement(
+        visual_el,
+        "headlight",
+        {"diffuse": "0 0 0", "specular": "0 0 0", "ambient": f"{amb} {amb} {amb}"},
+    )
+    ET.SubElement(
+        visual_el,
+        "quality",
+        {"shadowsize": str(lt.shadowsize if lt.shadows and lt.shadow_casters else 0)},
+    )
+
+
+def _add_field_lights(world: ET.Element, fd: FieldData, lt: Lighting) -> None:
+    """A grid of downward fixtures over the field, high-bay style (DESIGN §5).
+
+    Geometry: MuJoCo renders at most 8 lights, so the grid is 4 along the 16.54 m length
+    by 2 across the 8.07 m width — the squarest 8-cell tiling of a 2:1 field — hung at
+    9 m. Height is what buys uniformity once the count is capped: measured max/min over
+    plain carpet is 1.56 at 6 m, 1.42 at 9 m, 1.34 at 12 m, against the <=2:1 an arena
+    lighting spec asks for. 9 m is a real arena high-bay height and takes most of that.
+
+    `cutoff`/`exponent` are set explicitly because MuJoCo's <light> defaults (45 deg,
+    exponent 10) are a tightly focused theatre spot, not an area fixture; left alone they
+    put a bright pool under each unit and leave the field between them dark.
+    """
+    if lt.mode != "overhead":
+        return
+    # Shadow cost is per CASTING light and independent of shadowsize (measured: 1024,
+    # 2048 and 4096 all render in 186 ms with 8 casters; the map resolution is free, the
+    # extra geometry pass is not). So the casters are the centre fixtures, which are the
+    # ones whose shadows fall on the played area rather than off the field edge.
+    order = sorted(
+        ((i, j) for i in range(lt.cols) for j in range(lt.rows)),
+        key=lambda c: (abs(c[0] + 0.5 - lt.cols / 2), abs(c[1] + 0.5 - lt.rows / 2)),
+    )
+    casters = set(order[: lt.shadow_casters]) if lt.shadows else set()
+    for i, j in ((i, j) for i in range(lt.cols) for j in range(lt.rows)):
+        ET.SubElement(
+            world,
+            "light",
+            {
+                "name": f"highbay_{i}_{j}",
+                "pos": f"{fd.length * (i + 0.5) / lt.cols:.4f} "
+                f"{fd.width * (j + 0.5) / lt.rows:.4f} {lt.height:.4f}",
+                "dir": "0 0 -1",
+                "directional": "false",
+                "diffuse": f"{lt.diffuse:.4f} {lt.diffuse:.4f} {lt.diffuse:.4f}",
+                "specular": "0.05 0.05 0.05",
+                "castshadow": "true" if (i, j) in casters else "false",
+                "attenuation": "1 0 0",
+                "cutoff": "120",
+                "exponent": "0",
             },
         )
 
@@ -970,7 +1463,16 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
         "global",
         {"offwidth": str(max(rw, 800)), "offheight": str(max(rh, 600))},
     )
-    ET.SubElement(visual_el, "headlight", {"diffuse": "0.7 0.7 0.7", "ambient": "0.4 0.4 0.4"})
+    # Near-plane fix: MuJoCo's default map.znear (fraction 0.01 of stat.extent, ~0.25 m
+    # here) put the render near plane BEYOND the camera-to-bumper-face distances
+    # (0.133-0.227 m), so any wall the robot scraped was near-clipped out of the onboard
+    # feeds ("camera sees through the wall") even though no camera center ever crossed
+    # the wall face. Fatal for MiDaS depth (inside-of-wall pixels); harmless-looking for
+    # tags, which is why it survived. 0.001 x extent ~= 0.02-0.03 m keeps the near plane
+    # well inside the collider face for all four mounts (worst measured scrape leaves a
+    # camera 0.118 m from the wall). Fraction form self-scales with stat.extent.
+    ET.SubElement(visual_el, "map", {"znear": "0.001"})
+    _add_lighting_visual(visual_el, config.render.lighting)
 
     ET.SubElement(mujoco_el, "compiler", {"angle": "radian", "autolimits": "true"})
 
@@ -1052,6 +1554,8 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
 
     world = ET.SubElement(mujoco_el, "worldbody")
 
+    _add_field_lights(world, fd, config.render.lighting)
+
     # Carpet plane.
     fr = fd.carpet_friction
     ET.SubElement(
@@ -1076,14 +1580,17 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     _build_boxes(world, fd, "outposts", _FIELD_RGBA)
     _build_bumps(world, fd)
     _build_trenches(world, fd)
-    _build_depots(world, fd)
+    depot_curb_bodies = _build_depots(world, fd)
 
     # Real-mesh field visuals + AprilTag panels (build step 5). When meshes are on, the
     # primitive field colliders stay (collision-only) but are hidden from rendering
     # (render group 3) so the converted CAD meshes are the visible field; the mesh geoms
     # are visual-only (contype/conaffinity 0) sitting exactly on the colliders.
     if visual is not None:
-        for g in world.findall("geom"):
+        # Recurse with iter() (not findall): field colliders now include the depot curbs,
+        # which live one level down inside their dedicated `*_curbs` bodies. Robot/fuel
+        # geoms are filtered out by the class check, so recursing is safe.
+        for g in world.iter("geom"):
             if g.get("name") == "carpet":
                 continue  # keep the carpet plane visible under the field mesh
             if g.get("class") == "field":
@@ -1170,25 +1677,41 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     # untouched): longer timeconst = lower stiffness, dampratio 1 = dissipative
     # crush (no rebound), and a wide low-saturation solimp lets the ball give ~half
     # a radius under load instead of going rigid. condim=1 matches the slick robot
-    # shell (see the robot default class). Explicit pairs bypass contype filtering,
-    # which is safe here: parked balls sit meters away at the parking grid.
-    if config.num_robots > 0 and config.fuel.pool_size > 0:
+    # shell (see the robot default class). Explicit pairs bypass contype filtering, so
+    # zeroing a ball's contype is NOT enough to take it out of the physics -- fuel.py drives
+    # these pairs' margin far negative alongside it (a held ball rides inside its robot).
+    need_contact = config.num_robots > 0 and (
+        config.fuel.pool_size > 0 or bool(depot_curb_bodies)
+    )
+    if need_contact:
         contact_el = ET.SubElement(mujoco_el, "contact")
-        rb_solref = f"{fc.robot_ball_solref[0]} {fc.robot_ball_solref[1]}"
-        rb_solimp = f"{fc.robot_ball_solimp[0]} {fc.robot_ball_solimp[1]} {fc.robot_ball_solimp[2]}"
+        # DEPOT curb <-> robot exclusion (Adam's "invisible wall" fix). The low 25.4 mm
+        # curb retains FUEL but sits below the BUMPER ZONE floor, so a real bumper clears
+        # it. Our robot collision box spans to the carpet and would climb/hang on the curb,
+        # so we drop just the robot–curb contacts here — fuel retention is untouched.
         for i in range(config.num_robots):
-            for b in range(config.fuel.pool_size):
+            for cb in depot_curb_bodies:
                 ET.SubElement(
-                    contact_el,
-                    "pair",
-                    {
-                        "geom1": f"robot{i}_box",
-                        "geom2": f"fuel{b}_geom",
-                        "condim": "1",
-                        "solref": rb_solref,
-                        "solimp": rb_solimp,
-                    },
+                    contact_el, "exclude", {"body1": f"robot{i}", "body2": cb}
                 )
+        if config.fuel.pool_size > 0:
+            rb_solref = f"{fc.robot_ball_solref[0]} {fc.robot_ball_solref[1]}"
+            rb_solimp = (
+                f"{fc.robot_ball_solimp[0]} {fc.robot_ball_solimp[1]} {fc.robot_ball_solimp[2]}"
+            )
+            for i in range(config.num_robots):
+                for b in range(config.fuel.pool_size):
+                    ET.SubElement(
+                        contact_el,
+                        "pair",
+                        {
+                            "geom1": f"robot{i}_box",
+                            "geom2": f"fuel{b}_geom",
+                            "condim": "1",
+                            "solref": rb_solref,
+                            "solimp": rb_solimp,
+                        },
+                    )
 
     ET.indent(mujoco_el, space="  ")
     return ET.tostring(mujoco_el, encoding="unicode")

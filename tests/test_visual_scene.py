@@ -108,11 +108,26 @@ def test_field_mesh_geom_aligns_with_collider(meshed_sim):
     mujoco.mj_forward(m, d)
 
     def geom_footprint_center(name: str) -> np.ndarray:
+        """Footprint centre of a geom, or of a visual group's per-material part geoms.
+
+        A field group renders as one geom per CAD material (``<name>__p00``, ``__p01``,
+        ...), so the group's footprint is the bbox over all of them."""
         gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, name)
-        assert gid >= 0, name
-        pos = np.array(d.geom_xpos[gid])
-        aabb = np.array(m.geom_aabb[gid]).reshape(2, 3)  # (center, halfsize)
-        return pos + aabb[0]
+        if gid >= 0:
+            pos = np.array(d.geom_xpos[gid])
+            aabb = np.array(m.geom_aabb[gid]).reshape(2, 3)  # (center, halfsize)
+            return pos + aabb[0]
+        lo, hi = None, None
+        for i in range(m.ngeom):
+            gname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, i)
+            if not gname or not gname.startswith(f"{name}__p"):
+                continue
+            aabb = np.array(m.geom_aabb[i]).reshape(2, 3)
+            c = np.array(d.geom_xpos[i]) + aabb[0]
+            lo = c - aabb[1] if lo is None else np.minimum(lo, c - aabb[1])
+            hi = c + aabb[1] if hi is None else np.maximum(hi, c + aabb[1])
+        assert lo is not None, name
+        return (lo + hi) / 2.0
 
     # BUMP mesh center coincides with its collider crest center to sub-cm (both from CAD).
     vb = geom_footprint_center("vis_field_GE-26100_Bump_1")
@@ -140,9 +155,9 @@ def test_tag_quads_flush_on_cad_faces(visual):
 
     def face_planes(group_key: str, zmax: float = 0.5):
         """(xlo, xhi, ylo, yhi) of a group's structural base footprint (the face planes)."""
-        from pwrdrive.assets.meshes import _read_obj
+        from pwrdrive.assets.meshes import group_vertices
 
-        v, _ = _read_obj(la.groups[group_key].obj_path)
+        v = group_vertices(la.groups[group_key])
         b = v[v[:, 2] < zmax]
         return (
             float(b[:, 0].min()), float(b[:, 0].max()),
@@ -253,13 +268,19 @@ def test_turret_tracks_hub_when_holding_fuel(visual):
 
 
 def test_wrist_mirrors_intake(visual):
-    """The wrist visual joint deploys while intaking and stows otherwise (deliverable 2)."""
+    """The wrist visual joint IS the encoder: q = -2*pi*u, driven by the real second-order
+    wrist model, not a boolean snapped between two display poses.
+
+    The arm rests ON its hard stop at u = 0.005 whenever it is unpowered, so a match starts
+    deployed; holding the intake keeps it there, and releasing raises it to the MID IDLE
+    setpoint over a real transit rather than in one 20 ms tick. Releasing goes to MID, not
+    TOP: TOP is the deliberate stow pose (and the one that fouls the trench)."""
     import mujoco
 
     # Start in an alliance corner clear of the neutral fuel pile so intaking doesn't
     # capture a ball (which would keep the wrist deployed via hopper>0).
     from pwrdrive.config.models import Alliance, Config, FuelConfig, RenderConfig, RobotEntry
-    from pwrdrive.core.model import WRIST_DEPLOYED, WRIST_STOWED
+    from pwrdrive.core.model import WRIST_DEPLOYED, WRIST_IDLE
     from pwrdrive.core.sim import Controls, Sim
 
     cfg = Config(
@@ -274,10 +295,31 @@ def test_wrist_mirrors_intake(visual):
     sim.start_match()
     jid = mujoco.mj_name2id(sim.model, mujoco.mjtObj.mjOBJ_JOINT, "robot0_index_wrist_joint")
     qadr = int(sim.model.jnt_qposadr[jid])
+    q = lambda: float(sim._data.qpos[qadr])  # noqa: E731, SLF001
+
     c = Controls.zeros(1)
     c.intake_active[0] = True
-    sim.step(c)
-    assert float(sim._data.qpos[qadr]) == pytest.approx(WRIST_DEPLOYED, abs=1e-6)  # noqa: SLF001
+    for _ in range(50):
+        sim.step(c)
+    assert q() == pytest.approx(WRIST_DEPLOYED, abs=1e-6), "a held intake must stay on the stop"
     assert int(sim.state().robot_hopper[0]) == 0, "unexpected capture; pick an empty spot"
-    sim.step(Controls.zeros(1))  # not intaking, no fuel -> stowed
-    assert float(sim._data.qpos[qadr]) == pytest.approx(WRIST_STOWED, abs=1e-6)  # noqa: SLF001
+
+    # Release: the arm rises after the 0.05 s command dead time, and it is a TRAVEL, not
+    # a snap.
+    for _ in range(5):
+        sim.step(Controls.zeros(1))
+    assert q() < WRIST_DEPLOYED - 1e-9, "wrist did not begin to rise"
+    assert q() > WRIST_IDLE + 0.2, "wrist teleported toward the idle pose in one tick"
+    seq = [q()]
+    for _ in range(160):  # 3.2 s comfortably covers the BOTTOM -> MID transit
+        sim.step(Controls.zeros(1))
+        seq.append(q())
+    assert all(b <= a + 1e-12 for a, b in zip(seq, seq[1:], strict=False)), "non-monotone raise"
+    # It parks INSIDE the measured 0.0064 rot deadband, not on the setpoint: motion ceases
+    # at |e| ~ 0.006 and the sag lands at 0.003. A test that demanded the setpoint exactly
+    # would be testing an integrator, not this mechanism.
+    from pwrdrive.core.model import wrist_qpos
+
+    band = abs(wrist_qpos(cfg.mechanism.wrist_deadband_rot))
+    assert q() == pytest.approx(WRIST_IDLE, abs=band)
+    assert bool(sim.state().robot_intake_down[0]) is False

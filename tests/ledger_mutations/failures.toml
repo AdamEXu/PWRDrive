@@ -1,0 +1,147 @@
+[[mutation]]
+row = "PHY-04"
+tests = ["tests/test_module_azimuth.py::test_optimization_is_on_and_bounds_the_excursion_at_90_deg", "tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does"]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''flip = np.abs(err) > (np.pi / 2.0)'''
+new = '''flip = np.abs(err) > np.pi'''
+breaks = "a module turns 180 deg instead of reversing its wheel"
+
+[[mutation]]
+row = "PHY-04"
+tests = ["tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does"]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''d *= np.abs(err) >= p.steer_deadband'''
+new = '''d *= np.abs(err) >= 8.0 * p.steer_deadband'''
+breaks = "modules stop steering 12 deg short, so a 90 deg turn does not complete"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_azimuth_rate_never_exceeds_the_identified_ceiling"]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''    np.clip(d, -rate, rate, out=d)'''
+new = '''    np.clip(d, -2.0 * rate, 2.0 * rate, out=d)'''
+breaks = "modules may steer at twice the identified 350 deg/s"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command"]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''state.azimuth + _e(off, nd)'''
+new = '''steer_cmd + _e(off, nd)'''
+breaks = "force points along the commanded heading, not the wheel's"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_module_state_resets_with_the_sim"]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''self.azimuth[...] = np.where(mask[..., None], 0.0, self.azimuth)'''
+new = '''self.azimuth[...] = np.where(mask[..., None], self.azimuth, self.azimuth)'''
+breaks = "reset leaves the modules where the last run turned them"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_aligned_module_force_is_the_torque_law_and_nothing_else"]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''    p_lim = p.drive_supply_limit * vb'''
+new = '''    p_lim = 1.05 * p.drive_supply_limit * vb'''
+breaks = "the supply current limit lets 5 % too much through"
+
+[[mutation]]
+row = "PHY-04"
+tests = ["tests/test_module_azimuth.py::test_a_180_deg_reversal_costs_no_azimuth_travel_but_a_90_deg_turn_does", "tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command", "tests/test_module_azimuth.py::test_module_state_resets_with_the_sim"]
+file = "tests/test_module_azimuth.py"
+old = '''OPEN_LANE = (6.4, 1.0, 0.0)'''
+new = '''OPEN_LANE = (3.0, 4.0345, 0.0)'''
+breaks = "the start pose of the baseline, where the intake hits the hub or a trench leg"
+why_elsewhere = "the regression is in the test's own scene: a start pose that hits the field must be noticed"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_force_follows_the_wheel_not_the_command"]
+file = "tests/test_module_azimuth.py"
+old = '''    sim = _sim(drive_model=model)'''
+new = '''    sim = _sim(start_pose=(3.0, 1.0, 0.0), drive_model=model)'''
+breaks = "the start pose of the baseline's sideways run, where the intake hits hub_blue at tick 54"
+why_elsewhere = "the regression is in the test's own scene: a start pose that hits the field must be noticed"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_sim2d_parity.py::test_two_simulators_agree_within_their_own_error"]
+file = "pwrdrive/sim2d/world.py"
+old = '''        s.omega += tau * self._inv_i * dt'''
+new = '''        s.omega += 0.0 * tau * self._inv_i * dt'''
+breaks = "the 2D robot never turns"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_dash_sim_nt.py::test_hello_and_types"]
+file = "pwrdrive/dash_sim/server.py"
+old = '''        self.hello.set(value)'''
+new = '''        self.hello.set([])'''
+breaks = "a running simulator never says hello"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_dash_sim_nt.py::test_hello_and_types"]
+file = "pwrdrive/dash_sim/__main__.py"
+old = '''    if not os.path.exists(args.driver):'''
+new = '''    if os.path.exists(args.driver):'''
+breaks = "the simulator refuses to start with its driver present"
+
+[[mutation]]
+row = "LIB-05"
+tests = ["tests/test_depth_geometry.py::test_occluding_robot_is_rejected_as_outliers"]
+file = "pwrdrive/perception/depth/align.py"
+old = '''    if robust and rank == 2:'''
+new = '''    if robust and rank == 3:'''
+breaks = "the robust fit is a plain least squares fit"
+
+[[mutation]]
+row = "LIB-05"
+tests = ["tests/test_depth_geometry.py::test_occluding_robot_is_rejected_as_outliers"]
+file = "pwrdrive/perception/depth/align.py"
+old = '''    inlier_mask = np.abs(r) <= thr if robust else'''
+new = '''    inlier_mask = w > 0.0 if robust else'''
+breaks = "anchors on the robot count as inliers, because Huber weights never reach zero"
+
+[[mutation]]
+row = "LIB-05"
+tests = ["tests/test_depth_geometry.py::test_today_a_robot_on_a_third_of_the_anchors_biases_the_fit_and_no_flag_says_so"]
+file = "pwrdrive/perception/depth/align.py"
+old = '''    flags: list[str] = []'''
+new = '''    flags: list[str] = [] if inlier_mask.mean() > 0.95 else ["many_outliers"]'''
+breaks = "the fit now reports a frame with many outliers as unusable"
+
+[[mutation]]
+row = "PRF-02"
+tests = ["tests/test_perf_step5.py::test_a_busy_machine_fails_the_timing_tests_and_gives_its_load"]
+file = "tests/test_perf_step5.py"
+old = '''    if load >= QUIET_LOAD:'''
+new = '''    if load >= 10 * QUIET_LOAD:'''
+breaks = "timing is accepted at load 39"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_azimuth_closes_on_its_command_at_4_per_second"]
+file = "pwrdrive/config/models.py"
+old = '''    steer_k: float = 4.0  # 1/s'''
+new = '''    steer_k: float = 4.4  # 1/s'''
+breaks = "the steer loop is 10 % faster than identified"
+why_elsewhere = "the row states this number, and it lives in the config"
+
+[[mutation]]
+row = "PHY-03"
+tests = ["tests/test_module_azimuth.py::test_azimuth_rate_never_exceeds_the_identified_ceiling"]
+file = "pwrdrive/config/models.py"
+old = '''    steer_rate_max: float = 6.11  # rad/s (350 deg/s)'''
+new = '''    steer_rate_max: float = 6.3  # rad/s (350 deg/s)'''
+breaks = "the ceiling is 361 deg/s instead of 350"
+why_elsewhere = "the row states this number, and it lives in the config"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_sim2d_parity.py::test_two_simulators_agree_within_their_own_error"]
+file = "pwrdrive/sim2d/world.py"
+old = '''        s.vel += a_world * dt'''
+new = '''        s.vel += 0.3 * a_world * dt'''
+breaks = "the 2D robot accelerates at a third of its force"

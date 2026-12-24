@@ -1,0 +1,59 @@
+# The same commands on the box build and on the CAD build. full_throttle is the run of the first review,
+# with every ball on the field.
+[[case]]
+id = "full_throttle"
+ticks = 150
+drive = [{ robot = 0, chassis = [4.4, 0.0, 0.0] }]
+
+[[case]]
+id = "full_throttle_no_balls"
+ticks = 150
+drive = [{ robot = 0, chassis = [4.4, 0.0, 0.0] }]
+[case.config.fuel]
+pool_size = 8
+depot_count = 0
+chute_count = 0
+preload = 0
+
+[[case]]
+id = "crawl_onto_the_crest"
+ticks = 350
+drive = [{ robot = 0, chassis = [0.5, 0.0, 0.0] }]
+[case.config.fuel]
+pool_size = 8
+depot_count = 0
+chute_count = 0
+preload = 0
+[[case.config.robots]]
+name = "robot0"
+start_pose = [2.4, 2.4, 0.0]
+
+[[case]]
+id = "turning_over_the_bump"
+ticks = 200
+drive = [{ robot = 0, chassis = [2.0, 0.3, 1.5] }]
+[case.config.fuel]
+pool_size = 8
+depot_count = 0
+chute_count = 0
+preload = 0
+[[case.config.robots]]
+name = "robot0"
+start_pose = [2.4, 2.0, 0.0]
+
+[[case]]
+id = "open_carpet"
+ticks = 200
+drive = [
+  { robot = 0, chassis = [3.0, 0.5, 2.0] },
+  { robot = 0, from = 60, chassis = [-3.0, 0.5, -2.0] },
+  { robot = 0, from = 130 },
+]
+[case.config.fuel]
+pool_size = 8
+depot_count = 0
+chute_count = 0
+preload = 0
+[[case.config.robots]]
+name = "robot0"
+start_pose = [6.4, 1.6, 0.0]

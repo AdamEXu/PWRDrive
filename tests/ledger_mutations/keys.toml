@@ -1,0 +1,708 @@
+[[mutation]]
+row = "KEY-01"
+tests = ["tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+vy -= 1.0'''
+new = '''
+vy += 1.0'''
+breaks = "D drives left, as A does"
+
+[[mutation]]
+row = "KEY-01"
+tests = ["tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+            vx += 1.0'''
+new = '''
+            vx += 0.8'''
+breaks = "W no longer asks for full speed"
+
+[[mutation]]
+row = "KEY-01"
+tests = ["tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+            vx=vx * self._rp.max_vel,
+            vy=vy * self._rp.max_vel,'''
+new = '''
+            vx=vx / max(1.0, (vx * vx + vy * vy) ** 0.5) * self._rp.max_vel,
+            vy=vy / max(1.0, (vx * vx + vy * vy) ** 0.5) * self._rp.max_vel,'''
+breaks = "a diagonal is normalised to a 3.5 m/s disc"
+
+[[mutation]]
+row = "KEY-01"
+tests = ["tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes"]
+file = "pwrdrive/core/sim.py"
+old = '''
+begin_tick(gated.chassis)'''
+new = '''
+begin_tick(gated.chassis * [1.0, -1.0, 1.0])'''
+breaks = "the command is right and the robot drives the other way"
+why_elsewhere = "the row is about the key moving the robot, not only about the command"
+
+[[mutation]]
+row = "KEY-01"
+tests = ["tests/test_app_keys.py::test_d_key_translates_and_a_wasd_diagonal_reaches_full_speed_on_both_axes"]
+file = "pwrdrive/core/sim.py"
+old = '''
+begin_tick(gated.chassis)'''
+new = '''
+begin_tick(gated.chassis / max(1.0, float(np.hypot(*gated.chassis[0, :2])) / 3.5))'''
+breaks = "the command is right and the sim caps the diagonal at 3.5 m/s in total"
+why_elsewhere = "the row promises full speed on both axes in motion, which the step could take away"
+
+[[mutation]]
+row = "KEY-02"
+tests = ["tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+            omega += 1.0'''
+new = '''
+            omega -= 1.0'''
+breaks = "Q and LEFT turn clockwise"
+
+[[mutation]]
+row = "KEY-02"
+tests = ["tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+            omega -= 1.0'''
+new = '''
+            omega += 1.0'''
+breaks = "E and RIGHT turn counterclockwise"
+
+[[mutation]]
+row = "KEY-02"
+tests = ["tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+if keys[pygame.K_LEFT] or keys[pygame.K_q]:'''
+new = '''
+if keys[pygame.K_RIGHT] or keys[pygame.K_q]:'''
+breaks = "the right arrow turns left"
+
+[[mutation]]
+row = "KEY-02"
+tests = ["tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+if keys[pygame.K_RIGHT] or keys[pygame.K_e]:'''
+new = '''
+if keys[pygame.K_RIGHT]:'''
+breaks = "E does nothing"
+
+[[mutation]]
+row = "KEY-02"
+tests = ["tests/test_app_keys.py::test_q_e_left_right_rotate_with_the_right_sign"]
+file = "pwrdrive/core/sim.py"
+old = '''
+begin_tick(gated.chassis)'''
+new = '''
+begin_tick(gated.chassis * [1.0, 1.0, -1.0])'''
+breaks = "the command is right and the robot turns the other way"
+why_elsewhere = "the row is about the key turning the robot, not only about the command"
+
+[[mutation]]
+row = "KEY-03"
+tests = ["tests/test_app_keys.py::test_space_second_press_unlatches_the_intake"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+intake_active=self._intake_latched'''
+new = '''
+intake_active=space'''
+breaks = "SPACE is momentary instead of a latch"
+
+[[mutation]]
+row = "KEY-03"
+tests = ["tests/test_app_keys.py::test_space_second_press_unlatches_the_intake"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+if space and not self._space_was_down:'''
+new = '''
+if space:'''
+breaks = "holding SPACE toggles the intake every tick"
+
+[[mutation]]
+row = "KEY-03"
+tests = ["tests/test_app_keys.py::test_space_second_press_unlatches_the_intake"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+self._intake_latched = not self._intake_latched'''
+new = '''
+self._intake_latched = True'''
+breaks = "a second press leaves the intake on"
+
+[[mutation]]
+row = "KEY-04"
+tests = ["tests/test_app_keys.py::test_x_held_emits_extake_events"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+extake=bool(keys[pygame.K_x])'''
+new = '''
+extake=bool(setattr(self, "_on", getattr(self, "_on", False) or keys[pygame.K_x]) or self._on)'''
+breaks = "X latches: extake goes on after release"
+
+[[mutation]]
+row = "KEY-04"
+tests = ["tests/test_app_keys.py::test_x_held_emits_extake_events"]
+file = "pwrdrive/app/cli.py"
+old = '''
+controls.extake[i] = cmd.extake'''
+new = '''
+controls.extake[i] = False'''
+breaks = "X never reaches the sim"
+why_elsewhere = "the loop carries the key's value to the sim, and the row is about balls leaving"
+
+[[mutation]]
+row = "KEY-04"
+tests = ["tests/test_app_keys.py::test_x_held_emits_extake_events"]
+file = "pwrdrive/core/intake.py"
+old = '''
+self._extake_cd[i] = ic.extake_interval_ticks'''
+new = '''
+self._extake_cd[i] = 1'''
+breaks = "extake empties the path at one ball per tick"
+why_elsewhere = "the row's effect, one ball after another, is timed in the intake"
+
+[[mutation]]
+row = "KEY-05"
+tests = ["tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+stow=bool(keys[pygame.K_z])'''
+new = '''
+stow=bool(setattr(self, "_on", getattr(self, "_on", False) or keys[pygame.K_z]) or self._on)'''
+breaks = "the release of Z is ignored"
+
+[[mutation]]
+row = "KEY-05"
+tests = ["tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle"]
+file = "pwrdrive/app/cli.py"
+old = '''
+controls.wrist_cmd[i] = WRIST_CMD_TOP'''
+new = '''
+controls.wrist_cmd[i] = 1'''
+breaks = "Z commands MIDDLE"
+
+[[mutation]]
+row = "KEY-05"
+tests = ["tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle", "tests/test_app_keys.py::test_no_keys_raise_the_wrist_from_bottom_to_middle_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''
+np.where(intake_flags, wp.u_bottom, wp.u_mid)'''
+new = '''
+np.where(intake_flags, wp.u_bottom, wp.u_top)'''
+breaks = "the wrist idles at TOP instead of MIDDLE"
+why_elsewhere = "the release sends AUTO, and the step resolves it to MIDDLE"
+
+[[mutation]]
+row = "KEY-05"
+tests = ["tests/test_app_keys.py::test_z_held_commands_wrist_top_and_release_returns_to_middle"]
+file = "pwrdrive/core/sim.py"
+old = '''
+[wp.u_bottom, wp.u_mid, wp.u_top],'''
+new = '''
+[wp.u_bottom, wp.u_mid, wp.u_mid],'''
+breaks = "TOP is commanded and the wrist stops at MIDDLE"
+why_elsewhere = "the row is about the wrist reaching TOP, not only about the command"
+
+[[mutation]]
+row = "KEY-05"
+tests = ["tests/test_app_keys.py::test_no_keys_raise_the_wrist_from_bottom_to_middle_pinned"]
+file = "pwrdrive/core/sim.py"
+old = '''
+np.where(intake_flags, wp.u_bottom, wp.u_mid)'''
+new = '''
+np.full(self._n, wp.u_bottom)'''
+breaks = "with no keys the wrist stays down"
+why_elsewhere = "the step resolves AUTO without intake to MIDDLE, which this pin describes"
+
+[[mutation]]
+row = "KEY-06"
+tests = ["tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on"]
+file = "pwrdrive/core/shooting.py"
+old = '''
+if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):'''
+new = '''
+if not (i < len(shoot) and bool(shoot[i])):'''
+breaks = "auto fire waits for F too"
+why_elsewhere = "the difference manual_fire makes to F is decided where the ball is released"
+
+[[mutation]]
+row = "KEY-06"
+tests = ["tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on"]
+file = "pwrdrive/core/shooting.py"
+old = '''
+if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):'''
+new = '''
+if False:'''
+breaks = "manual fire does not wait for F"
+why_elsewhere = "the difference manual_fire makes to F is decided where the ball is released"
+
+[[mutation]]
+row = "KEY-06"
+tests = ["tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+shoot=bool(keys[pygame.K_f])'''
+new = '''
+shoot=False'''
+breaks = "F does nothing"
+
+[[mutation]]
+row = "KEY-06"
+tests = ["tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+shoot=bool(keys[pygame.K_f])'''
+new = '''
+shoot=bool(setattr(self, "_on", getattr(self, "_on", False) or keys[pygame.K_f]) or self._on)'''
+breaks = "one tap of F fires every later ball"
+
+[[mutation]]
+row = "KEY-06"
+tests = ["tests/test_app_keys.py::test_f_fires_a_held_ball_only_with_manual_fire_on"]
+file = "pwrdrive/control/keyboard.py"
+old = '''
+intake_active=self._intake_latched'''
+new = '''
+intake_active=self._intake_latched or bool(keys[pygame.K_f])'''
+breaks = "F acts without manual fire: it also runs the intake"
+
+[[mutation]]
+row = "KEY-07"
+tests = ["tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if state.match.match_state == 3:  # POST-MATCH'''
+new = '''
+if state.match.match_state >= 1:'''
+breaks = "M mid match resets and restarts"
+
+[[mutation]]
+row = "KEY-07"
+tests = ["tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"]
+file = "pwrdrive/core/sim.py"
+old = '''
+if self._match_running or (self._fsm is not None and self._fsm.tick >= 0):'''
+new = '''
+if self._fsm is None:'''
+breaks = "M mid match starts the match clock over"
+
+[[mutation]]
+row = "KEY-07"
+tests = ["tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            _reset_auton(auton_sources)
+                            shots.reset()
+                        sim.start_match()'''
+new = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            _reset_auton(auton_sources)
+                            shots.reset()
+                        else:
+                            sim.start_match()'''
+breaks = "after the match M only resets; it takes a second press to start"
+
+[[mutation]]
+row = "KEY-07"
+tests = ["tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            _reset_auton(auton_sources)
+                            shots.reset()
+                        sim.start_match()'''
+new = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed + 1)
+                            _reset_auton(auton_sources)
+                            shots.reset()
+                        sim.start_match()'''
+breaks = "the restarted match uses another seed"
+
+[[mutation]]
+row = "KEY-07"
+tests = ["tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            _reset_auton(auton_sources)
+                            shots.reset()
+                        sim.start_match()'''
+new = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            shots.reset()
+                        sim.start_match()'''
+breaks = "the restarted match runs the auton from where the last one left it"
+
+[[mutation]]
+row = "KEY-07"
+tests = ["tests/test_app_keys.py::test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            _reset_auton(auton_sources)
+                            shots.reset()
+                        sim.start_match()'''
+new = '''
+if state.match.match_state == 3:  # POST-MATCH
+                            state = sim.reset(config.seed)
+                            _reset_auton(auton_sources)
+                        sim.start_match()'''
+breaks = "the last match's shot message stays up after the restart"
+
+[[mutation]]
+row = "KEY-08"
+tests = ["tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                    elif'''
+new = '''
+                        state = sim.reset(config.seed + 1)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                    elif'''
+breaks = "R uses another seed"
+
+[[mutation]]
+row = "KEY-08"
+tests = ["tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                    elif'''
+new = '''
+                        state = sim.reset(config.seed)
+                        shots.reset()
+                    elif'''
+breaks = "R does not re-arm the autons"
+
+[[mutation]]
+row = "KEY-08"
+tests = ["tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                    elif'''
+new = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                    elif'''
+breaks = "R keeps the old shot message"
+
+[[mutation]]
+row = "KEY-08"
+tests = ["tests/test_app_keys.py::test_r_key_resets_and_rearms_autons_and_shot_feedback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+elif key == pygame.K_r:'''
+new = '''
+elif key == pygame.K_t:'''
+breaks = "R does nothing"
+
+[[mutation]]
+row = "KEY-08"
+tests = ["tests/test_app_keys.py::test_r_leaves_the_intake_latched_pinned"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                    elif'''
+new = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                        keyboard._intake_latched = False
+                    elif'''
+breaks = "R clears the intake latch (the design's P1 fix, which must change this pin)"
+
+[[mutation]]
+row = "APP-09"
+tests = ["tests/test_app_keys.py::test_r_does_not_reapply_launch_auto_start"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                    elif'''
+new = '''
+                        state = sim.reset(config.seed)
+                        _reset_auton(auton_sources)
+                        shots.reset()
+                        if auto_start:
+                            sim.start_match()
+                    elif'''
+breaks = "R applies --auto-start again"
+
+[[mutation]]
+row = "APP-09"
+tests = ["tests/test_app_keys.py::test_r_does_not_reapply_launch_auto_start"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if auto_start:
+        sim.start_match()
+
+    labels'''
+new = '''
+    if False:
+        sim.start_match()
+
+    labels'''
+breaks = "--auto-start does nothing"
+
+[[mutation]]
+row = "KEY-09"
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable"]
+file = "pwrdrive/app/cli.py"
+old = '''
+screen = _resize_window()'''
+new = '''
+screen = pygame.display.get_surface()'''
+breaks = "C toggles the panel and leaves the window size"
+
+[[mutation]]
+row = "KEY-09"
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable"]
+file = "pwrdrive/app/cli.py"
+old = '''
+pw = panel_w if show_feeds else 0'''
+new = '''
+pw = panel_w // 2 if show_feeds else 0'''
+breaks = "the window reopens at half the panel's width"
+
+[[mutation]]
+row = "KEY-09"
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable"]
+file = "pwrdrive/app/cli.py"
+old = '''
+show_feeds = not show_feeds'''
+new = '''
+show_feeds = False'''
+breaks = "C closes the panel and cannot open it again"
+
+[[mutation]]
+row = "KEY-09"
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable", "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
+file = "pwrdrive/app/cli.py"
+old = '''
+_DRIVER_NO_FEEDS_TOAST if view == "driver"'''
+new = '''
+_DRIVER_NO_FEEDS_TOAST if view != "driver"'''
+breaks = "the toast gives the other view's reason"
+
+[[mutation]]
+row = "KEY-09"
+tests = ["tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
+file = "pwrdrive/app/cli.py"
+old = '''
+_TOAST_SECS = 4.0'''
+new = '''
+_TOAST_SECS = 2.0'''
+breaks = "the toast is gone after 2 s"
+
+[[mutation]]
+row = "KEY-09"
+tests = ["tests/test_app_keys.py::test_c_key_toggles_panel_resizes_window_and_toasts_when_feeds_unavailable", "tests/test_app_keys.py::test_c_without_feeds_toasts_the_reason_and_leaves_the_window_alone"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                        if panel_robot is not None:'''
+new = '''
+                        if panel_robot is not None or view == "driver":'''
+breaks = "C in the driver view is silent instead of saying why"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    finally:
+        recorder.close()
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+new = '''
+    finally:
+        pygame.quit()
+        recorder.close()
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+breaks = "the recorder is closed after pygame quits"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    finally:
+        recorder.close()
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+new = '''
+    finally:
+        if nt_server is not None:
+            nt_server.close()
+        recorder.close()
+        if export_worker'''
+breaks = "the NT server goes down before the recording is safe"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    finally:
+        recorder.close()
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+new = '''
+    finally:
+        recorder.close()
+        if nt_server is not None:
+            pass
+        if export_worker'''
+breaks = "the NT server is left holding its port"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    finally:
+        recorder.close()
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+new = '''
+    finally:
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+breaks = "the recording is never finished"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        pipeline.close()
+        pygame.quit()'''
+new = '''
+        pygame.quit()'''
+breaks = "the render workers are left running"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+            self.join(join_timeout)'''
+new = '''
+            pass'''
+breaks = "shutdown does not wait for the render workers"
+why_elsewhere = "the loop asks the pipeline to stop; the waiting is done there"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+event.key == pygame.K_ESCAPE'''
+new = '''
+event.key == pygame.K_F10'''
+breaks = "ESC does not end the loop"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+if event.type == pygame.QUIT or ('''
+new = '''
+if ('''
+breaks = "closing the window does not end the loop"
+
+[[mutation]]
+row = "KEY-11"
+tests = ["tests/test_app_keys.py::test_esc_ends_the_loop_and_shuts_down_recorder_nt_workers_pygame_in_order"]
+file = "pwrdrive/app/cli.py"
+old = '''
+event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE'''
+new = '''
+event.type == pygame.KEYDOWN'''
+breaks = "any key ends the loop"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            state = sim.step(controls)
+            if self_driving is not None'''
+new = '''
+            owed = int((pygame.time.get_ticks() / 1000.0 - t_start) * TICK_HZ) - frame_i
+            for _ in range(max(0, min(owed, 5))):
+                sim.step(controls)
+            state = sim.step(controls)
+            if self_driving is not None'''
+breaks = "after a slow tick the loop runs the steps it missed at once"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result"]
+file = "pwrdrive/app/cli.py"
+old = '''
+TICK_HZ = 50'''
+new = '''
+TICK_HZ = 60'''
+breaks = "the loop runs at 60 Hz"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_the_loop_steps_once_per_iteration_and_a_slow_one_changes_no_result", "tests/test_loop_pacing.py::test_sleeping_too_long_costs_no_time", "tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short"]
+file = "pwrdrive/app/pacing.py"
+old = '''
+        self._due += period'''
+new = '''
+        self._due = self._started + period'''
+breaks = "each wait counts from the previous tick, so lost time stays lost"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_a_slow_tick_is_made_up_by_ticks_that_are_a_little_short"]
+file = "pwrdrive/app/pacing.py"
+old = '''
+start = max(self._due, self._started + period / MAX_SPEED_UP)'''
+new = '''
+start = self._due'''
+breaks = "after a slow tick the loop does not wait until it is back on time"
+
+[[mutation]]
+row = "LOOP-01"
+tests = ["tests/test_loop_pacing.py::test_a_long_stall_is_given_up_except_for_the_bound", "tests/test_loop_pacing.py::test_a_machine_that_cannot_keep_up_runs_evenly_slow_and_owes_only_the_bound"]
+file = "pwrdrive/app/pacing.py"
+old = '''
+        self._due = max(self._due, self._started - MAX_BEHIND_S)'''
+new = '''
+        pass'''
+breaks = "every stall is made up in full, however long"

@@ -1,0 +1,2021 @@
+{
+ "package": "nt",
+ "mutations": [
+  {
+   "key": "ae3f89f7b8b05bac",
+   "row": "IO-01",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "half the rate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:203: assert all(held.values()), (",
+     "message": "AssertionError: no 5 s at 45 to 55 Hz without a gap of 100 ms: {'fed at 50 Hz': '25.1 Hz, longest gap 48 ms', 'fed at 200 Hz': '25.0 Hz, longest gap 46 ms'}; bare timer 50.0 Hz, longest gap 25 ms\nassert False\n +  where False = all(dict_values([[], []]))\n +    where dict_values([[], []]) = <built-in method values of dict object at 0x1164bad00>()\n +      where <built-in method values of dict object at 0x1164bad00> = {'fed at 50 Hz': [], 'fed at 200 Hz': []}.values"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 16.3
+  },
+  {
+   "key": "2960c3d110fd5fb1",
+   "row": "IO-01",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "40 Hz unless told otherwise",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:203: assert all(held.values()), (",
+     "message": "AssertionError: no 5 s at 45 to 55 Hz without a gap of 100 ms: {'fed at 50 Hz': '40.1 Hz, longest gap 37 ms', 'fed at 200 Hz': '40.0 Hz, longest gap 31 ms'}; bare timer 50.0 Hz, longest gap 30 ms\nassert False\n +  where False = all(dict_values([[], []]))\n +    where dict_values([[], []]) = <built-in method values of dict object at 0x112f6d480>()\n +      where <built-in method values of dict object at 0x112f6d480> = {'fed at 50 Hz': [], 'fed at 200 Hz': []}.values"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 16.3
+  },
+  {
+   "key": "705988fc1078286d",
+   "row": "IO-01",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "every state the app hands over is published, no pacing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:203: assert all(held.values()), (",
+     "message": "AssertionError: no 5 s at 45 to 55 Hz without a gap of 100 ms: {'fed at 50 Hz': '50.0 Hz, longest gap 25 ms', 'fed at 200 Hz': '199.8 Hz, longest gap 17 ms'}; bare timer 50.0 Hz, longest gap 25 ms\nassert False\n +  where False = all(dict_values([[49.973254213081, 49.99271022282308, 49.99431197984772], []]))\n +    where dict_values([[49.973254213081, 49.99271022282308, 49.99431197984772], []]) = <built-in method values of dict object at 0x10a867f40>()\n +      where <built-in method values of dict object at 0x10a867f40> = {'fed at 50 Hz': [49.973254213081, 49.99271022282308, 49.99431197984772], '"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 16.2
+  },
+  {
+   "key": "91a931e8e6cc73c3",
+   "row": "IO-01",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the right rate with a gap of 120 ms now and then",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:203: assert all(held.values()), (",
+     "message": "AssertionError: no 5 s at 45 to 55 Hz without a gap of 100 ms: {'fed at 50 Hz': '47.5 Hz, longest gap 126 ms', 'fed at 200 Hz': '49.6 Hz, longest gap 127 ms'}; bare timer 50.0 Hz, longest gap 28 ms\nassert False\n +  where False = all(dict_values([[], [50.03424762157149, 49.97757010985022]]))\n +    where dict_values([[], [50.03424762157149, 49.97757010985022]]) = <built-in method values of dict object at 0x112616800>()\n +      where <built-in method values of dict object at 0x112616800> = {'fed at 50 Hz': [], 'fed at 200 Hz': [50.03424762157149, 49.97757010985022]}.values"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 16.1
+  },
+  {
+   "key": "b55255115d31c454",
+   "row": "IO-01",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "every other state is skipped, so an app at 50 Hz is published at 25 Hz",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:203: assert all(held.values()), (",
+     "message": "AssertionError: no 5 s at 45 to 55 Hz without a gap of 100 ms: {'fed at 50 Hz': '25.0 Hz, longest gap 45 ms', 'fed at 200 Hz': '49.9 Hz, longest gap 62 ms'}; bare timer 50.0 Hz, longest gap 25 ms\nassert False\n +  where False = all(dict_values([[], [49.57435180105965, 50.00614663557154, 50.00484027068733]]))\n +    where dict_values([[], [49.57435180105965, 50.00614663557154, 50.00484027068733]]) = <built-in method values of dict object at 0x106f5b740>()\n +      where <built-in method values of dict object at 0x106f5b740> = {'fed at 50 Hz': [], 'fed at 200 Hz': [49.57435180105965, 50.00614663557"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 16.2
+  },
+  {
+   "key": "dfba186e3ab35e46",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "two robots write over each other in the bare tree",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:221: assert client.topics() == names | shared",
+     "message": "AssertionError: assert {'/AdvantageK...ouble[]', ...} == {'/AdvantageK...ouble[]', ...}\n  \n  Omitting 31 identical items, use -vv to show\n  Left contains 20 more items:\n  {'/AdvantageKit/RealOutputs/Drivetrain/ChassisSpeeds': 'struct:ChassisSpeeds',\n   '/AdvantageKit/RealOutputs/Drivetrain/ChassisSpeeds_arr': 'double[]',\n   '/AdvantageKit/RealOutputs/Global/TruePose': 'struct:Pose2d',\n   '/AdvantageKit/RealOutputs/Global/TruePose3d': 'struct:Pose3d',...\n  \n  ...Full output truncated (58 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.8
+  },
+  {
+   "key": "6a9bdd42cbca2c61",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "a lone robot is no longer named like the real one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:231: assert client.topics() == bare | shared",
+     "message": "AssertionError: assert {'/AdvantageK...ouble[]', ...} == {'/AdvantageK...ouble[]', ...}\n  \n  Omitting 31 identical items, use -vv to show\n  Left contains 20 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Drivetrain/ChassisSpeeds': 'struct:ChassisSpeeds',\n   '/AdvantageKit/RealOutputs/Robot0/Drivetrain/ChassisSpeeds_arr': 'double[]',\n   '/AdvantageKit/RealOutputs/Robot0/Global/TruePose': 'struct:Pose2d',\n   '/AdvantageKit/RealOutputs/Robot0/Global/TruePose3d': 'struct:Pose3d',...\n  \n  ...Full output truncated (38 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.9
+  },
+  {
+   "key": "09e117a0d8e36c4c",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "robots are numbered from 1",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:221: assert client.topics() == names | shared",
+     "message": "AssertionError: assert {'/AdvantageK...ouble[]', ...} == {'/AdvantageK...ouble[]', ...}\n  \n  Omitting 51 identical items, use -vv to show\n  Left contains 20 more items:\n  {'/AdvantageKit/RealOutputs/Robot2/Drivetrain/ChassisSpeeds': 'struct:ChassisSpeeds',\n   '/AdvantageKit/RealOutputs/Robot2/Drivetrain/ChassisSpeeds_arr': 'double[]',\n   '/AdvantageKit/RealOutputs/Robot2/Global/TruePose': 'struct:Pose2d',\n   '/AdvantageKit/RealOutputs/Robot2/Global/TruePose3d': 'struct:Pose3d',...\n  \n  ...Full output truncated (38 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.8
+  },
+  {
+   "key": "3127f30cca23e067",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "robot i is published under another robot's name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:226: assert x_y == pytest.approx(sim.config.robots[i].start_pose[:2], abs=0.05)",
+     "message": "AssertionError: assert [8.0, 6.0] == approx((6.2 \u00b1..., 2.0 \u00b1 0.05))\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 4.0\n  Max relative difference: 0.6666666666666666\n  Index | Obtained | Expected  \n  0     | 8.0      | 6.2 \u00b1 0.05\n  1     | 6.0      | 2.0 \u00b1 0.05"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "8e60ac2c19e17fe8",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the fused pose topic has another name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:221: assert client.topics() == names | shared",
+     "message": "AssertionError: assert {'/AdvantageK...ouble[]', ...} == {'/AdvantageK...ouble[]', ...}\n  \n  Omitting 69 identical items, use -vv to show\n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/Pose': 'struct:Pose2d',\n   '/AdvantageKit/RealOutputs/Robot1/Global/Pose': 'struct:Pose2d'}\n  Right contains 2 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/pose': 'struct:Pose2d',\n   '/AdvantageKit/RealOutputs/Robot1/Global/pose': 'struct:Pose2d'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.8
+  },
+  {
+   "key": "320a6ba882db127a",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "a count changes its type to double",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:221: assert client.topics() == names | shared",
+     "message": "AssertionError: assert {'/AdvantageK...ouble[]', ...} == {'/AdvantageK...ouble[]', ...}\n  \n  Omitting 69 identical items, use -vv to show\n  Differing items:\n  {'/AdvantageKit/RealOutputs/Robot0/Mechanism/PathOccupancy': 'double'} != {'/AdvantageKit/RealOutputs/Robot0/Mechanism/PathOccupancy': 'int'}\n  {'/AdvantageKit/RealOutputs/Robot1/Mechanism/PathOccupancy': 'double'} != {'/AdvantageKit/RealOutputs/Robot1/Mechanism/PathOccupancy': 'int'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.7
+  },
+  {
+   "key": "31a2ed494ebacef3",
+   "row": "IO-02",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the dashboard topics move",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:221: assert client.topics() == names | shared",
+     "message": "AssertionError: assert {'/AdvantageK...ouble[]', ...} == {'/AdvantageK...ouble[]', ...}\n  \n  Omitting 66 identical items, use -vv to show\n  Left contains 5 more items:\n  {'/matchhud/is_red_alliance': 'boolean',\n   '/matchhud/match_phase': 'int',\n   '/matchhud/robot_heading_rad': 'double',\n   '/matchhud/robot_pose_x_m': 'double',...\n  \n  ...Full output truncated (8 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.8
+  },
+  {
+   "key": "5cb20a55d5e97925",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "TruePose struct with x and y swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000266]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/TruePose': ([0.83, 1.51, -2.9],\n                                                        [1.51, 0.83, -2.9]),\n   '/AdvantageKit/RealOutputs/Robot1/Global/TruePose': ([1.9300000000000002,\n                                                         3.51,\n                                                         -1.95],...\n  \n  ...Full output truncated (24 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.8
+  },
+  {
+   "key": "70ad86f29fca07dc",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "TruePose struct turns the wrong way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000266]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/TruePose': ([1.51, 0.83, 2.9],\n                                                        [1.51, 0.83, -2.9]),\n   '/AdvantageKit/RealOutputs/Robot1/Global/TruePose': ([3.51,\n                                                         1.9300000000000002,\n                                                         1.95],...\n  \n  ...Full output truncated (24 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.8
+  },
+  {
+   "key": "9c1dfd9e5cc0e959",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the array carries degrees",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000266]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/TruePose_arr': ([1.51,\n                                                             0.83,\n                                                             -166.15776058793872],\n                                                            [1.51, 0.83, -2.9]),\n   '/AdvantageKit/RealOutputs/Robot1/Global/TruePose_arr': ([3.51,...\n  \n  ...Full output truncated (28 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 20.9
+  },
+  {
+   "key": "e19d5dac8b8654cf",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "TruePose3d loses roll and pitch",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...6, ...]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/TruePose3d': ([1.51,\n                                                           0.83,\n                                                           0.052,\n                                                           0.12050276936736662,\n                                                           0.0,...\n  \n  ...Full output truncated (80 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "97a28a4b7497a928",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the array quaternion is in xyzw order",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...6, ...]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Global/TruePose3d_arr': ([1.51,\n                                                               0.83,\n                                                               0.052,\n                                                               -0.14969938129536237,\n                                                               -0.12231420986689615,...\n  \n  ...Full output truncated (80 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "acb85399579253b4",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "every robot has robot 0's height",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...6, ...]), ...} == {}\n  \n  Left contains 10 more items:\n  {'/AdvantageKit/RealOutputs/Robot1/Global/TruePose3d': ([3.51,\n                                                           1.9300000000000002,\n                                                           0.052,\n                                                           0.5657502336287658,\n                                                           -0.060488485160242064,...\n  \n  ...Full output truncated (136 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "6bb33039b6e06764",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the turn rate is the pitch rate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...6, 5.4]), ...} == {}\n  \n  Left contains 24 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Drivetrain/ChassisSpeeds': ([3.7, -2.6, 9.3],\n                                                                 [3.7,\n                                                                  -2.6,\n                                                                  5.4]),\n   '/AdvantageKit/RealOutputs/Robot0/Drivetrain/ChassisSpeeds_arr': ([3.7,...\n  \n  ...Full output truncated (130 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "7956d3a8247efa37",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the ChassisSpeeds struct is in the robot frame",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000007]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Drivetrain/ChassisSpeeds': ([-2.970496955097131,\n                                                                  3.4097137474806707,\n                                                                  5.4],\n                                                                 [3.7,\n                                                                  -2.6,...\n  \n  ...Full output truncated (32 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "82a6f5ed60ef301f",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the ChassisSpeeds array is in the robot frame",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000007]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Drivetrain/ChassisSpeeds_arr': ([-2.970496955097131,\n                                                                      3.4097137474806707,\n                                                                      5.4],\n                                                                     [3.7,\n                                                                      -2.6,...\n  \n  ...Full output truncated (32 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "365c27e662c081bd",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the odometry struct is the truth",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000254]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Odometry/Pose': ([1.51, 0.83, -2.9],\n                                                      [1.584,\n                                                       0.7779999999999999,\n                                                       -2.792]),\n   '/AdvantageKit/RealOutputs/Robot1/Odometry/Pose': ([3.51,...\n  \n  ...Full output truncated (26 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "776fb85a47076810",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the odometry array is the truth",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...000254]), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Odometry/Pose_arr': ([1.51, 0.83, -2.9],\n                                                          [1.584,\n                                                           0.7779999999999999,\n                                                           -2.792]),\n   '/AdvantageKit/RealOutputs/Robot1/Odometry/Pose_arr': ([3.51,...\n  \n  ...Full output truncated (26 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "d3b5745718ec9328",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "odometry is not started again after a reset",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...1.4688]), ...} == {}\n  \n  Left contains 12 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Odometry/Pose': ([1.838,\n                                                       0.632,\n                                                       -2.4419999999999993],\n                                                      [2.2472, 1.3228, -2.3848]),\n   '/AdvantageKit/RealOutputs/Robot0/Odometry/Pose_arr': ([1.838,...\n  \n  ...Full output truncated (64 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 22.2
+  },
+  {
+   "key": "375acd4903ba08a9",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "a wrong heading, which the round trip did not look at before",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_fakerobot.py:193: assert _wait_for(_converged, timeout=5.0, step=0.03), (",
+     "message": "AssertionError: TruePose never converged to the final ground-truth pose\nassert False\n +  where False = _wait_for(<function test_nt_roundtrip_topic_tree_and_pose_provenance.<locals>._converged at 0x1082e42c0>, timeout=5.0, step=0.03)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
+   },
+   "seconds": 11.7
+  },
+  {
+   "key": "cf4cbc3e7d10c21c",
+   "row": "IO-03",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "y is 6 cm off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_fakerobot.py:193: assert _wait_for(_converged, timeout=5.0, step=0.03), (",
+     "message": "AssertionError: TruePose never converged to the final ground-truth pose\nassert False\n +  where False = _wait_for(<function test_nt_roundtrip_topic_tree_and_pose_provenance.<locals>._converged at 0x1047702c0>, timeout=5.0, step=0.03)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_fakerobot.py": "dfd91a13589081d8bf0e9e406c15116656d4b65b4739889155c4ea5968a4d3c6"
+   },
+   "seconds": 11.3
+  },
+  {
+   "key": "e38541974ba62f14",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "turret in radians",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...783e-17), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Turret/PositionRot': (0.1725666117691862,\n                                                           -0.45),\n   '/AdvantageKit/RealOutputs/Robot1/Turret/PositionRot': (0.39822971502571036,\n                                                           -0.30000000000000004),\n   '/AdvantageKit/RealOutputs/Robot2/Turret/PositionRot': (0.057522203923061954,...\n  \n  ...Full output truncated (8 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "d77403a3d31d5aed",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "a turret past half a turn is not wrapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...': (1.3, 0.3)} == {}\n  \n  Left contains 3 more items:\n  {'/AdvantageKit/RealOutputs/Robot1/Turret/PositionRot': (0.7,\n                                                           -0.30000000000000004),\n   '/AdvantageKit/RealOutputs/Robot3/Turret/PositionRot': (1.0,\n                                                           -5.551115123125783e-17),\n   '/AdvantageKit/RealOutputs/Robot5/Turret/PositionRot': (1.3, 0.3)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "0fb5133064957b7d",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the aim error loses its sign",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK....046, -0.046)} == {}\n  \n  Left contains 3 more items:\n  {'/AdvantageKit/RealOutputs/Robot1/Turret/ErrorRot': (0.018, -0.018),\n   '/AdvantageKit/RealOutputs/Robot3/Turret/ErrorRot': (0.032, -0.032),\n   '/AdvantageKit/RealOutputs/Robot5/Turret/ErrorRot': (0.046, -0.046)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "3987bb1589e736b5",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the aim error is in radians",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK... -0.032), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Turret/ErrorRot': (0.06911503837897544,\n                                                        0.011),\n   '/AdvantageKit/RealOutputs/Robot1/Turret/ErrorRot': (-0.11309733552923254,\n                                                        -0.018),\n   '/AdvantageKit/RealOutputs/Robot2/Turret/ErrorRot': (0.15707963267948966,...\n  \n  ...Full output truncated (8 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "eb33f5e08acd3fef",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "fuel in the path no longer counts as deployed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(False, True)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/IntakeSubsystem/Deployed': (False, True),\n   '/AdvantageKit/RealOutputs/Robot0/IntakeSubsystem/WristPosition': (0.1, 0.0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "8846f583addfa1ac",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the wrist no longer counts as deployed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(False, True)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/Robot4/IntakeSubsystem/Deployed': (False, True),\n   '/AdvantageKit/RealOutputs/Robot4/IntakeSubsystem/WristPosition': (0.1, 0.0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.3
+  },
+  {
+   "key": "e7619fb73bd92141",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the wrist is shown the other way round",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK....0, 0.1), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/IntakeSubsystem/WristPosition': (0.1, 0.0),\n   '/AdvantageKit/RealOutputs/Robot1/IntakeSubsystem/WristPosition': (0.0, 0.1),\n   '/AdvantageKit/RealOutputs/Robot2/IntakeSubsystem/WristPosition': (0.1, 0.0),\n   '/AdvantageKit/RealOutputs/Robot3/IntakeSubsystem/WristPosition': (0.0, 0.1),\n   '/AdvantageKit/RealOutputs/Robot4/IntakeSubsystem/WristPosition': (0.1, 0.0),\n   '/AdvantageKit/RealOutputs/Robot5/IntakeSubsystem/WristPosition': (0.0, 0.1"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "31862298ab94a6ed",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the stowed wrist is elsewhere",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...: (0.25, 0.1)} == {}\n  \n  Left contains 3 more items:\n  {'/AdvantageKit/RealOutputs/Robot1/IntakeSubsystem/WristPosition': (0.25, 0.1),\n   '/AdvantageKit/RealOutputs/Robot3/IntakeSubsystem/WristPosition': (0.25, 0.1),\n   '/AdvantageKit/RealOutputs/Robot5/IntakeSubsystem/WristPosition': (0.25, 0.1)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "5174fb67f5a76983",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "Deployed disagrees with WristPosition",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(False, True)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/Robot0/IntakeSubsystem/Deployed': (False, True)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "f2b8490824b1e3ee",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the jammed count instead of the occupancy",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...ancy': (0, 7)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Mechanism/PathOccupancy': (0, 3),\n   '/AdvantageKit/RealOutputs/Robot2/Mechanism/PathOccupancy': (0, 7)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "60e82013847d2161",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "impacts of all robots together",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...390, 70), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Mechanism/IntakeImpacts': (390, 40),\n   '/AdvantageKit/RealOutputs/Robot1/Mechanism/IntakeImpacts': (390, 50),\n   '/AdvantageKit/RealOutputs/Robot2/Mechanism/IntakeImpacts': (390, 60),\n   '/AdvantageKit/RealOutputs/Robot3/Mechanism/IntakeImpacts': (390, 70),\n   '/AdvantageKit/RealOutputs/Robot4/Mechanism/IntakeImpacts': (390, 80),\n   '/AdvantageKit/RealOutputs/Robot5/Mechanism/IntakeImpacts': (390, 90)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "22861a317336772b",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "destroyed or not instead of the damage",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...0, 0.54), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Mechanism/IntakeDamage': (0.0, 0.21),\n   '/AdvantageKit/RealOutputs/Robot1/Mechanism/IntakeDamage': (0.0, 0.32),\n   '/AdvantageKit/RealOutputs/Robot2/Mechanism/IntakeDamage': (0.0, 0.43),\n   '/AdvantageKit/RealOutputs/Robot3/Mechanism/IntakeDamage': (0.0, 0.54),\n   '/AdvantageKit/RealOutputs/Robot4/Mechanism/IntakeDamage': (0.0, 0.65),\n   '/AdvantageKit/RealOutputs/Robot5/Mechanism/IntakeDamage': (0.0, 0.76)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "88093e293207abe5",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the leader wheel instead of the mean",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK... 2500.0), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Shooter/VelocityRPM': (2050.0, 2200.0),\n   '/AdvantageKit/RealOutputs/Robot1/Shooter/VelocityRPM': (2150.0, 2300.0),\n   '/AdvantageKit/RealOutputs/Robot2/Shooter/VelocityRPM': (2250.0, 2400.0),\n   '/AdvantageKit/RealOutputs/Robot3/Shooter/VelocityRPM': (2350.0, 2500.0),\n   '/AdvantageKit/RealOutputs/Robot4/Shooter/VelocityRPM': (2450.0, 2600.0),\n   '/AdvantageKit/RealOutputs/Robot5/Shooter/VelocityRPM': (2550.0, 2700.0)}\n  Use -v to get more "
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "87dadbe8c62334d4",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the target follows the measured speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK... 5300.0), ...} == {}\n  \n  Left contains 6 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Shooter/TargetRPM': (2200.0, 5000.0),\n   '/AdvantageKit/RealOutputs/Robot1/Shooter/TargetRPM': (2300.0, 5100.0),\n   '/AdvantageKit/RealOutputs/Robot2/Shooter/TargetRPM': (2400.0, 5200.0),\n   '/AdvantageKit/RealOutputs/Robot3/Shooter/TargetRPM': (2500.0, 5300.0),\n   '/AdvantageKit/RealOutputs/Robot4/Shooter/TargetRPM': (2600.0, 5400.0),\n   '/AdvantageKit/RealOutputs/Robot5/Shooter/TargetRPM': (2700.0, 5500.0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "3d5088328b486c3f",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "IsSpunUp is derived from the mean speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(False, True)} == {}\n  \n  Left contains 3 more items:\n  {'/AdvantageKit/RealOutputs/Robot1/Shooter/IsSpunUp': (False, True),\n   '/AdvantageKit/RealOutputs/Robot3/Shooter/IsSpunUp': (False, True),\n   '/AdvantageKit/RealOutputs/Robot5/Shooter/IsSpunUp': (False, True)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "ebb2be12f09141dd",
+   "row": "IO-04",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "one robot at speed lights every robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(True, False)} == {}\n  \n  Left contains 3 more items:\n  {'/AdvantageKit/RealOutputs/Robot0/Shooter/IsSpunUp': (True, False),\n   '/AdvantageKit/RealOutputs/Robot2/Shooter/IsSpunUp': (True, False),\n   '/AdvantageKit/RealOutputs/Robot4/Shooter/IsSpunUp': (True, False)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "e4001c6337c3c4a3",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "MatchState shows the period",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...tate': (0, 1)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/MatchState': (0, 1)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.3
+  },
+  {
+   "key": "a2efb4f93b0bc626",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "Period shows the shift",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...riod': (4, 0)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Period': (4, 0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.3
+  },
+  {
+   "key": "1cfa08331d2ad07f",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "no shift is shown as shift 1",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...hift': (1, 0)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Shift': (1, 0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "640ee7adcde3ef37",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "Running stays on after the match",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(True, False)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Running': (True, False)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "580acb66c3a126fe",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the clock counts up",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...0.75, 159.25)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/ClockSeconds': (0.75, 159.25)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "60c5f4da63adbacc",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "elapsed is derived from the clock",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...160.0, 161.0)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/ElapsedSeconds': (160.0, 161.0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "807991442ff1303f",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "latched is derived from the value",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(True, False)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/GameDataLatched': (True, False)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "d3983a46bee93724",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "no game data is shown as red",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...ata': (0, -1)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/GameData': (0, -1)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "0c700889ff27cbf4",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the status is only the flag",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...atus': (0, 3)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/HubStatus': (0, 3)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "74b4e50de20d7b3c",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "active is derived from the status",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...(True, False)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/HubActive': (True, False)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "a8021a61520325c9",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "never is shown as 0 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...: (0.0, -1.0)} == {}\n  \n  Left contains 1 more item:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Red/HubDeactivatedAt': (0.0, -1.0)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "f68affc067a2e777",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the points are the fuel only",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...s': (50, 425)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/MatchPoints': (50, 425),\n   '/AdvantageKit/RealOutputs/MatchStatus/Red/MatchPoints': (42, 21)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "114b4b783bcab4f9",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "AutoFuel shows the teleop fuel",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...el': (35, 15)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/AutoFuel': (35, 15),\n   '/AdvantageKit/RealOutputs/MatchStatus/Red/AutoFuel': (31, 11)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 22.1
+  },
+  {
+   "key": "e90c0d6c8b3ce504",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "TeleopFuel includes the auto fuel",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...el': (50, 35)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/TeleopFuel': (50, 35),\n   '/AdvantageKit/RealOutputs/MatchStatus/Red/TeleopFuel': (42, 31)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "b2249517ffdf71d5",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "TowerPoints shows the foul points",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...ts': (55, 45)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/TowerPoints': (55, 45),\n   '/AdvantageKit/RealOutputs/MatchStatus/Red/TowerPoints': (51, 41)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "44a07200fbfedebc",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "foul points on the wrong alliance",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...ts': (51, 55)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/FoulPoints': (51, 55),\n   '/AdvantageKit/RealOutputs/MatchStatus/Red/FoulPoints': (55, 51)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "5ae5a7945c9f2b48",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "ranking points count the flags",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...ints': (0, 3)} == {}\n  \n  Left contains 2 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/RankingPoints': (0, 3),\n   '/AdvantageKit/RealOutputs/MatchStatus/Red/RankingPoints': (0, 6)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "454ab91bfc76f175",
+   "row": "IO-05",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "red and blue change places",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/AdvantageK...425, 21), ...} == {}\n  \n  Left contains 18 more items:\n  {'/AdvantageKit/RealOutputs/MatchStatus/Blue/AutoFuel': (11, 15),\n   '/AdvantageKit/RealOutputs/MatchStatus/Blue/FoulPoints': (51, 55),\n   '/AdvantageKit/RealOutputs/MatchStatus/Blue/HubActive': (True, False),\n   '/AdvantageKit/RealOutputs/MatchStatus/Blue/HubDeactivatedAt': (-1.0, 31.75),\n   '/AdvantageKit/RealOutputs/MatchStatus/Blue/HubStatus': (1, 3),...\n  \n  ...Full output truncated (14 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "ad47606e1003280f",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "x shows y",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s... (0.83, 1.51)} == {}\n  \n  Left contains 1 more item:\n  {'/matchhud/state/robot_pose_x_m': (0.83, 1.51)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "09c31ed878b8c0cd",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "y is seen from the other side",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s...000001, 0.83)} == {}\n  \n  Left contains 1 more item:\n  {'/matchhud/state/robot_pose_y_m': (7.239000000000001, 0.83)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.8
+  },
+  {
+   "key": "9e102ff186f7c88e",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the heading runs from 0 to a full turn",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s...795863, -2.9)} == {}\n  \n  Left contains 1 more item:\n  {'/matchhud/state/robot_heading_rad': (3.3831853071795863, -2.9)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "adf7e9b3cff145cf",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the alliance of the last robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s...(False, True)} == {}\n  \n  Left contains 1 more item:\n  {'/matchhud/state/is_red_alliance': (False, True)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.4
+  },
+  {
+   "key": "e7dcf76902f1e223",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "red and blue change places",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s...(False, True)} == {}\n  \n  Left contains 1 more item:\n  {'/matchhud/state/is_red_alliance': (False, True)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.6
+  },
+  {
+   "key": "58650cd7a19fb5ff",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the phase shows the period",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s...ase': (-1, 1)} == {}\n  \n  Left contains 1 more item:\n  {'/matchhud/state/match_phase': (-1, 1)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 21.7
+  },
+  {
+   "key": "4c4a2d81ce7ecccd",
+   "row": "IO-06",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the last robot instead of robot 0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_topics.py::test_matchhud_topics_all_five_values": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_topics.py:116: assert wrong() == {}, \"topic: (read, expected)\"",
+     "message": "AssertionError: topic: (read, expected)\nassert {'/matchhud/s...(-1.95, -2.9)} == {}\n  \n  Left contains 3 more items:\n  {'/matchhud/state/robot_heading_rad': (-1.95, -2.9),\n   '/matchhud/state/robot_pose_x_m': (3.51, 1.51),\n   '/matchhud/state/robot_pose_y_m': (1.9300000000000002, 0.83)}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_topics.py": "c3120db4dc30a69eecf32eeaa8782b4ae57481ec43f87f6316c35bc1723520fe"
+   },
+   "seconds": 23.0
+  },
+  {
+   "key": "50ee3802405db15a",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "another port than the node's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:206: assert node.calls == {PI_MAIN}",
+     "message": "AssertionError: assert {('192.168.252.2', 8090)} == {('192.168.252.2', 8080)}\n  \n  Extra items in the left set:\n  ('192.168.252.2', 8090)\n  Extra items in the right set:\n  ('192.168.252.2', 8080)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "c9f05c5e289e8b46",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "the node of pi-cam1",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:206: assert node.calls == {PI_MAIN}",
+     "message": "AssertionError: assert {('192.168.252.3', 8080)} == {('192.168.252.2', 8080)}\n  \n  Extra items in the left set:\n  ('192.168.252.3', 8080)\n  Extra items in the right set:\n  ('192.168.252.2', 8080)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "e10b5e0cb00fa51f",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "odometry on another topic",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:247: assert topic == ODOMETRY",
+     "message": "AssertionError: assert 'robot/odom' == 'robot/odometry'\n  \n  - robot/odometry\n  ?           ----\n  + robot/odom"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "262dd704f633b703",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "the pose is asked for under another name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:239: assert sorted(first.subscribed) == [TAGS, POSITION]",
+     "message": "AssertionError: assert ['apriltag/ta...tor/position'] == ['apriltag/ta...bot-position']\n  \n  At index 1 diff: 'pos-extrapolator/position' != 'pos-extrapolator/robot-position'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "66a6732e35086aaf",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "the tags are asked for under another name",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:239: assert sorted(first.subscribed) == [TAGS, POSITION]",
+     "message": "AssertionError: assert ['apriltag/ta...bot-position'] == ['apriltag/ta...bot-position']\n  \n  At index 0 diff: 'apriltag/tags' != 'apriltag/tag'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "9ec057dbf43ce0af",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "tags are not subscribed by default",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:237: assert until(lambda: node.connections and len(node.connections[0].subscribed) == 2)",
+     "message": "AssertionError: assert False\n +  where False = until(<function _exercise.<locals>.<lambda> at 0x13196d9e0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 22.7
+  },
+  {
+   "key": "f450e6a3797f11d8",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "tags are noticed but not counted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:264: assert until(lambda: bridge.stats()[\"tags_received\"] == 3)",
+     "message": "AssertionError: assert False\n +  where False = until(<function _exercise.<locals>.<lambda> at 0x169161bc0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 23.1
+  },
+  {
+   "key": "412bc2eecb8b7bdf",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "start() succeeds without a node",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_autobahn_bridge_live.py:204: with pytest.raises(RuntimeError, match=\"failed to start\"):",
+     "message": "Failed: DID NOT RAISE RuntimeError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "96051e5d5c8982b3",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "a dropped link stays down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:289: assert counts() == (5, 3)",
+     "message": "AssertionError: assert (1, 7) == (5, 3)\n  \n  At index 0 diff: 1 != 5\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "b88e9dd918a4c960",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "a failed send is counted as sent",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:277: assert counts() == (1, 3), (",
+     "message": "AssertionError: (sent, dropped) with the autobahn_client of uv.lock; the one patched by infra/pis/autobahn/patch_client.sh hides these drops and gives (4, 0)\nassert (4, 0) == (1, 3)\n  \n  At index 0 diff: 4 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 4.2
+  },
+  {
+   "key": "ffae77125976c397",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "samples after close() vanish uncounted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:217: assert bridge.stats()[\"odometry_dropped\"] == dropped + 1",
+     "message": "AssertionError: assert 3 == (3 + 1)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "bc866466fb199afb",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "an outage sample is neither sent nor dropped (what is counted today changes)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:288: assert until(lambda: sum(counts()) == 8), counts()",
+     "message": "AssertionError: (1, 3)\nassert False\n +  where False = until(<function _exercise.<locals>.<lambda> at 0x1371ad8a0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 25.5
+  },
+  {
+   "key": "27eb9ac75e3322f2",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "the status line says connected during an outage",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:281: assert until(lambda: bridge.stats()[\"connected\"] is False)",
+     "message": "AssertionError: assert False\n +  where False = until(<function _exercise.<locals>.<lambda> at 0x127469800>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 24.8
+  },
+  {
+   "key": "4f97fa67987a52da",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "an old pose is served for ever",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:282: assert until(lambda: bridge.pose_source.poll(0, 0) is None), \"a pose outlived the link\"",
+     "message": "AssertionError: a pose outlived the link\nassert False\n +  where False = until(<function _exercise.<locals>.<lambda> at 0x12a459a80>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 24.6
+  },
+  {
+   "key": "8d96a5d8948bf43c",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "the heading is measured from the other axis",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:234: assert (pose.x, pose.y, pose.yaw) == pytest.approx((x, y, yaw), abs=1e-6)",
+     "message": "AssertionError: assert (12.5, 6.25, ...2036488940654) == approx((12.5 ....2 \u00b1 1.0e-06))\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 2.8292036488940657\n  Max relative difference: 4.496483219490036\n  Index | Obtained            | Expected     \n  2     | -0.6292036488940654 | 2.2 \u00b1 1.0e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 5.7
+  },
+  {
+   "key": "68d3b91650aab420",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "every robot is given robot 0's fused pose",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:235: assert bridge.pose_source.poll(1, 0) is None, \"only robot 0 carries the Pis\"",
+     "message": "AssertionError: only robot 0 carries the Pis\nassert ExternalPose(x=12.5, y=6.25, yaw=2.199999975688962, timestamp_us=None) is None\n +  where ExternalPose(x=12.5, y=6.25, yaw=2.199999975688962, timestamp_us=None) = poll(1, 0)\n +    where poll = <pwrdrive.fakerobot.autobahn_bridge.ExtrapolatorPoseSource object at 0x13293b5f0>.poll\n +      where <pwrdrive.fakerobot.autobahn_bridge.ExtrapolatorPoseSource object at 0x13293b5f0> = <pwrdrive.fakerobot.autobahn_bridge.AutobahnBridge object at 0x13293b740>.pose_source"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "8f801898698c8d97",
+   "row": "IO-09",
+   "file": "pwrdrive/fakerobot/autobahn_bridge.py",
+   "breaks": "sideways speed with the wrong sign",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_autobahn_bridge_live.py:250: assert [",
+     "message": "AssertionError: assert [3.5, 1.25, -....75, 0.5, ...] == approx([3.5 \u00b1...25 \u00b1 1.0e-06])\n  \n  comparison failed. Mismatched elements: 1 / 10:\n  Max absolute difference: 1.0\n  Max relative difference: 2.0\n  Index | Obtained | Expected      \n  5     | 0.5      | -0.5 \u00b1 1.0e-06"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/autobahn_bridge.py": "f626c0a502e64e163e357564a26957c812e0cc53d88c920f0b09ab81dc2c674d",
+    "tests/test_autobahn_bridge_live.py": "88d655dff5d16bf3ea3f2376b8719ae593bc95bdbb232109672e3fff0dd92d50"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "884b2459d3604cc7",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "record() waits for the disk",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:112: assert not blocked, f\"record() blocked the physics at tick {reached} while the disk stood\"",
+     "message": "AssertionError: record() blocked the physics at tick 12 while the disk stood\nassert not True"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 61.4
+  },
+  {
+   "key": "6526227452edd6a0",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "every dropped tick costs the physics 20 ms",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:117: assert min(seconds[t] for t in dropped) < 0.005, \"a dropped tick cost the physics time\"",
+     "message": "AssertionError: a dropped tick cost the physics time\nassert 0.020824375002121087 < 0.005\n +  where 0.020824375002121087 = min(<generator object test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so.<locals>.<genexpr> at 0x11aeffd30>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "9f31212428a6768e",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "one warning per dropped tick",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:119: assert [w.category for w in told] == [RuntimeWarning]",
+     "message": "AssertionError: assert [<class 'Runt...arning'>, ...] == [<class 'RuntimeWarning'>]\n  \n  Left contains 29 more items, first extra item: <class 'RuntimeWarning'>\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "dd0613e84538b755",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "one warning per stall",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:119: assert [w.category for w in told] == [RuntimeWarning]",
+     "message": "AssertionError: assert [<class 'Runt...timeWarning'>] == [<class 'RuntimeWarning'>]\n  \n  Left contains one more item: <class 'RuntimeWarning'>\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "0fd8ed46f456a330",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "ticks are dropped without a word",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:119: assert [w.category for w in told] == [RuntimeWarning]",
+     "message": "AssertionError: assert [] == [<class 'RuntimeWarning'>]\n  \n  Right contains one more item: <class 'RuntimeWarning'>\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "e0a03fd10ab8c39b",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "only the first dropped tick is counted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:124: assert reader.header.raw[\"dropped_ticks\"] == 30",
+     "message": "AssertionError: assert 1 == 30"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "9c87faf72614a28d",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the file claims that nothing is missing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:124: assert reader.header.raw[\"dropped_ticks\"] == 30",
+     "message": "AssertionError: assert 0 == 30"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "8e2dbffea8cf83b8",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the file claims ticks that it does not hold",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:125: assert reader.header.raw[\"recorded_ticks\"] == 32",
+     "message": "AssertionError: assert 62 == 32"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "9fcdeed7694b3e11",
+   "row": "REC-02",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the oldest waiting tick is thrown away instead of the new one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_gap_record.py:128: assert [reader.state_at(row).tick for row in range(32)] == [t + 1 for t in kept]",
+     "message": "AssertionError: assert [1, 2, 3, 4, 20, 21, ...] == [1, 2, 3, 4, 5, 6, ...]\n  \n  At index 4 diff: 20 != 5\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_gap_record.py": "57459511b301aa39c20d6d755df713f5697195a2fb8350414737bb064544fffd"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "cf85164416fc4c86",
+   "row": "-",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the start-up spin disappears without this control noticing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_startup_baseline.py::test_the_reader_spins_until_the_first_publish_and_waits_properly_after_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_startup_baseline.py:62: assert seen.waits_before_publish >= RELEASE_WAITS, f\"the start-up spin is gone: {seen}\"",
+     "message": "AssertionError: the start-up spin is gone: Startup(waits_before_publish=3, seconds_before_publish=0.5000843589987198, published=True, waits_after_publish=3)\nassert 3 >= 1000\n +  where 3 = Startup(waits_before_publish=3, seconds_before_publish=0.5000843589987198, published=True, waits_after_publish=3).waits_before_publish"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_startup_baseline.py": "b073cc4e8e2f31e0faaad3b8b34ef596011ef0bdb7c65cc53c8f88a9871127e8"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "cc3b8d1e48133f7d",
+   "row": "-",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the same state is published over and over",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_startup_baseline.py::test_the_reader_spins_until_the_first_publish_and_waits_properly_after_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_startup_baseline.py:65: assert 1 <= seen.waits_after_publish <= 10, f\"the reader spins after a publish too: {seen}\"",
+     "message": "AssertionError: the reader spins after a publish too: Startup(waits_before_publish=16982, seconds_before_publish=3.399499837541953e-05, published=True, waits_after_publish=50)\nassert 50 <= 10\n +  where 50 = Startup(waits_before_publish=16982, seconds_before_publish=3.399499837541953e-05, published=True, waits_after_publish=50).waits_after_publish"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_startup_baseline.py": "b073cc4e8e2f31e0faaad3b8b34ef596011ef0bdb7c65cc53c8f88a9871127e8"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "abb659c48e1ab61a",
+   "row": "-",
+   "file": "pwrdrive/fakerobot/nt_server.py",
+   "breaks": "the first state is swallowed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_nt_startup_baseline.py::test_the_reader_spins_until_the_first_publish_and_waits_properly_after_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_nt_startup_baseline.py:63: assert seen.published, \"the first state never reached a client\"",
+     "message": "AssertionError: the first state never reached a client\nassert False\n +  where False = Startup(waits_before_publish=20826, seconds_before_publish=2.234002749901265e-06, published=False, waits_after_publish=3).published"
+    }
+   },
+   "sha256": {
+    "pwrdrive/fakerobot/nt_server.py": "7e4f554b0356d7b6f44787f1d48ea3524c45523cacc3ae4da3d66412534995e5",
+    "tests/test_nt_startup_baseline.py": "b073cc4e8e2f31e0faaad3b8b34ef596011ef0bdb7c65cc53c8f88a9871127e8"
+   },
+   "seconds": 21.3
+  }
+ ]
+}

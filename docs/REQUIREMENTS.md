@@ -23,7 +23,7 @@ file is the checklist the design and implementation are reviewed against.
 5. **Fuel physics**: realistic 3D rigid-body fuel (rolls, bounces, collides with
    everything); correct count + starting layout per manual; driving through a pile
    shoves/scatters most of it; intake is imperfect and physical with tunable capture;
-   shooting is ABSTRACTED (valid iff legal zone + LOS to hub + valid position; exact
+   shooting is BALLISTIC (the ball leaves the muzzle along the turret and flies; exact
    conditions tunable) — no projectile sim.
 6. **Field & scoring**: static field geometry from a data file matching the real 2026
    REBUILT field (per-element cost, not binary blocked/free); scoring matches our

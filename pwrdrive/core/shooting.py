@@ -1,51 +1,61 @@
-"""Abstracted shooting: shot validity + flight/arrival/recirculation scheduling
-(DESIGN §3.6, §3.7; mechanism rebuild).
+"""Shooting: the ball leaves the muzzle and flies. Ported from ContinuousShooter.java.
 
-Mechanism rebuild (Adam's spec): there is NO shoot button and NO hopper. A ball intaked
-flows through the robot's path ("intestine", intake.py) and AUTO-FIRES out the turret when
-it reaches the end. The IntakeSystem produces per-tick ``FireRequest``s (front balls ready
-to leave the turret); this system evaluates each one's validity and fires it — a valid shot
-flies to the hub, an invalid auto-fire DRIBBLE-EJECTS low+slow out the turret (the net
-blocks an out-of-zone launch; drivers just keep collecting), or HOLDS at the path end when
-``mechanism.eject_invalid=False``. ``shooting.manual_fire=True`` restores button-gating
-(a ready ball waits for ``Controls.shoot``); the default (``False``) ignores ``shoot``.
+There is NO shoot button and NO hopper. A ball intaked flows through the robot's path
+("intestine", intake.py) and leaves out the turret when it reaches the end. The
+IntakeSystem produces per-tick ``FireRequest``s; this system decides whether the INDEXER
+feeds and, if it does, launches the ball.
 
-Firing is fire-rate limited per robot. Validity has three gates (DESIGN §3.6):
+What stops a ball leaving (and nothing else does)
+-------------------------------------------------
+ContinuousShooter.java:115-123, verbatim in behaviour::
 
-  (a) **G407** -- the robot's bumper box must be at least partially inside its own
-      ALLIANCE ZONE rectangle (from the field TOML zones). Manual p65: a robot may not
-      launch into its HUB unless its BUMPERS are partially or fully within its own
-      ALLIANCE ZONE.
-  (b) **LOS** -- a MuJoCo ray from the turret muzzle point toward the own HUB opening is
-      not blocked by another robot's body. The ray is cast *horizontally* (plan view) at
-      the turret's own height toward the hub opening XY, with ``flg_static=False`` so
-      *field elements never block* the shot: the real hub has a net/geometry that makes a
-      legal alliance-zone launch arc over the field into the 1.83 m opening (manual p22),
-      so the only thing that can foul a shot in this abstraction is another *robot*
-      physically in the launch line. Casting horizontally at body-center height keeps the
-      ray inside the robot collision boxes so occlusion is meaningful. The shooter's own
-      body is excluded. LOS is disableable (``shooting.los_check``) because the real robot
-      code has no LOS gate (robot_code.md §9) -- it is a sim gameplay abstraction.
-  (c) **range/pose envelope** -- turret->hub-opening distance within
-      [``min_range``, ``max_range``].
+    if (turretSubsystem.getAimTimeLeftMs() > TurretConstants.kTurretOffByMs
+        || !shooterSubsystem.isShooterSpunUp()) { isShooting = false; indexSubsystem.stopMotor(); }
+    isShooting = true; indexSubsystem.runMotor();
 
-Valid shot -> ``fuel.begin_flight`` (HOPPERED->IN_FLIGHT); arrival is scheduled at
-``t_launch + flight_a * d + flight_b`` seconds; at arrival
-``MatchFSM.register_fuel_arrival(alliance, t_arrival)`` decides scoring. Whether it scored
-or missed, the ball recirculates after ``recirculation.processing_delay`` seconds out of a
-seeded-random one of the 4 HUB base exits (IN_FLIGHT->IN_PLAY) -- the ball physically went
-into the hub regardless of the active/inactive scoring outcome.
+Two gates, both about the MECHANISM: the turret is within 20 ms of its goal, and both
+flywheels are inside the 1 rps band. That is the whole interlock. The real robot has no
+position check, no line-of-sight check and no range check — if the indexer feeds, the ball
+goes, wherever the robot happens to be standing. So does this one.
 
-Invalid auto-fire -> ``mechanism.eject_invalid``: ``True`` (default) DRIBBLE-EJECTS the ball
-low+slow out the turret (rejoins IN_PLAY next to the robot, deterministic pose) with NO foul
-and NO flight — the real net blocks an out-of-zone launch and drivers just keep collecting.
-``False`` HOLDS the ready ball at the path end until the shot becomes valid. The legacy G407
-foul path is preserved for ``shooting.policy == miss_eject``: an out-of-zone dribble under
-that policy still credits a MAJOR foul to the *opponent* (DESIGN §3.7, manual Table 6-6).
+Where the ball goes
+-------------------
+It is a projectile, not a schedule. It leaves the MUZZLE (the turret pivot plus the hood
+radius, ``shooting.turret_offset`` + ``shooting.muzzle_radius``), in the direction the
+turret is ACTUALLY pointing (chassis yaw + ``ShooterSystem.turret``, which is a slew with
+lag, not a teleport onto the bearing), at ``ballistics.LAUNCH_ELEVATION``, at a speed that
+comes from the live flywheel state (``ballistics.muzzle_speed``),
+plus the chassis' own velocity — the ball carries the robot's motion, which is why the aim
+leads for it (``aiming.shot``).
+
+From there it is integrated as a no-drag arc, contact-free and gravity-compensated exactly
+as a carried ball is (fuel.py parking), so it is a VISIBLE OBJECT the whole way and costs
+the solver nothing. It ends one of two ways:
+
+  * it falls through the HUB's top opening (41.7 in across at 72 in up, manual p22/p46) —
+    the ball is taken by the hub, ``MatchFSM.register_fuel_arrival`` assesses it, and it
+    recirculates out one of the 4 base exits after ``recirculation.processing_delay``;
+  * or it doesn't, and it is handed back to the physics engine at ``shooting.handoff_z``
+    with its real velocity, so it lands, bounces and rolls where it was going to anyway.
+    A missed shot is a ball on the carpet that someone has to go and collect.
+
+There is no accuracy roll. A shot misses because of where it was pointed, how fast the
+wheels were actually turning and how fast the chassis was moving — all of which are
+recoverable from the ball's own trajectory (``ShotEvent`` "MISSED" carries the miss offset
+in the opening plane).
+
+G407 is a SCORING rule, not an interlock
+-----------------------------------------
+Manual p65: a robot may not launch into its HUB unless its BUMPERS are partially or fully
+within its own ALLIANCE ZONE. That is a rule the referees enforce, not something the robot
+refuses to do — the real robot shoots from wherever it is. So an out-of-zone launch still
+flies and still lands; it just is not scoring-eligible, and under
+``shooting.policy == miss_eject`` it credits a MAJOR foul to the opponent (Table 6-6). Only the
+robot named in ``shooting.legal_robot`` holds such a ball back, see ``_strays``.
 
 Determinism (DESIGN §3.1): all randomness draws from an injected ``numpy.Generator`` child
-stream in a documented call order (see ``ShootingSystem.tick``). Time is tick-driven; the
-scheduler stores integer arrival/recirc ticks so replays are bit-exact.
+stream in a documented call order (see ``ShootingSystem.tick``). Flight is analytic, so a
+launch is a pure function of the state it left from.
 
 Purity: mujoco + numpy + config + core only. No renderer, no GL.
 """
@@ -53,17 +63,20 @@ Purity: mujoco + numpy + config + core only. No renderer, no GL.
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Alliance as ConfigAlliance
 from pwrdrive.config.models import Config, ShotPolicy
+from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
+from pwrdrive.core.passing import INSIDE, MUZZLE, PASS_LONG, PASS_SHORT, Passes
 from pwrdrive.core.scoring import Alliance, FoulLevel
+from pwrdrive.core.shooter import ShooterSystem, wrap_pi
 
 # Config-alliance ("blue"/"red") -> scoring Alliance enum ("B"/"R").
 _ALLIANCE_MAP = {ConfigAlliance.BLUE: Alliance.BLUE, ConfigAlliance.RED: Alliance.RED}
@@ -72,19 +85,26 @@ _ALLIANCE_MAP = {ConfigAlliance.BLUE: Alliance.BLUE, ConfigAlliance.RED: Allianc
 class ShotResult(enum.Enum):
     """Outcome of a fire request this tick (for the event stream + tests)."""
 
-    NONE = "NONE"  # nothing to fire, or fire-rate blocked, or manual_fire w/o trigger.
-    FIRED = "FIRED"  # valid shot -> ball in flight to the hub.
-    DRIBBLE = "DRIBBLE"  # invalid auto-fire -> ball dribble-ejects low+slow out the turret.
-    HELD = "HELD"  # invalid + eject_invalid=False (or manual_fire w/o trigger): ball waits.
+    NONE = "NONE"  # nothing to fire: fire-rate cooldown, or shooting disabled in config.
+    FIRED = "FIRED"  # the indexer fed and the ball left the muzzle.
+    HELD = "HELD"  # the indexer did NOT feed (ContinuousShooter's two gates, or manual_fire).
+
+
+CROSSING_S = 0.1  # s of driving out of our zone that a launch at the hub leaves room for
+AT_HUB_M = 1.0  # m from the middle of the hub: a point aimed at this near is a shot at the hub
 
 
 @dataclass(frozen=True)
 class ShotEvent:
     """One shooting event (arrival/recirc are separate scheduled events).
 
-    ``kind`` is a ShotResult for shoot attempts, or the strings ``"ARRIVAL"`` /
-    ``"RECIRC"`` / ``"FOUL_G407"`` for scheduled/side events. ``data`` carries a small
-    immutable tuple for the recording stream."""
+    ``kind`` is a ShotResult for shoot attempts, or ``"ARRIVAL"`` / ``"MISSED"`` /
+    ``"RECIRC"`` / ``"FOUL_G407"`` for what happens to the ball afterwards. ``data`` carries
+    a small immutable tuple for the recording stream: ``FIRED`` -> ``(ball, arrival_tick,
+    accurate)``, ``ARRIVAL`` -> ``(ball, alliance, scored, accurate)``, ``MISSED`` ->
+    ``(ball, short_m, left_m)`` (where the ball crossed the opening plane, relative to the
+    opening centre, in metres along and across the shot line), ``HELD`` -> ``(reason,)``,
+    ``PASSED`` -> ``(ball, x, y)`` (where a ball not meant for the hub came down)."""
 
     tick: int
     robot: int
@@ -92,27 +112,46 @@ class ShotEvent:
     data: tuple = ()
 
 
+@dataclass(frozen=True)
+class Aiming:
+    """What `ShootingConfig.legal_robot` can do from where it is."""
+
+    home: bool = False  # in its zone: it launches at the hub, elsewhere it passes
+    blocked: str = ""  # why no pass can be made from here: "roof", "line", "hub", "close" or "far"
+    held: str = ""  # why the ball at the muzzle did not leave this tick
+    flight: float = 0.0  # s from the muzzle to the target
+
+
 @dataclass
 class _Flight:
-    """A ball in flight: bookkeeping for arrival + recirculation scheduling.
+    """A launched ball: the arc it is on, and what happens when the arc ends.
 
-    ``arrival_tick`` / ``recirc_tick`` are SIM ticks (free-running, monotonic) so the
-    scheduler and the recording event stream stay bit-exact regardless of when the match
-    started. ``score`` records whether this shot is scoring-eligible: a shot fired while
-    the match was not running (PRE_MATCH practice / after match end) still flies and
-    recirculates for the visuals but must never touch ScoreState (B2). ``match_start_tick``
-    is captured at fire time so the arrival's ENABLED time (match-relative) can be recovered
-    when the arrival resolves — the FSM assesses scoring on enabled time, not sim time."""
+    ``p0``/``v0`` are the world-frame release pose and velocity; everything else about the
+    trajectory follows from them and ``launch_tick`` analytically, so a flight is a pure
+    function of the mechanism state it left from and nothing accumulates.
+
+    ``arrival_tick`` is the SIM tick the ball falls through the hub opening, set only when
+    the trajectory actually does; a shot that misses has ``arrival_tick = None`` and ends by
+    being handed back to the physics engine. ``score`` records scoring eligibility at
+    release — the match was running (B2) AND the bumpers were in the alliance zone (G407).
+    ``match_start_tick`` is captured at fire time so the arrival's ENABLED time can be
+    recovered when it resolves: the FSM assesses on enabled time, not sim time."""
 
     ball: int
     robot: int
     alliance: Alliance
     alliance_name: str  # "blue"/"red" for the hub-exit geometry.
-    arrival_tick: int  # SIM tick the ball reaches the hub.
-    score: bool  # False for a pre/post-match shot: flies + recirculates but scores nothing.
+    p0: np.ndarray
+    v0: np.ndarray
+    launch_tick: int
+    score: bool
     match_start_tick: int  # sim tick AUTO began (for enabled-time arrival); -1 if not running.
+    arrival_tick: int | None = None  # None: this shot does not go in.
+    miss_off: np.ndarray | None = None  # (2,) opening-plane offset for a shot that missed.
     scored: bool | None = None  # set at arrival (always False for a non-scoring flight).
     recirc_tick: int | None = None  # set at arrival.
+    done: bool = False  # handed back to physics (a miss) — no longer on the arc.
+    at_hub: bool = True  # False: the turret was aimed at a field point, so this is a pass.
 
 
 class ShootingSystem:
@@ -131,6 +170,7 @@ class ShootingSystem:
         self._field = field
         self._n = config.num_robots
         self._radius = config.fuel.diameter / 2.0
+        self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT, config.our_shooter)
 
         # Per-robot alliance (scoring enum) + name string, resolved once.
         self._alliance: list[Alliance] = []
@@ -148,30 +188,76 @@ class ShootingSystem:
         self._hub_exits: dict[str, np.ndarray] = {
             name: self._compute_hub_exits(name) for name in ("blue", "red")
         }
+        # (cx, cy, hx, hy, top) for every solid field box a falling ball can bounce off.
+        self._solid_boxes: list[tuple[float, float, float, float, float]] = []
+        for key in ("hubs", "towers", "outposts"):
+            for e in field.raw.get(key, []):
+                cx, cy = e["center"]
+                hx, hy, hz = e["half"]
+                self._solid_boxes.append((float(cx), float(cy), float(hx), float(hy), 2.0 * hz))
 
-        # Model + per-robot COLLISION-BOX geom ids for the LOS occlusion test are filled
-        # by bind_model once the model is available.
         self._model: mujoco.MjModel | None = None
-        self._robot_body_id: np.ndarray | None = None
-        self._robot_box_geom: list[int] = []
+        self._roofs: list[tuple[float, float, float, float]] = []
+        self._legal = self._sc.legal_robot
+        self._passes: Passes | None = None
+        if self._legal is not None:
+            name = self._alliance_name[self._legal]
+            hubs = np.array([(*np.subtract(h["center"], h["half"][:2]),
+                              *np.add(h["center"], h["half"][:2]))
+                             for h in map(field.hub, ("blue", "red"))])  # fmt: skip
+            self._passes = Passes((field.length, field.width), field.alliance_zone(name),
+                                  name == "red", hubs)  # fmt: skip
 
         self.reset()
 
     def bind_model(self, model: mujoco.MjModel, robot_body_ids: list[int]) -> None:
-        """Give the shooter the compiled model + robot body ids (for LOS raycasts)."""
+        """Give the shooter the compiled model (kept for call-site stability)."""
         self._model = model
-        self._robot_body_id = np.asarray(robot_body_ids, dtype=np.int32)
-        # The LOS occlusion test rays against each robot's bumper-box COLLISION geom
-        # only (see _los_clear). Cache the geom ids once.
-        self._robot_box_geom = [
-            mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_box")
-            for i in range(self._n)
-        ]
+        self._roofs = [
+            (*(model.geom_pos[g, :2] - model.geom_size[g, :2]),
+             *(model.geom_pos[g, :2] + model.geom_size[g, :2]))
+            for g in range(model.ngeom) if model.geom(g).name.endswith("_ceiling")
+        ]  # fmt: skip
 
     def reset(self) -> None:
         self._cooldown = np.zeros(self._n, dtype=np.int32)
         self._flights: list[_Flight] = []
         self._pending_foul: tuple[int, str] | None = None
+        self._yaw_rate = np.zeros(self._n)
+        self._aim = np.full((self._n, 2), np.nan)
+        self.aiming = Aiming()
+        self.shooter.reset()
+
+    def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
+        """Bring the shooter to its steady state for the settled reset pose (see
+        ``ShooterSystem.snap_to``). Called at the END of ``Sim.reset``, after the settle,
+        so the wheels and the turret start from the pose the episode actually begins at."""
+        if not self._config.shooter.start_ready:
+            self.shooter.spin_down()
+            return
+        self.shooter.snap_to(*self._aim_inputs(pose4, path_counts, None))
+
+    def target(self, robot: int) -> tuple[float, float, float]:
+        """What the turret is aimed at: the point in ``Controls.aim`` if there is one, on the
+        floor, or the middle of the own hub's opening."""
+        hub = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
+        x, y = self._aim[robot]
+        if np.isnan(x) or np.hypot(x - hub[0], y - hub[1]) < AT_HUB_M:
+            return hub
+        return float(x), float(y), self._radius
+
+    def _aim_inputs(self, pose4: np.ndarray, path_counts, vel: np.ndarray | None):
+        """(range for the wheels, robot-frame azimuth for the turret, armed) of every robot, from
+        ``aiming.shot``. ``vel`` is (N,3) field-frame vx, vy, yaw rate; None (reset) is at rest."""
+        vel = np.zeros((self._n, 3)) if vel is None else vel
+        shots = [
+            aiming.shot(self._config, pose4[i], vel[i], self.target(i), robot=i)
+            for i in range(self._n)
+        ]
+        self._azimuth = np.array([s.azimuth for s in shots])
+        self._shots = shots
+        armed = np.asarray(path_counts, dtype=np.int64) > 0
+        return np.array([s.distance for s in shots]), np.array([s.turret for s in shots]), armed
 
     # -- geometry helpers --------------------------------------------------------------
 
@@ -207,11 +293,25 @@ class ShootingSystem:
         return exits
 
     def _turret_point(self, pose4: np.ndarray, robot: int) -> np.ndarray:
-        """World-frame turret muzzle point for `robot` from its (x,y,z,yaw) pose."""
+        """World-frame turret PIVOT for `robot` from its (x,y,z,yaw) pose (CAD: the
+        turret rig group's attachment origin, ``turret_offset``)."""
         rx, ry, rz, yaw = pose4[robot]
-        ox, oy, oz = self._sc.turret_offset
+        ox, oy, oz = self._config.launch(robot).turret_offset
         c, s = np.cos(yaw), np.sin(yaw)
         return np.array([rx + c * ox - s * oy, ry + s * ox + c * oy, rz + oz])
+
+    def muzzle(self, pose4: np.ndarray, robot: int) -> tuple[np.ndarray, float]:
+        """(world muzzle point, world launch azimuth) for `robot` RIGHT NOW.
+
+        The azimuth is the chassis yaw plus the turret's ACTUAL angle — the slewed one from
+        ``ShooterSystem.turret``, lag and all, not the bearing it is chasing. The muzzle sits
+        a hood radius out along that azimuth from the pivot, so it moves with the turret and
+        a ball leaves from where the hood is pointing."""
+        yaw = float(pose4[robot, 3])
+        azimuth = wrap_pi(yaw + float(self.shooter.turret[robot]))
+        pivot = self._turret_point(pose4, robot)
+        r = self._config.launch(robot).muzzle_radius
+        return pivot + np.array([r * np.cos(azimuth), r * np.sin(azimuth), 0.0]), azimuth
 
     def _bumper_in_alliance_zone(self, pose4: np.ndarray, robot: int) -> bool:
         """G407: is the robot's bumper box at least partially inside its ALLIANCE ZONE?
@@ -233,48 +333,38 @@ class ShootingSystem:
         x_min, y_min, x_max, y_max = self._field.alliance_zone(self._alliance_name[robot])
         return rx + ax >= x_min and rx - ax <= x_max and ry + ay >= y_min and ry - ay <= y_max
 
-    def _los_clear(self, data: mujoco.MjData, pose4: np.ndarray, robot: int) -> bool:
-        """LOS: is the plan-view turret->hub line clear of *other robots*? (see module doc).
+    def _home(self, pose4: np.ndarray, vel: np.ndarray | None) -> bool:
+        """Whether a ball `legal_robot` lets go now may go into its hub, with room to spare."""
+        i, p = self._legal, self._passes
+        rp, (x, _, _, yaw) = self._config.robot_params, pose4[i]
+        reach = 0.5 * (rp.bumper_length * abs(np.cos(yaw)) + rp.bumper_width * abs(np.sin(yaw)))
+        leaving = 0.0 if vel is None else max(float(vel[i, 0]) * (-1.0 if p.red else 1.0), 0.0)
+        return bool(p.depth(x) - reach + INSIDE + CROSSING_S * leaving < p.line)
 
-        The ray runs horizontally at the turret's own height (a plan-view occlusion test)
-        toward the hub opening's XY and is tested against the OTHER robots' bumper-box
-        COLLISION geoms only (``robot<i>_box``), via per-geom ``mju_rayGeom`` casts.
-        Casting horizontally at body-center height keeps the ray inside the robot collision
-        boxes, so a robot physically between the shooter and the hub blocks the shot --
-        while the ball's real arc up to the 1.83 m opening is the hub-net abstraction
-        (documented). Field elements never block (they are not in the test set), matching
-        the manual's alliance-zone launch semantics.
+    def _aim_legally(self, pose4: np.ndarray, vel: np.ndarray | None) -> None:
+        """Outside its zone `legal_robot` aims a pass, unless it was given a point to aim at."""
+        i, p = self._legal, self._passes
+        x, y = (float(v) for v in pose4[i, :2])
+        home, to, blocked = self._home(pose4, vel), p.landing(x, y), ""
+        if np.isnan(self._aim[i, 0]) and not home:
+            self._aim[i] = to or p.next_landing(x, y)
+        if not home:
+            if any(x0 - MUZZLE < x < x1 + MUZZLE and y0 < y < y1 for x0, y0, x1, y1 in self._roofs):
+                blocked = "roof"
+            elif to is None:
+                blocked = "line" if p.depth(x) < p.outside + INSIDE else "hub"
+        self.aiming = Aiming(home, blocked)
 
-        Explicit per-box casts (NOT a scene-wide ``mj_ray``) are load-bearing: a scene ray
-        also hits the *visual* mesh geoms (the shooter's own chassis mesh lives on a CHILD
-        body, so ``bodyexclude`` does not cover it) and loose fuel balls -- with CAD meshes
-        enabled a scene-wide ray self-blocked at ~0.08 m and refused EVERY shot (the first
-        real-session bug). LOS legality is defined against robot collision geometry only."""
-        if not self._sc.los_check or self._model is None:
+    def _strays(self, robot: int, p0: np.ndarray, v0: np.ndarray) -> bool:
+        """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
+        there."""
+        if robot != self._legal or self.aiming.home:
+            return False
+        down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
+        if down is None:
             return True
-        pnt = self._turret_point(pose4, robot)
-        opening = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
-        # Plan-view target: hub opening XY, held at the turret's z (horizontal ray).
-        target = np.array([opening[0], opening[1], pnt[2]])
-        vec = target - pnt
-        dist_to_hub = float(np.linalg.norm(vec))
-        if dist_to_hub < 1e-6:
-            return True
-        vec = vec / dist_to_hub
-        for j, gid in enumerate(self._robot_box_geom):
-            if j == robot or gid < 0:
-                continue
-            hit = mujoco.mju_rayGeom(
-                data.geom_xpos[gid],
-                data.geom_xmat[gid],
-                self._model.geom_size[gid],
-                pnt,
-                vec,
-                int(mujoco.mjtGeom.mjGEOM_BOX),
-            )
-            if 0.0 <= hit < dist_to_hub - 1e-6:
-                return False
-        return True
+        t = np.linspace(0.0, down, 40)[:, None]
+        return not self._passes.pass_lands(p0[:2] + v0[:2] * t)
 
     def _turret_distance_to_hub(self, pose4: np.ndarray, robot: int) -> float:
         pnt = self._turret_point(pose4, robot)
@@ -297,83 +387,92 @@ class ShootingSystem:
         *,
         match_running: bool = True,
         match_start_tick: int = 0,
+        yaw_rate: np.ndarray | None = None,
+        vel: np.ndarray | None = None,  # (N,2) world chassis velocity (lead comp + ball carry)
+        aim: np.ndarray | None = None,  # (N,2) field point to aim at instead of the hub, or NaN
+        seen: np.ndarray | None = None,  # (N,3) vx, vy, yaw rate as the robot measures them
+        powered: bool = True,  # False: flywheels and turrets get no command and stay as they are
     ) -> list[ShotEvent]:
         """Advance shooting by one control tick. Returns the events emitted this tick.
 
-        Mechanism rebuild: there is no shoot button. The IntakeSystem produces
-        ``fire_requests`` — front balls that finished transit with a clear path and are
-        ready to leave the turret. Each is fired here: a VALID shot (own zone + LOS + range)
-        flies to the hub; an INVALID auto-fire DRIBBLE-EJECTS low+slow out the turret
-        (``mechanism.eject_invalid=True``, the default — the real net blocks an out-of-zone
-        launch, drivers just keep collecting) or HOLDS at the path end
-        (``eject_invalid=False``). With ``shooting.manual_fire=True`` a ready ball only fires
-        when ``shoot[robot]`` is asserted (a future policy-control seam); otherwise ``shoot``
-        is ignored (auto-fire). Every fired/dribbled ball is reported back to the intake via
-        ``self._on_fired`` (bound by the Sim) so the path FIFO stays consistent.
+        The IntakeSystem produces ``fire_requests`` — front balls that reached the end of the
+        path. Each one leaves unless ContinuousShooter's two mechanism gates stop the
+        indexer (turret within 20 ms of goal, both wheels spun up). With
+        ``shooting.manual_fire=True`` a ready ball also waits on ``shoot[robot]`` (a policy
+        seam the real robot does not have). Every ball that leaves is reported back to the
+        intake via ``self._on_fired`` (bound by the Sim) so the path FIFO stays consistent.
 
         ``tick`` is the SIM tick (free-running) used for all scheduling and recording
         alignment. Scoring is assessed on ENABLED time (B2): the FSM runs on
         ``tick - match_start_tick`` while the match is running, so a flight's arrival is
         registered at its match-relative time. ``match_running`` gates whether a *new* shot
-        this tick is scoring-eligible: a shot fired in PRE_MATCH practice (or after match
-        end) still flies + recirculates for the visuals, but never touches ScoreState or the
-        game-data latch.
+        this tick is scoring-eligible; so does G407 (bumpers in the own alliance zone). A
+        shot that is eligible for neither still flies and still lands.
 
-        RNG call order (deterministic, DESIGN §3.1): arrivals due this tick resolve first
-        (no draws); then fire requests are processed in the order the intake produced them
-        (robot index order) — a valid flight and an invalid dribble both draw nothing
-        (the dribble is deterministic); then recirculations due this tick each draw, in
-        flight-order: 1 integer (exit pick) + 2 uniforms (speed jitter, lateral jitter).
+        ``yaw_rate`` (N,) and ``vel`` (N,2) are the chassis twist this tick: the yaw rate is
+        recorded state, the linear velocity is carried by the ball at release. The aim leads by
+        ``seen``, what the robot's own sensors say of that twist; without it, by the twist itself.
+
+        RNG call order (deterministic, DESIGN §3.1): flights advance and arrivals resolve
+        first (no draws — flight is analytic, there is no accuracy roll); then fire requests
+        are processed in the order the intake produced them (robot index order), drawing
+        nothing; then recirculations due this tick each draw, in flight-order: 1 integer
+        (exit pick) + 2 uniforms (speed jitter, lateral jitter).
         """
         events: list[ShotEvent] = []
 
         # Cooldowns tick down.
         np.maximum(self._cooldown - 1, 0, out=self._cooldown)
 
-        # 1) Resolve arrivals due at this tick (scoring assessment via the FSM).
-        for fl in self._flights:
-            if fl.scored is None and tick >= fl.arrival_tick:
-                if fl.score:
-                    # Enabled (match-relative) arrival time — the FSM assesses on this,
-                    # NOT the free-running sim time (B2). A pre-match free-drive of any
-                    # length does not shift the assessment window.
-                    enabled_arrival_tick = fl.arrival_tick - fl.match_start_tick
-                    t_arrival = max(0, enabled_arrival_tick) * TICK_DT
-                    fl.scored = fsm.register_fuel_arrival(fl.alliance, t_arrival)
-                else:
-                    # Non-scoring flight (fired while the match was not running): the ball
-                    # physically reaches the hub and recirculates, but no scoring assessment
-                    # and no FUEL_SCORED/MISSED event touch the game-data latch.
-                    fl.scored = False
-                fl.recirc_tick = fl.arrival_tick + self._recirc_delay_ticks()
-                events.append(
-                    ShotEvent(
-                        tick,
-                        fl.robot,
-                        "ARRIVAL",
-                        data=(fl.ball, fl.alliance.value, bool(fl.scored)),
-                    )
-                )
+        # 0) Flywheel + turret advance one control tick, BEFORE any fire request is judged:
+        # a shot is released from the mechanism state the tick it leaves, not the previous.
+        omega = np.zeros(self._n) if yaw_rate is None else np.asarray(yaw_rate, dtype=float)
+        self._yaw_rate = omega
+        self._aim[:] = np.nan if aim is None else aim
+        given = ~np.isnan(self._aim[:, 0])
+        if self._legal is not None:
+            self._aim_legally(pose4, vel)
+        if seen is None:
+            seen = np.column_stack((np.zeros((self._n, 2)) if vel is None else vel, omega))
+        dist, bearing, armed = self._aim_inputs(pose4, self._fuel.hopper_counts(), seen)
+        if powered:
+            self.shooter.update(dist, bearing, armed)
+        if self._legal is not None:
+            shot, now = self._shots[self._legal], self.aiming
+            blocked = now.blocked
+            if not (now.home or blocked):
+                if shot.why == aiming.TOO_FAR and shot.miss > PASS_SHORT:
+                    blocked = "far"
+                elif shot.why == aiming.TOO_CLOSE and shot.miss > PASS_LONG:
+                    blocked = "close"
+            self.aiming = replace(now, blocked=blocked, flight=shot.flight)
+
+        # 1) Move every ball in the air along its arc; resolve the ones whose arc ended.
+        events.extend(self._advance_flights(data, tick, fsm))
 
         # 2) Process fire requests, in the order the intake produced them (robot index order).
         for req in fire_requests:
             i = req.robot
+            if given[i] and not bool(shoot[i]):
+                continue
             # manual_fire gate: a ready ball only leaves when the trigger is asserted.
             if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):
                 events.append(ShotEvent(tick, i, ShotResult.HELD.value, data=("manual",)))
                 continue
             self._pending_foul = None
             result, result_data = self._fire_request(
-                data, tick, pose4, i, int(req.ball), fsm, match_running, match_start_tick
+                data, tick, pose4, i, int(req.ball), fsm, vel, match_running, match_start_tick
             )
             if result is not ShotResult.NONE:
                 events.append(ShotEvent(tick, i, result.value, data=result_data))
+            if result is ShotResult.HELD and i == self._legal:
+                self.aiming = replace(self.aiming, held=str(result_data[0]))
             if self._pending_foul is not None:
                 robot, opp = self._pending_foul
                 events.append(ShotEvent(tick, robot, "FOUL_G407", data=(opp, 15)))
                 self._pending_foul = None
 
-        # 3) Recirculate flights whose processing delay has elapsed.
+        # 3) Recirculate flights whose hub processing delay has elapsed.
         still: list[_Flight] = []
         for fl in self._flights:
             if fl.recirc_tick is not None and tick >= fl.recirc_tick:
@@ -381,27 +480,144 @@ class ShootingSystem:
                 events.append(
                     ShotEvent(tick, fl.robot, "RECIRC", data=(fl.ball, fl.alliance.value))
                 )
-            else:
+            elif not fl.done:
                 still.append(fl)
         self._flights = still
 
         return events
 
-    # The intake registers these callbacks (bound by the Sim) so a fired/dribbled ball is
-    # dropped from the path bookkeeping. No-op by default (direct-call tests may skip them).
-    def bind_intake(self, on_fired, on_dribbled=None) -> None:
-        """Give the shooter the intake's ``on_fired(robot, ball)`` (path cleanup) and optional
-        ``on_dribbled(robot, ball)`` (recapture-cooldown arm) callbacks."""
+    # -- flight ---------------------------------------------------------------------------
+
+    def _advance_flights(
+        self, data: mujoco.MjData, tick: int, fsm: MatchFSM
+    ) -> list[ShotEvent]:
+        """Write every airborne ball to where it actually is, and end the arcs that ended.
+
+        The ball keeps the contact-free, gravity-compensated treatment a parked ball gets
+        (fuel.py), so it is out of broadphase and costs the solver nothing — it is simply
+        somewhere real. ``qvel`` carries the true instantaneous velocity so the recorded
+        fuel velocity is honest.
+
+        Two ways an arc ends. It falls through the hub opening (``arrival_tick``): the hub
+        takes the ball, the FSM assesses it, and it stows out of sight until it recirculates.
+        Or it doesn't, and once it comes back down to ``handoff_z`` it is handed to the
+        physics engine with its real velocity and lands, bounces and rolls like any other
+        loose ball."""
+        events: list[ShotEvent] = []
+        moved = False
+        for fl in self._flights:
+            if fl.done or fl.recirc_tick is not None:
+                continue
+            t = (tick - fl.launch_tick) * TICK_DT
+
+            if fl.arrival_tick is not None and tick >= fl.arrival_tick:
+                if fl.score:
+                    # Enabled (match-relative) arrival time — the FSM assesses on this, NOT
+                    # the free-running sim time (B2). A pre-match free-drive of any length
+                    # does not shift the assessment window.
+                    t_arrival = max(0, fl.arrival_tick - fl.match_start_tick) * TICK_DT
+                    fl.scored = fsm.register_fuel_arrival(fl.alliance, t_arrival)
+                else:
+                    fl.scored = False
+                fl.recirc_tick = fl.arrival_tick + self._recirc_delay_ticks()
+                self._fuel.stow(data, fl.ball)
+                moved = True
+                events.append(
+                    ShotEvent(
+                        tick,
+                        fl.robot,
+                        "ARRIVAL",
+                        data=(fl.ball, fl.alliance.value, bool(fl.scored), True),
+                    )
+                )
+                continue
+
+            pos = ballistics.position_at(fl.p0, fl.v0, t)
+            vel = ballistics.velocity_at(fl.v0, t)
+            # A shot that is not going in can still run into the hub tower or a wall on the
+            # way past. Hand it to physics at the last point OUTSIDE the structure so it
+            # bounces off the face instead of sailing through it.
+            struck = fl.arrival_tick is None and self._inside_structure(pos)
+            if struck:
+                pos = ballistics.position_at(fl.p0, fl.v0, max(0.0, t - TICK_DT))
+                vel = ballistics.velocity_at(fl.v0, max(0.0, t - TICK_DT))
+            if struck or (fl.arrival_tick is None and vel[2] < 0.0 and pos[2] <= self._sc.handoff_z):
+                self._fuel.recirculate(data, fl.ball, self._clear_of_structures(pos), vel)
+                fl.done = True
+                if not fl.at_hub:
+                    where = (fl.ball, float(pos[0]), float(pos[1]))
+                    events.append(ShotEvent(tick, fl.robot, "PASSED", data=where))
+                    continue
+                off = fl.miss_off if fl.miss_off is not None else np.zeros(2)
+                events.append(
+                    ShotEvent(
+                        tick, fl.robot, "MISSED", data=(fl.ball, float(off[0]), float(off[1]))
+                    )
+                )
+                continue
+
+            q = self._fuel.qpos_slice(fl.ball)
+            data.qpos[q.start : q.start + 3] = pos
+            d = self._fuel.dof_slice(fl.ball)
+            data.qvel[d.start : d.start + 3] = vel
+            moved = True
+        if moved:
+            mujoco.mj_kinematics(self._fuel.model, data)
+        return events
+
+    @staticmethod
+    def _miss_alongside(p0: np.ndarray, opening, off) -> np.ndarray:
+        """Resolve a miss in the opening plane onto the shot line: (long, left) in metres.
+
+        World dx/dy says nothing a driver can use. "0.6 m long, 0.1 m left" says the wheels
+        were fast; "0.1 m long, 0.7 m left" says the turret hadn't caught up. If the shot
+        never climbed to the opening at all, ``off`` is None and both are NaN — the ball
+        fell short of the height, not of the range."""
+        if off is None:
+            return np.array([np.nan, np.nan])
+        line = np.array([opening[0] - p0[0], opening[1] - p0[1]])
+        n = float(np.hypot(*line))
+        if n < 1e-9:
+            return np.asarray(off, dtype=float)
+        u = line / n
+        return np.array([float(off @ u), float(off @ np.array([-u[1], u[0]]))])
+
+    def _inside_structure(self, pos: np.ndarray) -> bool:
+        """Is this point inside a solid field box (hub / tower / outpost)?"""
+        pad = self._radius
+        return any(
+            pos[2] < top + pad
+            and abs(pos[0] - cx) < hx + pad
+            and abs(pos[1] - cy) < hy + pad
+            for cx, cy, hx, hy, top in self._solid_boxes
+        )
+
+    def _clear_of_structures(self, pos: np.ndarray) -> np.ndarray:
+        """Nudge a hand-off point out of any solid field box it landed inside.
+
+        A ball that hits the hub or a tower on the way down would otherwise be activated
+        INSIDE that geom, which the solver resolves by squirting it out at speed. Pushing it
+        to the nearest face first is what "it bounced off the structure" looks like."""
+        out = np.array(pos, dtype=float)
+        for box in self._solid_boxes:
+            cx, cy, hx, hy, top = box
+            if out[2] > top or abs(out[0] - cx) > hx or abs(out[1] - cy) > hy:
+                continue
+            dx, dy = out[0] - cx, out[1] - cy
+            pad = self._radius + 0.02
+            if hx - abs(dx) < hy - abs(dy):
+                out[0] = cx + np.sign(dx or 1.0) * (hx + pad)
+            else:
+                out[1] = cy + np.sign(dy or 1.0) * (hy + pad)
+        return out
+
+    def bind_intake(self, on_fired) -> None:
+        """Give the shooter the intake's ``on_fired(robot, ball)`` path-cleanup callback
+        (bound by the Sim; direct-call tests may skip it)."""
         self._on_fired = on_fired
-        self._on_dribbled = on_dribbled
 
     def _notify_fired(self, robot: int, ball: int) -> None:
         cb = getattr(self, "_on_fired", None)
-        if cb is not None:
-            cb(robot, ball)
-
-    def _notify_dribbled(self, robot: int, ball: int) -> None:
-        cb = getattr(self, "_on_dribbled", None)
         if cb is not None:
             cb(robot, ball)
 
@@ -413,15 +629,19 @@ class ShootingSystem:
         robot: int,
         ball: int,
         fsm: MatchFSM,
+        vel: np.ndarray | None,
         match_running: bool,
         match_start_tick: int,
     ) -> tuple[ShotResult, tuple]:
-        """Fire one ready front ball. Returns ``(result, event_data)``:
-          * FIRED    -> ``(ball, arrival_tick)`` (valid shot in flight; HUD tracer window);
-          * DRIBBLE  -> ``(reason,)`` invalid auto-fire, ball dribbled out low+slow;
-          * HELD     -> ``(reason,)`` invalid + eject_invalid=False, ball waits at path end;
-          * NONE     -> fire-rate cooldown or shooting disabled (ball stays ready).
-        ``reason`` in ``("zone", "range", "los")`` so the app can tell the driver WHY."""
+        """Feed one ready front ball, or don't. Returns ``(result, event_data)``:
+          * FIRED -> ``(ball, arrival_tick, accurate)``, the ball left the muzzle;
+          * HELD  -> ``(reason,)``, the indexer did not feed;
+          * NONE  -> fire-rate cooldown or shooting disabled in config.
+
+        ``"spinup"`` and ``"aim"`` are the two conditions in ContinuousShooter.java:115-123; the
+        real robot has nothing that refuses a shot on position. ``shooting.legal_robot`` has: the
+        reasons in ``Aiming.blocked``, and ``"stray"``, a ball that would land somewhere else.
+        """
         if not self._sc.enabled:
             return ShotResult.NONE, ()
         if self._cooldown[robot] > 0:
@@ -430,78 +650,69 @@ class ShootingSystem:
         if not self._fuel.hoppers[robot] or self._fuel.hoppers[robot][0] != ball:
             return ShotResult.NONE, ()
 
-        # Validity gates (same as before the rebuild): own zone + LOS + range.
-        in_zone = self._bumper_in_alliance_zone(pose4, robot)
-        dist = self._turret_distance_to_hub(pose4, robot)
-        in_range = self._sc.min_range <= dist <= self._sc.max_range
-        los_ok = self._los_clear(data, pose4, robot)
-        valid = in_zone and in_range and los_ok
+        if robot == self._legal and self.aiming.blocked == "roof":
+            return ShotResult.HELD, ("roof",)
 
-        if valid:
-            # Fire-rate cooldown applies to actual launches (auto-fire cadence).
-            self._cooldown[robot] = self._cooldown_ticks
-            fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
-            flight_time = self._sc.flight_a * dist + self._sc.flight_b
-            arrival_tick = tick + max(1, int(round(flight_time / TICK_DT)))
-            self._flights.append(
-                _Flight(
-                    ball=fired,
-                    robot=robot,
-                    alliance=self._alliance[robot],
-                    alliance_name=self._alliance_name[robot],
-                    arrival_tick=arrival_tick,
-                    score=match_running,
-                    match_start_tick=match_start_tick if match_running else -1,
-                )
-            )
-            self._notify_fired(robot, fired)
-            return ShotResult.FIRED, (fired, arrival_tick)
+        # ContinuousShooter.java:115-120 — the indexer runs only when the turret is within
+        # kTurretOffByMs of its goal AND both wheels are inside kShooterVelocityTolerance.
+        # A ball blocked here waits at the path end and retries next tick, exactly as the
+        # real indexer stalls with the ball sitting against the stopped feed roller. The goal is
+        # ahead of the aim while the robot turns, so the turret must be within reach of both.
+        if self._config.shooter.enabled:
+            if not bool(self.shooter.wheels_ready()[robot]):
+                return ShotResult.HELD, ("spinup",)
+            off = wrap_pi(self.shooter.turret[robot] - self._azimuth[robot])
+            if not self.shooter.aim_ready()[robot] or abs(off) > self._config.shooter.aim_tolerance:
+                return ShotResult.HELD, ("aim",)
 
-        # Invalid auto-fire. Reason, most-actionable first.
-        reason = "zone" if not in_zone else ("range" if not in_range else "los")
-
-        # eject_invalid=False: hold the ball at the path end until the shot becomes valid.
-        if not self._config.mechanism.eject_invalid:
-            return ShotResult.HELD, (reason,)
-
-        # eject_invalid=True (default, Adam's "immediately shoots"): dribble the ball out the
-        # turret low+slow — it rejoins IN_PLAY next to the robot. No foul, no flight (the net
-        # blocks an out-of-zone launch; drivers keep collecting). One exception preserves the
-        # legacy G407 foul path for policy=miss_eject: an out-of-zone dribble under that
-        # policy credits a MAJOR foul to the opponent (manual Table 6-6).
+        p0, azimuth = self.muzzle(pose4, robot)
+        opening = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
+        speed = self.shooter.exit_speed(robot, float(opening[2]) - float(p0[2]))
+        v0 = ballistics.launch_velocity(azimuth, speed)
+        if vel is not None:
+            # The ball leaves the robot carrying the robot's own motion.
+            v0 = v0 + np.array([float(vel[robot, 0]), float(vel[robot, 1]), 0.0])
+        if self._strays(robot, p0, v0):
+            return ShotResult.HELD, (self.aiming.blocked or "stray",)
         self._cooldown[robot] = self._cooldown_ticks
-        dribbled = self._dribble_eject(data, pose4, robot)
-        # Arm the per-ball recapture cooldown so this robot can't immediately re-intake the
-        # ball it just dribbled (washing-machine fix), then drop it from the path bookkeeping.
-        self._notify_dribbled(robot, dribbled)
-        self._notify_fired(robot, dribbled)
-        if (
-            self._config.shooting.policy is ShotPolicy.MISS_EJECT
-            and not in_zone
-            and match_running
-        ):
+        self.shooter.on_shot(robot)
+
+        passes, t_open, off = ballistics.opening_pass(
+            p0, v0, (opening[0], opening[1]), float(opening[2]), self._sc.opening_radius
+        )
+        arrival_tick = tick + max(1, int(round(t_open / TICK_DT))) if passes else None
+        miss = None if passes else self._miss_alongside(p0, opening, off)
+
+        # G407 (manual p65) is a SCORING rule, not an interlock: the ball flies either way.
+        in_zone = self._bumper_in_alliance_zone(pose4, robot)
+        aim = self._aim[robot]
+        at_hub = bool(np.isnan(aim[0]) or np.hypot(*(aim - opening[:2])) < AT_HUB_M)
+        fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
+        self._flights.append(
+            _Flight(
+                ball=fired,
+                robot=robot,
+                alliance=self._alliance[robot],
+                alliance_name=self._alliance_name[robot],
+                p0=p0,
+                v0=v0,
+                launch_tick=tick,
+                score=bool(match_running and in_zone),
+                match_start_tick=match_start_tick if match_running else -1,
+                arrival_tick=arrival_tick,
+                miss_off=miss,
+                at_hub=at_hub,
+            )
+        )
+        self._notify_fired(robot, fired)
+        if not at_hub and not passes:
+            return ShotResult.FIRED, (fired, -1, False)
+        fouls = self._sc.policy is ShotPolicy.MISS_EJECT or robot == self._legal
+        if fouls and not in_zone and match_running:
             opponent = self._alliance[robot].opponent
             fsm.score.register_foul(opponent, FoulLevel.MAJOR)
-            # Emit alongside the DRIBBLE event (the caller appends the DRIBBLE itself).
             self._pending_foul = (robot, opponent.value)
-        # Data carries (ball, reason): the ball id lets the Sim's fuel-state-diff synthesis
-        # tell a DRIBBLE (HOPPERED->IN_PLAY out the turret) apart from an EXTAKE (Unclog).
-        return ShotResult.DRIBBLE, (dribbled, reason)
-
-    def _dribble_eject(self, data: mujoco.MjData, pose4: np.ndarray, robot: int) -> int:
-        """Dribble the front path ball out the turret low+slow (HOPPERED->IN_PLAY),
-        deterministic pose just ahead of the turret at carpet level (no seeded randomness —
-        a dribble is a deterministic physical event, keeps the RNG stream tidy). Returns id."""
-        mc = self._config.mechanism
-        rx, ry, rz, yaw = pose4[robot]
-        ox, oy, _ = self._sc.turret_offset
-        c, s = np.cos(yaw), np.sin(yaw)
-        px = rx + c * (ox + mc.dribble_offset) - s * oy
-        py = ry + s * (ox + mc.dribble_offset) + c * oy
-        pos = np.array([px, py, self._radius + 0.03])
-        # Low + slow forward roll (Adam: "low and slow"). A gentle arc, no launch.
-        vel = np.array([c * mc.dribble_speed, s * mc.dribble_speed, 0.2])
-        return self._fuel.dribble_front(data, robot, pos, vel)
+        return ShotResult.FIRED, (fired, arrival_tick if passes else -1, bool(passes))
 
     def _recirc_delay_ticks(self) -> int:
         return max(1, int(round(self._rc.processing_delay / TICK_DT)))
@@ -532,7 +743,7 @@ class ShootingSystem:
 
     @property
     def in_flight_count(self) -> int:
-        return sum(1 for fl in self._flights if fl.scored is None)
+        return sum(1 for fl in self._flights if fl.scored is None and not fl.done)
 
     def pending_flights(self) -> list[_Flight]:
         return list(self._flights)

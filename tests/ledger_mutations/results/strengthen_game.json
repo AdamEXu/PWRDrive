@@ -1,0 +1,1139 @@
+{
+ "package": "strengthen_game",
+ "mutations": [
+  {
+   "key": "8b9b49dee5f0da58",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "only overlaps with the first robot are noticed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_shooting.py:1500: with pytest.raises(ConfigError, match=\"'bob' .* overlaps robot 'cat'\"):",
+     "message": "Failed: DID NOT RAISE ConfigError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "092fdc4992782f7f",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "two robots of different alliances may start inside each other",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_shooting.py:1498: with pytest.raises(ConfigError, match=\"'ann' .* overlaps robot 'bob'\"):",
+     "message": "Failed: DID NOT RAISE ConfigError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "ce02c221362ee72a",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "robots that are merely in line with each other are refused",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1498: with pytest.raises(ConfigError, match=\"'ann' .* overlaps robot 'bob'\"):",
+     "message": "AssertionError: Regex pattern did not match.\n  Expected regex: \"'ann' .* overlaps robot 'bob'\"\n  Actual message: \"robot 'ann' start pose (2.000, 4.000, 0.000) overlaps field collision geometry 'guardrail_low_y'; move the start_pose clear of that element\""
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "6f97d9c6c805e8c5",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "robots 0.17 m inside each other are accepted",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_shooting.py:1498: with pytest.raises(ConfigError, match=\"'ann' .* overlaps robot 'bob'\"):",
+     "message": "Failed: DID NOT RAISE ConfigError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "b66859e6688b8162",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the turned robot's wider footprint is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_shooting.py:1498: with pytest.raises(ConfigError, match=\"'ann' .* overlaps robot 'bob'\"):",
+     "message": "Failed: DID NOT RAISE ConfigError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "7bbe65d824c958bf",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a robot just outside its zone is not warned about",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1525: assert len(_start((\"ann\", alliance, just_outside))[1]) == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "5e3e038774f177b2",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a robot outside its zone starts without a word",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1518: assert len(said) == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "e7add66c9ed0dbd3",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "every robot is measured against the blue zone",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1526: assert _start((\"ann\", alliance, touching))[1] == []",
+     "message": "AssertionError: assert [\"robot 'ann'...f the field?\"] == []\n  \n  Left contains one more item: \"robot 'ann' start pose (12.120, 5.600, 3.142) is outside its own red ALLIANCE ZONE (0.0, 0.0, 4.0033, 8.069); it cannot take a legal shot (G407) until it drives back \u2014 is the start_pose on the right side of the field?\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "dc849aaf01699347",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a robot whose bumper reaches into its zone is warned about",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_robot_on_robot_raises_and_out_of_zone_warns": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1526: assert _start((\"ann\", alliance, touching))[1] == []",
+     "message": "AssertionError: assert [\"robot 'ann'...f the field?\"] == []\n  \n  Left contains one more item: \"robot 'ann' start pose (4.420, 5.600, 0.000) is outside its own blue ALLIANCE ZONE (0.0, 0.0, 4.0033, 8.069); it cannot take a legal shot (G407) until it drives back \u2014 is the start_pose on the right side of the field?\"\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "2af295d43efcb62a",
+   "row": "PHY-33",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the pinned gap closes: a start pose inside a wall is refused",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_spawn_validation_does_not_notice_a_robot_inside_a_field_wall": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_shooting.py:1539: pytest.fail(f\"the gap is closed, so assert the refusal here instead: {e}\")",
+     "message": "Failed: the gap is closed, so assert the refusal here instead: robot 'ann' start pose (0.300, 4.000, 0.000) overlaps field collision geometry 'alliance_wall_blue'; move the start_pose clear of that element"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "44629f8ff35e9e1a",
+   "row": "GAME-19",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "the aim gate is gone (astra round 1)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1569: assert shots == [(\"HELD\", \"aim\")]",
+     "message": "AssertionError: assert [('FIRED', 5)] == [('HELD', 'aim')]\n  \n  At index 0 diff: ('FIRED', 5) != ('HELD', 'aim')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "29f24b273d3e9c9e",
+   "row": "GAME-19",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the default tolerance is a little wider",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1569: assert shots == [(\"HELD\", \"aim\")]",
+     "message": "AssertionError: assert [('FIRED', 5)] == [('HELD', 'aim')]\n  \n  At index 0 diff: ('FIRED', 5) != ('HELD', 'aim')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "8a73afa225973dee",
+   "row": "GAME-19",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the default tolerance is a little tighter",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1565: assert [kind for kind, _ in shots] == [\"FIRED\"]",
+     "message": "AssertionError: assert ['HELD'] == ['FIRED']\n  \n  At index 0 diff: 'HELD' != 'FIRED'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "c08fc4b0afbab45e",
+   "row": "GAME-19",
+   "file": "pwrdrive/core/shooter.py",
+   "breaks": "a turret that is past its target is always good enough",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1569: assert shots == [(\"HELD\", \"aim\")]",
+     "message": "AssertionError: assert [('FIRED', 5)] == [('HELD', 'aim')]\n  \n  At index 0 diff: ('FIRED', 5) != ('HELD', 'aim')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooter.py": "1885fc9837ce1fda5dc29364714a3d493198f9524bcc770e22cfb68ab02e3c15",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "0390484a92a81cb2",
+   "row": "GAME-19",
+   "file": "pwrdrive/core/shooter.py",
+   "breaks": "the gate does not wrap: a target behind the robot is held across the seam",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_aim_gate_is_exactly_the_default_tolerance": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1565: assert [kind for kind, _ in shots] == [\"FIRED\"]",
+     "message": "AssertionError: assert ['HELD'] == ['FIRED']\n  \n  At index 0 diff: 'HELD' != 'FIRED'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooter.py": "1885fc9837ce1fda5dc29364714a3d493198f9524bcc770e22cfb68ab02e3c15",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.3
+  },
+  {
+   "key": "c07eb71f5ecd9913",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "no foul is ever given (astra round 1)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x1056d3ca0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "55b7064ed001641f",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "the foul is given under the default policy too",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1621: assert rows[-1] == (3, 0, 0) and fouls == []",
+     "message": "AssertionError: assert ((3, 0, 45) == (3, 0, 0)\n  \n  At index 2 diff: 45 != 0\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 6.4
+  },
+  {
+   "key": "2ac336261f9de5a2",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "a legal shot is a foul",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1623: assert rows[-1] == (3, 3, 0) and fouls == []",
+     "message": "AssertionError: assert ((3, 3, 45) == (3, 3, 0)\n  \n  At index 2 diff: 45 != 0\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 7.4
+  },
+  {
+   "key": "f93d96f2d443c9b0",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "a shot before the match gives the opponent points",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1625: assert rows[-1] == (3, 0, 0) and fouls == []",
+     "message": "AssertionError: assert ((3, 0, 0) == (3, 0, 0)\n  \n  Use -v to get more diff and [('R', 15), (...5), ('R', 15)] == []\n  \n  Left contains 3 more items, first extra item: ('R', 15)\n  Use -v to get more diff)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 6.5
+  },
+  {
+   "key": "df6a542a803339f6",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "the foul is worth 5",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x10bb1bca0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 3.0
+  },
+  {
+   "key": "a2adbd15f2715457",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "red is always the one credited, even for its own foul",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x104f05380>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 5.4
+  },
+  {
+   "key": "485b3f4cc5c011a2",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/scoring.py",
+   "breaks": "a MAJOR foul is worth 12",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x1041c3ca0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/scoring.py": "05ae00b6b5a369d19e0f3a02d50b299e160b49e524052926a592c18e974b4a15",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "44fa8c3c1d5798f1",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/scoring.py",
+   "breaks": "the foul is on record and never reaches the score",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1616: assert all(theirs == 15 * fired for fired, _, theirs in rows)",
+     "message": "AssertionError: assert False\n +  where False = all(<generator object test_g407_miss_eject_foul_adds_15_points_to_the_opponent.<locals>.<genexpr> at 0x105d0fca0>)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/scoring.py": "05ae00b6b5a369d19e0f3a02d50b299e160b49e524052926a592c18e974b4a15",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "7c490b4acd22ca87",
+   "row": "GAME-23",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "a shot from outside the zone scores",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1617: assert rows[-1] == (3, 0, 45), \"three fouled launches, none of which may score\"",
+     "message": "AssertionError: three fouled launches, none of which may score\nassert (3, 3, 45) == (3, 0, 45)\n  \n  At index 1 diff: 3 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "44c6a43adcce040b",
+   "row": "GAME-28",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "shots before the match score (survived twice)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1665: assert [(ok, points) for _, ok, points in arrivals] == [(False, 0)] * 3",
+     "message": "AssertionError: assert [(True, 0), (...0), (True, 0)] == [(False, 0), ...), (False, 0)]\n  \n  At index 0 diff: (True, 0) != (False, 0)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "3c9ecbfc6c9548dc",
+   "row": "GAME-28",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "eligibility is judged at arrival: a ball in the air when M is pressed scores",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1674: assert [(ok, points) for _, ok, points in arrivals] == [(False, 0), (True, 1), (True, 2)]",
+     "message": "AssertionError: assert [(True, 1), (...2), (True, 3)] == [(False, 0), ...1), (True, 2)]\n  \n  At index 0 diff: (True, 1) != (False, 0)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 4.8
+  },
+  {
+   "key": "192bff3c64f5e9ba",
+   "row": "GAME-28",
+   "file": "pwrdrive/core/shooting.py",
+   "breaks": "the first robot's shots never score, in play either",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1660: assert [(ok, points) for _, ok, points in scored_in_play] == [(True, 1), (True, 2), (True, 3)]",
+     "message": "AssertionError: assert [(False, 0), ...), (False, 0)] == [(True, 1), (...2), (True, 3)]\n  \n  At index 0 diff: (False, 0) != (True, 1)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/shooting.py": "bee79c83d522d62f61116da4a498356e0beaed0012db409a54d81ce5436b66e9",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "47a62df031e2161d",
+   "row": "GAME-28",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the shooter is told the match is always running",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_shooting.py:1665: assert [(ok, points) for _, ok, points in arrivals] == [(False, 0)] * 3",
+     "message": "AssertionError: assert [(True, 0), (...0), (True, 0)] == [(False, 0), ...), (False, 0)]\n  \n  At index 0 diff: (True, 0) != (False, 0)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_shooting.py": "4d7db242f67a20497c29abb2589cec63582115144fad635d576d74c5ab29d463"
+   },
+   "seconds": 3.9
+  },
+  {
+   "key": "7bae71961b445398",
+   "row": "GAME-09",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the knee is at 1.4 m/s (survived round 2)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:388: assert not taken(1.30, 0.3340)",
+     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x107d1bce0>(1.3, 0.334)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "a4d1d62e93abddc8",
+   "row": "GAME-09",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the knee is 0.05 m/s too high",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:388: assert not taken(1.30, 0.3340)",
+     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x1043f7ce0>(1.3, 0.334)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "8cf16d473982f0bc",
+   "row": "GAME-09",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the knee is below 1.05 m/s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:385: assert taken(1.05, 0.3495)",
+     "message": "AssertionError: assert False\n +  where False = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x106017ce0>(1.05, 0.3495)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "a1ccdb3ed14dd176",
+   "row": "GAME-09",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "the curve is right and the running intake does not use the speed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:388: assert not taken(1.30, 0.3340)",
+     "message": "AssertionError: assert not True\n +  where True = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x103d1bce0>(1.3, 0.334)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "9c196f3028efd0d7",
+   "row": "GAME-09",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "capture falls linearly above the knee",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_capture_knee_is_at_the_default_1_1_mps": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:387: assert taken(1.30, 0.3330)",
+     "message": "AssertionError: assert False\n +  where False = <function test_capture_knee_is_at_the_default_1_1_mps.<locals>.taken at 0x104bfbce0>(1.3, 0.333)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "25c7f7be03208849",
+   "row": "GAME-11",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "transit takes 2.40 s (survived round 1)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:417: assert abs(ticks_fed * 0.02 - 2.20) <= 0.02 + 1e-9, f\"transit took {ticks_fed * 0.02:.2f} s\"",
+     "message": "AssertionError: transit took 2.40 s\nassert 0.19999999999999973 <= (0.02 + 1e-09)\n +  where 0.19999999999999973 = abs(((120 * 0.02) - 2.2))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "5cad72a088339a4b",
+   "row": "GAME-11",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "transit takes 2.15 s",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:417: assert abs(ticks_fed * 0.02 - 2.20) <= 0.02 + 1e-9, f\"transit took {ticks_fed * 0.02:.2f} s\"",
+     "message": "AssertionError: transit took 2.16 s\nassert 0.040000000000000036 <= (0.02 + 1e-09)\n +  where 0.040000000000000036 = abs(((108 * 0.02) - 2.2))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "a50212460531d67a",
+   "row": "GAME-11",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "a lone ball is fed 5% slower than the config says",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:417: assert abs(ticks_fed * 0.02 - 2.20) <= 0.02 + 1e-9, f\"transit took {ticks_fed * 0.02:.2f} s\"",
+     "message": "AssertionError: transit took 2.32 s\nassert 0.11999999999999966 <= (0.02 + 1e-09)\n +  where 0.11999999999999966 = abs(((116 * 0.02) - 2.2))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "badd8189363fb5c9",
+   "row": "GAME-11",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "a ball fires half a diameter before the muzzle",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_intake_speed.py::test_one_unjammed_ball_reaches_the_muzzle_in_the_default_transit_time": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_intake_speed.py:417: assert abs(ticks_fed * 0.02 - 2.20) <= 0.02 + 1e-9, f\"transit took {ticks_fed * 0.02:.2f} s\"",
+     "message": "AssertionError: transit took 1.98 s\nassert 0.2200000000000002 <= (0.02 + 1e-09)\n +  where 0.2200000000000002 = abs(((99 * 0.02) - 2.2))"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_intake_speed.py": "f158dae6d991a4500e08696b987427f96818f75ac414c99e032ebb3e5d12f8c9"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "4316cb963f610635",
+   "row": "GAME-27",
+   "file": "pwrdrive/core/match.py",
+   "breaks": "one second of grace (astra round 1)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_match.py:509: assert _arrival_at(1149) == (True, 1, 0, (\"R\", \"AUTO\", None))",
+     "message": "AssertionError: assert (True, 0, 1, ...ITION', None)) == (True, 1, 0, ...'AUTO', None))\n  \n  At index 1 diff: 0 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
+    "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "61de5bff12b8596a",
+   "row": "GAME-27",
+   "file": "pwrdrive/core/match.py",
+   "breaks": "the boundary tick after AUTO is TELEOP fuel",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_match.py:510: assert _arrival_at(1150) == (True, 1, 0, (\"R\", \"AUTO\", None))",
+     "message": "AssertionError: assert (True, 0, 1, ...ITION', None)) == (True, 1, 0, ...'AUTO', None))\n  \n  At index 1 diff: 0 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
+    "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "7694165e93dc2c20",
+   "row": "GAME-27",
+   "file": "pwrdrive/core/match.py",
+   "breaks": "AUTO's grace is one tick longer",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_match.py:511: assert _arrival_at(1151) == (True, 0, 1, (\"R\", \"TRANSITION\", None))",
+     "message": "AssertionError: assert (True, 1, 0, ...'AUTO', None)) == (True, 0, 1, ...ITION', None))\n  \n  At index 1 diff: 1 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
+    "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "433eef888a2539f9",
+   "row": "GAME-27",
+   "file": "pwrdrive/core/match.py",
+   "breaks": "the boundary tick after the match scores",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_match.py:514: assert _arrival_at(8150) == (False, 0, 0, (\"R\", None, \"out_of_window\"))",
+     "message": "AssertionError: assert (True, 0, 1, ...DGAME', None)) == (False, 0, 0,...t_of_window'))\n  \n  At index 0 diff: True != False\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
+    "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "1dc0613fa50c16c1",
+   "row": "GAME-27",
+   "file": "pwrdrive/core/match.py",
+   "breaks": "the match's grace is one tick shorter",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_match.py:513: assert _arrival_at(8149) == (True, 0, 1, (\"R\", \"ENDGAME\", None))",
+     "message": "AssertionError: assert (False, 0, 0,...t_of_window')) == (True, 0, 1, ...DGAME', None))\n  \n  At index 0 diff: False != True\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/match.py": "a01534c6528ccd8f1a049071e5bec51aa7aec1d11a98e7c92a7b3c9b17e5a9ff",
+    "tests/test_match.py": "2736ab3f49dc1f4592f389fe66e2266d226d06d19cc5d12c8816828d4107143d"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "18ca5cf6c6436d29",
+   "row": "REC-03",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the state schema is not checked (survived round 2)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_record.py:403: with pytest.raises(SchemaVersionError) as refused:",
+     "message": "Failed: DID NOT RAISE SchemaVersionError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "236b1a7f71aec909",
+   "row": "REC-03",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the recording schema is not checked",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_record.py:403: with pytest.raises(SchemaVersionError) as refused:",
+     "message": "Failed: DID NOT RAISE SchemaVersionError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "d5744be1ece35a52",
+   "row": "REC-03",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "an older state layout is read as if it were the current one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema": {
+     "caught": true,
+     "how": "Failed",
+     "line": "tests/test_record.py:403: with pytest.raises(SchemaVersionError) as refused:",
+     "message": "Failed: DID NOT RAISE SchemaVersionError"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 1.8
+  },
+  {
+   "key": "9e365f217e6c82ed",
+   "row": "REC-03",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the refusal blames the wrong schema",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record.py:416: assert f\"recording schema '{wrong}'\" in message",
+     "message": "AssertionError: assert \"recording schema 'RECORDING_SCHEMA_V0'\" in \"unsupported state schema 'RECORDING_SCHEMA_V0'; this reader supports 'RECORDING_SCHEMA_V1'\""
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "d92ecfb4438c59c9",
+   "row": "REC-03",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the refusal quotes the recording schema for a wrong state schema",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_record.py::test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_record.py:411: assert f\"state schema '{wrong}'\" in message",
+     "message": "AssertionError: assert \"state schema 'STATE_SCHEMA_V6'\" in \"session schema 'RECORDING_SCHEMA_V1' != reader 'STATE_SCHEMA_V7'; State reconstruction may be lossy\""
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_record.py": "05cdf3f0151e4b6e06ecb205756f358f9e1d8da254cce29e392030e56cfe9ec4"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "dec6c210da8bdc4d",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the shooting and chute streams are swapped (survived round 2)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:122: assert {name: _next_draw(getattr(sim, name)) for name in STREAMS[1:]} == {",
+     "message": "AssertionError: assert {'_rng_match'...in': 0.720196} == {'_rng_match'...in': 0.720196}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'_rng_chute': 0.253154} != {'_rng_chute': 0.633729}\n  {'_rng_shooting': 0.633729} != {'_rng_shooting': 0.253154}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "3b45b29008b1141b",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the chute stream is the shooting stream (survived round 2)",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:118: assert len({id(s) for s in streams}) == 5",
+     "message": "AssertionError: assert 4 == 5\n +  where 4 = len({4882383136, 4882388064, 4882397472, 4882397696})"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 2.2
+  },
+  {
+   "key": "faf8249ca359ad88",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the shooting stream is the chute stream",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:118: assert len({id(s) for s in streams}) == 5",
+     "message": "AssertionError: assert 4 == 5\n +  where 4 = len({4710601600, 4710601824, 4710611232, 4710611456})"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 2.1
+  },
+  {
+   "key": "546dcfa99dad115f",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "five good streams, and the chute draws from the shooting one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:130: assert both.chute == [",
+     "message": "AssertionError: assert [(0, 1, 0.840... 0.4269), ...] == [(0, 1, 1.077... 0.3104), ...]\n  \n  At index 0 diff: (0, 1, 0.8408, 0.0499) != (0, 1, 1.0777, 0.2819)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 4.5
+  },
+  {
+   "key": "1d81720cc64109cc",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "five good streams, and the hub exits draw from the chute one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:130: assert both.chute == [",
+     "message": "AssertionError: assert [(0, 1, 1.077... 0.2423), ...] == [(0, 1, 1.077... 0.3104), ...]\n  \n  At index 4 diff: (200, 5, 1.016, 0.148) != (200, 5, 0.821, 0.5592)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 4.3
+  },
+  {
+   "key": "4e6ceb5870897e28",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the hub exits draw from the staging and intake stream",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:139: assert both.hub == [",
+     "message": "AssertionError: assert [(189, 17, 3....767, -0.0386)] == [(189, 17, 4....099, -0.0681)]\n  \n  At index 0 diff: (189, 17, 3.85, 1.1143, -0.2698) != (189, 17, 4.22, 0.8496, 0.1895)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 4.6
+  },
+  {
+   "key": "1104e5b1b6c0e65d",
+   "row": "SIM-05",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the match and domain streams are swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_determinism.py::test_shooting_and_chute_streams_are_independent": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_determinism.py:122: assert {name: _next_draw(getattr(sim, name)) for name in STREAMS[1:]} == {",
+     "message": "AssertionError: assert {'_rng_match'...in': 0.403118} == {'_rng_match'...in': 0.720196}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'_rng_match': 0.720196} != {'_rng_match': 0.403118}\n  {'_rng_domain': 0.403118} != {'_rng_domain': 0.720196}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_determinism.py": "6a28e04f604da2d8dc8ca0d4b1d7853a22feaf728ebece842aa82d59fc0195d9"
+   },
+   "seconds": 2.1
+  }
+ ]
+}

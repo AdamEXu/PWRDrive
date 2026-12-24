@@ -1,0 +1,27 @@
+fixture_version = 1
+
+[[fixture]]
+id = "BUMP-PROFILE"
+what = "Cross-section of each of the four field bumps, cut from the triangles of the field CAD: 11 sections along x at 1 mm, toes, lip, ramps, crest, y extent"
+kept = "store"
+path = "bump-profile/bump_profile.json"
+sha256 = "8b7116b6ca131087debb62fda5c65b6e8e5dc0bfa8639ee44e0df90880160638"
+bytes = 604084
+source = "CAD-FIELD-GLB, checked against the raw OBJ groups of ASSET-BUILD"
+source_commit = "0b605bb"
+regenerate = "{python} scripts/measure_bump_profile.py profile {out} --field-glb {store}/cad/field-2026.glb"
+used_by = ["F-BUMP-X", "F-BUMP-Y", "tests/test_bump_profile.py"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "BUMP-COLLIDER-P0"
+what = "The simulator's bump colliders before F-BUMP-X and F-BUMP-Y against BUMP-PROFILE: differences in mm and one plot per bump"
+kept = "store"
+path = "bump-collider-p0"
+sha256 = "4962eba935c1a8c76446ccb8162e1b061a762a249b0f1b9977923ae6d048f3da"
+bytes = 898255
+source = "the compiled box model of the source commit; its bumps are those of a22e8e9. Regenerating gives other bytes once the colliders change"
+source_commit = "0b605bb"
+regenerate = "{python} scripts/measure_bump_profile.py compare {out} --profile {store}/bump-profile/bump_profile.json"
+used_by = ["F-BUMP-X", "F-BUMP-Y", "tests/test_bump_profile.py"]
+needed_from = "G-P0"

@@ -1,0 +1,118 @@
+fixture_version = 1
+
+[[fixture]]
+id = "RAYHIT-BOX-V1"
+what = "Box build: geom hit, distance and support per tick and wheel, one robot stopped on the bump crest and one on a ball pile"
+kept = "store"
+path = "p0_traces/RAYHIT-BOX-V1"
+sha256 = "dd6e5a7bf7ac4996084f9b020e100dad19353f062b398452d20aecc94ec4711f"
+bytes = 103666
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only RAYHIT-BOX-V1 --to $T && mv $T/RAYHIT-BOX-V1 {out} && rmdir $T"
+used_by = ["A-SPLIT-2"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "RAYHIT-CAD-V1"
+what = "CAD build, same scene as RAYHIT-BOX-V1: every wheel ray ends on the robot's own drawn chassis and support stays 1"
+kept = "store"
+path = "p0_traces/RAYHIT-CAD-V1"
+sha256 = "ba52a664396d35f6f370589b34ed5c70e8385cc8c7915954b0b4b38831cf83c3"
+bytes = 108953
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only RAYHIT-CAD-V1 --to $T && mv $T/RAYHIT-CAD-V1 {out} && rmdir $T"
+used_by = ["A-SPLIT-2"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "LOCKOUT-STRICT-V1"
+what = "Applied command, pose and match state per tick while a human holds 2.5 m/s through a strict AUTO, with three variants"
+kept = "store"
+path = "p0_traces/LOCKOUT-STRICT-V1"
+sha256 = "b5337d67077218260e235bdea1f6f5d839cbfeaa39d1f6b34c491eeabf282198"
+bytes = 767974
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only LOCKOUT-STRICT-V1 --to $T && mv $T/LOCKOUT-STRICT-V1 {out} && rmdir $T"
+used_by = ["A-EN-4"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "REC-LEGACY-BOX-V1"
+what = "Recording by the unmodified recorder on the box build with a shot, a capture and a robot contact, and its re-simulation result. The recorder's clock is fixed at 2026-01-01 and field_file is relative to the repo root"
+kept = "store"
+path = "p0_traces/REC-LEGACY-BOX-V1"
+sha256 = "d9612e9a80b39e21c7ca376ff334ab4adbe3101faa6a52001a924f4e115c63a2"
+bytes = 945422
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only REC-LEGACY-BOX-V1 --to $T && mv $T/REC-LEGACY-BOX-V1 {out} && rmdir $T"
+used_by = ["A-REC-1", "A-EN-5"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "REC-LEGACY-CAD-V1"
+what = "The same session recorded on the CAD build, and where it leaves its track when re-simulated on each build. Clock and field_file as in REC-LEGACY-BOX-V1"
+kept = "store"
+path = "p0_traces/REC-LEGACY-CAD-V1"
+sha256 = "d2d486fdb9a23dcd58c2dcafc2e2c7eb63d0661ae5d20d4a0bb002845c953d05"
+bytes = 976407
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only REC-LEGACY-CAD-V1 --to $T && mv $T/REC-LEGACY-CAD-V1 {out} && rmdir $T"
+used_by = ["A-REC-1"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "EN-CONTROLS-V1"
+what = "The four positive controls of an enabled robot: fire, drive, capture, extake"
+kept = "store"
+path = "p0_traces/EN-CONTROLS-V1"
+sha256 = "a95fddd3d3c3e156f8a5288b92e9fbe569e12f2279f07d719558bcd18a35f60b"
+bytes = 267722
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only EN-CONTROLS-V1 --to $T && mv $T/EN-CONTROLS-V1 {out} && rmdir $T"
+used_by = ["A-EN-1"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "BUMP-OUTCOMES-V1"
+what = "Six bump crossings on the box build: stick reports, controls, applied commands, outcome and tick"
+kept = "store"
+path = "p0_traces/BUMP-OUTCOMES-V1"
+sha256 = "e0ffaf159dab324bba18252214be30d5893a2b8548366baf12ec9622eb9fd44f"
+bytes = 200441
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only BUMP-OUTCOMES-V1 --to $T && mv $T/BUMP-OUTCOMES-V1 {out} && rmdir $T"
+used_by = ["A-BUMP-2"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "CADFRAMES-V1"
+what = "Six views of the CAD scene in each of four states, with the state beside them"
+kept = "store"
+path = "p0_traces/CADFRAMES-V1"
+sha256 = "8cd1ad9e1f86c1a24e8621266f10e5420e93bb596db9c55376908c4c1987cd7e"
+bytes = 3834973
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only CADFRAMES-V1 --to $T && mv $T/CADFRAMES-V1 {out} && rmdir $T"
+used_by = ["A-SPLIT-4"]
+needed_from = "G-P0"
+
+[[fixture]]
+id = "BOXCAD-DELTA-V1"
+what = "The same commands on the box and CAD builds, and on the CAD build with each of the two causes disabled"
+kept = "store"
+path = "p0_traces/BOXCAD-DELTA-V1"
+sha256 = "7227fdb569af7013324575fca39ce2ef260da390187d79089c5776a978e95922"
+bytes = 554398
+source = "Recorded from a clean checkout of a22e8e9 by scripts/capture_p0_traces.py at 59bd7d1: two runs in separate processes, equal in every byte"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = "T=$(mktemp -d) && {python} scripts/capture_p0_traces.py capture --commit a22e8e9 --only BOXCAD-DELTA-V1 --to $T && mv $T/BOXCAD-DELTA-V1 {out} && rmdir $T"
+used_by = ["A-SPLIT-1"]
+needed_from = "G-P0"

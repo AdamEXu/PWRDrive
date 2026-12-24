@@ -57,7 +57,12 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 # spawn order / draw order changes; recorded so a re-simulation validates against it.
 # Mechanism rebuild: the root-stream draw order changed (capture now draws capture-roll +
 # jam-at-intake-roll; end-of-transit jam rolls; shove self-jam rolls) — see intake.py.
-RNG_STREAM_DOC_VERSION = "4"  # STATE_SCHEMA_V4 (root/match/shooting/chute; new intake draws).
+# Shooter: the shooting stream gained one uniform per LAUNCHED shot (the accuracy roll),
+# drawn before that tick's recirculations — see shooting.py.
+# The serial-queue path changed the root draw order again — the end-of-transit jam roll now
+# fires once per ball ARRIVING at the path end (only the front ball can), and the shove
+# self-jam roll once per shove resolved rather than per shove-cooldown tick.
+RNG_STREAM_DOC_VERSION = "6"  # STATE_SCHEMA_V7 (root/match/shooting/chute).
 
 
 class RecorderSink(Protocol):
@@ -158,9 +163,9 @@ def build_header(config: Config) -> dict:
 
 def _state_schema_version() -> str:
     # Imported lazily to avoid a core import at module import time in TYPE_CHECKING mode.
-    from pwrdrive.core.sim import STATE_SCHEMA_V4
+    from pwrdrive.core.sim import STATE_SCHEMA_V7
 
-    return STATE_SCHEMA_V4
+    return STATE_SCHEMA_V7
 
 
 @dataclass

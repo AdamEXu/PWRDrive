@@ -1,0 +1,11 @@
+[[defect]]
+node = "tests/test_golden_session.py::test_g_cad_keys_equals_its_box_twin_on_every_stream"
+design_item = "F-SPLIT"
+assertion = "first differing tick \\{'D_state': 0, 'D_events': 515, 'D_drive': 0, 'D_ui': 533, 'epochs': 0\\}; robots up to 0\\.564 m apart at tick 1644\\b"
+why = "the drawn meshes are compiled into the stepped model, so G-KEYS drives another trajectory with the CAD scene"
+
+[[defect]]
+node = "tests/test_golden_session.py::test_g_cad_match_equals_its_box_twin_on_every_stream"
+design_item = "F-SPLIT"
+assertion = "first differing tick \\{'D_state': 0, 'D_controls': 143, 'D_events': 562, 'D_drive': 0, 'D_ui': 1408, 'epochs': 0\\}; robots up to 6\\.122 m apart at tick 2176\\b"
+why = "the drawn meshes are compiled into the stepped model, so the match plays out differently with the CAD scene"

@@ -1,0 +1,1064 @@
+{
+ "package": "logreplay",
+ "mutations": [
+  {
+   "key": "4284194e41f9b66c",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the driver's sticks command 14 percent less speed than the robot code gave them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 93 problems\n    segment 0 at 1663.681 s: the log's side moved: real.accel_bins.d1_2.median: 18.691731272774703 became 14.305337924408565\n    segment 0 at 1663.681 s: the log's side moved: real.accel_bins.d1_2.n: 1 became 3\n    segment 0 at 1663.681 s: the log's side moved: top_speed.cmd: 1.9630351637597288 became 1.6826015689369105\n    segment 4 at 1685.461 s: the log's side moved: real.accel_bins.a1_2.median: 4.645256085355628 became 4.7834805280615456\n    segment 4 at 1685.461 s: the log's side moved: real.accel_bins.a1_2.n: 8 became 6\n    segment 4 at 1685"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.6
+  },
+  {
+   "key": "80f42005cb55d02a",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the replay turns the simulated robot the wrong way round",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 19 problems\n    segment 1 at 1667.461 s: the log's side moved: real.lag_omega_ms: 60.0 became 600.0\n    segment 1 at 1667.461 s: the log's side moved: real.lag_omega_r: 0.9925418064736147 became -0.4953730626056024\n    segment 3 at 1680.261 s: the log's side moved: real.lag_omega_ms: 40.0 became 300.0\n    segment 3 at 1680.261 s: the log's side moved: real.lag_omega_r: 0.9728090242109508 became 0.7657348696820392\n    segment 7 at 1700.521 s: the log's side moved: real.lag_omega_ms: 60.0 became 240.0\n    segment 7 at 1700.521 s: the log's side moved: real.lag_"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.8
+  },
+  {
+   "key": "2e99918d79da3c3b",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the simulated velocity is not turned back into the log's frame",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 1 problems\n    err.vy.rmse got worse by more than 5 percent: 0.19013890501684283 became 0.43101761696385005\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.4
+  },
+  {
+   "key": "ee78277844359558",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "short drive spans are no longer scored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 5 problems\n    options: min_duration_s: 0.5 became 0.55\n    30 segments scored, 33 in the baseline\n    segment 36 at 1861.461 s is not scored any more\n    segment 21 at 1753.801 s is not scored any more\n    segment 26 at 1803.621 s is not scored any more\n  \nassert (1 == 0)"
+    },
+    "tests/test_a_base_6.py::test_the_labels_give_the_segments_docs_sim2d_reported_in_august": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:151: assert (len(doc[\"segments\"]), len(kept)) == (39, 33)",
+     "message": "AssertionError: assert (39, 30) == (39, 33)\n  \n  At index 1 diff: 30 != 33\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.1
+  },
+  {
+   "key": "4d016947fd5947a7",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "vx is scored against the simulator itself, which looks like a large improvement",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 303 problems\n    segment 0 at 1663.681 s: the log's side moved: real.accel_bins.d1_2.median: 18.691731272774703 became 18.51159370597151\n    segment 0 at 1663.681 s: the log's side moved: real.accel_p95_100ms: 4.706175300569752 became 4.736177983572317\n    segment 0 at 1663.681 s: the log's side moved: real.accel_p95_200ms: 4.11183445648764 became 4.1213336144373285\n    segment 0 at 1663.681 s: the log's side moved: real.decel_p95_100ms: 9.39767486205748 became 9.304285355312789\n    segment 0 at 1663.681 s: the log's side moved: real.decel_p95_200ms: 8.298835"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.7
+  },
+  {
+   "key": "bc339b993720e3fb",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "yaw is scored against the wheel encoders twice, and the gyro is not used",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 159 problems\n    segment 0 at 1663.681 s: the log's side moved: ref.wheel_minus_gyro.bias: -0.06991046050449802 became -0.007177460296460479\n    segment 0 at 1663.681 s: the log's side moved: ref.wheel_minus_gyro.max_err: 0.448977147736412 became 0.3888376378056176\n    segment 0 at 1663.681 s: the log's side moved: ref.wheel_minus_gyro.rmse: 0.11628758867345858 became 0.05618209609902294\n    segment 0 at 1663.681 s: the log's side moved: top_omega.real_gyro: 0.23418773361720788 became 0.4324783321511531\n    segment 1 at 1667.461 s: the log's side moved: alpha"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.7
+  },
+  {
+   "key": "414669715a5e55c3",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the bus voltage is scored against the simulator itself",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 6 problems\n    bus.rmse is 0.0: the simulator was scored against itself\n    the log's side moved: bus.phase.accel.real: 8.797871337890625 became 8.147154895896657\n    the log's side moved: bus.phase.brake.real: 11.74435009765625 became 10.894246368669338\n    the log's side moved: bus.phase.cruise.real: 11.310859619140624 became 10.430126102682246\n    the log's side moved: bus.phase.idle.real: 10.871086669921874 became 10.842132616026108\n    the log's side moved: bus.real_min: 7.453422607421874 became 7.635150542741641\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.9
+  },
+  {
+   "key": "e2c913c973076da6",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the two rear modules are compared with each other's logged angle",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 2 problems\n    azimuth_deg.rmse_mod180 got worse by more than 5 percent: 8.98274347685511 became 25.96340585589837\n    azimuth_deg.rmse_per_module.3 got worse by more than 5 percent: 83.47865659901015 became 148.6345017482826\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 15.1
+  },
+  {
+   "key": "d206d4ae978798c0",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the errors are mean absolute differences, always lower, under the name of an RMSE",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_scores_root_mean_square_differences": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:544: assert err[\"vx\"] == {\"rmse\": 1.0, \"max_err\": 2.0, \"bias\": 0.5}",
+     "message": "AssertionError: assert {'rmse': 0.5,..., 'bias': 0.5} == {'rmse': 1.0,..., 'bias': 0.5}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'rmse': 0.5} != {'rmse': 1.0}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "93c1318a6e14d8b8",
+   "row": "PRF-06",
+   "file": "scripts/sim/replay.py",
+   "breaks": "the bus voltage error leaves out the constant offset",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_scores_root_mean_square_differences": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:549: assert bus[\"rmse\"] == pytest.approx(math.sqrt(2.0), abs=1e-12)",
+     "message": "AssertionError: assert 1.0 == 1.4142135623730951 \u00b1 1.0e-12\n  \n  comparison failed\n  Obtained: 1.0\n  Expected: 1.4142135623730951 \u00b1 1.0e-12"
+    }
+   },
+   "sha256": {
+    "scripts/sim/replay.py": "33b874808634d342c83180e43667a51473b908d2beff3596bc30f601277743ad",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "50f833ecec1349cb",
+   "row": "PRF-06",
+   "file": "pwrdrive/dynamics/swerve.py",
+   "breaks": "the wheels have 25 percent less grip",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 4 problems\n    segment 18 at 1730.601 s: scored over 127 ticks, 240 in the baseline\n    err.vx.rmse got worse by more than 5 percent: 0.17240571948716535 became 0.21065307033496358\n    err.vy.rmse got worse by more than 5 percent: 0.19013890501684283 became 0.2113130993040174\n    err.speed.rmse got worse by more than 5 percent: 0.22760463447414273 became 0.2513675229992544\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/dynamics/swerve.py": "7a9b66ee42b0b7ccac59cc3e883b2b7bfa5c2f00d7aaf1ad76b3de08f65029cc",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 15.1
+  },
+  {
+   "key": "7ed148d00aecbe78",
+   "row": "PRF-06",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the robot is 10 percent heavier",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 3 problems\n    err.vx.rmse got worse by more than 5 percent: 0.17240571948716535 became 0.18400452344682053\n    err.vy.rmse got worse by more than 5 percent: 0.19013890501684283 became 0.20751559932532906\n    err.speed.rmse got worse by more than 5 percent: 0.22760463447414273 became 0.24998940510468487\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 15.1
+  },
+  {
+   "key": "9f722eed6d81ffb0",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the labels carry the time they were made, so no two runs are equal",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_labels_made_again_are_the_frozen_ones": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:173: assert hashlib.sha256(out.read_bytes()).hexdigest() == frozen[\"sha256\"], run",
+     "message": "AssertionError: first\nassert 'f0607cf4a5cd...29641857ee5fe' == '0684b311331d...6891c0f456cb8'\n  \n  - 0684b311331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8\n  + f0607cf4a5cda3f26ec431ad70daa0fc4ed7dfa7905511cace829641857ee5fe"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "4bde6eb3786157b0",
+   "row": "-",
+   "file": "scripts/logs/autolabel.py",
+   "breaks": "drive spans begin at another speed than those of the frozen labels",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_labels_made_again_are_the_frozen_ones": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:173: assert hashlib.sha256(out.read_bytes()).hexdigest() == frozen[\"sha256\"], run",
+     "message": "AssertionError: first\nassert '72c723399ea8...3b102f21db2a6' == '0684b311331d...6891c0f456cb8'\n  \n  - 0684b311331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8\n  + 72c723399ea89b0dbc34c0ceb3d0cf1c8be91330c6f4c2fc88d3b102f21db2a6"
+    }
+   },
+   "sha256": {
+    "scripts/logs/autolabel.py": "25d9f9352bdf65b4bacb2795654f991b37307577357557a842715898e24955d4",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "09f3ebb5ff7fea86",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the yaw rate error against the gyro is not watched",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n  err\\.omega_gyro\\.rmse got worse by more than 5 percent\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  azimuth_deg.rmse                   116.367859   116.367859    +0.00%\n  azimuth_deg.r"
+    },
+    "tests/test_a_base_6.py::test_the_replay_of_the_real_log_is_no_worse_than_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:130: assert re.search(rf\"^{re.escape(name)} +[\\d.]+ +[\\d.]+ +[+-][\\d.]+%$\", out, re.M), name",
+     "message": "AssertionError: err.omega_gyro.rmse\nassert None\n +  where None = <function search at 0x1003a7600>('^err\\\\.omega_gyro\\\\.rmse +[\\\\d.]+ +[\\\\d.]+ +[+-][\\\\d.]+%$', 'tolerance: 5 percent worse\\nerror metric                         baseline          now    change\\nerr.vx.rmse        ...bus.rmse                             1.048326     1.048326    +0.00%\\n33 segments scored, 80.86 s\\na_base_6.sh: PASS\\n', re.MULTILINE)\n +    where <function search at 0x1003a7600> = re.search\n +    and   re.MULTILINE = re.M"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 14.6
+  },
+  {
+   "key": "b31ef99fb1f0118d",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the azimuth error of the last module is not watched",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n  azimuth_deg\\.rmse_per_module\\.3 got worse by more than 5 percent\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azi"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 5.4
+  },
+  {
+   "key": "c709a45a9c274d1c",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "an error may grow by more than 5 percent",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n  err\\.vx\\.rmse got worse by more than 5 percent\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.181198    +5.10%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse     "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "50ff8ccc57f4cb72",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "an error that grew by less than 5 percent fails the gate",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 1 problems\n    err.vx.rmse got worse by more than 5 percent: 0.17240571948716535 became 0.18085359974203644\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "d8aff4142f7af556",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a simulator that got closer to the real robot fails",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_an_improvement_of_every_error_metric_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 15 problems\n    err.vx.rmse got worse by more than 5 percent: 0.17240571948716535 became 0.08620285974358267\n    err.vy.rmse got worse by more than 5 percent: 0.19013890501684283 became 0.09506945250842141\n    err.speed.rmse got worse by more than 5 percent: 0.22760463447414273 became 0.11380231723707136\n    err.omega.rmse got worse by more than 5 percent: 0.4277833327021659 became 0.21389166635108295\n    err.omega_gyro.rmse got worse by more than 5 percent: 0.3723518064728984 became 0.1861759032364492\n    azimuth_deg.rmse got worse by more than 5 percent: 11"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "b130b6587e28ac1c",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a metric that is missing or NaN is skipped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_an_error_metric_that_is_missing_or_not_a_number_or_zero_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: err\\.vx\\.rmse .*is missing\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406            -         -\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   116.3678"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 3.1
+  },
+  {
+   "key": "3bcc2cc429b302ad",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "an error of exactly zero, the simulator scored against itself, counts as an improvement",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_an_error_metric_that_is_missing_or_not_a_number_or_zero_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: err\\.vx\\.rmse .*scored against itself\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.000000  -100.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 10.5
+  },
+  {
+   "key": "81b794a9d3d177f5",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "only the number of segments is compared, not which ones",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_lost_or_swapped_or_shortened_segment_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:322: assert re.search(r\"segment 23 at 1790\\.3\\d* s is not scored any more\", out)",
+     "message": "AssertionError: assert None\n +  where None = <function search at 0x104f67600>('segment 23 at 1790\\\\.3\\\\d* s is not scored any more', 'tolerance: 5 percent worse\\nerror metric                         baseline          now    change\\nerr.vx.rmse        ...8326    +0.00%\\n32 segments scored, 80.86 s\\na_base_6.sh: FAIL: 1 problems\\n  32 segments scored, 33 in the baseline\\n')\n +    where <function search at 0x104f67600> = re.search"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.6
+  },
+  {
+   "key": "ec5667f07e8ef993",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the gate does not say that fewer segments were scored than in the baseline",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_lost_or_swapped_or_shortened_segment_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:109: assert re.search(why, out.partition(\"a_base_6.sh: FAIL: \")[2]), f\"not for: {why}\\n{out}\"",
+     "message": "AssertionError: not for: 32 segments scored, 33 in the baseline\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   116.367859    +0.00%\n  azimuth_"
+    },
+    "tests/test_a_base_6.py::test_a_replay_that_scored_nothing_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:109: assert re.search(why, out.partition(\"a_base_6.sh: FAIL: \")[2]), f\"not for: {why}\\n{out}\"",
+     "message": "AssertionError: not for: 0 segments scored, 33 in the baseline\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406            -         -\n  err.vy.rmse                          0.190139            -         -\n  err.speed.rmse                       0.227605            -         -\n  err.omega.rmse                       0.427783            -         -\n  err.omega_gyro.rmse                  0.372352            -         -\n  azimuth_deg.rmse                   116.367859            -         -\n  azimuth_d"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "dd55313d57d98d43",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a segment may lose nearly half its ticks, and the errors in them",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_lost_or_swapped_or_shortened_segment_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: segment 23 at 1790\\.3\\d* s: scored over 480 ticks, 515 in the baseline\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg."
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.9
+  },
+  {
+   "key": "e10807385dfa9199",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a segment may be scored against something else than the log",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_logged_side_of_the_scores_may_not_move": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n.*the log's side moved: top_speed\\.real: \n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse            "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 1.6
+  },
+  {
+   "key": "c5b15a37bc916da7",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the logged bus voltage may be replaced by something else",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_logged_side_of_the_scores_may_not_move": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n.*the log's side moved: bus\\.real_min: \n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse              "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "46f10e9e405d53e2",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the replay may run with other options than the baseline",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_failed_or_dropped_self_check_or_another_option_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: options: exclude_brownout: True became False\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "3e69d8cc276ea858",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a self-check that is no longer run is not missed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_failed_or_dropped_self_check_or_another_option_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: self_checks: window rotation is lossless.*: missing\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse               "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "95152003e06217f7",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a replay that reports failure by its exit code is compared as if it had passed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_replay_that_exits_with_an_error_or_writes_nothing_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: the replay in \\S+ exited 1\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   116.3678"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "1ed2a83d11534eb2",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the exact check allows ten times more than 1e-9",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n  not within 1e-9: pooled\\.err\\.vx\\.rmse: \n  tolerance: every number within 1e-9\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse  "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 1.3
+  },
+  {
+   "key": "17edffcec5915dbc",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "at the exact check a number may fall by any amount",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: ^1 problems\\n  not within 1e-9: pooled\\.err\\.vx\\.rmse: \n  tolerance: every number within 1e-9\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    -0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse  "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 2.0
+  },
+  {
+   "key": "223f260057766c70",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "G1, whose command has no flag, runs with 5 percent",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:390: assert \"every number within 1e-9\" in passes(toy.gate(*flags, **env))",
+     "message": "AssertionError: assert 'every number within 1e-9' in 'tolerance: 5 percent worse\\nerror metric                         baseline          now    change\\nerr.vx.rmse        ...bus.rmse                             1.048326     1.048326    +0.00%\\n33 segments scored, 80.86 s\\na_base_6.sh: PASS\\n'\n +  where 'tolerance: 5 percent worse\\nerror metric                         baseline          now    change\\nerr.vx.rmse        ...bus.rmse                             1.048326     1.048326    +0.00%\\n33 segments scored, 80.86 s\\na_base_6.sh: PASS\\n' = passes((0, 'tolerance: 5 percent worse\\nerror metric "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 2.4
+  },
+  {
+   "key": "8e0873268a7323e5",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a number that turned into NaN counts as equal",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_number_that_becomes_nan_fails_the_exact_check": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: not within 1e-9: pooled\\.sim\\.lag_vx_r: 0\\.\\d+ became None\n  tolerance: every number within 1e-9\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rms"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "57a5ae140931e6f9",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a baseline made with other labels is compared",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_baseline_for_other_inputs_or_none_or_without_a_metric_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: input LOG-REAL-1-LABELS: 0+ became [0-9a-f]{64}\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "3fb3cc1265f0ac56",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a baseline without a metric makes the gate skip it",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_baseline_for_other_inputs_or_none_or_without_a_metric_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: bus.rmse: the baseline has no such number: None\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   "
+    },
+    "tests/test_a_base_6.py::test_capture_writes_no_baseline_that_lacks_a_metric": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: err\\.vx\\.rmse: the baseline has no such number\n  a22e8e9 and this branch give the same 3774 numbers\n  error metric                         baseline          now    change\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   116.367859    +0.00%\n  azimuth_deg."
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 1.1
+  },
+  {
+   "key": "76259a15ee651a5a",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the log and the labels are used without looking at their checksums",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_missing_or_changed_log_or_label_file_fails": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: fixture: absent: .*wpilog\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   116.36785"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "d2c997215fd346ac",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "a second run replaces the evidence of the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_evidence_is_never_overwritten_and_must_have_a_folder": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: evidence is never overwritten\n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   116.3"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "36bb6763dabb0159",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the installed simulator is replayed instead of the one under test",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_simulator_from_another_tree_is_refused": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: in \\S+/toy, pwrdrive comes from \n  tolerance: 5 percent worse\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse                   116.367859   11"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "5d9dbfeedd37f97d",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the replay is compared with itself instead of the baseline",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_less_grip_in_the_simulator_turns_the_check_red": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: not within 1e-9: pooled\\.err\\.vx\\.rmse: 0\\.\\d+ became 0\\.\\d+\n  tolerance: every number within 1e-9\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.179359     0.179359    +0.00%\n  err.vy.rmse                          0.191724     0.191724    +0.00%\n  err.speed.rmse                       0.231580     0.231580    +0.00%\n  err.omega.rmse                       0.429639     0.429639    +0.00%\n  err.omega_gyro.rmse                  0.374035     0.374035    +0.00%\n  azimuth_deg.r"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 30.3
+  },
+  {
+   "key": "a7b7aca17bf0de91",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "--capture --exact is taken as --capture, and nobody hears that --exact did nothing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_an_unknown_flag_runs_nothing": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:463: assert code == 2, out",
+     "message": "AssertionError: a_base_6.sh: FAIL: git rev-parse --verify a22e8e9^{commit}: fatal: not a git repository (or any of the parent directories): .git\n  \nassert 1 == 2"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "45521524b3128c60",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.sh",
+   "breaks": "the script ignores its flags, and every gate is exact",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_an_improvement_of_every_error_metric_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 15 problems\n    not within 1e-9: pooled.azimuth_deg.chassis_yaw_rmse: 22.93102961901374 became 11.46551480950687\n    not within 1e-9: pooled.azimuth_deg.rmse: 116.36785894841755 became 58.183929474208774\n    not within 1e-9: pooled.azimuth_deg.rmse_field_frame: 114.01281874857892 became 57.00640937428946\n    not within 1e-9: pooled.azimuth_deg.rmse_mod180: 8.98274347685511 became 4.491371738427555\n    not within 1e-9: pooled.azimuth_deg.rmse_mod180_field: 23.277657043962076 became 11.638828521981038\n    not within 1e-9: pooled.azimuth_deg.rmse_per_module.0: 8"
+    },
+    "tests/test_a_base_6.py::test_one_error_metric_over_5_percent_worse_fails_and_just_under_passes": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:101: assert code == 0 and out.endswith(\"a_base_6.sh: PASS\\n\"), out[out.find(\"a_base_6.sh: FAIL: \") :]",
+     "message": "AssertionError: a_base_6.sh: FAIL: 1 problems\n    not within 1e-9: pooled.err.vx.rmse: 0.17240571948716535 became 0.18085359974203644\n  \nassert (1 == 0)"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.sh": "278dce0a4260323fe2089fe21f3accfc8c694d023f70238c9218a4df2401e6d1",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "603cd19b2dabaf60",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.sh",
+   "breaks": "--exact does not reach the comparison",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_exact_allows_1e_9_either_way_and_covers_every_number[flag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:390: assert \"every number within 1e-9\" in passes(toy.gate(*flags, **env))",
+     "message": "AssertionError: assert 'every number within 1e-9' in 'tolerance: 5 percent worse\\nerror metric                         baseline          now    change\\nerr.vx.rmse        ...bus.rmse                             1.048326     1.048326    +0.00%\\n33 segments scored, 80.86 s\\na_base_6.sh: PASS\\n'\n +  where 'tolerance: 5 percent worse\\nerror metric                         baseline          now    change\\nerr.vx.rmse        ...bus.rmse                             1.048326     1.048326    +0.00%\\n33 segments scored, 80.86 s\\na_base_6.sh: PASS\\n' = passes((0, 'tolerance: 5 percent worse\\nerror metric "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.sh": "278dce0a4260323fe2089fe21f3accfc8c694d023f70238c9218a4df2401e6d1",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "5671d2f873ec7a89",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the capture lets the branch differ from a22e8e9 in the last digits",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_capture_refuses_a_branch_that_differs_from_a22e8e9": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: a22e8e9 and this branch differ: segments\\.23\\.metrics\\.err\\.vy\\.rmse\n  a22e8e9 and this branch give the same 3774 numbers\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352   "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "652fe4ab00d2a8ff",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the branch is compared with itself, and a22e8e9 is never run",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_capture_refuses_a_branch_that_differs_from_a22e8e9": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: a22e8e9 and this branch differ: segments\\.23\\.metrics\\.err\\.vy\\.rmse\n  a22e8e9 and this branch give the same 3774 numbers\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352   "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "aeca3e562b7cf4a5",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "every capture replaces the baseline",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_second_capture_agrees_with_the_first_or_fails_and_never_rewrites_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:512: assert path.read_bytes() == first",
+     "message": "AssertionError: assert b'{\\n \"check\"...n  ]\\n }\\n}\\n' == b'{\\n \"check\"...n  ]\\n }\\n}\\n'\n  \n  At index 43 diff: b'3' != b'a'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "2fff264cffb6e814",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "at G-P0 the committed baseline may be 5 percent away from what a22e8e9 does",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_a_second_capture_agrees_with_the_first_or_fails_and_never_rewrites_it": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:107: assert code == 1, f\"exit code {code}, and it should have failed for: {why}\\n{out}\"",
+     "message": "AssertionError: exit code 0, and it should have failed for: not within 1e-9: pooled\\.err\\.vx\\.rmse\n  a22e8e9 and this branch give the same 3774 numbers\n  error metric                         baseline          now    change\n  err.vx.rmse                          0.172406     0.172406    +0.00%\n  err.vy.rmse                          0.190139     0.190139    +0.00%\n  err.speed.rmse                       0.227605     0.227605    +0.00%\n  err.omega.rmse                       0.427783     0.427783    +0.00%\n  err.omega_gyro.rmse                  0.372352     0.372352    +0.00%\n  azimuth_deg.rmse    "
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 1.0
+  },
+  {
+   "key": "d1e0ba4f96b014a6",
+   "row": "-",
+   "file": "scripts/gates/a_base_6.py",
+   "breaks": "the baseline names the branch as the commit it was captured from",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_capture_writes_what_a22e8e9_and_the_branch_agree_on": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:492: assert made[\"captured_from\"] == repo.git(\"rev-parse\", \"refs/heads/a22e8e9\")",
+     "message": "AssertionError: assert 'c9d661684f11...32c3e0411d790' == 'ca86b306a18a...e94c416b3b03f'\n  \n  - ca86b306a18a87387d01357b6a4e94c416b3b03f\n  + c9d661684f1120dd6bdbd1559f232c3e0411d790"
+    }
+   },
+   "sha256": {
+    "scripts/gates/a_base_6.py": "6d2af262d82094db803cfe0fcede9dbf21957abade5d6d34284e39e1352aa918",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.7
+  },
+  {
+   "key": "9e56ae9750d8f769",
+   "row": "PRF-06",
+   "file": "tests/golden/replay_metrics_v1.json",
+   "breaks": "the baseline of the log replay was captured again from the branch",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:139: assert baseline[\"captured_from\"] == \"a22e8e98de27ff79005f8f5b8d4996546c975f4e\"",
+     "message": "AssertionError: assert 'e583e1a00648...c242cadba2b34' == 'a22e8e98de27...996546c975f4e'\n  \n  - a22e8e98de27ff79005f8f5b8d4996546c975f4e\n  + e583e1a00648f42e9048f945632c242cadba2b34"
+    }
+   },
+   "sha256": {
+    "tests/golden/replay_metrics_v1.json": "5e73e574f3e3695260c960b41a8b17dfd6288f7695ae238c8317aa0bebb40133",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.5
+  },
+  {
+   "key": "e8e82db47b82a318",
+   "row": "PRF-06",
+   "file": "tests/golden/replay_metrics_v1.json",
+   "breaks": "the baseline was captured with other labels than the frozen ones",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_a_base_6.py::test_the_baseline_was_captured_from_a22e8e9_with_the_frozen_log_and_labels": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_a_base_6.py:141: assert baseline[\"inputs\"] == {",
+     "message": "AssertionError: assert {'LOG-REAL-1'...891c0f456cb8'} == {'LOG-REAL-1'...891c0f456cb8'}\n  \n  Omitting 1 identical items, use -vv to show\n  Differing items:\n  {'LOG-REAL-1-LABELS': '0684b312331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8'} != {'LOG-REAL-1-LABELS': '0684b311331d88b600a5e0a123701dbd2f0481d889da0eeba196891c0f456cb8'}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "tests/golden/replay_metrics_v1.json": "5e73e574f3e3695260c960b41a8b17dfd6288f7695ae238c8317aa0bebb40133",
+    "tests/test_a_base_6.py": "efd72146d4a412913cb4005ab4826bca4670271237c2d06e8c4de8567c5c585c"
+   },
+   "seconds": 0.6
+  }
+ ]
+}

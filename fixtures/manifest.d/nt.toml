@@ -1,0 +1,14 @@
+fixture_version = 1
+
+[[fixture]]
+id = "NT-STARTUP-HARNESS"
+what = "How often the NT publisher thread asks for a state before the first publish: 10 starts released after 1,000 waits or 0.5 s, 10 released after 0.5 s only. The harness is measure_startup in tests/test_nt_startup_baseline.py"
+kept = "committed"
+path = "tests/data/nt_startup_a22e8e9.json"
+sha256 = "f59b1badccc8429e423ad2c65e12ad86f2442783eb5ae57b27acb6cb18868d80"
+bytes = 813
+source = "measure_startup run on the development Mac with a clean checkout of a22e8e9 first on PYTHONPATH; counts depend on the machine, only their size matters"
+source_commit = "a22e8e98de27ff79005f8f5b8d4996546c975f4e"
+regenerate = ""
+used_by = ["A-RT-4"]
+needed_from = "G1"

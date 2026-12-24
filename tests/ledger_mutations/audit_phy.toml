@@ -1,0 +1,1555 @@
+[[mutation]]
+row = "PHY-01"
+tests = [
+  "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        cur[2] = min(max(float(target[2]), -w), w)
+        return cur'''
+new = '''
+        cur[2] = min(max(float(target[2]), -w), w)
+        planar = math.hypot(cur[0], cur[1])
+        if planar > v:
+            cur[:2] *= v / planar
+        return cur'''
+breaks = "the speed command is limited to a 3.5 m/s disc, so diagonals lose 1.45 m/s"
+
+[[mutation]]
+row = "PHY-01"
+tests = [
+  "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        cur[2] = min(max(float(target[2]), -w), w)
+        return cur'''
+new = '''
+        cur[2] = min(max(float(target[2]), -0.8 * w), 0.8 * w)
+        return cur'''
+breaks = "the yaw command is limited to 6.1 rad/s in place of 7.6"
+
+[[mutation]]
+row = "PHY-01"
+tests = [
+  "tests/test_drive_feel.py::test_command_envelope_is_the_robot_code_envelope",
+  "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        cur[0] = min(max(float(target[0]), -v), v)
+'''
+new = '''
+        slew = self._rp.max_accel * self._model.opt.timestep
+        cur[0] = min(max(min(max(float(target[0]), -v), v), cur[0] - slew), cur[0] + slew)
+'''
+breaks = "a 6.2 m/s^2 slew limiter sits on the vx command"
+
+[[mutation]]
+row = "PHY-01"
+tests = [
+  "tests/test_audit_phy.py::test_the_speed_limit_is_the_same_in_every_direction",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        cur[0] = min(max(float(target[0]), -v), v)
+'''
+new = '''
+        cur[0] = min(max(float(target[0]), -0.8 * v), v)
+'''
+breaks = "toward the blue wall the command stops at 2.8 m/s"
+
+[[mutation]]
+row = "PHY-02"
+tests = [
+  "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        self._lat_depth[:] = np.maximum(sample.latency_ticks, 0)'''
+new = '''
+        self._lat_depth[:] = np.maximum(sample.latency_ticks, 0) + 1'''
+breaks = "every command arrives one tick later than configured"
+
+[[mutation]]
+row = "PHY-02"
+tests = [
+  "tests/test_domain_randomization.py::test_latency_ticks_delay_the_response_by_whole_ticks",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            deque([np.zeros(3)] * int(d), maxlen=int(d) + 1) if d > 0 else deque(maxlen=1)
+'''
+new = '''
+            deque(maxlen=int(d) + 1)
+'''
+breaks = "the queue starts empty, so the first command after a reset acts at once"
+
+[[mutation]]
+row = "PHY-02"
+tests = [
+  "tests/test_audit_phy.py::test_a_command_acts_after_the_configured_whole_ticks",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        return q[0]
+'''
+new = '''
+        return np.array([q[0][0], q[0][1], raw_cmd[2]])
+'''
+breaks = "the yaw command skips the latency queue"
+
+[[mutation]]
+row = "PHY-05"
+tests = [
+  "tests/test_drive_torque.py::test_braking_beats_acceleration_at_the_same_speed",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    i_lim = p.drive_stator_limit
+'''
+new = '''
+    i_lim = 0.8 * p.drive_stator_limit
+'''
+breaks = "the stator limit is 56 A in place of 70 A"
+
+[[mutation]]
+row = "PHY-05"
+tests = [
+  "tests/test_audit_phy.py::test_launch_has_the_speed_and_the_battery_draw_of_four_14_amp_modules",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    p_lim = p.drive_supply_limit * vb
+'''
+new = '''
+    p_lim = 0.8 * p.drive_supply_limit * vb
+'''
+breaks = "the supply limit is 11.2 A in place of 14 A"
+
+[[mutation]]
+row = "PHY-05"
+tests = [
+  "tests/test_drive_torque.py::test_emergent_response_matches_the_hardware_identification",
+  "tests/test_drive_torque.py::test_terminal_velocity_exists_and_is_the_back_emf_limit",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    bemf = p.volts_per_mps * v_roll
+'''
+new = '''
+    bemf = 0.8 * p.volts_per_mps * v_roll
+'''
+breaks = "the back EMF is 20 percent low, so the torque speed line is too long"
+
+[[mutation]]
+row = "PHY-05"
+tests = [
+  "tests/test_drive_torque.py::test_braking_beats_acceleration_at_the_same_speed",
+  "tests/test_drive_torque.py::test_force_authority_is_symmetric_in_wheel_direction",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    i_stat = np.clip((v_ctl - bemf) * inv_r, -i_lim, i_lim)
+'''
+new = '''
+    i_stat = np.clip((v_ctl - bemf) * inv_r, -0.8 * i_lim, i_lim)
+'''
+breaks = "negative stator current stops at 56 A, so forward braking is 20 percent weaker"
+
+[[mutation]]
+row = "PHY-06"
+tests = [
+  "tests/test_traction.py::test_no_module_transmits_more_than_its_share_of_the_friction_budget",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    lat_cap = np.sqrt(np.maximum(grip_cap**2 - f_long_c**2, 0.0))
+'''
+new = '''
+    lat_cap = grip_cap
+'''
+breaks = "drive and side force are limited one by one: a friction square, not a circle"
+
+[[mutation]]
+row = "PHY-06"
+tests = [
+  "tests/test_domain_randomization.py::test_wheel_cof_binds_at_the_bottom_of_its_range_and_not_at_the_top",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        quarter = 0.25 * self._wheel_cof'''
+new = '''
+        quarter = 0.3 * self._wheel_cof'''
+breaks = "each module may use 20 percent more grip than mu times its load"
+
+[[mutation]]
+row = "PHY-06"
+tests = [
+  "tests/test_traction.py::test_no_module_transmits_more_than_its_share_of_the_friction_budget",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    grip_cap = _e(p.wheel_cof, nd) * normal_force
+'''
+new = '''
+    grip_cap = 1.2 * _e(p.wheel_cof, nd) * normal_force
+'''
+breaks = "the core lets each module go 20 percent past mu times its load"
+
+[[mutation]]
+row = "PHY-08"
+tests = [
+  "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside",
+  "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+np.full((4, 1), -self._rp.cg_height)'''
+new = '''
+np.full((4, 1), -0.8 * self._rp.cg_height)'''
+breaks = "the drive force acts 0.20 m below the CoM in place of 0.25 m"
+
+[[mutation]]
+row = "PHY-08"
+tests = [
+  "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside",
+  "tests/test_load_transfer.py::test_tractive_force_acts_at_the_contact_patch_not_the_com",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        tau_x = -(arm[..., 2] * fwy).sum(-1)
+'''
+new = '''
+        tau_x = (arm[..., 2] * fwy).sum(-1)
+'''
+breaks = "the roll moment has the wrong sign, so the robot leans into a corner"
+
+[[mutation]]
+row = "PHY-08"
+tests = [
+  "tests/test_load_transfer.py::test_a_hard_corner_rolls_the_robot_to_the_outside",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+                    self._geom_module[gid] = i * 4 + k
+'''
+new = '''
+                    self._geom_module[gid] = i * 4 + (k ^ 1)
+'''
+breaks = "the measured wheel loads are credited to the wheel on the other side"
+
+[[mutation]]
+row = "PHY-09"
+tests = [
+  "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    load_transfer_grip: bool = False
+'''
+new = '''
+    load_transfer_grip: bool = True
+'''
+breaks = "the friction circle reads load transfer by default"
+
+[[mutation]]
+row = "PHY-09"
+tests = [
+  "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        transfer = 4.0 * share if rp.load_transfer_grip else 1.0
+'''
+new = '''
+        transfer = 4.0 * share
+'''
+breaks = "the friction circle reads load transfer whatever the flag says"
+
+[[mutation]]
+row = "PHY-09"
+tests = [
+  "tests/test_load_transfer.py::test_the_friction_circle_reads_the_transfer_only_when_asked_to",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        transfer = 4.0 * share if rp.load_transfer_grip else 1.0
+'''
+new = '''
+        transfer = 1.0
+'''
+breaks = "the flag does nothing"
+
+[[mutation]]
+row = "PHY-11"
+tests = [
+  "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        square = bool(self._m_support[robot].min() >= 1.0)
+'''
+new = '''
+        square = bool(self._m_support[robot].max() >= 1.0)
+'''
+breaks = "one supported wheel is enough for the full weight floor"
+
+[[mutation]]
+row = "PHY-11"
+tests = [
+  "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        gate = self._m_support * np.where(
+'''
+new = '''
+        gate = np.ones_like(self._m_support) * np.where(
+'''
+breaks = "corners with nothing in reach push too, as long as one corner is down"
+
+[[mutation]]
+row = "PHY-11"
+tests = [
+  "tests/test_wheel_support.py::test_the_mg_floor_does_not_license_traction_with_nothing_under_the_wheels",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+_TREAD_TOUCH = 0.002
+'''
+new = '''
+_TREAD_TOUCH = 0.02
+'''
+breaks = "a wheel 2 cm above the ground still counts as down"
+
+[[mutation]]
+row = "PHY-12"
+tests = [
+  "tests/test_wheel_support.py::test_high_centred_robot_can_still_back_off_the_way_it_came",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            mu[g] = bump_mu
+'''
+new = '''
+            mu[g] = carpet_mu
+'''
+breaks = "the frame drags over the BUMP with the carpet coefficient 0.35"
+
+[[mutation]]
+row = "PHY-12"
+tests = [
+  "tests/test_audit_phy.py::test_a_robot_sliding_on_its_frame_brakes_with_the_drag_of_what_it_lies_on",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    mu = np.full(model.ngeom, carpet_mu)
+'''
+new = '''
+    mu = np.full(model.ngeom, bump_mu)
+'''
+breaks = "the frame drags over carpet with the BUMP coefficient 0.15"
+
+[[mutation]]
+row = "PHY-12"
+tests = [
+  "tests/test_wheel_support.py::test_slow_bump_approach_high_centres_and_cannot_drive_across",
+  "tests/test_wheel_support.py::test_high_centred_robot_can_still_back_off_the_way_it_came",
+  "tests/test_bump_terrain.py::test_a_crawling_approach_strands_the_robot_on_the_crest",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            down > 1e-9, 4.0 * (1.0 - self._frame_share) / np.maximum(down, 1e-12), 0.0
+'''
+new = '''
+            down > 1e-9, 4.0 / np.maximum(down, 1e-12), 0.0
+'''
+breaks = "the wheels keep the grip of the load that the frame carries"
+
+[[mutation]]
+row = "PHY-13"
+tests = [
+  "tests/test_drive_torque.py::test_pack_sag_removes_authority",
+  "tests/test_drive_torque.py::test_launch_bus_reaches_the_measured_depth",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+_e(p.battery_r_pack, nd - 1) * draw'''
+new = '''
+0.8 * _e(p.battery_r_pack, nd - 1) * draw'''
+breaks = "the pack resistance is 0.040 ohm in place of 0.050"
+
+[[mutation]]
+row = "PHY-13"
+tests = [
+  "tests/test_audit_phy.py::test_the_bus_covers_63_percent_of_a_load_step_in_40_ms",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    alpha = min(1.0, dt / max(p.battery_tau, dt))
+'''
+new = '''
+    alpha = min(1.0, dt / max(2.0 * p.battery_tau, dt))
+'''
+breaks = "the bus follows its load with 80 ms in place of 40 ms"
+
+[[mutation]]
+row = "PHY-13"
+tests = [
+  "tests/test_audit_phy.py::test_braking_charges_the_battery_above_its_idle_voltage",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    draw = (i_stat * v_app).sum(-1) / np.maximum(state.vbus, 1e-6) + accessory
+'''
+new = '''
+    draw = np.maximum((i_stat * v_app).sum(-1), 0.0) / np.maximum(state.vbus, 1e-6) + accessory
+'''
+breaks = "braking gives nothing back to the pack"
+
+[[mutation]]
+row = "PHY-14"
+tests = [
+  "tests/test_audit_phy.py::test_the_brownout_trips_at_6_75_volts",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+(state.vbus < p.battery_v_floor)'''
+new = '''
+(state.vbus < p.battery_v_floor - 0.35)'''
+breaks = "the brownout trips at 6.40 V in place of 6.75 V"
+
+[[mutation]]
+row = "PHY-14"
+tests = [
+  "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers",
+  "tests/test_audit_phy.py::test_a_browned_out_robot_comes_back_above_7_5_volts_only",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    above = state.vbus >= p.battery_v_recover
+'''
+new = '''
+    above = state.vbus >= p.battery_v_floor
+'''
+breaks = "the brownout ends above 6.75 V in place of 7.5 V"
+
+[[mutation]]
+row = "PHY-14"
+tests = [
+  "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers",
+  "tests/test_power.py::test_recovery_waits_out_the_dwell_from_a_healthy_pack",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+(state.recover_t >= p.battery_recover_s)'''
+new = '''
+(state.recover_t >= 0.5 * p.battery_recover_s)'''
+breaks = "the brownout ends after 0.05 s in place of 0.10 s"
+
+[[mutation]]
+row = "PHY-14"
+tests = [
+  "tests/test_power.py::test_a_deep_enough_sag_browns_out_and_then_recovers",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+        i_stat = np.where(live[..., None], i_stat, 0.0)
+'''
+new = '''
+        i_stat = np.where(live[..., None], i_stat, 0.2 * i_stat)
+'''
+breaks = "a browned out robot keeps a fifth of its drive"
+
+[[mutation]]
+row = "PHY-15"
+tests = [
+  "tests/test_power.py::test_the_three_d_sim_bus_moves_when_a_mechanism_runs",
+  "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim",
+]
+file = "pwrdrive/dynamics/power.py"
+old = '''
+np.where(state.roller_t > 0.0, p.roller_inrush_i_a, p.roller_i_a)'''
+new = '''
+np.where(state.roller_t > 0.0, p.roller_i_a, p.roller_i_a)'''
+breaks = "the roller has no 61 A inrush"
+
+[[mutation]]
+row = "PHY-15"
+tests = [
+  "tests/test_audit_phy.py::test_the_climber_draws_2_2_amps_from_the_start_of_endgame",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            climbing=np.full(self._n, period is Period.ENDGAME) & enabled,
+'''
+new = '''
+            climbing=np.full(self._n, period is Period.AUTO) & enabled,
+'''
+breaks = "the climber load runs in AUTO, not in ENDGAME"
+
+[[mutation]]
+row = "PHY-15"
+tests = [
+  "tests/test_power.py::test_every_mechanism_reaches_the_accessory_total",
+]
+file = "pwrdrive/dynamics/power.py"
+old = '''
+        + np.where(indexing, p.index_i_a, 0.0)
+'''
+new = '''
+        + np.where(indexing, 0.0, p.index_i_a)
+'''
+breaks = "the index draws its 12 A when no ball moves"
+
+[[mutation]]
+row = "PHY-15"
+tests = [
+  "tests/test_power.py::test_the_flywheel_spends_the_current_limit_to_spin_up_and_to_recover_a_shot",
+]
+file = "pwrdrive/dynamics/power.py"
+old = '''
+    return p.flywheel_i_limit_a * drive / p.flywheel_ramp_rpm_s
+'''
+new = '''
+    return 0.8 * p.flywheel_i_limit_a * drive / p.flywheel_ramp_rpm_s
+'''
+breaks = "the flywheel draws at most 48 A in place of 60 A"
+
+[[mutation]]
+row = "PHY-15"
+tests = [
+  "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim",
+]
+file = "pwrdrive/dynamics/power.py"
+old = '''
+        wrist_current(wrist_u, wrist_w, wrist_p)
+'''
+new = '''
+        0.5 * wrist_current(wrist_u, wrist_w, wrist_p)
+'''
+breaks = "the wrist draws half its current"
+
+[[mutation]]
+row = "PHY-15"
+tests = [
+  "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            roller_on=enabled & (intake_flags | np.asarray(gated.extake, dtype=bool)),
+'''
+new = '''
+            roller_on=enabled & intake_flags,
+'''
+breaks = "the roller draws nothing while it runs backwards"
+
+[[mutation]]
+row = "PHY-17"
+tests = [
+  "tests/test_drive_feel.py::test_wall_release_goes_dead",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        cur[0] = min(max(float(target[0]), -v), v)
+        cur[1] = min(max(float(target[1]), -v), v)
+'''
+new = '''
+        cur[0] += (min(max(float(target[0]), -v), v) - cur[0]) / 15.0
+        cur[1] += (min(max(float(target[1]), -v), v) - cur[1]) / 15.0
+'''
+breaks = "the speed command goes through a 60 ms smoothing filter"
+
+[[mutation]]
+row = "PHY-17"
+tests = [
+  "tests/test_audit_phy.py::test_a_released_spin_coasts_49_degrees",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        tau_z *= scale
+'''
+new = '''
+        tau_z *= 0.8 * scale
+'''
+breaks = "the yaw moment is 20 percent weak"
+
+[[mutation]]
+row = "PHY-17"
+tests = [
+  "tests/test_audit_phy.py::test_a_release_at_full_speed_stops_in_the_same_length_along_both_field_axes",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        fx *= scale
+'''
+new = '''
+        fx *= 0.8 * scale
+'''
+breaks = "the force along the field is 20 percent weak"
+
+[[mutation]]
+row = "PHY-18"
+tests = [
+  "tests/test_audit_phy.py::test_a_pushed_idle_robot_creeps_at_0_41_metres_per_second",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        fx *= scale
+        fy *= scale
+'''
+new = '''
+        idle = np.abs(cmd).sum(axis=1) == 0.0
+        fx *= np.where(idle, 0.7, 1.0) * scale
+        fy *= np.where(idle, 0.7, 1.0) * scale
+'''
+breaks = "an idle robot resists with 70 percent of its brakes"
+
+[[mutation]]
+row = "PHY-18"
+tests = [
+  "tests/test_audit_phy.py::test_a_pushed_idle_robot_creeps_at_0_41_metres_per_second",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            "condim": "1",
+            "priority": "2",
+'''
+new = '''
+            "condim": "1",
+            "solref": "0.08 1",
+            "priority": "2",
+'''
+breaks = "the bumpers are soft and sink into each other"
+
+[[mutation]]
+row = "PHY-19"
+tests = [
+  "tests/test_drive_feel.py::test_wall_push_held_saturates_the_motor_not_the_traction_cap",
+  "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    over = i_stat * v_app > p_lim
+'''
+new = '''
+    over = (i_stat * v_app > p_lim) & (np.abs(v_roll) > 0.1)
+'''
+breaks = "the supply limit is not applied to a stalled motor"
+
+[[mutation]]
+row = "PHY-19"
+tests = [
+  "tests/test_drive_feel.py::test_wall_push_held_saturates_the_motor_not_the_traction_cap",
+  "tests/test_drive_torque.py::test_stall_push_is_motor_limited_and_the_bus_sags_to_match",
+]
+file = "pwrdrive/dynamics/swerve.py"
+old = '''
+    p_lim = p.drive_supply_limit * vb
+'''
+new = '''
+    p_lim = p.drive_supply_limit * _e(p.battery_v_oc, nd)
+'''
+breaks = "the power limit uses the idle bus, so a sagging battery takes no push away"
+
+[[mutation]]
+row = "PHY-20"
+tests = [
+  "tests/test_contact_stability.py::test_three_robot_wall_squeeze",
+  "tests/test_contact_stability.py::test_slow_sumo_near_fuel",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            "condim": "1",
+            "priority": "2",
+'''
+new = '''
+            "condim": "3",
+            "priority": "2",
+'''
+breaks = "the robot shell is back to a nearly frictionless pyramid, the known launch cause"
+
+[[mutation]]
+row = "PHY-20"
+tests = [
+  "tests/test_audit_phy.py::test_a_ball_pinched_on_a_wall_gives_way_and_does_not_hold_the_robot_off",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+                            "solref": rb_solref,
+                            "solimp": rb_solimp,
+'''
+new = '''
+                            "solref": "0.02 1",
+                            "solimp": "0.9 0.95 0.001",
+'''
+breaks = "a ball between two robots is rigid in place of foam"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_audit_phy.py::test_the_intake_capsule_moves_with_the_arm_not_with_the_command",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+intake_collider_pose(float(self._wrist.u[i]), self._box_hz)'''
+new = '''
+intake_collider_pose(float(self._wrist.sp[i]), self._box_hz)'''
+breaks = "the capsule jumps to the commanded pose in place of following the arm"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_intake_collision.py::test_deployed_intake_stops_the_robot_short_of_the_wall",
+  "tests/test_intake_collision.py::test_intake_collider_never_touches_fuel_or_the_carpet",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (hx, hy, hz),
+            rgba,
+            e.get("cost", 1.0),
+            intake=True,
+'''
+new = '''
+            (hx, hy, hz),
+            rgba,
+            e.get("cost", 1.0),
+'''
+breaks = "the intake passes through hub, tower and outpost"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_audit_phy.py::test_a_trench_leg_stops_the_roller_before_the_bumper",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+                (lhx, lhy, struct_h / 2.0),
+                _TRENCH_RGBA,
+                cost,
+                intake=True,
+'''
+new = '''
+                (lhx, lhy, struct_h / 2.0),
+                _TRENCH_RGBA,
+                cost,
+'''
+breaks = "the intake passes through the trench legs"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_intake_collision.py::test_intake_collider_never_touches_fuel_or_the_carpet",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (hx, clear / 2.0, ceil_thick / 2.0),
+            _TRENCH_RGBA,
+            cost,
+'''
+new = '''
+            (hx, clear / 2.0, ceil_thick / 2.0),
+            _TRENCH_RGBA,
+            cost,
+            intake=True,
+'''
+breaks = "the trench ceiling is solid for the intake"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_audit_phy.py::test_the_roller_meets_another_robot_before_the_bumper_does",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "class": "robot",
+        "contype": str(MASK_BOTH),
+        "conaffinity": str(MASK_BOTH),
+'''
+new = '''
+        "class": "robot",
+        "contype": str(MASK_WORLD),
+        "conaffinity": str(MASK_WORLD),
+'''
+breaks = "the intake passes through other robots"
+
+[[mutation]]
+row = "PHY-23"
+tests = [
+  "tests/test_audit_phy.py::test_damage_of_a_hit_grows_with_the_square_of_the_speed_above_1_2",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+speed = min(((ep.v_n - mc.impact_v_free) / span) ** 2, 1.0)'''
+new = '''
+speed = min((ep.v_n - mc.impact_v_free) / span, 1.0)'''
+breaks = "damage grows with speed, not with its square"
+
+[[mutation]]
+row = "PHY-23"
+tests = [
+  "tests/test_intake_collision.py::test_intaking_against_a_wall_is_free",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        elif ep.v_n <= mc.impact_v_free:
+'''
+new = '''
+        elif ep.v_n <= 0.8 * mc.impact_v_free:
+'''
+breaks = "hits from 0.96 m/s do damage"
+
+[[mutation]]
+row = "PHY-23"
+tests = [
+  "tests/test_audit_phy.py::test_the_intake_is_destroyed_at_1_0_and_not_before",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+self._intake_damage >= 1.0, out'''
+new = '''
+self._intake_damage >= 0.8, out'''
+breaks = "the intake is written off at 0.8 damage"
+
+[[mutation]]
+row = "PHY-23"
+tests = [
+  "tests/test_audit_phy.py::test_a_destroyed_intake_still_picks_up_a_ball",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            intake_flags & self._wrist_down & ~shut,
+'''
+new = '''
+            intake_flags & self._wrist_down & ~shut & ~self._intake_destroyed,
+'''
+breaks = "a destroyed intake stops picking up balls"
+
+[[mutation]]
+row = "PHY-23"
+tests = [
+  "tests/test_audit_phy.py::test_a_hit_counts_the_speed_of_the_robot_that_comes_in",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+                rel = rel - self._point_vel(aggressor, cpos)
+'''
+new = '''
+                rel = rel
+'''
+breaks = "the speed of the robot that hits the intake is not counted"
+
+[[mutation]]
+row = "PHY-24"
+tests = [
+  "tests/test_audit_phy.py::test_one_long_drag_on_the_ramp_is_one_strike_of_a_sixth",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        return min(1.0, j / max(mc.bump_strike_j_ref, 1e-6)) / n
+'''
+new = '''
+        return j / max(mc.bump_strike_j_ref, 1e-6) / n
+'''
+breaks = "one long drag may do more than one strike of damage"
+
+[[mutation]]
+row = "PHY-24"
+tests = [
+  "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        n = max(mc.bump_strikes_to_destroy, 1e-6)
+'''
+new = '''
+        n = max(1.5 * mc.bump_strikes_to_destroy, 1e-6)
+'''
+breaks = "nine strikes destroy the intake in place of six"
+
+[[mutation]]
+row = "PHY-24"
+tests = [
+  "tests/test_bump_terrain.py::test_a_deployed_intake_fouls_the_bump_and_a_raised_one_does_not",
+  "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+_JACK_NZ = 0.5
+'''
+new = '''
+_JACK_NZ = 0.98
+'''
+breaks = "a 15 degree ramp no longer counts as lifting the arm"
+
+[[mutation]]
+row = "PHY-25"
+tests = [
+  "tests/test_audit_phy.py::test_a_trench_strike_leaves_the_robot_standing_where_it_was",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+                self._data.qvel[va : va + 6] = 0.0
+                self._intake_damage[i]'''
+new = '''
+                self._intake_damage[i]'''
+breaks = "the robot is put back but keeps its speed"
+
+[[mutation]]
+row = "PHY-25"
+tests = [
+  "tests/test_audit_phy.py::test_an_arm_on_its_way_up_strikes_the_trench_from_0_175",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        u_safe = self._wrist_p.u_trench_safe
+'''
+new = '''
+        u_safe = self._wrist_p.u_top - self._wrist_p.tolerance
+'''
+breaks = "only the full TOP pose is caught, not the poses below it that also hit"
+
+[[mutation]]
+row = "PHY-25"
+tests = [
+  "tests/test_audit_phy.py::test_a_sideways_robot_strikes_with_the_end_of_its_roller",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+ext = np.abs(axis) * INTAKE_HALF_LEN + INTAKE_RADIUS'''
+new = '''
+ext = np.abs(axis) * 0.0 + INTAKE_RADIUS'''
+breaks = "the strike test sees only the middle of the roller"
+
+[[mutation]]
+row = "PHY-25"
+tests = [
+  "tests/test_intake_collision.py::test_intake_at_top_cannot_pass_the_trench",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+                self._intake_damage[i] = max(float(self._intake_damage[i]), 1.0)
+                self._intake_destroyed[i] = True
+'''
+new = '''
+'''
+breaks = "a trench strike stops the robot but costs nothing"
+
+[[mutation]]
+row = "PHY-26"
+tests = [
+  "tests/test_wrist.py::test_the_command_dead_time_delays_motion_onset",
+]
+file = "pwrdrive/dynamics/wrist.py"
+old = '''
+np.where(changed, p.deadtime, self.dead_t)'''
+new = '''
+np.where(changed, 0.0, self.dead_t)'''
+breaks = "the wrist has no dead time"
+
+[[mutation]]
+row = "PHY-26"
+tests = [
+  "tests/test_wrist.py::test_the_ten_measured_transits_are_reproduced",
+  "tests/test_wrist.py::test_the_four_routine_moves_land_on_their_measured_times",
+]
+file = "pwrdrive/dynamics/wrist.py"
+old = '''
+        np.minimum(p.k_up * e, p.w_up0 - p.w_up1 * cos_u),
+'''
+new = '''
+        np.minimum(p.k_up * e, p.w_up0),
+'''
+breaks = "gravity does not slow the arm on its way up"
+
+[[mutation]]
+row = "PHY-26"
+tests = [
+  "tests/test_audit_phy.py::test_wrist_and_roller_draw_their_amps_in_the_running_sim",
+]
+file = "pwrdrive/dynamics/wrist.py"
+old = '''
+        w > _SETTLE_W,
+        p.current_limit_a,
+'''
+new = '''
+        w > _SETTLE_W,
+        1.5 * p.current_limit_a,
+'''
+breaks = "raising the arm draws 30 A in place of the 20 A limit"
+
+[[mutation]]
+row = "PHY-26"
+tests = [
+  "tests/test_intake_collision.py::test_wrist_cmd_defaults_to_the_legacy_derived_pose",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_mid)
+'''
+new = '''
+        auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_top)
+'''
+breaks = "the wrist idles at TOP"
+
+[[mutation]]
+row = "PHY-26"
+tests = [
+  "tests/test_intake_collision.py::test_wrist_cmd_defaults_to_the_legacy_derived_pose",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._last_intake_active[:] = False
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
+'''
+new = '''
+        self._last_intake_active[:] = False
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_mid)
+'''
+breaks = "the wrist starts at MIDDLE"
+
+[[mutation]]
+row = "PHY-27"
+tests = [
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
+  "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        ang = math.radians(b["ramp_angle_deg"])
+'''
+new = '''
+        ang = math.radians(0.8 * b["ramp_angle_deg"])
+'''
+breaks = "the ramps are 12 degrees in place of 15"
+
+[[mutation]]
+row = "PHY-27"
+tests = [
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
+  "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        wy = b["width_y"]
+        h = b["height"]
+'''
+new = '''
+        wy = b["width_y"]
+        h = 0.8 * b["height"]
+'''
+breaks = "the BUMP is 0.132 m high in place of 0.165 m"
+
+[[mutation]]
+row = "PHY-27"
+tests = [
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (lo_mid_x + dx, cy),
+            h / 2.0 - dz,
+'''
+new = '''
+            (lo_mid_x + dx, cy),
+            h / 2.0 - dz + 0.01,
+'''
+breaks = "the low ramp sits 1 cm high: a step at its toe and at the crest"
+
+[[mutation]]
+row = "PHY-28"
+tests = [
+  "tests/test_field.py::test_trench_ceiling_at_exact_clearance",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        ceil_z = t["ceiling_z"]
+'''
+new = '''
+        ceil_z = t["ceiling_z"] - 0.05
+'''
+breaks = "the trench ceiling is 5 cm low"
+
+[[mutation]]
+row = "PHY-28"
+tests = [
+  "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    half_clear = float(t["clear_span"]) / 2.0
+'''
+new = '''
+    half_clear = 0.8 * float(t["clear_span"]) / 2.0
+'''
+breaks = "the trench legs stand 13 cm into the opening on each side"
+
+[[mutation]]
+row = "PHY-28"
+tests = [
+  "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (hx, clear / 2.0, ceil_thick / 2.0),
+'''
+new = '''
+            (hx, clear / 4.0, ceil_thick / 2.0),
+'''
+breaks = "the ceiling covers half of the opening"
+
+[[mutation]]
+row = "PHY-29"
+tests = [
+  "tests/test_field.py::test_walls_contain_fast_balls",
+  "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+_WALL_TUNNEL_PAD = 0.50 '''
+new = '''
+_WALL_TUNNEL_PAD = 0.05 '''
+breaks = "the outward pad is 5 cm in place of 50 cm"
+
+[[mutation]]
+row = "PHY-29"
+tests = [
+  "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed",
+  "tests/test_contact_stability.py::test_alliance_walls_are_full_height",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        height = float(w.get("height", fd.wall_height))
+'''
+new = '''
+        height = float(fd.wall_height)
+'''
+breaks = "the alliance walls are as low as the guardrails"
+
+[[mutation]]
+row = "PHY-29"
+tests = [
+  "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed",
+  "tests/test_contact_stability.py::test_alliance_walls_are_full_height",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        height = float(w.get("height", fd.wall_height))
+'''
+new = '''
+        height = float(w.get("height", 0.8 * fd.wall_height))
+'''
+breaks = "the guardrails are 0.41 m high in place of 0.508 m"
+
+[[mutation]]
+row = "PHY-29"
+tests = [
+  "tests/test_field.py::test_perimeter_walls_padded_outward_inner_faces_fixed",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            wy += out * _WALL_TUNNEL_PAD
+'''
+new = '''
+            wy += out * 0.9 * _WALL_TUNNEL_PAD
+'''
+breaks = "the guardrails stand 5 cm into the field"
+
+[[mutation]]
+row = "PHY-31"
+tests = [
+  "tests/test_field.py::test_depot_curb_excluded_from_robot_contact",
+  "tests/test_audit_phy.py::test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            for cb in depot_curb_bodies:
+'''
+new = '''
+            for cb in depot_curb_bodies[:1]:
+'''
+breaks = "the red depot curbs stop robots"
+
+[[mutation]]
+row = "PHY-31"
+tests = [
+  "tests/test_audit_phy.py::test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        for i in range(config.num_robots):
+            for cb in'''
+new = '''
+        for i in range(1):
+            for cb in'''
+breaks = "only robot 0 passes over the curbs"
+
+[[mutation]]
+row = "PHY-31"
+tests = [
+  "tests/test_field.py::test_depot_curb_excluded_from_robot_contact",
+  "tests/test_audit_phy.py::test_the_curb_holds_a_slow_ball_on_all_open_sides",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (f"{d['name']}_curb_yhi", (cx, cy + hy), (hx, thick / 2, ch / 2)),
+'''
+new = '''
+'''
+breaks = "the tray has no curb at its high y side"
+
+[[mutation]]
+row = "PHY-31"
+tests = [
+  "tests/test_field.py::test_depot_retains_staged_fuel_at_rest",
+  "tests/test_audit_phy.py::test_the_curb_holds_a_slow_ball_on_all_open_sides",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        ch = d["curb_height"]
+'''
+new = '''
+        ch = 0.5 * d["curb_height"]
+'''
+breaks = "the curbs are 12.7 mm high in place of 25.4 mm"
+
+[[mutation]]
+row = "PHY-32"
+tests = [
+  "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad",
+]
+file = "assets/field/rebuilt_2026.toml"
+old = '''
+center = [11.9154, 0.6387]   # x line, y centre of the OPENING
+span_y = 1.6661'''
+new = '''
+center = [11.9154, 0.6887]   # x line, y centre of the OPENING
+span_y = 1.6661'''
+breaks = "one trench opening is 5 cm off in the field file"
+
+[[mutation]]
+row = "PHY-32"
+tests = [
+  "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad",
+]
+file = "assets/field/rebuilt_2026.toml"
+old = '''
+center = [15.9990, 4.3234]
+half = [0.6025, 0.6191, 0.9956]'''
+new = '''
+center = [15.9990, 4.3234]
+half = [0.6025, 0.5191, 0.9956]'''
+breaks = "the red tower is 20 cm narrower than the CAD"
+
+[[mutation]]
+row = "PHY-32"
+tests = [
+  "tests/test_audit_phy.py::test_the_field_file_is_the_only_source_of_the_field",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        length=f["length"],
+'''
+new = '''
+        length=16.54,
+'''
+breaks = "the field length is a second copy in the code"
+
+[[mutation]]
+row = "PHY-34"
+tests = [
+  "tests/test_drive_feel.py::test_default_lone_spawn_has_open_runway",
+  "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        for key in ("hubs", "trenches")
+'''
+new = '''
+        for key in ("hubs",)
+'''
+breaks = "the lone robot ignores the trench legs and faces one"
+
+[[mutation]]
+row = "PHY-34"
+tests = [
+  "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub",
+  "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            x, yaw = fd.length - _START_LINE_X, math.pi
+'''
+new = '''
+            x, yaw = fd.length - _START_LINE_X, 0.0
+'''
+breaks = "red robots face their own wall"
+
+[[mutation]]
+row = "PHY-34"
+tests = [
+  "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            y = fd.width / 2.0 + (idx - (count - 1) / 2.0) * _START_STAGGER_Y
+'''
+new = '''
+            y = fd.width / 2.0 + (idx - (count - 1) / 2.0) * 0.8 * _START_STAGGER_Y
+'''
+breaks = "an alliance stands 2.19 m apart in place of 2.73 m"
+
+[[mutation]]
+row = "PHY-34"
+tests = [
+  "tests/test_audit_phy.py::test_a_lone_robot_faces_the_open_gap_beside_the_hub",
+  "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+_START_LINE_X = 2.4
+'''
+new = '''
+_START_LINE_X = 1.9
+'''
+breaks = "the start line is half a metre too near the wall"
+
+[[mutation]]
+row = "PHY-34"
+tests = [
+  "tests/test_audit_phy.py::test_two_alliances_line_up_on_their_start_lines",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        if entry.start_pose is not None:
+            poses.append(entry.start_pose)
+            continue
+        if'''
+new = '''
+        if entry.start_pose is not None:
+            poses.append(entry.start_pose)
+            blue_i += 1
+            continue
+        if'''
+breaks = "a robot with a pose of its own shifts the auto placed ones"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_polish.py::test_solver_threads_must_be_one_at_model_build",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    if s.threads != 1:
+'''
+new = '''
+    if s.threads < 1:
+'''
+breaks = "two solver threads are accepted"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    iterations: int = 20
+'''
+new = '''
+    iterations: int = 15
+'''
+breaks = "the solver stops after 15 iterations"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            "solver": s.solver,
+'''
+new = '''
+            "solver": "CG",
+'''
+breaks = "the solver is CG, whatever the config says"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    cone: str = "pyramidal"
+'''
+new = '''
+    cone: str = "elliptic"
+'''
+breaks = "the friction cone is elliptic"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    timestep: float = 0.004  #'''
+new = '''
+    timestep: float = 0.005  #'''
+breaks = "the physics step is 5 ms"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            "integrator": s.integrator,
+'''
+new = '''
+            "integrator": "Euler",
+'''
+breaks = "the integrator is Euler, whatever the config says"
+
+[[mutation]]
+row = "PHY-36"
+tests = [
+  "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    mass: float = 57.0  #'''
+new = '''
+    mass: float = 62.0  #'''
+breaks = "the robot weighs 62 kg"
+
+[[mutation]]
+row = "PHY-36"
+tests = [
+  "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    moi: float = 6.4
+'''
+new = '''
+    moi: float = 4.0
+'''
+breaks = "the yaw inertia is back to the old 4.0"
+
+[[mutation]]
+row = "PHY-36"
+tests = [
+  "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    cg_height: float = 0.25  # m
+'''
+new = '''
+    cg_height: float = 0.30  # m
+'''
+breaks = "the CoM is 0.30 m high"
+
+[[mutation]]
+row = "PHY-36"
+tests = [
+  "tests/test_audit_phy.py::test_all_six_robots_have_the_same_57_kilograms",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            m = float(domain.mass[i])
+'''
+new = '''
+            m = float(domain.mass[i]) * (1.0 + 0.05 * i)
+'''
+breaks = "each robot is 5 percent heavier than the one before it"
+why_elsewhere = "Sim writes the mass over the compiled one at every reset, so a wrong mass in core/model.py never acts"
+
+[[mutation]]
+row = "PHY-18"
+tests = [
+  "tests/test_audit_phy.py::test_each_robot_is_driven_with_its_own_measured_speed",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            vel_world[i, 0] = data.qvel[dof + 0]
+            vel_world[i, 1] = data.qvel[dof + 1]
+'''
+new = '''
+            vel_world[i, 0] = data.qvel[self._dof_adr[0] + 0]
+            vel_world[i, 1] = data.qvel[self._dof_adr[0] + 1]
+'''
+breaks = "every robot is driven with the measured speed of robot 0"
+
+[[mutation]]
+row = "PHY-25"
+tests = [
+  "tests/test_audit_phy.py::test_an_arm_on_its_way_up_strikes_the_trench_from_0_175",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            if float(self._wrist.u[i]) <= u_safe:
+'''
+new = '''
+            if float(self._wrist.u[i]) <= 0.8 * u_safe:
+'''
+breaks = "an arm from 0.14 strikes the trench, though it clears it up to 0.175"
+
+[[mutation]]
+row = "PHY-26"
+tests = [
+  "tests/test_wrist.py::test_the_ten_measured_transits_are_reproduced",
+  "tests/test_wrist.py::test_the_four_routine_moves_land_on_their_measured_times",
+]
+file = "pwrdrive/dynamics/wrist.py"
+old = '''
+np.clip(dw / p.tau, -a_lim, a_lim)'''
+new = '''
+np.clip(dw / (2.0 * p.tau), -a_lim, a_lim)'''
+breaks = "the arm follows its rate command with twice the lag"
+
+[[mutation]]
+row = "PHY-27"
+tests = [
+  "tests/test_bump_terrain.py::test_crossing_costs_real_time_against_matched_flat_carpet",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+WHEEL_SOLREF = 0.12
+'''
+new = '''
+WHEEL_SOLREF = 0.02
+'''
+breaks = "the wheels are rigid, so a crossing is hard on the robot"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+{"warmstart": "enable" if s.warmstart else "disable"}'''
+new = '''
+{"warmstart": "disable"}'''
+breaks = "the solver starts every step from zero"
+
+[[mutation]]
+row = "PHY-35"
+tests = [
+  "tests/test_audit_phy.py::test_the_built_model_runs_the_pinned_solver",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    jacobian: str = "sparse"
+'''
+new = '''
+    jacobian: str = "dense"
+'''
+breaks = "the solver uses the dense Jacobian"

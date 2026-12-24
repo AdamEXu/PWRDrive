@@ -1,10 +1,17 @@
 """Robot camera mounts + perspective feed rendering (DESIGN §5, step 5 deliverable 4).
 
-Four OV2311 cameras per robot at the real mounts, rendered offscreen at 800x600 for
-the side-panel feeds. This module is the ``render``-side home for everything
-camera-feed: the mount reconciliation (below), the MJCF camera element data, the
-fovy-from-intrinsics math, and the offscreen ``FeedRenderer``. Core stays display-free
-— the camera MJCF elements are data emitted by ``core.model`` from the tables here.
+Camera mounts per robot, rendered offscreen for the side-panel feeds. This module is
+the ``render``-side home for everything camera-feed: the mount reconciliation (below),
+the MJCF camera element data, the fovy-from-intrinsics math, and the offscreen
+``FeedRenderer``. Core stays display-free — the camera MJCF elements are data emitted
+by ``core.model`` from the tables here.
+
+Two rigs, selected by ``PWRDRIVE_CAMERA_RIG`` (see ``perception.calibration``):
+``ov2311_4cam`` (default) is the four monochrome 800x600 cameras robot_code.md
+describes; ``ar0234_5cam`` is the five colour 1920x1200 AR0234 modules the team owns.
+``AR0234_MOUNTS`` marks each mount AS_BUILT or PROPOSED — four of the five sit on
+plates that physically exist, the fifth does not. ``docs/camera_hardware.md`` holds the
+optics derivation, the coverage consequences and the mount-height study.
 
 Camera-mount reconciliation (the milestone gate, DESIGN §5 / §10)
 ----------------------------------------------------------------
@@ -55,19 +62,19 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
-# --- Camera intrinsics (robot_code.md §3, active A-bot OV2311 cameras) ---------------
-# K = [[fx, 0, cx], [0, fy, cy], [0, 0, 1]]; resolution 800x600. fovy is derived from
-# fy + image height (see fovy_from_intrinsics); do NOT hardcode the angle.
-CAMERA_RES = (800, 600)  # (width, height) px
+from pwrdrive.perception.calibration import (
+    ACTIVE_RIG,
+    CALIB_RES,
+    CAMERA_CALIB,
+    ar0234_calib,
+)
 
-# fy per camera (K[1][1]); the others are within ~0.5% so the shared 600px height
-# yields ~66.8 deg vertical fovy for all four.
-_CAMERA_FY = {
-    "front_left": 455.171,
-    "front_right": 454.6447,
-    "rear_left": 457.1069,
-    "rear_right": 456.5886,
-}
+# --- Camera intrinsics ---------------------------------------------------------------
+# K = [[fx, 0, cx], [0, fy, cy], [0, 0, 1]] at CAMERA_RES. fovy is derived from fy +
+# image height (see fovy_from_intrinsics); do NOT hardcode the angle.
+CAMERA_RES = CALIB_RES  # (width, height) px of the ACTIVE rig
+
+_CAMERA_FY = {n: float(c.K[1, 1]) for n, c in CAMERA_CALIB.items()}
 
 # --- Config extrinsics (robot-code frame; robot_code.md §3) --------------------------
 # (x_forward, y_left, yaw_rad). z and pitch absent in config (2D pose stack).
@@ -94,8 +101,46 @@ CAMERA_PLATE = {
     "rear_left": "B",  # unmatched camera borrows its pair (rear) plate's height
 }
 
+# --- AR0234 (B0495) five-camera rig --------------------------------------------------
+# STATUS is the whole point of this table. Only claim a mount the robot actually has.
+#
+#   AS_BUILT   the plate exists and the pose is the reconciled robot-code + CAD pose
+#              above. Fitting an AR0234 to it is a sensor swap, not a re-mount. The
+#              swap itself is REPORTED, not verified in this repo — nothing in
+#              robot_code.md or the CAD has been updated to AR0234.
+#   PROPOSED   no such plate exists. rear_left_out is a NEW bracket; its x/y/yaw come
+#              from belief/sensor.PROPOSED_MOUNTS, whose aim was optimised against a
+#              98 deg HFOV this lens does not have (docs/camera_hardware.md §4), so
+#              treat the AIM as provisional even if the position is buildable.
+#
+# The B0495 board is 34x34 mm against the B0322's 38x38, so the bare board fits the
+# existing plates; the enclosure variant B0495C has not been dimensioned here.
+AR0234_MOUNTS = (
+    # name, x, y, z above carpet, yaw_deg, pitch_deg, status
+    ("front_left", 0.0813, 0.324, 0.4747, 45.000, 0.0, "AS_BUILT"),
+    ("front_right", 0.1360, -0.324, 0.4937, -52.904, 0.0, "AS_BUILT"),
+    ("rear_left", -0.0813, 0.324, 0.2527, 135.000, 0.0, "AS_BUILT"),
+    ("rear_right", -0.2970, -0.297, 0.2527, 225.000, 0.0, "AS_BUILT"),
+    ("rear_left_out", -0.3400, 0.260, 0.3800, 202.600, 0.0, "PROPOSED"),
+)
+
+MOUNT_STATUS = {m[0]: m[6] for m in AR0234_MOUNTS}
+
+# Hard ceiling on any mount height: the TRENCH clear opening
+# (assets/field/rebuilt_2026.toml, trench ceiling_z = 0.5652 m). A camera above this
+# cannot be driven under the trench, and RobotParams.robot_height = 0.5 exists for the
+# same reason. "Hardware is not a constraint" does not lift this one — the FIELD sets it.
+TRENCH_CEILING_Z = 0.5652
+# Stowed-intake exclusion: the intake flips up to the turret and occupies the front
+# above ~0.5 m (belief/sensor.py:70-73), so a FRONT camera above this stares into it.
+# The bound is the highest front plate that demonstrably clears it today — Plate C.
+FRONT_MOUNT_Z_MAX = 0.4937
+
 # Fixed camera order for the feed panel (top-to-bottom).
-CAMERA_ORDER = ("front_left", "front_right", "rear_left", "rear_right")
+OV2311_CAMERA_ORDER = ("front_left", "front_right", "rear_left", "rear_right")
+AR0234_CAMERA_ORDER = tuple(m[0] for m in AR0234_MOUNTS)
+CAMERA_ORDER = (OV2311_CAMERA_ORDER if ACTIVE_RIG == "ov2311_4cam"
+                else AR0234_CAMERA_ORDER)
 
 
 def fovy_from_intrinsics(fy: float, image_height: int) -> float:
@@ -181,11 +226,11 @@ def _mat_to_quat(m: np.ndarray) -> tuple[float, float, float, float]:
     return (w, x, y, z)
 
 
-def reconciled_mounts() -> dict[str, CameraMount]:
-    """The four reconciled camera mounts (see module docstring). Final mount =
+def ov2311_mounts() -> dict[str, CameraMount]:
+    """The four reconciled OV2311 mounts (see module docstring). Final mount =
     config (x, y, yaw) + CAD-derived z + pitch 0."""
     mounts: dict[str, CameraMount] = {}
-    for name in CAMERA_ORDER:
+    for name in OV2311_CAMERA_ORDER:
         x, y, yaw = _CONFIG_EXTRINSICS[name]
         plate = CAD_PLATES[CAMERA_PLATE[name]]
         z = plate[2]
@@ -199,6 +244,31 @@ def reconciled_mounts() -> dict[str, CameraMount]:
             fovy_deg=fovy_degrees(name),
         )
     return mounts
+
+
+def ar0234_mounts(raise_to: float | dict[str, float] | None = None,
+                  pitch_deg: float | dict[str, float] = 0.0) -> dict[str, CameraMount]:
+    """The five AR0234 mounts. ``raise_to`` overrides mount height (a PROPOSED change —
+    see ``docs/camera_hardware.md`` §5); ``pitch_deg`` overrides plate pitch."""
+    ref = ar0234_calib()["front_left"]
+    fovy = math.degrees(fovy_from_intrinsics(float(ref.K[1, 1]), ref.height))
+    mounts: dict[str, CameraMount] = {}
+    for name, x, y, z, yaw_deg, plate_pitch, _status in AR0234_MOUNTS:
+        if isinstance(raise_to, dict):
+            z = raise_to.get(name, z)
+        elif raise_to is not None:
+            z = raise_to
+        p = pitch_deg.get(name, plate_pitch) if isinstance(pitch_deg, dict) else (
+            pitch_deg or plate_pitch)
+        mounts[name] = CameraMount(name=name, x=x, y=y, z=z,
+                                   yaw=math.radians(yaw_deg),
+                                   pitch=math.radians(p), fovy_deg=fovy)
+    return mounts
+
+
+def reconciled_mounts() -> dict[str, CameraMount]:
+    """Mounts of the ACTIVE rig, keyed by camera name."""
+    return ov2311_mounts() if ACTIVE_RIG == "ov2311_4cam" else ar0234_mounts()
 
 
 def camera_name(robot_index: int, cam: str) -> str:

@@ -1,0 +1,583 @@
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+playing = not playing'''
+new = '''
+playing = True'''
+breaks = "SPACE plays but no longer pauses"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = max(0, tick - 1)
+                    playing = False'''
+new = '''
+tick = max(0, tick - 1)'''
+breaks = "LEFT no longer pauses a replay that is playing"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = max(0, tick - 1)'''
+new = '''
+tick = max(0, tick - 2)'''
+breaks = "LEFT goes back two rows"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = min(nt - 1, tick + 1)
+                    playing = False'''
+new = '''
+tick = min(nt - 1, tick + 1)'''
+breaks = "RIGHT no longer pauses a replay that is playing"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = min(nt - 1, tick + 1)'''
+new = '''
+tick = min(nt - 2, tick + 1)'''
+breaks = "RIGHT cannot stand on the last row"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = min(nt - 1, tick + 50)'''
+new = '''
+tick = min(nt - 1, tick + 60)'''
+breaks = "UP jumps 1.2 s"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = min(nt - 1, tick + 50)'''
+new = '''
+tick = min(nt - 1, tick + 50)
+                    playing = False'''
+breaks = "UP pauses a replay that is playing"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = max(0, tick - 50)'''
+new = '''
+tick = max(0, tick - 10)'''
+breaks = "DOWN jumps 0.2 s"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+elif event.key == pygame.K_HOME:
+                    tick = 0'''
+new = '''
+elif event.key == pygame.K_HOME:
+                    tick = 1'''
+breaks = "HOME does not reach the first row"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+elif event.key == pygame.K_END:
+                    tick = nt - 1'''
+new = '''
+elif event.key == pygame.K_END:
+                    tick = nt - 2'''
+breaks = "END does not reach the last row"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+speed_i = min(len(_SPEEDS) - 1, speed_i + 1)'''
+new = '''
+speed_i = (speed_i + 1) % len(_SPEEDS)'''
+breaks = "] at 4x wraps to 0.25x"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+speed_i = max(0, speed_i - 1)'''
+new = '''
+speed_i = max(1, speed_i - 1)'''
+breaks = "[ cannot reach 0.25x"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+if event.key == pygame.K_ESCAPE:
+                    running = False'''
+new = '''
+if event.key == pygame.K_ESCAPE:
+                    playing = False'''
+breaks = "ESC pauses and does not quit"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+            frac += _SPEEDS[speed_i]
+'''
+new = '''
+            frac += max(1.0, _SPEEDS[speed_i])
+'''
+breaks = "slow motion plays at 1x while the hint says 0.25x"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+                tick = nt - 1
+                playing = False'''
+new = '''
+                tick = 0'''
+breaks = "playing past the end starts over and does not stop"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+            f"[{state} {_SPEEDS[speed_i]:g}x]'''
+new = '''
+            f"[{state} 1x]'''
+breaks = "the hint does not show the speed"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_every_replay_key_under_the_dummy_driver"]
+file = "pwrdrive/app/replay.py"
+old = '''
+clock.tick(60)'''
+new = '''
+clock.tick(30)'''
+breaks = "everything plays at half speed"
+
+[[mutation]]
+row = "REC-06"
+tests = ["tests/test_replay_keys.py::test_today_c_changes_nothing_although_the_viewer_documents_a_feed_panel"]
+file = "pwrdrive/app/replay.py"
+old = '''
+elif event.key == pygame.K_RIGHTBRACKET:'''
+new = '''
+elif event.key in (pygame.K_RIGHTBRACKET, pygame.K_c):'''
+breaks = "C changes the speed"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+    2: (70, 180, 110),'''
+new = '''
+    2: (110, 190, 90),'''
+breaks = "SHIFT 1 cannot be told from SHIFT 2"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+period = int(reader.state_at(tick).match.period)'''
+new = '''
+period = int(reader.state_at(tick).match.shift)'''
+breaks = "the bar is coloured by the shift number and not by the period"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+tick = min(int(x / width * nt), nt - 1)'''
+new = '''
+tick = min(x, nt - 1)'''
+breaks = "the bar covers a row a pixel and not the whole session"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+bar_h = 14'''
+new = '''
+bar_h = 20'''
+breaks = "the bar covers more of the picture"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+px = int(np.clip(playhead, 0.0, 1.0) * (w - 1))'''
+new = '''
+px = int(np.clip(playhead, 0.0, 1.0) * (w - 1) * 0.98)'''
+breaks = "the playhead falls behind the bar"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+_draw_timeline(rgb, strip, tick / max(nt - 1, 1))'''
+new = '''
+_draw_timeline(rgb, strip, 0.0)'''
+breaks = "the playhead does not move"
+
+[[mutation]]
+row = "REC-07"
+tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
+file = "pwrdrive/app/replay.py"
+old = '''
+frame[max(0, y0 - 4) : h, max(0, px - 1) : min(w, px + 2)] = (255, 255, 255)'''
+new = '''
+frame[max(0, y0 - 4) : h, 0 : min(w, px + 2)] = (255, 255, 255)'''
+breaks = "the playhead wipes out the bar behind it"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+tags.set(self._tags_visible)'''
+new = '''
+tags.set(True)'''
+breaks = "the switch does nothing"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+self._model.geom_group[gid] = orig if visible else 3'''
+new = '''
+self._model.geom_group[gid] = 3'''
+breaks = "hidden tags never come back"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+name.startswith("tag") and'''
+new = '''
+name.startswith("tag2") and'''
+breaks = "only tags 2 and 20 to 29 are hidden"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+name.startswith("tag") and name.endswith("_panel")'''
+new = '''
+name.startswith(("tag", "vis"))'''
+breaks = "the drawn field vanishes together with the tags"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+self.export.set_tags_visible(visible)'''
+new = '''
+self.export.set_tags_visible(True)'''
+breaks = "the switch of the stack does not reach the export"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_tag_kill_switch_removes_tags_from_exported_pixels_only"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+model = copy.deepcopy(self._sim.model)'''
+new = '''
+model = self._sim.model'''
+breaks = "the switch writes into the sim's own model"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_headless_run_hides_the_tags_from_t_off_until_t_on"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+stack.set_tags_visible(not (t_off <= t < t_on))'''
+new = '''
+stack.set_tags_visible(t < t_off)'''
+breaks = "the tags do not come back at t_on"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_headless_run_hides_the_tags_from_t_off_until_t_on"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+stack.set_tags_visible(not (t_off <= t < t_on))'''
+new = '''
+stack.set_tags_visible(not (t_off < t < t_on))'''
+breaks = "the tags go one tick late"
+
+[[mutation]]
+row = "PER-03"
+tests = ["tests/test_gap_perception.py::test_headless_run_hides_the_tags_from_t_off_until_t_on"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+stack.set_tags_visible(not (t_off <= t < t_on))'''
+new = '''
+stack.set_tags_visible(t_off <= t < t_on)'''
+breaks = "the tags are hidden outside the window and shown in it"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+counters[f"cam:{cam}"] = float(cs["sent"])'''
+new = '''
+counters[f"cam:{cam}"] = float(cs["errors"])'''
+breaks = "frames/s counts failures and stays at 0"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+{cam.split('_')[0][0]}{cam.split('_')[1][0]}:{rate(f'cam:{cam}'):.0f}'''
+new = '''
+{cam.split('_')[0][0]}{cam.split('_')[1][0]}:{rate('cam:front_left'):.0f}'''
+breaks = "every camera shows the rate of front_left"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+"tags": float(b["tags_received"])'''
+new = '''
+"tags": float(b["poses_received"])'''
+breaks = "tags/s shows the poses"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+"poses": float(b["poses_received"])'''
+new = '''
+"poses": float(b["tags_received"])'''
+breaks = "poses/s shows the tags"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+"odom": float(b["odometry_sent"])'''
+new = '''
+"odom": float(b["odometry_dropped"])'''
+breaks = "odom/s shows what was dropped"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+return (counters.get(key, 0.0) - prev[1].get(key, 0.0)) / dt'''
+new = '''
+return counters.get(key, 0.0) / dt'''
+breaks = "a rate counts everything since the start"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+return (counters.get(key, 0.0) - prev[1].get(key, 0.0)) / dt'''
+new = '''
+return counters.get(key, 0.0) - prev[1].get(key, 0.0)'''
+breaks = "counts are printed as rates"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+        self._status_prev = (now, counters)
+'''
+new = '''
+        self._status_prev = self._status_prev or (now, counters)
+'''
+breaks = "rates are averaged since the first line and not since the last"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+"never" if age is None else f"{age * 1000:.0f}ms"'''
+new = '''
+"never" if age is None else f"{age * 100:.0f}ms"'''
+breaks = "the pose age is ten times too small"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+age = b["last_pose_age_s"]'''
+new = '''
+age = b["last_pose_age_s"] and dt'''
+breaks = "the pose age is the time since the last line"
+
+[[mutation]]
+row = "PER-04"
+tests = ["tests/test_gap_perception.py::test_status_line_reports_frames_tags_poses_rates_age_and_link"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+conn = "up" if b["connected"] else "DOWN"'''
+new = '''
+conn = "up" if self._started else "DOWN"'''
+breaks = "a lost link still reads up"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+pygame.image.save(surf, str(path))'''
+new = '''
+pass'''
+breaks = "no strip is written (this one survived the first audit)"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+self._frames.append(self._r.render().copy())'''
+new = '''
+self._frames.append(np.zeros((220, 420, 3), np.uint8))'''
+breaks = "the strips are black"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+self._frames.append(self._r.render().copy())'''
+new = '''
+self._frames.append(self._frames[0] if self._frames else self._r.render().copy())'''
+breaks = "every frame of a strip is the first one"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+strip = np.hstack(self._frames)'''
+new = '''
+strip = np.hstack(self._frames[1:])'''
+breaks = "a strip lacks its first frame"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+stop_t = (t + 1) * TICK'''
+new = '''
+stop_t = float(t + 1)'''
+breaks = "the stop time is printed in ticks"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+stop_d = float(np.linalg.norm(s.robot_pose[0, :2] - rel_pos))'''
+new = '''
+stop_d = float(np.linalg.norm(s.robot_pose[0, :2] - rel_pos)) * 1.25'''
+breaks = "the stop distance is a quarter too long, still in its bounds, and no longer that of the picture"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+settle_t = elapsed'''
+new = '''
+settle_t = settle_t'''
+breaks = "the settle time stays nan"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+dt.apply_substep(sim._data, sim._last_controls, sim._dt)'''
+new = '''
+None'''
+breaks = "the push is read without asking the drive for it"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_png_strips_and_metrics"]
+file = "scripts/feel_check.py"
+old = '''
+"mean_push_N": float(np.mean(forces))'''
+new = '''
+"mean_push_kN": float(np.mean(forces))'''
+breaks = "a metric is renamed"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_where_out_says_and_only_numbers_with_no_png"]
+file = "scripts/feel_check.py"
+old = '''
+png = not args.no_png'''
+new = '''
+png = True'''
+breaks = "--no-png still draws"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_feel_check_writes_where_out_says_and_only_numbers_with_no_png"]
+file = "scripts/feel_check.py"
+old = '''
+m = fn(args.out, png)'''
+new = '''
+m = fn(Path("."), png)'''
+breaks = "--out is ignored"
+
+[[mutation]]
+row = "PRF-05"
+tests = ["tests/test_feel_check_script.py::test_today_feel_check_as_shipped_stops_at_its_first_start_pose"]
+file = "scripts/feel_check.py"
+old = '''
+sim = _sim((5.3, 1.0, 0.0))'''
+new = '''
+sim = _sim((6.4, 1.0, 0.0))'''
+breaks = "not a regression but the repair: the script runs as shipped, and this pin must go"

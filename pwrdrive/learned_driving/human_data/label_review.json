@@ -1,0 +1,11 @@
+{
+ "how": "30 random development labels each (10 per season), drawn by review.py after that label's rule was fixed, judged by one AI agent looking at the contact sheets. There is no ground truth. 'wrong' lists the panels that were wrong or that could not be told.",
+ "stop": {"seed": 3, "judged": 30, "wrong": [2, 19, 28], "why": "momentary slow-downs in a curve"},
+ "trip": {"seed": 2, "judged": 30, "wrong": [7], "why": "starts with dithering in place"},
+ "cycle": {"seed": 2, "judged": 30, "wrong": [5, 8, 9, 12, 14, 21], "why": "2022: passes the hub without a visible stop; later seasons: two round trips joined into one"},
+ "around_structure": {"seed": 3, "judged": 30, "wrong": [6, 25], "why": "wandering; grazes a corner within the registration error"},
+ "around_robot": {"seed": 2, "judged": 30, "wrong": [5, 7, 10, 13], "why": "turns near the other robot rather than round it. By the chance test about half of the rest would have bent the same way anyway"},
+ "follow": {"seed": 2, "judged": 30, "wrong": [5, 13, 18], "why": "side by side rather than behind"},
+ "defend": {"seed": 5, "judged": 30, "wrong": [2, 7, 11, 13, 29, 30], "why": "short parallel drives, or unclear which of the two defends"},
+ "contest": {"seed": 2, "judged": 30, "wrong": [16, 24, 27], "why": "parallel drives to the same place"}
+}

@@ -1,0 +1,10 @@
+# The 2025 REEFSCAPE boundary with nothing inside it: the first stage of the learned-driving
+# curriculum. Dimensions and sources are those of reefscape_2025.toml.
+
+name = "open"
+units = "in"
+
+boundary = [
+    [69.089, 0.0], [621.787, 0.0], [690.876, 50.173], [690.876, 266.827],
+    [621.787, 317.0], [69.089, 317.0], [0.0, 266.827], [0.0, 50.173],
+]

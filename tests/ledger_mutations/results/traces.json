@@ -1,0 +1,617 @@
+{
+ "package": "traces",
+ "mutations": [
+  {
+   "key": "97da57a3741d5ff5",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "a wheel keeps part of its support 5 cm above the ground, not 5 mm",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_box_wheel_rays_equal_the_recorded_ones": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the box build left the trace of a22e8e9 at (tick, value): [(9, 'support'), (77, 'bus_voltage'), (77, 'pose'), (77, 'quat'), (77, 'state_digest'), (77, 'stator_current'), (77, 'vel'), (77, 'wheel_speed'), (77, 'z'), (78, 'ray_distance')]\nassert not [(9, 'support'), (77, 'bus_voltage'), (77, 'pose'), (77, 'quat'), (77, 'state_digest'), (77, 'stator_current'), ...]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 3.2
+  },
+  {
+   "key": "e889cb7fe783f732",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the wheel rays see the robot's own box, so a hanging wheel counts as supported",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:96: assert (np.sort(support[crest, 0]) == [0, 0, 1, 1]).all(axis=1).mean() > 0.95",
+     "message": "AssertionError: assert np.float64(0.0) > 0.95\n +  where np.float64(0.0) = <built-in method mean of numpy.ndarray object at 0x1235c0f90>()\n +    where <built-in method mean of numpy.ndarray object at 0x1235c0f90> = array([False, False, False, False, False, False, False, False, False,\\n       False, False, False, False, False, False,...False, False, False, False,\\n       False, False, False, False, False, False, False, False, False,\\n       False, False]).mean\n +      where array([False, False, False, False, False, False, False, False, False,\\n       False, False, False, False, False, False,...F"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 2.7
+  },
+  {
+   "key": "c3fd06d2ad82bdbc",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "a wheel in the air keeps a quarter of its traction",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:96: assert (np.sort(support[crest, 0]) == [0, 0, 1, 1]).all(axis=1).mean() > 0.95",
+     "message": "AssertionError: assert np.float64(0.0) > 0.95\n +  where np.float64(0.0) = <built-in method mean of numpy.ndarray object at 0x128239110>()\n +    where <built-in method mean of numpy.ndarray object at 0x128239110> = array([False, False, False, False, False, False, False, False, False,\\n       False, False, False, False, False, False,...False, False, False,\\n       False, False, False, False, False, False, False, False, False,\\n       False, False, False]).mean\n +      where array([False, False, False, False, False, False, False, False, False,\\n       False, False, False, False, False, False,...F"
+    },
+    "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[drive]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:255: assert events == [fired, captured, extaked]",
+     "message": "AssertionError: assert [[65, 101, 124], [], []] == [[65, 103, 126], [], []]\n  \n  At index 0 diff: [65, 101, 124] != [65, 103, 126]\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_0p5]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the box build left the trace of a22e8e9 at (tick, value): [(233, 'bus_voltage'), (233, 'pose'), (233, 'quat'), (233, 'state_digest'), (233, 'stator_current'), (233, 'vel'), (233, 'wheel_speed'), (233, 'z')]\nassert not [(233, 'bus_voltage'), (233, 'pose'), (233, 'quat'), (233, 'state_digest'), (233, 'stator_current'), (233, 'vel'), ...]"
+    },
+    "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[bottom_1p0]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:292: assert p0.bump_outcome(trace) == outcome",
+     "message": "AssertionError: assert ('CROSSED', 179) == ('CROSSED', 181)\n  \n  At index 1 diff: 179 != 181\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_the_old_box_recording_holds_a_shot_a_capture_and_a_hit_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:198: assert (result[\"ticks\"], result[\"ticks_that_differ\"]) == (320, 0), result",
+     "message": "AssertionError: {'ticks': 320, 'ticks_that_differ': 150, 'first_tick_that_differs': 170, 'fields_there': ['robot_pose', 'robot_quat', 'robot_vel', 'robot_z'], ...}\nassert (320, 150) == (320, 0)\n  \n  At index 1 diff: 150 != 0\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_the_old_cad_recording_leaves_its_track_at_tick_0_on_the_box_build": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:222: assert result == about[\"resimulated\"][\"on the box build\"]",
+     "message": "AssertionError: assert {'ticks': 320...obot_z'], ...} == {'ticks': 320...obot_z'], ...}\n  \n  Omitting 7 identical items, use -vv to show\n  Differing items:\n  {'largest_position_m': 0.10031760051943252} != {'largest_position_m': 0.28717867886159476}\n  {'largest_speed_mps': 0.7238073943204151} != {'largest_speed_mps': 1.1219003339502038}\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 10.4
+  },
+  {
+   "key": "ae3b942be6595a2c",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the rays stop at colliders only: half of the split lands and nobody says so",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_cad_wheel_rays_equal_the_recorded_ones_until_f_split": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the CAD build left the trace of a22e8e9 at (tick, value): [(0, 'geom_names'), (0, 'ray_distance'), (0, 'ray_geom'), (0, 'support'), (9, 'pose'), (9, 'quat'), (9, 'state_digest'), (9, 'stator_current'), (9, 'vel'), (9, 'wheel_speed'), (9, 'z'), (10, 'bus_voltage')]\nassert not [(0, 'geom_names'), (0, 'ray_distance'), (0, 'ray_geom'), (0, 'support'), (9, 'pose'), (9, 'quat'), ...]"
+    },
+    "tests/test_p0_traces.py::test_cad_support_stays_full_on_the_crest_and_on_the_balls_until_f_split": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:116: assert own.all(), f\"robot {robot}: {(~own).sum()} rays got past its drawn chassis\"",
+     "message": "AssertionError: robot 0: 1320 rays got past its drawn chassis\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x12ec80150>()\n +    where <built-in method all of numpy.ndarray object at 0x12ec80150> = array([[False, False, False, False],\\n       [False, False, False, False],\\n       [False, False, False, False],\\n       ...False, False, False, False],\\n       [False, False, False, False],\\n       [False, False, False, False]], shape=(330, 4)).all"
+    },
+    "tests/test_p0_traces.py::test_no_cad_wheel_ray_ends_on_a_drawn_mesh": {
+     "caught": true,
+     "how": "known defect",
+     "line": "known defect F-SPLIT (known_defects/traces.toml): this test passes now. If the defect is fixed, take the entry out of the list",
+     "message": "known defect F-SPLIT (known_defects/traces.toml): this test passes now. If the defect is fixed, take the entry out of the list"
+    },
+    "tests/test_p0_traces.py::test_the_old_cad_recording_resimulates_on_the_cad_build_until_f_split": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:231: assert (result[\"ticks\"], result[\"ticks_that_differ\"]) == (320, 0), result",
+     "message": "AssertionError: {'ticks': 320, 'ticks_that_differ': 150, 'first_tick_that_differs': 170, 'fields_there': ['robot_pose', 'robot_quat', 'robot_vel', 'robot_z'], ...}\nassert (320, 150) == (320, 0)\n  \n  At index 1 diff: 150 != 0\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[crawl_onto_the_crest]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the cad build left the trace of a22e8e9 at (tick, value): [(230, 'pose'), (230, 'state_digest'), (230, 'vel'), (230, 'z')]\nassert not [(230, 'pose'), (230, 'state_digest'), (230, 'vel'), (230, 'z')]"
+    },
+    "tests/test_p0_traces.py::test_a_cad_session_is_the_box_session[full_throttle_no_balls]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:432: assert first is None, f\"the builds part at tick {first} and end up {gap:.4f} m apart\"",
+     "message": "AssertionError: the builds part at tick 0 and end up 0.0217 m apart\nassert 0 is None"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 7.3
+  },
+  {
+   "key": "874fb375983a5a95",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the CAD build no longer runs a forward pass after each tick: the other half of the split",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_a_cad_session_reaches_the_recorded_states_until_f_split[blue_two]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:389: assert not wrong, f\"{case.id} after {tick} ticks: {wrong}\"",
+     "message": "AssertionError: blue_two after 90 ticks: ['joint_qpos', 'turret', 'robot_pose', 'robot_z', 'robot_quat', 'hopper', 'fuel_pos', 'state_digest']\nassert not ['joint_qpos', 'turret', 'robot_pose', 'robot_z', 'robot_quat', 'hopper', ...]"
+    },
+    "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[open_carpet]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the cad build left the trace of a22e8e9 at (tick, value): [(1, 'pose'), (1, 'state_digest'), (1, 'vel'), (3, 'z')]\nassert not [(1, 'pose'), (1, 'state_digest'), (1, 'vel'), (3, 'z')]"
+    },
+    "tests/test_p0_traces.py::test_the_rays_and_the_forward_pass_are_the_whole_difference_until_f_split": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the cad, rays on colliders only build left the trace of a22e8e9 at (tick, value): [(1, 'pose')]\nassert not [(1, 'pose')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 10.4
+  },
+  {
+   "key": "39c9674f3db964dc",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the two builds are one, as after F-SPLIT, while F-SPLIT is not recorded as landed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[full_throttle]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the cad build left the trace of a22e8e9 at (tick, value): [(0, 'pose'), (0, 'state_digest'), (0, 'vel'), (0, 'z')]\nassert not [(0, 'pose'), (0, 'state_digest'), (0, 'vel'), (0, 'z')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 9.3
+  },
+  {
+   "key": "2f565b3268cdd78d",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "commands skip the latency queue, so the one sent before the start no longer leaks",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase[strict]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:147: assert held_in_auto(trace) == leaked",
+     "message": "AssertionError: assert [50] == [50, 51]\n  \n  Right contains one more item: 51\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase[strict_from_reset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:147: assert held_in_auto(trace) == leaked",
+     "message": "AssertionError: assert [0] == [1]\n  \n  At index 0 diff: 0 != 1\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_no_held_command_is_applied_in_a_strict_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:173: assert not leaked, f\"2.5 m/s of the driver applied on AUTO ticks {leaked}\"",
+     "message": "AssertionError: 2.5 m/s of the driver applied on AUTO ticks [50]\nassert not [50]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 8.1
+  },
+  {
+   "key": "17668fed43784623",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "a driver without an auton drives through a strict AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_strict_lockout_leaks_the_recorded_commands_until_f_phase[strict_no_auton]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:147: assert held_in_auto(trace) == leaked",
+     "message": "AssertionError: assert [50, 51] == [50]\n  \n  Left contains one more item: 51\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 1.4
+  },
+  {
+   "key": "1063c2acd8dcb1ac",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the auton keeps the robot after AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_driver_has_the_robot_again_when_the_strict_auto_is_over": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:158: assert (applied[52:1050] != 2.5).all() and (applied[1052:] == 2.5).all()",
+     "message": "AssertionError: assert (np.True_ and np.False_)\n +  where np.True_ = <built-in method all of numpy.ndarray object at 0x10c4db750>()\n +    where <built-in method all of numpy.ndarray object at 0x10c4db750> = array([-8.85288656e-01, -9.35616222e-01, -9.83662274e-01, -1.02790540e+00,\\n       -1.06834560e+00, -1.10498288e+00, -1...0,\\n       -2.76361426e+00, -2.76453991e+00, -2.76569758e+00, -2.76702491e+00,\\n       -2.76847056e+00, -2.76999264e+00]) != 2.5.all\n +  and   np.False_ = <built-in method all of numpy.ndarray object at 0x10c4db5d0>()\n +    where <built-in method all of numpy.ndarray obj"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "2f7332c85718a84b",
+   "row": "-",
+   "file": "pwrdrive/app/cli.py",
+   "breaks": "the sandbox takes the robot away from the driver in AUTO",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_without_the_lockout_the_driver_keeps_the_robot_through_auto": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:164: assert held_in_auto(trace) == list(range(50, 300))",
+     "message": "AssertionError: assert [50, 51] == [50, 51, 52, 53, 54, 55, ...]\n  \n  Right contains 248 more items, first extra item: 52\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/app/cli.py": "f57e671a4bd79854dd34eb721050aee4940e046378db8101b4eedad417937835",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 1.5
+  },
+  {
+   "key": "926b4ddefca778da",
+   "row": "-",
+   "file": "pwrdrive/record/reader.py",
+   "breaks": "the reader hands back the extake column as the intake",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_old_box_recording_holds_a_shot_a_capture_and_a_hit_and_resimulates": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:198: assert (result[\"ticks\"], result[\"ticks_that_differ\"]) == (320, 0), result",
+     "message": "AssertionError: {'ticks': 320, 'ticks_that_differ': 320, 'first_tick_that_differs': 0, 'fields_there': ['fuel_pos', 'fuel_vel', 'robot_feed_dry'], ...}\nassert (320, 320) == (320, 0)\n  \n  At index 1 diff: 320 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/reader.py": "1f1a3fa2da1030be54c83f9e7677ef231aa58ff7677bb4bcacc94f75c98fbf04",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 1.9
+  },
+  {
+   "key": "2eb8284d4ae8cf6f",
+   "row": "-",
+   "file": "pwrdrive/record/schema.py",
+   "breaks": "velocities are written in single precision",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_a_box_recording_made_now_equals_the_old_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:208: assert [k for k in was if was[k] != now[k]] == [], name",
+     "message": "AssertionError: session.parquet\nassert ['robot_vel'] == []\n  \n  Left contains one more item: 'robot_vel'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/schema.py": "2024cd29ddc3702871fe10b4d61c2c80841b38321d13f6ec94204a1a5388ad2b",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 2.5
+  },
+  {
+   "key": "cacf3ddf2c785c1d",
+   "row": "-",
+   "file": "pwrdrive/record/writer.py",
+   "breaks": "the header names the tick after the match start",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_a_box_recording_made_now_equals_the_old_one": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:212: assert now[key] == was[key], key",
+     "message": "AssertionError: match_start_tick\nassert 21 == 20"
+    }
+   },
+   "sha256": {
+    "pwrdrive/record/writer.py": "e283169a1e9492a2bdceba157ed5b3033a25eff217cbc1b88c6727dbfc91c801",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 2.6
+  },
+  {
+   "key": "03dfe0ecc979c75b",
+   "row": "-",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "the feed runs 10% slow, so the preloads leave late",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[fire]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:255: assert events == [fired, captured, extaked]",
+     "message": "AssertionError: assert [[73, 98, 123], [], []] == [[65, 88, 111], [], []]\n  \n  At index 0 diff: [73, 98, 123] != [65, 88, 111]\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 5.0
+  },
+  {
+   "key": "f75f4f561efedfbf",
+   "row": "-",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "a ball has to stay in the mouth one tick longer",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[capture]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:255: assert events == [fired, captured, extaked]",
+     "message": "AssertionError: assert [[162, 185], [56, 58], []] == [[162, 185], [55, 57], []]\n  \n  At index 1 diff: [56, 58] != [55, 57]\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 1.7
+  },
+  {
+   "key": "34df531b5d4dbe42",
+   "row": "-",
+   "file": "pwrdrive/core/intake.py",
+   "breaks": "balls are ejected every sixth tick, not every fifth",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_an_enabled_robot_repeats_its_control_trace[extake]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:255: assert events == [fired, captured, extaked]",
+     "message": "AssertionError: assert [[], [], [0, 6, 12]] == [[], [], [0, 5, 10]]\n  \n  At index 2 diff: [0, 6, 12] != [0, 5, 10]\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/intake.py": "9c798b984937d986d5ae596ace0c917a442e33730579886fe783d3931ab30751",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 5.1
+  },
+  {
+   "key": "aeb2d6708cda42bd",
+   "row": "-",
+   "file": "tests/scenarios/p0_enable_controls.toml",
+   "breaks": "the control stops 4 cm early, out of the ball's reach",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_capture_control_stops_driving_with_the_first_ball_0_1_m_from_the_roller": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:267: assert trace[\"ball_to_mouth\"][sent[-1]] == pytest.approx(0.1, abs=0.005)",
+     "message": "AssertionError: assert np.float64(0....9462322804397) == 0.1 \u00b1 0.005\n  \n  comparison failed\n  Obtained: 0.14269462322804397\n  Expected: 0.1 \u00b1 0.005"
+    }
+   },
+   "sha256": {
+    "tests/scenarios/p0_enable_controls.toml": "43c51291a8dcb9476d76fc04f86c9a2f9632725e83a5377a70799b42d6ebdb08",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "b381c2d4046910f6",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "the frame drags half as hard over the bump",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_1p0]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:292: assert p0.bump_outcome(trace) == outcome",
+     "message": "AssertionError: assert ('CROSSED', 173) == ('CROSSED', 176)\n  \n  At index 1 diff: 173 != 176\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_2p0]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the box build left the trace of a22e8e9 at (tick, value): [(66, 'pose'), (66, 'quat'), (66, 'state_digest'), (66, 'stator_current'), (66, 'vel'), (66, 'wheel_speed'), (66, 'z'), (70, 'bus_voltage')]\nassert not [(66, 'pose'), (66, 'quat'), (66, 'state_digest'), (66, 'stator_current'), (66, 'vel'), (66, 'wheel_speed'), ...]"
+    },
+    "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[top_3p5]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:292: assert p0.bump_outcome(trace) == outcome",
+     "message": "AssertionError: assert ('CROSSED', 78) == ('CROSSED', 79)\n  \n  At index 1 diff: 78 != 79\n  Use -v to get more diff"
+    },
+    "tests/test_p0_traces.py::test_a_bump_crossing_ends_as_recorded[bottom_3p5]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the box build left the trace of a22e8e9 at (tick, value): [(60, 'pose'), (60, 'quat'), (60, 'state_digest'), (60, 'stator_current'), (60, 'vel'), (60, 'wheel_speed'), (60, 'z'), (62, 'bus_voltage'), (62, 'module_setpoint')]\nassert not [(60, 'pose'), (60, 'quat'), (60, 'state_digest'), (60, 'stator_current'), (60, 'vel'), (60, 'wheel_speed'), ...]"
+    },
+    "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[full_throttle_no_balls]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the box build left the trace of a22e8e9 at (tick, value): [(40, 'pose'), (40, 'state_digest'), (40, 'vel'), (40, 'z')]\nassert not [(40, 'pose'), (40, 'state_digest'), (40, 'vel'), (40, 'z')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "559afc35e65dc291",
+   "row": "-",
+   "file": "pwrdrive/control/stick.py",
+   "breaks": "the stick's deadband is 6%",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_flightstick_still_turns_the_stored_reports_into_the_stored_controls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:303: assert p0.bump_stimuli() == {case: about[case][\"controls\"] for case in BUMP}",
+     "message": "AssertionError: assert {'top_0p5': {...: 'TOP'}, ...} == {'top_0p5': {...: 'TOP'}, ...}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'bottom_1p0': {'chassis': [0.97341440094541, 0.0, 0.0], 'intake': True, 'extake': False, 'wrist': 'AUTO'}} != {'bottom_1p0': {'chassis': [1.0000100388301951, 0.0, 0.0], 'intake': True, 'extake': False, 'wrist': 'AUTO'}}\n  {'top_2p0': {'chassis': [1.9840486405672462, 0.0, 0.0], 'intake': False, 'extake': False, 'wrist': 'TOP'}} != {'top_2p0': {'chassis': [2.000006023298117, 0.0, 0.0], 'intake': False, 'extake': False, 'wrist': 'TOP'}}\n  {"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/stick.py": "6c81387c1ea52ebf2edd3036b74db31042de2482634cdb7b8be9e1a4c69a072c",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "7feff4275b1d048f",
+   "row": "-",
+   "file": "pwrdrive/control/flightstick.py",
+   "breaks": "the stow button moved",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_flightstick_still_turns_the_stored_reports_into_the_stored_controls": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:303: assert p0.bump_stimuli() == {case: about[case][\"controls\"] for case in BUMP}",
+     "message": "AssertionError: assert {'top_0p5': {... 'AUTO'}, ...} == {'top_0p5': {...: 'TOP'}, ...}\n  \n  Omitting 2 identical items, use -vv to show\n  Differing items:\n  {'top_3p5': {'chassis': [3.5, 0.0, 0.0], 'intake': False, 'extake': False, 'wrist': 'AUTO'}} != {'top_3p5': {'chassis': [3.5, 0.0, 0.0], 'intake': False, 'extake': False, 'wrist': 'TOP'}}\n  {'top_1p0': {'chassis': [1.0000100388301951, 0.0, 0.0], 'intake': False, 'extake': False, 'wrist': 'AUTO'}} != {'top_1p0': {'chassis': [1.0000100388301951, 0.0, 0.0], 'intake': False, 'extake': False, 'wrist': 'TOP'}}\n  {'top_0p5': {'chassis': [0.50001"
+    }
+   },
+   "sha256": {
+    "pwrdrive/control/flightstick.py": "c319a12c1abfe4776143f1bdfd22209c3cc6fb6712dce8301c7702bcb458ad65",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 0.8
+  },
+  {
+   "key": "e7b9723250252edd",
+   "row": "-",
+   "file": "pwrdrive/core/model.py",
+   "breaks": "the top-down camera sees 1% more of the field",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_recorded_states_still_make_the_recorded_pictures[blue_two]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:356: assert worst <= 2 and share <= 1e-4, f\"{case.id}_{tick} {view}: {worst}, {share:.2%}\"",
+     "message": "AssertionError: blue_two_90 topdown: 220, 43.35%\nassert (220 <= 2)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 3.8
+  },
+  {
+   "key": "431300edf7de7864",
+   "row": "-",
+   "file": "pwrdrive/config/models.py",
+   "breaks": "the driver's eye is 5 cm higher",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_recorded_states_still_make_the_recorded_pictures[red_six]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:356: assert worst <= 2 and share <= 1e-4, f\"{case.id}_{tick} {view}: {worst}, {share:.2%}\"",
+     "message": "AssertionError: red_six_15 driver: 216, 32.25%\nassert (216 <= 2)"
+    }
+   },
+   "sha256": {
+    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 4.7
+  },
+  {
+   "key": "2f41aa593134064c",
+   "row": "-",
+   "file": "pwrdrive/core/sim.py",
+   "breaks": "the drawn turret turns the wrong way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_a_cad_session_reaches_the_recorded_states_until_f_split[red_six]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:389: assert not wrong, f\"{case.id} after {tick} ticks: {wrong}\"",
+     "message": "AssertionError: red_six after 15 ticks: ['joint_qpos']\nassert not ['joint_qpos']"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 4.7
+  },
+  {
+   "key": "490439f75013aa43",
+   "row": "-",
+   "file": "pwrdrive/core/drivetrain.py",
+   "breaks": "a wheel 4 mm above the ground still drives",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[turning_over_the_bump]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_p0_traces.py:51: assert not wrong, f\"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}\"",
+     "message": "AssertionError: the box build left the trace of a22e8e9 at (tick, value): [(42, 'pose'), (42, 'state_digest'), (42, 'vel'), (42, 'z')]\nassert not [(42, 'pose'), (42, 'state_digest'), (42, 'vel'), (42, 'z')]"
+    }
+   },
+   "sha256": {
+    "pwrdrive/core/drivetrain.py": "090b478d2b191b8faa40a98144bc3531a7b571546a4616c96e8a417f53dac3dc",
+    "tests/test_p0_traces.py": "b332bb6b25bf2cbcdbb02668824ce1d7e2c8c91a83868d89aa4ff970a03af5de"
+   },
+   "seconds": 3.0
+  }
+ ]
+}

@@ -78,6 +78,10 @@ class _Obs:
     yaw: float
     hopper: int
     fuel_xy: np.ndarray  # (K, 2) IN_PLAY fuel positions.
+    # Control ticks the intake has run with nothing leaving the turret (State.robot_feed_dry).
+    # The one jam signal the real robot can actually produce — there is no ball sensor and no
+    # fault bit that fires on a jam (intake.py). Defaults 0 for callers that pre-date it.
+    feed_dry: int = 0
     # Whether the match is running (AUTO/TELEOP). A scripted TELEOP source is a "disabled
     # robot" in PRE_MATCH — like a real FRC robot before the match, it outputs zero until the
     # match starts (B2 fix, cold-start review). Defaults True so any caller that pre-dates
@@ -161,6 +165,7 @@ def observe_from_state(state, robot_index: int) -> _Obs:
         hopper=int(state.robot_hopper[robot_index]),
         fuel_xy=fuel_xy,
         match_running=bool(state.match.running),
+        feed_dry=int(getattr(state, "robot_feed_dry", (0,) * (robot_index + 1))[robot_index]),
     )
 
 
@@ -179,9 +184,10 @@ _AUTON_HOLD_X_RED = 16.541 - 2.4
 _AUTON_NUDGE_MAX = 0.9  # m from the start y
 _AUTON_NUDGE_STEP = 0.35  # m per nudge attempt
 # Ticks a shot may stall (path not dropping) before the robot nudges sideways to try to
-# clear a blocked line of sight. 16 ticks ~= 0.32 s: longer than the fire-rate gap (0.25 s
-# at the 4 balls/s default) so a normal auto-fire cadence is never mistaken for a block.
-_AUTON_STALL_TICKS = 16
+# clear a blocked line of sight. Must clear the QUEUE's own inter-shot gap — one ball pitch
+# of feed travel, 0.44 s at the measured feed speed (mechanism.transit_time) — or a healthy
+# cadence reads as a block. 40 ticks = 0.8 s leaves most of a gap in hand.
+_AUTON_STALL_TICKS = 40
 
 # Center line (field mid-x). A blue robot must keep its bumper from going FULLY across it
 # (G403); the near collect target sits a safe margin short of the line on the robot's own
@@ -191,6 +197,14 @@ _CENTER_X = 16.541 / 2.0
 # bumper half-length ~0.457 m, so 0.9 m of standoff means the front face barely reaches the
 # line and the center stays well back). The near neutral-pile edge is ~0.91 m from center.
 _AUTON_COLLECT_STANDOFF = 0.9
+# Unclog reflex. A jam does not clear itself (intake.py) and a path jammed at capacity has
+# no room for the ball that would shove it, so the only way out is the real Unclog button.
+# The floor here is a FULL EMPTY-PATH TRANSIT (2.2 s at the measured feed speed) plus a
+# spin-up: below that the routine unclogs a perfectly healthy ball halfway down the
+# intestine. 200 ticks = 4 s is comfortably past it and still far shorter than a jam lasts.
+# The signal is one the real robot can produce (obs.feed_dry).
+_AUTON_UNCLOG_AFTER = 200
+_AUTON_UNCLOG_TICKS = 12  # extake_interval_ticks is 5, so this ejects two balls.
 
 
 class AutonShootSource:
@@ -210,8 +224,10 @@ class AutonShootSource:
 
     If auto-fire stalls (path not dropping while holding in-zone — a line-of-sight block by a
     robot standing between it and the hub), it steps sideways in y (bounded, alternating,
-    staying in its own zone) to clear the line. Determinism: a pure function of the
-    observation plus small integer nudge/phase counters reset with the robot (no RNG)."""
+    staying in its own zone) to clear the line. If the stall outlasts even that, it reads the
+    jam off ``obs.feed_dry`` and runs Unclog: a jam clears only by being shoved by a newly
+    intaked ball, and a path jammed at capacity has no room for one. Determinism: a pure
+    function of the observation plus small integer counters reset with the robot (no RNG)."""
 
     def __init__(self, robot_params: RobotParams, alliance: str):
         self._rp = robot_params
@@ -232,6 +248,7 @@ class AutonShootSource:
         self._stall = 0
         self._nudge = 0  # signed nudge index; magnitude*step = current y offset.
         self._collecting = False  # True while driving out to grab a ball.
+        self._unclog = 0  # ticks of extake left to run.
 
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
@@ -261,20 +278,30 @@ class AutonShootSource:
         if obs is None:
             return RobotCommand()
 
+        # UNCLOG: the intake has been running with nothing coming out the turret for far
+        # longer than any feed gap, so the path is jammed. Hold still and reverse it out —
+        # a path jammed at capacity has no room left for the ball that would shove it.
+        if self._unclog > 0 or obs.feed_dry >= _AUTON_UNCLOG_AFTER:
+            self._unclog = _AUTON_UNCLOG_TICKS if self._unclog <= 0 else self._unclog - 1
+            self._stall = 0
+            return RobotCommand(extake=True)
+
         # PHASE 2 — path empty: collect from the near pile, then return to fire.
         if obs.hopper <= 0:
             self._prev_hopper = obs.hopper
             self._stall = 0
             self._collecting = True
-            # Drive out toward the nearest IN_PLAY fuel that is still on our own side (never
-            # cross the center line), with the intake running. Fall back to the collect edge.
+            # Drive out toward the nearest IN_PLAY fuel in the CORRIDOR between the hold line
+            # and the collect edge, with the intake running. Fall back to the collect edge.
+            # The corridor, not the whole half: "on our own side" also admits fuel piled
+            # against the robot's own alliance wall BEHIND the start line, and a robot that
+            # picks one of those drives into its own corner, presses on the wall and spends
+            # the rest of AUTO reaching for a ball the wall keeps 0.4 m out of the mouth.
             tx, ty = self._collect_x, (self._start_y or obs.y)
             if obs.fuel_xy is not None and len(obs.fuel_xy):
-                own = obs.fuel_xy[
-                    obs.fuel_xy[:, 0] < self._collect_x
-                    if self._alliance == "blue"
-                    else obs.fuel_xy[:, 0] > self._collect_x
-                ]
+                lo, hi = sorted((self._hold_x, self._collect_x))
+                fx = obs.fuel_xy[:, 0]
+                own = obs.fuel_xy[(fx > lo) & (fx < hi)]
                 if len(own):
                     d2 = (own[:, 0] - obs.x) ** 2 + (own[:, 1] - obs.y) ** 2
                     k = int(np.argmin(d2))

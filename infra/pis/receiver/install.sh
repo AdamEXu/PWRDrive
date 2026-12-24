@@ -16,16 +16,25 @@ echo "[install] receiver -> ${DEST}, device=${DEVICE}, port=${PORT}"
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 sudo mkdir -p "${DEST}"
-# receiver.py + v4l2_out.py are stdlib-only (no venv needed to run the daemon).
-# verify.py (OpenCV) and cscore_verify.py (robotpy-cscore, the real camera path)
-# need a venv so the proof can run in-VM.
+# receiver.py is stdlib-only (it shells out to ffmpeg -- see its docstring for
+# why ffmpeg, not a raw device write, is the writer). verify.py (OpenCV) and
+# cscore_verify.py (robotpy-cscore, the REAL camera path) need a venv so the
+# proof can run in-VM. v4l2_out.py is a kept-for-reference raw-write helper that
+# the receiver no longer uses.
 sudo cp "${SRC}/receiver.py" "${SRC}/v4l2_out.py" \
         "${SRC}/verify.py" "${SRC}/cscore_verify.py" "${DEST}/"
+sudo cp "${SRC}/proof_runner.sh" "${DEST}/proof_runner.sh" 2>/dev/null || true
+
+# ffmpeg is the actual v4l2 writer.
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg
+fi
 
 # Ensure the service account (ubuntu) can open the loopback device.
 sudo usermod -aG video ubuntu || true
 
-# Python venv with OpenCV + robotpy-cscore for the verifiers.
+# Python venv with OpenCV + robotpy-cscore for the verifiers. robotpy-cscore
+# ships a prebuilt aarch64 wheel (cp314) on Ubuntu 26.04 -- no compile needed.
 if [ ! -d "${DEST}/venv" ]; then
   sudo python3 -m venv "${DEST}/venv"
 fi

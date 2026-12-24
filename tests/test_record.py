@@ -19,6 +19,7 @@ from pwrdrive.config.models import (
     FuelConfig,
     IntakeConfig,
     MatchConfig,
+    MechanismConfig,
     RobotEntry,
 )
 from pwrdrive.core.sim import Controls, Sim
@@ -29,12 +30,17 @@ from pwrdrive.record.writer import ParquetRecorder, build_header, default_sessio
 
 def _gameplay_config(seed: int = 5) -> Config:
     """A small config that actually generates captures/shots/recirculation: one scripted
-    blue robot, match auto-started, a small fuel pool so the throughput test is quick."""
+    blue robot, match auto-started, a small fuel pool so the throughput test is quick.
+
+    Jams off: this robot never leaves its own zone, so the only fuel it will ever hold is its
+    preload, and a jam has nothing to shove it (that is the mechanism working — see
+    test_shooting.py). These tests are about the recording, so the shooting path has to run."""
     return Config(
         seed=seed,
         match=MatchConfig(practice_mode=False),
         fuel=FuelConfig(pool_size=120, depot_count=12, chute_count=12, preload=4),
         intake=IntakeConfig(hopper_capacity=8),
+        mechanism=MechanismConfig(jam_intake_rate=0.0, jam_end_rate=0.0),
         robots=(RobotEntry(name="a", alliance=Alliance.BLUE, control=ControlSource.SCRIPTED),),
     )
 
@@ -179,7 +185,7 @@ def test_header_completeness(tmp_path):
     reader = SessionReader(path)
     h = reader.header
     assert h.recording_schema == RECORDING_SCHEMA_V1
-    assert h.state_schema == "STATE_SCHEMA_V4"
+    assert h.state_schema == "STATE_SCHEMA_V7"
     assert h.seed == 99
     assert h.num_robots == cfg.num_robots
     assert h.pool_size == cfg.fuel.pool_size
@@ -247,9 +253,9 @@ def test_events_recorded_and_aligned(tmp_path):
     for t, kinds_at_t in recorded_by_tick.items():
         assert sorted(read_by_tick.get(t, [])) == sorted(kinds_at_t)
 
-    # Payloads parse back to tuples.
+    # Payloads parse back to tuples: (ball, alliance, scored, accurate).
     fired = next(e for e in events if e.kind == "ARRIVAL")
-    assert isinstance(fired.payload, tuple) and len(fired.payload) == 3
+    assert isinstance(fired.payload, tuple) and len(fired.payload) == 4
 
 
 def test_capture_extake_events_synthesized(tmp_path):
@@ -371,3 +377,41 @@ def test_write_throughput_full_pool(tmp_path):
     # Spot-check the last row reconstructs at full width.
     s = reader.state_at(499)
     assert s.fuel_pos.shape == (504, 3)
+
+
+# --------------------------------------------------------------------------------------
+# Ledger REC-03
+# --------------------------------------------------------------------------------------
+
+
+def _with_header(path: Path, **changes) -> Path:
+    import json
+
+    header = path.with_suffix(".header.json")
+    header.write_text(json.dumps(json.loads(header.read_text()) | changes))
+    return path
+
+
+@pytest.mark.build("box")
+def test_reader_rejects_a_wrong_state_schema_apart_from_the_recording_schema(tmp_path):
+    path = tmp_path / "s.parquet"
+    _record_session(_gameplay_config(), path, 5)
+    good = {"recording_schema": "RECORDING_SCHEMA_V1", "state_schema": "STATE_SCHEMA_V7"}
+
+    def refusal(**changes) -> str:
+        _with_header(path, **good | changes)
+        with pytest.raises(SchemaVersionError) as refused:
+            SessionReader(path)
+        return str(refused.value)
+
+    assert SessionReader(_with_header(path, **good)).state_at(4).tick == 5
+
+    for wrong in ("STATE_SCHEMA_V6", "STATE_SCHEMA_V8"):
+        message = refusal(state_schema=wrong)
+        assert f"state schema '{wrong}'" in message
+        assert "STATE_SCHEMA_V7" in message and "RECORDING_SCHEMA" not in message
+
+    for wrong in ("RECORDING_SCHEMA_V0", "RECORDING_SCHEMA_V2"):
+        message = refusal(recording_schema=wrong)
+        assert f"recording schema '{wrong}'" in message
+        assert "RECORDING_SCHEMA_V1" in message and "STATE_SCHEMA" not in message

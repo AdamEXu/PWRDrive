@@ -1,0 +1,1770 @@
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_504_balls_are_staged_24_per_depot_24_per_chute_3_per_robot_and_the_rest_midfield",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    depot_count: int = 24  # per DEPOT'''
+new = '''
+    depot_count: int = 20  # per DEPOT'''
+breaks = "each depot is staged with 20 balls in place of 24"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_504_balls_are_staged_24_per_depot_24_per_chute_3_per_robot_and_the_rest_midfield",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    chute_count: int = 24  # per OUTPOST'''
+new = '''
+    chute_count: int = 20  # per OUTPOST'''
+breaks = "each outpost chute holds 20 balls in place of 24"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_504_balls_are_staged_24_per_depot_24_per_chute_3_per_robot_and_the_rest_midfield",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    path_capacity: int = 3
+'''
+new = '''
+    path_capacity: int = 4
+'''
+breaks = "a robot starts with 4 preloads in place of 3"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_fuel.py::test_staging_counts_and_layout",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    pool_size: int = 504  #'''
+new = '''
+    pool_size: int = 480  #'''
+breaks = "the field has 480 balls in place of 504"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_the_seed_jitters_every_staged_ball_in_both_directions",
+]
+file = "pwrdrive/core/fuel.py"
+old = '''
+        layer_cap = len(cells)
+        jitter = rng.uniform('''
+new = '''
+        layer_cap = len(cells)
+        jitter = np.random.default_rng(0).uniform('''
+breaks = "the neutral pile has the same jitter whatever the seed"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_the_neutral_pile_is_one_layer_over_the_whole_box",
+]
+file = "pwrdrive/core/fuel.py"
+old = '''
+        half_y = fc.neutral_box_wide / 2.0 - self._radius'''
+new = '''
+        half_y = 0.8 * fc.neutral_box_wide / 2.0 - self._radius'''
+breaks = "the neutral pile is a fifth narrower than the box of the manual"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_504_balls_are_staged_24_per_depot_24_per_chute_3_per_robot_and_the_rest_midfield",
+]
+file = "pwrdrive/core/fuel.py"
+old = '''
+                self.chutes[outpost].append(b)'''
+new = '''
+                self.chutes[0].append(b)'''
+breaks = "all 48 chute balls wait at the blue outpost"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_the_seed_jitters_every_staged_ball_in_both_directions",
+]
+file = "pwrdrive/core/fuel.py"
+old = '''
+            x, y = cells[cell]
+            z = self._radius + 0.001 + layer * fc.diameter * 0.95
+            self._activate_ball(data, ball, np.array([x + jitter[k, 0], y + jitter[k, 1], z]))'''
+new = '''
+            x, y = cells[cell]
+            z = self._radius + 0.001 + layer * fc.diameter * 0.95
+            self._activate_ball(data, ball, np.array([x + jitter[k, 0], y, z]))'''
+breaks = "the neutral pile has no jitter across the field"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_audit_game.py::test_the_seed_jitters_every_staged_ball_in_both_directions",
+]
+file = "pwrdrive/core/fuel.py"
+old = '''
+            x, y, z = cells[k % len(cells)]
+            self._activate_ball(data, ball, np.array([x + jitter[k, 0], y + jitter[k, 1], z]))'''
+new = '''
+            x, y, z = cells[k % len(cells)]
+            self._activate_ball(data, ball, np.array([x, y, z]))'''
+breaks = "the depot balls have no jitter"
+
+[[mutation]]
+row = "GAME-01"
+tests = [
+  "tests/test_fuel.py::test_staging_counts_and_layout",
+]
+file = "pwrdrive/core/fuel.py"
+old = '''
+        cx, cy = self._field.center  # box centered on field center; x crosses the line'''
+new = '''
+        cx, cy = self._field.center[0] - 0.3, self._field.center[1]'''
+breaks = "the neutral pile stands 30 cm toward the blue side"
+
+[[mutation]]
+row = "GAME-03"
+tests = [
+  "tests/test_fuel.py::test_settle_quality",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        for _ in range(self._settle_steps):'''
+new = '''
+        for _ in range(self._settle_steps // 4):'''
+breaks = "staging settles for 0.1 s in place of 0.4 s"
+
+[[mutation]]
+row = "GAME-03"
+tests = [
+  "tests/test_fuel.py::test_settle_quality",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    settle_time: float = 0.4  # s'''
+new = '''
+    settle_time: float = 0.2  # s'''
+breaks = "staging settles for 0.2 s in place of 0.4 s"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-03"
+tests = [
+  "tests/test_audit_game.py::test_the_session_starts_at_zero_after_0_4_seconds_of_settling",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._data.time = 0.0
+        self._intake.place'''
+new = '''
+        self._intake.place'''
+breaks = "the physics clock stands at 0.4 s at the start"
+
+[[mutation]]
+row = "GAME-03"
+tests = [
+  "tests/test_audit_game.py::test_the_session_starts_at_zero_after_0_4_seconds_of_settling",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            mujoco.mj_step(self._model, self._data)
+        self._data.time = 0.0'''
+new = '''
+            mujoco.mj_step(self._model, self._data)
+        self._tick = self._settle_steps // self._substeps
+        self._data.time = 0.0'''
+breaks = "the settle time counts as ticks of the session"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_shooting.py::test_capture_reach_is_the_live_roller_not_a_fixed_forward_box",
+  "tests/test_wrist.py::test_the_three_d_host_cannot_intake_with_the_wrist_raised",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    capture_reach: float = 0.0  # m'''
+new = '''
+    capture_reach: float = 0.05  # m'''
+breaks = "the roller takes balls 5 cm before it touches them"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_the_roller_is_where_the_arm_is_not_on_the_carpet",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            a, b = self.roller_segment(0.0 if wrist_u is None else wrist_u[i])'''
+new = '''
+            a, b = self.roller_segment(0.0)'''
+breaks = "capture reaches as if the arm were always at the bottom"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_shooting.py::test_capture_reach_is_the_live_roller_not_a_fixed_forward_box",
+  "tests/test_wrist.py::test_the_three_d_host_cannot_intake_with_the_wrist_raised",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            intake_flags & self._wrist_down & ~shut,'''
+new = '''
+            intake_flags & ~shut,'''
+breaks = "the roller captures while the wrist is not down"
+why_elsewhere = "the wrist gate is applied by the caller in Sim.step"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_a_ball_in_the_mouth_is_taken_on_the_third_tick_at_a_chance_of_0_35",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    dwell_ticks: int = 3  #'''
+new = '''
+    dwell_ticks: int = 2  #'''
+breaks = "a ball is rolled for after 2 ticks of contact in place of 3"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_a_ball_in_the_mouth_is_taken_on_the_third_tick_at_a_chance_of_0_35",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+self._dwell[ball] < ic.dwell_ticks:'''
+new = '''
+self._dwell[ball] <= ic.dwell_ticks:'''
+breaks = "a ball is rolled for after 4 ticks of contact in place of 3"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_dwell_starts_again_when_the_ball_leaves_the_roller",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        stale = ~in_any_reach & (self._dwell_robot >= 0)
+        self._dwell[stale] = 0
+'''
+new = '''
+        stale = ~in_any_reach & (self._dwell_robot >= 0)
+'''
+breaks = "dwell adds up over separate touches"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_a_ball_in_the_mouth_is_taken_on_the_third_tick_at_a_chance_of_0_35",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    capture_rate: float = 0.35'''
+new = '''
+    capture_rate: float = 0.28'''
+breaks = "the chance to take a ball is 0.28 per tick in place of 0.35"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_the_roller_takes_balls_up_to_its_ends_and_no_further",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        return c - axis * INTAKE_HALF_LEN, c + axis * INTAKE_HALF_LEN'''
+new = '''
+        return c - axis * 0.8 * INTAKE_HALF_LEN, c + axis * 0.8 * INTAKE_HALF_LEN'''
+breaks = "the ends of the roller do not capture"
+
+[[mutation]]
+row = "GAME-08"
+tests = [
+  "tests/test_audit_game.py::test_the_seed_decides_when_a_ball_is_taken",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+                if room and rng.random() < cap_rate:'''
+new = '''
+                if room and np.random.default_rng(tick).random() < cap_rate:'''
+breaks = "the capture roll does not depend on the seed"
+
+[[mutation]]
+row = "GAME-10"
+tests = [
+  "tests/test_intake_speed.py::test_an_overrun_ball_leaves_the_mouth_sideways",
+  "tests/test_intake_speed.py::test_a_full_path_shoves_a_ball_aside_instead_of_bulldozing_it",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        side = np.sign(lateral_offset) if'''
+new = '''
+        side = -np.sign(lateral_offset) if'''
+breaks = "an overrun ball is thrown across the mouth, not out at its near end"
+
+[[mutation]]
+row = "GAME-10"
+tests = [
+  "tests/test_audit_game.py::test_an_overrun_ball_leaves_at_0_9_mps_over_the_end_of_the_roller_it_is_nearer",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        vel = np.array([c * fwd - s * lat, s * fwd + c * lat, pop])'''
+new = '''
+        vel = np.array([c * fwd, s * fwd + lat, pop])'''
+breaks = "the sideways throw is along the field, not along the roller"
+
+[[mutation]]
+row = "GAME-10"
+tests = [
+  "tests/test_intake_speed.py::test_an_overrun_ball_leaves_the_mouth_sideways",
+  "tests/test_intake_speed.py::test_a_full_path_shoves_a_ball_aside_instead_of_bulldozing_it",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+                elif abs(v_app) >= ic.bounce_min_v:'''
+new = '''
+                elif room and abs(v_app) >= ic.bounce_min_v:'''
+breaks = "a robot with a full path bulldozes the ball"
+
+[[mutation]]
+row = "GAME-10"
+tests = [
+  "tests/test_audit_game.py::test_an_overrun_ball_leaves_at_0_9_mps_over_the_end_of_the_roller_it_is_nearer",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    bounce_lateral_min: float = 0.9  #'''
+new = '''
+    bounce_lateral_min: float = 0.6  #'''
+breaks = "the sideways throw is a third slower"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-10"
+tests = [
+  "tests/test_audit_game.py::test_a_ball_is_thrown_from_1_1_mps_and_worked_on_below",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    bounce_min_v: float = 1.1  #'''
+new = '''
+    bounce_min_v: float = 1.5  #'''
+breaks = "a ball overrun at 1.1 to 1.5 m/s stays in the mouth"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-10"
+tests = [
+  "tests/test_audit_game.py::test_a_thrown_ball_is_left_alone_for_0_12_seconds_and_then_met_afresh",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        self._recapture_cd[ball] = ticks
+'''
+new = '''
+        self._recapture_cd[ball] = 0
+'''
+breaks = "a thrown ball can be rolled for and thrown again at once"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_the_chance_of_a_jam_at_the_mouth",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        jam = min(0.95, self._mc.jam_intake_rate + ic.jam_slow_extra * slow)'''
+new = '''
+        jam = min(0.95, ic.jam_slow_extra * slow)'''
+breaks = "above crawling speed nothing jams at the mouth"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_the_chance_of_a_jam_at_the_path_end_is_0_08",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    jam_end_rate: float = 0.08  #'''
+new = '''
+    jam_end_rate: float = 0.04  #'''
+breaks = "jams at the path end are half as frequent"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_shooting.py::test_a_jam_never_clears_itself_no_matter_how_long_the_path_sits",
+  "tests/test_shooting.py::test_the_shove_has_to_travel_up_the_intestine_first",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            if self._s[path[j]] - self._s[path[j + 1]] > self._pitch + 1e-6:
+                break
+'''
+new = '''
+'''
+breaks = "a new ball clears the jam from the mouth, without touching it"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_one_new_ball_clears_one_jam_only",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+                self._path_state[path[j]] = PathState.MOVING
+        self._shover[robot] = -1
+'''
+new = '''
+                self._path_state[path[j]] = PathState.MOVING
+'''
+breaks = "one new ball clears every later jam too"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_the_ball_that_shoves_jams_itself_at_a_chance_of_0_08",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    jam_shover_rate: float = 0.08  #'''
+new = '''
+    jam_shover_rate: float = 0.0  #'''
+breaks = "the ball that shoves never jams itself"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_unclog_empties_a_jammed_path",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+                if self._extake_cd[i] == 0 and fuel.hoppers[i]:'''
+new = '''
+                if self._extake_cd[i] == 0 and fuel.hoppers[i] and not self.jammed_count(i):'''
+breaks = "Unclog does nothing on a jammed path"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_shooting.py::test_a_jam_never_clears_itself_no_matter_how_long_the_path_sits",
+  "tests/test_shooting.py::test_the_shove_has_to_travel_up_the_intestine_first",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            if st is PathState.STAGED or st in _JAMMED:
+                self._ds[b] = 0.0
+'''
+new = '''
+            if st is PathState.STAGED or st in _JAMMED:
+                if st is PathState.JAMMED_END and rng.random() < 0.002:
+                    self._path_state[b] = PathState.READY
+                self._ds[b] = 0.0
+'''
+breaks = "a jam at the path end works itself loose after 10 s on average"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_the_chance_of_a_jam_at_the_mouth",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    jam_slow_extra: float = 0.34  #'''
+new = '''
+    jam_slow_extra: float = 0.17  #'''
+breaks = "crawling adds half as many jams at the mouth"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-12"
+tests = [
+  "tests/test_audit_game.py::test_a_jammed_path_of_three_still_takes_the_ball_that_shoves_it",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        cap = self._config.path_limit(robot) + (1 if self.jammed_count(robot) else 0)'''
+new = '''
+        cap = self._config.path_limit(robot)'''
+breaks = "a full jammed path takes no ball that could shove it"
+
+[[mutation]]
+row = "GAME-13"
+tests = [
+  "tests/test_audit_game.py::test_manual_fire_waits_for_the_trigger_of_its_own_robot",
+]
+file = "pwrdrive/core/shooting.py"
+old = '''
+not (i < len(shoot) and bool(shoot[i])):'''
+new = '''
+not bool(np.any(shoot)):'''
+breaks = "the trigger of one robot fires every robot"
+
+[[mutation]]
+row = "GAME-13"
+tests = [
+  "tests/test_audit_game.py::test_a_ball_fires_when_it_is_at_the_muzzle_and_not_before",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            if st is PathState.MOVING and s_new >= self._path.length - 1e-9:'''
+new = '''
+            if st is PathState.MOVING and s_new >= self._path.length - 0.06:'''
+breaks = "a ball fires 6 cm before the muzzle"
+why_elsewhere = "the arrival at the muzzle is decided in the intake path"
+
+[[mutation]]
+row = "GAME-13"
+tests = [
+  "tests/test_shooting.py::test_preloads_auto_fire_serially_no_shoot_input",
+  "tests/test_shooting.py::test_manual_fire_holds_until_trigger",
+  "tests/test_shooting.py::test_manual_fire_full_loop_needs_trigger",
+]
+file = "pwrdrive/core/shooting.py"
+old = '''
+            if self._sc.manual_fire and not'''
+new = '''
+            if not match_running and self._sc.manual_fire and not'''
+breaks = "manual fire holds the ball before the match only"
+
+[[mutation]]
+row = "GAME-13"
+tests = [
+  "tests/test_shooting.py::test_preloads_auto_fire_serially_no_shoot_input",
+  "tests/test_shooting.py::test_manual_fire_holds_until_trigger",
+  "tests/test_shooting.py::test_manual_fire_full_loop_needs_trigger",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    manual_fire: bool = False'''
+new = '''
+    manual_fire: bool = True'''
+breaks = "fire waits for the trigger by default"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-14"
+tests = [
+  "tests/test_audit_game.py::test_the_auto_volley_leaves_1_3_seconds_after_the_start_of_the_match",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            self._s[b] = min(self._route(robot).length, (n - 1) * self._pitch) - k * self._pitch'''
+new = '''
+            self._s[b] = self._route(robot).length - k * self._pitch'''
+breaks = "preloads wait at the muzzle, so the volley leaves on the first tick"
+
+[[mutation]]
+row = "GAME-14"
+tests = [
+  "tests/test_audit_game.py::test_only_the_intake_releases_the_preloads_before_the_match",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        if not self._match_running and bool(intake_flags.any()) and self._intake.has_staged():'''
+new = '''
+        if not self._match_running and bool((intake_flags | gated.extake).any()) and self._intake.has_staged():'''
+breaks = "Unclog before the match releases the preloads too"
+
+[[mutation]]
+row = "GAME-14"
+tests = [
+  "tests/test_audit_game.py::test_the_auto_volley_leaves_1_3_seconds_after_the_start_of_the_match",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+            if st is PathState.STAGED or st in _JAMMED:'''
+new = '''
+            if (st is PathState.STAGED and limit < self._path.length) or st in _JAMMED:'''
+breaks = "the front preload is not held before the match"
+
+[[mutation]]
+row = "GAME-14"
+tests = [
+  "tests/test_shooting.py::test_preloads_do_not_self_fire_in_pre_match",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._intake.release_staged(self._tick)
+
+    @property'''
+new = '''
+
+    @property'''
+breaks = "the match start does not release the preloads"
+
+[[mutation]]
+row = "GAME-15"
+tests = [
+  "tests/test_shooting.py::test_extake_unclogs_the_ball_nearest_the_mouth",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        ball = self._fuel.extake_back(data, robot, pos, vel)'''
+new = '''
+        ball = self._fuel.extake_front(data, robot, pos, vel)'''
+breaks = "Unclog ejects the ball at the muzzle end"
+
+[[mutation]]
+row = "GAME-15"
+tests = [
+  "tests/test_audit_game.py::test_unclog_ejects_from_the_mouth_backwards_one_ball_per_5_ticks_for_each_robot",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    extake_interval_ticks: int = 5  #'''
+new = '''
+    extake_interval_ticks: int = 6  #'''
+breaks = "Unclog ejects one ball per 6 ticks"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-15"
+tests = [
+  "tests/test_audit_game.py::test_unclog_ejects_from_the_mouth_backwards_one_ball_per_5_ticks_for_each_robot",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+                    self._extake_cd[i] = ic.extake_interval_ticks
+'''
+new = '''
+                    self._extake_cd[i] = ic.extake_interval_ticks - 1
+'''
+breaks = "Unclog ejects one ball per 4 ticks"
+
+[[mutation]]
+row = "GAME-15"
+tests = [
+  "tests/test_audit_game.py::test_unclog_throws_the_ball_out_in_front_of_the_mouth",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        py = ry + s * ex
+'''
+new = '''
+        py = ry - s * ex
+'''
+breaks = "a robot that faces a side wall ejects behind itself"
+
+[[mutation]]
+row = "GAME-15"
+tests = [
+  "tests/test_audit_game.py::test_unclog_ejects_from_the_mouth_backwards_one_ball_per_5_ticks_for_each_robot",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        self._path_state.pop(ball, None)
+        self._s.pop(ball, None)
+        self._ds.pop(ball, None)
+        if self._shover[robot] == ball:
+            self._shover[robot] = -1
+
+
+def _dist'''
+new = '''
+        self._path_state.pop(ball, None)
+        self._s.pop(ball, None)
+        self._ds.pop(ball, None)
+        self._extake_cd[:] = ic.extake_interval_ticks
+        if self._shover[robot] == ball:
+            self._shover[robot] = -1
+
+
+def _dist'''
+breaks = "one robot's Unclog blocks the others'"
+
+[[mutation]]
+row = "GAME-16"
+tests = [
+  "tests/test_audit_game.py::test_jams_at_the_mouth_and_at_the_end_are_counted_for_their_own_robot",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        return sum(1 for b in self._fuel.hoppers[robot] if self._path_state.get(b) in _JAMMED)'''
+new = '''
+        return sum(1 for b in self._fuel.hoppers[robot] if self._path_state.get(b) is PathState.JAMMED_END)'''
+breaks = "jams at the mouth are not counted"
+
+[[mutation]]
+row = "GAME-16"
+tests = [
+  "tests/test_audit_game.py::test_the_exit_flag_and_the_dry_feed_counter_belong_to_one_robot",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        self._shot_exit[robot] = True'''
+new = '''
+        self._shot_exit[:] = True'''
+breaks = "every robot shows the exit of one robot's ball"
+
+[[mutation]]
+row = "GAME-16"
+tests = [
+  "tests/test_shooting.py::test_feed_dry_counts_only_while_intaking_and_resets_on_a_turret_exit",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        self._shot_exit[:] = False
+        self._feed_dry[intake'''
+new = '''
+        self._feed_dry[intake'''
+breaks = "the exit flag stays up after the first ball"
+
+[[mutation]]
+row = "GAME-16"
+tests = [
+  "tests/test_shooting.py::test_feed_dry_counts_only_while_intaking_and_resets_on_a_turret_exit",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        self._feed_dry[~intake_active] = 0
+'''
+new = '''
+'''
+breaks = "the dry feed counter keeps its count while the roller is off"
+
+[[mutation]]
+row = "GAME-16"
+tests = [
+  "tests/test_audit_game.py::test_the_exit_flag_and_the_dry_feed_counter_belong_to_one_robot",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        self._feed_dry[robot] = 0
+'''
+new = '''
+        self._feed_dry[:] = 0
+'''
+breaks = "one robot's shot clears every robot's dry feed counter"
+
+[[mutation]]
+row = "GAME-16"
+tests = [
+  "tests/test_audit_game.py::test_jams_at_the_mouth_and_at_the_end_are_counted_for_their_own_robot",
+]
+file = "pwrdrive/core/intake.py"
+old = '''
+        return np.array([self.jammed_count(i) for i in range(self._n)], dtype=np.uint8)'''
+new = '''
+        return np.array([self.jammed_count(0) for i in range(self._n)], dtype=np.uint8)'''
+breaks = "every robot shows the jams of robot 0"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_wheel_speed_commanded_at_a_distance",
+  "tests/test_audit_game.py::test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_when_empty",
+]
+file = "pwrdrive/core/shooter.py"
+old = '''
+        aimed = np.clip(c.rpm_per_m * np.asarray(distance)'''
+new = '''
+        aimed = np.clip(0.8 * c.rpm_per_m * np.asarray(distance)'''
+breaks = "the setpoint rises 108 RPM per metre in place of 135"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_wheel_speed_commanded_at_a_distance",
+  "tests/test_audit_game.py::test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_when_empty",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    rpm_intercept: float = 1928.0'''
+new = '''
+    rpm_intercept: float = 1828.0'''
+breaks = "the setpoint is 100 RPM low at every distance"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_wheel_speed_commanded_at_a_distance",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    max_rpm: float = 3000.0'''
+new = '''
+    max_rpm: float = 3600.0'''
+breaks = "the setpoint is clamped at 3600 RPM in place of 3000"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_the_wheels_climb_5813_rpm_per_second_and_only_coast_down",
+]
+file = "pwrdrive/core/shooter.py"
+old = '''
+        rate = np.clip(err / c.spinup_tau, -c.coast_decay * self.rpm, c.ramp_rpm_per_s)'''
+new = '''
+        rate = np.clip(err / c.spinup_tau, -c.coast_decay * self.rpm, 0.8 * c.ramp_rpm_per_s)'''
+breaks = "the wheels spin up a fifth slower"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_the_wheels_climb_5813_rpm_per_second_and_only_coast_down",
+]
+file = "pwrdrive/core/shooter.py"
+old = '''
+        rate = np.clip(err / c.spinup_tau, -c.coast_decay * self.rpm, c.ramp_rpm_per_s)'''
+new = '''
+        rate = np.clip(err / c.spinup_tau, -c.ramp_rpm_per_s, c.ramp_rpm_per_s)'''
+breaks = "the wheels brake down in place of coasting"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_a_ball_costs_the_leader_12_7_percent_and_the_follower_15",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    ball_speed_loss: float = 0.127'''
+new = '''
+    ball_speed_loss: float = 0.100'''
+breaks = "a ball costs 10 percent of wheel speed in place of 12.7"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_shooter.py::test_ball_sags_the_wheels_and_they_recover",
+]
+file = "pwrdrive/core/shooter.py"
+old = '''
+        self.rpm[robot, 1] *= 1.0 - loss * self._c.follower_loss_ratio'''
+new = '''
+        self.rpm[robot, 1] *= 1.0 - loss'''
+breaks = "the follower wheel dips no deeper than the leader"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_the_wheels_climb_5813_rpm_per_second_and_only_coast_down",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    ramp_rpm_per_s: float = 5813.0'''
+new = '''
+    ramp_rpm_per_s: float = 4650.0'''
+breaks = "the wheels spin up a fifth slower"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_wheel_speed_commanded_at_a_distance",
+  "tests/test_audit_game.py::test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_when_empty",
+]
+file = "pwrdrive/core/shooter.py"
+old = '''
+        return np.where(np.asarray(armed, dtype=bool), aimed, c.base_rpm)'''
+new = '''
+        return aimed'''
+breaks = "a robot with an empty path runs the distance setpoint, not the 1500 RPM idle"
+
+[[mutation]]
+row = "GAME-17"
+tests = [
+  "tests/test_audit_game.py::test_wheel_speed_commanded_at_a_distance",
+  "tests/test_audit_game.py::test_the_running_sim_commands_the_wheels_for_its_distance_and_idles_them_when_empty",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    base_rpm: float = 1500.0'''
+new = '''
+    base_rpm: float = 1800.0'''
+breaks = "the idle speed is 1800 RPM in place of 1500"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_shooting.py::test_g403_fully_across_center_in_auto_fouls_once",
+  "tests/test_shooting.py::test_g403_partial_center_overlap_no_foul",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+                (rx - ax) > cx if'''
+new = '''
+                rx > cx if'''
+breaks = "a blue robot is fouled when half of it is over the line"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_audit_game.py::test_g403_is_called_when_the_last_corner_is_over_the_line",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+else (rx + ax) < cx
+'''
+new = '''
+else (rx - ax) < cx
+'''
+breaks = "a red robot is fouled as soon as it touches the line"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_audit_game.py::test_g403_is_called_once_for_each_robot_and_never_after_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+not self._match_running or self._fsm.state is not MatchState.AUTO:
+            return'''
+new = '''
+not self._match_running or self._fsm.state is MatchState.PRE_MATCH:
+            return'''
+breaks = "crossing in TELEOP is a foul too"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_shooting.py::test_g403_fully_across_center_in_auto_fouls_once",
+  "tests/test_shooting.py::test_g403_partial_center_overlap_no_foul",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            self._g403_fouled[i] = True
+'''
+new = '''
+'''
+breaks = "the foul repeats on every tick"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_shooting.py::test_g403_fully_across_center_in_auto_fouls_once",
+  "tests/test_shooting.py::test_g403_partial_center_overlap_no_foul",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            self._fsm.score.register_foul(opponent, FoulLevel.MAJOR)
+            self._g403'''
+new = '''
+            self._fsm.score.register_foul(opponent, FoulLevel.MINOR)
+            self._g403'''
+breaks = "the foul is worth 5 points in place of 15"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_audit_game.py::test_g403_is_called_when_the_last_corner_is_over_the_line",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            opponent = self._robot_alliance[i].opponent
+'''
+new = '''
+            opponent = Alliance.RED
+'''
+breaks = "a red robot's foul gives the points to red"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_audit_game.py::test_g403_is_called_when_the_last_corner_is_over_the_line",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            ax = self._bumper_hx * c + self._bumper_hy * s
+            fully_past'''
+new = '''
+            ax = self._bumper_hx
+            fully_past'''
+breaks = "a turned robot is fouled while its corner is still on its own side"
+
+[[mutation]]
+row = "GAME-24"
+tests = [
+  "tests/test_audit_game.py::test_g403_is_called_once_for_each_robot_and_never_after_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            self._g403_fouled[i] = True
+'''
+new = '''
+            self._g403_fouled[:] = True
+'''
+breaks = "after the first foul no other robot is fouled"
+
+[[mutation]]
+row = "SIM-01"
+tests = [
+  "tests/test_shared_dynamics.py::test_new_tick_fires_once_per_control_tick_in_the_three_d_host",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        for _ in range(self._substeps):
+            self._drivetrain'''
+new = '''
+        for _ in range(self._substeps - 1):
+            self._drivetrain'''
+breaks = "one step is 4 substeps, 16 ms"
+
+[[mutation]]
+row = "SIM-01"
+tests = [
+  "tests/test_audit_game.py::test_one_step_is_20_ms_of_physics_in_substeps_of_4",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    timestep: float = 0.004  #'''
+new = '''
+    timestep: float = 0.005  #'''
+breaks = "a substep is 5 ms, so a tick is 25 ms of physics"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "SIM-01"
+tests = [
+  "tests/test_shared_dynamics.py::test_new_tick_fires_once_per_control_tick_in_the_three_d_host",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    substeps: int = 5  #'''
+new = '''
+    substeps: int = 4  #'''
+breaks = "a tick is 4 substeps"
+why_elsewhere = "the number the capability states is the default of the config model"
+
+[[mutation]]
+row = "SIM-01"
+tests = [
+  "tests/test_audit_game.py::test_the_seed_of_reset_decides_the_session_not_the_seed_of_the_config",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._rng = np.random.default_rng(seed)
+'''
+new = '''
+        self._rng = np.random.default_rng(self._config.seed)
+'''
+breaks = "reset ignores its seed"
+
+[[mutation]]
+row = "SIM-01"
+tests = [
+  "tests/test_audit_game.py::test_the_drive_force_follows_the_wheels_within_a_step",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            self._drivetrain.apply_substep(self._data, effective, self._dt)
+            self._intake.apply_substep(self._data, self._dt)
+            mujoco.mj_step(self._model, self._data)
+'''
+new = '''
+            self._drivetrain.apply_substep(self._data, effective, self._dt)
+            self._intake.apply_substep(self._data, self._dt)
+        mujoco.mj_step(self._model, self._data, self._substeps)
+'''
+breaks = "the drive force is worked out once per tick, not once per substep"
+
+[[mutation]]
+row = "SIM-01"
+tests = [
+  "tests/test_audit_game.py::test_one_step_is_20_ms_of_physics_in_substeps_of_4",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            sim_time=self._tick * self._substeps * self._dt,'''
+new = '''
+            sim_time=(self._tick + 1) * self._substeps * self._dt,'''
+breaks = "the clock is one tick ahead"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_state_v7_and_controls_v3_have_these_columns_on_every_tick",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+CONTROL_SCHEMA_V3 = "CONTROL_SCHEMA_V3"'''
+new = '''
+CONTROL_SCHEMA_V3 = "CONTROL_SCHEMA_V2"'''
+breaks = "Controls carry the old schema version"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_a_state_keeps_its_values_and_its_copy_has_its_own",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            robot_feed_dry=self._intake.feed_dry_ticks().copy(),'''
+new = '''
+            robot_feed_dry=self._intake.feed_dry_ticks(),'''
+breaks = "a State changes after it was returned"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_a_state_keeps_its_values_and_its_copy_has_its_own",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            fuel_state=self.fuel_state.copy(),
+            fuel_owner=self.fuel_owner.copy(),
+        )
+
+
+def'''
+new = '''
+            fuel_state=self.fuel_state,
+            fuel_owner=self.fuel_owner.copy(),
+        )
+
+
+def'''
+breaks = "a copied State shares its ball states with the original"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_a_state_keeps_its_values_and_its_copy_has_its_own",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            match_points=self.match_points.copy(),'''
+new = '''
+            match_points=self.match_points,'''
+breaks = "a copied State shares its score with the original"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_state_v7_and_controls_v3_have_these_columns_on_every_tick",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            fuel_vel=self._fuel.velocities(self._data).astype(np.float32),'''
+new = '''
+            fuel_vel=self._fuel.velocities(self._data).copy(),'''
+breaks = "ball speeds are twice as wide as the schema says"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_state_v7_and_controls_v3_have_these_columns_on_every_tick",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            wrist_cmd=np.full(num_robots, WRIST_CMD_AUTO, dtype=np.int8),'''
+new = '''
+            wrist_cmd=np.zeros(num_robots, dtype=np.int8),'''
+breaks = "empty Controls hold the wrist down"
+
+[[mutation]]
+row = "SIM-02"
+tests = [
+  "tests/test_audit_game.py::test_a_state_keeps_its_values_and_its_copy_has_its_own",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            robot_turret=self.robot_turret.copy(),
+            robot_turret_err=self.robot_turret_err.copy(),'''
+new = '''
+            robot_turret=self.robot_turret.copy(),
+            robot_turret_err=self.robot_turret.copy(),'''
+breaks = "a copied State has the turret angle as its aim error"
+
+[[mutation]]
+row = "SIM-04"
+tests = [
+  "tests/test_battleroom.py::test_six_scripted_robots_resimulate_bit_identically",
+  "tests/test_shooting.py::test_determinism_with_mechanism",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._draw_domain()
+
+        mujoco'''
+new = '''
+        self._rng_shooting = np.random.default_rng()
+        self._draw_domain()
+
+        mujoco'''
+breaks = "balls leave the hub by exits no seed decides"
+
+[[mutation]]
+row = "SIM-04"
+tests = [
+  "tests/test_battleroom.py::test_six_scripted_robots_resimulate_bit_identically",
+  "tests/test_shooting.py::test_determinism_with_mechanism",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._draw_domain()
+
+        mujoco'''
+new = '''
+        self._rng_chute = np.random.default_rng()
+        self._draw_domain()
+
+        mujoco'''
+breaks = "the human player's balls have a speed no seed decides"
+
+[[mutation]]
+row = "SIM-04"
+tests = [
+  "tests/test_audit_game.py::test_a_session_replays_bit_for_bit_in_a_fresh_sim_and_in_a_used_one",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._wrist = WristState.at((self._n,), self._wrist_p.u_bottom)
+        self._wrist_down = self._wrist.deployed(self._wrist_p)
+        self._flywheel.reset_where'''
+new = '''
+        self._flywheel.reset_where'''
+breaks = "the wrist starts where the last session left it"
+
+[[mutation]]
+row = "SIM-04"
+tests = [
+  "tests/test_audit_game.py::test_a_session_replays_bit_for_bit_in_a_fresh_sim_and_in_a_used_one",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._chute_cd[:] = 0
+'''
+new = '''
+'''
+breaks = "the human player's timer runs on from the last session"
+
+[[mutation]]
+row = "SIM-04"
+tests = [
+  "tests/test_audit_game.py::test_the_seed_breaks_the_tie_after_auto",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._fsm = MatchFSM(self._rng_match, event'''
+new = '''
+        self._fsm = MatchFSM(np.random.default_rng(), event'''
+breaks = "a tie after AUTO is broken by no seed"
+
+[[mutation]]
+row = "SIM-04"
+tests = [
+  "tests/test_audit_game.py::test_a_session_replays_bit_for_bit_in_a_fresh_sim_and_in_a_used_one",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._drivetrain.reset()
+'''
+new = '''
+'''
+breaks = "the wheels start the session as the last one left them"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_domain_randomization.py::test_disabled_randomization_ignores_its_own_ranges",
+  "tests/test_domain_randomization.py::test_loop_overruns_hold_the_last_setpoint_at_the_measured_rate",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    enabled: bool = False
+
+'''
+new = '''
+    enabled: bool = True
+
+'''
+breaks = "every run is randomized unless told otherwise"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_every_robot_draws_its_own_plant_from_the_whole_of_these_ranges",
+]
+file = "pwrdrive/core/randomize.py"
+old = '''
+        mass=u(dr.mass, n),'''
+new = '''
+        mass=np.full(n, u(dr.mass, 1)[0]),'''
+breaks = "all robots of a session have the same drawn mass"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_every_robot_draws_its_own_plant_from_the_whole_of_these_ranges",
+]
+file = "pwrdrive/core/randomize.py"
+old = '''
+            dr.latency_ticks[0], dr.latency_ticks[1] + 1, size=n'''
+new = '''
+            dr.latency_ticks[0], dr.latency_ticks[1], size=n'''
+breaks = "the longest latency is never drawn"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_every_robot_draws_its_own_plant_from_the_whole_of_these_ranges",
+]
+file = "pwrdrive/core/randomize.py"
+old = '''
+            rng.uniform(-dr.module_angle_deg, dr.module_angle_deg, size=(n, 4))'''
+new = '''
+            rng.uniform(0.0, dr.module_angle_deg, size=(n, 4))'''
+breaks = "wheel angle errors are all to the left"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_shoved_robot_scrubs_off_its_speed_with_the_drawn_grip",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            wheel_cof=sample.wheel_cof,
+'''
+new = '''
+'''
+breaks = "the drawn grip does not reach the wheels"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_shoved_robot_scrubs_off_its_speed_with_the_drawn_grip",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        self._wheel_cof[:] = sample.wheel_cof'''
+new = '''
+        self._wheel_cof[:] = self._rp.wheel_cof'''
+breaks = "the drawn grip does not reach the traction limit of the chassis"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            battery_r_pack=sample.battery_r_pack,
+'''
+new = '''
+'''
+breaks = "the drawn pack resistance does not reach the battery"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            steer_k=sample.steer_k,
+'''
+new = '''
+'''
+breaks = "the drawn steer gain does not reach the modules"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            self._model.body_inertia[bid, 2] = float(domain.moi[i])
+'''
+new = '''
+'''
+breaks = "the drawn inertia does not reach the physics"
+why_elsewhere = "the draw is used in Sim"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_domain_randomization.py::test_disabled_randomization_ignores_its_own_ranges",
+  "tests/test_domain_randomization.py::test_loop_overruns_hold_the_last_setpoint_at_the_measured_rate",
+]
+file = "pwrdrive/core/randomize.py"
+old = '''
+        tick_overrun_p=dr.tick_overrun_p,'''
+new = '''
+        tick_overrun_p=0.0,'''
+breaks = "control loops never overrun"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            drive_efficiency=sample.drive_efficiency,
+'''
+new = '''
+'''
+breaks = "the drawn motor efficiency does not reach the modules"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_wheel_angle_error_pushes_the_robot_off_its_line",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            angle_offset=sample.module_angle_offset,
+'''
+new = '''
+'''
+breaks = "the drawn wheel angle errors do not reach the modules"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            battery_v_oc=sample.battery_v_oc,
+'''
+new = '''
+'''
+breaks = "the drawn battery voltage does not reach the bus"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        self._lat_depth[:] = np.maximum(sample.latency_ticks, 0)'''
+new = '''
+        self._lat_depth[:] = self._rp.command_latency_ticks'''
+breaks = "the drawn latency does not reach the command queue"
+why_elsewhere = "the draw is used in the drivetrain"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_a_drawn_value_changes_the_drive_by_this_much",
+  "tests/test_audit_game.py::test_the_sampled_domain_is_the_one_the_physics_runs_on",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            self._model.body_mass[bid] = m
+'''
+new = '''
+'''
+breaks = "the drawn mass does not reach the physics"
+why_elsewhere = "the draw is used in Sim"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_the_gyro_bias_walks_by_the_configured_drift_per_root_second",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+        self._bias += s.gyro_drift * math.sqrt(dt) *'''
+new = '''
+        self._bias += s.gyro_drift * dt *'''
+breaks = "the gyro drifts 7 times too slowly"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_a_gyro_biased_to_the_left_walks_the_position_to_the_left",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+        yaw_err = self._est_pose[:, 2] - pose[:, 2]'''
+new = '''
+        yaw_err = pose[:, 2] - self._est_pose[:, 2]'''
+breaks = "a heading error walks the position to the wrong side"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_a_10_hz_gyro_reports_a_new_rate_every_fifth_tick",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+self._hold_period - 1, self._hold_left - 1)'''
+new = '''
+self._hold_period, self._hold_left - 1)'''
+breaks = "the gyro holds each sample one tick too long"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_the_gyro_bias_walks_by_the_configured_drift_per_root_second",
+]
+file = "pwrdrive/core/randomize.py"
+old = '''
+            and not self.gyro_drift.any()
+'''
+new = '''
+'''
+breaks = "a sensor model with drift only reports the truth"
+why_elsewhere = "the switch of the sensor model is in the sample"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_each_robot_sees_itself_as_late_as_its_own_draw",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+                k = int(s.obs_latency_ticks[i])'''
+new = '''
+                k = int(s.obs_latency_ticks.max())'''
+breaks = "every robot sees with the delay of the slowest one"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_sensor_noise_has_the_configured_size_on_every_channel",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+                    vel[:, 1] + s.vel_noise * rng.standard_normal(self._n),'''
+new = '''
+                    vel[:, 1],'''
+breaks = "the sideways speed has no noise"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_sensor_noise_has_the_configured_size_on_every_channel",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+                    self._est_pose[:, 0] + s.pose_noise * rng.standard_normal(self._n),'''
+new = '''
+                    self._est_pose[:, 0] + 0.5 * s.pose_noise * rng.standard_normal(self._n),'''
+breaks = "the position along x has half the noise"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_domain_randomization.py::test_observation_is_ground_truth_until_the_sensor_model_is_turned_on",
+  "tests/test_domain_randomization.py::test_observation_latency_delays_the_whole_vector_by_whole_ticks",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    pose_scale: float = 1.0'''
+new = '''
+    pose_scale: float = 0.98'''
+breaks = "odometry loses 2 percent by default"
+why_elsewhere = "the defaults of the sensor model are in the config"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_sensor_noise_has_the_configured_size_on_every_channel",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
++ s.gyro_noise * rng.standard_normal(self._n)'''
+new = '''
++ 0.5 * s.gyro_noise * rng.standard_normal(self._n)'''
+breaks = "the gyro has half the noise"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_without_a_sensor_model_every_robot_sees_the_truth_from_the_first_state",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._observe.reset(st.robot_pose, st.robot_vel[:, [0, 1, 5]])'''
+new = '''
+        self._observe.reset(st.robot_pose, st.robot_vel[:, [0, 1, 4]])'''
+breaks = "the sensor model starts from the pitch rate, not the yaw rate"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_debug_readouts_show_the_modules_the_bus_and_the_weight_of_each_robot",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        return self._bank.azimuth.copy(), s_cmd.copy(), phi.copy()'''
+new = '''
+        return phi.copy(), s_cmd.copy(), phi.copy()'''
+breaks = "the reported wheel angle is the commanded one"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_debug_readouts_show_the_modules_the_bus_and_the_weight_of_each_robot",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            self._out.stator_current.copy(),'''
+new = '''
+            np.abs(self._out.stator_current),'''
+breaks = "braking current is reported as driving current"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_debug_readouts_show_the_modules_the_bus_and_the_weight_of_each_robot",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+            self._out.bus_voltage.copy(),'''
+new = '''
+            np.full(self._n, self._out.bus_voltage[0]),'''
+breaks = "every robot shows the bus of robot 0"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_the_brownout_count_stays_after_the_bus_has_recovered",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        return self._drivetrain.power_state()[2]'''
+new = '''
+        return self._drivetrain.power_state()[1].astype(int)'''
+breaks = "the brownout count falls back to 0 when the bus recovers"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_debug_readouts_show_the_modules_the_bus_and_the_weight_of_each_robot",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        return self._wheel_nz.copy()'''
+new = '''
+        return self._wheel_nz[:, ::-1].copy()'''
+breaks = "the wheel normals are reported in reverse order"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_the_sampled_domain_is_the_one_the_physics_runs_on",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        return self._domain
+'''
+new = '''
+        return nominal_domain(self._config.robot_params, self._config.observation, self._n)
+'''
+breaks = "the sampled domain reads as nominal"
+
+[[mutation]]
+row = "SIM-08"
+tests = [
+  "tests/test_audit_game.py::test_debug_readouts_show_the_modules_the_bus_and_the_weight_of_each_robot",
+]
+file = "pwrdrive/core/drivetrain.py"
+old = '''
+        return self._bank.azimuth.copy(), s_cmd.copy(), phi.copy()'''
+new = '''
+        return self._bank.azimuth.copy(), np.abs(s_cmd), phi.copy()'''
+breaks = "a reversed wheel is reported as driving forward"
+
+[[mutation]]
+row = "SIM-09"
+tests = [
+  "tests/test_audit_game.py::test_a_headless_match_loads_nothing_of_the_simulator_but_its_core",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._config = config
+        self._model = build_model(config, visual=visual)'''
+new = '''
+        import pwrdrive.render.topdown  # noqa: F401
+
+        self._config = config
+        self._model = build_model(config, visual=visual)'''
+breaks = "building a Sim loads a render module"
+
+[[mutation]]
+row = "SIM-09"
+tests = [
+  "tests/test_purity.py::test_core_contains_no_display_tokens",
+  "tests/test_purity.py::test_headless_cycle_touches_no_display_libs",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        self._data = mujoco.MjData(self._model)
+        self._n = config.num_robots'''
+new = '''
+        self._data = mujoco.MjData(self._model)
+        self._gl = mujoco.Renderer(self._model, 32, 32)
+        self._n = config.num_robots'''
+breaks = "a Sim needs a GL context"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_audit_game.py::test_odometry_is_scaled_in_every_direction",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+        self._est_pose[:, 1] += s.pose_scale * (sn'''
+new = '''
+        self._est_pose[:, 1] += (sn'''
+breaks = "odometry is scaled along the field but not across it"
+
+[[mutation]]
+row = "SIM-07"
+tests = [
+  "tests/test_domain_randomization.py::test_observation_is_ground_truth_until_the_sensor_model_is_turned_on",
+  "tests/test_domain_randomization.py::test_observation_latency_delays_the_whole_vector_by_whole_ticks",
+]
+file = "pwrdrive/core/observe.py"
+old = '''
+                    out.vel[i] = old.vel[i]
+'''
+new = '''
+'''
+breaks = "the position arrives late but the speed does not"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_control_loops_overrun_on_one_tick_in_830_when_randomized",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    tick_overrun_p: float = 0.0012
+'''
+new = '''
+    tick_overrun_p: float = 0.0024
+'''
+breaks = "randomized control loops overrun twice as often as measured"
+
+[[mutation]]
+row = "SIM-06"
+tests = [
+  "tests/test_audit_game.py::test_every_robot_draws_its_own_plant_from_the_whole_of_these_ranges",
+]
+file = "pwrdrive/config/models.py"
+old = '''
+    battery_r_pack: tuple[float, float] = (0.035, 0.075)'''
+new = '''
+    battery_r_pack: tuple[float, float] = (0.045, 0.060)'''
+breaks = "the pack resistance is drawn from a third of its range"

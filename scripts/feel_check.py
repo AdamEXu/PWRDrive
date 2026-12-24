@@ -47,10 +47,10 @@ def _probe_force(sim: Sim) -> np.ndarray:
     effective command. Side-effect-free: snapshots/restores the envelope integrator and
     clears xfrc afterwards (same white-box pattern as test_pushing)."""
     dt = sim._drivetrain  # noqa: SLF001
-    saved = dt._cmd_vel.copy()  # noqa: SLF001
+    saved = dt.snapshot()
     dt.apply_substep(sim._data, sim._last_controls, sim._dt)  # noqa: SLF001
     f = sim._data.xfrc_applied[sim._body_ids[0], :2].copy()  # noqa: SLF001
-    dt._cmd_vel[:] = saved  # noqa: SLF001
+    dt.restore(saved)
     sim._data.xfrc_applied[:] = 0.0  # noqa: SLF001
     return f
 

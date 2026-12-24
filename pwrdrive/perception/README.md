@@ -123,3 +123,29 @@ pwrdrive run --cameras-export [DIR]   # writes distorted JPEGs (needs the CAD me
 
 Additive + observation-only; requires the built visual assets (cameras only exist in the
 MJCF when meshes are built — `make assets`).
+
+## The closed loop (Wave D/E)
+
+Wave C's `FrameSink` seam is now closed end-to-end (perception_plan.md §5, results §8):
+
+```bash
+pwrdrive run --perception                       # the FULL loop, windowed + NT4
+pwrdrive run --perception --headless --frames N # scripted real-time session
+```
+
+- `bridge.py` — `FeederSink`: frames → MJPG over the feeder wire protocol → the in-VM
+  receivers → `/dev/video10`/`11` → the team's REAL april-servers (per-camera
+  latest-wins sender threads; a dead VM costs freshness, never physics).
+- `proto/` — byte-copies of the team's generated protobuf bindings (the host encodes/
+  decodes with the exact classes the Pi processes use).
+- `orchestrator.py` — `PerceptionStack`: FeederSink + FrameExport + the fakerobot
+  autobahn bridge (`robot/odometry` out at 50 Hz from the DRIFTING integrator,
+  `pos-extrapolator/robot-position` in → NT `Global/pose`) + a 5 s status line.
+  `run_perception_headless` is the scripted variant the E2E acceptance run used.
+- `frame_export.py` also carries the E2E kill-switch (`set_tags_visible`) — a
+  visual-only geom-group toggle on the export worker's render model that starves the
+  real detector of tags without touching physics.
+
+Measured acceptance (perception_plan.md §8): extrapolator vs sim truth p50 ~6 cm with
+tags visible, degrading to odometry drift when tags are hidden and snapping back on
+unmask; physics bit-identical with the stack on or off (`tests/test_perception_loop.py`).

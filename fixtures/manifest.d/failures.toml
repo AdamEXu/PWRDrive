@@ -1,0 +1,14 @@
+fixture_version = 1
+
+[[fixture]]
+id = "DRIVER-V2-TRAINING"
+what = "Version 2 of the learned driver, only what human_train reads: driver.npz, defender.npz, defender_lawful.npz and train/anneal/last.npz, the resumable training state that human_train starts from"
+kept = "store"
+path = "driver-v2-training"
+sha256 = "12d3d3fdd8d5c66d666c3b5c9ec6ec1e2d0a08c2e219fa9f89f877595b34c986"
+bytes = 21820462
+source = "Copied 2026-12-22 from the main checkout's runs/learned_driving/v2, never in git. Made 2026-12-19 by pwrdrive.learned_driving.arena_train, run anneal: iteration 6261, 725728936 steps, 138 min. Not reproducible bit for bit, so there is no regenerate command"
+regenerate = ""
+used_by = ["tests/test_human_training.py::test_driver_trains_resumes_and_is_picked"]
+needed_from = "G-P0"
+install_to = "runs/learned_driving/v2"

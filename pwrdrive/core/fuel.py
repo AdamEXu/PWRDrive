@@ -75,10 +75,16 @@ _LEGAL: frozenset[tuple[FuelState, FuelState]] = frozenset(
         (FuelState.HOPPERED, FuelState.IN_FLIGHT),  # abstracted shot (step 3)
         (FuelState.IN_FLIGHT, FuelState.IN_PLAY),  # hub recirculation (step 3)
         (FuelState.CHUTE_QUEUED, FuelState.IN_PLAY),  # human-player chute feed
+        (FuelState.IN_PLAY, FuelState.CHUTE_QUEUED),  # left the field -> human player
     }
 )
 
 _QUAT_IDENTITY = np.array([1.0, 0.0, 0.0, 0.0])
+
+# Contact margin that switches an explicit robot<->ball pair off. MuJoCo only emits a contact
+# when the narrowphase distance is below the margin, and the deepest a 0.075 m ball can sit
+# inside a 0.9144 m robot box is ~0.53 m, so a metre of required penetration is unreachable.
+_PAIR_OFF_MARGIN = -1.0
 
 
 class FuelTransitionError(RuntimeError):
@@ -133,6 +139,21 @@ class FuelSystem:
         # Stable parking poses per ball id.
         self._park = np.array([parking_pos(b) for b in range(self._pool)])
 
+        # The MJCF declares an explicit robot_box <-> fuel_geom contact pair per (robot, ball)
+        # to soften the 265:1 mass ratio (model.py). Explicit pairs BYPASS contype filtering,
+        # so zeroing contype does not take a ball out of the physics — which used to be
+        # harmless (parked balls sat metres below the carpet) and no longer is, because a
+        # HOPPERED ball now rides INSIDE its robot's collision box. Driving those pairs'
+        # margin far negative is the per-pair equivalent of contype 0: a contact would need a
+        # metre of penetration to be generated at all.
+        self._ball_of_geom = {int(g): b for b, g in enumerate(self._geom_ids)}
+        self._pairs: list[list[int]] = [[] for _ in range(self._pool)]
+        for p in range(model.npair):
+            for g in (int(model.pair_geom1[p]), int(model.pair_geom2[p])):
+                if g in self._ball_of_geom:
+                    self._pairs[self._ball_of_geom[g]].append(p)
+        self._pair_margin0 = np.array(model.pair_margin, copy=True)
+
     # -- address helpers ---------------------------------------------------------------
 
     def qpos_slice(self, ball: int) -> slice:
@@ -147,9 +168,20 @@ class FuelSystem:
     def pool_size(self) -> int:
         return self._pool
 
+    @property
+    def model(self) -> mujoco.MjModel:
+        """The compiled model this pool lives in. This system owns every runtime mutation of
+        it that concerns fuel (contype, gravcomp, robot-ball pair margins), so it is also the
+        handle callers use when they need to realize fuel qpos writes."""
+        return self._model
+
     def positions(self, data: mujoco.MjData) -> np.ndarray:
         """(P, 3) ball positions straight from qpos (parked balls -> parking pose)."""
         return data.qpos[self._qpos0 : self._qpos0 + 7 * self._pool].reshape(self._pool, 7)[:, :3]
+
+    @property
+    def ball_bodies(self) -> np.ndarray:
+        return self._body_ids
 
     def velocities(self, data: mujoco.MjData) -> np.ndarray:
         """(P, 3) ball linear velocities from qvel (parked balls -> zeros)."""
@@ -172,6 +204,7 @@ class FuelSystem:
         self._model.geom_contype[gid] = 0
         self._model.geom_conaffinity[gid] = 0
         self._model.body_gravcomp[self._body_ids[ball]] = 1.0
+        self._model.pair_margin[self._pairs[ball]] = _PAIR_OFF_MARGIN
 
     def _activate_ball(
         self,
@@ -192,6 +225,8 @@ class FuelSystem:
         self._model.geom_contype[gid] = 1
         self._model.geom_conaffinity[gid] = 1
         self._model.body_gravcomp[self._body_ids[ball]] = 0.0
+        pairs = self._pairs[ball]
+        self._model.pair_margin[pairs] = self._pair_margin0[pairs]
 
     # -- state machine ------------------------------------------------------------------
 
@@ -204,8 +239,10 @@ class FuelSystem:
     def capture(self, data: mujoco.MjData, ball: int, robot: int) -> None:
         """IN_PLAY -> HOPPERED: intake capture into the flow-through path (mechanism rebuild;
         HOPPERED now means "in the robot's path", not "in a hopper"). Appends to the BACK of
-        the path FIFO. Caller enforces path capacity + jam/transit bookkeeping."""
-        if len(self.hoppers[robot]) >= self._config.mechanism.path_capacity:
+        the path FIFO. Caller enforces path capacity + jam/transit bookkeeping; the guard here
+        allows the IntakeSystem's one extra shove slot on a jammed path (see
+        ``IntakeSystem._has_room``) and only catches a genuinely runaway caller."""
+        if len(self.hoppers[robot]) > self._config.path_limit(robot):
             raise FuelTransitionError(f"robot{robot} path full")
         self._transition(ball, FuelState.HOPPERED)
         self.owner[ball] = robot
@@ -225,21 +262,38 @@ class FuelSystem:
         self._activate_ball(data, ball, pos, vel)
         return ball
 
+    def extake_back(
+        self, data: mujoco.MjData, robot: int, pos: np.ndarray, vel: np.ndarray
+    ) -> int:
+        """HOPPERED -> IN_PLAY: reverse-eject the ball CLOSEST TO THE MOUTH at pos/vel.
+        Returns id. Back = ``hoppers[robot][-1]``.
+
+        This is what the Unclog does. Reversing the feed (`IntakeCommand.java:71-72` for the
+        roller, `ContinuousShooter.java:110-112` / `Unclog.java:25` for the index) drives the
+        whole column back toward the intake, so the ball nearest the mouth is the one that
+        comes out; the ball at the muzzle end would have to travel the entire intestine
+        backwards first."""
+        if not self.hoppers[robot]:
+            raise FuelTransitionError(f"robot{robot} path empty")
+        ball = self.hoppers[robot].pop()
+        self._transition(ball, FuelState.IN_PLAY)
+        self.owner[ball] = -1
+        self._activate_ball(data, ball, pos, vel)
+        return ball
+
     # Legacy alias (kept so any external caller of the pre-rebuild name still works).
     extake = extake_front
 
-    def dribble_front(
-        self, data: mujoco.MjData, robot: int, pos: np.ndarray, vel: np.ndarray
-    ) -> int:
-        """HOPPERED -> IN_PLAY: the FRONTMOST path ball dribble-ejects out the TURRET (an
-        invalid auto-fire — out of zone / no LOS / out of range). Same state transition as an
-        extake, different spawn geometry (chosen by the caller). Returns id."""
-        return self.extake_front(data, robot, pos, vel)
+    def stow(self, data: mujoco.MjData, ball: int) -> None:
+        """Put an IN_FLIGHT ball out of sight at its parking slot — it is inside the HUB,
+        waiting out the processing delay before it recirculates."""
+        self._park_ball(data, ball)
 
     def begin_flight(self, robot: int) -> int:
-        """HOPPERED -> IN_FLIGHT: the FRONTMOST path ball leaves as an abstracted shot
-        (auto-fired out the turret). Ball stays parked (owner = shooter); arrival scheduling
-        is the ShootingSystem's job."""
+        """HOPPERED -> IN_FLIGHT: the FRONTMOST path ball leaves the muzzle. It keeps the
+        contact-free, gravity-compensated parking treatment so it costs the solver nothing,
+        but the ShootingSystem writes its qpos along the real arc every tick, so it is a
+        visible object the whole way."""
         if not self.hoppers[robot]:
             raise FuelTransitionError(f"robot{robot} path empty")
         ball = self.hoppers[robot].pop(0)
@@ -272,6 +326,46 @@ class FuelSystem:
         )
         self._activate_ball(data, ball, pos, vel)
         return ball
+
+    def recover_out_of_bounds(self, data: mujoco.MjData) -> list[int]:
+        """IN_PLAY -> CHUTE_QUEUED for every ball that has left the field. Returns the ids.
+
+        A ball can genuinely leave: three robots closing on a 504-ball pile lob one over the
+        0.508 m guardrail on a clean ballistic arc (measured z = 1.78 m at the crossing), and
+        the alliance walls do not enclose the top of the field. Without this the ball stayed
+        IN_PLAY forever, sitting outside the field, and the match slowly ran out of game
+        pieces -- over a 150 s match that is a scoring economy the real game does not have.
+        On a real field it is handed to the human player, so it goes to the chute of the end
+        it left from and re-enters through the existing scripted chute policy.
+
+        Draws no random numbers, so an episode where nothing leaves is bit-identical to one
+        without this path."""
+        pos = self.positions(data)
+        margin = self._config.fuel.out_of_bounds_margin
+        if margin < 0.0:
+            return []
+        out = (
+            (self.state == FuelState.IN_PLAY)
+            & (
+                (pos[:, 0] < -margin)
+                | (pos[:, 0] > self._field.length + margin)
+                | (pos[:, 1] < -margin)
+                | (pos[:, 1] > self._field.width + margin)
+                | (pos[:, 2] < -margin)
+            )
+        )
+        ids = [int(b) for b in np.flatnonzero(out)]
+        if not ids:
+            return ids
+        # positions() is a VIEW on qpos, and _park_ball rewrites it, so the end each ball
+        # left from has to be read before the first park.
+        end = (pos[:, 0] >= self._field.length / 2.0).astype(np.int8).copy()
+        for ball in ids:
+            self._transition(ball, FuelState.CHUTE_QUEUED)
+            self.owner[ball] = -1
+            self._park_ball(data, ball)
+            self.chutes[int(end[ball])].append(ball)
+        return ids
 
     def _chute_exit(self, outpost: int) -> tuple[np.ndarray, np.ndarray]:
         """Chute exit pose: just inboard of the outpost box, aimed at field center."""
@@ -337,7 +431,7 @@ class FuelSystem:
         depots = self._field.raw.get("depots", [])
         for depot in depots[:2]:
             ids = range(next_id, next_id + fc.depot_count)
-            self._stage_depot(data, depot, list(ids), rng)
+            self._stage_depot(data, depot, list(ids), rng, robot_xy)
             next_id += fc.depot_count
 
         # Preload is clamped to the flow-through path capacity (a robot can't hold the
@@ -364,21 +458,40 @@ class FuelSystem:
             next_id += eff_preload
         assert next_id == self._pool
 
+    def _keep_clear_radius(self) -> float:
+        """Distance from a robot's start XY inside which a staged ball would compile into
+        its collider: circumradius + ball + jitter headroom."""
+        rp = self._config.robot_params
+        return (
+            math.hypot(rp.bumper_length, rp.bumper_width) / 2.0
+            + self._radius
+            + self._config.fuel.stage_jitter
+            + 0.01
+        )
+
     def _stage_depot(
         self,
         data: mujoco.MjData,
         depot: dict,
         ids: list[int],
         rng: np.random.Generator,
+        robot_xy: np.ndarray | None = None,
     ) -> None:
         """Grid-fill the depot tray (24 fits a 6x4 layer at the default pitch), spilling
-        into extra layers if configured beyond one layer's capacity."""
+        into extra layers if configured beyond one layer's capacity.
+
+        Cells inside a robot's start footprint are skipped, exactly as the neutral pile does
+        it. Without this a robot configured to start on its own depot compiled the tray
+        INSIDE its collision box, where the balls sit behind the intake roller forever: they
+        can never be captured (the roller is outboard of them) and never be pushed out (the
+        box has no gap), so the robot looks like an intake that simply does not work."""
         fc = self._config.fuel
         cx, cy = depot["center"]
         usable_hx = depot["tray_x"] / 2.0 - depot["curb_thickness"] - self._radius
         usable_hy = depot["tray_y"] / 2.0 - depot["curb_thickness"] - self._radius
         cols = max(int(2 * usable_hx / fc.stage_pitch) + 1, 1)
         rows = max(int(2 * usable_hy / fc.stage_pitch) + 1, 1)
+        keep_r = self._keep_clear_radius() if robot_xy is not None and len(robot_xy) else 0.0
         cells = []
         for layer in range((len(ids) + cols * rows - 1) // (cols * rows)):
             z = self._radius + 0.001 + layer * fc.diameter * 0.9
@@ -386,10 +499,16 @@ class FuelSystem:
                 for c in range(cols):
                     x = cx + (c - (cols - 1) / 2.0) * fc.stage_pitch
                     y = cy + (r - (rows - 1) / 2.0) * fc.stage_pitch
+                    if keep_r and any(
+                        math.hypot(x - rx, y - ry) <= keep_r for rx, ry in robot_xy
+                    ):
+                        continue
                     cells.append((x, y, z))
+        if not cells:
+            cells = [(cx, cy, self._radius + 0.001)]
         jitter = rng.uniform(-fc.stage_jitter, fc.stage_jitter, size=(len(ids), 2))
         for k, ball in enumerate(ids):
-            x, y, z = cells[k]
+            x, y, z = cells[k % len(cells)]
             self._activate_ball(data, ball, np.array([x + jitter[k, 0], y + jitter[k, 1], z]))
 
     def _stage_neutral(
@@ -427,13 +546,7 @@ class FuelSystem:
         # Skip cells that would compile a ball inside a robot's start footprint
         # (conservative: robot circumradius + ball radius + jitter headroom).
         if robot_xy is not None and len(robot_xy):
-            rp = self._config.robot_params
-            keep_r = (
-                math.hypot(rp.bumper_length, rp.bumper_width) / 2.0
-                + self._radius
-                + self._config.fuel.stage_jitter
-                + 0.01
-            )
+            keep_r = self._keep_clear_radius()
             cells = [
                 (x, y)
                 for x, y in cells

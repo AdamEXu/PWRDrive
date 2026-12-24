@@ -24,6 +24,10 @@ import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+# These tests drive the app from the keyboard, and a connected controller now takes the
+# human robot over — so a pad plugged into the dev machine would fail them. The pad path
+# has its own test, against a fake SDL layer.
+os.environ.setdefault("PWRDRIVE_NO_JOYSTICK", "1")
 
 import numpy as np
 import pytest
@@ -78,7 +82,7 @@ class AppDriver:
     Hooks (installed for the duration of :meth:`run`):
       * ``pygame.display.flip``    -> runs scheduled actions, then the real flip
       * ``pygame.key.get_pressed`` -> the scripted key state
-      * ``pygame.time.Clock``      -> no-sleep clock (runs as fast as physics allows)
+      * ``cli.Pacer``              -> no waiting (runs as fast as physics allows)
       * ``cli.Sim``                -> a spy capturing the live Sim for state assertions
     """
 
@@ -137,7 +141,7 @@ class AppDriver:
         self._orig = {
             "flip": pygame.display.flip,
             "get_pressed": pygame.key.get_pressed,
-            "Clock": pygame.time.Clock,
+            "Pacer": cli.Pacer,
             "Sim": cli.Sim,
         }
 
@@ -153,9 +157,9 @@ class AppDriver:
             driver._orig["flip"]()
             driver.frame += 1
 
-        class _FastClock:
-            def tick(self, _fps=0):
-                return 0
+        class _NoWait:
+            def tick(self, _hz):
+                pass
 
         class _SimSpy(self._orig["Sim"]):
             def __init__(spy, *a, **k):
@@ -164,14 +168,14 @@ class AppDriver:
 
         pygame.display.flip = fake_flip
         pygame.key.get_pressed = lambda: driver.keys
-        pygame.time.Clock = _FastClock
+        cli.Pacer = _NoWait
         cli.Sim = _SimSpy
         try:
             cli.run_windowed(config, **kwargs)
         finally:
             pygame.display.flip = self._orig["flip"]
             pygame.key.get_pressed = self._orig["get_pressed"]
-            pygame.time.Clock = self._orig["Clock"]
+            cli.Pacer = self._orig["Pacer"]
             cli.Sim = self._orig["Sim"]
 
     def kinds(self, kind: str) -> list[tuple[int, int, str, tuple]]:
@@ -326,7 +330,9 @@ def test_starting_line_autofire_scores_in_sim_and_pixels(sandbox_session):
     assert probes["path_pre"] > 0  # the flow-through path was preloaded
     fired = d.kinds("FIRED")
     assert len(fired) >= 3, "the preloaded path did not auto-fire from the starting line"
-    assert all(len(e[3]) == 2 for e in fired)  # (ball, arrival_tick) for the HUD tracer
+    # (ball, arrival_tick, accurate): the first two feed the HUD tracer, the third is the
+    # shooter's accuracy verdict at release.
+    assert all(len(e[3]) == 3 for e in fired)
     assert probes["path_post_fire"] < probes["path_pre"]  # path visibly drains as it fires
     arrivals = [e for e in d.kinds("ARRIVAL") if e[3][2]]
     assert arrivals, "no scored arrivals"
@@ -362,13 +368,14 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
                 name="b0",
                 alliance=Alliance.BLUE,
                 control=ControlSource.HUMAN,
-                # At the CAD blue DEPOT (0.34, 5.96), facing -x (yaw=pi) so the front
-                # intake faces the staged depot fuel and captures it; the captured fuel
-                # then flows through and auto-fires while the robot is still deep in its
-                # own ALLIANCE ZONE (scores). (The depot moved to its CAD position when the
-                # field became CAD-generated; the old (1.7, 5.5) spawn sat on the depot's
-                # former hand-authored location and no longer has fuel under it.)
-                start_pose=(0.6, 5.9649, 3.14159265),
+                # Just CLEAR of the CAD blue DEPOT tray (centre 0.34, 5.96, x-size 0.686
+                # plus curbs), facing -x (yaw=pi) so the front intake faces the staged
+                # depot fuel; the robot then drives INTO it. Starting ON the tray put the
+                # bumper box through the curbs, and the settle threw the robot clear before
+                # tick 0 — it spent the whole test being ejected instead of intaking. The
+                # captured fuel flows through and leaves the muzzle while the robot is deep
+                # in its own ALLIANCE ZONE, so it scores.
+                start_pose=(1.30, 5.9649, 3.14159265),
             ),
         ),
         render=RenderConfig(meshes=False),
@@ -383,16 +390,16 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
             return
         if bool(drv.state().robot_intake_down[0]):
             down_seen.setdefault("f", drv.frame)
+        if drv.state().robot_hopper[0] > 0:
+            drv.grab("balls_inside")
 
     d.at(5, lambda drv: drv.press(pygame.K_m))
     d.at(8, lambda drv: drv.grab("pre_intake"))
-    # W is FIELD-RELATIVE (+x world, toward the red wall), NOT robot-forward — the robot is
-    # started already AT the staging pile so intake captures regardless; W just keeps it
-    # pressed against the pile band. SPACE = intake.
-    d.at(10, lambda drv: drv.hold(pygame.K_w, pygame.K_SPACE))
+    # S is FIELD-RELATIVE -x (toward the blue wall and the depot), NOT robot-forward. The
+    # robot drives into the depot pile and holds against it. SPACE = intake.
+    d.at(10, lambda drv: drv.hold(pygame.K_s, pygame.K_SPACE))
     d.every.append(_watch)
-    d.at(210, lambda drv: (drv.release(pygame.K_w, pygame.K_SPACE),
-                           drv.grab("post_intake"),
+    d.at(210, lambda drv: (drv.release(pygame.K_s, pygame.K_SPACE),
                            probes.__setitem__("points", int(drv.state().match.match_points[1])),
                            drv.quit()))
     d.run(config)
@@ -407,7 +414,7 @@ def test_intake_captures_scores_and_shows_wrist_on_screen():
         (
             np.abs(
                 _region(d.grabs["pre_intake"], row).astype(int)
-                - _region(d.grabs["post_intake"], row).astype(int)
+                - _region(d.grabs["balls_inside"], row).astype(int)
             )
             > 40
         ).sum()
@@ -474,20 +481,67 @@ def test_intake_orientation_coherent_forward_marker_and_mouth():
     assert abs(probes["y1"] - 4.0) < 0.2, "W drove sideways — forward axis is not +x"
 
 
-def test_out_of_zone_autofire_dribbles_with_reason_and_hud_feedback():
-    """Mechanism-rebuild replacement for the old REFUSED-shot feedback test: a robot whose
-    path ball reaches the turret while it sits OUTSIDE its own alliance zone auto-fires an
-    INVALID shot, which DRIBBLE-ejects (no flight) and carries a 'zone' reason. The HUD must
-    surface a red 'can't score from here' line — the never-silent-again guarantee, now keyed
-    off the DRIBBLE event stream instead of a shoot-button REFUSED. Driven through the real
-    windowed loop with the robot started out of its zone (deterministic, no navigation)."""
-    from pwrdrive.config.models import Alliance, Config, FuelConfig, RenderConfig, RobotEntry
+def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
+    """The pad deliverable, end to end: with a controller plugged in at launch and NOTHING
+    in the config about pads, `pwrdrive run` must bind it and let it drive.
+
+    Runs the real ``run_windowed`` with a fake SDL joystick layer (there is no controller in
+    CI). Holding the right stick left must move the robot in +y — and the startup summary
+    must name the pad as robot 0's source."""
+    from pwrdrive.config.models import StickLayout
+    from pwrdrive.control import hid
+    from tests.test_hid import StubBackend, StubJoystick
+
+    js = StubJoystick(3, "Nintendo Switch Pro Controller", trigger_axes=(4, 5))
+    stub = StubBackend(present=[js])
+    stub.ingest_pygame_events = lambda events: None
+
+    config = load_config(None)
+    # Pin the stick layout: this test is about the pad BINDING, not about which stick the
+    # current default translates on.
+    config = config.model_copy(
+        update={
+            "render": config.render.model_copy(update={"meshes": False}),
+            "controls": config.controls.model_copy(
+                update={"stick_layout": StickLayout.FRC4765}
+            ),
+        }
+    )
+    d = AppDriver()
+    probes: dict[str, object] = {}
+    d.at(5, lambda drv: drv.press(pygame.K_m))
+    d.at(20, lambda drv: (probes.__setitem__("y0", float(drv.state().robot_pose[0, 1])),
+                          js.axes.__setitem__(2, -1.0)))  # right stick LEFT -> +y world
+    d.at(90, lambda drv: (probes.__setitem__("y1", float(drv.state().robot_pose[0, 1])),
+                          drv.quit()))
+
+    orig = hid.PygameJoystickBackend
+    hid.PygameJoystickBackend = lambda: stub
+    try:
+        d.run(config)
+    finally:
+        hid.PygameJoystickBackend = orig
+
+    assert probes["y1"] - probes["y0"] > 0.4, "the pad's right stick did not drive the robot"
+    out = capsys.readouterr().out
+    assert "R0 robot0 [blue] <- pad0" in out, out
+
+
+def test_out_of_zone_launch_tells_the_driver_it_did_not_count():
+    """A robot shooting from OUTSIDE its own alliance zone is not refused — the real robot
+    has no such interlock, and the ball flies. What the driver must be told is that G407
+    means it did not COUNT. The HUD has to surface a red line saying so; a silent
+    not-counting shot is the never-silent-again failure in its newest disguise."""
+    from pwrdrive.config.models import (
+        Alliance, Config, FuelConfig, RenderConfig, RobotEntry, ShootingConfig, ShotPolicy,
+    )
 
     # Blue robot preloaded but started in the NEUTRAL zone (x=6, outside blue zone x<4.03).
     config = Config(
         robots=(RobotEntry(name="b0", alliance=Alliance.BLUE, start_pose=(6.0, 4.0, 0.0)),),
         render=RenderConfig(meshes=False),
         fuel=FuelConfig(preload=6, chute_count=0),
+        shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT),
     )
     d = AppDriver()
     seen: dict[str, int] = {}
@@ -514,11 +568,9 @@ def test_out_of_zone_autofire_dribbles_with_reason_and_hud_feedback():
     d.at(160, lambda drv: drv.quit())
     d.run(config)
 
-    dribbles = d.kinds("DRIBBLE")
-    assert dribbles, "expected a DRIBBLE auto-fire from outside the zone"
-    # DRIBBLE data is (ball, reason); the reason must ride on the event for the HUD.
-    assert dribbles[0][3][1] == "zone"
-    assert "refusal_seen" in seen, "no red 'can't score from here' line appeared in the HUD area"
+    assert d.kinds("FIRED"), "the ball must still leave the muzzle from outside the zone"
+    assert d.kinds("FOUL_G407"), "an out-of-zone launch must credit the opponent a G407 foul"
+    assert "refusal_seen" in seen, "no red 'that one doesn't count' line appeared in the HUD"
 
 
 def test_first_painted_frame_is_not_black(sandbox_session):
@@ -620,8 +672,8 @@ def test_meshed_session_zone_shots_fire_and_feeds_panel_open():
                            drv.quit()))
     d.run(config)
 
-    assert len(d.kinds("FIRED")) >= 3, "meshed auto-fire must fire (LOS self-hit regression)"
-    assert not d.kinds("DRIBBLE"), "in-zone starting-line shots must not dribble as invalid"
+    assert len(d.kinds("FIRED")) >= 3, "meshed auto-fire must fire"
+    assert not d.kinds("MISSED"), "in-zone starting-line shots must actually go in"
     assert probes["path"] < path_pre["n"]  # the path drained as it auto-fired
     assert probes["points"] > 0
     # Feeds panel open: the window is wider than the top-down area by the panel width.
@@ -717,12 +769,21 @@ def _changed_px(a: np.ndarray, b: np.ndarray, thresh: int = 30) -> int:
 
 
 @pytest.mark.skipif(not _mesh_cache_present(), reason="CAD build cache absent (make assets)")
-def test_intake_wrist_visibly_lowers_in_rendered_output():
-    """Articulation deliverable: holding the intake must LOWER the wrist mesh visibly in
-    the rendered top-down output — not merely move a qpos value (test_visual_scene covers
-    the joint; this pins the on-screen result). Rendered through the same TopDownRenderer
-    the app blits, in an empty alliance corner so intaking captures nothing (a captured
-    ball would keep the wrist deployed via hopper>0 and confound the stow frame)."""
+def test_intake_wrist_visibly_moves_in_rendered_output():
+    """Articulation deliverable: the wrist must MOVE visibly in the rendered top-down
+    output — not merely move a qpos value (test_visual_scene covers the joint; this pins the
+    on-screen result). Rendered through the same TopDownRenderer the app blits, in an empty
+    alliance corner so intaking captures nothing (a captured ball would keep the wrist
+    deployed via hopper>0 and confound the stowed frame).
+
+    The compared frames are 3.3 s apart, not one tick apart, to cover the full transit.
+    And the deployed frame is the one at reset — the arm rests on its hard stop unpowered,
+    so a robot that has been commanded nothing starts down.
+
+    Releasing intake settles the wrist at the MID idle setpoint (0.100 rot = 36 deg), not
+    at TOP: MID is what the real robot idles at, and TOP is the one pose that fouls the
+    trench. That is a far smaller silhouette change from directly above than the old
+    BOTTOM -> TOP swing, so this asserts movement, not a large-pixel-count swing."""
     import mujoco  # noqa: F401  (ensures the meshed model compiles in this env)
 
     from pwrdrive.assets.scene import build_visual_assets
@@ -745,58 +806,62 @@ def test_intake_wrist_visibly_lowers_in_rendered_output():
     try:
         c = Controls.zeros(1)
         c.intake_active[0] = True
-        sim.step(c)  # wrist DEPLOYS
+        sim.step(c)  # wrist HELD on the bottom stop
         deployed = _robot_region(r.render(), 1.5, 1.0)
         assert int(sim.state().robot_hopper[0]) == 0, "unexpected capture; pick an empty spot"
-        sim.step(Controls.zeros(1))  # wrist STOWS (not intaking, no fuel)
-        stowed = _robot_region(r.render(), 1.5, 1.0)
+        for _ in range(165):  # release: 3.3 s covers the BOTTOM -> MID transit
+            sim.step(Controls.zeros(1))
+        assert bool(sim.state().robot_intake_down[0]) is False
+        idle = _robot_region(r.render(), 1.5, 1.0)
     finally:
         r.close()
-    # The lowered wrist changes the robot's rendered silhouette by many pixels.
-    assert _changed_px(deployed, stowed) > 150, "wrist deploy not visible in the top-down render"
+    # The raised wrist changes the robot's rendered silhouette.
+    assert _changed_px(deployed, idle) > 25, "wrist travel not visible in the top-down render"
 
 
 @pytest.mark.skipif(not _mesh_cache_present(), reason="CAD build cache absent (make assets)")
-def test_turret_tracking_visible_in_rendered_output():
-    """Articulation deliverable: a robot holding fuel while offset from its own hub aims its
-    turret at the hub, and that rotation must show in the rendered top-down output. Compared
-    against the same robot pose with an empty hopper (turret forward = 0): the only rendered
-    difference in the chassis region is the turret's tracked bearing (preloads are hoppered
-    INSIDE the robot, so no loose field balls confound the diff)."""
+def test_turret_tracking_is_visible_in_the_topdown_render():
+    """Sweeping the turret joint changes the robot region of the top-down render.
+
+    This is the "real assertion" the previous version of this test asked for. It pinned the
+    turret as INVISIBLE from above, which was true only while every robot mesh was drawn in
+    one flat grey: the turret's silhouette from directly overhead barely changes, so a
+    uniformly-grey turret rotating under a uniformly-grey chassis moved no pixels. The
+    meshes now carry their CAD materials (a green shooter and black motors against
+    aluminium), so rotation moves colour even when it barely moves the outline."""
+    import mujoco
+
     from pwrdrive.assets.scene import build_visual_assets
     from pwrdrive.config.models import Alliance, Config, FuelConfig, RenderConfig, RobotEntry
     from pwrdrive.core.sim import Controls, Sim
     from pwrdrive.render.topdown import TopDownRenderer
 
     visual = build_visual_assets(tag_json=None)
-
-    def render_region(preload: int) -> tuple[np.ndarray, int]:
-        cfg = Config(
-            robots=(
-                RobotEntry(
-                    name="r0", alliance=Alliance.BLUE, cameras=True, start_pose=(7.0, 2.0, 0.0)
-                ),
-            ),
-            render=RenderConfig(meshes=True, width=1600, height=900),
-            fuel=FuelConfig(preload=preload, chute_count=0),
-        )
-        sim = Sim(cfg, visual=visual)
-        sim.reset(3)
-        sim.start_match()
-        r = TopDownRenderer(sim)
-        try:
-            sim.step(Controls.zeros(1))
-            reg = _robot_region(r.render(), 7.0, 2.0)
-            hopper = int(sim.state().robot_hopper[0])
-        finally:
-            r.close()
-        return reg, hopper
-
-    holding, h_hold = render_region(3)
-    empty, h_empty = render_region(0)
-    assert h_hold > 0 and h_empty == 0, "preload/turret setup off"
-    # The tracked turret rotates the muzzle mesh -> the chassis region differs on screen.
-    assert _changed_px(holding, empty) > 150, "turret tracking not visible in the top-down render"
+    cfg = Config(
+        robots=(
+            RobotEntry(name="r0", alliance=Alliance.BLUE, cameras=True, start_pose=(7.0, 2.0, 0.0)),
+        ),
+        render=RenderConfig(meshes=True, width=1600, height=900),
+        fuel=FuelConfig(preload=0, chute_count=0),
+    )
+    sim = Sim(cfg, visual=visual)
+    sim.reset(3)
+    sim.start_match()
+    sim.step(Controls.zeros(1))
+    qadr = sim._turret_qadr[0]  # noqa: SLF001
+    assert qadr >= 0
+    r = TopDownRenderer(sim)
+    try:
+        frames = []
+        for ang in (0.0, 1.5, 3.0):
+            sim._data.qpos[qadr] = ang  # noqa: SLF001
+            mujoco.mj_forward(sim.model, sim._data)  # noqa: SLF001
+            frames.append(_robot_region(r.render(), 7.0, 2.0))
+    finally:
+        r.close()
+    assert frames[0].std() > 10, "robot region is blank; the crop is wrong, not the turret"
+    assert _changed_px(frames[0], frames[1]) > 50, "turret rotation left the render untouched"
+    assert _changed_px(frames[0], frames[2]) > 50
 
 
 # ----------------------------------------------------------------------------------------
@@ -841,3 +906,81 @@ def test_hub_schedule_line_only_during_shift_phase():
     # "BLUE HUB INACTIVE SHIFT 1" bug from the first real session.
     for period in (-1, 0, 6):
         assert hub_schedule_line(True, period, 1) is None
+
+
+_PRO_MAP = [
+    "controller (switch_pro):",
+    "  RIGHT stick    drive (field-relative)",
+    "  LEFT stick X   rotate   [4765 layout \N{EM DASH} the real robot's]",
+    "  ZR / R         intake \N{EM DASH} TOGGLE on/off (latches, like the DS switch)",
+    "  A / Y          extake / unclog",
+    "  X              hold to stow the intake fully (idles at MID otherwise)",
+    "  ZL / L         manual fire (only with shooting.manual_fire; "
+    "shooting is otherwise automatic)",
+]
+_XBOX_MAP = [
+    "controller (xbox):",
+    "  LEFT stick     drive (field-relative)",
+    "  RIGHT stick X  rotate",
+    "  RT / RB        intake \N{EM DASH} TOGGLE on/off (latches, like the DS switch)",
+    "  B / X          extake / unclog",
+    "  Y              hold to stow the intake fully (idles at MID otherwise)",
+    "  LT / LB        manual fire (only with shooting.manual_fire; "
+    "shooting is otherwise automatic)",
+]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize(
+    ("pad", "layout", "driver", "after_robots"),
+    [
+        ("Nintendo Switch Pro Controller", "4765",
+         "pad0:switch_pro  'Nintendo Switch Pro Controller'", _PRO_MAP),
+        ("Xbox Series X Controller", "standard",
+         "pad0:xbox  'Xbox Series X Controller'", _XBOX_MAP),
+        (None, "standard", "keyboard",
+         ["  (no controller detected \N{EM DASH} plug one in and it takes over live)",
+          "controller (generic):", *_XBOX_MAP[1:]]),
+    ],
+)  # fmt: skip
+def test_startup_prints_the_source_summary_and_the_pad_control_map_lines(
+    capsys, monkeypatch, pad, layout, driver, after_robots
+):
+    from pwrdrive.config.models import RobotEntry, StickLayout
+    from pwrdrive.control import hid
+    from tests.test_hid import StubBackend, StubJoystick
+
+    stub = StubBackend(present=[StubJoystick(3, pad)] if pad else [])
+    stub.ingest_pygame_events = lambda events: None
+    monkeypatch.setattr(hid, "PygameJoystickBackend", lambda: stub)
+    config = load_config(None)
+    config = config.model_copy(
+        update={
+            "render": config.render.model_copy(update={"meshes": False}),
+            "controls": config.controls.model_copy(update={"stick_layout": StickLayout(layout)}),
+            "robots": (
+                RobotEntry(name="ours", alliance="blue", control="human"),
+                RobotEntry(name="mate", alliance="blue", control="idle"),
+                RobotEntry(name="rival", alliance="red", control="scripted"),
+            ),
+        }
+    )
+    d = AppDriver()
+    printed: list[str] = []
+    d.at(0, lambda drv: printed.append(capsys.readouterr().out))
+    d.at(3, lambda drv: drv.quit())
+    d.run(config)
+
+    expected = [
+        "control sources:",
+        f"  R0 ours [blue] <- {driver}",
+        "  R1 mate [blue] <- idle",
+        "  R2 rival [red] <- scripted",
+        *after_robots,
+    ]
+    lines = printed[0].splitlines()
+    assert expected[0] in lines, f"no summary before the first frame: {lines}"
+    start = lines.index(expected[0])
+    assert lines[start : start + len(expected)] == expected
+    rest = [*lines[:start], *lines[start + len(expected) :], *capsys.readouterr().out.splitlines()]
+    assert not set(rest) & set(expected), "printed more than once"

@@ -1,0 +1,511 @@
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[wall_middle]",
+  "tests/test_protrusion_collision.py::test_every_obstacle_stops_every_protrusion[wall_middle]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "contype": str(MASK_INTAKE),
+        "conaffinity": str(MASK_INTAKE),
+'''
+new = '''
+        "contype": "0",
+        "conaffinity": "0",
+'''
+breaks = "the intake capsule collides with nothing, so it goes through the wall until the bumper stops"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_protrusion_collision.py::test_the_number_of_valid_cases_equals_the_manifest",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "contype": str(MASK_INTAKE),
+        "conaffinity": str(MASK_INTAKE),
+'''
+new = '''
+        "contype": "0",
+        "conaffinity": "0",
+'''
+breaks = "the intake capsule collides with nothing, so most cases never happen as listed"
+
+[[mutation]]
+row = "PHY-21"
+tests = [
+  "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest",
+  "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[wall_bottom_yaw30]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  #'''
+new = '''
+INTAKE_HALF_LEN = 0.277138 - INTAKE_RADIUS  #'''
+breaks = "the intake capsule is 60 mm shorter at each end, so a turned robot's roller end goes in deeper"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_field_solids_match_the_manifest",
+  "tests/test_protrusion_collision.py::test_every_obstacle_stops_every_protrusion[guardrail_middle]",
+  "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[guardrail_middle]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            wy += out * _WALL_TUNNEL_PAD
+'''
+new = '''
+            wy += out * (_WALL_TUNNEL_PAD + 0.1)
+'''
+breaks = "both guardrails stand 0.1 m further out than the field says"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_no_visible_crossing[wall_middle]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            wx += out * _WALL_TUNNEL_PAD
+'''
+new = '''
+            wx += out * (_WALL_TUNNEL_PAD + 0.1)
+'''
+breaks = "both alliance walls collide 0.1 m behind where they stood, so the drawn intake goes into the drawn wall"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_field_solids_match_the_manifest",
+  "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[trench_leg_bottom]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        if hi - lo < 0.02:
+'''
+new = '''
+        if hi - lo < 0.02 or tag == "leg_lo":
+'''
+breaks = "the low leg of every trench has no collider"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_trench_ceiling_arrests_a_raised_intake_where_it_meets_the_slab",
+  "tests/test_protrusion_collision.py::test_trench_ceiling_freezes_a_robot_that_raises_its_intake_underneath",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+                self._data.qpos[qa : qa + 7] = self._pre_free_qpos[i]
+                self._data.qvel'''
+new = '''
+                self._data.qvel'''
+breaks = "a trench strike stops the robot but does not put it back to where the tick began"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_trench_ceiling_arrests_a_raised_intake_where_it_meets_the_slab",
+  "tests/test_protrusion_collision.py::test_trench_ceiling_freezes_a_robot_that_raises_its_intake_underneath",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            if float(self._wrist.u[i]) <= u_safe:
+'''
+new = '''
+            if float(self._wrist.u[i]) <= u_safe + 0.17:
+'''
+breaks = "the trench ceiling stops the intake only above 0.345 rotations, which it never reaches"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_trench_ceiling_lets_a_lowered_intake_through",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+            if float(self._wrist.u[i]) <= u_safe:
+'''
+new = '''
+            if float(self._wrist.u[i]) <= u_safe - 0.1:
+'''
+breaks = "the trench ceiling also stops an intake at MIDDLE"
+
+[[mutation]]
+row = "PHY-22"
+tests = [
+  "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[wall_top]",
+  "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[wall_middle]",
+]
+file = "pwrdrive/core/sim.py"
+old = '''
+        # BOTTOM pose, which is where reset() leaves the arm).
+        self._update_intake_collider()
+'''
+new = '''
+        # BOTTOM pose, which is where reset() leaves the arm).
+'''
+breaks = "the intake collider stays at BOTTOM whatever the wrist does"
+
+[[mutation]]
+row = "PHY-30"
+tests = [
+  "tests/test_protrusion_collision.py::test_robot_and_ball_first_contact_with_hub_tower_outpost",
+  "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[ball_hub]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (hx, hy, hz),
+            rgba,
+            e.get("cost", 1.0),
+            intake=True,
+        )
+'''
+new = '''
+            (hx, hy, hz),
+            rgba,
+            e.get("cost", 1.0),
+            intake=True,
+        )
+        if key == "hubs":
+            world[-1].set("contype", str(MASK_INTAKE))
+            world[-1].set("conaffinity", str(MASK_INTAKE))
+'''
+breaks = "a ball flies through the HUB, which still stops robots"
+
+[[mutation]]
+row = "PHY-30"
+tests = [
+  "tests/test_protrusion_collision.py::test_robot_and_ball_first_contact_with_hub_tower_outpost",
+  "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[outpost_middle]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+            (hx, hy, hz),
+            rgba,
+            e.get("cost", 1.0),
+            intake=True,
+        )
+'''
+new = '''
+            (hx, hy, hz),
+            rgba,
+            e.get("cost", 1.0),
+        )
+'''
+breaks = "the intake goes through HUB, TOWER and OUTPOST, which still stop bumpers and balls"
+
+[[mutation]]
+row = "PHY-21"
+tests = [
+  "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    ET.SubElement(body, "geom", intake_attrs)
+'''
+new = '''
+    ET.SubElement(body, "geom", intake_attrs)
+    climber = dict(box_attrs, name=f"robot{entry_index}_climber", pos="-0.50 0 0", size="0.03 0.2 0.1")
+    ET.SubElement(body, "geom", climber)
+'''
+breaks = "the robot has a climber collider nobody listed"
+
+[[mutation]]
+row = "PHY-21"
+tests = [
+  "tests/test_protrusion_collision.py::test_collider_inventory_matches_the_manifest",
+  "tests/test_protrusion_collision.py::test_our_own_distance_and_the_contact_depth_agree[wall_tail_first]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "size": f"{rp.bumper_length / 2:.6f} {rp.bumper_width / 2:.6f} {box_hz2:.6f}",
+'''
+new = '''
+        "size": f"{rp.bumper_length / 2 - 0.03:.6f} {rp.bumper_width / 2:.6f} {box_hz2:.6f}",
+'''
+breaks = "the bumper box is 30 mm short at the front and the rear"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_the_known_list_holds_nothing_that_is_gone",
+  "tests/test_outline_matches_drawing.py::test_what_is_drawn_is_what_collides",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "size": f"{rp.bumper_length / 2:.6f} {rp.bumper_width / 2:.6f} {box_hz2:.6f}",
+'''
+new = '''
+        "size": f"{rp.bumper_length / 2 - 0.03:.6f} {rp.bumper_width / 2:.6f} {box_hz2:.6f}",
+'''
+breaks = "the bumper box is 30 mm shorter than the list of known differences says"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_manifest_holds_every_case_the_design_lists",
+]
+file = "tests/scenarios/collision_v1.toml"
+old = '''
+[[case]]
+id = "guardrail_spin_bottom_50mm"
+kind = "clear"
+wrist = "BOTTOM"
+start = [8.27, 7.3326, 1.5708]
+phase = [
+  { for_s = 0.1, v = [0.0, 0.0, 0.0], wrist = "BOTTOM" },
+  { for_s = 1.8, v = [0.0, 0.0, 4.0], wrist = "BOTTOM" },
+]
+'''
+new = '''
+'''
+breaks = "one of the design's cases is dropped"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_the_robot_stays_upright_in_the_field_and_outside_every_obstacle[guardrail_top]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        hx, hy = w["half"]
+        height'''
+new = '''
+        if w["name"].startswith("guardrail"):
+            continue
+        hx, hy = w["half"]
+        height'''
+breaks = "the guardrails have no colliders, so a robot leaves the field"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_the_robot_stays_upright_in_the_field_and_outside_every_obstacle[wall_bottom]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+{rp.cg_height - box_hz:.6f}"'''
+new = '''
+{rp.cg_height + 0.35 - box_hz:.6f}"'''
+breaks = "the centre of mass is 0.35 m too high, so the robot tips"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_stopped_robot_settles_out_of_the_obstacle[wall_bottom]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "solimp": "0.6 0.95 0.03",
+'''
+new = '''
+        "solimp": "0.2 0.4 0.03",
+'''
+breaks = "the intake contact is so weak that a pushing robot stays deep in the wall"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_no_crossing_is_deeper_than_the_day_it_was_measured[wall_bottom]",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        "solref": "0.05 1",
+'''
+new = '''
+        "solref": "0.065 1",
+'''
+breaks = "the intake contact is a third slower, so a ram goes deeper than it did"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_spin_with_the_intake_5_cm_from_the_wall_clears_it",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  #'''
+new = '''
+INTAKE_HALF_LEN = 0.357138 - INTAKE_RADIUS  #'''
+breaks = "the roller is 20 mm longer at each end and brushes a wall it cleared"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_the_outpost_is_met_before_the_wall_around_it",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+        hx, hy = w["half"]
+        height'''
+new = '''
+        if w["name"] == "alliance_wall_red":
+            continue
+        hx, hy = w["half"]
+        height'''
+breaks = "the wall that hides the OUTPOST is gone, so the known defect no longer fails"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_crossing_without_any_contact_is_still_seen",
+]
+file = "tests/collision_lib.py"
+old = '''
+        near = np.linalg.norm(gap, axis=1) < ol.max_reach
+'''
+new = '''
+        near = np.linalg.norm(gap, axis=1) < 0.4
+'''
+breaks = "our own distance looks only at robots whose centre is within 0.4 m of the obstacle"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_ball_with_no_hub_in_front_of_it_goes_through",
+]
+file = "tests/collision_lib.py"
+old = '''
+    g.contype[0] = 0
+    g.conaffinity[0] = 0
+'''
+new = '''
+    g.contype[0] = 0
+'''
+breaks = "taking a collider away for a control leaves it solid"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_corner_cut_between_two_substeps_is_seen",
+]
+file = "tests/collision_lib.py"
+old = '''
+        qpos=_part_way(tr.pre_qpos[i], tr.qpos[i], f),
+'''
+new = '''
+        qpos=tr.qpos[i],
+'''
+breaks = "our robot is measured only where a substep ends"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_corner_cut_between_two_substeps_is_seen",
+]
+file = "tests/collision_lib.py"
+old = '''
+        other_qpos=_part_way(tr.pre_other_qpos[i], tr.other_qpos[i], f) if other else None,
+'''
+new = '''
+        other_qpos=tr.other_qpos[i] if other else None,
+'''
+breaks = "the other robot is measured only where a substep ends"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_time_inside_adds_up_over_separate_dips",
+]
+file = "tests/collision_lib.py"
+old = '''
+1000.0 * sum(runs)'''
+new = '''
+1000.0 * max(runs, default=0.0)'''
+breaks = "the total time inside is only the longest dip"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_protrusion_collision.py::test_a_visible_part_with_no_collider_is_reported_at_its_full_depth",
+]
+file = "tests/collision_drawn.py"
+old = '''
+                    near &= s.sign * (w[:, s.axis] - s.face) < slack
+'''
+new = '''
+                    near &= np.abs(w[:, s.axis] - s.face) < slack
+'''
+breaks = "drawn points well past the collider's face are not looked at"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_what_is_drawn_is_what_collides",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  #'''
+new = '''
+INTAKE_HALF_LEN = 0.277138 - INTAKE_RADIUS  #'''
+breaks = "the intake capsule leaves 60 mm of the drawn roller uncovered at each end"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_drawn_intake_reaches_the_trench_ceiling_at_the_safe_angle",
+]
+file = "pwrdrive/core/model.py"
+old = '''
+    return -2.0 * math.pi * u
+'''
+new = '''
+    return -2.0 * math.pi * u * 0.9
+'''
+breaks = "the drawn wrist turns a tenth less than the encoder says"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_a_planted_uncovered_part_is_reported",
+]
+file = "tests/collision_drawn.py"
+old = '''
+UNCOVERED_M = 0.010
+'''
+new = '''
+UNCOVERED_M = 0.045
+'''
+breaks = "a drawn part 40 mm outside every collider is let through"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_a_planted_phantom_box_is_reported",
+]
+file = "tests/collision_drawn.py"
+old = '''
+PHANTOM_M = 0.015
+'''
+new = '''
+PHANTOM_M = 0.065
+'''
+breaks = "a collider 30 mm outside the drawing is let through"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_a_listed_violation_that_grows_is_reported",
+]
+file = "tests/collision_drawn.py"
+old = '''
+(seen.lo < listed[key].lo).any() or (seen.hi > listed[key].hi).any()'''
+new = '''
+(seen.lo < listed[key].lo).any()'''
+breaks = "a listed violation may spread past the upper end of its region"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_outline_matches_drawing.py::test_a_listed_violation_that_grows_is_reported",
+]
+file = "tests/collision_drawn.py"
+old = '''
+            elif mm > min(listed[key].mm_by_height.get(slab, 0.0), listed[key].largest_mm):
+'''
+new = '''
+            elif mm > 1.1 * listed[key].largest_mm:
+'''
+breaks = "a listed violation may grow by a tenth"

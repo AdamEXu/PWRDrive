@@ -234,3 +234,19 @@ def test_shot_msg_wraps_and_does_not_clip_at_narrow_width(hud):
     assert (out[:, w - 6 : w].mean(axis=-1) > 120).sum() < 5, "reason line ran to the frame edge"
     # ...and it IS painted somewhere bottom-left (the salmon text on the dark panel).
     assert _text_pixels_in_columns(out, 8, 640, h - 140, h - 40) > 60
+
+
+@pytest.mark.parametrize("apart", [(0.0, 0.0), (0.5, 0.1), (-0.2, 0.4), (0.0, 0.6)])
+def test_the_labels_of_two_goals_never_overlap(hud, monkeypatch, apart):
+    drawn = {}
+    tag = HudRenderer._tag
+
+    def spy(self, surf, text, color, at):
+        drawn[text] = self._tag_rect(surf, text, at)
+        tag(self, surf, text, color, at)
+
+    monkeypatch.setattr(HudRenderer, "_tag", spy)
+    goals = ((8.0, 4.0, "pick up"), (8.0 + apart[0], 4.0 + apart[1], "then pick up"))
+    hud.render_surface(np.zeros((H, W, 3), np.uint8), _state(2, 30.0), ["blue"],
+                       overlay=HudOverlayState(fsd_goals=goals))  # fmt: skip
+    assert not drawn["pick up"].colliderect(drawn["then pick up"])

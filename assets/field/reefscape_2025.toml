@@ -1,0 +1,43 @@
+# 2025 REEFSCAPE field, plan view, for pwrdrive/learned_driving.
+#
+# Units: inches (as the sources print them); the loader converts to metres.
+# Frame: WPILib blue origin, x toward the red alliance wall, y left, CCW positive.
+#
+# Sources
+#   [M]  2025 Game Manual V4, section 5
+#        https://firstfrc.blob.core.windows.net/frc2025/Manual/2025GameManual.pdf
+#        5.1 field size, 5.3 reef (5 ft 5 1/2 in hexagon, 12 ft from the alliance wall),
+#        5.4 barge (outer legs outside the guardrail, vertical truss at field centre,
+#        horizontal truss 5 ft 2 in up).
+#   [D]  Field drawing FE-2025 sheet 3 (217.25 alliance wall, 144.00 wall to reef)
+#        https://firstfrc.blob.core.windows.net/frc2025/FieldAssets/2025FieldDrawings-FieldLayoutAndMarking.pdf
+#   [G]  Field drawing GE-25200 (barge truss is FE-01003 "5' x 1' x 1' square truss")
+#        https://firstfrc.blob.core.windows.net/frc2025/FieldAssets/2025FieldDrawings-GameSpecific.pdf
+#   [W]  WPILib k2025ReefscapeWelded tag layout and the FieldConstants.java published by
+#        FRC 6328 (coral station face centre and angle, reef centre).
+#
+# Not modelled: the six hanging cages (chain-hung, 0.08 m or 0.77 m off the carpet), the
+# centre truss's flat base plate (driven over), loose CORAL and ALGAE, staged CORAL marks.
+
+name = "reefscape_2025"
+units = "in"
+
+# Convex playing boundary, CCW. The cut corners are the coral station faces: the line
+# through (33.526, 25.824) with its normal at 54.011 deg [W], which meets the alliance wall
+# at y = 50.17. [D] gives 49.875 from the 217.25 in wall.
+boundary = [
+    [69.089, 0.0], [621.787, 0.0], [690.876, 50.173], [690.876, 266.827],
+    [621.787, 317.0], [69.089, 317.0], [0.0, 266.827], [0.0, 50.173],
+]
+
+[[obstacles]]
+name = "reef_blue"
+regular = { center = [176.746, 158.5], sides = 6, across_flats = 65.5, face_angle_deg = 0.0 }
+
+[[obstacles]]
+name = "reef_red"
+regular = { center = [514.130, 158.5], sides = 6, across_flats = 65.5, face_angle_deg = 0.0 }
+
+[[obstacles]]
+name = "barge_center_truss"
+regular = { center = [345.438, 158.5], sides = 4, across_flats = 12.0, face_angle_deg = 0.0 }

@@ -1,0 +1,17 @@
+# The default single robot in box visuals, run as on a real field: disabled until M starts the
+# match, and standing still through AUTO. `--practice` allows driving before the match.
+#
+#   uv run pwrdrive run --config configs/boxes.toml --flightstick --dash
+
+[match]
+practice_drive = false
+strict_auto_lockout = true
+
+[render]
+meshes = false
+
+[[robots]]
+name = "robot0"
+alliance = "blue"
+control = "human"
+auton = "idle"

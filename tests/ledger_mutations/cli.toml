@@ -1,0 +1,857 @@
+[[mutation]]
+row = "APP-02"
+tests = ["tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo"]
+file = "pwrdrive/config/loader.py"
+old = '''
+            candidate = (path.parent / ff).resolve()
+            if not candidate.exists():
+                candidate = (_REPO_ROOT / ff).resolve()'''
+new = '''
+            candidate = (_REPO_ROOT / ff).resolve()
+            if not candidate.exists():
+                candidate = (path.parent / ff).resolve()'''
+breaks = "the repo is searched before the config's own folder"
+
+[[mutation]]
+row = "APP-02"
+tests = ["tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo"]
+file = "pwrdrive/config/loader.py"
+old = '''
+candidate = (path.parent / ff).resolve()'''
+new = '''
+candidate = ff.resolve()'''
+breaks = "a relative field_file is looked for in the working directory"
+
+[[mutation]]
+row = "APP-02"
+tests = ["tests/test_cli_main.py::test_relative_field_file_resolves_against_config_dir_then_repo"]
+file = "pwrdrive/config/loader.py"
+old = '''
+                candidate = (_REPO_ROOT / ff).resolve()'''
+new = '''
+                candidate = (_REPO_ROOT / "configs" / ff).resolve()'''
+breaks = "a repo field is looked for under configs/, not from the repo root"
+
+[[mutation]]
+row = "APP-02"
+tests = ["tests/test_cli_main.py::test_unknown_toml_key_is_rejected_with_the_key_named"]
+file = "pwrdrive/config/models.py"
+old = '''
+    """Top-down + camera-feed renderer settings (DESIGN §5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")'''
+new = '''
+    """Top-down + camera-feed renderer settings (DESIGN §5)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")'''
+breaks = "a misspelt key inside a section is silently ignored"
+why_elsewhere = "cli.py only calls the config loader; the refusal the row promises is made by the config models"
+
+[[mutation]]
+row = "APP-02"
+tests = ["tests/test_cli_main.py::test_unknown_toml_key_is_rejected_with_the_key_named"]
+file = "pwrdrive/config/models.py"
+old = '''
+    """The single resolved config root (DESIGN §7)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")'''
+new = '''
+    """The single resolved config root (DESIGN §7)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")'''
+breaks = "a misspelt key at the top of the file is silently ignored"
+why_elsewhere = "cli.py only calls the config loader; the refusal the row promises is made by the config models"
+
+[[mutation]]
+row = "APP-03"
+tests = ["tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+new = '''
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 1'''
+breaks = "a missing config exits 1 instead of 2"
+
+[[mutation]]
+row = "APP-03"
+tests = ["tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if args.config is not None and not args.config.exists():'''
+new = '''
+    if args.config is not None and args.config.is_dir():'''
+breaks = "a missing config ends in a traceback"
+
+[[mutation]]
+row = "APP-03"
+tests = ["tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+new = '''
+        print(f"error: config file not found", file=sys.stderr)
+        return 2'''
+breaks = "the error does not say which file is missing"
+
+[[mutation]]
+row = "APP-03"
+tests = ["tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+new = '''
+        Sim(Config())
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+breaks = "a model is compiled before the missing file is noticed"
+
+[[mutation]]
+row = "APP-03"
+tests = ["tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+new = '''
+        _make_nt_server(Sim(Config()), enabled=args.nt, port=args.nt_port).close()
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+breaks = "the NT server is started before the missing file is noticed"
+
+[[mutation]]
+row = "APP-03"
+tests = ["tests/test_cli_main.py::test_missing_config_exits_2_without_traceback"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+new = '''
+        import pygame
+
+        pygame.display.set_mode((320, 180))
+        print(f"error: config file not found: {args.config}", file=sys.stderr)
+        return 2'''
+breaks = "a window opens before the missing file is noticed"
+
+[[mutation]]
+row = "APP-04"
+tests = ["tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                    rgb = hud_renderer.render(rgb, state, alliance_names, labels)'''
+new = '''
+                    hud_renderer.render(rgb, state, alliance_names, labels)'''
+breaks = "the HUD is drawn on a copy that is thrown away"
+
+[[mutation]]
+row = "APP-04"
+tests = ["tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            auto_start=True,
+'''
+new = '''
+            auto_start=args.auto_start,
+'''
+breaks = "headless waits in PRE-MATCH unless --auto-start is given"
+
+[[mutation]]
+row = "APP-04"
+tests = ["tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud"]
+file = "pwrdrive/app/cli.py"
+old = '''
+sorted({0, max(frames // 2, 0), max(frames - 1, 0)})'''
+new = '''
+sorted({0, max(frames - 1, 0)})'''
+breaks = "the middle frame is not saved"
+
+[[mutation]]
+row = "APP-04"
+tests = ["tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        for tick in range(frames):'''
+new = '''
+        for tick in range(frames + 1):'''
+breaks = "one tick more than --frames is run"
+
+[[mutation]]
+row = "APP-04"
+tests = ["tests/test_cli_main.py::test_headless_frames_writes_three_pngs_with_hud"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    out_dir.mkdir(parents=True, exist_ok=True)
+    save_at = ('''
+new = '''
+    import pygame
+
+    pygame.display.set_mode((config.render.width, config.render.height))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    save_at = ('''
+breaks = "headless opens a window"
+
+[[mutation]]
+row = "APP-05"
+tests = ["tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if sources and all(isinstance(s, IdleSource) for s in sources):'''
+new = '''
+    if sources and isinstance(sources[0], IdleSource):'''
+breaks = "the arc replaces an idle robot 0 even when another robot has a source"
+
+[[mutation]]
+row = "APP-05"
+tests = ["tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    if sources and all(isinstance(s, IdleSource) for s in sources):'''
+new = '''
+    if not sources:'''
+breaks = "the arc is never applied"
+
+[[mutation]]
+row = "APP-05"
+tests = ["tests/test_cli_main.py::test_headless_arc_fallback_moves_robot0_when_all_idle"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        return RobotCommand(vx=2.0, vy=0.5, omega=0.6)'''
+new = '''
+        return RobotCommand(vx=2.0, vy=0.5, omega=-0.6)'''
+breaks = "the arc turns the other way"
+
+[[mutation]]
+row = "APP-06"
+tests = ["tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            view=args.view,
+            pads='''
+new = '''
+            pads='''
+breaks = "--view is parsed but does not reach the window"
+
+[[mutation]]
+row = "APP-06"
+tests = ["tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            view=args.view,
+        )
+        return 0'''
+new = '''
+        )
+        return 0'''
+breaks = "--view is parsed but does not reach headless"
+
+[[mutation]]
+row = "APP-06"
+tests = ["tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel"]
+file = "pwrdrive/app/cli.py"
+old = '''
+panel_robot = None if view == "driver" else feed_robot'''
+new = '''
+panel_robot = feed_robot'''
+breaks = "the driver view keeps the camera panel"
+
+[[mutation]]
+row = "APP-06"
+tests = ["tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel"]
+file = "pwrdrive/render/pipeline.py"
+old = '''
+            hud = HudRenderer(world_marks=False)'''
+new = '''
+            hud = HudRenderer()'''
+breaks = "field marks are drawn over the driver's perspective"
+
+[[mutation]]
+row = "APP-06"
+tests = ["tests/test_cli_main.py::test_view_driver_renders_and_drops_feed_panel"]
+file = "pwrdrive/render/hud.py"
+old = '''
+        self._phase_banner(surf, w, h, m, ov)'''
+new = '''
+        if self._world_marks:
+            self._phase_banner(surf, w, h, m, ov)'''
+breaks = "the driver view loses the match banner"
+why_elsewhere = "the banner the row promises for the driver view is drawn by the HUD module"
+
+[[mutation]]
+row = "APP-07"
+tests = ["tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            pads=not args.no_pad,
+'''
+new = '''
+'''
+breaks = "--no-pad is parsed but not forwarded"
+
+[[mutation]]
+row = "APP-07"
+tests = ["tests/test_cli_main.py::test_no_pad_flag_builds_no_controller_manager"]
+file = "pwrdrive/app/cli.py"
+old = '''
+_pad_slot_map(config) if pads and stick is None else {}'''
+new = '''
+_pad_slot_map(config) if stick is None else {}'''
+breaks = "--no-pad prints its note and still lets the pad drive"
+
+[[mutation]]
+row = "APP-08"
+tests = ["tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init"]
+file = "pwrdrive/control/hid.py"
+old = '''
+        if os.environ.get("PWRDRIVE_NO_JOYSTICK"):'''
+new = '''
+        if os.environ.get("PWRDRIVE_NO_JOYSTICKS"):'''
+breaks = "the variable's documented name is not the one read"
+
+[[mutation]]
+row = "APP-08"
+tests = ["tests/test_cli_main.py::test_no_joystick_env_skips_sdl_joystick_init"]
+file = "pwrdrive/control/hid.py"
+old = '''
+        if os.environ.get("PWRDRIVE_NO_JOYSTICK"):
+            self._disabled = True
+'''
+new = '''
+        if os.environ.get("PWRDRIVE_NO_JOYSTICK"):
+            self._disabled = True
+            pg.joystick.init()
+'''
+breaks = "no pad is bound but SDL still enumerates joysticks"
+
+[[mutation]]
+row = "APP-10"
+tests = ["tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            record_path=record_path,
+            mesh_notice=mesh_notice,'''
+new = '''
+            mesh_notice=mesh_notice,'''
+breaks = "--record is parsed but the window never records"
+
+[[mutation]]
+row = "APP-10"
+tests = ["tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            recorder.record(frame_i, state, controls, sim.last_events)'''
+new = '''
+            if frame_i % 2 == 0:
+                recorder.record(frame_i, state, controls, sim.last_events)'''
+breaks = "every other tick is recorded"
+
+[[mutation]]
+row = "APP-10"
+tests = ["tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            recorder.record(frame_i, state, controls, sim.last_events)'''
+new = '''
+            recorder.record(frame_i, state, Controls.zeros(config.num_robots), sim.last_events)'''
+breaks = "the session holds zeros instead of the applied controls"
+
+[[mutation]]
+row = "APP-10"
+tests = ["tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"]
+file = "pwrdrive/record/writer.py"
+old = '''
+                    self.match_start_tick = int(tick)'''
+new = '''
+                    self.match_start_tick = int(tick) + 1'''
+breaks = "the match start is recorded one tick late, so a resimulation diverges"
+why_elsewhere = "the flag only creates the writer; that the file re-simulates depends on what the writer stores"
+
+[[mutation]]
+row = "APP-10"
+tests = ["tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    sim = Sim(config, visual=visual)
+    state = sim.reset(config.seed)'''
+new = '''
+    sim = Sim(config, visual=visual)
+    state = sim.reset(0)'''
+breaks = "the window runs seed 0 while the session header names the config's seed"
+
+[[mutation]]
+row = "APP-10"
+tests = ["tests/test_cli_main.py::test_record_flag_records_through_the_app_loop_and_resimulates"]
+file = "pwrdrive/record/writer.py"
+old = '''
+return Path(sessions_dir) / f"{ts}_{config.seed}.parquet"'''
+new = '''
+return Path(sessions_dir) / f"{ts}.parquet"'''
+breaks = "the default session name loses the seed"
+why_elsewhere = "the default name the flag promises is made by the writer"
+
+[[mutation]]
+row = "APP-11"
+tests = ["tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            nt=args.nt or args.perception,'''
+new = '''
+            nt=args.perception,'''
+breaks = "--nt is parsed but not forwarded"
+
+[[mutation]]
+row = "APP-11"
+tests = ["tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            nt_port=args.nt_port,
+            cameras_export'''
+new = '''
+            cameras_export'''
+breaks = "--nt-port is parsed but not forwarded"
+
+[[mutation]]
+row = "APP-11"
+tests = ["tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            nt=args.nt or args.perception,'''
+new = '''
+            nt=True,'''
+breaks = "the server starts without being asked for"
+
+[[mutation]]
+row = "APP-11"
+tests = ["tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"]
+file = "pwrdrive/app/cli.py"
+old = '''
+    except Exception as exc:  # noqa: BLE001 (observability is optional; never crash the app)
+        print'''
+new = '''
+    except OSError as exc:
+        print'''
+breaks = "a server that cannot start takes the app down"
+
+[[mutation]]
+row = "APP-11"
+tests = ["tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            if nt_server is not None:
+                nt_server.publish(state)
+            if perception_stack'''
+new = '''
+            if perception_stack'''
+breaks = "the server is up but the running app publishes nothing"
+
+[[mutation]]
+row = "APP-11"
+tests = ["tests/test_cli_main.py::test_nt_flag_starts_server_and_a_bind_failure_is_only_a_note"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if nt_server is not None:
+            nt_server.close()
+        if export_worker'''
+new = '''
+        if export_worker'''
+breaks = "the server is not closed with the app"
+
+[[mutation]]
+row = "APP-12"
+tests = ["tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            cameras_export=args.cameras_export,
+'''
+new = '''
+'''
+breaks = "--cameras-export is parsed but not forwarded"
+
+[[mutation]]
+row = "APP-12"
+tests = ["tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence"]
+file = "pwrdrive/app/cli.py"
+old = '''
+FrameExportConfig(rate_hz=30.0,'''
+new = '''
+FrameExportConfig(rate_hz=24.0,'''
+breaks = "the export runs at the display feeds' 24 fps"
+
+[[mutation]]
+row = "APP-12"
+tests = ["tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence"]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+            target_fps=self.config.rate_hz,'''
+new = '''
+            target_fps=None,'''
+breaks = "the export is not paced at all"
+why_elsewhere = "the flag only starts the exporter; the cadence is kept there"
+
+[[mutation]]
+row = "APP-12"
+tests = ["tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence"]
+file = "pwrdrive/perception/frame_export.py"
+old = '''
+        distorted = self._distorters[camera].apply(bgr)
+        t = self'''
+new = '''
+        distorted = bgr
+        t = self'''
+breaks = "the JPEGs are the undistorted render"
+why_elsewhere = "the flag only starts the exporter; the distortion is applied there"
+
+[[mutation]]
+row = "APP-12"
+tests = ["tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence"]
+file = "pwrdrive/app/cli.py"
+old = '''
+dest = Path(out_dir) if out_dir else Path('''
+new = '''
+dest = Path('''
+breaks = "the frames go to a temp folder instead of the one given"
+
+[[mutation]]
+row = "APP-12"
+tests = ["tests/test_cli_main.py::test_cameras_export_flag_writes_distorted_jpegs_of_the_camera_robot_at_cadence", "tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view"]
+file = "pwrdrive/app/cli.py"
+old = '''
+robot=feed_robot, jpeg_quality=90'''
+new = '''
+robot=0, jpeg_quality=90'''
+breaks = "the export is fixed to robot 0"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server", "tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"]
+file = "pwrdrive/app/cli.py"
+old = '''
+enabled=nt and perception_stack is None'''
+new = '''
+enabled=nt'''
+breaks = "the app starts a second NT server beside the stack's"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            nt=args.nt or args.perception,'''
+new = '''
+            nt=args.nt,'''
+breaks = "the fallback from --perception leaves no NT server"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"note: perception stack failed to start ({exc}); continuing without it")
+        return None'''
+new = '''
+        print(f"note: perception stack failed to start ({exc}); continuing without it")
+        raise'''
+breaks = "unreachable Pis take the app down"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        print(f"note: perception stack failed to start ({exc}); continuing without it")
+        return None'''
+new = '''
+        print(f"note: perception stack failed to start ({exc}); continuing without it")
+        print(f"note: no perception ({exc})")
+        return None'''
+breaks = "the failure is noted twice"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if perception_stack is not None:
+            perception_stack.close()
+'''
+new = '''
+'''
+breaks = "the stack and its NT server outlive the app"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+                external_pose=self.bridge.pose_source,
+'''
+new = '''
+'''
+breaks = "the Pis' pose never reaches Global/pose"
+why_elsewhere = "cli.py hands its one NT server to the orchestrator, which publishes the pose the row speaks of"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                perception_stack.on_tick(state)  # odometry publish + NT (O(1), never blocks)
+'''
+new = '''
+'''
+breaks = "no odometry goes to the Pis"
+
+[[mutation]]
+row = "APP-13"
+tests = ["tests/test_cli_main.py::test_perception_startup_failure_prints_one_note_keeps_ticking_and_owns_one_nt_server"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            perception=args.perception,
+'''
+new = '''
+'''
+breaks = "--perception is parsed but not forwarded"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+                sleep = (t0 + (k + 1) * TICK_DT) - time.perf_counter()'''
+new = '''
+                sleep = TICK_DT'''
+breaks = "each tick sleeps a full 20 ms on top of its own work"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+            if realtime:
+'''
+new = '''
+            if not realtime:
+'''
+breaks = "the session runs as fast as it can"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+    status_every_s: float | None = 5.0,'''
+new = '''
+    status_every_s: float | None = 10.0,'''
+breaks = "the status line comes every 10 s"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+            controls.chassis[0, 0] = vx
+'''
+new = '''
+            controls.chassis[0, 0] = vy
+'''
+breaks = "the weave drives x with the y command"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/app/cli.py"
+old = '''
+duration_s=args.frames * _DT'''
+new = '''
+duration_s=args.frames / 60'''
+breaks = "--frames is read as 60ths of a second"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+            stack.publish_snapshot(state)
+            stack.check_health()'''
+new = '''
+            stack.check_health()'''
+breaks = "no camera frame reaches the Pis in a headless session"
+
+[[mutation]]
+row = "APP-14"
+tests = ["tests/test_cli_main.py::test_perception_headless_runs_against_offline_fakes"]
+file = "pwrdrive/perception/orchestrator.py"
+old = '''
+            self._nt_server.close()
+            self._nt_server = None'''
+new = '''
+            self._nt_server = None'''
+breaks = "the headless stack leaves its NT server running"
+
+[[mutation]]
+row = "APP-15"
+tests = ["tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            print(f"error: replay file not found: {args.file}", file=sys.stderr)
+            return 2'''
+new = '''
+            print(f"error: replay file not found: {args.file}", file=sys.stderr)
+            return 1'''
+breaks = "a missing recording exits 1 instead of 2"
+
+[[mutation]]
+row = "APP-15"
+tests = ["tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if not args.file.exists():'''
+new = '''
+        if args.file.is_dir():'''
+breaks = "a missing recording ends in a traceback"
+
+[[mutation]]
+row = "APP-15"
+tests = ["tests/test_cli_main.py::test_replay_missing_file_exits_2_with_one_line"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            print(f"error: replay file not found: {args.file}", file=sys.stderr)
+            return 2'''
+new = '''
+            print(f"error: replay file not found", file=sys.stderr)
+            return 2'''
+breaks = "the error does not say which file is missing"
+
+[[mutation]]
+row = "APP-15"
+tests = ["tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        return run_replay(args.file)'''
+new = '''
+        newest = max(args.file.parent.glob("*[!s].parquet"), key=lambda p: p.stat().st_mtime)
+        return run_replay(newest)'''
+breaks = "replay opens the newest recording in the folder, not the one named"
+
+[[mutation]]
+row = "APP-15"
+tests = ["tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording"]
+file = "pwrdrive/app/replay.py"
+old = '''
+        scene.apply(state)
+        rgb'''
+new = '''
+        rgb'''
+breaks = "the picture never leaves the start pose"
+
+[[mutation]]
+row = "APP-15"
+tests = ["tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_recording"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        return run_replay(args.file)'''
+new = '''
+        return run_replay(args.file, headless_probe=1)'''
+breaks = "replay renders one frame and returns without a window"
+
+[[mutation]]
+row = "APP-16"
+tests = ["tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view"]
+file = "pwrdrive/app/cli.py"
+old = '''
+feed_robot = feed_robots[0] if feed_robots else None'''
+new = '''
+feed_robot = feed_robots[-1] if feed_robots else None'''
+breaks = "the last configured camera robot is used"
+
+[[mutation]]
+row = "APP-16"
+tests = ["tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view"]
+file = "pwrdrive/app/cli.py"
+old = '''
+                            pipeline.set_feeds_enabled(show_feeds)
+                            screen'''
+new = '''
+                            pipeline.set_feeds_enabled(show_feeds)
+                            if export_worker is not None:
+                                export_worker.set_enabled(show_feeds)
+                            screen'''
+breaks = "closing the panel stops the export"
+
+[[mutation]]
+row = "APP-16"
+tests = ["tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view"]
+file = "pwrdrive/app/cli.py"
+old = '''
+sim, config, out_dir=cameras_export, feed_robot=feed_robot'''
+new = '''
+sim, config, out_dir=cameras_export, feed_robot=panel_robot'''
+breaks = "the driver view exports nothing"
+
+[[mutation]]
+row = "APP-16"
+tests = ["tests/test_cli_main.py::test_camera_robot_selection_and_export_with_panel_closed_and_in_driver_view"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        feed_robot=panel_robot,
+'''
+new = '''
+        feed_robot=feed_robots[-1] if panel_robot is not None else None,
+'''
+breaks = "the panel shows the last camera robot"
+
+[[mutation]]
+row = "APP-17"
+tests = ["tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            nt=args.nt or args.perception,'''
+new = '''
+            nt=args.nt,'''
+breaks = "a failed --perception with --cameras-export has no NT server"
+
+[[mutation]]
+row = "APP-17"
+tests = ["tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"]
+file = "pwrdrive/app/cli.py"
+old = '''
+            nt=args.nt or args.perception,'''
+new = '''
+            nt=args.nt or args.perception or args.cameras_export is not None,'''
+breaks = "--cameras-export alone starts an NT server"
+
+[[mutation]]
+row = "APP-17"
+tests = ["tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"]
+file = "pwrdrive/app/cli.py"
+old = '''
+sim, config, out_dir=cameras_export, feed_robot=feed_robot'''
+new = '''
+sim, config, out_dir=None if perception else cameras_export, feed_robot=feed_robot'''
+breaks = "--cameras-export is forgotten when the Pis are unreachable"
+
+[[mutation]]
+row = "APP-17"
+tests = ["tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        if (perception and feed_robot is not None)'''
+new = '''
+        if (perception and cameras_export is None and feed_robot is not None)'''
+breaks = "--cameras-export wins over --perception"
+
+[[mutation]]
+row = "APP-17"
+tests = ["tests/test_cli_main.py::test_perception_export_nt_precedence_matrix"]
+file = "pwrdrive/app/cli.py"
+old = '''
+        export_worker = perception_stack.attach(pipeline)
+'''
+new = '''
+        export_worker = perception_stack.attach(pipeline)
+        _make_frame_export(sim, config, out_dir=cameras_export, feed_robot=feed_robot)
+'''
+breaks = "with the Pis up --cameras-export still opens its own sink"

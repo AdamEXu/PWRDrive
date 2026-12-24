@@ -1,0 +1,1023 @@
+[[mutation]]
+row = "IO-01"
+tests = ["tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+self._period = 1.0 / float(publish_hz)'''
+new = '''
+self._period = 2.0 / float(publish_hz)'''
+breaks = "half the rate"
+
+[[mutation]]
+row = "IO-01"
+tests = ["tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+publish_hz: float = 50.0,'''
+new = '''
+publish_hz: float = 40.0,'''
+breaks = "40 Hz unless told otherwise"
+
+[[mutation]]
+row = "IO-01"
+tests = ["tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+                time.sleep(next_allowed - now)
+'''
+new = '''
+                time.sleep(0.0)
+'''
+breaks = "every state the app hands over is published, no pacing"
+
+[[mutation]]
+row = "IO-01"
+tests = ["tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            done = time.perf_counter()
+'''
+new = '''
+            if seq % 100 == 0:
+                time.sleep(0.12)
+            done = time.perf_counter()
+'''
+breaks = "the right rate with a gap of 120 ms now and then"
+
+[[mutation]]
+row = "IO-01"
+tests = ["tests/test_nt_topics.py::test_publish_rate_is_45_to_55_hz_over_5_s"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            if state is None:
+                continue
+'''
+new = '''
+            if state is None:
+                continue
+            if last_seq >= 0 and seq - last_seq < 2:
+                time.sleep(0.001)
+                continue
+'''
+breaks = "every other state is skipped, so an app at 50 Hz is published at 25 Hz"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+        if self._n == 1:
+'''
+new = '''
+        if self._n <= 2:
+'''
+breaks = "two robots write over each other in the bare tree"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+        if self._n == 1:
+'''
+new = '''
+        if self._n == 0:
+'''
+breaks = "a lone robot is no longer named like the real one"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+return f"{AK_ROOT}/Robot{i}"'''
+new = '''
+return f"{AK_ROOT}/Robot{i + 1}"'''
+breaks = "robots are numbered from 1"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+return f"{AK_ROOT}/Robot{i}"'''
+new = '''
+return f"{AK_ROOT}/Robot{self._n - 1 - i}"'''
+breaks = "robot i is published under another robot's name"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            struct_pub(f"{p}/Global/pose", Pose2d)
+'''
+new = '''
+            struct_pub(f"{p}/Global/Pose", Pose2d)
+'''
+breaks = "the fused pose topic has another name"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            int_pub(f"{p}/Mechanism/PathOccupancy")'''
+new = '''
+            dbl_pub(f"{p}/Mechanism/PathOccupancy")'''
+breaks = "a count changes its type to double"
+
+[[mutation]]
+row = "IO-02"
+tests = ["tests/test_nt_topics.py::test_multi_robot_topics_use_robot_i_prefixes"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+HUD_ROOT = "/matchhud/state"'''
+new = '''
+HUD_ROOT = "/matchhud"'''
+breaks = "the dashboard topics move"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+true2d = Pose2d(x, y, Rotation2d(yaw))'''
+new = '''
+true2d = Pose2d(y, x, Rotation2d(yaw))'''
+breaks = "TruePose struct with x and y swapped"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+true2d = Pose2d(x, y, Rotation2d(yaw))'''
+new = '''
+true2d = Pose2d(x, y, Rotation2d(-yaw))'''
+breaks = "TruePose struct turns the wrong way"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+pubs[f"{p}/Global/TruePose_arr"].set([x, y, yaw], now_us)'''
+new = '''
+pubs[f"{p}/Global/TruePose_arr"].set([x, y, float(np.degrees(yaw))], now_us)'''
+breaks = "the array carries degrees"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+true3d = Pose3d(x, y, z, Rotation3d(_quat(qw, qx, qy, qz)))'''
+new = '''
+true3d = Pose3d(x, y, z, Rotation3d(0.0, 0.0, yaw))'''
+breaks = "TruePose3d loses roll and pitch"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+.set([x, y, z, qw, qx, qy, qz], now_us)'''
+new = '''
+.set([x, y, z, qx, qy, qz, qw], now_us)'''
+breaks = "the array quaternion is in xyzw order"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+z = float(state.robot_z[i])'''
+new = '''
+z = float(state.robot_z[0])'''
+breaks = "every robot has robot 0's height"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+omega = float(state.robot_vel[i, 5])'''
+new = '''
+omega = float(state.robot_vel[i, 4])'''
+breaks = "the turn rate is the pitch rate"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+                self._ChassisSpeeds(vx, vy, omega), now_us
+'''
+new = '''
+                self._ChassisSpeeds.fromFieldRelativeSpeeds(vx, vy, omega, Rotation2d(yaw)), now_us
+'''
+breaks = "the ChassisSpeeds struct is in the robot frame"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+pubs[f"{p}/Drivetrain/ChassisSpeeds_arr"].set([vx, vy, omega], now_us)'''
+new = '''
+c, s = float(np.cos(yaw)), float(np.sin(yaw))
+            pubs[f"{p}/Drivetrain/ChassisSpeeds_arr"].set([c * vx + s * vy, c * vy - s * vx, omega], now_us)'''
+breaks = "the ChassisSpeeds array is in the robot frame"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+.set(Pose2d(ox, oy, Rotation2d(oyaw)), now_us)'''
+new = '''
+.set(true2d, now_us)'''
+breaks = "the odometry struct is the truth"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+.set([ox, oy, oyaw], now_us)'''
+new = '''
+.set([x, y, yaw], now_us)'''
+breaks = "the odometry array is the truth"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_nt_topics.py::test_pose_struct_and_array_topics_decode_to_state_values_for_every_robot"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+if tick < self._last_tick_seen or tick == 0:'''
+new = '''
+if tick == 0:'''
+breaks = "odometry is not started again after a reset"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+pubs[f"{p}/Global/TruePose_arr"].set([x, y, yaw], now_us)'''
+new = '''
+pubs[f"{p}/Global/TruePose_arr"].set([x, y, -yaw], now_us)'''
+breaks = "a wrong heading, which the round trip did not look at before"
+
+[[mutation]]
+row = "IO-03"
+tests = ["tests/test_fakerobot.py::test_nt_roundtrip_topic_tree_and_pose_provenance"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+pubs[f"{p}/Global/TruePose_arr"].set([x, y, yaw], now_us)'''
+new = '''
+pubs[f"{p}/Global/TruePose_arr"].set([x, y + 0.06, yaw], now_us)'''
+breaks = "y is 6 cm off"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+rot = float(turret[i]) / _TWO_PI
+'''
+new = '''
+rot = float(turret[i])
+'''
+breaks = "turret in radians"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            rot = float(turret[i]) / _TWO_PI
+            return rot - np.floor(rot + 0.5)'''
+new = '''
+            rot = float(turret[i]) / _TWO_PI
+            return rot'''
+breaks = "a turret past half a turn is not wrapped"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(state.robot_turret_err[i]) / _TWO_PI'''
+new = '''
+abs(float(state.robot_turret_err[i])) / _TWO_PI'''
+breaks = "the aim error loses its sign"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(state.robot_turret_err[i]) / _TWO_PI'''
+new = '''
+float(state.robot_turret_err[i])'''
+breaks = "the aim error is in radians"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+deployed = bool(state.robot_intake_down[i]) or hopper > 0'''
+new = '''
+deployed = bool(state.robot_intake_down[i])'''
+breaks = "fuel in the path no longer counts as deployed"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+deployed = bool(state.robot_intake_down[i]) or hopper > 0'''
+new = '''
+deployed = hopper > 0'''
+breaks = "the wrist no longer counts as deployed"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+_WRIST_DEPLOYED_ROT if deployed else _WRIST_STOWED_ROT'''
+new = '''
+_WRIST_STOWED_ROT if deployed else _WRIST_DEPLOYED_ROT'''
+breaks = "the wrist is shown the other way round"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+_WRIST_STOWED_ROT = 0.1'''
+new = '''
+_WRIST_STOWED_ROT = 0.25'''
+breaks = "the stowed wrist is elsewhere"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+pubs[f"{p}/IntakeSubsystem/Deployed"].set(deployed, now_us)'''
+new = '''
+pubs[f"{p}/IntakeSubsystem/Deployed"].set(bool(state.robot_intake_down[i]), now_us)'''
+breaks = "Deployed disagrees with WristPosition"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+PathOccupancy"].set(hopper, now_us)'''
+new = '''
+PathOccupancy"].set(int(state.robot_path_jammed[i]), now_us)'''
+breaks = "the jammed count instead of the occupancy"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(state.robot_intake_impacts[i])'''
+new = '''
+int(state.robot_intake_impacts.sum())'''
+breaks = "impacts of all robots together"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(state.robot_intake_damage[i])'''
+new = '''
+float(state.robot_intake_destroyed[i])'''
+breaks = "destroyed or not instead of the damage"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(np.mean(rpm[i]))'''
+new = '''
+float(rpm[i][0])'''
+breaks = "the leader wheel instead of the mean"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(state.robot_flywheel_sp[i])'''
+new = '''
+float(np.mean(rpm[i]))'''
+breaks = "the target follows the measured speed"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+bool(state.robot_spun_up[i])'''
+new = '''
+bool(np.mean(rpm[i]) >= state.robot_flywheel_sp[i] - 60.0)'''
+breaks = "IsSpunUp is derived from the mean speed"
+
+[[mutation]]
+row = "IO-04"
+tests = ["tests/test_nt_topics.py::test_every_mechanism_topic_decodes_to_the_state_value"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+bool(state.robot_spun_up[i])'''
+new = '''
+bool(state.robot_spun_up.any())'''
+breaks = "one robot at speed lights every robot"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.match_state)'''
+new = '''
+int(mb.period)'''
+breaks = "MatchState shows the period"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.period)'''
+new = '''
+int(mb.shift)'''
+breaks = "Period shows the shift"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.shift)'''
+new = '''
+max(int(mb.shift), 1)'''
+breaks = "no shift is shown as shift 1"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+bool(mb.running)'''
+new = '''
+int(mb.match_state) != 0'''
+breaks = "Running stays on after the match"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(mb.clock)'''
+new = '''
+float(mb.elapsed)'''
+breaks = "the clock counts up"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(mb.elapsed)'''
+new = '''
+160.0 - float(mb.clock)'''
+breaks = "elapsed is derived from the clock"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+bool(mb.game_data_latched)'''
+new = '''
+int(mb.game_data) >= 0'''
+breaks = "latched is derived from the value"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.game_data)'''
+new = '''
+max(int(mb.game_data), 0)'''
+breaks = "no game data is shown as red"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.hub_status[idx])'''
+new = '''
+int(mb.hub_active[idx])'''
+breaks = "the status is only the flag"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+bool(mb.hub_active[idx])'''
+new = '''
+int(mb.hub_status[idx]) in (1, 2, 3)'''
+breaks = "active is derived from the status"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+float(mb.hub_deactivated_at[idx])'''
+new = '''
+max(float(mb.hub_deactivated_at[idx]), 0.0)'''
+breaks = "never is shown as 0 s"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.match_points[idx])'''
+new = '''
+int(mb.auto_fuel[idx] + mb.teleop_fuel[idx])'''
+breaks = "the points are the fuel only"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.auto_fuel[idx])'''
+new = '''
+int(mb.teleop_fuel[idx])'''
+breaks = "AutoFuel shows the teleop fuel"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.teleop_fuel[idx])'''
+new = '''
+int(mb.auto_fuel[idx] + mb.teleop_fuel[idx])'''
+breaks = "TeleopFuel includes the auto fuel"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.tower_points[idx])'''
+new = '''
+int(mb.foul_points[idx])'''
+breaks = "TowerPoints shows the foul points"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.foul_points[idx])'''
+new = '''
+int(mb.foul_points[1 - idx])'''
+breaks = "foul points on the wrong alliance"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(mb.rp_total[idx])'''
+new = '''
+int(mb.rp_flags[idx].sum())'''
+breaks = "ranking points count the flags"
+
+[[mutation]]
+row = "IO-05"
+tests = ["tests/test_nt_topics.py::test_match_status_shared_and_per_alliance_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+_RED, _BLUE = 0, 1'''
+new = '''
+_RED, _BLUE = 1, 0'''
+breaks = "red and blue change places"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+robot_pose_x_m"].set(x, now_us)'''
+new = '''
+robot_pose_x_m"].set(y, now_us)'''
+breaks = "x shows y"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+robot_pose_y_m"].set(y, now_us)'''
+new = '''
+robot_pose_y_m"].set(8.069 - y, now_us)'''
+breaks = "y is seen from the other side"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+robot_heading_rad"].set(yaw, now_us)'''
+new = '''
+robot_heading_rad"].set(yaw % _TWO_PI, now_us)'''
+breaks = "the heading runs from 0 to a full turn"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+self._alliance_names[0] == "red" if'''
+new = '''
+self._alliance_names[-1] == "red" if'''
+breaks = "the alliance of the last robot"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+self._alliance_names[0] == "red" if'''
+new = '''
+self._alliance_names[0] == "blue" if'''
+breaks = "red and blue change places"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+int(state.match.match_state)'''
+new = '''
+int(state.match.period)'''
+breaks = "the phase shows the period"
+
+[[mutation]]
+row = "IO-06"
+tests = ["tests/test_nt_topics.py::test_matchhud_topics_all_five_values"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+state.robot_pose[0])'''
+new = '''
+state.robot_pose[-1])'''
+breaks = "the last robot instead of robot 0"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+PI_MAIN_AUTOBAHN = ("192.168.252.2", 8080)'''
+new = '''
+PI_MAIN_AUTOBAHN = ("192.168.252.2", 8090)'''
+breaks = "another port than the node's"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+PI_MAIN_AUTOBAHN = ("192.168.252.2", 8080)'''
+new = '''
+PI_MAIN_AUTOBAHN = ("192.168.252.3", 8080)'''
+breaks = "the node of pi-cam1"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+ODOMETRY_TOPIC = "robot/odometry"'''
+new = '''
+ODOMETRY_TOPIC = "robot/odom"'''
+breaks = "odometry on another topic"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+ROBOT_POSITION_TOPIC = "pos-extrapolator/robot-position"'''
+new = '''
+ROBOT_POSITION_TOPIC = "pos-extrapolator/position"'''
+breaks = "the pose is asked for under another name"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+APRILTAG_TOPIC = "apriltag/tag"'''
+new = '''
+APRILTAG_TOPIC = "apriltag/tags"'''
+breaks = "the tags are asked for under another name"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+count_tags: bool = True'''
+new = '''
+count_tags: bool = False'''
+breaks = "tags are not subscribed by default"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+                self.tags_received += 1
+'''
+new = '''
+                self.tags_received = 1
+'''
+breaks = "tags are noticed but not counted"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+        if not client.is_connected():
+            raise'''
+new = '''
+        if self._closed:
+            raise'''
+breaks = "start() succeeds without a node"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+client = Autobahn(Address(self._host, self._port))'''
+new = '''
+client = Autobahn(Address(self._host, self._port), reconnect=False)'''
+breaks = "a dropped link stays down"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+        except Exception:  # noqa: BLE001 (client reconnects; count and move on)
+            self.odometry_dropped += 1'''
+new = '''
+        except Exception:  # noqa: BLE001 (client reconnects; count and move on)
+            self.odometry_sent += 1'''
+breaks = "a failed send is counted as sent"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+        if loop is None or client is None or self._closed or not loop.is_running():
+            self.odometry_dropped += 1
+            return'''
+new = '''
+        if loop is None or client is None or self._closed or not loop.is_running():
+            return'''
+breaks = "samples after close() vanish uncounted"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+            self.odometry_sent += 1
+'''
+new = '''
+            self.odometry_sent += int(self._client.is_connected())
+'''
+breaks = "an outage sample is neither sent nor dropped (what is counted today changes)"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+"connected": bool(self._client is not None and self._client.is_connected()),'''
+new = '''
+"connected": self._client is not None,'''
+breaks = "the status line says connected during an outage"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+if fix is None or (time.time() - fix.recv_wall) > self._max_age_s:'''
+new = '''
+if fix is None:'''
+breaks = "an old pose is served for ever"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+return math.atan2(dir_y, dir_x)'''
+new = '''
+return math.atan2(dir_x, dir_y)'''
+breaks = "the heading is measured from the other axis"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+        if robot_index != self._robot_index:
+            return None
+'''
+new = '''
+'''
+breaks = "every robot is given robot 0's fused pose"
+
+[[mutation]]
+row = "IO-09"
+tests = ["tests/test_autobahn_bridge_live.py::test_connect_subscribe_reconnect_and_drop_count_against_a_local_fake_node"]
+file = "pwrdrive/fakerobot/autobahn_bridge.py"
+old = '''
+od.velocity.y = sample.vy_robot'''
+new = '''
+od.velocity.y = -sample.vy_robot'''
+breaks = "sideways speed with the wrong sign"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+self._queue.put_nowait((row, ev_rows))'''
+new = '''
+self._queue.put((row, ev_rows))'''
+breaks = "record() waits for the disk"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+self._queue.put_nowait((row, ev_rows))'''
+new = '''
+self._queue.put((row, ev_rows), timeout=0.02)'''
+breaks = "every dropped tick costs the physics 20 ms"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+                self._warned_full = True
+'''
+new = '''
+                self._warned_full = False
+'''
+breaks = "one warning per dropped tick"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+            self._queue.put_nowait((row, ev_rows))
+            self.recorded_ticks += 1
+'''
+new = '''
+            self._queue.put_nowait((row, ev_rows))
+            self.recorded_ticks += 1
+            self._warned_full = False
+'''
+breaks = "one warning per stall"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+if self._drop_on_full and not self._warned_full:'''
+new = '''
+if not self._drop_on_full and not self._warned_full:'''
+breaks = "ticks are dropped without a word"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+            self.dropped_ticks += 1
+'''
+new = '''
+            self.dropped_ticks += int(not self._warned_full)
+'''
+breaks = "only the first dropped tick is counted"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+header["dropped_ticks"] = int(self.dropped_ticks)'''
+new = '''
+header["dropped_ticks"] = 0'''
+breaks = "the file claims that nothing is missing"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+header["recorded_ticks"] = int(self.recorded_ticks)'''
+new = '''
+header["recorded_ticks"] = int(self.recorded_ticks + self.dropped_ticks)'''
+breaks = "the file claims ticks that it does not hold"
+
+[[mutation]]
+row = "REC-02"
+tests = ["tests/test_gap_record.py::test_slow_disk_drops_ticks_with_one_warning_and_the_file_says_so"]
+file = "pwrdrive/record/writer.py"
+old = '''
+        except queue.Full:
+'''
+new = '''
+        except queue.Full:
+            self._queue.get_nowait()
+            self._queue.task_done()
+            self._queue.put_nowait((row, ev_rows))
+'''
+breaks = "the oldest waiting tick is thrown away instead of the new one"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_nt_startup_baseline.py::test_the_reader_spins_until_the_first_publish_and_waits_properly_after_it"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+        self._seq = 0
+'''
+new = '''
+        self._seq = -1
+'''
+breaks = "the start-up spin disappears without this control noticing"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_nt_startup_baseline.py::test_the_reader_spins_until_the_first_publish_and_waits_properly_after_it"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            last_seq = seq
+'''
+new = '''
+            last_seq = seq - 1
+'''
+breaks = "the same state is published over and over"
+
+[[mutation]]
+row = "-"
+tests = ["tests/test_nt_startup_baseline.py::test_the_reader_spins_until_the_first_publish_and_waits_properly_after_it"]
+file = "pwrdrive/fakerobot/nt_server.py"
+old = '''
+            if state is None:
+                continue
+'''
+new = '''
+            if state is None:
+                continue
+            if last_seq < 1:
+                last_seq = seq
+                continue
+'''
+breaks = "the first state is swallowed"

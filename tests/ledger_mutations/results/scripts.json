@@ -1,0 +1,2462 @@
+{
+ "package": "scripts",
+ "mutations": [
+  {
+   "key": "ffa6ab985bfc7ee3",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "every phase is measured over 150 ticks, not 180",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:163: assert watched[\"ticks\"] == [0, 200, 200, 20, 200, 420]",
+     "message": "AssertionError: assert [0, 170, 170, 20, 170, 420] == [0, 200, 200, 20, 200, 420]\n  \n  At index 1 diff: 170 != 200\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 120.0
+  },
+  {
+   "key": "65e3fc54a1ed7209",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the paced phase lasts 2 s, not 8",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:163: assert watched[\"ticks\"] == [0, 200, 200, 20, 200, 420]",
+     "message": "AssertionError: assert [0, 200, 200, 20, 200, 120] == [0, 200, 200, 20, 200, 420]\n  \n  At index 5 diff: 120 != 420\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 124.9
+  },
+  {
+   "key": "86e4fb231087bfb6",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:166: assert watched[\"bump\"] > 30_000, \"with the field in it: a BUMP fills 0.15 of the rear left view\"",
+     "message": "AssertionError: with the field in it: a BUMP fills 0.15 of the rear left view\nassert 110 > 30000"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 127.2
+  },
+  {
+   "key": "ac639d852441f4a8",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "five of the six robots stand still while it measures",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:164: assert min(watched[\"path\"]) > 3.0, \"all six robots drive in every phase\"",
+     "message": "AssertionError: all six robots drive in every phase\nassert 0.0 > 3.0\n +  where 0.0 = min([0.0, 0.0, 0.0, 0.0])"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 141.7
+  },
+  {
+   "key": "309f24ced95eb413",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the serial figure with four feeds is measured without feeds",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:165: assert watched[\"meshes\"] > 300, \"the feeds draw the CAD scene\"",
+     "message": "AssertionError: the feeds draw the CAD scene\nassert 0 > 300"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 107.7
+  },
+  {
+   "key": "7524cd324f7a4e96",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the top-down view of the serial figure is drawn at 25 fps",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:168: assert (watched[\"top-down\"], watched[\"feeds\"]) == (180, 90)",
+     "message": "AssertionError: assert (90, 90) == (180, 90)\n  \n  At index 0 diff: 90 != 180\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 143.7
+  },
+  {
+   "key": "e5156606b7804710",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "input-to-screen leaves out the wait for the blit",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:199: assert to_screen == pytest.approx(step + render + blit, abs=0.7)",
+     "message": "AssertionError: assert 390.0 == 400.1 \u00b1 0.7\n  \n  comparison failed\n  Obtained: 390.0\n  Expected: 400.1 \u00b1 0.7"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 160.1
+  },
+  {
+   "key": "2892562ac9efb63e",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the latency is printed in microseconds as ms",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:197: assert 0.1 < latency <= late < 10_000 and render == latency",
+     "message": "AssertionError: assert (393510.5 < 10000)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 154.3
+  },
+  {
+   "key": "e620ab19f557ae80",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the latency figure is nan",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:197: assert 0.1 < latency <= late < 10_000 and render == latency",
+     "message": "AssertionError: assert (0.1 < nan)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 143.2
+  },
+  {
+   "key": "c3eb76b7c87c44ee",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the share of triangles kept is upside down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:173: assert source > 10e6 and kept > 1e6 and percent == pytest.approx(100 * kept / source, abs=0.06)",
+     "message": "AssertionError: assert (17008974.0 > 10000000.0 and 2181327.0 > 1000000.0 and 779.8 == 12.824565432341775 \u00b1 0.06\n  \n  comparison failed\n  Obtained: 779.8\n  Expected: 12.824565432341775 \u00b1 0.06)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 132.4
+  },
+  {
+   "key": "415a4a14b25ee81b",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the longest tick it prints is the shortest",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:188: assert 0 < mean <= worst and p95 <= worst < math.inf and budget == 20",
+     "message": "AssertionError: assert (56.66 <= 20.14)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 125.0
+  },
+  {
+   "key": "6c7107ff04d25775",
+   "row": "PRF-03",
+   "file": "scripts/step5_perf.py",
+   "breaks": "the paced phase shows the pipeline no new state",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_step5_perf_runs_at_the_baseline": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:193: assert 0 < front < math.inf and 0 < rear < math.inf",
+     "message": "AssertionError: assert (0 < 0.0)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_perf.py": "8367b13ac376d65fde5ad98611850dc97fc2228a7c9ddfc24eb66fa68767feb7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 122.4
+  },
+  {
+   "key": "39d2bd18ff970fad",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "the third robot of the blue alliance is red",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:227: assert blue == pytest.approx(np.array([(5.68, 5.61), (5.75, 1.64), (7.15, 4.76)]), abs=0.2)",
+     "message": "AssertionError: assert array([[5.749... 4.75987644]]) == approx([[5.68... 4.76 \u00b1 0.2]])\n  \n  Impossible to compare arrays with different shapes.\n  Shapes: (3, 2) and (2, 2)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 11.9
+  },
+  {
+   "key": "27b35824a2a6c52c",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "one robot stands 0.8 m from where it should",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:228: assert red == pytest.approx(np.array([(10.42, 4.22), (10.70, 2.73), (10.79, 6.38)]), abs=0.2)",
+     "message": "AssertionError: assert array([[10.42... 5.55614223]]) == approx([[10.4... 6.38 \u00b1 0.2]])\n  \n  comparison failed. Mismatched elements: 1 / 6:\n  Max absolute difference: 0.8238577704557928\n  Max relative difference: 0.14827874025164708\n  Index  | Obtained          | Expected  \n  (2, 1) | 5.556142229544207 | 6.38 \u00b1 0.2"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 16.3
+  },
+  {
+   "key": "b396b8aeb5db2fbe",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "the match has not run when the pictures are taken",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:227: assert blue == pytest.approx(np.array([(5.68, 5.61), (5.75, 1.64), (7.15, 4.76)]), abs=0.2)",
+     "message": "AssertionError: assert array([[5.595... 5.95152938]]) == approx([[5.68... 4.76 \u00b1 0.2]])\n  \n  Impossible to compare arrays with different shapes.\n  Shapes: (3, 2) and (2, 2)"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.8
+  },
+  {
+   "key": "5babf171ce69419b",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "every picture is saved upside down",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:227: assert blue == pytest.approx(np.array([(5.68, 5.61), (5.75, 1.64), (7.15, 4.76)]), abs=0.2)",
+     "message": "AssertionError: assert array([[5.678... 3.31012356]]) == approx([[5.68... 4.76 \u00b1 0.2]])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 4.794780340472268\n  Max relative difference: 1.2763844121812007\n  Index  | Obtained           | Expected  \n  (0, 1) | 2.46443437671609   | 5.61 \u00b1 0.2\n  (1, 1) | 6.434780340472268  | 1.64 \u00b1 0.2\n  (2, 1) | 3.3101235584843494 | 4.76 \u00b1 0.2"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.8
+  },
+  {
+   "key": "0d8ea906be9f0981",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "the front feeds change places in the grid",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:248: assert yaw == pytest.approx(0.13, abs=0.3), camera",
+     "message": "AssertionError: front_left\nassert np.float64(-1...7077006949715) == 0.13 \u00b1 0.3\n  \n  comparison failed\n  Obtained: -1.6487077006949715\n  Expected: 0.13 \u00b1 0.3"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.2
+  },
+  {
+   "key": "0a5a601c2432e97a",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "the feeds are not labelled",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:244: assert count(tile[:40], *LABEL) > 150, f\"no label on {camera}\"",
+     "message": "AssertionError: no label on front_left\nassert 0 > 150\n +  where 0 = count(array([[[ 94, 100, 114],\\n        [ 94, 100, 114],\\n        [ 94, 100, 114],\\n        ...,\\n        [ 94, 100, 115],\\n     ...     ...,\\n        [ 92,  98, 113],\\n        [ 92,  98, 113],\\n        [ 92,  98, 113]]], shape=(40, 800, 3), dtype=uint8), *((200, 185, 50), (255, 245, 110)))"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.5
+  },
+  {
+   "key": "37a13d5dfcd0b03c",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "the closeup is of a place without robot0",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:239: assert (x + 300, y - 30 + 150) == pytest.approx(r0, abs=60), \"with robot0 in the middle\"",
+     "message": "AssertionError: with robot0 in the middle\nassert (460, 431) == approx((698.0...0000004 \u00b1 60))\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 238.02400000000011\n  Max relative difference: 0.5174434782608698\n  Index | Obtained | Expected              \n  0     | 460      | 698.0240000000001 \u00b1 60"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "53f3829d5d22f773",
+   "row": "PRF-09",
+   "file": "scripts/step5_shots.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[step5_shots]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:232: assert orange[:, :800].sum() > 15_000 and orange[:, 800:].sum() > 15_000",
+     "message": "AssertionError: assert (np.int64(7353) > 15000)\n +  where np.int64(7353) = <built-in method sum of numpy.ndarray object at 0x105c62f10>()\n +    where <built-in method sum of numpy.ndarray object at 0x105c62f10> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...se, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(900, 800)).sum"
+    }
+   },
+   "sha256": {
+    "scripts/step5_shots.py": "c5df66a3a7cc80a09bf0ff0809b07a28c2e513018e2b711cd5fcd4169076b979",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 8.3
+  },
+  {
+   "key": "6b0b24f3da54b0dd",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the current camera is in colour and the proposed one is gray",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:273: assert (gray.shape, colour.shape) == ((1200, 1600), (1200, 1920, 3)), name",
+     "message": "AssertionError: front_left_00000.jpg\nassert ((1200, 1600,...200, 1920, 3)) == ((1200, 1600)...200, 1920, 3))\n  \n  At index 0 diff: (1200, 1600, 3) != (1200, 1600)\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "4600098515325d73",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "red and blue change places in the colour pictures",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:281: assert off[0.985] < 0.8 * min(off[0.97], off[1.0]) and off[0.985] < 2, f\"{name}: {off}\"",
+     "message": "AssertionError: front_left_00000.jpg: {0.97: np.float64(8.541947857142857), 0.985: np.float64(7.780982142857143), 1.0: np.float64(8.461648571428572)}\nassert (np.float64(7.780982142857143) < (0.8 * np.float64(8.461648571428572)))\n +  where np.float64(8.461648571428572) = min(np.float64(8.541947857142857), np.float64(8.461648571428572))"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 6.7
+  },
+  {
+   "key": "3a935105c5f12b99",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the proposed camera is rendered with the field of view of the current one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:281: assert off[0.985] < 0.8 * min(off[0.97], off[1.0]) and off[0.985] < 2, f\"{name}: {off}\"",
+     "message": "AssertionError: front_left_00000.jpg: {0.97: np.float64(2.318424285714286), 0.985: np.float64(1.414672857142857), 1.0: np.float64(0.001062857142857143)}\nassert (np.float64(1.414672857142857) < (0.8 * np.float64(0.001062857142857143)))\n +  where np.float64(0.001062857142857143) = min(np.float64(2.318424285714286), np.float64(0.001062857142857143))"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 6.5
+  },
+  {
+   "key": "53316692c3944feb",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "all four cameras show the front left view",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:281: assert off[0.985] < 0.8 * min(off[0.97], off[1.0]) and off[0.985] < 2, f\"{name}: {off}\"",
+     "message": "AssertionError: front_right_00000.jpg: {0.97: np.float64(2.318424285714286), 0.985: np.float64(1.414672857142857), 1.0: np.float64(0.001062857142857143)}\nassert (np.float64(1.414672857142857) < (0.8 * np.float64(0.001062857142857143)))\n +  where np.float64(0.001062857142857143) = min(np.float64(2.318424285714286), np.float64(0.001062857142857143))"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 6.3
+  },
+  {
+   "key": "8e5685c293fe18ef",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the pictures are of a scene that nobody posed",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:290: assert np.median(seen, axis=0) == pytest.approx(poses[4 * capture], abs=0.12)",
+     "message": "AssertionError: assert array([ 3.000...82361806e-03]) == approx([3.397..., 0.0 \u00b1 0.12])\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 0.3968721511463871\n  Max relative difference: 0.13224981443589073\n  Index | Obtained          | Expected     \n  (0,)  | 3.000927848853613 | 3.3978 \u00b1 0.12"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 6.5
+  },
+  {
+   "key": "ffd26b33c2ae927d",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the manifest swaps x and y",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:268: assert poses == pytest.approx(np.repeat([(3.398, 3.947, 0), (3.391, 3.925, 0)], 4, 0), abs=0.05)",
+     "message": "AssertionError: assert array([[3.947... 1.0000e-04]]) == approx([[3.39... 0.0 \u00b1 0.05]])\n  \n  comparison failed. Mismatched elements: 16 / 24:\n  Max absolute difference: 0.5491999999999999\n  Max relative difference: 0.16163399846959794\n  Index  | Obtained | Expected    \n  (0, 0) | 3.947    | 3.398 \u00b1 0.05\n  (0, 1) | 3.3978   | 3.947 \u00b1 0.05...\n  \n  ...Full output truncated (14 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "18e00233b4f35d03",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "captures are 5 ticks apart",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:263: assert [(int(r[0]), int(r[1]), r[2]) for r in rows] == [",
+     "message": "AssertionError: assert [(0, 5, 'fron..._right'), ...] == [(0, 25, 'fro..._right'), ...]\n  \n  At index 0 diff: (0, 5, 'front_left') != (0, 25, 'front_left')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 4.9
+  },
+  {
+   "key": "1a1f2f016b978a64",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the zip puts both variants in one folder",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:294: assert packed == {str(p.relative_to(dataset)): p.read_bytes()",
+     "message": "AssertionError: assert {'manifest.cs...xff\\xd9', ...} == {'manifest.cs...xff\\xd9', ...}\n  \n  Omitting 1 identical items, use -vv to show\n  Differing items:\n  {'current/front_right_00001.jpg': b'\\xff\\xd8\\xff\\xe0\\x00\\x10JFIF\\x00\\x01\\x01\\x00\\x00\\x01\\x00\\x01\\x00\\x00\\xff\\xdb\\x00C\\...0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x02\\x8a(\\xa0\\x0f\\xff\\xd9'} != {'current/front_right_00001.jpg': b'\\xff\\xd8\\xff\\xe0\\x00\\x10JFIF\\x00\\x01\\x01\\x00\\x00\\x01\\x00\\x01\\x00\\x00\\xff\\xdb\\x00C\\...2\\x8a(\\xa2\\x8a(\\xa2\\x8a(\\xa2\\x8a(\\xa2\\x8a(\\xa2\\x8a(\\xa2\\x8a(\\xa2\\x8a(\\xa2\\x8a"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 6.2
+  },
+  {
+   "key": "09b6f0b9b12d6a3f",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the tour starts 1.5 m from where it should",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:268: assert poses == pytest.approx(np.repeat([(3.398, 3.947, 0), (3.391, 3.925, 0)], 4, 0), abs=0.05)",
+     "message": "AssertionError: assert array([[ 3.60...55, -0.    ]]) == approx([[3.39... 0.0 \u00b1 0.05]])\n  \n  comparison failed. Mismatched elements: 16 / 24:\n  Max absolute difference: 1.4500000000000002\n  Max relative difference: 0.5806968362034443\n  Index  | Obtained | Expected    \n  (0, 0) | 3.6093   | 3.398 \u00b1 0.05\n  (0, 1) | 2.497    | 3.947 \u00b1 0.05...\n  \n  ...Full output truncated (14 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 5.9
+  },
+  {
+   "key": "fe9baf95f3fae024",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "the camera does not follow the robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:315: assert hub[0] > 0.2 and hub[100] < 0.05, hub",
+     "message": "AssertionError: {0: 0.3320041928721174, 100: 0.3436373165618449, 195: 0.3334213836477987, 200: 0.33341928721174, ...}\nassert (0.3320041928721174 > 0.2 and 0.3436373165618449 < 0.05)"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 18.1
+  },
+  {
+   "key": "d481a8d1e110936b",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "the GIF holds the first five ticks only",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:305: assert \"(46 frames)\" in printed",
+     "message": "AssertionError: assert '(46 frames)' in '  first -          at tick 0\\n  first HOPPERED   at tick 83\\n  first IN_FLIGHT  at tick 203\\nwrote /private/var/folde...kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-3954/test_scripts_that_build_a_cad_0/ball_journey.gif (5 frames)\\n'"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 16.4
+  },
+  {
+   "key": "672feb2e2a8a16b5",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "an incomplete journey exits as a success",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:52: assert done.returncode == code, f\"{script} exited {done.returncode}:\\n{done.stderr[-1500:]}\"",
+     "message": "AssertionError: sim/ball_journey.py exited 0:\n  \nassert 0 == 1\n +  where 0 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '/private/var/folders/7s/m5...g0kdkglxr0000gn/T/pytest-of-adam/pytest-3955/test_scripts_that_build_a_cad_0/ball_journey.gif (2 frames)\\n', stderr='').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 23.3
+  },
+  {
+   "key": "a01bbc8ca0b74979",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "the intake stops before it reaches the first ball",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:52: assert done.returncode == code, f\"{script} exited {done.returncode}:\\n{done.stderr[-1500:]}\"",
+     "message": "AssertionError: sim/ball_journey.py exited 1:\n  no ball was ever launched \u2014 the journey is incomplete\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '/private/var/folders/7s/m5...s_that_build_a_cad_0/ball_journey.gif (46 frames)\\n', stderr='no ball was ever launched \u2014 the journey is incomplete\\n').returncode"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 18.4
+  },
+  {
+   "key": "ded8fcead93c80e8",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "the robot starts 0.8 m nearer to the depot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:302: assert int(first[\"HOPPERED\"]) == pytest.approx(83, abs=5)",
+     "message": "AssertionError: assert 47 == 83 \u00b1 5\n  \n  comparison failed\n  Obtained: 47\n  Expected: 83 \u00b1 5"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 15.3
+  },
+  {
+   "key": "f628de9664fc6752",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "the pictures stand still while the ball flies",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:332: assert [len(h) for h in heights] == [1, 1, 1, 1], f\"one ball above the robot: {heights}\"",
+     "message": "AssertionError: one ball above the robot: [[], [], [], []]\nassert [0, 0, 0, 0] == [1, 1, 1, 1]\n  \n  At index 0 diff: 0 != 1\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 16.1
+  },
+  {
+   "key": "78b3c5fd92df7c17",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "the cost of four cameras is printed as that of one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:383: assert camera == pytest.approx(np.median(per_camera[10:]), rel=0.05)",
+     "message": "AssertionError: assert 292.961 == 73.23643724885187 \u00b1 3.66182\n  \n  comparison failed\n  Obtained: 292.961\n  Expected: 73.23643724885187 \u00b1 3.66182"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.0
+  },
+  {
+   "key": "618923025c6afae4",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "the tick with four cameras counts one",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:375: assert tick == pytest.approx(physics + 4 * camera, abs=0.01)",
+     "message": "AssertionError: assert 76.711 == 254.989 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 76.711\n  Expected: 254.989 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 8.1
+  },
+  {
+   "key": "042bec358fb53d7e",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "only the front left camera is measured",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:384: assert list(pictures[\"cameras\"]) == list(CAMERAS) * (10 + 5)",
+     "message": "AssertionError: assert [np.str_('fro..._right'), ...] == ['front_left'...t_right', ...]\n  \n  At index 41 diff: np.str_('front_left') != 'front_right'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.9
+  },
+  {
+   "key": "c7e9b5c7a1f286c7",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:390: assert count(front, (70, 50, 0), (200, 170, 60)) > 5000",
+     "message": "AssertionError: assert 3781 > 5000\n +  where 3781 = count(array([[[ 94, 100, 114],\\n        [ 94, 100, 114],\\n        [ 94, 100, 114],\\n        ...,\\n        [ 94, 100, 114],\\n     ...    ...,\\n        [ 53,  58,  66],\\n        [ 53,  58,  66],\\n        [ 53,  58,  66]]], shape=(480, 640, 3), dtype=uint8), (70, 50, 0), (200, 170, 60))"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.0
+  },
+  {
+   "key": "2d8e85e1295f244d",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "the physics figure includes the rendering",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:373: assert realtime == pytest.approx(20 / physics, rel=0.02)",
+     "message": "AssertionError: assert 0.07 == 0.06557377049...8 \u00b1 0.00131148\n  \n  comparison failed\n  Obtained: 0.07\n  Expected: 0.06557377049180328 \u00b1 0.00131148"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.5
+  },
+  {
+   "key": "097eea22ae649ca6",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "the timed ticks run no physics",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:381: assert physics == pytest.approx(np.median(pictures[\"physics\"][10:]), rel=0.05)",
+     "message": "AssertionError: assert 0.128 == nan \u00b1 ???\n  \n  comparison failed\n  Obtained: 0.128\n  Expected: nan \u00b1 ???"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.1
+  },
+  {
+   "key": "4b9fc2a517cbed22",
+   "row": "PRF-09",
+   "file": "scripts/perception/render_rate.py",
+   "breaks": "the resolution asked for is turned on its side",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[render_rate]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:367: assert \"resolution (640, 480), cameras 4, robots 6, fuel 504\" in printed",
+     "message": "AssertionError: assert 'resolution (640, 480), cameras 4, robots 6, fuel 504' in 'resolution (480, 640), cameras 4, robots 6, fuel 504\\nphysics tick     median   24.122 ms  (  0.83x realtime)\\nrender...cams   median  326.593 ms  ( 0.061x realtime)\\n1 M image-steps at 4 cams: 90.7 GPU-hours-equivalent (single context)\\n'"
+    }
+   },
+   "sha256": {
+    "scripts/perception/render_rate.py": "02ed25746ba42d954d90a490f3ef4bcd21512192887374d3b77395217978f397",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.1
+  },
+  {
+   "key": "8c0ce8b7d8bc98da",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "the picture stands still from the ninth frame on",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:430: assert close == recall == close_matched == alliance == 100.0",
+     "message": "AssertionError: assert 71.4 == 100.0"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 11.9
+  },
+  {
+   "key": "52f077566e8c214e",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "robots are turned the wrong way",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:430: assert close == recall == close_matched == alliance == 100.0",
+     "message": "AssertionError: assert 0.0 == 4.8"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 11.6
+  },
+  {
+   "key": "5940031c31c7f22e",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "robots are drawn where they were a third of a second ago",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:430: assert close == recall == close_matched == alliance == 100.0",
+     "message": "AssertionError: assert 9.5 == 28.6"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 11.1
+  },
+  {
+   "key": "1f56161796066506",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "the alliance is judged against the observer's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:456: assert figures(other, \"alliance ID correct\") == [100.0]",
+     "message": "AssertionError: assert [86.2] == [100.0]\n  \n  At index 0 diff: 86.2 != 100.0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 21.5
+  },
+  {
+   "key": "f53536037f18f4f0",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "the range strata are cut on the detector's error",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:62: assert len(rest) == 1, f\"{len(rest)} lines start with {label!r} in:\\n{text}\"",
+     "message": "AssertionError: 0 lines start with '1.5-3.0 m' in:\n    stratum                   n  P(<0.5m)  p50 near  p90 near  recall  p50|det <0.5|det   ally  p50 trk  P(>3sig)\n    0.0-1.5 m                23    100.0%     0.089     0.230  100.0%    0.089   100.0% 100.0%    0.117      0.0%\n    3.0-5.0 m                 7      0.0%     4.378     4.751    0.0%      nan     nan%   nan%    0.890      0.0%\n    5.0-8.0 m                 3      0.0%     7.304     7.789    0.0%      nan     nan%   nan%      nan      nan%\n    8.0-99.0 m               40      0.0%    10.298    11.220    0.0%      nan     nan%   nan"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.1
+  },
+  {
+   "key": "1a408be6a07655b0",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "half of the tracker sweep is missing",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:449: assert rows[:, :2].tolist() == [[a, g] for a in (1.5, 2.5, 4.0, 6.0) for g in (9.21, 5.99)]",
+     "message": "AssertionError: assert [[1.5, 9.21],..., [2.5, 5.99]] == [[1.5, 9.21],...0, 5.99], ...]\n  \n  Right contains 4 more items, first extra item: [4.0, 9.21]\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.3
+  },
+  {
+   "key": "361a0d3934d54e50",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_diag.py",
+   "breaks": "no Sim can be built, and the script passes over every placement in silence",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:469: assert (placed, pairs, in_view) == (3, 8, 2)",
+     "message": "AssertionError: assert (3.0, 0.0, 0.0) == (3, 8, 2)\n  \n  At index 1 diff: 0.0 != 8\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_diag.py": "7c78f7a35ae775f19adf4a9661a2451b721b486e48fe34de35523871ac9f95d2",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 1.2
+  },
+  {
+   "key": "2217d1d640d029fe",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_diag.py",
+   "breaks": "opponents stand on the other side of the robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:475: assert pixels == pytest.approx(10446, rel=0.03), \"the red bumper as these two views show it\"",
+     "message": "AssertionError: the red bumper as these two views show it\nassert 9750.0 == 10446 \u00b1 313.38\n  \n  comparison failed\n  Obtained: 9750.0\n  Expected: 10446 \u00b1 313.38"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_diag.py": "7c78f7a35ae775f19adf4a9661a2451b721b486e48fe34de35523871ac9f95d2",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 5.7
+  },
+  {
+   "key": "18ab5a9bfabb21b1",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_diag.py",
+   "breaks": "the range residual has the wrong sign",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:486: assert bias == pytest.approx(-0.047, abs=0.05)",
+     "message": "AssertionError: assert 0.047 == -0.047 \u00b1 0.05\n  \n  comparison failed\n  Obtained: 0.047\n  Expected: -0.047 \u00b1 0.05"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_diag.py": "7c78f7a35ae775f19adf4a9661a2451b721b486e48fe34de35523871ac9f95d2",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 5.4
+  },
+  {
+   "key": "f2653f6a9d6ed277",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_diag.py",
+   "breaks": "detections of something else count as the opponent",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:483: assert figures(printed, \"detections near the true bearing:\") == [2]",
+     "message": "AssertionError: assert [3.0] == [2]\n  \n  At index 0 diff: 3.0 != 2\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_diag.py": "7c78f7a35ae775f19adf4a9661a2451b721b486e48fe34de35523871ac9f95d2",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 5.8
+  },
+  {
+   "key": "303906bf0893ea76",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_diag.py",
+   "breaks": "the opponent is drawn 1.5 m from its placement",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:475: assert pixels == pytest.approx(10446, rel=0.03), \"the red bumper as these two views show it\"",
+     "message": "AssertionError: the red bumper as these two views show it\nassert 7218.0 == 10446 \u00b1 313.38\n  \n  comparison failed\n  Obtained: 7218.0\n  Expected: 10446 \u00b1 313.38"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_diag.py": "7c78f7a35ae775f19adf4a9661a2451b721b486e48fe34de35523871ac9f95d2",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 5.7
+  },
+  {
+   "key": "04a20172671e3b83",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "both columns are lit by the overhead rig",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:564: assert (np.abs(np.array(row) - expected) < near).all(), table",
+     "message": "AssertionError: {('headlight', 0.55): [10.4, 199.5, 0.901, 117.0], ('headlight', 0.0): [5.1, 99.0, 0.901, 58.0], ('overhead', 0.55): [10.6, 203.4, 0.901, 119.0], ('overhead', 0.0): [4.9, 96.4, 0.903, 57.0]}\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x1060aad30>()\n +    where <built-in method all of numpy.ndarray object at 0x1060aad30> = array([5.3e+00, 1.0e+02, 1.0e-03, 5.9e+01]) < [2, 4, 0.02, 4].all\n +      where array([5.3e+00, 1.0e+02, 1.0e-03, 5.9e+01]) = <ufunc 'absolute'>((array([ 5.1  , 99.   ,  0.901, 58.   ]) - [10.4, 199, 0.9, 117]))\n +  "
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 8.4
+  },
+  {
+   "key": "a3d50857997c31fe",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the contrast table never switches the emission off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:564: assert (np.abs(np.array(row) - expected) < near).all(), table",
+     "message": "AssertionError: {('headlight', 0.55): [10.4, 199.5, 0.901, 117.0], ('headlight', 0.0): [10.4, 199.5, 0.901, 117.0], ('overhead', 0.55): [4.9, 96.4, 0.903, 57.0], ('overhead', 0.0): [4.9, 96.4, 0.903, 57.0]}\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x10925ad90>()\n +    where <built-in method all of numpy.ndarray object at 0x10925ad90> = array([5.700e+00, 1.066e+02, 3.000e-03, 6.200e+01]) < [2, 4, 0.02, 4].all\n +      where array([5.700e+00, 1.066e+02, 3.000e-03, 6.200e+01]) = <ufunc 'absolute'>((array([ 4.9  , 96.4  ,  0.903, 57.   ]) - [10.6, 203, "
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.6
+  },
+  {
+   "key": "0808cb72681c841f",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the range table never switches the emission off",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:577: assert float(m) == pytest.approx(margin, abs=3), line",
+     "message": "AssertionError:    1.5 |  Y    120.4      0.09    95.4  |  Y    120.4      0.11    70.2  |  Y    120.4      0.11    70.2 \nassert 120.4 == 58.7 \u00b1 3\n  \n  comparison failed\n  Obtained: 120.4\n  Expected: 58.7 \u00b1 3"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 21.2
+  },
+  {
+   "key": "ff1445b9582fcb1a",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the robot points itself, not its camera, at the tag",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:576: assert found == \"Y\" and 0 < float(reprojection) < 0.3, line",
+     "message": "AssertionError:    1.5 |  .       --        --    75.0  |  .       --        --    78.6  |  .       --        --    78.5 \nassert ('.' == 'Y'\n  \n  - Y\n  + .)"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 21.1
+  },
+  {
+   "key": "d9f7eab0811231a4",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the geometry anchors assume a robot 1 m away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:586: assert absrel == p90 and 0 < absrel < 1 and 0.4 < delta1 <= 1, (source, mode)",
+     "message": "AssertionError: ('geometry', '    apriltags  absrel p50 0.471 p90 0.471   delta1 p50 0.611   oracle absrel p50 0.235   gate 1/1\n      g...0 0.235   gate 0/1\n      truth16    absrel p50 0.196 p90 0.196   delta1 p50 0.878   oracle absrel p50 0.235   gate 0/1')\nassert (0.349 == 0.349 and 0.349 < 1 and 0.4 < 0.274)"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 45.1
+  },
+  {
+   "key": "2e15dfb69b65ee0b",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "both depth rows are lit by the headlight",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:582: assert modes[0] != modes[1]",
+     "message": "AssertionError: assert '    apriltags  absrel p50 0.471 p90 0.471   delta1 p50 0.611   oracle absrel p50 0.235   gate 1/1\\n    geometry   abs...50 0.235   gate 0/1\\n    truth16    absrel p50 0.196 p90 0.196   delta1 p50 0.878   oracle absrel p50 0.235   gate 0/1' != '    apriltags  absrel p50 0.471 p90 0.471   delta1 p50 0.611   oracle absrel p50 0.235   gate 1/1\\n    geometry   abs...50 0.235   gate 0/1\\n    truth16    absrel p50 0.196 p90 0.196   delta1 p50 0.878   oracle absrel p50 0.235   gate 0/1'"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 44.7
+  },
+  {
+   "key": "4fee25f4c2ad2e9b",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the contrast is not Michelson's",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:564: assert (np.abs(np.array(row) - expected) < near).all(), table",
+     "message": "AssertionError: {('headlight', 0.55): [10.4, 199.5, 0.948, 117.0], ('headlight', 0.0): [10.4, 199.5, 0.948, 117.0], ('overhead', 0.55): [10.6, 203.4, 0.948, 119.0], ('overhead', 0.0): [4.9, 96.4, 0.949, 57.0]}\nassert np.False_\n +  where np.False_ = <built-in method all of numpy.ndarray object at 0x111192cd0>()\n +    where <built-in method all of numpy.ndarray object at 0x111192cd0> = array([0.   , 0.5  , 0.048, 0.   ]) < [2, 4, 0.02, 4].all\n +      where array([0.   , 0.5  , 0.048, 0.   ]) = <ufunc 'absolute'>((array([ 10.4  , 199.5  ,   0.948, 117.   ]) - [10.4, 199, 0.9, 117]))\n +        whe"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 8.5
+  },
+  {
+   "key": "6f16bdd51635fab9",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the reprojection error is taken against a bigger tag",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:576: assert found == \"Y\" and 0 < float(reprojection) < 0.3, line",
+     "message": "AssertionError:    1.5 |  Y    120.4      2.96    95.4  |  Y    120.4      2.98    70.2  |  Y     58.7      2.97    67.9 \nassert ('Y' == 'Y'\n  \n    Y and 2.96 < 0.3)\n +  where 2.96 = float('2.96')"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 24.5
+  },
+  {
+   "key": "5a356f51caa90f2f",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "the Sim with the opponent 3 m away cannot be built, and the script passes over it in silence",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:521: assert robots.startswith(\"8 rendered 800x600 frames (ov2311_4cam), 2 opponent placements\\n\")",
+     "message": "AssertionError: assert False\n +  where False = <built-in method startswith of str object at 0x1053e1550>('8 rendered 800x600 frames (ov2311_4cam), 2 opponent placements\\n')\n +    where <built-in method startswith of str object at 0x1053e1550> = '4 rendered 800x600 frames (ov2311_4cam), 1 opponent placements\\n  detect cost      p50    2.2 ms   p90   13.6 ms\\n  r..., camera) pairs with the opponent inside a frustum: 1/4\\n  restricted to those: p50 0.18  p90 0.18  within 0.5 m 1/1\\n'.startswith"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 14.7
+  },
+  {
+   "key": "2d5db21bd6a1fc06",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "cameras are taken to be on the other side of the robot",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:512: assert p50 == pytest.approx(0.106, abs=0.02) and p90 == pytest.approx(0.71, abs=0.1)",
+     "message": "AssertionError: assert (0.138 == 0.106 \u00b1 0.02\n  \n  comparison failed\n  Obtained: 0.138\n  Expected: 0.106 \u00b1 0.02)"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 13.5
+  },
+  {
+   "key": "351af53f49c0d251",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "a detection is compared with the farthest ball",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:512: assert p50 == pytest.approx(0.106, abs=0.02) and p90 == pytest.approx(0.71, abs=0.1)",
+     "message": "AssertionError: assert (9.225 == 0.106 \u00b1 0.02\n  \n  comparison failed\n  Obtained: 9.225\n  Expected: 0.106 \u00b1 0.02)"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 13.1
+  },
+  {
+   "key": "4bb125e6398e373f",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "the best error is the worst",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:528: assert seen[:2] == [p50, p90]",
+     "message": "AssertionError: assert [0.81, 1.29] == [0.19, 0.21]\n  \n  At index 0 diff: 0.81 != 0.19\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.9
+  },
+  {
+   "key": "c91786e26e483fad",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "the recall within 3 m counts balls 6 m away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:515: assert recall == pytest.approx(38.4, abs=4) and poses == 2",
+     "message": "AssertionError: assert (33.2 == 38.4 \u00b1 4\n  \n  comparison failed\n  Obtained: 33.2\n  Expected: 38.4 \u00b1 4)"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.1
+  },
+  {
+   "key": "16c823aff233242b",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "opponents stand 0.5 m from their placement",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:521: assert robots.startswith(\"8 rendered 800x600 frames (ov2311_4cam), 2 opponent placements\\n\")",
+     "message": "AssertionError: assert False\n +  where False = <built-in method startswith of str object at 0x1074d0ad0>('8 rendered 800x600 frames (ov2311_4cam), 2 opponent placements\\n')\n +    where <built-in method startswith of str object at 0x1074d0ad0> = '12 rendered 800x600 frames (ov2311_4cam), 3 opponent placements\\n  detect cost      p50    2.4 ms   p90    6.1 ms\\n  raw detections   0\\n  no detections at all\\n  (placement, camera) pairs with the opponent inside a frustum: 3/12\\n'.startswith"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.9
+  },
+  {
+   "key": "0e16b86f00da1e67",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "the opponent never moves in the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:619: assert rows == [(\"2.0\", \"##---###\", \"5/8\"), (\"3.0\", \"##---###\", \"5/8\"),",
+     "message": "AssertionError: assert [('2.0', 'xxo...xxxx', '0/8')] == [('2.0', '##-...-###', '5/8')]\n  \n  At index 0 diff: ('2.0', 'xxooooxx', '0/8') != ('2.0', '##---###', '5/8')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 13.7
+  },
+  {
+   "key": "6ad2a74b13f65bd8",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "the re-aimed fifth camera is never rendered",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:619: assert rows == [(\"2.0\", \"##---###\", \"5/8\"), (\"3.0\", \"##---###\", \"5/8\"),",
+     "message": "AssertionError: assert [('2.0', '##-...-###', '5/8')] == [('2.0', '##-...-###', '5/8')]\n  \n  At index 2 diff: ('2.0', '##---###', '5/8') != ('2.0', '########', '8/8')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 13.9
+  },
+  {
+   "key": "32e8045cca66160c",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "the sweep runs from right to left",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:619: assert rows == [(\"2.0\", \"##---###\", \"5/8\"), (\"3.0\", \"##---###\", \"5/8\"),",
+     "message": "AssertionError: assert [('2.0', '###...-x##', '5/8')] == [('2.0', '##-...-###', '5/8')]\n  \n  At index 0 diff: ('2.0', '###---##', '5/8') != ('2.0', '##---###', '5/8')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.9
+  },
+  {
+   "key": "a8c05258f812653f",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "the margin ignores the distance to the edge",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:607: assert figures(text, \"bearings under 8 deg from an image edge\") == [thin, 360]",
+     "message": "AssertionError: assert [0.0, 360.0] == [54, 360]\n  \n  At index 0 diff: 0.0 != 54\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 13.9
+  },
+  {
+   "key": "ba7cb95b97a8b3d9",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "a free line of sight is reported as blocked",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:613: assert blocked == [0, 0, 0, 10, 5], \"the HUB hides what is behind it, the robot hides nothing\"",
+     "message": "AssertionError: the HUB hides what is behind it, the robot hides nothing\nassert [11, 11, 11, 1, 6] == [0, 0, 0, 10, 5]\n  \n  At index 0 diff: 11 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 13.2
+  },
+  {
+   "key": "8c6a17978ed0c188",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "only the last camera counts as coverage",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:606: assert figures(text, \"bearings in NO image\") == [blind, 360]",
+     "message": "AssertionError: assert [282.0, 360.0] == [38, 360]\n  \n  At index 0 diff: 282.0 != 38\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.8
+  },
+  {
+   "key": "96d1bf3bca69b8f3",
+   "row": "PRF-09",
+   "file": "scripts/perception/sim_band_calibration.py",
+   "breaks": "the opponent never moves in the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:633: assert [len(r) for r in rows] == [9] * 8, f\"eight views of the bumper:\\n{printed}\"",
+     "message": "AssertionError: eight views of the bumper:\n  camera          r  aspect   cols             z_top             z_bot   height\n  front_left    2.5       0    824     0.0326 +-0.0696     0.1141 +-0.0538  -0.0816\n  front_left    2.5      60    824     0.0326 +-0.0696     0.1141 +-0.0538  -0.0816\n  front_left    5.0       0    824     0.0326 +-0.0696     0.1141 +-0.0538  -0.0816\n  front_left    5.0      60    824     0.0326 +-0.0696     0.1141 +-0.0538  -0.0816\n  \n  z_hi = 0.0326  sd 0.0000   (mesh top face: a real height)\n  z_lo = 0.1141  sd 0.0000   (climber/chassis occlusion: not one)\n  height = -"
+    }
+   },
+   "sha256": {
+    "scripts/perception/sim_band_calibration.py": "d606fcf22d0da2381bbfcb9d1128371520d8f74f94ab50bdf16f04d9d530f7a0",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 3.3
+  },
+  {
+   "key": "f2be68d72a74c6c0",
+   "row": "PRF-09",
+   "file": "scripts/perception/sim_band_calibration.py",
+   "breaks": "every range is measured at 2.5 m",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:639: assert columns == pytest.approx([452, 433, 221, 209, 476, 453, 164, 127], abs=12)",
+     "message": "AssertionError: assert [452, 433, 45...476, 453, ...] == approx([452 \u00b1...12, 127 \u00b1 12])\n  \n  comparison failed. Mismatched elements: 4 / 8:\n  Max absolute difference: 326\n  Max relative difference: 0.7196467991169978\n  Index | Obtained | Expected\n  2     | 452      | 221 \u00b1 12\n  3     | 433      | 209 \u00b1 12\n  6     | 476      | 164 \u00b1 12\n  7     | 453      | 127 \u00b1 12"
+    }
+   },
+   "sha256": {
+    "scripts/perception/sim_band_calibration.py": "d606fcf22d0da2381bbfcb9d1128371520d8f74f94ab50bdf16f04d9d530f7a0",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 3.5
+  },
+  {
+   "key": "1feec92e1a6dde9b",
+   "row": "PRF-09",
+   "file": "scripts/perception/sim_band_calibration.py",
+   "breaks": "the bottom edge is measured on the top edge",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:643: assert bottom == pytest.approx([0.033, 0.036, 0.022, 0.005, 0.009, 0.003, 0.004, 0.005],",
+     "message": "AssertionError: assert array([0.1065...0807, 0.0813]) == approx([0.033....005 \u00b1 0.005])\n  \n  comparison failed. Mismatched elements: 8 / 8:\n  Max absolute difference: 0.07669999999999999\n  Max relative difference: 0.9620733249051833\n  Index | Obtained | Expected     \n  0     | 0.1065   | 0.033 \u00b1 0.005\n  1     | 0.0741   | 0.036 \u00b1 0.005...\n  \n  ...Full output truncated (6 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "scripts/perception/sim_band_calibration.py": "d606fcf22d0da2381bbfcb9d1128371520d8f74f94ab50bdf16f04d9d530f7a0",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 3.6
+  },
+  {
+   "key": "34a93864866fa521",
+   "row": "PRF-09",
+   "file": "scripts/perception/sim_band_calibration.py",
+   "breaks": "the aspect is ignored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:639: assert columns == pytest.approx([452, 433, 221, 209, 476, 453, 164, 127], abs=12)",
+     "message": "AssertionError: assert [452, 452, 22...476, 476, ...] == approx([452 \u00b1...12, 127 \u00b1 12])\n  \n  comparison failed. Mismatched elements: 3 / 8:\n  Max absolute difference: 37\n  Max relative difference: 0.22560975609756098\n  Index | Obtained | Expected\n  1     | 452      | 433 \u00b1 12\n  5     | 476      | 453 \u00b1 12\n  7     | 164      | 127 \u00b1 12"
+    }
+   },
+   "sha256": {
+    "scripts/perception/sim_band_calibration.py": "d606fcf22d0da2381bbfcb9d1128371520d8f74f94ab50bdf16f04d9d530f7a0",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "9a1accaa5da2f09e",
+   "row": "PRF-09",
+   "file": "scripts/perception/sim_band_calibration.py",
+   "breaks": "the band height it recommends is not the one it measured",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:646: assert figures(printed, \"z_hi =\") == pytest.approx([top.mean(), top.std()], abs=2e-4)",
+     "message": "AssertionError: assert [0.091, 0.0091] == approx([0.083...02 \u00b1 2.0e-04])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.007887499999999992\n  Max relative difference: 0.08667582417582409\n  Index | Obtained | Expected           \n  0     | 0.091    | 0.0831125 \u00b1 2.0e-04"
+    }
+   },
+   "sha256": {
+    "scripts/perception/sim_band_calibration.py": "d606fcf22d0da2381bbfcb9d1128371520d8f74f94ab50bdf16f04d9d530f7a0",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 3.4
+  },
+  {
+   "key": "cec9278961ae41b5",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "the blocker never appears in the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:668: assert files(out) == sorted([*pictures, \"results.json\", *more])",
+     "message": "AssertionError: assert ['bucket_000....results.json'] == ['bucket_000....results.json']\n  \n  At index 1 diff: 'results.json' != 'bucket_010.png'\n  Right contains 3 more items, first extra item: 'bucket_025.png'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 29.4
+  },
+  {
+   "key": "1b5b45f1cecea2cd",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "left and right change places",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:683: assert (offset @ ahead, offset @ left) == pytest.approx((distance, side), abs=0.002)",
+     "message": "AssertionError: assert (np.float64(1...539971142094)) == approx((1.2 \u00b1...0.35 \u00b1 0.002))\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.7002553997114209\n  Max relative difference: 1.999270818632257\n  Index | Obtained             | Expected    \n  1     | -0.35025539971142094 | 0.35 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 34.5
+  },
+  {
+   "key": "b5b0dc7eae53f5e1",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "the tall blocker stays on the floor",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:668: assert files(out) == sorted([*pictures, \"results.json\", *more])",
+     "message": "AssertionError: assert ['bucket_000....results.json'] == ['bucket_000....results.json']\n  \n  At index 3 diff: 'results.json' != 'bucket_100.png'\n  Right contains one more item: 'results.json'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 34.7
+  },
+  {
+   "key": "22cd8e628efc1c2a",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "only what is 3 m nearer counts as hidden",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:668: assert files(out) == sorted([*pictures, \"results.json\", *more])",
+     "message": "AssertionError: assert ['bucket_000....results.json'] == ['bucket_000....results.json']\n  \n  At index 2 diff: 'bucket_050.png' != 'bucket_025.png'\n  Right contains one more item: 'results.json'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 34.6
+  },
+  {
+   "key": "eee2f4183442359d",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "the clean region includes what is hidden",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:717: assert rung[\"anchor_occ_n\"] + rung[\"anchor_clean_n\"] == rung[\"anchor_whole_n\"]",
+     "message": "AssertionError: assert (20925 + 376024) == 376024"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 27.9
+  },
+  {
+   "key": "9d12cb62ea8d8f5a",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "the picture marks what is not hidden",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:695: assert shares == pytest.approx([0, 0.092, 0.365, 1.0], abs=0.02)",
+     "message": "AssertionError: assert [np.float64(1....float64(0.0)] == approx([0 \u00b1 0..., 1.0 \u00b1 0.02])\n  \n  comparison failed. Mismatched elements: 4 / 4:\n  Max absolute difference: 1.0\n  Max relative difference: inf\n  Index | Obtained           | Expected    \n  0     | 1.0                | 0 \u00b1 0.02    \n  1     | 0.907640350877193  | 0.092 \u00b1 0.02\n  2     | 0.6346228070175438 | 0.365 \u00b1 0.02\n  3     | 0.0                | 1.0 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 27.8
+  },
+  {
+   "key": "9b1c62529ae1cd90",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e2_occlusion.py",
+   "breaks": "the gate's misses are counted as good frames",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:726: assert [d[\"rung\"] for d in found[\"gate_missed_bad_frames\"]] == bad == [\"d0.4_lat0.0_zNone\"]",
+     "message": "AssertionError: assert [] == ['d0.4_lat0.0_zNone']\n  \n  Right contains one more item: 'd0.4_lat0.0_zNone'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e2_occlusion.py": "8cd13e907cc30b66b863a840b13b003e2f8d6d87541a0f2e9c6f1f9bf7180157",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 28.8
+  },
+  {
+   "key": "d3782cfb58f748a6",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "robots are not turned to their pose",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:798: assert placed == pytest.approx(np.repeat(poses, 4, axis=0), abs=1e-6)",
+     "message": "AssertionError: assert array([[1.914....535, 0.   ]]) == approx([[1.91...9 \u00b1 1.0e-06]])\n  \n  comparison failed. Mismatched elements: 8 / 24:\n  Max absolute difference: 1.329\n  Max relative difference: inf\n  Index  | Obtained | Expected       \n  (0, 2) | 0.0      | 0.572 \u00b1 1.0e-06\n  (1, 2) | 0.0      | 0.572 \u00b1 1.0e-06...\n  \n  ...Full output truncated (6 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 109.3
+  },
+  {
+   "key": "2d484634a082c507",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "the second pose is scored on the frames of the first",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:805: assert [r[\"n_tags\"] for r in rows] == [1, 3, 0, 0, 0, 1, 0, 4]",
+     "message": "AssertionError: assert [1, 3, 0, 0, 1, 3, ...] == [1, 3, 0, 0, 0, 1, ...]\n  \n  At index 4 diff: 1 != 0\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 154.4
+  },
+  {
+   "key": "ba07085bddd7ed6c",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "the rate per camera is that of all four",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:826: assert b1[\"hz_per_camera\"] == pytest.approx(1 / b1[\"wall_s\"])",
+     "message": "AssertionError: assert 0.4238551020403132 == 0.1059637755100783 \u00b1 1.1e-07\n  \n  comparison failed\n  Obtained: 0.4238551020403132\n  Expected: 0.1059637755100783 \u00b1 1.1e-07"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 140.6
+  },
+  {
+   "key": "4d8b8e5e2ade80b7",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "the blockers stand behind the cameras",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:847: assert np.median(np.nonzero(turret)[1]) == pytest.approx(400, abs=80), camera",
+     "message": "AssertionError: front_left\nassert np.float64(710.0) == 400 \u00b1 80\n  \n  comparison failed\n  Obtained: 710.0\n  Expected: 400 \u00b1 80"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 148.1
+  },
+  {
+   "key": "462f721e459ed4b4",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "the blockers never appear in the mosaic",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:846: assert turret.sum() > 3000, camera",
+     "message": "AssertionError: front_left\nassert np.int64(0) > 3000\n +  where np.int64(0) = <built-in method sum of numpy.ndarray object at 0x112ffb9f0>()\n +    where <built-in method sum of numpy.ndarray object at 0x112ffb9f0> = array([[False, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False],\\n      ...se, False, False, ..., False, False, False],\\n       [False, False, False, ..., False, False, False]], shape=(570, 800)).sum"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 145.0
+  },
+  {
+   "key": "b3b0c4121d35f6af",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "the clean mosaic is taken from the worst pose",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:842: assert apart[0] < 4 < apart[1], f\"{camera}: {apart}\"",
+     "message": "AssertionError: front_left: [np.float64(13.96883552631579), np.float64(6.009520467836257)]\nassert np.float64(13.96883552631579) < 4"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 183.5
+  },
+  {
+   "key": "2b0e1dd8450f340d",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e4_multicam.py",
+   "breaks": "the inference time of the live loop is in microseconds",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:832: assert b3[\"total_mean_ms\"] == pytest.approx(stages, rel=1e-3)",
+     "message": "AssertionError: assert 5709.782432377324 == 5104586.036447448 \u00b1 5.1e+03\n  \n  comparison failed\n  Obtained: 5709.782432377324\n  Expected: 5104586.036447448 \u00b1 5.1e+03"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e4_multicam.py": "b69b9e0432073e194f20f7afea0e5df19c092a72538675c6d793f19716bd4cc7",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 189.3
+  },
+  {
+   "key": "c44c10a43e6f6081",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "the blocker never appears in the picture",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:668: assert files(out) == sorted([*pictures, \"results.json\", *more])",
+     "message": "AssertionError: assert ['bucket_000....results.json'] == ['bucket_000....results.json']\n  \n  At index 1 diff: 'coplanar_danger_pose.png' != 'bucket_010.png'\n  Right contains 3 more items, first extra item: 'bucket_100.png'\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 46.1
+  },
+  {
+   "key": "2e6de06e740c81ab",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "left and right change places",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:683: assert (offset @ ahead, offset @ left) == pytest.approx((distance, side), abs=0.002)",
+     "message": "AssertionError: assert (np.float64(1...539971142094)) == approx((1.2 \u00b1...0.35 \u00b1 0.002))\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.7002553997114209\n  Max relative difference: 1.999270818632257\n  Index | Obtained             | Expected    \n  1     | -0.35025539971142094 | 0.35 \u00b1 0.002"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 57.2
+  },
+  {
+   "key": "e082712c2fb29709",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "the geometry anchors assume a robot 0.5 m away",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:748: assert baseline[\"geo_n_anchors\"] == 200 and baseline[\"geo_gate_ok\"] is True",
+     "message": "AssertionError: assert (200 == 200 and False is True)"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 56.2
+  },
+  {
+   "key": "de279168b1319c88",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "the coplanar pose is not the one it reports about",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:769: assert coplanar[\"pose\"] == pytest.approx((8.25, 1.6, 2.356), abs=1e-6)",
+     "message": "AssertionError: assert [8.25, 1.6, 2.094] == approx((8.25 ...56 \u00b1 1.0e-06))\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 0.262\n  Max relative difference: 0.12511938872970393\n  Index | Obtained | Expected       \n  2     | 2.094    | 2.356 \u00b1 1.0e-06"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 69.9
+  },
+  {
+   "key": "8f2d550fe5d4c39f",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "the outlier share is the inlier share",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:755: assert rung[\"geo_outlier_fraction\"] == pytest.approx(",
+     "message": "AssertionError: assert 0.825 == 0.17500000000000004 \u00b1 1.0e-09\n  \n  comparison failed\n  Obtained: 0.825\n  Expected: 0.17500000000000004 \u00b1 1.0e-09"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 79.1
+  },
+  {
+   "key": "94207ed0ef1c0ab0",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "anchors are looked up in the mask with rows and columns swapped",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:758: assert five == pytest.approx(",
+     "message": "AssertionError: assert {'n_outliers'...ll': 0.0, ...} == approx({'n_ou...33 \u00b1 3.3e-07})\n  \n  comparison failed. Mismatched elements: 3 / 5:\n  Max absolute difference: 1.0\n  Max relative difference: 1.0\n  Index               | Obtained | Expected                    \n  frac_anchors_on_occ | 0.2      | 0.6 \u00b1 6.0e-07               \n  outlier_precision   | 0.0      | 1 \u00b1 1.0e-06                 \n  outlier_recall      | 0.0      | 0.6666666666666666 \u00b1 6.7e-07"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 109.0
+  },
+  {
+   "key": "e4b2968a6cae2762",
+   "row": "PRF-09",
+   "file": "scripts/depth_exp/e5_occlusion.py",
+   "breaks": "what is not nearer than the field counts as an intruder",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:750: assert baseline[\"geo_disagree_frac\"] < 0.05 and baseline[\"geo_frac_anchors_on_occ\"] == 0",
+     "message": "AssertionError: assert (0.4425677562450634 < 0.05)"
+    }
+   },
+   "sha256": {
+    "scripts/depth_exp/e5_occlusion.py": "cb9d8edaa5897d2b1331d4e219d53eaa3698fb2c9804710e526f044afed9d65b",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 106.1
+  },
+  {
+   "key": "840ba14d3bf250cc",
+   "row": "PRF-09",
+   "file": "scripts/depth_smoke.py",
+   "breaks": "it takes the first camera, not the one with the most tags",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:854: assert \"selected camera: front_right (robot_pose=(2.4, 5.5585, \" in printed",
+     "message": "AssertionError: assert 'selected camera: front_right (robot_pose=(2.4, 5.5585, ' in 'building static scene (headless, meshes if cached) ...\\npygame-ce 2.5.7 (SDL 2.32.10, Python 3.12.4)\\ntags per camera...s/7s/m52kmhgx4mgg51hg0kdkglxr0000gn/T/pytest-of-adam/pytest-4023/test_scripts_that_build_a_cad_0/tmp/depth_smoke.png\\n'"
+    }
+   },
+   "sha256": {
+    "scripts/depth_smoke.py": "25b75ff626b00d1a59cf7301d881ab25d0dd7ff133122f2d2ca4ac2553cffefc",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 36.3
+  },
+  {
+   "key": "602a47e9c793e777",
+   "row": "PRF-09",
+   "file": "scripts/depth_smoke.py",
+   "breaks": "the frame is not from the camera it names",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:858: assert figures(printed, \"anchors\") == [16, 16]",
+     "message": "AssertionError: assert [8.0, 16.0] == [16, 16]\n  \n  At index 0 diff: 8.0 != 16\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/depth_smoke.py": "25b75ff626b00d1a59cf7301d881ab25d0dd7ff133122f2d2ca4ac2553cffefc",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 42.5
+  },
+  {
+   "key": "743cc6e98f66ac4c",
+   "row": "PRF-09",
+   "file": "scripts/depth_smoke.py",
+   "breaks": "both columns are fitted on the true depth",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:862: assert absrel == pytest.approx([0.295, 0.14, 0.15], abs=0.05)",
+     "message": "AssertionError: assert [0.1457, 0.1457, 0.1611] == approx([0.295... 0.15 \u00b1 0.05])\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 0.1493\n  Max relative difference: 1.0247083047357584\n  Index | Obtained | Expected    \n  0     | 0.1457   | 0.295 \u00b1 0.05"
+    }
+   },
+   "sha256": {
+    "scripts/depth_smoke.py": "25b75ff626b00d1a59cf7301d881ab25d0dd7ff133122f2d2ca4ac2553cffefc",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 43.1
+  },
+  {
+   "key": "f5f520b04bfa3fe6",
+   "row": "PRF-09",
+   "file": "scripts/depth_smoke.py",
+   "breaks": "the true depth panel shows the prediction",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:877: assert black[0] == pytest.approx((480_000 - measured - 30 * 800) / (570 * 800), abs=0.02)",
+     "message": "AssertionError: assert 0.0 == 0.23751096491228071 \u00b1 0.02\n  \n  comparison failed\n  Obtained: 0.0\n  Expected: 0.23751096491228071 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "scripts/depth_smoke.py": "25b75ff626b00d1a59cf7301d881ab25d0dd7ff133122f2d2ca4ac2553cffefc",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 41.2
+  },
+  {
+   "key": "d4493b389b83fd61",
+   "row": "PRF-09",
+   "file": "scripts/depth_smoke.py",
+   "breaks": "the best relative error is an error in metres",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:862: assert absrel == pytest.approx([0.295, 0.14, 0.15], abs=0.05)",
+     "message": "AssertionError: assert [0.3106, 0.1457, 2.0959] == approx([0.295... 0.15 \u00b1 0.05])\n  \n  comparison failed. Mismatched elements: 1 / 3:\n  Max absolute difference: 1.9459\n  Max relative difference: 0.9284316999856864\n  Index | Obtained | Expected   \n  2     | 2.0959   | 0.15 \u00b1 0.05"
+    }
+   },
+   "sha256": {
+    "scripts/depth_smoke.py": "25b75ff626b00d1a59cf7301d881ab25d0dd7ff133122f2d2ca4ac2553cffefc",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 38.9
+  },
+  {
+   "key": "29ed5c98163f45d8",
+   "row": "PRF-09",
+   "file": "scripts/depth_smoke.py",
+   "breaks": "the view is mirrored",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:101: assert ids is not None, f\"no AprilTag in the {camera} picture\"",
+     "message": "AssertionError: no AprilTag in the front_right picture\nassert None is not None"
+    }
+   },
+   "sha256": {
+    "scripts/depth_smoke.py": "25b75ff626b00d1a59cf7301d881ab25d0dd7ff133122f2d2ca4ac2553cffefc",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 37.6
+  },
+  {
+   "key": "8c5134c0bb7b537b",
+   "row": "PRF-09",
+   "file": "scripts/export_camera_dataset.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[export_camera_dataset]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:283: assert count(bump, (150, 70, 0), (255, 150, 70)) > 100_000, \"the BUMP beside it is orange\"",
+     "message": "AssertionError: the BUMP beside it is orange\nassert 2752 > 100000\n +  where 2752 = count(array([[[ 93,  99, 113],\\n        [ 93,  99, 113],\\n        [ 93,  99, 113],\\n        ...,\\n        [ 93,  99, 113],\\n     ...  ...,\\n        [ 52,  56,  65],\\n        [ 52,  56,  65],\\n        [ 52,  56,  65]]], shape=(1200, 1920, 3), dtype=uint8), (150, 70, 0), (255, 150, 70))"
+    }
+   },
+   "sha256": {
+    "scripts/export_camera_dataset.py": "ff2ad9b6df5eb76ce69015478953f499ea10af8c6d87cafdf607d2e18f041521",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 17.2
+  },
+  {
+   "key": "0ccae83ae280233f",
+   "row": "PRF-09",
+   "file": "scripts/sim/ball_journey.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[ball_journey]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:315: assert hub[0] > 0.2 and hub[100] < 0.05, hub",
+     "message": "AssertionError: {0: 0.0019350104821802936, 100: 0.0031048218029350104, 195: 0.00380293501048218, 200: 0.0038218029350104822, ...}\nassert (0.0019350104821802936 > 0.2)"
+    }
+   },
+   "sha256": {
+    "scripts/sim/ball_journey.py": "194de702167a0a9806150abdcee62bb16540fa3c4775a12d955a464a3c073e1e",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 41.6
+  },
+  {
+   "key": "49996e006e0f29a8",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_eval]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:438: assert seen == pytest.approx([3, 17, 7, 5, 41], abs=2)",
+     "message": "AssertionError: assert [16.0, 21.0, 8.0, 6.0, 22.0] == approx([3 \u00b1 2... \u00b1 2, 41 \u00b1 2])\n  \n  comparison failed. Mismatched elements: 3 / 5:\n  Max absolute difference: 19.0\n  Max relative difference: 0.8636363636363636\n  Index | Obtained | Expected\n  0     | 16.0     | 3 \u00b1 2   \n  1     | 21.0     | 17 \u00b1 2  \n  4     | 22.0     | 41 \u00b1 2"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 31.9
+  },
+  {
+   "key": "3c25dd8b39f03a00",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_diag.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[robot_detect_diag]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:475: assert pixels == pytest.approx(10446, rel=0.03), \"the red bumper as these two views show it\"",
+     "message": "AssertionError: the red bumper as these two views show it\nassert 8111.0 == 10446 \u00b1 313.38\n  \n  comparison failed\n  Obtained: 8111.0\n  Expected: 10446 \u00b1 313.38"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_diag.py": "7c78f7a35ae775f19adf4a9661a2451b721b486e48fe34de35523871ac9f95d2",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 12.8
+  },
+  {
+   "key": "8c10fbf215054984",
+   "row": "PRF-09",
+   "file": "scripts/perception/lighting_ab.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[lighting_ab]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:578: assert float(luma) == pytest.approx(brightness, abs=2), line",
+     "message": "AssertionError:    1.5 |  Y    120.4      0.09    66.4  |  Y    120.4      0.09    80.7  |  Y     60.0      0.10    75.7 \nassert 66.4 == 95.4 \u00b1 2\n  \n  comparison failed\n  Obtained: 66.4\n  Expected: 95.4 \u00b1 2"
+    }
+   },
+   "sha256": {
+    "scripts/perception/lighting_ab.py": "7d30d6298e0d12f9577b1a83a13c1535b6f39e2bdf8df5f862ac8b6a7d639447",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 39.5
+  },
+  {
+   "key": "6f6bedc9a5a71106",
+   "row": "PRF-09",
+   "file": "scripts/perception/measure_detectors.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[measure_detectors]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:509: assert figures(fuel, \"fuel_detect over\") == [16, 800, 53]",
+     "message": "AssertionError: assert [16.0, 800.0, 54.0] == [16, 800, 53]\n  \n  At index 2 diff: 54.0 != 53\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/measure_detectors.py": "3a4cac831a787935cc916a68b7d8fbf64eaa78efa673d592cad3fc36d73db353",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 24.4
+  },
+  {
+   "key": "54245b89fd1bae9a",
+   "row": "PRF-09",
+   "file": "scripts/perception/forward_seam.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[forward_seam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:619: assert rows == [(\"2.0\", \"##---###\", \"5/8\"), (\"3.0\", \"##---###\", \"5/8\"),",
+     "message": "AssertionError: assert [('2.0', '##-...--##', '4/8')] == [('2.0', '##-...-###', '5/8')]\n  \n  At index 1 diff: ('3.0', '##----##', '4/8') != ('3.0', '##---###', '5/8')\n  Use -v to get more diff"
+    }
+   },
+   "sha256": {
+    "scripts/perception/forward_seam.py": "e1c4aa02c0058c5e823594e5565238b1e200132f73398fd78d4e3e458f1dbc29",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 35.6
+  },
+  {
+   "key": "72621b77f63df2b6",
+   "row": "PRF-09",
+   "file": "scripts/perception/robot_detect_eval.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[sim_band_calibration]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:639: assert columns == pytest.approx([452, 433, 221, 209, 476, 453, 164, 127], abs=12)",
+     "message": "AssertionError: assert [452, 433, 22...476, 453, ...] == approx([452 \u00b1...12, 127 \u00b1 12])\n  \n  comparison failed. Mismatched elements: 3 / 8:\n  Max absolute difference: 108\n  Max relative difference: 0.4595744680851064\n  Index | Obtained | Expected\n  3     | 229      | 209 \u00b1 12\n  6     | 221      | 164 \u00b1 12\n  7     | 235      | 127 \u00b1 12"
+    }
+   },
+   "sha256": {
+    "scripts/perception/robot_detect_eval.py": "4abc2aa3698da964cfc79e8563688f32def25c9dae8163a000c72fd03ecd3553",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 9.7
+  },
+  {
+   "key": "de554c3fb34c5de9",
+   "row": "PRF-09",
+   "file": "pwrdrive/perception/depth/harness.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e2_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:684: assert [r[\"occ_frac\"] for r in rungs] == pytest.approx(list(LADDER.values()), abs=0.01)",
+     "message": "AssertionError: assert [0.0448645833... 0.17745, 1.0] == approx([0.044..., 1.0 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 0.08945\n  Max relative difference: 0.5040856579318118\n  Index | Obtained   | Expected    \n  1     | 0.19823125 | 0.122 \u00b1 0.01\n  3     | 0.167625   | 0.085 \u00b1 0.01\n  4     | 0.17745    | 0.088 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/harness.py": "95492b946095bf56db571515f15e363e00bf5b3059b40067b0f3c1a1850db0a9",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 81.2
+  },
+  {
+   "key": "bd359287e4ed09b9",
+   "row": "PRF-09",
+   "file": "pwrdrive/perception/depth/harness.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e4_multicam]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:807: assert covered == pytest.approx([0.521, 0.705, 1, 0.704, 0.702, 0.563, 1, 0.674], abs=0.01)",
+     "message": "AssertionError: assert [np.float64(0...(0.4321), ...] == approx([0.521...0.674 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 8 / 8:\n  Max absolute difference: 0.46201875000000003\n  Max relative difference: 1.0349054894619238\n  Index | Obtained            | Expected    \n  0     | 0.42235416666666664 | 0.521 \u00b1 0.01\n  1     | 0.5020020833333333  | 0.705 \u00b1 0.01...\n  \n  ...Full output truncated (6 lines hidden), use '-vv' to show"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/harness.py": "95492b946095bf56db571515f15e363e00bf5b3059b40067b0f3c1a1850db0a9",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 236.1
+  },
+  {
+   "key": "b63ce7a88ab7cfe5",
+   "row": "PRF-09",
+   "file": "pwrdrive/perception/depth/harness.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[e5_occlusion]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:684: assert [r[\"occ_frac\"] for r in rungs] == pytest.approx(list(LADDER.values()), abs=0.01)",
+     "message": "AssertionError: assert [0.0448645833... 0.17745, 1.0] == approx([0.044..., 1.0 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 3 / 6:\n  Max absolute difference: 0.08945\n  Max relative difference: 0.5040856579318118\n  Index | Obtained   | Expected    \n  1     | 0.19823125 | 0.122 \u00b1 0.01\n  3     | 0.167625   | 0.085 \u00b1 0.01\n  4     | 0.17745    | 0.088 \u00b1 0.01"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/harness.py": "95492b946095bf56db571515f15e363e00bf5b3059b40067b0f3c1a1850db0a9",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 90.3
+  },
+  {
+   "key": "5edd47623c7a2d5f",
+   "row": "PRF-09",
+   "file": "pwrdrive/perception/depth/harness.py",
+   "breaks": "the CAD field is missing from the scene",
+   "result": "CAUGHT",
+   "reason": "",
+   "tests": {
+    "tests/test_scripts_smoke.py::test_scripts_that_build_a_cad_sim_run_at_the_baseline[depth_smoke]": {
+     "caught": true,
+     "how": "AssertionError",
+     "line": "tests/test_scripts_smoke.py:861: assert scales == pytest.approx([0.19] * 3, abs=0.02)",
+     "message": "AssertionError: assert [0.42335, 0.17505, 0.16651] == approx([0.19 ... 0.19 \u00b1 0.02])\n  \n  comparison failed. Mismatched elements: 2 / 3:\n  Max absolute difference: 0.23335\n  Max relative difference: 0.5511987717019015\n  Index | Obtained | Expected   \n  0     | 0.42335  | 0.19 \u00b1 0.02\n  2     | 0.16651  | 0.19 \u00b1 0.02"
+    }
+   },
+   "sha256": {
+    "pwrdrive/perception/depth/harness.py": "95492b946095bf56db571515f15e363e00bf5b3059b40067b0f3c1a1850db0a9",
+    "tests/test_scripts_smoke.py": "e3a88076c75409d8c66c823c8fb24bf65e229561d7b629bda90267a91a233a67"
+   },
+   "seconds": 35.7
+  }
+ ]
+}
