@@ -8,7 +8,7 @@ Runs the exact DESIGN §3.0 cycle a bare Linux host must survive with no GL libr
 then asserts headless purity (no pygame / GL / EGL / OSMesa module ever imported) and
 re-runs the determinism contract (§3.1) in-process (two Sims, bit-exact trajectories).
 
-This is *the* CI headless-core job's payload, run standalone so it can execute inside a
+Runs standalone so it can execute inside a
 plain ``python:3.12-slim`` container (see ``scripts/linux_proof.sh``). It intentionally
 imports nothing from ``pwrdrive.render`` / ``pwrdrive.app`` — only the headless core +
 config + record layers — so a missing GL stack cannot break it.

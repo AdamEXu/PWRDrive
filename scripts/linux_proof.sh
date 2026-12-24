@@ -10,7 +10,7 @@
 # host tree is never mutated. Invoked by `make linux-proof`.
 #
 # Requires a working Docker daemon (colima/podman/Docker Desktop). If none is available,
-# `make linux-proof` says so and points at the CI workflow instead — we never fake it.
+# `make linux-proof` says so and stops: we never fake it.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,8 +18,7 @@ IMAGE="${PWRDRIVE_LINUX_IMAGE:-python:3.12-slim}"
 PLATFORM="${PWRDRIVE_LINUX_PLATFORM:-linux/arm64}"
 
 if ! docker info >/dev/null 2>&1; then
-  echo "error: no Docker daemon reachable. Start Docker Desktop / colima / podman, or" >&2
-  echo "       rely on the ubuntu headless-core job in .github/workflows/ci.yml." >&2
+  echo "error: no Docker daemon reachable. Start Docker Desktop / colima / podman." >&2
   exit 2
 fi
 
