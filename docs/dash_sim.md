@@ -76,9 +76,8 @@ and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negat
 
 The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
 press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.45 s apart
-(`--stick-double-press-s`) engage FSD's own play from HUMAN, at the first plan, as a
-`fsd.goto` from HUMAN does. A
-lone press does nothing. While FSD is engaged, or an engage is pending, one press ends it
+(`--stick-double-press-s`) engage FSD's own play from HUMAN at the first plan, as `fsd.goto`
+does. A lone press does nothing. While FSD is engaged, or an engage is pending, one press ends it
 with `DRIVER_TAKEOVER` (or cancels the engage), whatever started it, and a `fsd.goto` read in the
 same loop is answered 1. Presses come in bursts, each within the window of the one before. A burst
 that has cancelled cannot engage, and the presses right after a burst's own engage do not cancel
