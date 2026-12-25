@@ -21,7 +21,7 @@ from .contract import Ack, Drive, Ended, FsdValue, Source, Status, Trip
 
 HOLD_LOOPS = round(c.TAKEOVER_HOLD_S / c.LOOP_S)
 DEADBAND = 0.08  # our driving deadband, raw deflection
-UNCOVERED_S = 0.5  # that nobody has stood on the goal before the robot waiting beside it goes
+UNCOVERED_S = 1.0  # that nobody has stood on the goal before the robot waiting beside it goes
 EPS = 1e-9
 
 
@@ -178,8 +178,9 @@ class FsdController:
     def __init__(self, planner: Planner, check_latency_s: float = 0.0, check_driver: bool = True,
                  refuses: bool = True):  # fmt: skip
         """`check_driver`: run the engage check before the driver's own engage control too.
-        `refuses`: refuse to engage whenever section 11.4 lets the robot; without it, only while
-        the robot is not in HUMAN or FSD's inputs are missing."""
+        `refuses`: refuse to engage, and end a trip that does not settle, whenever section 11.4
+        lets the robot. Without it an engage is refused only while the robot is not in HUMAN or
+        FSD's inputs are missing."""
         self.refuses = refuses
         self.planner = planner
         self.check_latency_s = check_latency_s
@@ -489,7 +490,7 @@ class FsdController:
                 late = self.settle_since is not None and (
                     inp.t - self.settle_since >= c.GOTO_SETTLE_S - EPS
                 )
-                if late and not arrived:
+                if late and not arrived and self.refuses:
                     self._end(Ended.NO_ROUTE, out)
                     return
             if not inp.model_ok:

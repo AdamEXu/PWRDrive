@@ -294,7 +294,7 @@ def _settle() -> Scenario:
         At(2.0, tap(3.0), "NO_ROUTE GOTO_SETTLE_S after first coming within ARRIVE_POS_M"),
         At(15.0, circle(0.0)),
         At(16.0, tap(3.0), "settles: REACHED"),
-    ], "the go-to-then-stop settle timeout")  # fmt: skip
+    ], "the go-to-then-stop settle timeout", refuses=True)  # fmt: skip
 
 
 def _gave_up() -> Scenario:

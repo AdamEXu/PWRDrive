@@ -139,7 +139,7 @@ class Switch:
         self.field = FieldMap(sim.model)
         self.pilot = Pilot(sim.config, self.field, robot)
         self.routes = Routes(self.field, robot)
-        self.rules = Rules(self.routes, check_driver=False)
+        self.rules = Rules(self.routes, check_driver=False, refuses=False)
         self.wheel = TrimState(TrimWheel())
         self.trigger = Trigger(sim.config, robot)
         self.inbox: Callable[[], Sequence[Command]] = tuple

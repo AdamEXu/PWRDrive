@@ -117,7 +117,7 @@ class Options:
     takeover: str = "fast"  # how our driver takes FSD back when a stretch of FSD ends: PUSHES
     rest: Stick = REST
     seed: int = 0
-    refuses: bool = False  # refuse engages as section 11.4 has it, for a dashboard to show
+    refuses: bool = False  # refuse and give up as section 11.4 has it, for a dashboard to show
     check_driver_engage: bool = False  # the engage check before the driver's own control too
 
 
