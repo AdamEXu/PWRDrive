@@ -290,12 +290,14 @@ class FeedRenderer:
         """``model`` (optional) renders against a private model copy instead of the live
         ``sim.model`` — used by the decoupled render workers (pipeline.py). Construct in
         the thread that will call ``render*`` (GL contexts are thread-bound)."""
+        from pwrdrive.render.static_meshes import StaticMeshRenderer
+
         self._sim = sim
         self._robot_index = robot_index
         m = sim.model if model is None else model
         w, h = CAMERA_RES
         self._w, self._h = w, h
-        self._renderer = mujoco.Renderer(m, height=h, width=w)
+        self._renderer = StaticMeshRenderer(m, height=h, width=w)
         self._cam_ids: dict[str, int] = {}
         for cam in CAMERA_ORDER:
             name = camera_name(robot_index, cam)

@@ -11,6 +11,7 @@ import mujoco
 import numpy as np
 
 from pwrdrive.core.sim import Sim
+from pwrdrive.render.static_meshes import StaticMeshRenderer
 
 
 class TopDownRenderer:
@@ -37,7 +38,9 @@ class TopDownRenderer:
         r = sim.config.render
         self._width = width or r.width
         self._height = height or r.height
-        self._renderer = mujoco.Renderer(self._model, height=self._height, width=self._width)
+        self._renderer = StaticMeshRenderer(
+            self._model, height=self._height, width=self._width, shadows=False
+        )
         self._cam_id = mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_CAMERA, "topdown")
         if self._cam_id < 0:
             raise RuntimeError("MJCF has no 'topdown' camera")
