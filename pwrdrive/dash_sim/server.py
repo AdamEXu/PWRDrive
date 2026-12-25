@@ -117,7 +117,8 @@ class Options:
     takeover: str = "fast"  # how our driver takes FSD back when a stretch of FSD ends: PUSHES
     rest: Stick = REST
     seed: int = 0
-    check_driver_engage: bool = False  # the engage check before the driver's own control too
+    refuses: bool = False  # refuse and give up as section 11.4 has it, for a dashboard to show
+    check_driver_engage: bool = False  # the engage check before the driver's own control
 
 
 class DashPublisher:
@@ -182,14 +183,17 @@ class Planner:
     def __init__(self, world: SimWorld):
         self.world = world
 
-    def adjust(self, x: float, y: float) -> tuple[float, float]:
-        return self.world.adjust(x, y)
+    def adjust(self, x: float, y: float, yaw: float | None) -> tuple[float, float]:
+        return self.world.adjust(x, y, yaw)
 
     def route_ok(self, target: Target) -> bool:
-        return self.world.route_ok(target.x, target.y)
+        return self.world.route_ok(target.x, target.y, target.yaw)
 
     def covered(self, target: Target) -> bool:
         return self.world.covered(target.x, target.y)
+
+    def beside(self, target: Target) -> tuple[float, float]:
+        return self.world.beside(target.x, target.y, target.yaw)
 
     def engage_check(self, target: Target | None, trip) -> str:
         goal = None if target is None else (target.x, target.y, target.yaw)
@@ -240,9 +244,9 @@ class SimRobot:
         with an empty path. `on_strategy(nt_time_us, json)` gets the strategist's decision
         (`strategy.Strategy`) at every evaluation while enabled. `scenario`
         (`scenarios.Scenario`) acts at set times. `stick`: our driver is a person on a real
-        stick, who drives in HUMAN, engages FSD's own play with a double press of the trim wheel
-        behind the engage check, takes FSD back with the stick or one press of the wheel, and
-        rolls the wheel to set the stance; without the FSD cap the stick only drives.
+        stick, who drives in HUMAN, engages FSD's own play with a double press of the trim
+        wheel, takes FSD back with the stick or one press of the wheel, and rolls the wheel to set
+        the stance; without the FSD cap the stick only drives.
         `on_stick(nt_time_us, text)` hears each double press, cancelling press and refused
         engage."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
@@ -267,7 +271,9 @@ class SimRobot:
         self.pub = DashPublisher(inst, options.autos)
         self.major = 2 if "wrong-major" in options.faults else c.CORE_MAJOR
         self.pub.say_hello(self.boot, self.caps, self.major)
-        self.fsd = FsdController(Planner(world), check_driver=options.check_driver_engage)
+        refuses = options.refuses or (scenario is not None and scenario.refuses)
+        self.fsd = FsdController(Planner(world), check_driver=options.check_driver_engage,
+                                 refuses=refuses)  # fmt: skip
         self.pub.fsd.set(c.pack_fsd(c.START_FSD), now())
         self.tracker = Tracker(F, seed=options.seed, perfect=options.perfect_perception)
         self.listed: dict[int, int] = {}
@@ -280,6 +286,7 @@ class SimRobot:
         self.released = False
         self.engage_at = math.inf
         self.engage_now = False
+        self.sent: Target | None = None  # the target the world's trip is to
         self.last_path: int | None = None
         self.last_points: np.ndarray | None = None
         self.safety = Safety.NONE
@@ -308,6 +315,11 @@ class SimRobot:
         intent = mode_at(self.o.cycle, t)
         if intent != self.intent:
             self._new_stretch(intent, t)
+        acks, fsd_cmds = self._read_commands()
+        yields = self.live is None and intent == Intent.HUMAN and not self.fsd.refuses
+        if yields and any(cmd.name == c.FSD_GOTO for cmd in fsd_cmds):
+            # Unlike a person on a stick, the simulated driver lets go for the dashboard.
+            self.sticks.hands_off_until = t + c.ENGAGE_CHECK_S
         stick = self._stick(t, intent) if self.live is None else self.live()
         trim = Trim()
         if self.live is not None and self.caps & c.CAP_FSD:
@@ -321,7 +333,6 @@ class SimRobot:
         if pressed and not self.engage_now:
             self.engage_at = t + ENGAGE_RETRY_S
         self.engage_now = False
-        acks, fsd_cmds = self._read_commands()
         w = self.world
         planner_up = not self._faulty("planner-stops", 15.0, 3.0)
         inp = Inputs(
@@ -457,9 +468,9 @@ class SimRobot:
             if f.target is None:
                 w.own_play()
             else:
-                goal = (f.target.x, f.target.y)
-                if w.trip is None or w.trip[:2] != goal:
-                    w.trip_to(*goal, f.target.yaw)
+                if w.trip is None or f.target != self.sent:
+                    w.trip_to(f.target.x, f.target.y, f.target.yaw)
+                    self.sent = f.target
             w.hold = f.hold
         mask = np.zeros(6)
         if mode == Mode.HUMAN and self.live is not None:

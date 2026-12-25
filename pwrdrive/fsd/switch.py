@@ -7,7 +7,6 @@ has tipped over."""
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
 
 import numpy as np
@@ -19,19 +18,22 @@ from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Trip
-from pwrdrive.dash_sim.fsd import FsdController, Inputs, Step, Stick, Target
+from pwrdrive.dash_sim.fsd import FsdController, Inputs, Step, Stick, Target, asked_for
 from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
-from .field_map import FITS, FieldMap
-from .lookahead import way_out
-from .pilot import Pilot
+from .field_map import FieldMap
+from .lookahead import room_beside, room_for, way_in, way_out
+from .pilot import DOCK, IN_THE_WAY, STANDS, Pilot
 from .rig import apply
 from .shown import overlay
 
 GHOST_TICKS = 15  # between plans while a person drives
+WAIT_M = 1.5  # m between centres at which ours waits for it: clear of it however both are turned
+TURN_ROOM = 0.03  # m round the robot, intake out, with which it can stand at a heading
 COVERED_M = 0.95  # m between centres: another robot stands on the point
 STANDING_MPS = 1.0
+NO_WAY_TICKS = 50
 WHY = {
     Ended.DRIVER_TAKEOVER: "you are driving",
     Ended.GAVE_UP: "the robot has tipped over",
@@ -54,12 +56,13 @@ class Rules(FsdController):
     def _apply(self, cmd: Command, inp: Inputs, out: Step) -> int | None:
         if cmd.name != c.FSD_GOTO or self.engaged:
             return super()._apply(cmd, inp, out)
-        if inp.base != Drive.HUMAN or not inp.inputs_ok:
+        if inp.base != Drive.HUMAN or not inp.inputs_ok or inp.cancel_pressed:
             out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
             return Ack.NOT_ALLOWED
-        x, y = self.planner.adjust(cmd.args[0] / 100.0, cmd.args[1] / 100.0)
-        yaw = cmd.args[2] / 1000.0 if len(cmd.args) == 3 else None
-        self._engage(Trip.GOTO_THEN_STOP, Target(x, y, yaw), Source.CMD, out)
+        asked = asked_for(cmd)
+        if self._kept(asked, inp):
+            return Ack.APPLIED
+        self._engage(Trip.GOTO_THEN_STOP, asked, self._fitted(asked), Source.CMD, out)
         return Ack.APPLIED
 
     def settle(self, base: Drive) -> Ended | None:
@@ -83,23 +86,58 @@ class Routes:
     def __init__(self, field: FieldMap, robot: int):
         self.field, self.robot = field, robot
         self.state = None
-        self._to: tuple[tuple[float, float], np.ndarray] | None = None
+        self._held_off: Target | None = None
+        self._no_way = 0  # ticks at rest close to the goal without a way in
 
-    def adjust(self, x: float, y: float) -> tuple[float, float]:
-        return self.field.make_room(x, y)
+    def _here(self) -> tuple[float, float]:
+        x, y = self.state.robot_pose[self.robot, :2]
+        return float(x), float(y)
+
+    def _turns(self, x: float, y: float, yaw: float | None) -> bool:
+        return yaw is None or room_for(self.field.near, x, y, yaw) > TURN_ROOM
+
+    def adjust(self, x: float, y: float, yaw: float | None) -> tuple[float, float]:
+        self._held_off, self._no_way = None, 0
+        spot = self.field.make_room(x, y, self._here())
+        return spot if self._turns(*spot, yaw) else self.field.make_room(x, y, self._here(), True)
 
     def route_ok(self, target: Target) -> bool:
         at = target.x, target.y
-        if self._to is None or self._to[0] != at:
-            self._to = at, self.field.distances(*at)
-        here = self.field.cell(*map(float, self.state.robot_pose[self.robot, :2]))
-        return self.field.clearance(*at) >= FITS and bool(np.isfinite(self._to[1][here]))
+        return self.field.can_get_to(at, self._here()) and self._turns(*at, target.yaw)
+
+    def _standing(self) -> np.ndarray:
+        """The poses of the other robots that do not move."""
+        still = np.hypot(*self.state.robot_vel[:, :2].T) < STANDING_MPS
+        still[self.robot] = False
+        return self.state.robot_pose[still].astype(float)
+
+    def _stopped(self) -> bool:
+        return bool(np.hypot(*self.state.robot_vel[self.robot, :2]) < STANDS)
 
     def covered(self, target: Target) -> bool:
-        gap = np.hypot(*(self.state.robot_pose[:, :2] - (target.x, target.y)).T)
-        gap[self.robot] = math.inf
-        gap[np.hypot(*self.state.robot_vel[:, :2].T) >= STANDING_MPS] = math.inf
-        return bool(gap.min() < COVERED_M)
+        """Also where one that stands close by leaves no room, or once it has kept ours from
+        docking, until it is gone."""
+        others, to = self._standing(), np.array((target.x, target.y))
+        gap = np.hypot(*(others[:, :2] - to).T)
+        if (gap < COVERED_M).any():
+            return True
+        beside = others[gap < IN_THE_WAY]
+        if len(beside) and not room_beside(beside, target.x, target.y, target.yaw):
+            return True
+        close, to = beside[:, :2] - self._here(), to - self._here()
+        if len(close) and np.hypot(*to) < DOCK:
+            pose = self.state.robot_pose[self.robot].astype(float)
+            to_goal = self._stopped() and way_in(others, pose, (target.x, target.y), target.yaw)
+            self._no_way = self._no_way + 1 if to_goal is None else 0
+            if self._no_way >= NO_WAY_TICKS:
+                self._held_off = target
+        elif not len(close) and self._held_off == target:
+            self._held_off = None
+        return self._held_off == target
+
+    def beside(self, target: Target) -> tuple[float, float]:
+        return self.field.nearest_room(target.x, target.y, self._here(), True,
+                                       self._standing()[:, :2], WAIT_M)  # fmt: skip
 
     def engage_check(self, target, trip) -> str:
         return ""
@@ -114,7 +152,7 @@ class Switch:
         self.field = FieldMap(sim.model)
         self.pilot = Pilot(sim.config, self.field, robot)
         self.routes = Routes(self.field, robot)
-        self.rules = Rules(self.routes, check_driver=False)
+        self.rules = Rules(self.routes, check_driver=False, refuses=False)
         self.wheel = TrimState(TrimWheel())
         self.trigger = Trigger(sim.config, robot)
         self.inbox: Callable[[], Sequence[Command]] = tuple
@@ -146,6 +184,14 @@ class Switch:
         pilot.drive(state)
         boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
         way_out(self.field.near, boxed_in, state.robot_pose[self.robot].astype(float))
+        self.routes.state = state
+        corner = Target(*self.routes.adjust(0.0, 0.0, 0.8), 0.8)
+        self.routes.route_ok(corner)
+        self.routes.beside(corner)
+        others = np.ones((1, 5))
+        room_beside(others[:, :3], 0.0, 0.0, None)
+        way_in(others, (0.0, 0.0, 0.0), (0.1, 0.1), None)
+        way_in(others[:, :3], (0.0, 0.0, 0.0), (0.1, 0.1), None)
 
     def toggle(self) -> None:
         """Takes effect in the next `apply`."""
@@ -224,7 +270,7 @@ class Switch:
         if self.step.ended is not None:
             why = "you switched it off" if cancel else WHY[self.step.ended]
             self.said.append(f"self-driving OFF: {why}")
-        if self.step.refusals:
+        if self.step.refusals and not cancel:
             why = "the robot has tipped over" if tipped and base == Drive.HUMAN else (
                 "AUTO runs its own routine" if base == Drive.AUTO else "the robot is disabled"
             )  # fmt: skip
