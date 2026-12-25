@@ -345,6 +345,7 @@ class Pilot:
         elif self._broken:
             self._play_without_intake(state, x, y)
         else:
+            self._post = None
             self._choose_plan(state, x, y)
         docked = self.stop is not None and self.stop.distance(x, y) < DOCK
         self._point(state, x, y, yaw)

@@ -3,6 +3,7 @@ self-driving plays on without it."""
 
 from __future__ import annotations
 
+import copy
 import math
 from types import SimpleNamespace
 
@@ -221,6 +222,10 @@ def test_self_driving_defends_once_its_intake_is_broken(rig):
     assert (rig.sim.fouls.count[0, 0] - charged)[[fl.G403, fl.G416, fl.G420]].sum() == 0
     assert "defending" in pilot.doing(rig.state)[0]
     state = rig.state
+    whole = copy.copy(state)
+    whole.robot_intake_destroyed = np.zeros_like(state.robot_intake_destroyed)
+    pilot.drive(whole)
+    assert pilot.stop is None and pilot.plan is not Plan.DEFEND
     pilot.disengage()
     pilot.preview(state)
     assert pilot.path is not None
