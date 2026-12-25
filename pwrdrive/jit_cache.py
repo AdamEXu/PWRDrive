@@ -163,6 +163,10 @@ class Inputs:
             return "tuple", tuple(self.value(x, host) for x in v)
         if isinstance(v, tuple) and hasattr(kind, "_fields"):
             return self._named_tuple(kind, host), tuple(self.value(x, host) for x in v)
+        if isinstance(v, enum.Enum):
+            return self._enum(kind), v.name
+        if isinstance(v, enum.EnumMeta):
+            return self._enum(v)
         if isinstance(v, np.dtype):
             return self._dtype(v)
         if isinstance(v, np.generic):
@@ -188,7 +192,7 @@ class Inputs:
         home, name = getattr(v, "__module__", None), getattr(v, "__qualname__", None)
         if kind is np.ufunc:
             home, name = "numpy", v.__name__
-        if _is_library(home) and name and not isinstance(v, enum.Enum):
+        if _is_library(home) and name:
             found = sys.modules.get(home)
             for part in name.split("."):
                 found = getattr(found, part, None)
@@ -199,6 +203,10 @@ class Inputs:
     def _named_tuple(self, cls, host: bool):
         defaults = tuple((k, self.value(x, host)) for k, x in cls._field_defaults.items())
         return "namedtuple", cls.__module__, cls.__qualname__, cls._fields, defaults
+
+    def _enum(self, cls):
+        members = tuple((k, self.value(m.value)) for k, m in cls.__members__.items())
+        return "enum", cls.__module__, cls.__qualname__, issubclass(cls, enum.IntEnum), members
 
     def _dtype(self, d):
         if d.hasobject:
@@ -245,6 +253,8 @@ class Inputs:
             return name, tuple(map(self.type, t.types))
         if kind in (types.NamedTuple, types.NamedUniTuple):
             return name, self._named_tuple(t.instance_class, True), tuple(map(self.type, t.types))
+        if isinstance(t, (types.EnumMember, types.EnumClass)):
+            return name, self._enum(t.instance_class), self.type(t.dtype)
         if kind is types.Optional:
             return name, self.type(t.type)
         if kind is types.NumberClass:

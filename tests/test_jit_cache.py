@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 MAIN = '''
     import collections
-    import functools
+    import enum
 
     import numba as nb
     import numpy as np
@@ -42,6 +42,10 @@ MAIN = '''
     SPEC = np.dtype([("a", "f8"), ("b", "f8")])
     Pair = collections.namedtuple("Pair", "left right")
     LIMITS = Pair(0.25, 8.0)
+
+    class Column(enum.IntEnum):
+        FIRST = 0
+        LAST = 2
 
     def factory(power):
         @nb.njit(cache=True)
@@ -62,6 +66,7 @@ MAIN = '''
         out = scaled(x) * GAIN + TABLE[1] + far.OFFSET + bias + squared(x) + halved(x)
         for limit in LIMITS:
             out += min(x, limit)
+        out += TABLE[Column.LAST]
         return out + shift(x) + ratio(1.0, x)
 
     @nb.njit(cache=True)
@@ -244,6 +249,7 @@ CHANGES = {
     "exponent": ("main", "** power", "** (power * 1.5)", "total"),
     "array constant": ("main", "[1.0, 2.0, 4.0]", "[1.0, 2.5, 4.0]", "total"),
     "tuple constant": ("main", "Pair(0.25, 8.0)", "Pair(0.75, 8.0)", "total"),
+    "enum member": ("main", "LAST = 2", "LAST = 1", "total"),
     "closure": ("main", "factory(2)", "factory(3)", "total"),
     "default": ("main", "bias=0.5", "bias=0.75", "total"),
     "intrinsic": ("far", "builder.fadd(args[0], args[0])", "builder.fneg(args[0])", "total"),
@@ -294,8 +300,15 @@ def test_the_number_of_threads_is_not_compiled_in(filled, cache, tmp_path):
 
 def test_something_the_key_cannot_describe_is_never_stored(cache, tmp_path):
     root = tree(tmp_path / "tree")
-    edit(root, "main", "GAIN = 3.0", "import enum\nclass Gain(enum.IntEnum):\n    A = 3")
-    edit(root, "main", "* GAIN", "* (3.0 if Gain.A == Gain.A else 1.0)")
+    edit(root, "main", "GAIN = 3.0", """from numba.extending import register_jitable
+
+GAIN = 3.0
+
+@register_jitable
+def plain(x):
+    return x
+""")
+    edit(root, "main", "* GAIN", "* plain(GAIN)")
     for _ in range(2):
         again = load(root, cache)
         assert "total" in again.compiled
@@ -450,6 +463,16 @@ def test_every_kernel_of_the_package_uses_the_cache():
         if path.name != "jit_cache.py":
             own = re.search(r"^import numba|^from numba import .*jit", path.read_text(), re.M)
             assert not own, f"{path}: take nb from pwrdrive.jit_cache"
+
+
+@pytest.mark.parametrize("path", [
+    p.relative_to(REPO) for p in sorted((REPO / "pwrdrive").rglob("*.py"))
+    if "pwrdrive.jit_cache import nb" in p.read_text()], ids=str)  # fmt: skip
+def test_every_kernel_of_the_package_can_be_described(path):
+    module = importlib.import_module(".".join(path.with_suffix("").parts))
+    for kernel in vars(module).values():
+        if isinstance(kernel, jit_cache.KernelDispatcher):
+            jit_cache.Inputs(kernel)
 
 
 def test_the_package_extends_numba_only_with_intrinsics():
