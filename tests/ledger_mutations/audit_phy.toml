@@ -815,16 +815,16 @@ breaks = "the intake is written off at 0.8 damage"
 [[mutation]]
 row = "PHY-23"
 tests = [
-  "tests/test_audit_phy.py::test_a_destroyed_intake_still_picks_up_a_ball",
+  "tests/test_audit_phy.py::test_only_a_whole_intake_picks_up_a_ball",
 ]
 file = "pwrdrive/core/sim.py"
 old = '''
-            intake_flags & self._wrist_down & ~shut,
+        gated = self._stop_broken_intakes(self._gate_controls(controls))
 '''
 new = '''
-            intake_flags & self._wrist_down & ~shut & ~self._intake_destroyed,
+        gated = self._gate_controls(controls)
 '''
-breaks = "a destroyed intake stops picking up balls"
+breaks = "a destroyed intake goes on picking up balls"
 
 [[mutation]]
 row = "PHY-23"

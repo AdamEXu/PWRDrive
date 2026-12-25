@@ -71,6 +71,7 @@ def as_state(f: Frame, tick: int, left: np.ndarray):
         robot_shot_exit=left,
         robot_path_jammed=f.jammed,
         robot_intake_damage=f.damage,
+        robot_intake_destroyed=np.zeros(n, bool) if f.damage is None else f.damage >= 1.0,
         fuel_pos=f.ball_pos,
         fuel_vel=f.ball_vel,
         fuel_owner=f.ball_owner,

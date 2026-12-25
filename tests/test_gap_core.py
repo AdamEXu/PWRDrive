@@ -77,31 +77,29 @@ def _long_contact_is_one_hit_credited_as_it_pushes():
     assert [h[:2] for h in hits.seen] == [(0, -1)] and int(s.robot_intake_impacts[0]) == 1
     assert hits.seen[0][2] == pytest.approx(2.1, abs=0.03)
 
-    # ((2.105 - 1.2) / 1.8)^2 once 171 N s are in, in the share of 171 N s that has arrived.
+    # ((2.105 - 1.2) / 1.65)^2, in the share of 57 kg x 2.85 m/s that the hit brings, 145 N s.
     damage = np.array(hits.damage)[:, 0]
-    assert damage[first] == 0.0, "57 kg x 1.2 m/s must have come in before anything counts"
-    credit = np.diff(damage[first:])
-    assert 0.10 < credit[0] < 0.20, "about 100 N s after two ticks"
-    assert np.count_nonzero(credit) >= 4 and credit.min() >= 0.0
-    assert np.all(credit[30:] == 0.0), "leaning on costs nothing more"
-    assert damage[-1] == pytest.approx(0.257, abs=0.01)
+    credit = np.diff(damage[first - 1 :])
+    assert np.all(credit[:3] > 0.0), "it comes in over three ticks"
+    assert np.all(credit[3:] == 0.0), "leaning on costs nothing more"
+    assert damage[-1] == pytest.approx(0.301 * 145 / 162.5, abs=0.01)
 
     s = hits.drive((-2.0, 0.0, 0.0), ticks=60)
     assert hits.touching[-1] == set()
     s = hits.drive((2.1, 0.0, 0.0), ticks=220)
     assert len(hits.seen) == 2 and int(s.robot_intake_impacts[0]) == 2, "a new contact, a new hit"
-    assert float(s.robot_intake_damage[0]) == pytest.approx(0.515, abs=0.02)
+    assert float(s.robot_intake_damage[0]) == pytest.approx(0.525, abs=0.02)
 
 
 def _one_blow_on_two_robots_is_two_hits():
     hits = Hits(_sim((8.27, 2.0, UP), (7.77, 5.0, 0.0), (8.77, 5.0, 0.0)), up=(1, 2))
     s = hits.drive((0.0, 2.4, 0.0), STILL, STILL, ticks=120)
     assert sorted(h[:2] for h in hits.seen) == [(0, 1), (0, 2)]
-    assert float(s.robot_intake_damage[0]) == pytest.approx(0.91, abs=0.03), "twice 0.456"
+    assert float(s.robot_intake_damage[0]) == pytest.approx(0.27, abs=0.03), "0.136 each"
 
 
 def _the_owner_of_the_intake_pays_for_the_speed_of_both():
-    for ours, theirs in ((2.4, 0.0), (0.0, -2.4), (1.2, -1.2)):
+    for ours, theirs, damage in ((2.4, 0.0, 0.318), (0.0, -2.4, 0.212), (1.2, -1.2, 0.271)):
         hits = Hits(_sim((8.27, 2.0, UP), (8.27, 6.0, 0.0)), up=(1,))
         s = hits.drive((0.0, ours, 0.0), (0.0, theirs, 0.0), ticks=150)
         assert len(hits.seen) == 1
@@ -109,7 +107,7 @@ def _the_owner_of_the_intake_pays_for_the_speed_of_both():
         assert before.robot_vel[:, 1] == pytest.approx([ours, theirs], abs=0.03)
         assert (victim, aggressor) == (0, 1), "the robot whose intake it is, whoever drove"
         assert closing == pytest.approx(2.42, abs=0.03)
-        assert s.robot_intake_damage == pytest.approx([0.456, 0.0], abs=0.01)
+        assert s.robot_intake_damage == pytest.approx([damage, 0.0], abs=0.01)
         assert s.robot_intake_impacts.tolist() == [1, 0]
 
     hits = Hits(_sim((8.27, 1.5, UP), (8.27, 2.9, 0.0)), up=(1,))
@@ -121,7 +119,7 @@ def _the_owner_of_the_intake_pays_for_the_speed_of_both():
     hits = Hits(_sim((8.27, 2.0, UP), (8.27, 6.0, -UP)))
     s = hits.drive((0.0, 1.2, 0.0), (0.0, -1.2, 0.0), ticks=170)
     assert sorted(h[:2] for h in hits.seen) == [(0, 1), (1, 0)], "roller on roller: both pay"
-    assert s.robot_intake_damage == pytest.approx([0.456, 0.456], abs=0.01)
+    assert s.robot_intake_damage == pytest.approx([0.29, 0.29], abs=0.01)
 
 
 def _a_turning_robot_hits_with_the_speed_of_the_point_that_hits():
@@ -145,7 +143,7 @@ def _a_turning_robot_hits_with_the_speed_of_the_point_that_hits():
     assert float(before.robot_vel[1, 5]) == pytest.approx(-3.95, abs=0.1)
     assert np.abs(before.robot_vel[:, :2]).max() < 0.01
     assert closing == pytest.approx(1.63, abs=0.12)
-    assert s.robot_intake_damage == pytest.approx([0.0135, 0.0], abs=0.004), "about 40 N s"
+    assert not s.robot_intake_damage.any(), "under 34 N s"
 
 
 @pytest.mark.old_intake
@@ -167,8 +165,8 @@ def test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned():
     for pose, vx in (((2.8, 2.4, 0.0), 2.5), ((13.741, 5.669, math.pi), -2.5)):
         hits = Hits(_sim(pose))
         hits.drive((vx, 0.0, 0.0), ticks=100)
-        assert len(hits.seen) == 1
-        _, _, closing, before = hits.seen[0]
+        assert hits.seen, "the crossing was no hit"
+        _, _, closing, before = hits.seen[-1]
         travelled = abs(float(before.robot_pose[0, 0]) - pose[0])
         assert travelled == pytest.approx(2.011, abs=0.02), "coming off the crest"
         assert abs(float(before.robot_vel[0, 0])) == pytest.approx(2.245, abs=0.03)

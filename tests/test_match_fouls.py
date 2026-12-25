@@ -1262,13 +1262,21 @@ def test_an_intake_out_in_the_own_zone(simulator, flip):
 
 @pytest.mark.parametrize("flip", [False, True], ids=["as_is", "swapped"])
 def test_a_broken_arm_earns_nothing_more(simulator, flip):
+    rams, x = 0, 4.0
+
     def drive(k, p, v):
-        apart, ph = p[1, 0] - p[0, 0], k % 150
-        x = 4.0 if apart < 3.2 and ph < 75 else -3.0 if ph >= 75 and apart < 2.8 else 0.0
+        nonlocal rams, x
+        apart = p[1, 0] - p[0, 0]
+        if x > 0.0 and apart < 1.15:
+            rams, x = rams + 1, -3.0
+        elif x < 0.0 and apart > 3.4:
+            x = 4.0
         return [(x, 0), (0, 0, 0, DOWN)]
 
-    robots = [("blue", (6.1, 6.0, 0.0), 0), ("red", (8.8, 6.0, math.pi), 0)]
-    assert stage(simulator, robots, 750, drive, flip)[:2] == ({("G416", 0): 1}, [15, 0])
+    robots = [("blue", (5.6, 6.0, 0.0), 0), ("red", (8.8, 6.0, math.pi), 0)]
+    fouls, points, _ = stage(simulator, robots, 900, drive, flip)
+    assert rams > 4, "the second one breaks the arm"
+    assert (fouls, points) == ({("G416", 0): 2}, [30, 0])
 
 
 @pytest.mark.parametrize("flip", [False, True], ids=["as_is", "swapped"])

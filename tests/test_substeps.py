@@ -70,9 +70,15 @@ def test_a_match_with_four_of_ours_goes_the_same_way():
 def compare(pair, seed):
     start(pair, seed)
     a, b = pair
+    struck = 0
     for k, c in enumerate(commands(seed, 300)):
         a.step(c)
         b.step(c)
+        struck += len(hits := list(a._tick_hits()))
+        for one, other in zip(hits, b._tick_hits(), strict=True):
+            assert one[:2] == other[:2], k
+            for x, y in zip(one[2:], other[2:], strict=True):
+                same(x, y, (k, "hit"))
         same(a._data.qpos, b._data.qpos, k)
         same(a._data.qvel, b._data.qvel, k)
         for name in ("_f_cap_m", "_frame_share", "_frame_drag", "_wheel_nz", "_cmd_vel"):
@@ -82,6 +88,7 @@ def compare(pair, seed):
         if not MAC:
             for name in ("qpos", "qvel", "qacc_warmstart"):
                 getattr(b._data, name)[:] = getattr(a._data, name)
+    assert struck > 20, "no arm was hit"
 
 
 def test_bellies_on_a_crest_go_the_same_way():

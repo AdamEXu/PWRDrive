@@ -66,9 +66,9 @@ def _layout(struct: str) -> tuple[dict[str, int], int, int]:
 
 _CON, _CON_SIZE, _ = _layout("mjContact")
 CONTACT = np.dtype({
-    "names": ["nz", "at", "dim", "g1", "g2", "efc"],
-    "formats": ["f8", ("f8", 3), "i4", "i4", "i4", "i4"],
-    "offsets": [_CON["frame"] + 16, _CON["pos"], _CON["dim"], _CON["geom"], _CON["geom"] + 4,
+    "names": ["normal", "at", "dim", "g1", "g2", "efc"],
+    "formats": [("f8", 3), ("f8", 3), "i4", "i4", "i4", "i4"],
+    "offsets": [_CON["frame"], _CON["pos"], _CON["dim"], _CON["geom"], _CON["geom"] + 4,
                 _CON["efc_address"]],
     "itemsize": _CON_SIZE,
 }, align=True)  # fmt: skip
@@ -145,6 +145,35 @@ def _rays(model, data, d, bodies, xpos, xmat, probes, body_of, support):
 
 
 @njit
+def _push(c, efc, pyramidal):
+    push = 0.0
+    if c.efc >= 0:
+        for e in range(max(2 * (c.dim - 1), 1) if pyramidal else 1):
+            push += efc[c.efc + e]
+    return push
+
+
+@njit
+def _note_hits(con, efc, pyramidal, dt, arm, hits, count):
+    """`Sim._note_hits`"""
+    for k in range(con.shape[0]):
+        c = con[k]
+        if not (arm[c.g1] or arm[c.g2]):
+            continue
+        r = 0
+        while r < count[0] and not (hits[r, 0] == c.g1 and hits[r, 1] == c.g2):
+            r += 1
+        if r == len(hits):
+            continue
+        if r == count[0]:
+            count[0] += 1
+            hits[r, 0], hits[r, 1], hits[r, 8] = c.g1, c.g2, 0.0
+            for j in range(3):
+                hits[r, 2 + j], hits[r, 5 + j] = c.normal[j], c.at[j]
+        hits[r, 8] += abs(_push(c, efc, pyramidal)) * dt
+
+
+@njit
 def _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched, wheel, belly,
            drag, drag_at, xipos):  # fmt: skip
     """What `_normal_force` and `_load_share` read off the contacts, in one pass over them."""
@@ -155,11 +184,8 @@ def _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched,
         a, b = body_of[c.g1], body_of[c.g2]
         if max(a, b) >= d.first_fuel:
             continue
-        push = 0.0
-        if c.efc >= 0:
-            for e in range(max(2 * (c.dim - 1), 1) if d.pyramidal else 1):
-                push += efc[c.efc + e]
-        load, level = abs(push * c.nz), abs(c.nz) >= _MIN_GROUND_NZ
+        nz = c.normal[2]
+        load, level = abs(_push(c, efc, d.pyramidal) * nz), abs(nz) >= _MIN_GROUND_NZ
         if level:
             for i in range(bodies.shape[0]):
                 if a == bodies[i] or b == bodies[i]:
@@ -528,7 +554,7 @@ def _minus(a, b):
 
 @njit
 def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
-         total, touched, probes):  # fmt: skip
+         total, touched, probes, struck):  # fmt: skip
     ncon = nb.carray(_pointer(data + _NCON), (1,), np.int32)
     at = nb.carray(_pointer(data + _CONTACTS), (1,), np.int64)
     efc_at = nb.carray(_pointer(data + _EFC), (1,), np.int64)
@@ -555,6 +581,9 @@ def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
                     applied)  # fmt: skip
         if move:
             _mj_step(m, p)
+            con = nb.carray(_pointer(at[0]), (ncon[0],), CONTACT)
+            efc = nb.carray(_pointer(efc_at[0]), (1 << 30,), np.float64)
+            _note_hits(con, efc, d.pyramidal, dt, *struck)
 
 
 def why_not(drive: SwerveDrivetrain) -> str:
@@ -583,7 +612,8 @@ class Substeps:
     where the reference keeps it, so either can take the next tick."""
 
     def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, drive: SwerveDrivetrain,
-                 ours: Iterable[OurIntake]):  # fmt: skip
+                 ours: Iterable[OurIntake], struck: tuple):  # fmt: skip
+        self.struck = struck
         self.model, self.data, self.drive, self.ours = model, data, drive, tuple(ours)
         self.bodies = np.array(drive._body_ids, np.int64)
         self.dofs = np.array(drive._dof_adr, np.int64)
@@ -684,7 +714,7 @@ class Substeps:
              drive._patch_m), self.bodies, self.dofs),
             (self.turning, self.centre, self.axis, near, self.near_at, self.ball_bodies, self.speed,
              self.pushed),
-            self.state, self.total, self.touched, drive._probe_modules,
+            self.state, self.total, self.touched, drive._probe_modules, self.struck,
         )  # fmt: skip
         drive._substep_i += steps
         for i, ours in enumerate(self.ours):

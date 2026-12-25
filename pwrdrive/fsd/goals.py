@@ -43,6 +43,7 @@ STAY = 0.2  # of its cost by which another pickup must beat the one already chos
 STAY_BALL_S, STAY_SPOT_S = 0.1, 0.7  # s, at least: for each ball, and on the way to a spot
 SAME = 0.4  # m within which it is still the same goal
 CLEAR_OF_RIM = 0.4  # m a spot to drive through is farther out than a standing robot scores from
+CORNER = 0.8  # m from our wall and from the side without the OUTPOST, where nobody has to be
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 
 
@@ -50,11 +51,13 @@ class Kind(Enum):
     PICKUP = "pickup"
     SCORE = "score"
     POINT = "point"  # given from outside: the robot stops there
+    PARK = "park"  # the robot stops there
 
 
 class Plan(Enum):
     SCORE = "score"  # shoot the balls on our side
     PASS = "pass"  # move balls there
+    PARK = "park"  # keep out of the way, for a robot whose intake is broken
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,6 +317,12 @@ class Goals(Passes):
         route = self.field.descend(dist, *xy)[::-6]
         can = self.can_pass_from(route)
         return bool(can[int(np.argmin(can)) :].any()) and not can.all()
+
+    def park(self, start) -> Goal:
+        """Out of everybody's way."""
+        x, y = CORNER, self.width - CORNER
+        spot = (self.length - x, self.width - y) if self.red else (x, y)
+        return Goal(Kind.PARK, *self.field.make_room(*spot, start))
 
     def score(self, start, heading, robots, dist, avoid=(), keep: Goal | None = None) -> Goal:
         xy = np.array(self.spots)

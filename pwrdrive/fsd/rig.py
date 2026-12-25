@@ -16,7 +16,7 @@ from pwrdrive.config.models import Alliance, Config
 from pwrdrive.control.scripted import ScriptedSource
 from pwrdrive.control.trigger import fire_at_once
 from pwrdrive.core.model import load_field
-from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_TOP, Sim
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_MIDDLE, WRIST_CMD_TOP, Sim
 
 from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
@@ -47,7 +47,8 @@ def apply(pilot: Pilot, controls, state) -> None:
     controls.chassis[i] = d.vx, d.vy, d.omega
     controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
     controls.extake[i] = d.extake
-    controls.wrist_cmd[i] = WRIST_CMD_TOP if d.lift else WRIST_CMD_BOTTOM
+    down = WRIST_CMD_MIDDLE if d.fold else WRIST_CMD_BOTTOM
+    controls.wrist_cmd[i] = WRIST_CMD_TOP if d.lift else down
     if controls.aim is None:
         controls.aim = np.full((len(controls.shoot), 2), np.nan)
     controls.aim[i] = d.aim or pilot.hub_xy
