@@ -13,7 +13,7 @@ from test_fsd_drive import b, make  # noqa: F401
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import kernel
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Status, Trip
-from pwrdrive.dash_sim.fsd import UNCOVERED_S, Stick, Target
+from pwrdrive.dash_sim.fsd import UNCOVERED_S, WAIT_WITHIN_M, Stick, Target
 from pwrdrive.dash_sim.reach import Reach
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, GAMES, SimWorld
@@ -174,10 +174,22 @@ def test_it_waits_beside_a_goal_that_is_taken_and_goes_on_when_it_clears(engaged
 def test_a_goal_taken_on_and_off_does_not_send_it_to_and_fro():
     bench = Busy()
     bench.goto_engaged()
+    bench.pose = (12.5, 5.0, 0.0, 0.0, 0.0, 0.0)
     for k in range(200):
         bench.busy = k // 10 % 2 == 0
         bench.loop()
     assert len({v.x_cm for _, v in bench.values[2:]}) == 1
+
+
+def test_a_robot_on_a_goal_far_off_does_not_change_the_way():
+    bench = Busy()
+    bench.goto_engaged()
+    bench.pose = (14.0 - WAIT_WITHIN_M - 0.1, 5.0, 0.0, 0.0, 0.0, 0.0)
+    bench.run(0.5)
+    assert bench.ctl.value().x_cm == 1400
+    bench.pose = (14.0 - WAIT_WITHIN_M + 0.1, 5.0, 0.0, 0.0, 0.0, 0.0)
+    bench.run(0.1)
+    assert bench.ctl.value().x_cm == 1250
 
 
 def test_without_refusals_hands_on_the_stick_do_not_keep_it_from_engaging():

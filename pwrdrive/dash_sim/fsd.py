@@ -21,6 +21,7 @@ from .contract import Ack, Drive, Ended, FsdValue, Source, Status, Trip
 
 HOLD_LOOPS = round(c.TAKEOVER_HOLD_S / c.LOOP_S)
 DEADBAND = 0.08  # our driving deadband, raw deflection
+WAIT_WITHIN_M = 3.0  # of the goal: farther off, a robot on it may be gone by the time ours comes
 UNCOVERED_S = 1.0  # that nobody has stood on the goal before the robot waiting beside it goes
 EPS = 1e-9
 
@@ -293,16 +294,19 @@ class FsdController:
         self.asked, self.goal, self.target = asked, goal, goal
         self.uncovered_since = None
 
-    def _wait_or_go(self, t: float) -> None:
+    def _wait_or_go(self, inp: Inputs) -> None:
         """Wait beside the goal for as long as another robot stands on it."""
         if self.planner.covered(self.goal):
             self.uncovered_since = None
-            if self.target == self.goal or self.planner.covered(self.target):
+            off = math.dist(inp.pose[:2], (self.goal.x, self.goal.y))
+            if (off < WAIT_WITHIN_M if self.target == self.goal
+                    else self.planner.covered(self.target)):  # fmt: skip
                 x, y = self.planner.beside(self.goal)
                 self.target = replace(self.goal, x=x, y=y)
         elif self.target != self.goal:
-            self.uncovered_since = t if self.uncovered_since is None else self.uncovered_since
-            if t - self.uncovered_since >= UNCOVERED_S - EPS:
+            if self.uncovered_since is None:
+                self.uncovered_since = inp.t
+            if inp.t - self.uncovered_since >= UNCOVERED_S - EPS:
                 self.target = self.goal
 
     def _engage(self, trip: Trip, asked: Target | None, target: Target | None, by: Source,
@@ -477,7 +481,7 @@ class FsdController:
             ):
                 self._end(Ended.NO_ROUTE, out)
                 return
-            self._wait_or_go(inp.t)
+            self._wait_or_go(inp)
             if self.target != self.goal:
                 self.settle_since = None
                 if not inp.model_ok:

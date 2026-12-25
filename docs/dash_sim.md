@@ -41,9 +41,9 @@ test the dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST)
 
 **A goal is never refused for where it is.** A point the robot cannot stand on, or cannot get to
 from where it is, becomes the nearest spot it can, and `/dash/fsd` shows that spot. An asked
-heading is kept, so the spot is one where it fits. While another robot stands on the goal ours
-waits beside it, shown as the target, for as long as it takes, and goes on once the goal has been
-clear for 1 s. Waiting is not arriving. If the way to the goal closes, the goal is placed again
+heading is kept, so the spot is one where it fits. If another robot stands on the goal when ours is within 3 m
+of it, ours waits beside it, shown as the target, for as long as it takes, and goes on once the
+goal has been clear for 1 s. Waiting is not arriving. If the way to the goal closes, the goal is placed again
 from the point that was asked. FSD engages from anywhere in HUMAN and refuses (ack 1) only when
 the robot is not in HUMAN or FSD, or FSD's inputs are missing. The `refusals` and `settle-timeout`
 scenarios use the stricter rules section 11.4 allows (the engage check, no engage while a stick is
