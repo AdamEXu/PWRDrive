@@ -238,7 +238,7 @@ def test_the_stick_drives_in_human_and_takes_fsd_back():
     loop(4, y=-0.3)
     assert [list(v.value) for v in acks.readQueue()] == [[1, Ack.APPLIED]]
     loop(HOLD_LOOPS + 5, y=-0.3)
-    assert not robot.fsd.engaged and robot.fsd.ended == Ended.DRIVER_TAKEOVER
+    assert not robot.fsd.engaged and robot.fsd.ended == Ended.NONE
 
     loop(10)
     robot.engage()

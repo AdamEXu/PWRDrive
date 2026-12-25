@@ -8,10 +8,15 @@ import numpy as np
 
 from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, FieldArrays
 from pwrdrive.learned_driving.geometry import keepout_gap, njit, route, route_table, structure_gap
+from pwrdrive.learned_driving.shield import ShieldConfig, _off_square, _on_lanes
 from pwrdrive.parts import nearest_cell, parts
 
 CELL = 0.1
 FIT_M = LANE_CLEARANCE  # m of bumper gap our robot needs where it stands
+# m of bumper gap, however it is turned, at which the safety filter lets our robot turn on the spot:
+# the filter's margin a second ahead.
+TURN_M = ShieldConfig().margin + ShieldConfig().margin_growth
+SQUARE = 0.04  # rad off square to the field that is as good as square
 NEAR_M = 0.5  # m within which the best spot is looked for all round, finer than the cells
 NO_ROUTE = 1e8  # route cost at and above which there is none
 NOBODY = np.zeros((0, 2))
@@ -24,8 +29,19 @@ def _fits(F, x, y, yaw, half):
 
 
 @njit
+def _stands(F, x, y, yaw, half):
+    """Whether our robot fits and the safety filter lets it turn to `yaw`: on a lane it keeps the
+    robot square, and elsewhere turning takes room for the corners."""
+    if not _fits(F, x, y, yaw, half):
+        return False
+    if abs(_off_square(yaw)) <= SQUARE:
+        return True
+    return not _on_lanes(F, x, y) and keepout_gap(F, x, y, 0.0, 0.0) >= math.sqrt(2) * half + TURN_M
+
+
+@njit
 def _nearby(F, x, y, yaw, half):
-    if _fits(F, x, y, yaw, half):
+    if _stands(F, x, y, yaw, half):
         return x, y
     for ring in range(1, round(NEAR_M / 0.01) + 1):
         best, bx, by = -np.inf, x, y
@@ -33,7 +49,7 @@ def _nearby(F, x, y, yaw, half):
             a = k * math.pi / 36
             px, py = x + 0.01 * ring * math.cos(a), y + 0.01 * ring * math.sin(a)
             gap = keepout_gap(F, px, py, yaw, half)
-            if gap >= FIT_M - 1e-9 and gap > best:
+            if gap > best and _stands(F, px, py, yaw, half):
                 best, bx, by = gap, px, py
         if best > -np.inf:
             return bx, by
@@ -71,7 +87,7 @@ def _turnable(F, spots, yaw, half):
     for i in range(spots.shape[0]):
         for j in range(spots.shape[1]):
             if spots[i, j]:
-                out[i, j] = _fits(F, (i + 0.5) * CELL, (j + 0.5) * CELL, yaw, half)
+                out[i, j] = _stands(F, (i + 0.5) * CELL, (j + 0.5) * CELL, yaw, half)
     return out
 
 
@@ -109,7 +125,7 @@ class Reach:
         """Whether our robot at `start` can get to (x, y) and stand there, turned to `yaw` or,
         with None, square to the field."""
         here, there = self.part[self._cell(*start)], self.part[self._cell(x, y)]
-        if not self.fits(x, y, yaw or 0.0) or here not in (0, there):
+        if not _stands(self.F, x, y, yaw or 0.0, self.half) or here not in (0, there):
             return False
         return self.cost(start, x, y) < NO_ROUTE or bool(there in self._pockets)
 

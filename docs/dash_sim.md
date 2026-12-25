@@ -24,7 +24,7 @@ uv run python -m pwrdrive.dash_sim        # 127.0.0.1:5810; then: comp-gpui --nt
 
 `--cycle HUMAN:15,REST:15,FSD:30` (the default) sets the stretches: PARKED (disabled; auto.select
 is accepted only then), AUTO (the learned driver plays an auto, without the filter), HUMAN (our
-driver drives, so a tap engages FSD and the takeover rule ends it if a stick stays past 15%), REST
+simulated driver drives, and lets go when a tap comes, which engages FSD), REST
 (enabled, hands off: a tap engages FSD) and FSD (engaged by the driver's own control). `fsd.goto`
 from HUMAN is a go-to-then-stop trip, docking at rest on the target and handing back with REACHED;
 while FSD drives it is an errand. `fsd.clear` and `fsd.stance` follow section 11.4;
@@ -41,13 +41,23 @@ test the dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST)
 
 **A goal is never refused for where it is.** A point the robot cannot stand on, or cannot get to
 from where it is, becomes the nearest spot it can, and `/dash/fsd` shows that spot. An asked
-heading is kept, so the spot is one where it fits. If another robot stands on the goal when ours is within 3 m
+heading is kept, so the spot is one where it fits and the safety filter lets the robot turn to it:
+none in a passage unless the heading is square to it. If the robot still comes to rest on the spot
+for 3 s and turns no further, it has arrived, and `/dash/fsd` shows the heading it has. If another robot stands on the goal when ours is within 3 m
 of it, ours waits beside it, shown as the target, for as long as it takes, and goes on once the
 goal has been clear for 1 s. Waiting is not arriving. If the way to the goal closes, the goal is placed again
 from the point that was asked. FSD engages from anywhere in HUMAN and refuses (ack 1) only when
 the robot is not in HUMAN or FSD, or FSD's inputs are missing. The `refusals` and `settle-timeout`
 scenarios use the stricter rules section 11.4 allows (the engage check, no engage while a stick is
 past 15%, NO_ROUTE when a trip does not settle), so that a dashboard can be tested against them.
+
+**A person's stick always wins.** While a stick is past 15%, and after any takeover or cancel until
+the stick has been centred (every axis inside 8%, no driving button), a `fsd.goto` does not engage.
+It is answered 0 and kept: the driver's own engage control, which works at once whatever the stick
+does, then drives to the newest goal kept, as an errand. Centring the stick forgets it, and the next
+`fsd.goto` engages again. After a cancel with the stick already centred that is the next one that
+comes. A `fsd.goto` read in the same loop as a cancel is answered 1. The MuJoCo app has the same
+rules.
 
 `/dash/fsd/refusal` (section 9.6) carries every engage refused in HUMAN: a counter, the reason as
 an ack code (1 not allowed now, 6 the engage check) and the source (0 the driver's own control,

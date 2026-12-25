@@ -141,9 +141,11 @@ def test_a_press_held_through_unplugging_is_not_a_new_press():
 
 
 class Bench:
+    refuses = True
+
     def __init__(self, base=Drive.HUMAN):
         self.planner = Planner()
-        self.ctl = FsdController(self.planner)
+        self.ctl = FsdController(self.planner, check_driver=self.refuses, refuses=self.refuses)
         self.base = base
         self.loops = 0
         self.steps = []
@@ -161,6 +163,16 @@ class Bench:
         return [self.loop() for _ in range(n)]
 
 
+@pytest.fixture(params=[True, False], ids=["refuses", "as shipped"], autouse=True)
+def refuses(request, monkeypatch):
+    monkeypatch.setattr(Bench, "refuses", request.param)
+    return request.param
+
+
+refusing = pytest.mark.parametrize("refuses", [True], indirect=True)
+
+
+@refusing
 def test_the_checked_engage_waits_for_a_plan_and_engages_own_play():
     b = Bench()
     b.run(1)
@@ -173,6 +185,7 @@ def test_the_checked_engage_waits_for_a_plan_and_engages_own_play():
     assert all(s.acks == [] and s.refused is None for s in b.steps)
 
 
+@refusing
 def test_a_refused_engage_changes_nothing_and_says_why_without_an_ack():
     b = Bench()
     b.planner.refuse = "safety STOPPED in 1.5 s"
@@ -186,6 +199,7 @@ def test_a_refused_engage_changes_nothing_and_says_why_without_an_ack():
     assert all(s.acks == [] for s in b.steps)
 
 
+@refusing
 def test_the_checked_engage_is_not_allowed_while_driving_or_off_human():
     b = Bench()
     step = b.loop(stick=Stick(0.2, 0.0, 0.0), engage=True)

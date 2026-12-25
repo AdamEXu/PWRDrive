@@ -20,6 +20,7 @@ GRIP = 1.2 * MASS * 9.81 / 4  # N
 MARGIN = 0.12  # m kept to structures where there is room
 ROBOT_MARGIN = 0.25
 INTAKE = 0.337
+BESIDE = 0.04  # m kept to a standing robot when driving slowly to a point beside it
 # m of clearance at the centre with which no point of the outline can be within MARGIN: the
 # farthest one's distance, and what reading each of the two off the grid can be out by.
 ROOMY = MARGIN + math.hypot(REACH, INTAKE) + 2.0 * math.sqrt(2.0) * RES
@@ -84,6 +85,81 @@ def _robots_clear(robots, x, y, yaw, t):
             reach += min(front / max(abs(u), 1e-6), HALF / max(w, 1e-6))
         best = min(best, d - reach)
     return best
+
+
+@njit
+def _box_gap(ax, ay, ayaw, ahx, ahy, bx, by, byaw, bhx, bhy):
+    """At most the distance between two turned boxes, negative where they overlap."""
+    dx, dy, best = bx - ax, by - ay, -1e9
+    turn = byaw - ayaw
+    c, s = abs(math.cos(turn)), abs(math.sin(turn))
+    for yaw, hx, hy, ox, oy in ((ayaw, ahx, ahy, bhx, bhy), (byaw, bhx, bhy, ahx, ahy)):
+        u, w = math.cos(yaw), math.sin(yaw)
+        best = max(best, abs(dx * u + dy * w) - hx - ox * c - oy * s)
+        best = max(best, abs(dy * u - dx * w) - hy - ox * s - oy * c)
+    return best
+
+
+@njit
+def _apart(robots, x, y, yaw):
+    """The least gap between our robot and any of `robots`, everybody's intake out."""
+    mid, deep = 0.5 * (REACH + HALF), 0.5 * (REACH - HALF)
+    best = 1e9
+    for r in range(robots.shape[0]):
+        rx, ry, ryaw = robots[r, 0], robots[r, 1], robots[r, 2]
+        if math.hypot(rx - x, ry - y) > 2.5:
+            continue
+        for ours in (False, True):
+            ax, ay, ahx, ahy = x, y, HALF, HALF
+            if ours:
+                ax, ay, ahx, ahy = x + mid * math.cos(yaw), y + mid * math.sin(yaw), deep, INTAKE
+            for theirs in (False, True):
+                bx, by, bhx, bhy = rx, ry, HALF, HALF
+                if theirs:
+                    bx, by = rx + mid * math.cos(ryaw), ry + mid * math.sin(ryaw)
+                    bhx, bhy = deep, INTAKE
+                best = min(best, _box_gap(ax, ay, yaw, ahx, ahy, bx, by, ryaw, bhx, bhy))
+    return best
+
+
+@njit
+def _way_in(robots, x, y, yaw, to_x, to_y, heading):
+    """Whether turning to `heading` on the spot and then going straight to a point keeps clear."""
+    turn = _wrap(heading - yaw)
+    for k in range(25):
+        if _apart(robots, x, y, yaw + turn * k / 24) < BESIDE:
+            return False
+        f = k / 24
+        if _apart(robots, x + f * (to_x - x), y + f * (to_y - y), heading) < BESIDE:
+            return False
+    return True
+
+
+def _headings(robots, yaw, x, y, heading):
+    """Those to try at a point, the nearest first: as it is, or square to a robot that is near or
+    to the way to it."""
+    if heading is not None:
+        return (heading,)
+    dx, dy = robots[:, 0] - x, robots[:, 1] - y
+    near = np.hypot(dx, dy) < 2.0
+    square = (*robots[near, 2], *np.arctan2(dy[near], dx[near]))
+    turns = [math.remainder(s + k * math.pi / 2 - yaw, math.tau) for s in square for k in range(4)]
+    return [yaw + turn for turn in (0.0, *sorted(turns, key=abs))]
+
+
+def room_beside(robots, x, y, heading) -> bool:
+    """Whether our robot can stand at a point among `robots`, turned to `heading`; None: somehow."""
+    ways = _headings(robots, 0.0, x, y, heading)
+    return any(_apart(robots, x, y, h) >= BESIDE for h in ways)
+
+
+def way_in(robots, pose, to, heading) -> float | None:
+    """The heading, the nearest or the one asked, in which our robot can go straight to a point
+    past `robots` that stand by it; None if there is none."""
+    for h in _headings(robots, pose[2], *to, heading):
+        if _way_in(robots, *pose, *to, h):
+            return float(h)
+    return None
 
 
 @njit
