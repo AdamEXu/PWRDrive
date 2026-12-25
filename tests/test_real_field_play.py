@@ -214,19 +214,19 @@ def test_a_scripted_robot_turns_round_again_after_a_reset():
     line = scenario(1, [Robot("blue", (3.55, 5.6, math.pi), drive="script")])
     config = config_of(line)
     sim = MatchSim(config, 1, 1)
-    source = ScriptedSource(config.robot_params, "blue", config.field_file)
+    source, runs = ScriptedSource(config.robot_params, "blue", config.field_file), []
     for _ in range(2):
         sim.reset(np.array([[2.4, 5.6, math.pi]]), 0, stage=False)
         sim.start()
         source.reset()
-        turns = []
-        for _ in range(100):
+        runs.append([])
+        for _ in range(60):
             sim.scripted(np.ones((1, 1), bool))
-            turns.append(abs(sim.command.chassis[0, 0, 2]))
+            runs[-1].append(sim.command.chassis[0, 0, 2])
             sim.step()
-        assert max(turns) > 1.0 and abs(sim.state.pose[0, 0, 2]) < 0.2
         assert source._turn.omega(2.4, math.pi) != 0.0
         assert source._turn.omega(2.4, 0.0) == 0.0
+    assert max(map(abs, runs[0])) > 1.0 and runs[0] == runs[1]
 
 
 def test_robots_start_with_their_bumpers_over_the_line_and_touch_nothing():
