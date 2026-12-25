@@ -460,7 +460,21 @@ over, and what still pushes is the robot leaning. Damage is
 
     ((v_n - 1.2) / (v_break - 1.2))^2 * min(1, J / (57 kg * v_break)),   0 below 1.2 m/s
 
-DAMAGE_TABLE
+Square hits, 12 moments within a tick, both fields and both simulators, least to most damage. The
+two simulators and the two fields agree to 0.002 at every speed.
+
+| hit at | wall, old reading | wall, now | robot, old reading | robot, now |
+|--:|--:|--:|--:|--:|
+| 1.0 m/s | 0 | 0 | 0 | 0 |
+| 1.5 m/s | 0.00 to 0.03 | 0.02 | 0.01 to 0.02 | 0.01 |
+| 2.0 m/s | 0.00 to 0.20 | 0.18 to 0.19 | 0.06 to 0.17 | 0.11 to 0.12 |
+| 2.5 m/s | 0.00 to 0.52 | 0.57 to 0.62 | 0.17 to 0.52 | 0.33 to 0.36 |
+| 3.0 m/s | 0.00 to 1 | 1 | 0.24 to 1 | 0.63 to 0.68 |
+| 3.5 m/s | 0.00 to 1 | 1 | 0.26 to 1 | 0.72 to 0.76 |
+| 4.3 m/s | 0.47 to 1 | 1 | 0.30 to 1 | 0.86 to 0.93 |
+| 4.8 m/s | 0.51 to 1 | 1 | 0.32 to 1 | 0.94 to 1 |
+
+The old columns have the old `v_ref` of 3.0. A hit on a robot brings about 0.6 of the impulse.
 
 **`v_break` = 2.85 m/s is a GUESS**, set to a rate. The only evidence is the report that the arm
 breaks about once a competition. ASSUMED: a competition is 12 matches, and our drivers bump into
@@ -476,7 +490,9 @@ which every hit was written down and nothing broke:
 | 3.0 | 4.7% [3.6, 5.8] |
 | 3.5 | 0.5% [0.1, 0.9] |
 
-CHECK_TABLE
+Played as it is on 240 other seeds, 9.1% [7.6, 10.6] break in 2D. In 46 matches in MuJoCo, hits
+written down in the same way, it is 8.0% [4.7, 12.0], and 6.2% [3.6, 9.1] in 2D on the same seeds.
+One in 12 is 8.3%. Intervals are 95%, over matches.
 
 **Hits add up.** A break takes 3 to 6 hits that count, the hardest one of 2.3 to 3.5 m/s. Hits that
 do less than 0.1 each make up 5% of it: ordinary bumps do not break an arm, a few hard ones do. A
