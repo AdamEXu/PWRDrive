@@ -1024,7 +1024,8 @@ def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
 
 @njit
 def _hurt(S, B, G, K, J, w):
-    """Damage to the intakes from the contacts of the last physics step."""
+    """Damage to the intakes from the contacts of the tick, by the old rules of its last physics
+    step."""
     X = K.damage
     n = S.n[w]
     E = G.episodes
@@ -1057,10 +1058,13 @@ def _hurt(S, B, G, K, J, w):
                     vy += sign * (v[1] + s[2] * ax - s[0] * az)
                     vz += sign * (v[2] + s[0] * ay - s[1] * ax)
                 q[0], q[1] = key, abs(vx * f[3] + vy * f[4] + vz * f[5])
-                q[2] = q[3] = 0.0
+                q[2] = q[3] = q[6] = 0.0
                 q[5] = 1.0 if j < 0 and abs(f[5]) >= 0.5 else 0.0
             q[4] = 1.0
-            q[2] += f[7] / mp.DT * TICK
+            if K.old:
+                q[2] += f[7] / mp.DT * TICK
+            elif q[5] > 0.0 or q[6] < fouls.HIT_TICKS:
+                q[2] += f[7]
             if q[5] > 0.0:
                 worth = min(1.0, q[2] / X.strike_j) / X.strikes
             else:
@@ -1080,6 +1084,7 @@ def _hurt(S, B, G, K, J, w):
             if E[w, i, e, 4] == 0.0:
                 E[w, i, e, 0] = 0.0
             E[w, i, e, 4] = 0.0
+            E[w, i, e, 6] += 1.0
 
 
 @njit

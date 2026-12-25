@@ -19,7 +19,7 @@ from pwrdrive.core.exact import python_hypot
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.passing import INSIDE, MUZZLE, PASS_LONG, PASS_SHORT, Passes, passes_from
 
-from .field_map import CELL, HALF, NEED, REACH, FieldMap, njit
+from .field_map import CELL, HALF, REACH, FieldMap, njit
 from .field_map import _descend as descend
 from .field_map import _signed as nearest
 from .field_map import away as away_from
@@ -41,13 +41,7 @@ SLOWER = (1.0, 0.8, 0.6, 0.4)  # of the speed it would drive at, tried for a sho
 STAY = 0.2  # of its cost by which another pickup must beat the one already chosen
 STAY_BALL_S, STAY_SPOT_S = 0.1, 0.7  # s, at least: for each ball, and on the way to a spot
 SAME = 0.4  # m within which it is still the same goal
-POST_GAP = 1.7  # m between centres: clear of the opponent's intake, which G416 protects
-POST_NEAR = 1.5  # m, the least of that where a structure moves the spot
-POST_ASIDE = (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5)  # rad off that way
-POST_BEHIND = 1.6  # m past the middle of their hub, where an opponent coming home goes
-THEIR_TOWER = 3.7  # m from their wall: no robot is touched at its tower there, G420
-STAY_MARK = 3.0  # m by which another opponent must be nearer
-A_BALL_IS = 1.0  # m nearer that each ball inside makes an opponent
+CORNER = 0.8  # m from our wall and from the side without the OUTPOST, where nobody has to be
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 
 
@@ -55,13 +49,13 @@ class Kind(Enum):
     PICKUP = "pickup"
     SCORE = "score"
     POINT = "point"  # given from outside: the robot stops there
-    POST = "post"  # in the way of an opponent: the robot stops there
+    PARK = "park"  # the robot stops there
 
 
 class Plan(Enum):
     SCORE = "score"  # shoot the balls on our side
     PASS = "pass"  # move balls there
-    DEFEND = "defend"  # stand in the way of an opponent, for a robot whose intake is broken
+    PARK = "park"  # keep out of the way, for a robot whose intake is broken
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,29 +298,11 @@ class Goals(Passes):
         can = self.can_pass_from(route)
         return bool(can[int(np.argmin(can)) :].any()) and not can.all()
 
-    def mark(self, start, opponents, held, keep: int | None = None) -> int:
-        """Which of `opponents` (k, 2) to defend against: a near one, or one that holds balls."""
-        price = np.hypot(*(opponents - start).T) - A_BALL_IS * held
-        if keep is not None:
-            price[keep] -= STAY_MARK
-        return int(np.argmin(price))
-
-    def post(self, start, x: float, y: float, climbs: bool = False) -> Goal:
-        """Where a robot at `start` stands between an opponent at (x, y) and that robot's hub.
-        `climbs`: it may be at its tower, where nobody touches it."""
-        x0, y0, x1, y1 = self.hubs[0 if self.red else 1]
-        hx, hy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-        out = -1.0 if self.red else 1.0
-        tx = hx + out * POST_BEHIND * (self.depth(x) < self.length - self.line - 0.4)
-        way = math.atan2(hy - y, tx - x)
-        for aside in POST_ASIDE:
-            spot = self.field.make_room(x + POST_GAP * math.cos(way + aside),
-                                        y + POST_GAP * math.sin(way + aside), start)  # fmt: skip
-            near_tower = climbs and self.depth(spot[0]) > self.length - THEIR_TOWER
-            clear = math.dist(spot, (x, y)) >= POST_NEAR and self.field.clearance(*spot) >= NEED
-            if clear and not near_tower:
-                return Goal(Kind.POST, *spot)
-        return Goal(Kind.POST, *self.field.make_room(hx - out * POST_BEHIND, hy, start))
+    def park(self, start) -> Goal:
+        """Out of everybody's way."""
+        x, y = CORNER, self.width - CORNER
+        spot = (self.length - x, self.width - y) if self.red else (x, y)
+        return Goal(Kind.PARK, *self.field.make_room(*spot, start))
 
     def score(self, start, heading, robots, dist, avoid=(), keep: Goal | None = None) -> Goal:
         xy = np.array(self.spots)

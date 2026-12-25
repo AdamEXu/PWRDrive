@@ -275,14 +275,14 @@ def test_the_intake_is_written_off_at_a_rate_not_at_a_speed():
     — instead of backing it out of a guessed break speed.
 
     So the test is a rate too: four crossings with the arm down leave the intake alive and
-    six do not. What it does NOT assert is a speed dependence, because there is no evidence
+    eight do not. What it does NOT assert is a speed dependence, because there is no evidence
     for the shape of one; a slow crossing grinds for three times as many ticks at much the
     same load and delivers MORE impulse, so every completed crossing costs about the same."""
     sim = _sim((2.5, 2.71, 0.0))
     c = Controls.zeros(1)
     c.wrist_cmd[0] = WRIST_CMD_BOTTOM
     seen = {}
-    for lap in range(3):
+    for lap in range(4):
         for cmd, target in ((3.5, 7.5), (-3.5, 2.5)):
             c.chassis[0] = [cmd, 0.0, 0.0]
             for _ in range(400):
@@ -295,7 +295,7 @@ def test_the_intake_is_written_off_at_a_rate_not_at_a_speed():
             bool(st.robot_intake_destroyed[0]),
         )
     assert not seen[4][1], f"four bump crossings wrote the intake off ({seen[4][0]:.3f})"
-    assert seen[6][1], f"six bump crossings left the intake alive ({seen[6][0]:.3f})"
+    assert seen[8][1], f"eight bump crossings left the intake alive ({seen[8][0]:.3f})"
 
 
 def test_ordinary_play_never_touches_the_intake():

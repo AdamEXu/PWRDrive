@@ -51,7 +51,6 @@ LEFT_TRENCH = 0.6  # m from a trench at which a robot crosswise in it may turn
 OTHER_WAY = 0.5, 1.0  # added to the price of a metre of another way round; while a person drives
 HELD = 0.4  # by which another goal must be better while a person drives
 HOLD_TICKS = 50  # that it has to stay so all along
-TOWER_S = 31.0  # s before the end from which an opponent may be at its tower, G420
 SETTLE_TICKS = 50  # after engaging, turn back on the spot instead of swinging round
 TURNS_WITHIN = 1.8  # m before a trench by which it is square to it unless it still is not
 EITHER_SIDE = 0.35  # m about the middle of a bump within which it goes on the way it had chosen
@@ -141,11 +140,9 @@ class Pilot:
         self.goals = Goals(self.field, (spec.length, spec.width), spec.alliance_zone(alliance),
                            alliance == "red", hubs)  # fmt: skip
         self.plan: Plan | None = None
-        self._theirs = [k for k, r in enumerate(self.config.robots) if r.alliance != entry.alliance]
         self._breaks = self.config.match.rules is not MatchRules.OLD
         self._broken = False
-        self._post: Goal | None = None  # where it stands to defend
-        self._mark: int | None = None  # of `_theirs`, whom it defends against
+        self._park: Goal | None = None  # where it stays with a broken intake
         self.now = shifts.Hub(True, 0.0)
         self._stock, self._last_pass, self._last_score = 0, -(10**9), -(10**9)
         self._ticks = self._unknown = self._held = self._none_left = 0
@@ -190,7 +187,7 @@ class Pilot:
     @property
     def stop(self) -> Goal | None:
         """Where the robot is to come to rest, None while it keeps moving."""
-        return self.point or self._post
+        return self.point or self._park
 
     def refusal(self, state) -> str:
         """Why self-driving cannot be engaged now, "" when it can."""
@@ -219,7 +216,7 @@ class Pilot:
         self._aboard, self._stuck, self._at_hub = [], False, False
         self._last_shot = self._last_pass = self._last_score = -(10**9)
         self._overdue = self._unclog = self._freed = self._pushed = self._stuck_at = 0
-        self.path = self.point = self._post = None
+        self.path = self.point = self._park = None
         self._ticks = self._slow = self._backing = self._shove = 0
         self._blocked_at = None
         self._wheels = np.zeros(4)
@@ -230,7 +227,7 @@ class Pilot:
     def disengage(self, why: str = "off") -> None:
         self.engaged, self.why_off = False, why
         self.goal = self.beyond = self.path = self.point = self.plan = None
-        self._post = self._mark = None
+        self._park = None
         self._none_left, self._turn, self._start, self._way_there = 0, None, None, None
         self._tempted = [None, None]
         self._avoid.clear()
@@ -257,7 +254,7 @@ class Pilot:
         that was made of is of a moment ago: where it leads another way round, a new `preview`."""
         if self.path is None:
             return
-        if self._post is not None:
+        if self._park is not None:
             self.preview(state)
             return
         x, y, self._yaw = (float(v) for v in state.robot_pose[self.robot])
@@ -278,7 +275,7 @@ class Pilot:
         """Drive to a point and stop there, until `own_play`."""
         self.point, self.heading = Goal(Kind.POINT, x, y), heading
         self.goal = self.beyond = self.point
-        self.path = self._post = self._way_there = None
+        self.path = self._park = self._way_there = None
 
     def own_play(self) -> None:
         self.point = self.goal = self.beyond = self.path = self._way_there = None
@@ -349,7 +346,7 @@ class Pilot:
         elif self._broken:
             self._play_without_intake(state, x, y)
         else:
-            self._post = None
+            self._park = None
             self._choose_plan(state, x, y)
         docked = self.stop is not None and self.stop.distance(x, y) < DOCK
         self._point(state, x, y, yaw)
@@ -456,25 +453,17 @@ class Pilot:
             self.goal = self.beyond = self.path = None
 
     def _play_without_intake(self, state, x: float, y: float) -> None:
-        """Shoot what is inside, then defend: nothing more can be taken in."""
+        """Shoot what is inside, then keep out of the way: nothing more can be taken in. Defending
+        brought fouls and nothing else."""
         self.now = shifts.hub(state.match, self._side)
         self._home, self._opens = self._way_home(x, y), self._until_open(self._flight(x, y))
         left = self._held and not self._stuck and self._opens < OUT_AND_BACK
-        plan = Plan.SCORE if left or not self._theirs else Plan.DEFEND
+        plan = Plan.SCORE if left else Plan.PARK
         if plan is not self.plan or Kind.PICKUP in (g.kind for g in (self.goal, self.beyond) if g):
             self.plan = plan
-            self.goal = self.beyond = self.path = self._way_there = self._post = None
-        if plan is Plan.DEFEND and (self._post is None or self._ticks % REPLAN_TICKS == 0):
-            self._post = self.goal = self.beyond = self._stand_in_the_way(state, x, y)
-
-    def _stand_in_the_way(self, state, x: float, y: float) -> Goal:
-        if int(state.match.match_state) == 1:  # the centre line is closed, G403
-            return self._post or Goal(Kind.POST, *self.field.make_room(x, y, (x, y)))
-        them = state.robot_pose[self._theirs, :2].astype(float)
-        held = np.asarray(state.robot_hopper)[self._theirs]
-        self._mark = self.goals.mark((x, y), them, held, self._mark)
-        climbs = float(state.match.elapsed) > shifts.END - TOWER_S
-        return self.goals.post((x, y), *map(float, them[self._mark]), climbs)
+            self.goal = self.beyond = self.path = self._way_there = self._park = None
+        if plan is Plan.PARK and self._park is None:
+            self._park = self.goal = self.beyond = self.goals.park((x, y))
 
     def _until_open(self, flight: float) -> float:
         hub, way = self.now, min(self._way, self._quick)
@@ -981,10 +970,8 @@ class Pilot:
         if self.point is not None:
             return "Driving to the point from the dashboard", why
         if self._broken:
-            if self.plan is not Plan.DEFEND:
-                return "Intake broken, shooting the balls inside", why
-            waits = int(state.match.match_state) == 1
-            return f"Intake broken, {'waiting for TELEOP' if waits else 'defending'}", why
+            shoots = self.plan is not Plan.PARK
+            return f"Intake broken, {'shooting the balls inside' if shoots else 'parked'}", why
         if tick - max(self._last_score, self._last_pass) < SAID_TICKS:
             if self._last_score > self._last_pass:
                 if shifts.pays(state.match, self._side, 0.0):

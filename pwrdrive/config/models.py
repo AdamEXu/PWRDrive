@@ -1300,12 +1300,14 @@ class MechanismConfig(BaseModel):
     # DERIVED: set just above IntakeConfig.capture_v_good = 1.1 so the whole useful
     # intaking approach band is free by construction. Retune both together or neither.
     impact_v_free: float = 1.2  # m/s closing speed below which a contact is free
-    # GUESS: nothing in any log measures where the intake actually breaks, and no safe
-    # maneuver produces it. This is the largest open gap in docs/mechanism_parameters.md
-    # §8; one sentence from Adam replaces it.
-    impact_v_ref: float = 3.0  # m/s, GUESS -- severity saturates here
-    # GUESS twice over: inherits impact_v_ref AND the unweighed RobotParams.mass.
-    impact_j_ref: float = 171.0  # N.s = mass * impact_v_ref, GUESS
+    # GUESS: no log measures where the intake breaks. The closing speed of a square hit on a wall
+    # that destroys a whole intake; slower ones above impact_v_free add up. Set to one break in 12
+    # full matches, for "about once a competition" and an ASSUMED 12 matches in one, with the
+    # scripted drivers at strength 0.5 (docs/intake_damage_and_trench.md 3.6).
+    impact_v_break: float = 2.85  # m/s
+    # Only read with `match.rules = "old"`, which reads the force of a tick's last physics step.
+    impact_v_ref: float = 3.0
+    impact_j_ref: float = 171.0
     # How far ahead of the robot's forward bumper face (local +x) the "intake region" reaches;
     # a robot-on-robot contact whose point is within this band in front of the victim (and
     # roughly within the bumper width) is an intake-region hit. 0 disables the front-band gate
@@ -1324,8 +1326,8 @@ class MechanismConfig(BaseModel):
     # DERIVED from this model: the unit `bump_strikes_to_destroy` counts, the normal impulse of
     # one full-command crossing at BOTTOM on the bump of rebuilt_2026.toml with the old intake.
     # On the corrected bump our intake takes 25 N.s at a 3.5 m/s command and 124 at 1.0
-    # (scripts/sim/bump_census.py --intake --field 2026_v2), and the rate the unit
-    # stands for holds: four crossings leave the arm alive, six do not.
+    # (scripts/sim/bump_census.py --intake --field 2026_v2). Summed over every physics step, as
+    # the new rules do, a crossing at 3.5 is about 54: six leave the arm at 1.0, give or take 0.05.
     bump_strike_j_ref: float = 60.0  # N.s
 
 
@@ -1814,6 +1816,14 @@ class Config(BaseModel):
     robot_sight: RobotSightConfig = Field(
         default_factory=RobotSightConfig, exclude_if=lambda sight: sight == RobotSightConfig()
     )
+
+    @property
+    def breaking_hit(self) -> tuple[float, float]:
+        """(m/s, N.s) of a hit that destroys a whole intake."""
+        m = self.mechanism
+        if self.match.rules is MatchRules.OLD:
+            return m.impact_v_ref, m.impact_j_ref
+        return m.impact_v_break, self.robot_params.mass * m.impact_v_break
 
     @property
     def num_robots(self) -> int:

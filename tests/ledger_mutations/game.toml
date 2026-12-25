@@ -36,15 +36,15 @@ breaks = "the credit already given is given again every tick"
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''        ep.j += abs(float(force[0])) * TICK_DT'''
-new = '''        ep.j = max(ep.j, abs(float(force[0])) * TICK_DT)'''
+old = '''            ep.j += impulse'''
+new = '''            ep.j = max(ep.j, impulse)'''
 breaks = "the impulse of a contact is not added up over its ticks"
 
 [[mutation]]
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''            severity = speed * min(1.0, ep.j / mc.impact_j_ref)'''
+old = '''            severity = speed * min(1.0, ep.j / j_ref)'''
 new = '''            severity = speed'''
 breaks = "a hit is credited in full at its first tick instead of with its impulse"
 
@@ -93,9 +93,9 @@ breaks = "the robot that moved faster pays for the damage to the other's intake"
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''                        self._grade_contact((victim, other), victim, other, ci, con)'''
-new = '''                        self._grade_contact((victim, other), victim, other, ci, con)
-                        break'''
+old = '''                    self._grade_contact((victim, other), victim, other, normal, at, impulse)'''
+new = '''                    self._grade_contact((victim, other), victim, other, normal, at, impulse)
+                    break'''
 breaks = "roller on roller damages one of the two intakes"
 
 [[mutation]]

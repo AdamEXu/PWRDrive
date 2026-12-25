@@ -1215,7 +1215,32 @@ def plan(S, B, w, i):
 
 
 @njit
-def _move(S, P, M, B, F, Q, D, W, w, steps, driven):
+def _note_hits(B, W, w):
+    """Add the impulses of one physics step on the arms to the tick's."""
+    for c in range(W.counts[0]):
+        g = W.log_i[c]
+        if g[2] != ARM and g[3] != ARM:
+            continue
+        m, n = 0, B.hits_n[w]
+        while m < n:
+            h = B.hits_i[w, m]
+            if (h[0] == g[0] and h[1] == g[1] and h[2] == g[2] and h[3] == g[3]
+                    and h[4] == g[4]):  # fmt: skip
+                break
+            m += 1
+        if m == MAX_HITS:
+            continue
+        if m < n:
+            B.hits[w, m, 7] += W.log[c, 7]
+            continue
+        B.hits[w, m] = W.log[c]
+        for a in range(5):
+            B.hits_i[w, m, a] = g[a]
+        B.hits_n[w] = n + 1
+
+
+@njit
+def _move(S, P, M, B, F, Q, D, W, w, steps, driven, old):
     n = S.n[w]
     near_fixed = np.empty((MAX_ROBOTS, NEAR), np.int64)
     near_n = np.zeros(MAX_ROBOTS, np.int64)
@@ -1231,6 +1256,8 @@ def _move(S, P, M, B, F, Q, D, W, w, steps, driven):
     W.counts[0] = 0
     for _ in range(steps):
         _step(S, P, M, B, F, Q, D, W, w, n, todo, near_fixed, near_n, driven)
+        if not old:
+            _note_hits(B, W, w)
     _rest(F, W, w, n, todo)
     for i in range(n):
         plan(S, B, w, i)
@@ -1239,7 +1266,7 @@ def _move(S, P, M, B, F, Q, D, W, w, steps, driven):
 
 
 @njit
-def _report(B, Q, W, w, n):
+def _report(B, Q, W, w, n, old):
     """What the robots touch at the end of the tick, and the contacts of their arms."""
     m = 0
     for i in range(n):
@@ -1257,16 +1284,18 @@ def _report(B, Q, W, w, n):
                 bump = g[1 - side] < 0 and Q.kind[g[4]] == BUMP
                 what = ON_ROBOT if g[1 - side] >= 0 else ON_BUMP if bump else ON_STRUCTURE
                 B.touch[w, i] |= what | (BY_INTAKE if g[2 + side] == ARM else 0)
-        if m < MAX_HITS and (g[2] == ARM or g[3] == ARM):
+        if old and m < MAX_HITS and (g[2] == ARM or g[3] == ARM):
             B.hits[w, m] = W.log[c]
             for a in range(5):
                 B.hits_i[w, m, a] = g[a]
             m += 1
-    B.hits_n[w] = m
+    if old:
+        B.hits_n[w] = m
 
 
 @nb.njit(cache=True, nogil=True, error_model="numpy")
-def tick_part(W, first, every, S, P, M, B, F, Q, D, cmd, held, which, ticks, driven):
+def tick_part(W, first, every, S, P, M, B, F, Q, D, cmd, held, which, ticks, driven,
+              old):  # fmt: skip
     """`ticks` of 20 ms in every world `which`. `driven` False: everything drops into place and no
     motor runs, as `Sim.reset` does before a match."""
     for w in range(first, S.pose.shape[0], every):
@@ -1279,5 +1308,6 @@ def tick_part(W, first, every, S, P, M, B, F, Q, D, cmd, held, which, ticks, dri
                 B.was_vel[w, i], B.was_spin[w, i] = B.vel[w, i], B.spin[w, i]
                 if driven:
                     _begin(S, P, M, B, D, Q, w, i, cmd[w, i], held[w, i])
-            _move(S, P, M, B, F, Q, D, W, w, SUBSTEPS, driven)
-        _report(B, Q, W, w, n)
+            B.hits_n[w] = 0
+            _move(S, P, M, B, F, Q, D, W, w, SUBSTEPS, driven, old)
+        _report(B, Q, W, w, n, old)

@@ -79,9 +79,8 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Alliance as ConfigAlliance
-from pwrdrive.config.models import Config, ConfigError, EventTierName
+from pwrdrive.config.models import Config, ConfigError, EventTierName, MatchRules
 from pwrdrive.config.models import ControlSource as ControlSourceKind
-from pwrdrive.config.models import MatchRules
 from pwrdrive.core import fouls
 from pwrdrive.core.drivetrain import SwerveDrivetrain
 from pwrdrive.core.field_plan import trench_legs
@@ -151,6 +150,7 @@ WRIST_CMD_TOP = 2
 # JACKING it rather than hitting it (`_jack_severity`). A 15 deg BUMP ramp reads 0.966 and a
 # wall reads ~0; the same 45 deg split `drivetrain._MIN_GROUND_NZ` uses for ground vs wall.
 _JACK_NZ = 0.5
+_NO_CONTACTS = np.zeros(0, np.int64)
 
 # Config event-tier name -> core EventTier.
 _EVENT_TIER_MAP = {
@@ -217,6 +217,7 @@ class _ImpactEpisode:
     v_n: float  # closing speed along the contact normal on the episode's first tick, m/s
     j: float  # accumulated normal impulse, N.s
     credited: float  # severity already added to robot_intake_damage
+    began: int
     tick: int  # last tick this pair was seen in contact
     jacked: bool = False  # field geometry bearing UP on the arm — graded on impulse instead
 
@@ -516,6 +517,10 @@ class Sim:
         self._intake_destroyed = np.zeros(self._n, dtype=bool)
         # Open contact episodes, keyed (victim robot, other geom id) -> _ImpactEpisode.
         self._impact_episodes: dict[tuple[int, int], _ImpactEpisode] = {}
+        self._watched_arms = np.zeros(self._model.ngeom, dtype=bool)
+        self._watched_arms[self._intake_geom_set] = not self._old
+        # The tick's contacts of the arms: two geoms, normal, point and impulse.
+        self._hits, self._hits_n = np.zeros((4 * self._n + 16, 9)), np.zeros(1, np.int64)
         # Planar velocity at the START of the current tick — the closing speed at contact
         # onset, before the substeps that resolve the impact have bled it off.
         self._pre_planar_vel = np.zeros((self._n, 2))
@@ -782,7 +787,8 @@ class Sim:
         self._update_visual_joints()
         if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
             ours = self._intake.ours.values()
-            self._fast = Substeps(self._model, self._data, self._drivetrain, ours)
+            struck = self._watched_arms, self._hits, self._hits_n
+            self._fast = Substeps(self._model, self._data, self._drivetrain, ours, struck)
             self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
@@ -1095,6 +1101,7 @@ class Sim:
     def _advance_physics(self, effective: np.ndarray) -> None:
         fast = None if hooked(self._drivetrain) else self._fast
         watched = mujoco.mj_step is not _MJ_STEP
+        self._hits_n[0] = 0
         if fast is not None and not watched:
             fast.run(effective, self._dt, self._substeps)
             return
@@ -1105,6 +1112,8 @@ class Sim:
                 self._drivetrain.apply_substep(self._data, effective, self._dt)
                 self._intake.apply_substep(self._data, self._dt)
             mujoco.mj_step(self._model, self._data)
+            if not self._old:
+                self._note_hits()
 
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
@@ -1439,20 +1448,59 @@ class Sim:
             for gid, shape in zip(gids, shapes, strict=True):
                 _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shape
 
+    def _arm_contacts(self) -> np.ndarray:
+        n = int(self._data.ncon)
+        if not n or not self._intake_geom_set.size:
+            return _NO_CONTACTS
+        g1, g2 = self._data.contact.geom1[:n], self._data.contact.geom2[:n]
+        return np.flatnonzero(
+            np.isin(g1, self._intake_geom_set) | np.isin(g2, self._intake_geom_set)
+        )
+
+    def _normal_push(self, ci: int) -> float:
+        force = np.zeros(6)
+        mujoco.mj_contactForce(self._model, self._data, ci, force)
+        return abs(float(force[0]))
+
+    def _note_hits(self) -> None:
+        """Add the impulses of one physics step on the arms to the tick's."""
+        for ci in self._arm_contacts():
+            con, n = self._data.contact[int(ci)], int(self._hits_n[0])
+            pair = int(con.geom1), int(con.geom2)
+            rows = (r for r in range(n) if tuple(self._hits[r, :2]) == pair)
+            r = next(rows, n)
+            if r == len(self._hits):
+                continue
+            if r == n:
+                self._hits_n[0] += 1
+                self._hits[r] = *pair, *con.frame[:3], *con.pos, 0.0
+            self._hits[r, 8] += self._normal_push(int(ci)) * self._dt
+
+    def _tick_hits(self):
+        """(geom, geom, normal, point, impulse) of what touched an arm in this tick."""
+        if not self._old:
+            for row in self._hits[: self._hits_n[0]]:
+                yield int(row[0]), int(row[1]), row[2:5], row[5:8], float(row[8])
+            return
+        for ci in map(int, self._arm_contacts()):
+            con = self._data.contact[ci]
+            normal, at = (np.asarray(v, dtype=np.float64) for v in (con.frame[:3], con.pos))
+            yield int(con.geom1), int(con.geom2), normal, at, self._normal_push(ci) * TICK_DT
+
     def _accumulate_intake_damage(self) -> None:
         """Grade every contact the intake collider is making and accrue damage severity.
 
         Per contact EPISODE (a run of consecutive ticks on the same geom pair), severity is
         the closing speed at onset — squared, because energy breaks aluminium, not momentum
-        — gated by the normal impulse the episode has accumulated::
+        — gated by the normal impulse of its first ``HIT_TICKS`` ticks::
 
-            severity(J) = clip(((v_n - v_free) / (v_ref - v_free))^2, 0, 1) * min(1, J/J_ref)
+            severity(J) = clip(((v_n - v_free) / (v_break - v_free))^2, 0, 1) * min(1, J/J_break)
                           for v_n > v_free and J > J_min, else 0
 
         Closing speed is read from the PRE-tick velocity: by the time a contact appears in
         ``data.contact`` the substeps that resolve it have already bled the approach speed
-        off. The impulse is the solver's normal force integrated over the tick, and it is
-        what separates a glancing tap from a full-body slam.
+        off. The impulse is the solver's normal force summed over every physics step, and it is
+        what separates a glancing tap from a full-body slam. Hits add up over a match.
 
         This is the design's formula (docs/intake_damage_and_trench.md §3.2) accrued
         INCREMENTALLY rather than emitted at episode close: severity(J) is monotone in J, so
@@ -1463,21 +1511,11 @@ class Sim:
         just above ``IntakeConfig.capture_v_good`` = 1.1 m/s, the top of the full-rate
         capture band — and it is free without an impulse threshold doing the work, which is
         why leaning on a wall forever costs nothing however long the lean lasts."""
-        ncon = int(self._data.ncon)
-        if ncon and self._intake_geom_set.size:
-            g1 = self._data.contact.geom1[:ncon]
-            g2 = self._data.contact.geom2[:ncon]
-            # Vectorised pre-filter: almost every contact in a plow scene is fuel-on-carpet,
-            # and this keeps those off the per-contact Python path entirely.
-            in_intake = np.isin(g1, self._intake_geom_set) | np.isin(g2, self._intake_geom_set)
-            for ci in np.flatnonzero(in_intake):
-                ci = int(ci)
-                con = self._data.contact[ci]
-                pair = (int(con.geom1), int(con.geom2))
-                for own, other in (pair, pair[::-1]):
-                    victim = self._intake_to_robot.get(own, -1)
-                    if victim >= 0:
-                        self._grade_contact((victim, other), victim, other, ci, con)
+        for g1, g2, normal, at, impulse in self._tick_hits():
+            for own, other in ((g1, g2), (g2, g1)):
+                victim = self._intake_to_robot.get(own, -1)
+                if victim >= 0:
+                    self._grade_contact((victim, other), victim, other, normal, at, impulse)
         for key in [k for k, ep in self._impact_episodes.items() if ep.tick != self._tick]:
             del self._impact_episodes[key]
         np.logical_or(
@@ -1485,8 +1523,9 @@ class Sim:
         )
 
     def _grade_contact(
-        self, key: tuple[int, int], victim: int, other: int, ci: int, con
-    ) -> None:
+        self, key: tuple[int, int], victim: int, other: int, n: np.ndarray, cpos: np.ndarray,
+        impulse: float,
+    ) -> None:  # fmt: skip
         mc = self._config.mechanism
         aggressor = self._box_to_robot.get(other, self._intake_to_robot.get(other, -1))
         if self._intake_destroyed[victim] and not self._old:
@@ -1498,9 +1537,7 @@ class Sim:
             # projection onto the renormalised IN-PLANE normal reads a 15 deg BUMP ramp as a
             # head-on hit at full ground speed and a flat landing as no hit at all. Against
             # another robot the normal is horizontal and the two agree.
-            n = np.asarray(con.frame[:3], dtype=np.float64)
             norm = float(np.linalg.norm(n))
-            cpos = np.asarray(con.pos, dtype=np.float64)
             rel = self._point_vel(victim, cpos)
             if aggressor >= 0:
                 rel = rel - self._point_vel(aggressor, cpos)
@@ -1511,7 +1548,8 @@ class Sim:
             # loads it horizontally and stays on the closing-speed path, which is what keeps
             # leaning on a wall free however long it lasts.
             jacked = aggressor < 0 and abs(float(n[2]) / norm) >= _JACK_NZ if norm > 1e-9 else False
-            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, tick=self._tick, jacked=jacked)
+            ep = _ImpactEpisode(v_n=v_n, j=0.0, credited=0.0, began=self._tick,
+                                tick=self._tick, jacked=jacked)  # fmt: skip
             self._impact_episodes[key] = ep
             if v_n > mc.impact_v_free:
                 self._intake_impacts[victim] += 1
@@ -1528,9 +1566,8 @@ class Sim:
                     )
                 )
         ep.tick = self._tick
-        force = np.zeros(6)
-        mujoco.mj_contactForce(self._model, self._data, ci, force)
-        ep.j += abs(float(force[0])) * TICK_DT
+        if self._old or ep.jacked or self._tick - ep.began < fouls.HIT_TICKS:
+            ep.j += impulse
         if ep.jacked:
             severity = self._jack_severity(ep.j)
         elif ep.v_n <= mc.impact_v_free:
@@ -1542,9 +1579,10 @@ class Sim:
             m_eff = self._config.robot_params.mass * (0.5 if aggressor >= 0 else 1.0)
             if ep.j <= m_eff * mc.impact_v_free:
                 return
-            span = max(mc.impact_v_ref - mc.impact_v_free, 1e-6)
+            v_ref, j_ref = self._config.breaking_hit
+            span = max(v_ref - mc.impact_v_free, 1e-6)
             speed = min(((ep.v_n - mc.impact_v_free) / span) ** 2, 1.0)
-            severity = speed * min(1.0, ep.j / mc.impact_j_ref)
+            severity = speed * min(1.0, ep.j / j_ref)
         delta = severity - ep.credited
         if delta > 0.0:
             if aggressor >= 0:

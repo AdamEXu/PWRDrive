@@ -438,7 +438,7 @@ one. Three routes, cheapest first:
    Three runs, under two minutes of robot time. Look for the speed at which
    `WristPosition` moves without a setpoint change (the arm deflecting).
 
-Until one of those lands, ship `v_ref = 3.0` and put it in config with a comment saying it
+Until one of those lands (3.6 has what is in use now), ship `v_ref = 3.0` and put it in config with a comment saying it
 is unmeasured. Do not bury the guess in code.
 
 ### 3.5 Also fix, while in there
@@ -450,30 +450,42 @@ is unmeasured. Do not bury the guess in code.
   commanded state (§4.1) the gate is `u < u_safe`, and a *retracted* intake should be
   correspondingly harder to damage — which is the entire point of having a TOP position.
 
-### 3.6 How often it breaks, and what a break does
+### 3.6 As built: what a hit does, how often it breaks, and what a break does
 
-A destroyed intake takes in, lets out and stirs no ball until the reset. The arm still moves, balls
-inside still go to the shooter, and self-driving shoots them and then stands in an opponent's way.
-Under `match.rules = "old"` it goes on working, for recordings from then.
+This replaces the constants of 3.3. `match.rules = "old"` keeps those, with the impulse read from the
+last physics step of a tick, and an intake that works on when destroyed, for recordings from then.
 
-`v_ref` is still a guess. What it gives in whole matches of the 2D sim, the scripted drivers on all
-six robots, 96 robots at each strength (`others.strength`), 95% intervals over matches:
+**One hit.** The impulse is summed over every physics step of its first three ticks. By then a hit is
+over, and what still pushes is the robot leaning. Damage is
 
-| `v_ref`, m/s, with `J_ref` = m * `v_ref` | 0.2 | 0.5 | 1.0 | all |
-|---|--:|--:|--:|--:|
-| **3.0, in use** | 4% | 20% [12, 27] | 29% [21, 40] | 18% [13, 23] |
-| 3.25 | 0% | 10% [6, 16] | 21% [12, 30] | 10% [7, 15] |
-| 3.5 | 0% | 9% [5, 15] | 12% [5, 22] | 7% [4, 11] |
-| 4.0 | 0% | 6% [2, 10] | 2% [0, 5] | 3% [1, 5] |
+    ((v_n - 1.2) / (v_break - 1.2))^2 * min(1, J / (57 kg * v_break)),   0 below 1.2 m/s
 
-- The only evidence is the report that the arm breaks about once a competition. At an ASSUMED 10 to
-  14 matches each that is 7 to 10% of matches, which 3.25 to 3.5 gives and 3.0 does not.
-- Four breaks in five add up over several hits, most of them of 1.5 to 2.5 m/s.
-- The impulse of a hit is the force of the tick's last physics step times 20 ms, so what a hit
-  counts depends on when in the tick it lands. The same 3.5 m/s hit on the alliance wall reads
-  67 N.s on the corrected field, under the gate of 68, and does nothing; on the old field it reads
-  106, leaning on the wall adds to it, and the intake is destroyed. A new `v_ref` needs this fixed
-  first.
+DAMAGE_TABLE
+
+**`v_break` = 2.85 m/s is a GUESS**, set to a rate. The only evidence is the report that the arm
+breaks about once a competition. ASSUMED: a competition is 12 matches, and our drivers bump into
+things as the scripted ones do at strength 0.5. In 240 matches of the 2D sim with six of them, in
+which every hit was written down and nothing broke:
+
+| `v_break`, m/s | robots whose intake would break in a match |
+|--:|--:|
+| 2.6 | 18.7% [16.7, 20.8] |
+| 2.8 | 10.0% [8.4, 11.7] |
+| **2.85, in use** | **8.1% [6.7, 9.5]** |
+| 2.9 | 6.8% [5.5, 8.1] |
+| 3.0 | 4.7% [3.6, 5.8] |
+| 3.5 | 0.5% [0.1, 0.9] |
+
+CHECK_TABLE
+
+**Hits add up.** A break takes 3 to 6 hits that count, the hardest one of 2.3 to 3.5 m/s. Hits that
+do less than 0.1 each make up 5% of it: ordinary bumps do not break an arm, a few hard ones do. A
+hit under 1.2 m/s does nothing, however often. Without adding up, the same rate needs an arm that
+one hit of about 2.3 m/s destroys and one of 2.2 leaves as new, which is harder to believe.
+
+**After a break** the intake takes in, lets out and stirs no ball until the reset. The arm still
+moves, and balls inside still go to the shooter. Self-driving shoots them, then parks in the corner
+of its own zone. Standing in an opponent's way was tried: no measurable effect, and fouls.
 
 ---
 

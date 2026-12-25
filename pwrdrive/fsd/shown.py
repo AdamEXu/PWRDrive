@@ -10,7 +10,7 @@ from .goals import Kind
 from .pilot import Pilot
 
 GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "shoot from here", Kind.POINT: "stop here",
-             Kind.POST: "block here"}  # fmt: skip
+             Kind.PARK: "park here"}  # fmt: skip
 
 
 def overlay(pilot: Pilot, state) -> dict:
