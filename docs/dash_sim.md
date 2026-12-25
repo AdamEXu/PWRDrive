@@ -40,16 +40,17 @@ test the dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST)
 `perception.py`.
 
 **A goal is never refused for where it is.** A point the robot cannot stand on, or cannot get to
-from where it is, becomes the nearest spot it can, and `/dash/fsd` shows that spot. An asked
-heading is kept, so the spot is one where it fits and the safety filter lets the robot turn to it:
-none in a passage unless the heading is square to it. If the robot still comes to rest on the spot
-for 3 s and turns no further, it has arrived, and `/dash/fsd` shows the heading it has. If another robot stands on the goal when ours is within 3 m
-of it, ours waits beside it, shown as the target, for as long as it takes, and goes on once the
-goal has been clear for 1 s. Waiting is not arriving. If the way to the goal closes, the goal is placed again
-from the point that was asked. FSD engages from anywhere in HUMAN and refuses (ack 1) only when
-the robot is not in HUMAN or FSD, or FSD's inputs are missing. The `refusals` and `settle-timeout`
-scenarios use the stricter rules section 11.4 allows (the engage check, no engage while a stick is
-past 15%, NO_ROUTE when a trip does not settle), so that a dashboard can be tested against them.
+from where it is, becomes the nearest spot it can, and `/dash/fsd` shows that spot. An asked heading
+is kept, so the spot is one where it fits and the safety filter lets the robot turn to it: none in a
+passage unless the heading is square to it. If the robot still comes to rest on the spot for 3 s and
+turns no further, it has arrived, and `/dash/fsd` shows the heading it has. If another robot stands
+on the goal when ours is within 3 m of it, ours waits beside it, shown as the target, for as long as
+it takes, and goes on once the goal has been clear for 1 s. Waiting is not arriving. If the way to
+the goal closes, the goal is placed again from the point that was asked. FSD engages from anywhere
+in HUMAN and refuses (ack 1) only when the robot is not in HUMAN or FSD, or FSD's inputs are
+missing. The `refusals` and `settle-timeout` scenarios use the stricter rules section 11.4 allows
+(the engage check, no engage while a stick is past 15%, NO_ROUTE when a trip does not settle), so
+that a dashboard can be tested against them.
 
 **A person's stick always wins.** While a stick is past 15%, and after any takeover or cancel until
 the stick has been centred (every axis inside 8%, no driving button), a `fsd.goto` does not engage.
