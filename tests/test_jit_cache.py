@@ -462,6 +462,211 @@ def test_a_global_assigned_to_after_a_callee_was_compiled_does_not_spoil_the_cac
     assert run("early", "2.0") == clean
 
 
+CHAINS = """
+    import numpy as np
+    from numba import types
+    from numba.extending import intrinsic
+
+    import other
+    from pwrdrive.jit_cache import nb
+
+    STEP = 1.0
+    TIMES = 1.0
+    TABLE = np.array([1.0])
+
+    def make_leaf():
+        @nb.njit(cache=True)
+        def leaf(x):
+            return x + STEP
+        return leaf
+
+    leaf = make_leaf()
+
+    @nb.njit(cache=True)
+    def middle(x):
+        return leaf(x) * 10.0
+
+    @nb.njit(cache=True)
+    def outer(x):
+        return middle(x) + 0.0
+
+    @nb.njit(cache=True)
+    def outermost(x):
+        return outer(x) - 1.0
+
+    def declared(x):
+        @nb.njit("f8(f8)", cache=True)
+        def top(x):
+            return middle(x) + 2.0
+        return top(x)
+
+    @nb.njit
+    def far_leaf(x):
+        return x + other.STEP
+
+    @nb.njit(cache=True)
+    def far_middle(x):
+        return far_leaf(x) * 10.0
+
+    @nb.njit(cache=True)
+    def far_outer(x):
+        return far_middle(x) + 0.0
+
+    @intrinsic
+    def times(typingctx, x):
+        factor = helper()
+
+        def codegen(context, builder, sig, args):
+            return builder.fmul(args[0], context.get_constant(types.float64, factor))
+        return types.float64(types.float64), codegen
+
+    def helper():
+        return TIMES
+
+    @nb.njit(cache=True)
+    def times_middle(x):
+        return times(x) * 10.0
+
+    @nb.njit(cache=True)
+    def times_outer(x):
+        return times_middle(x) + 0.0
+
+    @nb.njit(cache=True)
+    def times_again(x):
+        return times(x) * 100.0
+
+    @nb.njit(cache=True)
+    def times_other(x):
+        return times(x) * 1000.0
+
+    @nb.njit(cache=True)
+    def times_unknown(x):
+        return times(x) + undescribed(x)
+
+    from numba.extending import register_jitable
+
+    @register_jitable
+    def undescribed(x):
+        return x
+
+    @nb.njit(cache=True)
+    def table_middle(x):
+        return x + TABLE[0]
+
+    @nb.njit(cache=True)
+    def table_outer(x):
+        return table_middle(x) * 10.0
+
+    @nb.njit(cache=True)
+    def biased(x, bias=1.0):
+        return x + bias
+
+    @nb.njit(cache=True)
+    def biased_outer(x):
+        return biased(x) * 10.0
+"""
+
+
+def run_chain(root: Path, cache: Path, statements: str, kernel: str) -> tuple[float, list[str]]:
+    code = f"""
+import json
+from numba.core import event
+import chains as k
+import other
+
+compiled = []
+
+class Compiles(event.Listener):
+    def on_start(self, e):
+        compiled.append(e.data["dispatcher"].py_func.__name__)
+
+    def on_end(self, e):
+        pass
+
+event.register("numba:compile", Compiles())
+{statements}
+print(json.dumps([k.{kernel}(5.123), compiled]))
+"""
+    paths = os.pathsep.join((str(root), str(REPO)))
+    env = os.environ | {"PYTHONPATH": paths, "NUMBA_CACHE_DIR": str(cache),
+                        "PYTHONDONTWRITEBYTECODE": "1"}  # fmt: skip
+    done = subprocess.run([sys.executable, "-W", "ignore", "-c", code], cwd=root, env=env,
+                          text=True, capture_output=True, timeout=300)  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    return tuple(json.loads(done.stdout.splitlines()[-1]))
+
+
+STEP_2 = ("chains", "STEP = 1.0", "STEP = 2.0")
+TIMES_2 = ("chains", "TIMES = 1.0", "TIMES = 2.0")
+MIXES = {
+    "callee of a loaded kernel": ("middle", "k.middle(5.123); k.STEP = 2.0", "outer", STEP_2),
+    "one kernel further": ("outer", "k.outer(5.123); k.STEP = 2.0", "outermost", STEP_2),
+    "one kernel further, only the middle stored":
+        ("middle", "k.middle(5.123); k.STEP = 2.0; k.outer(5.123)", "outermost", STEP_2),
+    "global of another module":
+        ("far_middle", "k.far_middle(5.123); other.STEP = 2.0", "far_outer",
+         ("other", "STEP = 1.0", "STEP = 2.0")),
+    "declared signature": ("middle", "k.middle(5.123); k.STEP = 2.0", "declared", STEP_2),
+    "intrinsic": ("times_middle", "k.times_middle(5.123); k.TIMES = 2.0", "times_outer", TIMES_2),
+    "array written to":
+        ("table_middle", "k.table_middle(5.123); k.TABLE[0] = 2.0", "table_outer",
+         ("chains", "np.array([1.0])", "np.array([2.0])")),
+    "assigned to and back, intrinsic run in between":
+        ("times_middle",
+         "k.times_middle(5.123); k.TIMES = 2.0; k.times_other(5.123); k.TIMES = 1.0",
+         "times_again", None),
+    "intrinsic run first by a kernel that has no key":
+        ("middle", "k.times_unknown(5.123); k.TIMES = 2.0", "times_again", TIMES_2),
+    "stale callee replaced by one that is described the same":
+        ("middle", "k.leaf(5.123); k.STEP = 2.0; k.middle(5.123); k.leaf = k.make_leaf()", "outer",
+         STEP_2),
+    "default assigned to":
+        ("middle", "k.biased.py_func.__defaults__ = (2.0,)", "biased_outer",
+         ("chains", "bias=1.0", "bias=2.0")),
+    "return type given at run time":
+        ("leaf", "k.middle.compile('f4(f8)')", "outer", None),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("mix", MIXES)
+def test_a_kernel_linked_to_code_its_key_does_not_describe_is_not_stored(tmp_path, mix):
+    stored, statements, kernel, change = MIXES[mix]
+    root, cache = tmp_path / "tree", tmp_path / "cache"
+    root.mkdir()
+    (root / "chains.py").write_text(textwrap.dedent(CHAINS))
+    (root / "other.py").write_text("STEP = 1.0\n")
+    run_chain(root, cache, "", stored)
+    mixed, compiled = run_chain(root, cache, statements, kernel)
+    if change:
+        name, old, new = change
+        text = (root / f"{name}.py").read_text()
+        assert text.count(old) == 1
+        (root / f"{name}.py").write_text(text.replace(old, new))
+    clean, _ = run_chain(root, tmp_path / "empty", "", kernel)
+    assert mixed != clean, "nothing was mixed"
+    assert run_chain(root, cache, "", kernel)[0] == clean
+    assert run_chain(root, cache, "", kernel) == (clean, [])
+
+
+def test_kernels_that_call_each_other_are_not_stored(tmp_path):
+    """A stored one would lack the code of the other, and crash."""
+    script = tmp_path / "chains.py"
+    script.write_text(textwrap.dedent("""
+        from pwrdrive.jit_cache import nb
+
+        @nb.njit(cache=True)
+        def even(n):
+            return True if n < 1.0 else odd(n - 1.0)
+
+        @nb.njit(cache=True)
+        def odd(n):
+            return False if n < 1.0 else even(n - 1.0)
+    """))
+    (tmp_path / "other.py").touch()
+    for kernel, result in (("even", False), ("odd", True), ("even", False)):
+        assert run_chain(tmp_path, tmp_path / "cache", "", kernel)[0] is result
+
+
 ONE_SYMBOL = """
     import sys
     import numba as nb
@@ -509,6 +714,33 @@ def test_pruning_drops_the_least_recently_used(tmp_path):
     assert {p.name for p in tmp_path.iterdir()} == {"new.kernel", "mid.kernel", "a.part"}
     jit_cache.prune(tmp_path, max_bytes=100, max_age_s=1000)
     assert {p.name for p in tmp_path.iterdir()} == {"new.kernel", "a.part"}
+
+
+def test_every_write_keeps_the_folder_within_the_limit(tmp_path):
+    script = """
+        import sys
+        from pathlib import Path
+        from pwrdrive import jit_cache
+        jit_cache.MAX_BYTES = int(sys.argv[1])
+        folder, sizes = jit_cache.folders()[0], []
+        for k in range(6):
+            kernel = jit_cache.nb.njit(cache=True)(eval(f"lambda x: x + {k}"))
+            assert kernel(1) == 1 + k
+            sizes.append(sum(p.stat().st_size for p in folder.iterdir()))
+        print(*sizes)
+    """
+
+    def sizes(name, limit):
+        env = os.environ | {"PYTHONPATH": str(REPO), "NUMBA_CACHE_DIR": str(tmp_path / name)}
+        command = [sys.executable, "-c", textwrap.dedent(script), str(limit)]
+        done = subprocess.run(command, env=env, text=True, capture_output=True, check=True)
+        return [int(x) for x in done.stdout.split()]
+
+    free = sizes("free", 1 << 30)
+    assert free == sorted(set(free))
+    limit = int(free[0] * 3.5)
+    kept = sizes("kept", limit)
+    assert kept[2] > free[0] * 2 and max(kept) <= limit
 
 
 def test_the_cache_is_made_for_the_numba_installed():

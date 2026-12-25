@@ -42,13 +42,14 @@ from numba import types
 from numba.core import bytecode, config, sigutils
 from numba.core.caching import _Cache
 from numba.core.compiler import CompileResult
+from numba.core.compiler_lock import global_compiler_lock
 from numba.core.dispatcher import Dispatcher
 from numba.core.errors import NumbaWarning
 from numba.core.extending import _Intrinsic
 from numba.core.registry import CPUDispatcher
 from numba.core.serialize import dumps
 from numba.core.target_extension import dispatcher_registry, target_registry
-from numba.core.typing.templates import Signature
+from numba.core.typing.templates import Signature, _IntrinsicTemplate
 from numba.misc.appdirs import AppDirs
 
 NUMBA = "0.68.1"
@@ -69,39 +70,51 @@ class Unknown(Exception):
     """Something that may change the machine code and that a key cannot describe."""
 
 
+def _sha256(described) -> str:
+    return hashlib.sha256(repr(described).encode()).hexdigest()
+
+
 def _is_library(name) -> bool:
     return isinstance(name, str) and name.partition(".")[0] in _LIBRARIES
 
 
-_first_described: dict[pytypes.FunctionType, tuple] = {}
+_intrinsics_run_from: dict[_Intrinsic, set[str | None]] = {}
 
 
 class Inputs:
-    """What one kernel is compiled from, as nested tuples of plain values."""
+    """What a kernel or an intrinsic is made from, as nested tuples of plain values."""
 
-    def __init__(self, kernel: Dispatcher):
-        self.kernels: dict[int, Dispatcher] = {}
+    def __init__(self, root: Dispatcher | _Intrinsic):
+        self._kernels: dict[int, tuple[Dispatcher, tuple]] = {}
+        self._intrinsics: dict[int, _Intrinsic] = {}
         self._functions: list[tuple[pytypes.FunctionType, bool]] = []
         self._index: dict[tuple[pytypes.FunctionType, bool], int] = {}
         self._refs: list[tuple[pytypes.FunctionType, bool]] = []
         self._own: dict[tuple[pytypes.FunctionType, bool], tuple] = {}
-        first, done = self.value(kernel), 0
+        self._root = root
+        self.described, done = self.value(root), 0
         while done < len(self._functions):
             f, host = self._functions[done]
-            self._own[f, host] = self._described(f, host)
-            if host:
-                _first_described.setdefault(f, self._own[f, host])
+            self._refs = []
+            own = self._function(f, host)
+            self._own[f, host] = _sha256(own), tuple(self._refs)
             done += 1
-        self.parts = first, tuple(
-            (own, tuple(self._index[r] for r in refs)) for own, refs in self._own.values())
+        self._settings = _settings()
 
-    def _described(self, f, host: bool):
-        """What `f` itself is made of, and the functions it names in the order it does."""
-        self._refs = []
-        return self._function(f, host), tuple(self._refs)
-
-    def own(self, kernel: Dispatcher):
-        return self._own[kernel.py_func, False]
+    def content(self, made: Dispatcher | _Intrinsic) -> str:
+        """The key of all that `made`, which is one of these, is made from now."""
+        if isinstance(made, _Intrinsic):
+            options, start = None, (made._defn, True)
+        else:
+            options, start = self._kernels[id(made)][1], (made.py_func, False)
+        index, found = {start: 0}, [start]
+        for function in found:
+            for ref in self._own[function][1]:
+                if ref not in index:
+                    index[ref] = len(found)
+                    found.append(ref)
+        graph = [(self._own[f][0], [index[r] for r in self._own[f][1]]) for f in found]
+        return _sha256((self._settings, options, graph))
 
     def _ref(self, function, host: bool):
         key = (function, host)
@@ -112,11 +125,19 @@ class Inputs:
         return "function"
 
     def linked_as_described(self) -> bool:
-        """False if a kernel here holds code from before a global it reads was assigned to. A
-        caller compiled now links that code. Numba also runs an intrinsic only once per types."""
-        return all(built == self.own(d) for d in self.kernels.values()
-                   for built in getattr(d, "built_from", ())) and all(
-            _first_described[f] == own for (f, host), own in self._own.items() if host)  # fmt: skip
+        """Whether all code in this process that a kernel here may link, compiled or loaded, was
+        only ever made from what it is described as now. Numba keeps the code of a callee, and
+        what an intrinsic returned, after a global they read has been assigned to. A kernel that
+        is still being compiled further up calls this one: its code is not there to be stored."""
+        for d, _ in self._kernels.values():
+            if not isinstance(d, KernelDispatcher):
+                continue
+            if d is not self._root and d.is_compiling.counter:
+                return False
+            if d.built_from - {self.content(d)} or d.overloads and not d.built_from:
+                return False
+        return all(_intrinsics_run_from.get(i, set()) <= {self.content(i)}
+                   for i in self._intrinsics.values())  # fmt: skip
 
     def _function(self, f, host: bool):
         if host and (past := _names(f.__code__) & _REACHES_PAST_NAMES):
@@ -190,6 +211,7 @@ class Inputs:
             return self._dispatcher(v)
         if isinstance(v, _Intrinsic):
             options = tuple((k, self.value(x, True)) for k, x in sorted(v._ctor_kwargs.items()))
+            self._intrinsics[id(v)] = v
             return "intrinsic", v._name, v._prefer_literal, options, self._ref(v._defn, True)
         if isinstance(v, types.ExternalFunction):
             return "external", v.symbol, self.type(v.sig)
@@ -231,15 +253,22 @@ class Inputs:
             raise Unknown(f"the compiler pipeline {pipeline}")
         if not isinstance(d, KernelDispatcher) and not _is_library(d.py_func.__module__):
             raise Unknown(f"{d.py_func.__qualname__}, compiled before this cache was in place")
-        self.kernels[id(d)] = d
-        only = None
-        if not d._can_compile:
-            only = tuple(map(self.type, d.nopython_signatures))
-        return (
-            "compiled", self._ref(d.py_func, False), pipeline.__qualname__, only,
+        # Numba reads the defaults when the dispatcher is made, not when it compiles.
+        parameters = d._compiler.pysig.parameters.values()
+        options = (
+            pipeline.__qualname__,
             tuple((k, self.value(v, True)) for k, v in sorted(d.targetoptions.items())),
             tuple((k, self.type(v)) for k, v in sorted(d.locals.items())),
-        )  # fmt: skip
+            tuple((p.name, self.value(p.default)) for p in parameters if p.default is not p.empty),
+        )
+        self._kernels[id(d)] = d, options
+        if d._can_compile:
+            declared = getattr(d, "declared", ())
+            fixed = [d.overloads[a].signature for a in declared if a in d.overloads]
+        else:
+            fixed = d.nopython_signatures
+        return ("compiled", self._ref(d.py_func, False), options, d._can_compile,
+                tuple(map(self.type, fixed)))  # fmt: skip
 
     def type(self, t):
         kind = type(t)
@@ -353,8 +382,7 @@ def kernel_key(inputs: Inputs, kernel: Dispatcher, sig) -> str:
     args, returns = sigutils.normalize_signature(sig)
     signature = (tuple(map(inputs.type, args)), returns and inputs.type(returns))
     codegen = kernel.targetctx.codegen().magic_tuple()
-    whole = (_VERSIONS, _settings(), codegen, signature, inputs.parts)
-    return hashlib.sha256(repr(whole).encode()).hexdigest()
+    return _sha256((_VERSIONS, codegen, signature, inputs.described, inputs.content(kernel)))
 
 
 def folders() -> list[Path]:
@@ -451,7 +479,7 @@ class KernelCache(_Cache):
                 _write(folder / self._file(key), hashlib.sha256(data).digest() + data)
             except OSError:
                 continue
-            _prune_once(folder)
+            _keep_within_limit(folder, len(data))
             return
         _warn(f"compiled kernels cannot be kept: no writable folder in {folders()}")
 
@@ -470,51 +498,79 @@ def _write(path: Path, data: bytes) -> None:
         raise
 
 
-_pruned: set[Path] = set()
+_sizes: dict[Path, int] = {}
 
 
-def _prune_once(folder: Path) -> None:
-    if folder not in _pruned:
-        _pruned.add(folder)
-        prune(folder)
+def _keep_within_limit(folder: Path, written: int) -> None:
+    size = _sizes.get(folder, MAX_BYTES) + written
+    _sizes[folder] = prune(folder, MAX_BYTES) if size > MAX_BYTES else size
 
 
-def prune(folder: Path, max_bytes: int = MAX_BYTES, max_age_s: float = MAX_AGE_S) -> None:
-    """Removes the kernels not used for longest, down to `max_bytes`, and any past `max_age_s`."""
+def prune(folder: Path, max_bytes: int = MAX_BYTES, max_age_s: float = MAX_AGE_S) -> int:
+    """Removes the kernels not used for longest, down to `max_bytes`, and any past `max_age_s`.
+    Returns the bytes that are left."""
     files = []
     for path in [*folder.glob("*.kernel"), *folder.glob("*.part")]:
         with contextlib.suppress(OSError):
             s = path.stat()
             files.append((s.st_mtime, s.st_size, path))
-    now, total = time.time(), 0
+    now, total, left = time.time(), 0, 0
     for used, size, path in sorted(files, reverse=True):
         total += size
         old = now - used > (3600 if path.suffix == ".part" else max_age_s)
         if old or total > max_bytes:
             with contextlib.suppress(OSError):
                 path.unlink()
+        else:
+            left += size
+    return left
+
+
+def _content_now(made: Dispatcher | _Intrinsic) -> str | None:
+    """None, which no content equals, if it cannot be told or older code may be linked."""
+    try:
+        inputs = Inputs(made)
+    except Unknown:
+        return None
+    return inputs.content(made) if inputs.linked_as_described() else None
 
 
 class KernelDispatcher(CPUDispatcher):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.built_from: list = []
+        self.built_from: set[str | None] = set()
+        self.declared: dict[tuple, None] = {}
 
     def enable_caching(self):
         self._cache = KernelCache(self)
 
     def compile(self, sig):
-        args, _ = sigutils.normalize_signature(sig)
-        if tuple(args) in self.overloads:
+        args, returns = sigutils.normalize_signature(sig)
+        args = tuple(args)
+        if args in self.overloads:
             return super().compile(sig)
-        try:
-            own = Inputs(self).own(self)
-        except Unknown:
-            own = None
-        entry = super().compile(sig)
-        if own not in self.built_from:
-            self.built_from.append(own)
-        return entry
+        with global_compiler_lock:
+            self.built_from.add(_content_now(self))
+            try:
+                entry = super().compile(sig)
+            finally:
+                self.built_from.add(_content_now(self))
+            self.declared.pop(args, None)
+            if returns is not None:
+                self.declared[args] = None
+            return entry
+
+
+def _run_intrinsic(self, args, kws, run=_IntrinsicTemplate.generic):
+    intrinsic, call = self.key, (self.context, args, tuple(kws.items()))
+    if call in self._impl_cache or _is_library(intrinsic._defn.__module__):
+        return run(self, args, kws)
+    contents = _intrinsics_run_from.setdefault(intrinsic, set())
+    contents.add(_content_now(intrinsic))
+    try:
+        return run(self, args, kws)
+    finally:
+        contents.add(_content_now(intrinsic))
 
 
 def _fresh_symbol_names() -> None:
@@ -535,6 +591,10 @@ def _install() -> None:
         return
     del dispatcher_registry[cpu]
     dispatcher_registry[cpu] = KernelDispatcher
+    for template in _IntrinsicTemplate.__subclasses__():
+        if template._impl_cache:
+            _intrinsics_run_from[template.key] = {None}
+    _IntrinsicTemplate.generic = _run_intrinsic
     _fresh_symbol_names()
     os.register_at_fork(after_in_child=_fresh_symbol_names)
 
