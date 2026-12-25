@@ -43,7 +43,7 @@ SLOWER = (1.0, 0.8, 0.6, 0.4)  # of the speed it would drive at, tried for a sho
 STAY = 0.2  # of its cost by which another pickup must beat the one already chosen
 STAY_BALL_S, STAY_SPOT_S = 0.1, 0.7  # s, at least: for each ball, and on the way to a spot
 SAME = 0.4  # m within which it is still the same goal
-CLEAR_OF_RIM = 0.4  # m farther out than a standing robot can score from, for a spot to drive through
+CLEAR_OF_RIM = 0.4  # m a spot to drive through is farther out than a standing robot scores from
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 
 
@@ -176,7 +176,7 @@ class Goals(Passes):
             aside = y - hy
             if math.hypot(x - hx, aside) < off:
                 out = math.sqrt(off**2 - aside**2)
-                self.spots[k] = hx + (out if self.red else -out), y
+                self.spots[k] = float(hx + (out if self.red else -out)), y
         self.to_zone = self._to_spots()
 
     def on_our_half(self, x):

@@ -14,7 +14,7 @@ from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.model import load_field
 
 from . import shifts
-from .field_map import FieldMap
+from .field_map import HALF, FieldMap
 from .goals import (
     CRUISE,
     MUZZLE,
@@ -59,6 +59,7 @@ BESIDE_IT = 40  # points of the last path among which the robot is looked for
 STRAIGHT_ON = 60  # points of a path that are looked at for the way round it takes
 ANOTHER_WAY = 0.9  # m off the last path
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
+ACROSS_BAR = math.radians(60)  # off straight over a depot bar: wheels at rest climb it no other way
 PERCHED_TICKS = 25  # at rest on a bump before the robot counts as hanging on its crest
 OFF_PATH = 0.5  # m, farther than this from its path the robot has to get there first
 UPRIGHT = 0.8
@@ -150,6 +151,8 @@ class Pilot:
         self._leaving = 0.0  # which way off the bump it is on
         self._sharp = all("crest_x" in b for b in spec.raw["bumps"])
         self._perched = 0  # ticks at rest on it
+        boxes = spec.raw.get("solids", {}).get("boxes", ())
+        self._bars = [(*b["at"][:2], *b["half"][:2]) for b in boxes if "_bar_front" in b["name"]]
         self._way_there: np.ndarray | None = None  # the points of the last path
         self._tempted: list[int | None] = [None, None]  # since when another goal, next is better
         self._blocked_at: tuple[int, float, float] | None = None
@@ -361,6 +364,7 @@ class Pilot:
                 self._shove = SHOVE_TICKS
             elif way is not None:
                 self._way_out, self._backing = way, BACK_OUT_TICKS
+                self._leave_depot(x, y)
         if self.path is None or self.goal is None or self._ticks % REPLAN_TICKS == 0:
             self._plan(state, x, y, vx, vy, robots)
         self._ticks += 1
@@ -866,6 +870,13 @@ class Pilot:
         else:
             self._perched += 1
         return self._perched >= PERCHED_TICKS
+
+    def _leave_depot(self, x: float, y: float) -> None:
+        for bx, by, hx, hy in self._bars:
+            if abs(x - bx) < hx + HALF and abs(y - by) < hy + HALF:
+                out = math.copysign(math.cos(ACROSS_BAR), self.field.length / 2.0 - bx)
+                along = math.copysign(math.sin(ACROSS_BAR), by - self.field.width / 2.0)
+                self._way_out, self._backing = np.array((out, along)), 2 * BACK_OUT_TICKS
 
     def _clear_of_ends(self, x: float, y: float) -> float:
         """Sideways speed that keeps a robot leaving a bump off the hub and the trench arm."""
