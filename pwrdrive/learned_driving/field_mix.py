@@ -16,6 +16,7 @@ import numpy as np
 
 from .arena import ArenaEnv
 from .arena_config import ArenaConfig
+from .bumper_tick import BUMP_SHAPE
 from .field import load_field
 from .human_config import PLAY, HumanArrays, game
 
@@ -110,7 +111,8 @@ def jittered_game(source: str, rng: np.random.Generator, folder: Path, tag: str)
         b = _follow(box, _anchors(box, before, size), moved)
         if b is not None:
             lines += ["", "[[terrain]]", f'name = "{z["name"]}"', f'kind = "{z["kind"]}"',
-                      f"vertices = [{points(b)}]"]  # fmt: skip
+                      f"vertices = [{points(b)}]",
+                      *(f"{k} = {z[k]}" for k in BUMP_SHAPE if k in z)]  # fmt: skip
     for q in raw.get("passages", []):
         box = np.asarray(q["rect"], float)
         b = _follow(box, _anchors(box, before, size), moved)

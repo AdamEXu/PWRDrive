@@ -245,13 +245,31 @@ def _keep_to(cost, way, more):
     return out
 
 
+ROUNDING = 1e-9  # m
+
+
+def _lane(roofs, legs) -> tuple[float, float, float, float]:
+    """The floor of a trench between its legs, or the leg and the wall, as long as the legs are."""
+    x0, y0, _, _ = np.min(roofs, axis=0)
+    _, _, x1, y1 = np.max(roofs, axis=0)
+    for a, b, c, d in legs:
+        x0, x1 = min(x0, a), max(x1, c)
+        above = b + d > y0 + y1
+        if above and b < y1 - ROUNDING:
+            y1 = b
+        elif not above and d > y0 + ROUNDING:
+            y0 = d
+    return float(x0), float(y0), float(x1), float(y1)
+
+
 class FieldMap:
     def __init__(self, model: mujoco.MjModel):
         """Read from the compiled model, not the field file: the bump colliders are longer than
         the bumps drawn, and it is the colliders the robot meets."""
         data = mujoco.MjData(model)
         mujoco.mj_kinematics(model, data)
-        solid, bumps, self.trenches = [], [], []
+        solid, bumps, self.roofs = [], [], []
+        spans, legs = {}, {}
         for g in range(model.ngeom):
             name = model.geom(g).name
             if model.geom_bodyid[g] != 0 or model.geom_type[g] != mujoco.mjtGeom.mjGEOM_BOX:
@@ -261,11 +279,16 @@ class FieldMap:
             c = data.geom_xpos[g]
             e = np.abs(data.geom_xmat[g].reshape(3, 3)) @ model.geom_size[g]
             rect = (c[0] - e[0], c[1] - e[1], c[0] + e[0], c[1] + e[1])
+            trench = "_".join(name.split("_")[:3])
             if name.endswith("_ceiling"):
-                self.trenches.append(rect)
+                self.roofs.append(rect)
+                spans.setdefault(trench, []).append(rect)
             elif c[2] - e[2] < 0.5 and c[2] + e[2] > 0.05:
                 (bumps if name.startswith("bump") else solid).append(rect)
-        walls = [r for r in solid if r[2] - r[0] > 10.0 or r[3] - r[1] > 7.0]
+                if "_leg_" in name:
+                    legs.setdefault(trench, []).append(rect)
+        self.trenches = [_lane(spans[k], legs[k]) for k in spans]
+        walls = [r for r in solid if r[2] - r[0] > 5.0 or r[3] - r[1] > 5.0]
         self.length = max(r[0] for r in walls)
         self.width = max(r[1] for r in walls)
         self.n_solid = len(solid)

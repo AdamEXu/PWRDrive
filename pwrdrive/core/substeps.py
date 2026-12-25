@@ -66,9 +66,9 @@ def _layout(struct: str) -> tuple[dict[str, int], int, int]:
 
 _CON, _CON_SIZE, _ = _layout("mjContact")
 CONTACT = np.dtype({
-    "names": ["nz", "dim", "g1", "g2", "efc"],
-    "formats": ["f8", "i4", "i4", "i4", "i4"],
-    "offsets": [_CON["frame"] + 16, _CON["dim"], _CON["geom"], _CON["geom"] + 4,
+    "names": ["nz", "at", "dim", "g1", "g2", "efc"],
+    "formats": ["f8", ("f8", 3), "i4", "i4", "i4", "i4"],
+    "offsets": [_CON["frame"] + 16, _CON["pos"], _CON["dim"], _CON["geom"], _CON["geom"] + 4,
                 _CON["efc_address"]],
     "itemsize": _CON_SIZE,
 }, align=True)  # fmt: skip
@@ -105,7 +105,8 @@ DRIVE = np.dtype([(k, "f8") for k in (
     "rest", "up_floor", "up_full", "up_zero", "cap_scale", "lever", "steer_cap", "steer_dead",
     "kp", "kv", "resistance", "volts_per_mps", "stator", "supply", "alpha", "floor", "recover",
     "recover_s", "ceiling", "lateral", "max_vel", "max_omega", "clamp_vel", "clamp_omega",
-)] + [("delay", "i8"), ("first_fuel", "i8"), ("pyramidal", "?")])  # fmt: skip
+)] + [("delay", "i8"), ("first_fuel", "i8"), ("pyramidal", "?"),
+      ("drag_at_contact", "?")])  # fmt: skip
 ROLLER = np.dtype([(k, "f8") for k in (
     "half_width", "radius", "plate0", "plate1", "plate_radius", "surface_speed", "reverse_speed",
     "force", "mass", "stiffness", "damping", "friction", "centring", "centring_band",
@@ -145,9 +146,10 @@ def _rays(model, data, d, bodies, xpos, xmat, probes, body_of, support):
 
 @njit
 def _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched, wheel, belly,
-           drag):  # fmt: skip
+           drag, drag_at, xipos):  # fmt: skip
     """What `_normal_force` and `_load_share` read off the contacts, in one pass over them."""
     total[:], touched[:], wheel[:], belly[:], drag[:] = 0.0, False, 0.0, 0.0, 0.0
+    drag_at[:] = 0.0
     for k in range(con.shape[0]):
         c = con[k]
         a, b = body_of[c.g1], body_of[c.g2]
@@ -171,7 +173,14 @@ def _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched,
             f, mu = frame[c.g2], drag_mu[c.g1]
         if f >= 0 and level:
             belly[f] += load
-            drag[f] += load * mu
+            brake = load * mu
+            drag[f] += brake
+            if d.drag_at_contact:
+                for j in range(3):
+                    drag_at[f, j] += brake * (c.at[j] - xipos[bodies[f], j])
+    for i in range(bodies.shape[0]):
+        for j in range(3):
+            drag_at[i, j] /= max(drag[i], 1e-12)
 
 
 @njit
@@ -181,7 +190,7 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
     az, az_cmd, v_cmd, chassis, vbus, brown, recover_t, brownouts, head = bank
     force, slip, az_err, speed_cmd, speed, current, volts_out = out
     vel, omega, clamped, vel_body, yaw_cs, auth, normal, cy, sy, support, cap_m, wheel, belly, \
-        share, drag = seen  # fmt: skip
+        share, drag, drag_at = seen  # fmt: skip
     xy, patch = geometry
     length = az_cmd.shape[1]
     if first:
@@ -302,7 +311,10 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
         if brake > 0.0:
             fast = math.hypot(wx, wy)
             f = min(brake, mass[i] * fast / dt) / max(fast, _EPS_V)
-            fx, fy = fx - f * wx, fy - f * wy
+            qx, qy = -f * wx, -f * wy
+            ax, ay, a_z = drag_at[i]
+            fx, fy = fx + qx, fy + qy
+            tx, ty, tz = tx - a_z * qy, ty + a_z * qx, tz + (ax * qy - ay * qx)
             t = min(brake * d.lever, moi[i] * abs(om) / dt)
             tz -= t * om / max(abs(om), _EPS_V)
         w = applied[bodies[i]]
@@ -532,7 +544,7 @@ def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
         if start:
             _rays(m, p, d, bodies, xpos, xmat, probes, body_of, seen[9])
         _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched, seen[11],
-               seen[12], seen[14])  # fmt: skip
+               seen[12], seen[14], seen[15], xipos)  # fmt: skip
         _drive(start, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodies, dofs, xpos,
                xmat, qvel, applied, total, touched)  # fmt: skip
         for i in range(len(c)):
@@ -630,7 +642,7 @@ class Substeps:
             min(1.0, dt / max(p.battery_tau, dt)), p.battery_v_floor, p.battery_v_recover,
             p.battery_recover_s, p.battery_v_ceiling, p.module_lat_kp, rp.max_vel, rp.max_omega,
             p.max_vel, p.max_omega, int(p.steer_delay_ticks), drive._first_fuel_body,
-            self.model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL,
+            self.model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL, drive._drag_at_contact,
         )], DRIVE)[0]  # fmt: skip
         plant = (
             drive._weight, drive._normal_ceiling, drive._tipped_drag, drive._wheel_cof,
@@ -647,7 +659,7 @@ class Substeps:
             (drive._m_vel, drive._m_omega, drive._cmd_vel, drive._m_vel_body, drive._m_yaw_cs,
              drive._m_auth, drive._m_normal, drive._m_cy, drive._m_sy, drive._m_support,
              drive._f_cap_m, drive._wheel_nz, drive._frame_nz, drive._frame_share,
-             drive._frame_drag),
+             drive._frame_drag, drive._frame_drag_at),
         )  # fmt: skip
         self._domain = p
 

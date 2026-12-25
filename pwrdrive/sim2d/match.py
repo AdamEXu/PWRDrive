@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
-from pwrdrive.core import fouls
+from pwrdrive.core import fouls, strikes
 
 from . import match_config as mc
 from . import match_drivers as md
@@ -59,7 +59,8 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
         pos=np.tile([0.0, 0.0, rest], (w, r, 1)), quat=np.tile([1.0, 0, 0, 0], (w, r, 1)),
         vel=f((w, r, 3)), spin=f((w, r, 3)), seen=np.tile(level, (w, r, 1)),
         seen_z=np.tile([0.0, 0.0, rest], (w, r, 1)), wheel_n=f((w, r, 4)), frame_n=f((w, r)),
-        frame_drag=f((w, r)), total=f((w, r)), touched=f((w, r), bool), support=np.ones((w, r, 4)),
+        frame_drag=f((w, r)), drag_at=f((w, r, 3)), total=f((w, r)), touched=f((w, r), bool),
+        support=np.ones((w, r, 4)),
         arm_pos=f((w, r, 3)), arm_axis=f((w, r, 3)), arm_on=np.ones((w, r), bool),
         wheel_l=f((w, r, 4)), ours=f((w, r), bool), roller=f((w, r, 2)), roller_at=f((w, r, 3)),
         roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), pairs=f((w, r, r), bool),
@@ -78,13 +79,17 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
 _BUILT: dict[str, tuple] = {}
 
 
-def built(config: Config) -> tuple[mp.Scene, mp.Body]:
-    """The scene and the robot's body, compiled once per process for each field and robot."""
+def built(config: Config) -> tuple[mp.Scene, mp.Body, strikes.Parts]:
+    """The scene, the robot's body and what a ball in the air can strike, compiled once per process
+    for each field and robot."""
     parts = ("field_file", "robot_params", "fuel", "our_intake", "solver")
-    key = repr([getattr(config, p, None) for p in parts])
+    above = config.shooting.handoff_z - mp.BALL_R
+    key = repr([getattr(config, p, None) for p in parts] + [above])
     if key not in _BUILT:
         model = mf.compiled(config)
-        _BUILT[key] = mf.scene(model), mf.body(model, config)
+        _BUILT[key] = (
+            mf.scene(model), mf.body(model, config), strikes.parts(model, above)
+        )  # fmt: skip
     return _BUILT[key]
 
 
@@ -127,8 +132,8 @@ class MatchSim:
         self.config, self.worlds = config, worlds
         self.robots = n = config.num_robots
         self.pool = p = config.fuel.pool_size if balls is None else max(balls, 1)
-        self.scene, self.body = built(config)
-        self.rules = mc.rules(config)
+        self.scene, self.body, parts = built(config)
+        self.rules = mc.rules(config, parts)
         self.motor = motor()
         self.state, self.plant = drive_state(worlds, max(n, 1))
         self.state.n[:] = n
@@ -172,8 +177,9 @@ class MatchSim:
             else np.random.SeedSequence(int(seed)).generate_state(len(at), np.uint64)
         )  # fmt: skip
         for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown,
-                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total,
-                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still, F.let_go):  # fmt: skip
+                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.drag_at,
+                  B.total, B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still,
+                  F.let_go):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
         keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")
@@ -187,6 +193,7 @@ class MatchSim:
         for a in (G.wrist, G.wrist_sp, G.wrist_cmd):
             a[at] = self.rules.arm.u_bottom
         self.script.start_y[at], self.script.last[at] = np.nan, -1
+        self.script.turn[at] = -1
         for a in (self.script.stall, self.script.nudge, self.script.unclog):
             a[at] = 0
         if self.others is not None:

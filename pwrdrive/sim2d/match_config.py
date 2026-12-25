@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from pwrdrive.config.models import Config, MatchRules, ShotPolicy
-from pwrdrive.core import aiming, ballistics, fouls
+from pwrdrive.core import aiming, ballistics, fouls, strikes
 from pwrdrive.core import model as core_model
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.intake import PathGeometry
@@ -127,34 +127,26 @@ def _launch(config: Config) -> mg.Launch:
     )  # fmt: skip
 
 
-def _field(config: Config, field) -> mg.Field:
+def _field(config: Config, field, parts: strikes.Parts) -> mg.Field:
     s, rp, r = config.shooting, config.robot_params, mp.BALL_R
     middle = np.array(field.center, float)
     hub = np.array([field.hub_opening_center(a, s.hub_opening_z)[:2] for a in ALLIANCES], float)
-    exits, way = np.zeros((2, 4, 3)), np.zeros(2)
-    for k, a in enumerate(ALLIANCES):
-        h = field.hub(a)
-        way[k] = 1.0 if middle[0] >= h["center"][0] else -1.0
-        exits[k, :, 0] = h["center"][0] + way[k] * (
-            h["half"][0] + config.recirculation.exit_inset + 3.0 * r
-        )
-        exits[k, :, 1] = h["center"][1] + np.array([-0.85, -0.3, 0.3, 0.85]) * h["half"][1]
-        exits[k, :, 2] = r + 0.002
+    exits = [field.hub_exits(a, r, config.recirculation.exit_inset) for a in ALLIANCES]
     solid = [
         (*e["center"], *e["half"][:2], 2.0 * e["half"][2])
         for key in ("hubs", "towers", "outposts") for e in field.raw.get(key, [])
     ]  # fmt: skip
     posts = field.raw["outposts"][:2]
     at = np.array([o["center"] for o in posts], float)
-    to = middle - at
-    to /= np.hypot(to[:, 0], to[:, 1])[:, None]
-    half = np.array([o["half"][:2] for o in posts], float)
+    chutes = [field.chute(k, r) for k in range(len(posts))]
     margin = config.fuel.out_of_bounds_margin
     return mg.Field(
         length=float(field.length), width=float(field.width), hub=hub, open_z=s.hub_opening_z,
-        open_r=s.opening_radius, exits=exits, exit_way=way,
+        open_r=s.opening_radius, flat=field.opening_flats, parts=parts,
+        exits=np.array([e[0] for e in exits]), exit_way=np.array([e[1] for e in exits]),
         zone=fouls.alliance_zones(field, config.match.rules is MatchRules.OLD),
-        solid=np.array(solid, float), outpost=at, chute_at=at + to * (half + 3 * r), chute_way=to,
+        solid=np.array(solid, float), outpost=at,
+        chute_at=np.array([c[0] for c in chutes]), chute_way=np.array([c[1] for c in chutes]),
         chute_of=np.array([ALLIANCES.index(str(o["alliance"])) for o in posts]),
         chute_r=config.chute.trigger_radius if config.chute.enabled else -1.0,
         chute_ticks=_ticks(config.chute.release_interval), middle=float(middle[0]),
@@ -163,14 +155,14 @@ def _field(config: Config, field) -> mg.Field:
     )  # fmt: skip
 
 
-def rules(config: Config) -> mg.Rules:
+def rules(config: Config, parts: strikes.Parts) -> mg.Rules:
     field = core_model.load_field(config.field_file)
     m, p = config.mechanism, PowerParams()
     intake = _intake(config, field)
     return mg.Rules(
         intake=intake, ours=_ours(config, intake.feed), arm=_arm(config), shooter=_shooter(config),
         launch=_launch(config),
-        field=_field(config, field),
+        field=_field(config, field, parts),
         power=mg.Power(
             roller=p.roller_i_a, inrush=p.roller_inrush_i_a, inrush_s=p.roller_inrush_s,
             index=p.index_i_a, setpoint=p.flywheel_setpoint_rpm, ramp=p.flywheel_ramp_rpm_s,
@@ -207,7 +199,8 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         barred_by=(np.int8, balls), p0=(float, balls, 3), v0=(float, balls, 3),
         launched=(np.int32, balls),
         arrives=(np.int32, balls), returns=(np.int32, balls), shot_by=(np.int8, balls),
-        counts=(b, balls), at_hub=(b, balls),
+        counts=(b, balls), at_hub=(b, balls), strikes=(float, balls),
+        hub=(np.int8, balls),
     )  # fmt: skip
     return mg.Game(**{k: f((w, *v[1:]), v[0]) for k, v in shape.items()})
 

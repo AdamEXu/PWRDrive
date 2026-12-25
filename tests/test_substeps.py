@@ -16,11 +16,12 @@ MAC = platform.machine() == "arm64"
 CONFIG = "configs/battleroom-boxes.toml"
 
 
-def two(ours):
+def two(ours, **robot):
     config = load_config(CONFIG)
+    robot = config.robot_params.model_copy(update=robot)
     parts = {k: getattr(config, k).model_copy(update={"robot": ours})
              for k in ("our_intake", "our_shooter")}  # fmt: skip
-    config = config.model_copy(update=parts)
+    config = config.model_copy(update=parts | {"robot_params": robot})
     return Sim(config), Sim(config)
 
 
@@ -81,6 +82,29 @@ def compare(pair, seed):
         if not MAC:
             for name in ("qpos", "qvel", "qacc_warmstart"):
                 getattr(b._data, name)[:] = getattr(a._data, name)
+
+
+def test_bellies_on_a_crest_go_the_same_way():
+    pair = two(0, belly_drag_at_contact=True)
+    start(pair, 3)
+    a, b = pair
+    for s in pair:
+        for i, (x, y) in enumerate((x, y) for x in (4.6256, 11.9154) for y in (2.2, 5.0, 6.0)):
+            q, half = s._qpos_adr[i], i * 0.2
+            s._data.qpos[q : q + 7] = x, y, 0.36, np.cos(half), 0.0, 0.0, np.sin(half)
+        s._data.qvel[:] = 0.0
+        mujoco.mj_forward(s.model, s._data)
+    braked = 0
+    for k, c in enumerate(commands(3, 150)):
+        a.step(c)
+        b.step(c)
+        same(a._data.qpos, b._data.qpos, k)
+        same(a._drivetrain._frame_drag_at, b._drivetrain._frame_drag_at, k)
+        braked += (a._drivetrain._frame_drag > 0.0).sum()
+        if not MAC:
+            for name in ("qpos", "qvel", "qacc_warmstart"):
+                getattr(b._data, name)[:] = getattr(a._data, name)
+    assert braked > 100
 
 
 def test_one_that_watches_each_physics_step_sees_them_all(pair, monkeypatch):

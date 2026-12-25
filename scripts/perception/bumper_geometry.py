@@ -24,7 +24,7 @@ BAND_LO = 0.0635      # BUMPER ZONE floor, m (manual.md:366, glossary p161: 2.5 
 BAND_HI = 0.14605     # BUMPER ZONE ceiling, m (5.75 in)
 BAND_H = BAND_HI - BAND_LO
 HALF_W = 0.4572       # bumper footprint half-extent, m (RobotParams.bumper_width/2)
-BUMP_H = 0.16542      # BUMP crest, m (assets/field/rebuilt_2026.toml)
+BUMP_H = 0.16542      # BUMP crest, m (assets/field/rebuilt_2026_v2.toml)
 
 F_AR0234 = 1186.67    # px at 1920x1200 (calibration.paraxial_focal_px)
 F_AR0234_BIN = 593.33  # px at 960x600

@@ -3,6 +3,7 @@ it does to a deployed intake.
 
     uv run python scripts/sim/bump_census.py            # crossings: cost / beach / launch
     uv run python scripts/sim/bump_census.py --intake   # intake fouling + damage per crossing
+    ... --field 2026_v2                                 # on the corrected bump
 
 Every number this prints is a MODEL number. The team's practice field has no bump, no log
 contains a bump crossing, and `scripts/sim/replay.py` cannot score any of it. Read it as
@@ -37,12 +38,12 @@ from pwrdrive.core.sim import (  # noqa: E402
 
 _MINIMAL_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 
-# `bump_blue_low` (assets/field/rebuilt_2026.toml): crest centre and height, and the
+# `bump_blue_low` (the same on both 2026 fields): crest centre and height, and the
 # body-centre height of a robot standing on its wheels on flat carpet.
 CREST_X = 4.6256
 CREST_Z = 0.16542
 REST_Z = 0.25
-# Lanes fully on the bump's 2.2333 m y-span and clear of `hub_blue` (y >= 3.438).
+# Lanes fully on the corrected bump's 1.8563 m y-span and clear of `hub_blue` (y >= 3.438).
 LANES = (1.9, 2.15, 2.4, 2.71, 2.9)
 # Start offsets: where in the approach the robot happens to be when it meets the toe.
 OFFSETS = (0.0, 0.11, 0.23, 0.37)
@@ -51,11 +52,14 @@ WRISTS = {"BOTTOM": WRIST_CMD_BOTTOM, "MIDDLE": WRIST_CMD_MIDDLE, "TOP": WRIST_C
 # A clear-carpet lane for the matched flat-ground comparison: y < 1.283 clears both low
 # bumps and the trench legs over the whole x span used here.
 FLAT_LANE = 0.8
+FIELDS = Path(__file__).resolve().parents[2] / "assets" / "field"
+field = "2026"
 
 
 def _sim(pose: tuple[float, float, float]) -> Sim:
     cfg = Config(
         seed=0,
+        field_file=FIELDS / f"rebuilt_{field}.toml",
         match=MatchConfig(practice_mode=True),
         fuel=_MINIMAL_FUEL,
         robots=(RobotEntry(name="a", start_pose=pose),),
@@ -239,11 +243,15 @@ def _intake() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global field
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--intake", action="store_true", help="intake fouling + damage instead")
     ap.add_argument("--angled", action="store_true", help="angled approaches instead")
     ap.add_argument("--wrist", default=None, choices=sorted(WRISTS), help="one pose only")
+    ap.add_argument("--field", default=field, choices=("2026", "2026_v2"), help="whose bumps")
     args = ap.parse_args(argv)
+    field = args.field
+    print(f"field: rebuilt_{field}.toml")
     if args.intake:
         _intake()
         return 0

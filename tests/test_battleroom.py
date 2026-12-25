@@ -190,7 +190,7 @@ def test_scripted_source_outputs_zero_in_pre_match():
     from pwrdrive.config.models import RobotParams
     from pwrdrive.control.scripted import ScriptedSource, _Obs
 
-    src = ScriptedSource(RobotParams(), "blue")
+    src = ScriptedSource(RobotParams(), "blue", Config().field_file)
     fuel = np.array([[6.0, 4.0]])  # a ball downfield to chase once enabled.
 
     # PRE_MATCH (match_running=False): zero command, full stop.

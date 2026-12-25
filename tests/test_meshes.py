@@ -97,7 +97,7 @@ def test_hub_collider_is_cad_base_slice_not_full_bbox():
 
     la = prepare_asset("field", force=False)
     lo, hi = _bbox(la.groups["GE-26300_Hub_1"])
-    field = tomllib.loads((DEFAULT_BUILD_DIR.parent / "field" / "rebuilt_2026.toml").read_text())
+    field = tomllib.loads((DEFAULT_BUILD_DIR.parent / "field" / "rebuilt_2026_v2.toml").read_text())
     blue_hub = next(h for h in field["hubs"] if h["alliance"] == "blue")
     mesh_full_cx = (lo[0] + hi[0]) / 2
     collider_cx = blue_hub["center"][0]
@@ -127,7 +127,7 @@ def test_field_toml_is_generated_from_current_cad():
         text=True,
     )
     assert r.returncode == 0, (
-        f"assets/field/rebuilt_2026.toml is out of date with the field CAD — run "
+        f"assets/field/rebuilt_2026_v2.toml is out of date with the field CAD — run "
         f"`make field` (uv run python -m scripts.gen_field_from_cad).\n{r.stdout}\n{r.stderr}"
     )
 
@@ -139,7 +139,7 @@ def test_manual_dims_are_sane_vs_cad():
     swap drifts an element beyond tolerance — so a geometry change is never silent."""
     import tomllib
 
-    field = tomllib.loads((DEFAULT_BUILD_DIR.parent / "field" / "rebuilt_2026.toml").read_text())
+    field = tomllib.loads((DEFAULT_BUILD_DIR.parent / "field" / "rebuilt_2026_v2.toml").read_text())
 
     # Field size: manual 16.541 x 8.069.
     assert field["field"]["length"] == pytest.approx(16.541, abs=0.02), field["field"]["length"]
@@ -153,7 +153,13 @@ def test_manual_dims_are_sane_vs_cad():
     # BUMP: crest height ~0.165 m (manual 6.513 in) — the behaviour-critical dim.
     bump = next(b for b in field["bumps"] if "blue_low" in b["name"])
     assert bump["height"] == pytest.approx(0.16537, abs=0.005), bump["height"]
+    # 73.0 in wide, 44.4 in deep.
+    assert bump["width_y"] == pytest.approx(1.854, abs=0.005), bump["width_y"]
+    assert bump["depth_x"] == pytest.approx(1.128, abs=0.005), bump["depth_x"]
 
     # TRENCH: pass-under clearance ~0.565 m (manual 22.25 in).
     trench = next(t for t in field["trenches"] if "blue_low" in t["name"])
     assert trench["ceiling_z"] == pytest.approx(0.565, abs=0.01), trench["ceiling_z"]
+    # 50.34 in between the guardrail and the leg.
+    for t in field["trenches"]:
+        assert t["clear_span"] == pytest.approx(1.2786, abs=0.001), t["name"]

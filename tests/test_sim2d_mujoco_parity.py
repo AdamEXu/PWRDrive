@@ -87,7 +87,7 @@ def test_a_gap_in_the_bumper_is_a_gap(tmp_path):
     table_ = load_robots(path)
     from pwrdrive.sim2d import physics as ph
 
-    post = ph.Field(*ph.solids([ph.box(2.0, 0.0, 0.05, 0.05)]), 1, np.zeros((0, 4)), 0.0, 0.05)
+    post = ph.Field(*ph.solids([ph.box(2.0, 0.0, 0.05, 0.05)]), 1, np.zeros((0, 4)), 0.0, 0.05, 0.0)
     sim = BumperSim(2, 1, table=table_, field=post, randomize=False)
     sim.reset(np.array([[[0.0, 0.0, 0.0]], [[0.0, 0.35, 0.0]]]), np.zeros(2, int), kinds=0)
     x = np.full(2, np.nan)

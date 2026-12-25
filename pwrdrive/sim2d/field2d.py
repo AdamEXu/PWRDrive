@@ -1,4 +1,4 @@
-"""Bake `assets/field/rebuilt_2026.toml` into plan-view collision geometry.
+"""Bake a field file, `assets/field/rebuilt_2026.toml` by default, into plan-view collision geometry.
 
 Parsed with `tomllib` directly rather than through `core.model.load_field`: the TOML is
 the source of truth, and sim2d must not pull MuJoCo (or `pwrdrive.config`) into its import
@@ -9,23 +9,19 @@ Everything is world-frame and axis-aligned, so a robot-vs-static test is OBB-vs-
 
 from __future__ import annotations
 
-import math
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.core.model import trench_legs
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.field_plan import blocks
 
 from .dynamics import FLOAT
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
-
-# The BUMP builder in core/model.py fits two `ramp_angle_deg` ramps plus a flat crest, so
-# the plan-view footprint is 2*run + 2*crest_hx and not the CAD `depth_x`.
-_BUMP_CREST_HX = 0.05
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,16 +60,16 @@ def load_field2d(path: str | Path = DEFAULT_FIELD) -> Field2D:
             boxes.append((cx, cy, hx, hy))
             names.append(name)
 
-    for key in ("hubs", "towers", "outposts"):
-        for e in raw.get(key, []):
-            cx, cy = e["center"]
-            hx, hy = e["half"][0], e["half"][1]
-            add(e["name"], float(cx), float(cy), float(hx), float(hy))
+    legs = [b for b in blocks(raw) if "_leg_" in b[0]]
+    for block in blocks(raw):
+        if block not in legs:
+            add(*block)
 
     for b in raw.get("bumps", []):
         cx, cy = b["center"]
-        run = float(b["height"]) / math.tan(math.radians(float(b["ramp_angle_deg"])))
-        add(b["name"], float(cx), float(cy), run + _BUMP_CREST_HX, float(b["width_y"]) / 2.0)
+        add(b["name"], float(cx), float(cy), bump_shape(b).half_depth, float(b["width_y"]) / 2.0)
+    for leg in legs:
+        add(*leg)
 
     gates: list[tuple[float, float, float, float]] = []
     gate_names: list[str] = []
@@ -82,8 +78,6 @@ def load_field2d(path: str | Path = DEFAULT_FIELD) -> Field2D:
         cx, cy = float(t["center"][0]), float(t["center"][1])
         hx = float(t["depth_x"]) / 2.0
         clear = float(t["clear_span"])
-        for name, lx, ly, lhx, lhy in trench_legs(t):
-            add(name, lx, ly, lhx, lhy)
         gates.append((cx, cy, hx, clear / 2.0))
         gate_names.append(t["name"])
         ceiling_z = float(t["ceiling_z"])

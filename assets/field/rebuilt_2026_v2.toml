@@ -1,0 +1,369 @@
+# PWRDrive field geometry — 2026 REBUILT
+#
+# GENERATED FILE — do not hand-edit positions/sizes. Regenerate with:
+#     uv run python -m scripts.gen_field_from_cad
+# (CI/tests check it is up to date via `--check`.)
+#
+# SINGLE SOURCE OF TRUTH = the converted field CAD (assets/build/field, transformed
+# into the WPILib blue-corner Z-up frame by pwrdrive.assets.pipeline). Every element
+# center / footprint / height below is read directly from that CAD, and what the meshes do
+# not show on its own from pwrdrive/official_field.py, which names the drawing or the page.
+# Because the visual meshes render at these same native CAD positions
+# and the WPILib AprilTag map is the same frame, tags sit FLUSH on the CAD faces by
+# construction (tests/test_visual_scene.py::test_tag_quads_flush_on_cad_faces).
+#
+# HUB / TOWER / OUTPOST footprints use the CAD BASE SLICE (z < 0.50 m) so upper
+# trim / backboard / rails do not inflate the collision box; height is the full CAD
+# bbox height. Manual dims are now only
+# sanity assertions (tests WARN-with-numbers on CAD drift), never the source.
+#
+# PHYSICS-ONLY OVERLAY (kept, not geometry): `cost` pathfinding weights, the alliance-
+# wall 2.0 m safety-wall height (intentionally taller than CAD ~1.99 m polycarb —
+# containment defence) and carpet friction.
+#
+# Frame: WPILib blue-origin, right-handed. x length 16.541 m, y width 8.069 m, z up.
+# Origin at the blue alliance-wall corner. Field center = (8.2705, 4.0345).
+
+[field]
+length = 16.5410   # x, alliance-to-alliance (CAD perimeter + WPILib json)
+width = 8.0690      # y, scoring-table-to-far-side
+wall_height = 0.508  # 20.0 in guardrails (physics overlay; alliance walls override below)
+carpet_friction = [1.0, 0.005, 0.0001]  # MuJoCo geom friction: slide, torsional, rolling
+# CAD welded-perimeter envelope height = 1.9883 m (guardrail/polycarb; info).
+
+# --- Perimeter: guardrails (long edges) + alliance walls (short edges) -------------
+# Thin boxes framing the field rectangle, their inner faces on its edges.
+# Guardrails stay 0.508 m; alliance walls override to 2.0 m (safety-wall overlay).
+[[walls]]
+name = "guardrail_low_y"
+kind = "wall"
+center = [8.2705, -0.0500]
+half = [8.2705, 0.0500]
+cost = 1.0
+
+[[walls]]
+name = "guardrail_high_y"
+kind = "wall"
+center = [8.2705, 8.1190]
+half = [8.2705, 0.0500]
+cost = 1.0
+
+[[walls]]
+name = "alliance_wall_blue"
+kind = "wall"
+center = [-0.0500, 4.0345]
+half = [0.05, 4.0345]
+# Safety-wall overlay: full ~2.0 m barrier (base + polycarb, manual p29) so nothing
+# physical ever leaves the field over an alliance wall (containment defence-in-depth).
+height = 2.0
+# y0, y1, z0, z1 of the outpost's opening at the floor
+opening = [0.2596, 1.0724, 0.0478, 0.2256]
+cost = 1.0
+
+[[walls]]
+name = "alliance_wall_red"
+kind = "wall"
+center = [16.5910, 4.0345]
+half = [0.05, 4.0345]
+# Safety-wall overlay: full ~2.0 m barrier (base + polycarb, manual p29) so nothing
+# physical ever leaves the field over an alliance wall (containment defence-in-depth).
+height = 2.0
+# y0, y1, z0, z1 of the outpost's opening at the floor
+opening = [6.9966, 7.8094, 0.0478, 0.2256]
+cost = 1.0
+
+# --- ALLIANCE ZONES: the manual's 158.6 in, which include the starting line --------
+[start]
+line = [3.9776, 4.0284]  # x of the blue tape
+
+[[zones]]
+name = "alliance_zone_blue"
+kind = "zone"
+rect = [0.0000, 0.0, 4.0284, 8.0690]
+
+[[zones]]
+name = "alliance_zone_red"
+kind = "zone"
+rect = [12.5126, 0.0, 16.5410, 8.0690]
+
+[[zones]]
+name = "neutral_zone"
+kind = "zone"
+rect = [4.0284, 0.0, 12.5126, 8.0690]
+
+# --- HUB x2 (goal): CAD base-slice footprint (structural, excl. upper trim) --------
+# Center + footprint from the CAD hub base (z < 0.50); height = full CAD bbox.
+[[hubs]]
+name = "hub_blue"
+kind = "box"
+alliance = "blue"
+center = [4.6256, 4.0345]
+half = [0.5969, 0.5969, 1.5286]  # CAD base, height
+opening_flats = 1.0592  # hexagon, two of its sides along x
+# x, y, z of a ball as it leaves each exit, and which way it goes
+exits = [[5.3005, 3.6345, 0.8403, 0.7314, -0.6820], [5.3005, 3.9045, 0.8403, 1.0000, 0.0000], [5.3005, 4.1645, 0.8403, 1.0000, 0.0000], [5.3005, 4.4345, 0.8403, 0.7314, 0.6820]]
+cost = 1.0
+
+[[hubs]]
+name = "hub_red"
+kind = "box"
+alliance = "red"
+center = [11.9154, 4.0345]
+half = [0.5969, 0.5969, 1.5286]  # CAD base, height
+opening_flats = 1.0592  # hexagon, two of its sides along x
+# x, y, z of a ball as it leaves each exit, and which way it goes
+exits = [[11.2405, 3.6345, 0.8403, -0.7314, -0.6820], [11.2405, 3.9045, 0.8403, -1.0000, 0.0000], [11.2405, 4.1645, 0.8403, -1.0000, 0.0000], [11.2405, 4.4345, 0.8403, -0.7314, 0.6820]]
+cost = 1.0
+
+# --- BUMP x4: the two ramp plates of the CAD ---------------------------------------
+# The ramps rise at the CAD's own angle to the flat top and end short of the carpet, in
+# a lip of height - (depth_x - crest_x) / 2 * tan(angle).
+[[bumps]]
+name = "bump_blue_low"
+kind = "ramp_bump"
+center = [4.6256, 2.5123]
+width_y = 1.8563              # CAD y-span of the ramp plates
+crest_x = 0.00816             # CAD x-span of the flat top
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.00       # CAD slope
+cost = 0.0
+
+[[bumps]]
+name = "bump_blue_high"
+kind = "ramp_bump"
+center = [4.6256, 5.5567]
+width_y = 1.8563              # CAD y-span of the ramp plates
+crest_x = 0.00816             # CAD x-span of the flat top
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.00       # CAD slope
+cost = 0.0
+
+[[bumps]]
+name = "bump_red_low"
+kind = "ramp_bump"
+center = [11.9154, 2.5123]
+width_y = 1.8563              # CAD y-span of the ramp plates
+crest_x = 0.00816             # CAD x-span of the flat top
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.00       # CAD slope
+cost = 0.0
+
+[[bumps]]
+name = "bump_red_high"
+kind = "ramp_bump"
+center = [11.9154, 5.5567]
+width_y = 1.8563              # CAD y-span of the ramp plates
+crest_x = 0.00816             # CAD x-span of the flat top
+depth_x = 1.1276              # CAD x-footprint
+height = 0.16542              # CAD crest height
+ramp_angle_deg = 15.00       # CAD slope
+cost = 0.0
+
+# --- TRENCH x4: driven under. CAD footprint + CAD ceiling underside ----------------
+# Two arms per side (low/high y). depth_x, structure_height and the ceiling underside
+# (`ceiling_z`) are read from the CAD; the builder frames the clear opening with legs.
+[[trenches]]
+name = "trench_blue_low"
+kind = "trench"
+center = [4.6256, 0.6393]   # x line, y centre of the OPENING
+span_y = 1.8034               # CAD arm length along y
+arm_lo = -0.2200                # CAD arm y extent, low edge
+arm_hi = 1.5834                # CAD arm y extent, high edge
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.2786            # CAD drive-through opening width
+cost = 0.0
+
+[[trenches]]
+name = "trench_blue_high"
+kind = "trench"
+center = [4.6256, 7.4297]   # x line, y centre of the OPENING
+span_y = 1.6661               # CAD arm length along y
+arm_lo = 6.4856                # CAD arm y extent, low edge
+arm_hi = 8.1517                # CAD arm y extent, high edge
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.2786            # CAD drive-through opening width
+cost = 0.0
+
+[[trenches]]
+name = "trench_red_low"
+kind = "trench"
+center = [11.9154, 0.6393]   # x line, y centre of the OPENING
+span_y = 1.8034               # CAD arm length along y
+arm_lo = -0.2200                # CAD arm y extent, low edge
+arm_hi = 1.5834                # CAD arm y extent, high edge
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.2786            # CAD drive-through opening width
+cost = 0.0
+
+[[trenches]]
+name = "trench_red_high"
+kind = "trench"
+center = [11.9154, 7.4297]   # x line, y centre of the OPENING
+span_y = 1.6661               # CAD arm length along y
+arm_lo = 6.4856                # CAD arm y extent, low edge
+arm_hi = 8.1517                # CAD arm y extent, high edge
+depth_x = 1.1938              # CAD arm depth along x
+structure_height = 1.0224     # CAD top of structure
+ceiling_z = 0.5652             # CAD clearance (ceiling underside)
+clear_span = 1.2786            # CAD drive-through opening width
+cost = 0.0
+
+# --- DEPOT x2: CAD tray footprint against the alliance wall, inside the zone --------
+# Tray center + size from the CAD depot group; the bars are among the solids.
+[[depots]]
+name = "depot_blue"
+kind = "depot"
+alliance = "blue"
+center = [0.3429, 5.9649]
+tray_x = 0.6858                # CAD tray x-size
+tray_y = 1.0668                # CAD tray y-size
+# x0, y0, x1, y1 between the bars and the wall, where the balls lie
+inside = [0.0000, 5.5077, 0.6096, 6.4221]
+cost = 0.0
+
+[[depots]]
+name = "depot_red"
+kind = "depot"
+alliance = "red"
+center = [16.1981, 2.1041]
+tray_x = 0.6858                # CAD tray x-size
+tray_y = 1.0668                # CAD tray y-size
+# x0, y0, x1, y1 between the bars and the wall, where the balls lie
+inside = [15.9314, 1.6469, 16.5410, 2.5613]
+cost = 0.0
+
+# --- TOWER x2: CAD base-slice footprint at the alliance wall -----------------------
+# Center + footprint from the CAD tower base (z < 0.50); height = full CAD bbox.
+[[towers]]
+name = "tower_blue"
+kind = "box"
+alliance = "blue"
+center = [0.5420, 3.7456]
+half = [0.6025, 0.6191, 0.9956]
+cost = 1.0
+
+[[towers]]
+name = "tower_red"
+kind = "box"
+alliance = "red"
+center = [15.9990, 4.3234]
+half = [0.6025, 0.6191, 0.9956]
+cost = 1.0
+
+# --- OUTPOST x2: CAD base-slice footprint in the corner ----------------------------
+# Center + footprint from the CAD outpost base (z < 0.50); height = CAD bbox.
+[[outposts]]
+name = "outpost_blue"
+kind = "box"
+alliance = "blue"
+center = [-0.4749, 0.6658]
+half = [0.4826, 0.6255, 0.9955]
+# x, y, z of a ball as it leaves the chute, and which way it goes
+chute = [0.0800, 0.6660, 0.7937, 1.0, 0.0]
+cost = 1.0
+
+[[outposts]]
+name = "outpost_red"
+kind = "box"
+alliance = "red"
+center = [17.0159, 7.4032]
+half = [0.4826, 0.6255, 0.9955]
+# x, y, z of a ball as it leaves the chute, and which way it goes
+chute = [16.4610, 7.4030, 0.7937, -1.0, 0.0]
+cost = 1.0
+
+# --- SOLIDS: what balls and robots hit, in place of the plain footprints of the ------
+# hubs, towers, trenches, depots and outposts above. Sizes: pwrdrive/official_field.py.
+# at = middle, half = half sizes, turn = degrees about y and about z.
+[solids]
+boxes = [
+  {name = "depot_blue_bar_front", at = [0.6477, 5.9649, 0.0143], half = [0.0381, 0.5334, 0.0143]},
+  {name = "depot_blue_bar_hi", at = [0.3048, 6.4602, 0.0143], half = [0.3048, 0.0381, 0.0143]},
+  {name = "depot_blue_bar_lo", at = [0.3048, 5.4696, 0.0143], half = [0.3048, 0.0381, 0.0143]},
+  {name = "depot_red_bar_front", at = [15.8933, 2.1041, 0.0143], half = [0.0381, 0.5334, 0.0143]},
+  {name = "depot_red_bar_hi", at = [16.2362, 1.6088, 0.0143], half = [0.3048, 0.0381, 0.0143]},
+  {name = "depot_red_bar_lo", at = [16.2362, 2.5994, 0.0143], half = [0.3048, 0.0381, 0.0143]},
+  {name = "hub_blue", at = [4.6256, 4.0345, 0.6365], half = [0.5969, 0.5969, 0.6365]},
+  {name = "hub_blue_corner_hi", at = [5.0602, 4.0345, 1.4863], half = [0.2673, 0.5969, 0.0200], turn = [57.000, 0.0]},
+  {name = "hub_blue_corner_lo", at = [4.1910, 4.0345, 1.4863], half = [0.2673, 0.5969, 0.0200], turn = [-57.000, 0.0]},
+  {name = "hub_blue_net", at = [5.4681, 4.0345, 2.3466], half = [0.0150, 0.7418, 0.7106]},
+  {name = "hub_blue_net_hi0", at = [4.9239, 4.7613, 1.7738], half = [0.1119, 0.0150, 0.1378]},
+  {name = "hub_blue_net_hi1", at = [5.1476, 4.7613, 1.9971], half = [0.1119, 0.0150, 0.3611]},
+  {name = "hub_blue_net_hi2", at = [5.3713, 4.7613, 2.2205], half = [0.1119, 0.0150, 0.5845]},
+  {name = "hub_blue_net_lo0", at = [4.9239, 3.3077, 1.7738], half = [0.1119, 0.0150, 0.1378]},
+  {name = "hub_blue_net_lo1", at = [5.1476, 3.3077, 1.9971], half = [0.1119, 0.0150, 0.3611]},
+  {name = "hub_blue_net_lo2", at = [5.3713, 3.3077, 2.2205], half = [0.1119, 0.0150, 0.5845]},
+  {name = "hub_blue_top0", at = [4.6256, 4.0345, 1.5509], half = [0.3058, 0.5296, 0.2779]},
+  {name = "hub_blue_top1", at = [4.6256, 4.0345, 1.5509], half = [0.3058, 0.5296, 0.2779], turn = [0.000, 60.0]},
+  {name = "hub_blue_top2", at = [4.6256, 4.0345, 1.5509], half = [0.3058, 0.5296, 0.2779], turn = [0.000, -60.0]},
+  {name = "hub_red", at = [11.9154, 4.0345, 0.6365], half = [0.5969, 0.5969, 0.6365]},
+  {name = "hub_red_corner_hi", at = [11.4808, 4.0345, 1.4863], half = [0.2673, 0.5969, 0.0200], turn = [-57.000, 0.0]},
+  {name = "hub_red_corner_lo", at = [12.3500, 4.0345, 1.4863], half = [0.2673, 0.5969, 0.0200], turn = [57.000, 0.0]},
+  {name = "hub_red_net", at = [11.0729, 4.0345, 2.3466], half = [0.0150, 0.7418, 0.7106]},
+  {name = "hub_red_net_hi0", at = [11.6171, 3.3077, 1.7738], half = [0.1119, 0.0150, 0.1378]},
+  {name = "hub_red_net_hi1", at = [11.3934, 3.3077, 1.9971], half = [0.1119, 0.0150, 0.3611]},
+  {name = "hub_red_net_hi2", at = [11.1697, 3.3077, 2.2205], half = [0.1119, 0.0150, 0.5845]},
+  {name = "hub_red_net_lo0", at = [11.6171, 4.7613, 1.7738], half = [0.1119, 0.0150, 0.1378]},
+  {name = "hub_red_net_lo1", at = [11.3934, 4.7613, 1.9971], half = [0.1119, 0.0150, 0.3611]},
+  {name = "hub_red_net_lo2", at = [11.1697, 4.7613, 2.2205], half = [0.1119, 0.0150, 0.5845]},
+  {name = "hub_red_top0", at = [11.9154, 4.0345, 1.5509], half = [0.3058, 0.5296, 0.2779]},
+  {name = "hub_red_top1", at = [11.9154, 4.0345, 1.5509], half = [0.3058, 0.5296, 0.2779], turn = [0.000, 60.0]},
+  {name = "hub_red_top2", at = [11.9154, 4.0345, 1.5509], half = [0.3058, 0.5296, 0.2779], turn = [0.000, -60.0]},
+  {name = "outpost_blue_divider", at = [-0.0270, 0.6660, 0.1367], half = [0.0211, 0.0211, 0.0889]},
+  {name = "outpost_red_divider", at = [16.5680, 7.4030, 0.1367], half = [0.0211, 0.0211, 0.0889]},
+  {name = "tower_blue_base", at = [0.5738, 3.7454, 0.0025], half = [0.5738, 0.4953, 0.0025]},
+  {name = "tower_blue_rung0", at = [1.0605, 3.7454, 0.6858], half = [0.0211, 0.5969, 0.0211]},
+  {name = "tower_blue_rung1", at = [1.0605, 3.7454, 1.1430], half = [0.0211, 0.5969, 0.0211]},
+  {name = "tower_blue_rung2", at = [1.0605, 3.7454, 1.6002], half = [0.0211, 0.5969, 0.0211]},
+  {name = "tower_blue_tube_hi", at = [0.5080, 4.1770, 0.9145], half = [0.5080, 0.0220, 0.0225]},
+  {name = "tower_blue_tube_lo", at = [0.5080, 3.3139, 0.9145], half = [0.5080, 0.0220, 0.0225]},
+  {name = "tower_blue_upright_hi", at = [1.0604, 4.1741, 0.9157], half = [0.0444, 0.0191, 0.9157]},
+  {name = "tower_blue_upright_lo", at = [1.0604, 3.3168, 0.9157], half = [0.0444, 0.0191, 0.9157]},
+  {name = "tower_red_base", at = [15.9672, 4.3236, 0.0025], half = [0.5738, 0.4953, 0.0025]},
+  {name = "tower_red_rung0", at = [15.4806, 4.3236, 0.6858], half = [0.0211, 0.5969, 0.0211]},
+  {name = "tower_red_rung1", at = [15.4806, 4.3236, 1.1430], half = [0.0211, 0.5969, 0.0211]},
+  {name = "tower_red_rung2", at = [15.4806, 4.3236, 1.6002], half = [0.0211, 0.5969, 0.0211]},
+  {name = "tower_red_tube_hi", at = [16.0330, 3.8920, 0.9145], half = [0.5080, 0.0220, 0.0225]},
+  {name = "tower_red_tube_lo", at = [16.0330, 4.7551, 0.9145], half = [0.5080, 0.0220, 0.0225]},
+  {name = "tower_red_upright_hi", at = [15.4806, 3.8949, 0.9157], half = [0.0444, 0.0191, 0.9157]},
+  {name = "tower_red_upright_lo", at = [15.4806, 4.7522, 0.9157], half = [0.0444, 0.0191, 0.9157]},
+  {name = "trench_blue_high_ceiling", at = [4.6256, 7.5635, 0.6161], half = [0.0505, 0.5882, 0.0509]},
+  {name = "trench_blue_high_cross_ceiling", at = [4.6256, 6.9244, 0.6161], half = [0.1015, 0.0510, 0.0509]},
+  {name = "trench_blue_high_fork_hi_ceiling", at = [4.7651, 6.7429, 0.6161], half = [0.0380, 0.2325, 0.0509]},
+  {name = "trench_blue_high_fork_lo_ceiling", at = [4.4861, 6.7429, 0.6161], half = [0.0380, 0.2325, 0.0509]},
+  {name = "trench_blue_high_leg_lo", at = [4.6256, 6.6380, 0.1000], half = [0.5969, 0.1524, 0.1000]},
+  {name = "trench_blue_high_leg_lo_riser", at = [4.6256, 6.6380, 0.3715], half = [0.0765, 0.1524, 0.3715]},
+  {name = "trench_blue_high_leg_lo_skirt_hi", at = [4.9523, 6.6380, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [29.963, 0.0]},
+  {name = "trench_blue_high_leg_lo_skirt_lo", at = [4.2989, 6.6380, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [-29.963, 0.0]},
+  {name = "trench_blue_high_tag", at = [4.6256, 7.4250, 0.8447], half = [0.0375, 0.1460, 0.1777]},
+  {name = "trench_blue_low_ceiling", at = [4.6256, 0.6817, 0.6161], half = [0.0765, 0.9017, 0.0509]},
+  {name = "trench_blue_low_leg_hi", at = [4.6256, 1.4310, 0.1000], half = [0.5969, 0.1524, 0.1000]},
+  {name = "trench_blue_low_leg_hi_riser", at = [4.6256, 1.4310, 0.2826], half = [0.0765, 0.1524, 0.2826]},
+  {name = "trench_blue_low_leg_hi_skirt_hi", at = [4.9523, 1.4310, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [29.963, 0.0]},
+  {name = "trench_blue_low_leg_hi_skirt_lo", at = [4.2989, 1.4310, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [-29.963, 0.0]},
+  {name = "trench_blue_low_tag", at = [4.6256, 0.6440, 0.8447], half = [0.0375, 0.1460, 0.1777]},
+  {name = "trench_red_high_ceiling", at = [11.9154, 7.5635, 0.6161], half = [0.0505, 0.5882, 0.0509]},
+  {name = "trench_red_high_cross_ceiling", at = [11.9154, 6.9244, 0.6161], half = [0.1015, 0.0510, 0.0509]},
+  {name = "trench_red_high_fork_hi_ceiling", at = [12.0549, 6.7429, 0.6161], half = [0.0380, 0.2325, 0.0509]},
+  {name = "trench_red_high_fork_lo_ceiling", at = [11.7759, 6.7429, 0.6161], half = [0.0380, 0.2325, 0.0509]},
+  {name = "trench_red_high_leg_lo", at = [11.9154, 6.6380, 0.1000], half = [0.5969, 0.1524, 0.1000]},
+  {name = "trench_red_high_leg_lo_riser", at = [11.9154, 6.6380, 0.3715], half = [0.0765, 0.1524, 0.3715]},
+  {name = "trench_red_high_leg_lo_skirt_hi", at = [12.2421, 6.6380, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [29.963, 0.0]},
+  {name = "trench_red_high_leg_lo_skirt_lo", at = [11.5887, 6.6380, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [-29.963, 0.0]},
+  {name = "trench_red_high_tag", at = [11.9154, 7.4250, 0.8447], half = [0.0375, 0.1460, 0.1777]},
+  {name = "trench_red_low_ceiling", at = [11.9154, 0.6817, 0.6161], half = [0.0765, 0.9017, 0.0509]},
+  {name = "trench_red_low_leg_hi", at = [11.9154, 1.4310, 0.1000], half = [0.5969, 0.1524, 0.1000]},
+  {name = "trench_red_low_leg_hi_riser", at = [11.9154, 1.4310, 0.2826], half = [0.0765, 0.1524, 0.2826]},
+  {name = "trench_red_low_leg_hi_skirt_hi", at = [12.2421, 1.4310, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [29.963, 0.0]},
+  {name = "trench_red_low_leg_hi_skirt_lo", at = [11.5887, 1.4310, 0.3327], half = [0.3003, 0.1524, 0.0200], turn = [-29.963, 0.0]},
+  {name = "trench_red_low_tag", at = [11.9154, 0.6440, 0.8447], half = [0.0375, 0.1460, 0.1777]},
+]

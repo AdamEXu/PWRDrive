@@ -7,7 +7,7 @@
 #   make run           launch the sandbox (top-down window, keyboard)
 #   make battleroom    launch the 6-robot 3v3 battleroom config
 #   make assets        build the CAD mesh cache (GLB -> OBJ) for the mesh/feed visuals
-#   make field         regenerate assets/field/rebuilt_2026.toml from the field CAD
+#   make field         regenerate assets/field/rebuilt_2026_v2.toml from the field CAD
 #   make lint          ruff check
 #   make format        ruff format + autofix
 
@@ -42,7 +42,7 @@ battleroom: ## launch the 6-robot 3v3 battleroom config
 assets: ## build the CAD mesh cache (GLB -> OBJ) for mesh/feed visuals
 	uv run python -m pwrdrive.assets.pipeline
 
-field: ## regenerate assets/field/rebuilt_2026.toml from the field CAD (single source of truth)
+field: ## regenerate assets/field/rebuilt_2026_v2.toml from the field CAD (single source of truth)
 	uv run python -m scripts.gen_field_from_cad
 
 lint: ## ruff check

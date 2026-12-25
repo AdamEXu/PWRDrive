@@ -83,6 +83,7 @@ from pwrdrive.config.models import ControlSource as ControlSourceKind
 from pwrdrive.config.models import MatchRules
 from pwrdrive.core import fouls
 from pwrdrive.core.drivetrain import SwerveDrivetrain
+from pwrdrive.core.field_plan import trench_legs
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.intake import IntakeSystem, PathState
 from pwrdrive.core.match import (
@@ -99,9 +100,8 @@ from pwrdrive.core.model import (
     INTAKE_RADIUS,
     build_model,
     intake_collider_pose,
-    our_intake_geoms,
     load_field,
-    trench_legs,
+    our_intake_geoms,
 )
 from pwrdrive.core.observe import Observation, ObservationModel
 from pwrdrive.core.randomize import DomainSample
@@ -1056,8 +1056,16 @@ class Sim:
         self._collect_intake_events(fuel_state_before, fuel_owner_before)
 
         # 5c) Balls that left the field go back to the human player. Before the chute
-        # policy, so one can be fed back the same tick it is recovered.
-        self._check_ejected(self._fuel.recover_out_of_bounds(self._data))
+        # policy: on the old field one can be fed back the same tick it is recovered, on the
+        # corrected one, which lets balls through at the floor, it takes the player a while.
+        empty = [not chute for chute in self._fuel.chutes]
+        at = self._fuel.positions(self._data).copy()
+        gone = self._fuel.recover_out_of_bounds(self._data)
+        self._check_ejected(gone, at)
+        if gone and self._field.opening_flats:
+            for end in (0, 1):
+                if empty[end] and self._fuel.chutes[end]:
+                    self._chute_cd[end] = max(self._chute_cd[end], self._chute_interval)
 
         # 6) Scripted human-player chute policy.
         self._chute_policy()
@@ -1217,6 +1225,10 @@ class Sim:
         gated.hold = controls.hold
         return gated
 
+    @property
+    def _chute_interval(self) -> int:
+        return max(1, int(round(self._config.chute.release_interval / TICK_DT)))
+
     def _chute_policy(self) -> None:
         """Scripted human-player chute release (DESIGN §3.6, task deliverable 4). While a
         chute is non-empty and an alliance robot is within `trigger_radius` of that outpost,
@@ -1226,7 +1238,6 @@ class Sim:
         if not cc.enabled or self._rng_chute is None:
             return
         np.maximum(self._chute_cd - 1, 0, out=self._chute_cd)
-        interval_ticks = max(1, int(round(cc.release_interval / TICK_DT)))
         outposts = self._field.raw.get("outposts", [])
         pose4 = self._robot_pose4()
         for outpost in (0, 1):
@@ -1247,14 +1258,14 @@ class Sim:
                     break
             if triggered:
                 self._fuel.release_chute(self._data, outpost, self._rng_chute)
-                self._chute_cd[outpost] = interval_ticks
+                self._chute_cd[outpost] = self._chute_interval
 
-    def _check_ejected(self, balls: list[int]) -> None:
+    def _check_ejected(self, balls: list[int], at: np.ndarray) -> None:
         if not self._match_running:
             return
         for ball in balls:
             tick, robot, at_hub = self._shooting.last_launch.pop(ball, (0, -1, False))
-            if robot >= 0:
+            if robot >= 0 and not fouls.through_the_outpost(self._foul_rules, *at[ball]):
                 fouls.ejected(self._fouls, self._foul_rules, 0, robot, int(self._sides[robot]),
                               (self._tick - tick) * TICK_DT, at_hub)  # fmt: skip
 
