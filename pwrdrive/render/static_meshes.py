@@ -160,13 +160,13 @@ def _plain_mesh_geoms(model: mujoco.MjModel) -> np.ndarray:
     is_mesh = model.geom_type == mujoco.mjtGeom.mjGEOM_MESH
     shown = model.geom_group < _DRAWN_GROUPS
     blended = _looks(model, np.arange(model.ngeom))[:, 3] < 1
-    if (blended & shown & ~is_mesh).any() or (model.mat_reflectance > 0).any():
-        return np.empty(0, np.intp)
     special = np.zeros(model.ngeom, bool)
     if model.nmat:
         fancy = (model.mat_texid >= 0).any(1) | (model.mat_emission > 0)
         special = (model.geom_matid >= 0) & fancy[model.geom_matid]
     taken = is_mesh & ~special & ~np.isin(model.geom_dataid, model.geom_dataid[is_mesh & special])
+    if (blended & shown & ~taken).any() or (model.mat_reflectance > 0).any():
+        return np.empty(0, np.intp)
     geoms = np.flatnonzero(taken & shown)
     return geoms[np.argsort(model.geom_dataid[geoms], kind="stable")]
 
@@ -228,6 +228,8 @@ class StaticMeshRenderer(mujoco.Renderer):
     def render(self) -> np.ndarray:
         if not len(self._geoms):
             return super().render()
+        if self._depth_rendering or self._segmentation_rendering:
+            raise NotImplementedError("StaticMeshRenderer draws colour pictures only")
         self._gl_context.make_current()
         mujoco.mjr_render(self._rect, self._scene, self._mjr_context)
         self._draw_meshes()

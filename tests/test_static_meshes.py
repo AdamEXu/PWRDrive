@@ -128,11 +128,13 @@ def test_a_model_with_shadows_keeps_the_lists_unless_the_caller_turns_them_off()
         assert _pixels_apart(flat.render().astype(int), lists.render().astype(int)) < 40
 
 
-@pytest.mark.parametrize("why", ["reflective material", "clear primitive"])
+@pytest.mark.parametrize("why", ["reflective material", "clear primitive", "clear textured mesh"])
 def test_scenes_that_need_mujocos_order_keep_the_lists(why):
     model, _ = _model()
     if why == "reflective material":
         model.mat_reflectance[model.mat("steel").id] = 0.5
+    elif why == "clear textured mesh":
+        model.mat_rgba[model.mat("grid").id, 3] = 0.5
     else:
         model.geom_rgba[model.ngeom - 1, 3] = 0.5
     with StaticMeshRenderer(model, 240, 320) as renderer:
