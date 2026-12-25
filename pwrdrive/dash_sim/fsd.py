@@ -398,6 +398,9 @@ class FsdController:
             out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
             return Ack.NOT_ALLOWED
         if drive == Drive.HUMAN and self._kept(asked, inp):
+            if self.pending is not None and self.pending.source == Source.CMD:
+                self.why = "a newer fsd.goto"
+                self._answer_pending(Ack.NOT_ALLOWED, out)
             return Ack.APPLIED
         target = self._fitted(asked)
         if drive == Drive.HUMAN:

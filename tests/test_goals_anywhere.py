@@ -468,6 +468,15 @@ def test_a_yank_while_an_engage_is_pending_cancels_it(stick):
     assert not bench.ctl.engaged and [a for _, a in bench.acks] == [[81, Ack.NOT_ALLOWED]]
 
 
+def test_a_goal_kept_while_the_stick_is_held_takes_the_place_of_a_pending_one():
+    bench = Bench(refuses=False, latency=0.1)
+    bench.loop(cmds=[("fsd.goto", 1400, 500)])
+    bench.loop(stick=Stick(0.3, 0.0), cmds=[("fsd.goto", 1200, 500)])
+    bench.run(0.5)
+    assert not bench.ctl.engaged
+    assert [a[1] for _, a in bench.acks] == [Ack.NOT_ALLOWED, Ack.APPLIED]
+
+
 def test_an_engage_with_a_driving_button_held_is_handed_over():
     bench = Bench(refuses=False)
     bench.run(0.2, stick=Stick(button=True))
