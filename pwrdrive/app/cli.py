@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.app import collector
 from pwrdrive.app.pacing import Pacer
 from pwrdrive.config import Config, load_config, render_meshes_explicit
 from pwrdrive.config.models import ControlSource as ControlSourceKind
@@ -1159,6 +1160,7 @@ def run_windowed(
     panel_surf = None
     running = True
     frame_i = 0
+    collector.settle()
     pacer = Pacer()
     try:
         while running:
@@ -1187,6 +1189,7 @@ def run_windowed(
                                 self_driving.reset()
                             elif trigger is not None:
                                 trigger.reset()
+                            collector.settle()
                         sim.start_match()
                     elif key == pygame.K_r:
                         # Full reset: reseed back to PRE-MATCH (re-arms M). Deterministic —
@@ -1198,6 +1201,7 @@ def run_windowed(
                             self_driving.reset()
                         elif trigger is not None:
                             trigger.reset()
+                        collector.settle()
                     elif key == pygame.K_t and self_driving is not None:
                         self_driving.toggle()
                     elif key == pygame.K_c:
@@ -1326,6 +1330,7 @@ def run_windowed(
             pacer.tick(TICK_HZ)
             frame_i += 1
     finally:
+        collector.release()
         recorder.close()
         if nt_server is not None:
             nt_server.close()
