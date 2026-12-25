@@ -248,10 +248,10 @@ def test_the_post_is_between_the_opponent_and_its_hub(rig):
     g = rig.pilot.goals
     flip = (lambda x, y: (g.length - x, g.width - y)) if g.red else (lambda x, y: (x, y))
     for at in ((8.27, 2.0), (10.0, 6.0), (14.0, 4.0), (15.5, 1.5)):
-        post = g.post(*flip(*at))
+        post = g.post(flip(6.0, 5.5), *flip(*at))
         x, y = flip(*post.xy)
         assert 0.5 < math.hypot(x - at[0], y - at[1]) < 2.3
-        late = flip(*g.post(*flip(*at), climbs=True).xy)
+        late = flip(*g.post(flip(6.0, 5.5), *flip(*at), climbs=True).xy)
         assert g.length - late[0] >= 3.7
         assert g.field.clearance(*post.xy) >= 0.6
 

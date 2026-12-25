@@ -469,12 +469,12 @@ class Pilot:
 
     def _stand_in_the_way(self, state, x: float, y: float) -> Goal:
         if int(state.match.match_state) == 1:  # the centre line is closed, G403
-            return self._post or Goal(Kind.POST, *self.field.make_room(x, y))
+            return self._post or Goal(Kind.POST, *self.field.make_room(x, y, (x, y)))
         them = state.robot_pose[self._theirs, :2].astype(float)
         held = np.asarray(state.robot_hopper)[self._theirs]
         self._mark = self.goals.mark((x, y), them, held, self._mark)
         climbs = float(state.match.elapsed) > shifts.END - TOWER_S
-        return self.goals.post(*map(float, them[self._mark]), climbs)
+        return self.goals.post((x, y), *map(float, them[self._mark]), climbs)
 
     def _until_open(self, flight: float) -> float:
         hub, way = self.now, min(self._way, self._quick)

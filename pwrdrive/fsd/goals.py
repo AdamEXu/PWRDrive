@@ -311,8 +311,8 @@ class Goals(Passes):
             price[keep] -= STAY_MARK
         return int(np.argmin(price))
 
-    def post(self, x: float, y: float, climbs: bool = False) -> Goal:
-        """Where a robot stands in the way of an opponent at (x, y), between it and its hub.
+    def post(self, start, x: float, y: float, climbs: bool = False) -> Goal:
+        """Where a robot at `start` stands between an opponent at (x, y) and that robot's hub.
         `climbs`: it may be at its tower, where nobody touches it."""
         x0, y0, x1, y1 = self.hubs[0 if self.red else 1]
         hx, hy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
@@ -322,11 +322,11 @@ class Goals(Passes):
         gap = min(POST_GAP, POST_SHARE * d)
         for aside in POST_ASIDE:
             spot = self.field.make_room(x + gap * math.cos(way + aside),
-                                        y + gap * math.sin(way + aside))  # fmt: skip
+                                        y + gap * math.sin(way + aside), start)  # fmt: skip
             near_tower = climbs and self.depth(spot[0]) > self.length - THEIR_TOWER
             if self.field.clearance(*spot) >= NEED and not near_tower:
                 return Goal(Kind.POST, *spot)
-        return Goal(Kind.POST, *self.field.make_room(hx - out * POST_BEHIND, hy))
+        return Goal(Kind.POST, *self.field.make_room(hx - out * POST_BEHIND, hy, start))
 
     def score(self, start, heading, robots, dist, avoid=(), keep: Goal | None = None) -> Goal:
         xy = np.array(self.spots)
