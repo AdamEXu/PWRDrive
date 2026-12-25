@@ -165,6 +165,7 @@ def test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned():
     for pose, vx in (((2.8, 2.4, 0.0), 2.5), ((13.741, 5.669, math.pi), -2.5)):
         hits = Hits(_sim(pose))
         hits.drive((vx, 0.0, 0.0), ticks=100)
+        assert hits.seen, "the crossing was no hit"
         _, _, closing, before = hits.seen[-1]
         travelled = abs(float(before.robot_pose[0, 0]) - pose[0])
         assert travelled == pytest.approx(2.011, abs=0.02), "coming off the crest"

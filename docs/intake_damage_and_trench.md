@@ -493,6 +493,8 @@ which every hit was written down and nothing broke:
 Played as it is on 240 other seeds, 9.1% [7.6, 10.6] break in 2D. In 46 matches in MuJoCo, hits
 written down in the same way, it is 8.0% [4.7, 12.0], and 6.2% [3.6, 9.1] in 2D on the same seeds.
 One in 12 is 8.3%. Intervals are 95%, over matches.
+How hard they drive matters most: in 48 matches each, 0.7% [0, 1.7] at strength 0.2 and 19%
+[15, 24] at 1.0.
 
 **Hits add up.** A break takes 3 to 6 hits that count, the hardest one of 2.3 to 3.5 m/s. Hits that
 do less than 0.1 each make up 5% of it: ordinary bumps do not break an arm, a few hard ones do. A

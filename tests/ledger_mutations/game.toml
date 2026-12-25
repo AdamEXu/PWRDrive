@@ -705,10 +705,10 @@ breaks = "a tap with hardly any impulse costs something"
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''            mujoco.mj_step(self._model, self._data)
+old = '''        self._advance_physics(effective)
 
         # Clear applied forces'''
-new = '''            mujoco.mj_step(self._model, self._data)
+new = '''        self._advance_physics(effective)
         self._pre_vel3, self._pre_omega3, self._pre_xpos = self._robot_twist()
 
         # Clear applied forces'''

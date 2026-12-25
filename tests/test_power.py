@@ -265,7 +265,7 @@ def _sim() -> Sim:
         seed=0,
         match=MatchConfig(practice_mode=True),
         fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
-        robots=(RobotEntry(name="r0", start_pose=(2.0, 4.0, 0.0)),),
+        robots=(RobotEntry(name="r0", start_pose=(5.9, 4.0, 0.0)),),
     )
     sim = Sim(cfg)
     sim.reset(0)
@@ -275,7 +275,7 @@ def _sim() -> Sim:
 def _run(wrist_cmd: int, intake: bool, ticks: int = 120):
     sim = _sim()
     c = Controls.zeros(1)
-    c.chassis[0] = (3.5, 0.0, 0.0)
+    c.chassis[0] = (2.0, 0.0, 0.0)
     c.wrist_cmd[0] = wrist_cmd
     c.intake_active[0] = intake
     amps, bus = [], []
