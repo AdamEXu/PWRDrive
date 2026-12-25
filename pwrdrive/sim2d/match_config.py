@@ -101,7 +101,7 @@ def _shooter(config: Config) -> mg.Shooter:
         eject_foul=s.policy is ShotPolicy.MISS_EJECT, exit_speed=r.exit_speed,
         exit_jitter=r.exit_speed_jitter, exit_lateral=r.exit_lateral_jitter,
         cos=math.cos(up), sin=math.sin(up), tan=math.tan(up),
-        firm=aiming.FIRM, past=aiming.PAST,
+        firm=aiming.FIRM, past=aiming.PAST, lowest=aiming.LOWEST,
     )  # fmt: skip
 
 
