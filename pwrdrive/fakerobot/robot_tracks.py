@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import combinations
 
 import numpy as np
 
@@ -23,6 +24,7 @@ FULL_TURN = 2 * math.pi
 COASTING_S = 0.15
 MAX_VOTES = 15
 MIN_GAP = 0.5  # m, no two robots' centres come this close
+TOUCHING = 0.9  # m between the centres of two robots pressed together
 TWO_VIEWS = 1.2  # m, two cameras' views of one robot lie no farther apart
 OTHERS = 5  # robots on the field besides ours
 STRAY_DENSITY = 0.03  # 1/m^2, detections that fit no track though every robot has one
@@ -55,6 +57,7 @@ class Memory:
     period: float = 0.0  # 0: no heading
     heading_t: float = -math.inf
     robot: int = -1  # of the last detection
+    beside: set[int] = field(default_factory=set)  # tracks that one camera saw in the same frame
 
     def alliance(self, needed: int) -> int:
         if abs(self.votes) < needed:
@@ -119,7 +122,12 @@ class SightTracker(RobotTracker):
 
     def update(self, dets: list[BumperDetection], t: float) -> list[RobotTrack]:
         self._seen_by: dict[int, set[int]] = {}
-        return super().update(dets, t)
+        tracks = super().update(dets, t)
+        for (a, by_a), (b, by_b) in combinations(self._seen_by.items(), 2):
+            if by_a & by_b:
+                self.memory[a].beside.add(b)
+                self.memory[b].beside.add(a)
+        return tracks
 
     def _fuse(self, dets: list[BumperDetection]) -> list[BumperDetection]:
         """One camera may read the colour of a robot that another one only makes out."""
@@ -166,10 +174,7 @@ class SightTracker(RobotTracker):
             score = -far - math.log(det)
             if far < self.cfg.gate_chi2 and score > best_score:
                 best, best_score = tr, score
-        best = best or self._second_view(d, claimed)
-        if best is not None:
-            self._seen_by.setdefault(best.track_id, set()).add(d.camera)
-        return best
+        return best or self._second_view(d, claimed)
 
     def _second_view(self, d: BumperDetection, claimed: set[int]) -> RobotTrack | None:
         """The robot another camera has just seen, if this can be a view of it too."""
@@ -206,6 +211,7 @@ class SightTracker(RobotTracker):
     def _remember(self, tr: RobotTrack, d: BumperDetection, t: float) -> None:
         m = self.memory[tr.track_id]
         m.robot = d.robot
+        self._seen_by.setdefault(tr.track_id, set()).add(d.camera)
         if d.colour:
             step = 1 if d.colour == c.Alliance.RED else -1
             m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + step))
@@ -228,18 +234,27 @@ class SightTracker(RobotTracker):
 
     def _merge(self, t: float, now: dict[int, RobotTrack] | None = None) -> None:
         """Two cameras' views of one robot can start a track each, which close in on each other
-        later. Tracks closer than two robots can be are one robot. When their colours differ, one
-        of them has gone over to the other's robot: the one seen in its colour last stays, or the
-        one seen in it more often."""
+        later. Tracks closer than MIN_GAP are one robot. Those closer than TOUCHING are too if both
+        are seen now, both are known by one colour and no camera ever saw both at once. When
+        their colours differ, one of them has gone over to the other's robot: the one seen in its
+        colour last stays, or the one seen in it more often."""
         at = {tr.track_id: (now or {}).get(tr.track_id, tr).pos for tr in self.tracks}
         kept: list[RobotTrack] = []
         for tr in sorted(self.tracks, key=lambda tr: tr.track_id):
             m = self.memory[tr.track_id]
             for k, old in enumerate(kept):
-                if np.linalg.norm(at[old.track_id] - at[tr.track_id]) >= MIN_GAP:
-                    continue
                 other = self.memory[old.track_id]
                 colour, known = (q.alliance(self.c.colour_votes) for q in (m, other))
+                alike = (
+                    colour
+                    and colour == known
+                    and t - min(tr.t_meas, old.t_meas) <= COASTING_S
+                    and old.track_id not in m.beside
+                    and tr.track_id not in other.beside
+                )
+                near = TOUCHING if alike else MIN_GAP
+                if np.linalg.norm(at[old.track_id] - at[tr.track_id]) >= near:
+                    continue
                 if not (known and colour and known != colour):
                     self._absorb(old, tr)
                     break
@@ -270,6 +285,7 @@ class SightTracker(RobotTracker):
         old.n_updates = max(old.n_updates, new.n_updates)
         m.exist = max(m.exist, other.exist)
         m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + other.votes))
+        m.beside |= other.beside
         if other.heading_t > m.heading_t:
             m.heading, m.spin = other.heading, other.spin
             m.period, m.heading_t = other.period, other.heading_t
