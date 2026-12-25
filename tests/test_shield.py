@@ -10,20 +10,23 @@ from pwrdrive.learned_driving.arena_config import (
     ArenaRandomization,
     Lineup,
 )
-from pwrdrive.learned_driving.arena_kernel import OBS_PAST, OBS_TRACKS
+from pwrdrive.learned_driving.arena_kernel import OBS_HINT, OBS_PAST, OBS_TRACKS
 from pwrdrive.learned_driving.config import Outcome, seeds_for
 from pwrdrive.learned_driving.geometry import in_lane_box
 from pwrdrive.learned_driving.human_config import game
+from pwrdrive.learned_driving.human_population import V3
 from pwrdrive.learned_driving.kernel import (
     OBS_GAP,
     OBS_LIMITS,
     OBS_POS,
     OBS_PREV,
+    OBS_TIME,
     OBS_VEL,
     VEL_SCALE,
 )
 from pwrdrive.learned_driving.shield import (
     LEGACY,
+    LIGHT,
     PARTNER_HARD_MPS,
     Intervention,
     Shield,
@@ -32,6 +35,7 @@ from pwrdrive.learned_driving.shield import (
     _protected,
     _square_yaw,
     closing_speed,
+    config_for,
     hard_partner_hit,
 )
 
@@ -230,3 +234,62 @@ def test_a_partner_ahead_matters_only_for_a_hard_hit(env):
     want = slow[:, OBS_PREV : OBS_PREV + 3].copy()
     np.testing.assert_array_equal(kinds(robot_ahead(slow, 1.2), want),
                                   kinds(robot_ahead(slow, 30.0), want))  # fmt: skip
+
+
+def test_a_driver_trained_against_the_filter_gets_the_light_one():
+    assert config_for(V3.parent / "v5" / "driver.npz") is LIGHT
+    assert config_for(V3 / "driver.npz") == ShieldConfig()
+
+
+def test_the_light_filter_still_drives_an_idle_driver_to_its_target(env):
+    driven, _ = idle(env, LIGHT)
+    assert (driven == Outcome.ARRIVED).mean() > 0.7
+    assert (driven == Outcome.HIT_STRUCTURE).sum() == 0
+
+
+def test_the_light_filter_leaves_the_drivers_turning_alone_near_a_passage(env):
+    field = env.field.arrays
+    obs = moving(start(env)[:, 0].copy(), 1.0)
+    obs = obs[[near_a_passage(field, o) for o in obs]]
+    assert len(obs) > 0
+    want = obs[:, OBS_PREV : OBS_PREV + 3].copy()
+    want[:, 2] = 0.5
+    squared, _ = Shield(field).filter(obs, want)
+    left, kinds = Shield(field, LIGHT).filter(obs, want)
+    assert (np.abs(squared[:, 2] - want[:, 2]) > 1e-3).any()
+    free = kinds == Intervention.NONE
+    assert free.any()
+    np.testing.assert_allclose(left[free], want[free], atol=1e-6)
+
+
+def test_a_partner_driving_into_us_is_no_reason_for_the_light_filter_to_step_in(env):
+    slow = moving(open_space(env), 0.4)
+    want = slow[:, OBS_PREV : OBS_PREV + 3].copy()
+    o = robot_ahead(slow, 1.2)
+    o[:, OBS_TRACKS + 5] = -3.0 / VEL_SCALE
+    field = env.field.arrays
+    alone = Shield(field, LIGHT).filter(robot_ahead(slow, 30.0), want)[1]
+    free = alone == Intervention.NONE
+    assert free.sum() >= 3
+    assert (Shield(field).filter(o, want)[1][free] != Intervention.NONE).all()
+    np.testing.assert_array_equal(Shield(field, LIGHT).filter(o, want)[1], alone)
+
+
+def test_the_light_filter_hands_back_once_the_drivers_own_command_is_safe(env):
+    obs = open_space(env)
+    far = obs[:, OBS_HINT + 3] * 10.0 > 2.0 * LIGHT.finish_path
+    obs = obs[far]
+    assert len(obs) > 0
+    obs[:, OBS_TIME] = 0.5
+    want = np.zeros((len(obs), 3), np.float32)
+    want[:, :2] = 0.3 * obs[:, OBS_HINT : OBS_HINT + 2]
+    shield = Shield(env.field.arrays, replace(LIGHT, planner_stall_s=0.0))
+    shield.filter(obs, want)
+    shield.states["escalated"] = 1e-9
+    held = []
+    for _ in range(round(3.0 / shield.params.period)):
+        shield.filter(obs, want)
+        held.append(shield.states["escalated"] > 0.0)
+    held = np.array(held)
+    assert held[: round(LIGHT.fallback_s / shield.params.period) - 1].all()
+    assert not held[-1].any()

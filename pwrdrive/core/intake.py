@@ -298,7 +298,7 @@ class IntakeSystem:
         self._shot_exit = np.zeros(self._n, dtype=bool)
         self._feed_dry = np.zeros(self._n, dtype=np.int32)
 
-        self.flows = np.array([not config.stores_balls(i) for i in range(self._n)])
+        self.flows = np.array([not config.stores_balls(i) for i in range(self._n)], dtype=bool)
         self._ran_loaded = np.zeros(self._n, dtype=bool)
         self._stopped_loaded = np.zeros(self._n, dtype=bool)
 

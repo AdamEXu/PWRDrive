@@ -9,7 +9,7 @@ profiles = [2024]
 # those that stay around their own side.
 places = [
   { kind = "score", box = [1.4, 4.6, 1.9, 6.5], weight = 48, local = 44 },
-  { kind = "score", box = [1.5, 7.2, 2.4, 7.7], weight = 24, local = 20 },
+  { kind = "score", box = [1.5, 7.2, 2.4, 7.7], weight = 24, local = 20, points = 0.4 },
   { kind = "score", box = [1.6, 3.2, 3.2, 7.0], weight = 16, local = 28 },
   { kind = "score", box = [1.2, 6.5, 2.0, 7.6], weight = 12, local = 8 },
   { kind = "pickup", box = [14.9, 0.7, 15.9, 2.2], weight = 74, local = 16 },
@@ -53,6 +53,17 @@ name = "stage zone"  # corners read off figure 5-5, to about 0.1 m
 who = "either"
 left = [0.0, 20.0]
 shape = [[2.85, 3.85], [5.60, 2.26], [5.87, 2.41], [5.87, 5.80], [5.60, 5.95], [2.85, 4.36]]
+
+# 2024 Game Manual, Table 6-2: a NOTE in the SPEAKER 2 in teleop, 5 AMPLIFIED, in the AMP 1.
+# Per speaker visit by level: a GUESS at the AMPLIFIED share. The amp place pays 1 of 2.5.
+[scoring]
+settle = [0.5, 1.5]  # GUESS: s to line up again after a shove
+slow = 0.8  # m/s; faster than this, or touched by an opponent, it cannot score
+off = 0.6  # m from its spot at which the stop pauses; at twice this it drives back
+press_room = 1.6  # m between centres at which an opponent hinders it
+switch = [0.2, 0.6]  # chance of choosing another place once hindered for longer than its patience
+points = [2.0, 2.3, 2.6]
+fouls = [2, 5]  # FOUL, TECH FOUL
 
 # Tuned by `human_fit tune`, written by `human_fit apply`.
 [habits]

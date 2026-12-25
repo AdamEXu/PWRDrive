@@ -1,5 +1,8 @@
 # sim2d — a planar coarsening of the MuJoCo simulator
 
+This is the older `Sim2D`. The one measured against MuJoCo and used by the trainers' arena is in
+[sim2d_from_mujoco.md](sim2d_from_mujoco.md).
+
 `pwrdrive/sim2d/` is a planar, massively-batched swerve simulator for **policy
 pretraining**. Its purpose is throughput; its constraint is that it must be a *coarsening*
 of the MuJoCo sim, not a second physics.

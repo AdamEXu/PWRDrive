@@ -10,7 +10,13 @@ on validation seeds that start beyond those the evaluation command uses by defau
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    from . import gpu_lock
+
+    gpu_lock.require()
+
 import argparse
+import io
 import json
 import time
 from dataclasses import dataclass
@@ -20,10 +26,11 @@ import mlx.core as mx
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
-from .config import MAX_OTHERS, EnvConfig, Outcome, Scenario, seeds_for
+from . import mirror
+from .config import MAX_OTHERS, TRAIN_RUNS, EnvConfig, Outcome, Scenario, seeds_for
 from .env import DEFAULT_THREADS, DriveEnv
 from .evaluate import run_episodes, summarize
-from .field import DEFAULT_FIELD, REPO_ROOT
+from .field import DEFAULT_FIELD
 from .policy import (
     EGO_SIZE,
     OTHER_SIZE,
@@ -35,7 +42,7 @@ from .policy import (
     normalize,
 )
 
-RUNS = REPO_ROOT / "runs" / "learned_driving" / "train"
+RUNS = TRAIN_RUNS
 OPEN_FIELD = DEFAULT_FIELD.with_name("open.toml")
 REWARD_SCALE = 0.1
 # Inputs that never vary in an early stage, such as obstacle vectors on the open field, must
@@ -229,9 +236,9 @@ class Trainer:
         tree = {**self.params, "m": self.m, "v": self.v, "norm": {"mean": mean, "std": std}}
         flat = {k.replace(".", "/"): np.asarray(v) for k, v in tree_flatten(tree)}
         meta = json.dumps({**self.meta, "norm_count": self.norm.count})
-        tmp = self.dir / f"{name}.tmp.npz"
-        np.savez(tmp, meta=meta, **flat)
-        tmp.replace(self.dir / f"{name}.npz")
+        data = io.BytesIO()
+        np.savez(data, meta=meta, **flat)
+        mirror.put(self.dir / f"{name}.npz", data.getvalue())
 
     @property
     def stage(self) -> Stage:
