@@ -34,8 +34,8 @@ from pwrdrive.learned_driving.arena_config import (
 )
 from pwrdrive.learned_driving.arena_policy import ArenaPolicy
 from pwrdrive.learned_driving.config import TICK
-from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, REPO_ROOT, load_field
-from pwrdrive.learned_driving.geometry import keepout_gap, push_to_free, route, route_table, wrap
+from pwrdrive.learned_driving.field import REPO_ROOT, load_field
+from pwrdrive.learned_driving.geometry import keepout_gap, push_to_free, wrap
 from pwrdrive.learned_driving.human_config import KINDS, game
 from pwrdrive.learned_driving.shield import (
     PARTNER_HARD_MPS,
@@ -47,6 +47,7 @@ from pwrdrive.learned_driving.shield import (
 
 from . import kernel
 from .contract import ENGAGE_CONTACT_S
+from .reach import Reach
 
 DEFAULT_DRIVER = REPO_ROOT / "runs" / "learned_driving" / "v3" / "driver.npz"
 GAMES = ("2026", "2025")
@@ -62,10 +63,7 @@ DOCK_MPS = 1.0
 DOCK_TURN = 2.5  # 1/s
 DOCK_REST_M = 0.02
 CIRCLE_RADPS = 3.0
-ADJUST_M = 0.5  # a target is moved at most this far to fit the robot
-FIT_M = LANE_CLEARANCE  # m of bumper gap our robot needs where it stands
-NO_ROUTE = 1e8  # route cost at and above which there is none
-STAGE_M = (1.4, 1.8, 2.4)  # m from a covered target, nearest first, where our robot waits
+STAGE_GAP = 0.2  # m kept, however both are turned, to the robots standing where ours waits
 STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # 2026 Game Manual G303 D-E: BUMPERS overlap the ROBOT STARTING LINE without touching a BUMP.
@@ -204,6 +202,7 @@ class SimWorld:
         kernel.quiet(self.state)
         self.obs = obs[0, :1].copy()
         self.scratch = kernel.scratch()
+        self.reach = Reach(self.F, float(self.w["half"][0]))
         self.own = np.array([seed ^ 0x5DEECE66D], np.uint64)
         self.start_order = np.random.default_rng(seed).permutation(len(STARTING_YS))
         self.to_start()
@@ -291,9 +290,10 @@ class SimWorld:
             self.pending = (x, y, wrap(float(yaw)))
 
     def trip_to(self, x: float, y: float, yaw: float | None) -> None:
-        """In FSD, drive to (x, y), docking at rest there; heading `yaw`, or the present one."""
+        """In FSD, drive to (x, y), docking at rest there; heading `yaw`, or the one nearest to
+        the present one that there is room for."""
         if yaw is None:
-            yaw = float(self.w["yaw"][0])
+            yaw = self.reach.turned(x, y, float(self.w["yaw"][0]))
         self.trip = (float(x), float(y), wrap(float(yaw)))
         self._drive_to(self.trip)
 
@@ -306,40 +306,18 @@ class SimWorld:
     def plan(self) -> Plan:
         return Plan(self.target, self.trip is not None, self.hold, self.mode == Mode.FSD)
 
-    def fits(self, x: float, y: float) -> bool:
-        """Whether our robot fits at (x, y), square to the field: FIT_M of bumper gap to every
-        structure, the field's edge and every bump it cannot cross."""
-        return keepout_gap(self.F, x, y, 0.0, float(self.w["half"][0])) >= FIT_M - 1e-9
+    def adjust(self, x: float, y: float, yaw: float | None = None) -> tuple[float, float]:
+        """The spot nearest to (x, y) that our robot can get to from where it is and stand on,
+        turned to `yaw`; None: as it likes."""
+        return self.reach.nearest(self.pose()[:2], x, y, yaw)
 
-    def adjust(self, x: float, y: float) -> tuple[float, float]:
-        """The nearest point where our robot `fits`, if one is within ADJUST_M; else (x, y). A
-        target on a bump our robot cannot cross moves off it this way or not at all."""
-        if self.fits(x, y):
-            return x, y
-        for r in np.arange(0.01, ADJUST_M + 1e-9, 0.01):
-            best = None
-            for a in np.linspace(0.0, 2.0 * math.pi, 72, endpoint=False):
-                px, py = x + r * math.cos(a), y + r * math.sin(a)
-                if self.fits(px, py):
-                    gap = keepout_gap(self.F, px, py, 0.0, float(self.w["half"][0]))
-                    if best is None or gap > best[0]:
-                        best = (gap, px, py)
-            if best is not None:
-                return best[1], best[2]
-        return x, y
-
-    def route_ok(self, x: float, y: float) -> bool:
-        """Whether our robot can get to (x, y): it `fits` there and a route leads there."""
-        if self.route_closed or not self.fits(x, y):
-            return False
-        return self.route_cost(x, y) < NO_ROUTE
+    def route_ok(self, x: float, y: float, yaw: float | None = None) -> bool:
+        """Whether our robot can get to (x, y) and stand there."""
+        return not self.route_closed and self.reach.ok(self.pose()[:2], x, y, yaw)
 
     def route_cost(self, x: float, y: float) -> float:
         """Our robot's route cost from where it is to (x, y), metres at its top speed."""
-        table = np.empty(NAV_MAX)
-        route_table(self.F, x, y, table)
-        w = self.w
-        return route(self.F, table, float(w["x"][0]), float(w["y"][0]), x, y)[0]
+        return self.reach.cost(self.pose()[:2], x, y)
 
     def covered(self, x: float, y: float) -> bool:
         """Whether another robot stands on (x, y), slower than STANDING_MPS."""
@@ -350,26 +328,15 @@ class SimWorld:
                 return True
         return False
 
-    def staging(self, x: float, y: float, yaw: float) -> tuple[float, float, float]:
-        """Where our robot waits for a covered target: the nearest point to it, STAGE_M out,
-        where it fits and stands clear of every other robot, facing as the target asks."""
+    def beside(self, x: float, y: float, yaw: float | None = None) -> tuple[float, float]:
+        """Where our robot waits while another stands on (x, y): the nearest spot clear of every
+        robot that stands."""
         w = self.w
-        x0, y0 = float(w["x"][0]), float(w["y"][0])
-        best, at = math.inf, (x, y)
-        for r in STAGE_M:
-            for a in np.linspace(0.0, 2.0 * math.pi, 24, endpoint=False):
-                px, py = x + r * math.cos(a), y + r * math.sin(a)
-                if not self.fits(px, py):
-                    continue
-                room = min((math.hypot(w["x"][j] - px, w["y"][j] - py)
-                            - math.sqrt(2.0) * (w["half"][0] + w["half"][j])
-                            for j in range(1, int(w["n"]))), default=math.inf)  # fmt: skip
-                d = math.hypot(px - x0, py - y0)
-                if room > 0.2 and d < best:
-                    best, at = d, (px, py)
-            if best < math.inf:
-                break
-        return (*at, yaw)
+        still = [j for j in range(1, int(w["n"]))
+                 if math.hypot(w["vx"][j], w["vy"][j]) < STANDING_MPS]  # fmt: skip
+        robots = np.column_stack((w["x"][still], w["y"][still])).astype(float)
+        room = math.sqrt(2.0) * 2.0 * float(w["half"][: int(w["n"])].max()) + STAGE_GAP
+        return self.reach.nearest(self.pose()[:2], x, y, yaw, robots, room)
 
     def park(self, j: int, x: float, y: float) -> None:
         """Robot `j` stops dead at (x, y), for a scenario; `unpark` lets it go again."""
@@ -389,9 +356,11 @@ class SimWorld:
         """Section 11.4's engage check on FSD's first plan from here, to `target` or on its own
         play: "" if it passes, else why not."""
         if target is not None:
-            if not self.route_ok(target[0], target[1]):
+            if not self.route_ok(*target):
                 return "no route"
-            yaw = float(self.w["yaw"][0]) if target[2] is None else target[2]
+            yaw = target[2]
+            if yaw is None:
+                yaw = self.reach.turned(target[0], target[1], float(self.w["yaw"][0]))
             target = (target[0], target[1], wrap(yaw))
         else:
             target = self._next_play()
@@ -427,6 +396,8 @@ class SimWorld:
         twin.live = False
         twin.set_mode(Mode.FSD)
         twin.engage_check((self.F.length / 2, self.F.width / 2, None), True)
+        twin.adjust(0.0, 0.0, 0.8)
+        twin.beside(self.F.length / 2, self.F.width / 2)
         x, y, *_ = twin.pose()
         twin.trip_to(x + 0.05, y, None)
         for _ in range(2 * self.dt_ticks):
@@ -440,8 +411,6 @@ class SimWorld:
         S, F, K = self.state, self.F, self.K
         live = self.live and self.mode == Mode.HUMAN
         if int(self.w["tick"]) % self.dt_ticks == 0:
-            if self.mode == Mode.FSD and self.trip is not None:
-                self._wait_if_covered()
             if self.mode in DRIVEN:
                 plan = self.plan()
                 states = None if self.shield is None or not plan.shield else self.shield.states
@@ -458,15 +427,6 @@ class SimWorld:
         if self.mode in DRIVEN and 0.0 <= self.dwell_until <= self.now:
             self._drive_to(self._next_play())
         return event
-
-    def _wait_if_covered(self) -> None:
-        """Wait at a staging pose while another robot stands on the trip's target; go on to the
-        target once it clears."""
-        covered = self.covered(self.trip[0], self.trip[1])
-        if covered and self.target == self.trip:
-            self._drive_to(self.staging(*self.trip))
-        elif not covered and self.target != self.trip:
-            self._drive_to(self.trip)
 
     def pose(self) -> tuple[float, float, float, float, float, float]:
         w = self.w

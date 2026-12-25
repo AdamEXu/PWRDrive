@@ -19,7 +19,7 @@ class FakePlanner:
         self.refuse = ""
         self.checks = []
 
-    def adjust(self, x, y):
+    def adjust(self, x, y, yaw):
         return x, y
 
     def route_ok(self, target):

@@ -37,6 +37,7 @@ class Scenario:
     cycle: str
     steps: list[At]
     about: str = ""
+    refuses: bool = False  # `Options.refuses`
     nonce: int = NONCE0
     done: int = 0
     targets: list[tuple[float, float]] = field(default_factory=list)
@@ -241,7 +242,9 @@ def _refusals() -> Scenario:
         At(4.0, send(c.FSD_GOTO, "12.40", "3.05"), "not integers: 2"),
         At(4.98, stick(Stick(0.4, 0.0), 0.06)),
         At(5.0, tap(3.0), "stick at 40%: 1"),
-        At(7.0, send(c.FSD_GOTO, 462, 403), "into a hub, no route: 6"),
+        At(6.9, close_route()),
+        At(7.0, tap(3.0), "no route to anywhere: 6"),
+        At(8.0, open_route()),
         At(9.0, latency(0.4)),
         At(9.0, tap(3.0), "no first plan within ENGAGE_CHECK_S: 6"),
         At(10.0, latency(0.0)),
@@ -256,7 +259,7 @@ def _refusals() -> Scenario:
         At(19.2, send_as(1, None, c.FSD_CLEAR), "wrong boot_id: 4"),
         At(19.4, send_as(0, None, c.FSD_CLEAR), "a nonce seen before: 1"),
         At(19.6, send("fsd.warp"), "unknown: 3"),
-    ], "every refusal of section 11.4, ack 6 included")  # fmt: skip
+    ], "every refusal of section 11.4, ack 6 included", refuses=True)  # fmt: skip
 
 
 def _no_route() -> Scenario:
@@ -280,8 +283,8 @@ def _covered() -> Scenario:
         At(2.5, park_on_target(), "a robot stands on the target: ours waits beside it"),
         At(5.0, unpark(), "the target clears: REACHED"),
         At(11.0, tap(3.0)),
-        At(11.5, park_on_target(), "still covered GOTO_SETTLE_S on: NO_ROUTE"),
-        At(16.0, unpark()),
+        At(11.5, park_on_target(), "covered for longer: ours waits on"),
+        At(18.0, unpark(), "REACHED"),
     ], "a target another robot stands on")  # fmt: skip
 
 

@@ -117,6 +117,7 @@ class Options:
     takeover: str = "fast"  # how our driver takes FSD back when a stretch of FSD ends: PUSHES
     rest: Stick = REST
     seed: int = 0
+    refuses: bool = False  # refuse engages as section 11.4 has it, for a dashboard to show
     check_driver_engage: bool = False  # the engage check before the driver's own control too
 
 
@@ -182,14 +183,17 @@ class Planner:
     def __init__(self, world: SimWorld):
         self.world = world
 
-    def adjust(self, x: float, y: float) -> tuple[float, float]:
-        return self.world.adjust(x, y)
+    def adjust(self, x: float, y: float, yaw: float | None) -> tuple[float, float]:
+        return self.world.adjust(x, y, yaw)
 
     def route_ok(self, target: Target) -> bool:
-        return self.world.route_ok(target.x, target.y)
+        return self.world.route_ok(target.x, target.y, target.yaw)
 
     def covered(self, target: Target) -> bool:
         return self.world.covered(target.x, target.y)
+
+    def beside(self, target: Target) -> tuple[float, float]:
+        return self.world.beside(target.x, target.y, target.yaw)
 
     def engage_check(self, target: Target | None, trip) -> str:
         goal = None if target is None else (target.x, target.y, target.yaw)
@@ -267,7 +271,9 @@ class SimRobot:
         self.pub = DashPublisher(inst, options.autos)
         self.major = 2 if "wrong-major" in options.faults else c.CORE_MAJOR
         self.pub.say_hello(self.boot, self.caps, self.major)
-        self.fsd = FsdController(Planner(world), check_driver=options.check_driver_engage)
+        refuses = options.refuses or (scenario is not None and scenario.refuses)
+        self.fsd = FsdController(Planner(world), check_driver=options.check_driver_engage,
+                                 refuses=refuses)  # fmt: skip
         self.pub.fsd.set(c.pack_fsd(c.START_FSD), now())
         self.tracker = Tracker(F, seed=options.seed, perfect=options.perfect_perception)
         self.listed: dict[int, int] = {}

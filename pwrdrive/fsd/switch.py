@@ -7,7 +7,6 @@ has tipped over."""
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
 
 import numpy as np
@@ -19,17 +18,18 @@ from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Trip
-from pwrdrive.dash_sim.fsd import FsdController, Inputs, Step, Stick, Target
+from pwrdrive.dash_sim.fsd import FsdController, Inputs, Step, Stick, Target, asked_for
 from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
-from .field_map import FITS, FieldMap
-from .lookahead import way_out
+from .field_map import FieldMap
+from .lookahead import room_for, way_out
 from .pilot import Pilot
 from .rig import apply
 from .shown import overlay
 
 GHOST_TICKS = 15  # between plans while a person drives
+WAIT_M = 1.5  # m between centres at which ours waits for it: clear of it however both are turned
 COVERED_M = 0.95  # m between centres: another robot stands on the point
 STANDING_MPS = 1.0
 WHY = {
@@ -57,9 +57,8 @@ class Rules(FsdController):
         if inp.base != Drive.HUMAN or not inp.inputs_ok:
             out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
             return Ack.NOT_ALLOWED
-        x, y = self.planner.adjust(cmd.args[0] / 100.0, cmd.args[1] / 100.0)
-        yaw = cmd.args[2] / 1000.0 if len(cmd.args) == 3 else None
-        self._engage(Trip.GOTO_THEN_STOP, Target(x, y, yaw), Source.CMD, out)
+        asked = asked_for(cmd)
+        self._engage(Trip.GOTO_THEN_STOP, asked, self._fitted(asked), Source.CMD, out)
         return Ack.APPLIED
 
     def settle(self, base: Drive) -> Ended | None:
@@ -83,23 +82,35 @@ class Routes:
     def __init__(self, field: FieldMap, robot: int):
         self.field, self.robot = field, robot
         self.state = None
-        self._to: tuple[tuple[float, float], np.ndarray] | None = None
 
-    def adjust(self, x: float, y: float) -> tuple[float, float]:
-        return self.field.make_room(x, y)
+    def _here(self) -> tuple[float, float]:
+        x, y = self.state.robot_pose[self.robot, :2]
+        return float(x), float(y)
+
+    def _turns(self, x: float, y: float, yaw: float | None) -> bool:
+        return yaw is None or room_for(self.field.near, x, y, yaw) > 0.0
+
+    def adjust(self, x: float, y: float, yaw: float | None) -> tuple[float, float]:
+        spot = self.field.make_room(x, y, self._here())
+        return spot if self._turns(*spot, yaw) else self.field.make_room(x, y, self._here(), True)
 
     def route_ok(self, target: Target) -> bool:
         at = target.x, target.y
-        if self._to is None or self._to[0] != at:
-            self._to = at, self.field.distances(*at)
-        here = self.field.cell(*map(float, self.state.robot_pose[self.robot, :2]))
-        return self.field.clearance(*at) >= FITS and bool(np.isfinite(self._to[1][here]))
+        return self.field.can_get_to(at, self._here()) and self._turns(*at, target.yaw)
+
+    def _standing(self) -> np.ndarray:
+        """Where the other robots that do not move are."""
+        still = np.hypot(*self.state.robot_vel[:, :2].T) < STANDING_MPS
+        still[self.robot] = False
+        return self.state.robot_pose[still, :2].astype(float)
 
     def covered(self, target: Target) -> bool:
-        gap = np.hypot(*(self.state.robot_pose[:, :2] - (target.x, target.y)).T)
-        gap[self.robot] = math.inf
-        gap[np.hypot(*self.state.robot_vel[:, :2].T) >= STANDING_MPS] = math.inf
-        return bool(gap.min() < COVERED_M)
+        gap = np.hypot(*(self._standing() - (target.x, target.y)).T)
+        return bool((gap < COVERED_M).any())
+
+    def beside(self, target: Target) -> tuple[float, float]:
+        return self.field.nearest_room(target.x, target.y, self._here(), True,
+                                       self._standing(), WAIT_M)  # fmt: skip
 
     def engage_check(self, target, trip) -> str:
         return ""

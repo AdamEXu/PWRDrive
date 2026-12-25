@@ -1,0 +1,134 @@
+"""Where our robot can stand on a plan field, and which of those spots it can get to."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, FieldArrays
+from pwrdrive.learned_driving.geometry import keepout_gap, njit, route, route_table
+from pwrdrive.parts import nearest_cell, parts
+
+CELL = 0.1
+FIT_M = LANE_CLEARANCE  # m of bumper gap our robot needs where it stands
+NEAR_M = 0.5  # m within which the best spot is looked for all round, finer than the cells
+NO_ROUTE = 1e8  # route cost at and above which there is none
+NOBODY = np.zeros((0, 2))
+TURNS = np.radians(np.arange(0.0, 91.0, 3.0))
+
+
+@njit
+def _fits(F, x, y, yaw, half):
+    return keepout_gap(F, x, y, yaw, half) >= FIT_M - 1e-9
+
+
+@njit
+def _nearby(F, x, y, yaw, half):
+    if _fits(F, x, y, yaw, half):
+        return x, y
+    for ring in range(1, round(NEAR_M / 0.01) + 1):
+        best, bx, by = -np.inf, x, y
+        for k in range(72):
+            a = k * math.pi / 36
+            px, py = x + 0.01 * ring * math.cos(a), y + 0.01 * ring * math.sin(a)
+            gap = keepout_gap(F, px, py, yaw, half)
+            if gap >= FIT_M - 1e-9 and gap > best:
+                best, bx, by = gap, px, py
+        if best > -np.inf:
+            return bx, by
+    return x, y
+
+
+@njit
+def _cost(F, x0, y0, x, y, table):
+    route_table(F, x, y, table)
+    return route(F, table, x0, y0, x, y)[0]
+
+
+@njit
+def _survey(F, half, nx, ny):
+    """Per cell: whether our robot fits there, whether a route leads there, whether its centre
+    can be there at all."""
+    fits = np.zeros((nx, ny), np.bool_)
+    routed, passable = fits.copy(), fits.copy()
+    table = np.empty(NAV_MAX)
+    m = F.nav.shape[0]
+    for i in range(nx):
+        for j in range(ny):
+            x, y = (i + 0.5) * CELL, (j + 0.5) * CELL
+            passable[i, j] = keepout_gap(F, x, y, 0.0, 0.0) > 0.0
+            fits[i, j] = _fits(F, x, y, 0.0, half)
+            if fits[i, j]:
+                route_table(F, x, y, table)
+                routed[i, j] = m == 0 or table[:m].min() < NO_ROUTE
+    return fits, routed, passable
+
+
+@njit
+def _turnable(F, spots, yaw, half):
+    out = spots.copy()
+    for i in range(spots.shape[0]):
+        for j in range(spots.shape[1]):
+            if spots[i, j]:
+                out[i, j] = _fits(F, (i + 0.5) * CELL, (j + 0.5) * CELL, yaw, half)
+    return out
+
+
+class Reach:
+    def __init__(self, F: FieldArrays, half: float):
+        self.F, self.half = F, half
+        shape = math.ceil(F.length / CELL), math.ceil(F.width / CELL)
+        self.fit, self.routed, passable = _survey(F, half, *shape)
+        self.part = parts(self.fit, passable)
+        self.table = np.empty(NAV_MAX)
+
+    def fits(self, x: float, y: float, yaw: float = 0.0) -> bool:
+        return bool(_fits(self.F, x, y, yaw, self.half))
+
+    def cost(self, start: tuple[float, float], x: float, y: float) -> float:
+        """Route cost, metres at top speed."""
+        return float(_cost(self.F, *start, x, y, self.table))
+
+    def _part(self, x: float, y: float) -> int:
+        i = min(max(int(x / CELL), 0), self.part.shape[0] - 1)
+        j = min(max(int(y / CELL), 0), self.part.shape[1] - 1)
+        return int(self.part[i, j])
+
+    def ok(self, start: tuple[float, float], x: float, y: float, yaw: float | None) -> bool:
+        """Whether our robot at `start` can get to (x, y) and stand there, turned to `yaw` or,
+        with None, square to the field."""
+        if not self.fits(x, y, yaw or 0.0) or self._part(x, y) != self._part(*start):
+            return False
+        return self.cost(start, x, y) < NO_ROUTE
+
+    def nearest(
+        self,
+        start: tuple[float, float],
+        x: float,
+        y: float,
+        yaw: float | None,
+        robots: np.ndarray = NOBODY,
+        room: float = 0.0,
+    ) -> tuple[float, float]:
+        """The spot nearest to (x, y) that our robot can get to from `start`, `room` from the
+        centres of `robots`."""
+        if not len(robots):
+            spot = _nearby(self.F, x, y, yaw or 0.0, self.half)
+            if self.ok(start, *spot, yaw):
+                return spot
+        spots = self.fit & self.routed
+        here = spots & (self.part == self._part(*start))
+        spots = here if here.any() else spots
+        if yaw is not None:
+            spots = _turnable(self.F, spots, yaw, self.half)
+        i, j = nearest_cell(spots, CELL, x, y, *start, robots, room)
+        return ((i + 0.5) * CELL, (j + 0.5) * CELL) if i >= 0 else (x, y)
+
+    def turned(self, x: float, y: float, yaw: float) -> float:
+        """The heading nearest to `yaw` in which our robot fits at (x, y)."""
+        for turn in TURNS:
+            for side in (yaw + turn, yaw - turn):
+                if self.fits(x, y, side):
+                    return float(side)
+        return yaw

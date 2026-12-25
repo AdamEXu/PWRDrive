@@ -220,6 +220,11 @@ def choose(cands, want, az, pose, vel, last, grid, outline, robots):
     return which
 
 
+def room_for(grid, x: float, y: float, yaw: float) -> float:
+    """Clearance of the robot's outline, intake out."""
+    return float(_outline_clear(grid, OUTLINE, x, y, yaw))
+
+
 def way_out(grid, robots, pose) -> np.ndarray | None:
     """The direction in which the robot, turned as it is, gets the most room; None in the open."""
     robots = robots * (1.0, 1.0, 1.0, 0.0, 0.0)
