@@ -11,8 +11,7 @@ from .api import AUTO_ARM, Command, Frame
 from .scenario import Scenario
 
 AUTO = 1
-# The scenarios start clear of this field's structures, and the stored numbers were taken on it.
-FIELD = Path(__file__).resolve().parents[2] / "assets" / "field" / "rebuilt_2026_v2.toml"
+FIELDS = Path(__file__).resolve().parents[2] / "assets" / "field"
 
 
 def config_of(scenario: Scenario):
@@ -31,7 +30,7 @@ def config_of(scenario: Scenario):
         )
         for i, r in enumerate(scenario.robots)
     )
-    base = Config(field_file=FIELD)
+    base = Config(field_file=FIELDS / f"rebuilt_{scenario.field_name}.toml")
     match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True,
                  rules=MatchRules(scenario.rules))  # fmt: skip
     which = scenario.ours[0] if len(scenario.ours) == 1 else scenario.ours
