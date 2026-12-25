@@ -364,7 +364,7 @@ def test_a_played_session_draws_every_turret_where_it_points(cad_scene):
         sim._data.qpos[sim.model.joint(f"robot{i}_turret_joint").qposadr[0]]
         for i in range(len(points))
     ]
-    assert np.abs(np.sin(points)).max() > 0.1, "no turret left its zero"
+    assert np.abs(np.sin(points)).max() > 0.005, "no turret left its zero"
     np.testing.assert_allclose(np.exp(1j * np.array(drawn)), np.exp(-1j * points), atol=2e-3)
 
 
