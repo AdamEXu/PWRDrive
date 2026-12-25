@@ -157,7 +157,7 @@ def test_reached_means_at_rest_on_the_target(tap_goto):
 def test_the_robot_stays_put_after_a_hand_back_it_did_not_start(tap_goto):
     motion = [(tap_goto.at(t), c.unpack_motion(v)) for t, v in tap_goto.got[c.MOTION]]
     cleared = next(t for t, v in tap_goto.fsd() if v.ended == Ended.CLEARED)
-    later = [m for t, m in motion if cleared + 1.0 <= t < cleared + 4.0]
+    later = [m for t, m in motion if cleared + 0.7 <= t < cleared + 1.4]
     assert max(np.hypot(m[3], m[4]) for m in later) < 0.05
 
 

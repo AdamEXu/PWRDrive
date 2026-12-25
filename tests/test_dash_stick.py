@@ -7,7 +7,7 @@ from stick_rig import LOOP, MS, FakeStick, raw, wait_for
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
-from pwrdrive.dash_sim.fsd import CENTRED, DEADBAND, TakeoverRule
+from pwrdrive.dash_sim.fsd import CENTRED, DEADBAND, HOLD_LOOPS, TakeoverRule
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.stick import (
     DRIVE_DEADBAND,
@@ -235,8 +235,10 @@ def test_the_stick_drives_in_human_and_takes_fsd_back():
     loop(10, y=-0.3)
     x, y = world.pose()[:2]
     cmd.set([str(robot.boot), "1", c.FSD_GOTO, str(c.cm(x + 1.0)), str(c.cm(y))])
-    loop(1, y=-0.3)
-    assert [list(v.value) for v in acks.readQueue()] == [[1, Ack.NOT_ALLOWED]]
+    loop(4, y=-0.3)
+    assert [list(v.value) for v in acks.readQueue()] == [[1, Ack.APPLIED]]
+    loop(HOLD_LOOPS + 5, y=-0.3)
+    assert not robot.fsd.engaged and robot.fsd.ended == Ended.DRIVER_TAKEOVER
 
     loop(10)
     robot.engage()

@@ -3,6 +3,7 @@
 import math
 from types import SimpleNamespace
 
+import mujoco
 import ntcore
 import numpy as np
 import pytest
@@ -16,7 +17,7 @@ from pwrdrive.dash_sim.fsd import UNCOVERED_S, Stick, Target
 from pwrdrive.dash_sim.reach import Reach
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, GAMES, SimWorld
-from pwrdrive.fsd.field_map import FITS, STAND
+from pwrdrive.fsd.field_map import FITS, STAND, FieldMap
 from pwrdrive.fsd.rig import Rig
 from pwrdrive.fsd.switch import Routes
 from pwrdrive.learned_driving.field import load_field
@@ -276,3 +277,20 @@ def test_the_app_waits_beside_a_robot_on_the_goal_and_goes_on_when_it_leaves(b):
     b.run(300)
     assert b.fsd.ended == Ended.REACHED
     assert math.hypot(*(b.m.state.robot_pose[0, :2] - (2.8, 6.2))) < 0.15
+
+
+def test_a_gap_between_posts_closer_than_the_bumpers_holds_no_goal_and_no_robot():
+    walls = [(6, -0.1, 6.2, 0.1), (6, 8.1, 6.2, 0.1), (-0.1, 4, 0.1, 4), (12.1, 4, 0.1, 4)]
+    posts = [(1.06, 3.32, 0.044, 0.019), (1.06, 4.17, 0.044, 0.019)]
+    boxes = "".join(
+        f'<geom name="b{k}" type="box" pos="{x} {y} 0.5" size="{half_x} {half_y} 0.5"/>'
+        for k, (x, y, half_x, half_y) in enumerate(walls + posts)
+    )
+    model = mujoco.MjModel.from_xml_string(f"<mujoco><worldbody>{boxes}</worldbody></mujoco>")
+    field = FieldMap(model)
+    assert field.clearance(0.7, 3.75) >= FITS
+    inside, outside = (0.55, 3.75), (6.0, 4.0)
+    assert field.make_room(9.0, 5.0, inside) == (9.0, 5.0)
+    assert not field.can_get_to((0.7, 3.75), outside)
+    x, y = field.make_room(0.7, 3.75, outside)
+    assert not 3.34 < y < 4.15 and field.can_get_to((x, y), inside)

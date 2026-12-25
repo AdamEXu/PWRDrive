@@ -243,7 +243,7 @@ def _refusals() -> Scenario:
         At(4.98, stick(Stick(0.4, 0.0), 0.06)),
         At(5.0, tap(3.0), "stick at 40%: 1"),
         At(6.9, close_route()),
-        At(7.0, tap(3.0), "no route to anywhere: 6"),
+        At(7.0, send(c.FSD_GOTO, 462, 403), "no route to anywhere: 6"),
         At(8.0, open_route()),
         At(9.0, latency(0.4)),
         At(9.0, tap(3.0), "no first plan within ENGAGE_CHECK_S: 6"),
