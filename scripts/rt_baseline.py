@@ -174,6 +174,14 @@ def pacing(cli) -> tuple[object, str]:
     return (cli, "Pacer") if hasattr(cli, "Pacer") else (pygame.time, "Clock")
 
 
+def rearm(cli, sources, autons) -> None:
+    """Trees before the corrected field only had auton sources to start again."""
+    if hasattr(cli, "_reset_scripts"):
+        cli._reset_scripts([*sources, *autons])
+    else:
+        cli._reset_auton(autons)
+
+
 def run_without_window(config, rec: Recorder) -> None:
 
     from pwrdrive.app import cli
@@ -189,7 +197,7 @@ def run_without_window(config, rec: Recorder) -> None:
     for _ in range(rec.ticks):
         if rec.begin():
             state = sim.reset(config.seed)
-            cli._reset_auton(autons)
+            rearm(cli, sources, autons)
             sim.start_match()
         controls = cli._controls_from_sources(sources, state, config.num_robots, autons)
         state = rec.step(Sim.step, sim, controls)
