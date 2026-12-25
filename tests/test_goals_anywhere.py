@@ -571,7 +571,7 @@ def test_the_app_reaches_a_goal_beside_a_parked_robot(b, gap, bearing):  # noqa:
     a = math.radians(bearing)
     put_other(b, 8.27 + gap * math.cos(a), 4.0 + gap * math.sin(a))
     b.place(5.9, 5.6)
-    b.run(10)
+    b.run(60)  # balls under it push it about at first
     other = b.m.state.robot_pose[1].copy()
     goal = other[0] - gap * math.cos(a), other[1] - gap * math.sin(a)
     assert b.send("fsd.goto", *(round(100 * v) for v in goal)) == [Ack.APPLIED]
