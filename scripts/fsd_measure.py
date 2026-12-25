@@ -30,13 +30,14 @@ import numpy as np
 from pwrdrive.config import load_config
 from pwrdrive.core import ballistics
 from pwrdrive.core.intake import PathState
+from pwrdrive.core.match import AUTO_DURATION, PAUSE_DURATION
+from pwrdrive.fakerobot.dash_feed import TELEOP
 from pwrdrive.fsd.field_map import BUMP, HALF, REACH, STRUCTURE
 from pwrdrive.fsd.goals import Kind
 from pwrdrive.fsd.lookahead import OUTLINE
 from pwrdrive.fsd.pilot import DT
 from pwrdrive.fsd.rig import CONFIG, Rig, mirrored
 
-AUTO_TICKS = 1000
 SLOW = 0.15  # m/s
 STUCK_S = 2.0
 WINDOW = 25  # ticks either side of a goal change
@@ -329,7 +330,7 @@ def drive(seed: int, seconds: float, record: Path | None, scripted: bool = False
           config: Path | None = None, red: bool = False, whole: bool = False) -> dict:  # fmt: skip
     warnings.simplefilter("ignore")
     rig = Rig(seed, _config(config, red))
-    while rig.state.tick < AUTO_TICKS and not whole:
+    while rig.state.match.match_state < TELEOP and not whole:
         rig.step()
     rig.contacts.touches.clear()
     if scripted:
@@ -518,7 +519,7 @@ def engage(seed: int, count: int, record: Path | None, linger: int = 0,
     film."""
     warnings.simplefilter("ignore")
     rig, rng = Rig(1000 + seed, _config(config, red)), np.random.default_rng(seed)
-    while rig.state.tick < AUTO_TICKS:
+    while rig.state.match.match_state < TELEOP:
         rig.step()
     log, out, saved = Log(rig), [], rig.save()
     for k in range(count):
@@ -743,7 +744,7 @@ def main() -> None:
     with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
         seeds = range(args.first_seed, args.first_seed + args.matches)
         sides = {"blue": (False,), "red": (True,), "both": (False, True)}[args.alliance]
-        seconds = args.seconds + 20.0 * args.whole
+        seconds = args.seconds + (AUTO_DURATION + PAUSE_DURATION) * args.whole
         play = lambda k, red, record, script: pool.submit(  # noqa: E731
             drive, k, seconds, record, script, args.config, red, args.whole)
         drives, scripts = ([], []) if args.part == "engage" else (

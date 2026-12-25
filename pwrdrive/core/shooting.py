@@ -49,9 +49,10 @@ G407 is a SCORING rule, not an interlock
 Manual p65: a robot may not launch into its HUB unless its BUMPERS are partially or fully
 within its own ALLIANCE ZONE. That is a rule the referees enforce, not something the robot
 refuses to do — the real robot shoots from wherever it is. So an out-of-zone launch still
-flies and still lands; it just is not scoring-eligible, and under
-``shooting.policy == miss_eject`` it credits a MAJOR foul to the opponent (Table 6-6). Only the
-robot named in ``shooting.legal_robot`` holds such a ball back, see ``_strays``.
+flies and still lands; it just is not scoring-eligible, and if it goes into the HUB it is a
+MAJOR foul (``core.fouls``). A pass, which does not, is free. ``match.rules = "old"``: a foul for
+any launch from outside under ``shooting.policy == miss_eject``, and none otherwise. Only the
+robot named in ``shooting.legal_robot`` holds a ball back that would break it, see ``_strays``.
 
 Determinism (DESIGN §3.1): all randomness draws from an injected ``numpy.Generator`` child
 stream in a documented call order (see ``ShootingSystem.tick``). Flight is analytic, so a
@@ -69,8 +70,8 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Alliance as ConfigAlliance
-from pwrdrive.config.models import Config, ShotPolicy
-from pwrdrive.core import aiming, ballistics
+from pwrdrive.config.models import Config, MatchRules, ShotPolicy
+from pwrdrive.core import aiming, ballistics, fouls
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
@@ -165,6 +166,11 @@ class ShootingSystem:
     def __init__(self, config: Config, fuel: FuelSystem, field: FieldData):
         self._config = config
         self._sc = config.shooting
+        self._old_rules = config.match.rules is MatchRules.OLD
+        zones = fouls.alliance_zones(field, self._old_rules)
+        self._zone = {"red": zones[fouls.RED], "blue": zones[fouls.BLUE]}
+        self._referee: tuple[fouls.Book, fouls.Rules] | None = None
+        self.last_launch: dict[int, tuple[int, int, bool]] = {}  # ball -> tick, robot, at its hub
         self._rc = config.recirculation
         self._fuel = fuel
         self._field = field
@@ -219,8 +225,12 @@ class ShootingSystem:
             for g in range(model.ngeom) if model.geom(g).name.endswith("_ceiling")
         ]  # fmt: skip
 
+    def bind_referee(self, book: fouls.Book, rules: fouls.Rules) -> None:
+        self._referee = book, rules
+
     def reset(self) -> None:
         self._cooldown = np.zeros(self._n, dtype=np.int32)
+        self.last_launch.clear()
         self._flights: list[_Flight] = []
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
@@ -330,7 +340,7 @@ class ShootingSystem:
         # Half-extents of the rotated box's world AABB.
         ax = hx * c + hy * s
         ay = hx * s + hy * c
-        x_min, y_min, x_max, y_max = self._field.alliance_zone(self._alliance_name[robot])
+        x_min, y_min, x_max, y_max = self._zone[self._alliance_name[robot]]
         return rx + ax >= x_min and rx - ax <= x_max and ry + ay >= y_min and ry - ay <= y_max
 
     def _home(self, pose4: np.ndarray, vel: np.ndarray | None) -> bool:
@@ -705,13 +715,20 @@ class ShootingSystem:
             )
         )
         self._notify_fired(robot, fired)
+        self.last_launch[fired] = tick, robot, at_hub
+        opponent = self._alliance[robot].opponent
+        if self._old_rules:
+            strict = self._sc.policy is ShotPolicy.MISS_EJECT or robot == self._legal
+            if strict and (at_hub or passes) and not in_zone and match_running:
+                fsm.score.register_foul(opponent, FoulLevel.MAJOR)
+                self._pending_foul = (robot, opponent.value)
+        elif self._referee is not None and match_running:
+            book, rules = self._referee
+            side = fouls.RED if opponent is Alliance.BLUE else fouls.BLUE
+            if fouls.launched(book, rules, 0, robot, side, bool(in_zone), bool(passes)):
+                self._pending_foul = (robot, opponent.value)
         if not at_hub and not passes:
             return ShotResult.FIRED, (fired, -1, False)
-        fouls = self._sc.policy is ShotPolicy.MISS_EJECT or robot == self._legal
-        if fouls and not in_zone and match_running:
-            opponent = self._alliance[robot].opponent
-            fsm.score.register_foul(opponent, FoulLevel.MAJOR)
-            self._pending_foul = (robot, opponent.value)
         return ShotResult.FIRED, (fired, arrival_tick if passes else -1, bool(passes))
 
     def _recirc_delay_ticks(self) -> int:
@@ -725,6 +742,7 @@ class ShootingSystem:
         recirculated ball always re-enters the neutral zone and never the shooter's own
         alliance zone. Lateral jitter spreads it along y; the modest exit speed keeps its
         coast inside the neutral zone."""
+        self.last_launch.pop(fl.ball, None)
         exits = self._hub_exits[fl.alliance_name]
         idx = int(rng.integers(0, 4))
         pos = exits[idx].copy()
@@ -738,6 +756,8 @@ class ShootingSystem:
         lateral = self._rc.exit_lateral_jitter * rng.uniform(-1.0, 1.0)
         vel = np.array([nx * speed, lateral, 0.0])
         self._fuel.recirculate(data, fl.ball, pos, vel)
+        if self._referee is not None:
+            fouls.released(self._referee[0], 0, fl.ball)
 
     # -- introspection (HUD / tests) ---------------------------------------------------
 

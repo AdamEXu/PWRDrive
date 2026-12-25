@@ -16,7 +16,7 @@ pytestmark = [
 
 TELEOP, POST = 2, 3
 DRIVER, SCRIPTED = 0, 1
-MATCH_TICKS = 8000
+MATCH_TICKS = 8150
 COLLECT, HOLD, UNCLOG = 80, 110, 60
 
 
@@ -106,7 +106,7 @@ def test_human_controls_zeroed_and_mechanism_halts_after_match_end(ended):
     assert ended.x[stop - 1, DRIVER] - ended.x[last, DRIVER] < 0.10
     assert np.ptp(ended.x[COLLECT + 40 :, DRIVER]) < 0.002
 
-    assert [k for _, k in playing.events] == ["CAPTURE", "FIRED"]
+    assert [k for _, k in playing.events] == ["CAPTURE", "FIRED", "FOUL_G407"]
     assert playing.events[1][0] > COLLECT, "the ball has to leave after the row of the end"
     assert [k for _, k in ended.events] == ["CAPTURE"]
     assert (ended.balls[COLLECT:] == 1).all()

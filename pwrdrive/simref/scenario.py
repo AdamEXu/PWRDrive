@@ -63,6 +63,7 @@ class Scenario:
     engage_tick: int = 1001  # when self-driving is switched on
     ball_every: int = 1  # ticks between two stored ball positions
     needs: tuple[str, ...] = ()
+    rules: str = "old"  # `match.rules`; the reference numbers were taken under the old ones
     notes: dict = field(default_factory=dict)  # what the measurements need to know
     ours: tuple[int, ...] = (0,)
 
@@ -70,6 +71,8 @@ class Scenario:
         d = asdict(self)
         if self.ours == (0,):
             del d["ours"]  # the fingerprints of the reference are older than this field
+        if self.rules == "old":  # as the stored scenarios and their fingerprints have it
+            del d["rules"]
         return d
 
     @classmethod

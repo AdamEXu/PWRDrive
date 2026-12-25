@@ -335,6 +335,7 @@ def test_both_ways_simulate_the_same_and_start_the_match_again_when_it_is_over(
     monkeypatch.setattr(match, "AUTO_DURATION", 0.4)
     monkeypatch.setattr(match, "TELEOP_DURATION", 0.6)
     monkeypatch.setattr(match, "FULL_MATCH_DURATION", 1.0)
+    monkeypatch.setattr(match, "PAUSE_DURATION", 0.0)
     poses, files = {}, {}
     for name, window, ticks in (("nowin", False, 110), ("win", True, 110), ("short", True, 109)):
         watch.phases.clear()

@@ -14,7 +14,7 @@ AUTO = 1
 
 def config_of(scenario: Scenario):
     """The simulator settings the drivers expect for these robots, in the box build."""
-    from pwrdrive.config.models import Config, RobotEntry
+    from pwrdrive.config.models import Config, MatchRules, RobotEntry
 
     control = {"fsd": "human", "script": "scripted", "idle": "idle", "schedule": "idle"}
     robots = tuple(
@@ -29,7 +29,8 @@ def config_of(scenario: Scenario):
         for i, r in enumerate(scenario.robots)
     )
     base = Config()
-    match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True)
+    match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True,
+                 rules=MatchRules(scenario.rules))  # fmt: skip
     which = scenario.ours[0] if len(scenario.ours) == 1 else scenario.ours
     return base.model_copy(
         update=dict(

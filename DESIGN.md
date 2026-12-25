@@ -486,7 +486,9 @@ against the Java semantics): period boundaries AUTO 20 s → TELEOP 140 s (TRANS
 <10, SHIFT1 <35, SHIFT2 <60, SHIFT3 <85, SHIFT4 <110, ENDGAME <140); hub
 active/inactive schedule (shift1/3 vs shift2/4 alternation, both-active in
 AUTO/TRANSITION/ENDGAME); game-data `"R"/"B"` semantics (`"R"` deactivates red in
-shift 1, default deactivates blue); HUD-only `HUB_WARNING` = first 3 s of inactivity.
+shift 1, default deactivates blue); HUD-only `HUB_WARNING` = the 3 s before the hub goes off
+(manual Table 5-3). Between AUTO and TELEOP the robots are disabled for 3 s (manual 6.4).
+`match.rules = "old"` keeps the clock of recordings from before: no pause, warning after.
 
 **Part 2 — sim-native point scoring** (target: manual Tables 6-4/6-5; this logic does
 NOT exist in the robot repo). The `ScoreState` data model is complete even where
@@ -510,11 +512,9 @@ its own hub was active at arrival, OR the hub deactivated ≤3 s before arrival
 apply after AUTO 0:00 and match-end 0:00. With flight times of 1.0–2.8 s these
 windows are gameplay-relevant, not corner cases.
 
-**Auto-detected fouls in v1** (geometry is already computed): G403 (full center-line
-cross in AUTO → MAJOR 15) and G407 (launch outside own ALLIANCE ZONE — shot validity
-already checks this; an *attempted* illegal shot in miss-and-eject mode logs the foul).
-G418 pinning / G408 exit-camping: state hooks recorded (contact + proximity), foul
-emission deferred (documented as such in config).
+**Fouls**: `core/fouls.py`, one definition for this simulator and `sim2d.match`: G403, G405,
+G407, G408, G210 and G415 to G420, with what each means here at its head. On by default,
+`match.fouls = false` turns them off.
 
 ## 4. Control
 

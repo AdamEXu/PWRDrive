@@ -533,15 +533,18 @@ def test_out_of_zone_launch_tells_the_driver_it_did_not_count():
     means it did not COUNT. The HUD has to surface a red line saying so; a silent
     not-counting shot is the never-silent-again failure in its newest disguise."""
     from pwrdrive.config.models import (
-        Alliance, Config, FuelConfig, RenderConfig, RobotEntry, ShootingConfig, ShotPolicy,
+        Alliance,
+        Config,
+        FuelConfig,
+        RenderConfig,
+        RobotEntry,
     )
 
-    # Blue robot preloaded but started in the NEUTRAL zone (x=6, outside blue zone x<4.03).
+    # Blue robot preloaded but started in the NEUTRAL zone (x=7.1, outside blue zone x<4.03).
     config = Config(
-        robots=(RobotEntry(name="b0", alliance=Alliance.BLUE, start_pose=(6.0, 4.0, 0.0)),),
+        robots=(RobotEntry(name="b0", alliance=Alliance.BLUE, start_pose=(7.1, 4.0, 0.0)),),
         render=RenderConfig(meshes=False),
         fuel=FuelConfig(preload=6, chute_count=0),
-        shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT),
     )
     d = AppDriver()
     seen: dict[str, int] = {}
