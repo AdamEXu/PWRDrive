@@ -11,7 +11,6 @@ import mujoco
 import numpy as np
 
 from pwrdrive.core.sim import Sim
-from pwrdrive.render.static_meshes import StaticMeshRenderer
 
 
 class TopDownRenderer:
@@ -33,6 +32,8 @@ class TopDownRenderer:
         ``sim.model`` — used by the decoupled render workers (pipeline.py), whose GL
         context + MjData must be independent of the physics thread. Construct in the
         thread that will call ``render*`` (GL contexts are thread-bound at creation)."""
+        from pwrdrive.render.static_meshes import StaticMeshRenderer
+
         self._sim = sim
         self._model = sim.model if model is None else model
         r = sim.config.render
