@@ -1,14 +1,8 @@
 [[defect]]
-node = "tests/test_p0_traces.py::test_no_cad_wheel_ray_ends_on_a_drawn_mesh"
-design_item = "F-SPLIT"
-assertion = "2640 of 2640 wheel rays end on a drawn mesh"
-why = "The wheel support rays hit the robot's own drawn chassis, so a hanging wheel counts as supported."
-
-[[defect]]
 node = "tests/test_p0_traces.py::test_a_cad_session_is_the_box_session[full_throttle_no_balls]"
 design_item = "F-SPLIT"
-assertion = "the builds part at tick 0 and end up 0\\.2113 m apart"
-why = "The drawn meshes are compiled into the stepped model, so the CAD scene changes the driving."
+assertion = "the builds part at tick 0 and end up 0\\.0217 m apart"
+why = "The drawn meshes are compiled into the stepped model, so posing them after a tick changes the driving."
 
 [[defect]]
 node = "tests/test_p0_traces.py::test_no_held_command_is_applied_in_a_strict_auto"

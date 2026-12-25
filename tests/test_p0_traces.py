@@ -88,9 +88,8 @@ def test_box_wheel_rays_equal_the_recorded_ones(box_rays, recorded):
     assert_equal_traces(trace.arrays() | {"geom_names": np.array(names)}, kept, "box")
 
 
-@BOX
-def test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls(box_rays):
-    trace, names = box_rays
+def assert_support_drops_on_the_crest_and_on_the_balls(rays) -> None:
+    trace, names = rays
     crest, pile = standing(trace)
     support = trace["support"]
     assert (np.sort(support[crest, 0]) == [0, 0, 1, 1]).all(axis=1).mean() > 0.95
@@ -99,22 +98,14 @@ def test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls(box
     assert not [n for n in names if "mesh" in n or n.startswith("robot")]
 
 
-@CAD
-def test_cad_wheel_rays_equal_the_recorded_ones_until_f_split(cad_rays, recorded):
-    trace, names = cad_rays
-    kept, _ = recorded("RAYHIT-CAD-V1")
-    assert_equal_traces(trace.arrays() | {"geom_names": np.array(names)}, kept, "CAD")
+@BOX
+def test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls(box_rays):
+    assert_support_drops_on_the_crest_and_on_the_balls(box_rays)
 
 
 @CAD
-def test_cad_support_stays_full_on_the_crest_and_on_the_balls_until_f_split(cad_rays):
-    trace, names = cad_rays
-    standing(trace)
-    hits = np.array(names)[trace["ray_geom"]]
-    for robot in (0, 1):
-        own = np.char.startswith(hits[:, robot], f"robot{robot}_mesh_chassis")
-        assert own.all(), f"robot {robot}: {(~own).sum()} rays got past its drawn chassis"
-    assert (trace["support"] == 1.0).all(), "a wheel lost support although the rays see no ground"
+def test_cad_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls(cad_rays):
+    assert_support_drops_on_the_crest_and_on_the_balls(cad_rays)
 
 
 @CAD
@@ -223,12 +214,6 @@ def test_the_old_cad_recording_leaves_its_track_at_tick_0_on_the_box_build(recor
     assert result["first_tick_that_differs"] == 0 and result["ticks_that_differ"] == 320
     assert result["largest_position_m"] == pytest.approx(0.2872, abs=1e-4)
     assert result["largest_speed_mps"] == pytest.approx(1.1219, abs=1e-4)
-
-
-@CAD
-def test_the_old_cad_recording_resimulates_on_the_cad_build_until_f_split(p0_fixture):
-    result = p0.resimulate(p0_fixture("REC-LEGACY-CAD-V1") / "session.parquet", "cad")
-    assert (result["ticks"], result["ticks_that_differ"]) == (320, 0), result
 
 
 # --- what an enabled robot does -------------------------------------------------------------
@@ -371,22 +356,16 @@ def turned_view(sim) -> np.ndarray:
 
 
 @CAD
-def test_a_cad_session_reaches_the_recorded_states_until_f_split(cad_scene, p0_fixture):
-    folder = p0_fixture("CADFRAMES-V1")
+def test_a_played_session_draws_every_turret_where_it_points(cad_scene):
     case, sim = cad_scene
-    reached = {}
-
-    def each(sim, trace) -> None:
-        if (tick := len(trace.columns["pose"])) in case.extra["frames"]:
-            reached[tick] = p0.scene_state(sim)
-
-    p0.play(case, "cad", sim=sim, each=each)
-    assert list(reached) == case.extra["frames"]
-    for tick, state in reached.items():
-        with np.load(folder / f"{case.id}_{tick}.state.npz") as kept:
-            assert state.keys() == set(kept.files)
-            wrong = [k for k in kept.files if np.asarray(state[k]).tobytes() != kept[k].tobytes()]
-            assert not wrong, f"{case.id} after {tick} ticks: {wrong}"
+    p0.play(case, "cad", sim=sim)
+    points = sim._shooting.shooter.turret
+    drawn = [
+        sim._data.qpos[sim.model.joint(f"robot{i}_turret_joint").qposadr[0]]
+        for i in range(len(points))
+    ]
+    assert np.abs(np.sin(points)).max() > 0.005, "no turret left its zero"
+    np.testing.assert_allclose(np.exp(1j * np.array(drawn)), np.exp(-1j * points), atol=2e-3)
 
 
 # --- box against CAD ------------------------------------------------------------------------
@@ -402,10 +381,10 @@ def both_builds(request):
 
 # Position in m, speed in m/s, yaw in rad, each the largest over the run.
 LARGEST = {
-    "full_throttle": (0.5086, 0.9160, 0.0422),
-    "full_throttle_no_balls": (0.2113, 0.5672, 0.0),
-    "crawl_onto_the_crest": (0.0131, 0.0512, 0.0),
-    "turning_over_the_bump": (0.3489, 0.7527, 0.2292),
+    "full_throttle": (0.0374, 0.2512, 0.0554),
+    "full_throttle_no_balls": (0.0217, 0.0792, 0.0),
+    "crawl_onto_the_crest": (0.0175, 0.0683, 0.0),
+    "turning_over_the_bump": (0.0490, 0.1695, 0.0128),
     "open_carpet": (0.0144, 0.0178, 0.0017),
 }
 
@@ -413,8 +392,9 @@ LARGEST = {
 @BOTH
 def test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split(both_builds, recorded):
     case, runs = both_builds
-    for build, run in runs.items():
-        kept, _ = recorded("BOXCAD-DELTA-V1", f"{case}/{build}/")
+    for build, as_recorded in (("box", "box"), ("cad", "cad, rays on colliders only")):
+        run = runs[build]
+        kept, _ = recorded("BOXCAD-DELTA-V1", f"{case}/{as_recorded}/")
         mine = {k: run[k] for k in ("pose", "z", "vel", "state_digest")}
         assert_equal_traces(mine, {k: kept[k] for k in mine}, build)
     gap = [float(v.max()) for v in p0.apart(runs["box"], runs["cad"]).values()]
@@ -433,15 +413,9 @@ def test_a_cad_session_is_the_box_session(both_builds):
 
 
 @BOTH
-def test_the_rays_and_the_forward_pass_are_the_whole_difference_until_f_split(recorded):
+def test_the_forward_pass_is_the_whole_difference_until_f_split(recorded):
     case = DELTA["full_throttle_no_balls"]
-    box = p0.play_build(case, "box")
-    left = {}
-    for name in list(p0.BUILDS)[2:]:
-        run = p0.play_build(case, name)
-        kept, _ = recorded("BOXCAD-DELTA-V1", f"{case.id}/{name}/")
-        assert_equal_traces({"pose": run["pose"]}, {"pose": kept["pose"]}, name)
-        left[name] = float(p0.apart(box, run)["position_m"].max())
-    assert left["cad, rays on colliders only"] == pytest.approx(0.0217, abs=1e-4)
-    assert left["cad, no forward pass"] == pytest.approx(0.1841, abs=1e-4)
-    assert 0 < left["cad, neither"] < 1e-5
+    run = p0.play_build(case, "cad, no forward pass")
+    kept, _ = recorded("BOXCAD-DELTA-V1", f"{case.id}/cad, neither/")
+    assert_equal_traces({"pose": run["pose"]}, {"pose": kept["pose"]}, "cad, no forward pass")
+    assert 0 < p0.apart(p0.play_build(case, "box"), run)["position_m"].max() < 1e-5

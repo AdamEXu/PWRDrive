@@ -16,8 +16,8 @@ tests = [
   "tests/test_p0_traces.py::test_box_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls",
 ]
 file = "pwrdrive/core/drivetrain.py"
-old = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)'''
-new = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, -1, gid)'''
+old = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, _RAY_GROUPS, 1, body_id, gid)'''
+new = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, _RAY_GROUPS, 1, -1, gid)'''
 breaks = "the wheel rays see the robot's own box, so a hanging wheel counts as supported"
 
 [[mutation]]
@@ -42,24 +42,20 @@ breaks = "a wheel in the air keeps a quarter of its traction"
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_p0_traces.py::test_cad_wheel_rays_equal_the_recorded_ones_until_f_split",
-  "tests/test_p0_traces.py::test_cad_support_stays_full_on_the_crest_and_on_the_balls_until_f_split",
+  "tests/test_p0_traces.py::test_cad_support_drops_where_a_wheel_hangs_on_the_crest_and_on_the_balls",
   "tests/test_p0_traces.py::test_no_cad_wheel_ray_ends_on_a_drawn_mesh",
-  "tests/test_p0_traces.py::test_the_old_cad_recording_resimulates_on_the_cad_build_until_f_split",
   "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[crawl_onto_the_crest]",
-  "tests/test_p0_traces.py::test_a_cad_session_is_the_box_session[full_throttle_no_balls]",
 ]
 file = "pwrdrive/core/drivetrain.py"
-old = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)'''
-new = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, np.array([1, 0, 0, 1, 0, 0], np.uint8), 1, body_id, gid)'''
-breaks = "the rays stop at colliders only: half of the split lands and nobody says so"
+old = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, _RAY_GROUPS, 1, body_id, gid)'''
+new = '''dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)'''
+breaks = "the wheel rays stop at the drawn meshes again"
 
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_p0_traces.py::test_a_cad_session_reaches_the_recorded_states_until_f_split[blue_two]",
   "tests/test_p0_traces.py::test_the_builds_drive_apart_by_the_recorded_amounts_until_f_split[open_carpet]",
-  "tests/test_p0_traces.py::test_the_rays_and_the_forward_pass_are_the_whole_difference_until_f_split",
+  "tests/test_p0_traces.py::test_the_forward_pass_is_the_whole_difference_until_f_split",
 ]
 file = "pwrdrive/core/sim.py"
 old = '''wrist_qpos(float(self._wrist.u[i]))
@@ -252,7 +248,7 @@ breaks = "the driver's eye is 5 cm higher"
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_p0_traces.py::test_a_cad_session_reaches_the_recorded_states_until_f_split[red_six]",
+  "tests/test_p0_traces.py::test_a_played_session_draws_every_turret_where_it_points[red_six]",
 ]
 file = "pwrdrive/core/sim.py"
 old = '''ang = (-float(turret[i]) + np.pi)'''

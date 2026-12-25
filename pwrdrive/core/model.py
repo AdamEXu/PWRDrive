@@ -183,6 +183,8 @@ MASK_WORLD = 1
 MASK_INTAKE = 2
 MASK_BOTH = MASK_WORLD | MASK_INTAKE
 
+VISUAL_GROUP = 1
+
 # --- Wheel colliders + bumper ground clearance (DESIGN §3.5) --------------------------
 # The robot stands on four WHEEL colliders at the module track, not on the bumper box.
 # That is the whole of the support polygon: a pitch or roll moment is resisted about
@@ -1180,7 +1182,7 @@ def _add_field_visuals(world: ET.Element, fd: FieldData, visual: VisualAssets) -
                 "material": material,
                 "contype": "0",
                 "conaffinity": "0",
-                "group": "1",
+                "group": str(VISUAL_GROUP),
             }
             if dz:
                 attrs["pos"] = f"0.000000 0.000000 {dz:.6f}"
@@ -1213,7 +1215,7 @@ def _add_tag_panels(world: ET.Element, visual: VisualAssets) -> None:
                 "material": f"mat_tag{tp.tag_id}",
                 "contype": "0",
                 "conaffinity": "0",
-                "group": "1",
+                "group": str(VISUAL_GROUP),
             },
         )
 
@@ -1253,7 +1255,7 @@ def _add_robot_visual_meshes(
                     "contype": "0",
                     "conaffinity": "0",
                     "mass": "0",
-                    "group": "1",
+                    "group": str(VISUAL_GROUP),
                 },
             )
 
