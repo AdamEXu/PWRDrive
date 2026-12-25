@@ -414,7 +414,7 @@ def test_the_intake_is_destroyed_at_1_0_and_not_before():
 
 
 @pytest.mark.parametrize("destroyed", [False, True])
-def test_a_destroyed_intake_still_picks_up_a_ball(destroyed):
+def test_only_a_whole_intake_picks_up_a_ball(destroyed):
     calm = MechanismConfig(jam_intake_rate=0.0, jam_end_rate=0.0, jam_shover_rate=0.0)
     sim = _sim((13.2, 6.0, 0.0), fuel=ONE_BALL, mechanism=calm)
     if destroyed:
@@ -431,7 +431,7 @@ def test_a_destroyed_intake_still_picks_up_a_ball(destroyed):
     c = _controls([0.8, 0.0, 0.0])
     c.intake_active[0] = True
     carried = [int(sim.step(c).robot_hopper[0]) for _ in range(90)]
-    assert max(carried) == 1, "the ball was not picked up"
+    assert max(carried) == (0 if destroyed else 1)
 
 
 def test_a_hit_counts_the_speed_of_the_robot_that_comes_in():

@@ -450,6 +450,31 @@ is unmeasured. Do not bury the guess in code.
   commanded state (§4.1) the gate is `u < u_safe`, and a *retracted* intake should be
   correspondingly harder to damage — which is the entire point of having a TOP position.
 
+### 3.6 How often it breaks, and what a break does
+
+A destroyed intake takes in, lets out and stirs no ball until the reset. The arm still moves, balls
+inside still go to the shooter, and self-driving shoots them and then stands in an opponent's way.
+Under `match.rules = "old"` it goes on working, for recordings from then.
+
+`v_ref` is still a guess. What it gives in whole matches of the 2D sim, the scripted drivers on all
+six robots, 96 robots at each strength (`others.strength`), 95% intervals over matches:
+
+| `v_ref`, m/s, with `J_ref` = m * `v_ref` | 0.2 | 0.5 | 1.0 | all |
+|---|--:|--:|--:|--:|
+| **3.0, in use** | 4% | 20% [12, 27] | 29% [21, 40] | 18% [13, 23] |
+| 3.25 | 0% | 10% [6, 16] | 21% [12, 30] | 10% [7, 15] |
+| 3.5 | 0% | 9% [5, 15] | 12% [5, 22] | 7% [4, 11] |
+| 4.0 | 0% | 6% [2, 10] | 2% [0, 5] | 3% [1, 5] |
+
+- The only evidence is the report that the arm breaks about once a competition. At an ASSUMED 10 to
+  14 matches each that is 7 to 10% of matches, which 3.25 to 3.5 gives and 3.0 does not.
+- Four breaks in five add up over several hits, most of them of 1.5 to 2.5 m/s.
+- The impulse of a hit is the force of the tick's last physics step times 20 ms, so what a hit
+  counts depends on when in the tick it lands. The same 3.5 m/s hit on the alliance wall reads
+  67 N.s on the corrected field, under the gate of 68, and does nothing; on the old field it reads
+  106, leaning on the wall adds to it, and the intake is destroyed. A new `v_ref` needs this fixed
+  first.
+
 ---
 
 ## 4. The trench safety shield

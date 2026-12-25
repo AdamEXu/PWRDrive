@@ -971,7 +971,9 @@ def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
         cmd[i, :] = 0.0
         if not off:
             cmd[i, :] = C.chassis[w, i]
-            active[i], extake[i], shoot[i] = C.intake[w, i], C.extake[w, i], C.shoot[w, i]
+            works = K.old or G.damage[w, i] < 1.0
+            active[i], extake[i] = C.intake[w, i] and works, C.extake[w, i] and works
+            shoot[i] = C.shoot[w, i]
             arm = C.arm[w, i]
             aim[i] = C.aim[w, i]
         if active[i] and not G.running[w]:

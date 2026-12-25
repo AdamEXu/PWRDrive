@@ -71,6 +71,7 @@ Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer,
 
 from __future__ import annotations
 
+import copy
 import warnings
 from dataclasses import dataclass, field
 
@@ -510,8 +511,7 @@ class Sim:
         self._our_intake_geoms = {i: gids for i, gids in found.items() if min(gids) >= 0}
         self._box_hz = config.robot_params.robot_height / 2.0
         # Cumulative damage severity in [0, 1] per collision, and the write-off latch
-        # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
-        # them, so a reward function or the HUD can use them without feedback.
+        # (schema V5), which stops the intake until the next reset.
         self._intake_damage = np.zeros(self._n, dtype=np.float64)
         self._intake_destroyed = np.zeros(self._n, dtype=bool)
         # Open contact episodes, keyed (victim robot, other geom id) -> _ImpactEpisode.
@@ -926,7 +926,7 @@ class Sim:
         fsm_events_before = len(self._fsm.events) if self._fsm is not None else 0
 
         # 2) Phase-gate the human-source controls.
-        gated = self._gate_controls(controls)
+        gated = self._stop_broken_intakes(self._gate_controls(controls))
 
         # 3) Mechanism (pre-motion pose), mechanism rebuild. The intake capture + flow-through
         # path advance runs FIRST and produces FireRequests (front balls that finished transit
@@ -1224,6 +1224,16 @@ class Sim:
             gated.aim[mask] = np.nan
         gated.hold = controls.hold
         return gated
+
+    def _stop_broken_intakes(self, controls: Controls) -> Controls:
+        """Nothing comes in or out through a destroyed intake. The arm still moves when told to, and
+        balls already inside go on to the shooter."""
+        if self._old or not self._intake_destroyed.any():
+            return controls
+        out, works = copy.copy(controls), ~self._intake_destroyed
+        out.intake_active = np.asarray(controls.intake_active, dtype=bool) & works
+        out.extake = np.asarray(controls.extake, dtype=bool) & works
+        return out
 
     @property
     def _chute_interval(self) -> int:

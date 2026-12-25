@@ -1491,7 +1491,8 @@ class ChuteConfig(BaseModel):
 class MatchRules(StrEnum):
     """`old`: the match as it was played before the 2026 manual's robot fouls were added. Recordings
     from then need it: no pause after AUTO, the hub's warning after it went off, the zone line at
-    the middle of its tape, one foul for a robot across the centre line and none between robots."""
+    the middle of its tape, one foul for a robot across the centre line and none between robots, and
+    a destroyed intake that goes on working."""
 
     MANUAL = "manual"
     OLD = "old"

@@ -205,9 +205,9 @@ CATALOGUE = {
             "wrong: the older Sim2D sets a flag and lets it drive on; the new physics has none",
         ),
         Entry(
-            "a broken intake still works",
-            "core/sim.py:Sim._accumulate_intake_damage",
-            "- read in the code: nothing uses the damage",
+            "a broken intake takes in nothing until the reset",
+            "core/sim.py:Sim._stop_broken_intakes",
+            "- tests/test_broken_intake.py asks both",
         ),
     ],
     "Other robots": [
