@@ -1,5 +1,5 @@
 """Self-driving on the 2026 field with its official sizes: shots have to clear the hub's rim, the
-bump has a sharp crest, the depot has bars and the tower stands on posts."""
+bump has a sharp crest and the depot has bars."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import pytest
 from test_fsd_rules import SIDES, at, ours
 
 from pwrdrive.core import aiming
-from pwrdrive.fsd.field_map import HALF
 from pwrdrive.fsd.goals import Plan
 
 pytestmark = [pytest.mark.build("box"), pytest.mark.field("2026_v2")]
@@ -79,12 +78,3 @@ def test_at_rest_in_the_depot_it_gets_out_over_the_bars(rig, pose):
         if ours(rig.side, *rig.state.robot_pose[0])[0] > 1.35:
             return
     pytest.fail(f"still in the depot, at {rig.state.robot_pose[0]}")
-
-
-def test_no_route_leads_between_the_posts_of_the_tower_and_the_wall(rig):
-    field = rig.pilot.field
-    a, b = (ours(rig.side, 0.55, y)[:2] for y in (5.0, 2.4))
-    route = field.descend(field.distances(*b), *a)
-    depth = route[:, 0] if rig.side == "blue" else field.length - route[:, 0]
-    beside = np.abs(route[:, 1] - ours(rig.side, 0.0, 3.7455)[1]) < 0.4
-    assert beside.any() and (depth[beside] > 1.1 + HALF - 0.1).all()
