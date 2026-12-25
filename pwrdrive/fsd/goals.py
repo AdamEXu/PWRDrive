@@ -23,9 +23,11 @@ from .field_map import CELL, HALF, REACH, FieldMap, njit
 from .field_map import _descend as descend
 from .field_map import _signed as nearest
 from .field_map import away as away_from
+from .rim import Rim
 
 REACHED_M = 0.35  # m from the robot's centre to the goal
 CRUISE = 2.4  # m/s, what a metre of route is priced at
+PICKUP_SPEED = 1.6  # the most balls a minute: faster, more of them bounce away
 MIN_LEG = 1.5  # m, a scoring goal is never chosen closer than this to the one before it
 MIN_PICKUP = 0.8  # m, the same for a pickup goal
 TURN_PRICE = 2.5  # s for each unit of cosine a turn is sharper than about 70 degrees
@@ -41,6 +43,7 @@ SLOWER = (1.0, 0.8, 0.6, 0.4)  # of the speed it would drive at, tried for a sho
 STAY = 0.2  # of its cost by which another pickup must beat the one already chosen
 STAY_BALL_S, STAY_SPOT_S = 0.1, 0.7  # s, at least: for each ball, and on the way to a spot
 SAME = 0.4  # m within which it is still the same goal
+CLEAR_OF_RIM = 0.4  # m farther out than a standing robot can score from, for a spot to drive through
 WORST = HALF * math.sqrt(2.0)  # m the bumpers reach from the centre, whichever way it faces
 
 
@@ -154,13 +157,27 @@ class Goals(Passes):
         """`size`: of the field, wall to wall. `hubs`: the rectangles of both hubs."""
         super().__init__(size, zone, red, hubs)
         self.field = field
+        self.rim: Rim | None = None
         mid = self.width / 2.0
         spots = [(2.7, mid + dy) for dy in (-2.8, -1.6, 0.0, 1.6, 2.8)] + [
             (1.9, mid + dy) for dy in (-1.3, 1.3)
         ]
         self.spots = [(self.length - x, self.width - y) if red else (x, y) for x, y in spots]
-        home = [field.distances(*s) for s in self.spots]
-        self.to_zone = np.minimum.reduce(home)
+        self.to_zone = self._to_spots()
+
+    def _to_spots(self) -> np.ndarray:
+        return np.minimum.reduce([self.field.distances(*s) for s in self.spots])
+
+    def mind_rim(self, rim: Rim) -> None:
+        """Keep the spots and the balls to fetch to where a shot clears the rim of our hub."""
+        self.rim = rim
+        (hx, hy), off = rim.hub, rim.standing + CLEAR_OF_RIM
+        for k, (x, y) in enumerate(self.spots):
+            aside = y - hy
+            if math.hypot(x - hx, aside) < off:
+                out = math.sqrt(off**2 - aside**2)
+                self.spots[k] = hx + (out if self.red else -out), y
+        self.to_zone = self._to_spots()
 
     def on_our_half(self, x):
         """Whether a ball there can be fetched in AUTO (G403)."""
@@ -220,7 +237,9 @@ class Goals(Passes):
 
     def stock(self, state, avoid=()) -> int:
         """Balls on our side that can be had."""
-        balls, stand, _, _, ok = self._stands(state)
+        balls, stand, wall, _, ok = self._stands(state)
+        if self.rim is not None:
+            ok &= self.rim.in_reach(stand, wall, PICKUP_SPEED)
         for g in avoid:
             ok &= np.hypot(stand[:, 0] - g[0], stand[:, 1] - g[1]) > 0.5
         return int((ok & (self.depth(balls[:, 0]) < self.line)).sum())
@@ -240,6 +259,9 @@ class Goals(Passes):
             ok &= (depth > self.outside + 0.4) & (depth < PASS_FAR)
         else:
             ok &= depth < self.line
+            if self.rim is not None:
+                speeds = [share * PICKUP_SPEED for share in SLOWER]
+                ok &= self.rim.scores(np.array(start), balls, stand, wall, speeds)
         if auto:
             ok &= self.on_our_half(balls[:, 0])
         leg = np.hypot(stand[:, 0] - start[0], stand[:, 1] - start[1])
