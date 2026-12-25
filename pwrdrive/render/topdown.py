@@ -32,12 +32,16 @@ class TopDownRenderer:
         ``sim.model`` — used by the decoupled render workers (pipeline.py), whose GL
         context + MjData must be independent of the physics thread. Construct in the
         thread that will call ``render*`` (GL contexts are thread-bound at creation)."""
+        from pwrdrive.render.static_meshes import StaticMeshRenderer
+
         self._sim = sim
         self._model = sim.model if model is None else model
         r = sim.config.render
         self._width = width or r.width
         self._height = height or r.height
-        self._renderer = mujoco.Renderer(self._model, height=self._height, width=self._width)
+        self._renderer = StaticMeshRenderer(
+            self._model, height=self._height, width=self._width, shadows=False
+        )
         self._cam_id = mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_CAMERA, "topdown")
         if self._cam_id < 0:
             raise RuntimeError("MJCF has no 'topdown' camera")
