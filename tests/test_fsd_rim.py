@@ -85,3 +85,14 @@ def test_no_route_leads_between_the_posts_of_the_tower_and_the_wall(rig):
     beside = route[np.abs(route[:, 1] - ours(rig.side, 0.0, 3.7455)[1]) < 0.4]
     depth = beside[:, 0] if rig.side == "blue" else field.length - beside[:, 0]
     assert len(depth) and depth.min() > 1.4
+
+
+@pytest.mark.parametrize("pose", ((0.53, 4.36, -1.42), (0.53, 3.3, 1.65), (0.55, 3.9, -1.5)))
+def test_wedged_behind_the_posts_of_the_tower_it_gets_out(rig, pose):
+    rig.place(*ours(rig.side, *pose), 0.0, 0.0)
+    rig.pilot.go_to(*ours(rig.side, 2.6, 3.7)[:2])
+    for _ in range(300):
+        rig.step()
+        if ours(rig.side, *rig.state.robot_pose[0])[0] > 1.4:
+            return
+    pytest.fail(f"still behind the tower, at {rig.state.robot_pose[0]}")

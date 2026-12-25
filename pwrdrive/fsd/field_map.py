@@ -343,11 +343,13 @@ class FieldMap:
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
         self.static = _static_cost(self.clear, self.kind)
+        # Between a tower's posts and the wall a robot fits, but it cannot turn there, and its shots
+        # hit the rungs.
+        self.behind_posts = []
         for pair in posts.values():
-            # Between a tower's posts and the wall a robot fits, but it cannot turn there, and its
-            # shots hit the rungs.
             (x0, y0), (x1, y1) = np.min(pair, axis=0)[:2], np.max(pair, axis=0)[2:]
             low = x0 < self.length / 2.0
+            self.behind_posts.append((0.0, y0, x1, y1) if low else (x0, y0, self.length, y1))
             i = slice(0, int(x1 / CELL)) if low else slice(int(x0 / CELL) + 1, None)
             j = slice(int(y0 / CELL), int(y1 / CELL) + 1)
             self.static[i, j] = np.maximum(self.static[i, j], CLOSED)

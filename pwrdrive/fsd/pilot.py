@@ -368,6 +368,8 @@ class Pilot:
             again = again and state.tick - again[0] < 150 and math.dist(again[1:], (x, y)) < 0.3
             self._aslant = not (again and self._aslant)
             over = self._off_bar(x, y)
+            if over is None:
+                over = self._from_behind_posts(x, y)
             if over is not None:
                 self._way_out, self._backing = over, 2 * BACK_OUT_TICKS
             elif again:
@@ -819,7 +821,10 @@ class Pilot:
         shoot = self._fire if self._holds else self._collect
         if self._backing:
             self._backing -= 1
-            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), 0.0, shoot=shoot)
+            spin = 0.0
+            if self._from_behind_posts(x, y) is not None:
+                spin = -3.0 * math.remainder(yaw, math.pi / 2.0)
+            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), spin, shoot=shoot)
         side = self._off_bump(x, y, vel[0], robots)
         if side:
             return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, shoot=shoot)
@@ -906,6 +911,13 @@ class Pilot:
         else:
             self._perched += 1
         return self._perched >= PERCHED_TICKS
+
+    def _from_behind_posts(self, x: float, y: float) -> np.ndarray | None:
+        """The way out from between a tower's posts and the wall, along the wall."""
+        for x0, y0, x1, y1 in self.field.behind_posts:
+            if x0 < x < x1 and y0 - HALF < y < y1 + HALF:
+                return np.array((0.0, math.copysign(1.0, y - 0.5 * (y0 + y1))))
+        return None
 
     def _off_bar(self, x: float, y: float) -> np.ndarray | None:
         """The way out of a depot for a robot that its bars stopped: at an angle to the front one,
