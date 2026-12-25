@@ -125,8 +125,7 @@ class Routes:
         if len(beside) and not room_beside(beside, target.x, target.y, target.yaw):
             return True
         close, to = beside[:, :2] - self._here(), to - self._here()
-        ahead = (np.hypot(*close.T) < IN_THE_WAY) & (close @ to > 0.0)
-        if ahead.any() and np.hypot(*to) < DOCK:
+        if len(close) and np.hypot(*to) < DOCK:
             pose = self.state.robot_pose[self.robot].astype(float)
             to_goal = self._stopped() and way_in(others, pose, (target.x, target.y), target.yaw)
             self._no_way = self._no_way + 1 if to_goal is None else 0

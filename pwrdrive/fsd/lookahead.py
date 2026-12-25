@@ -20,7 +20,7 @@ GRIP = 1.2 * MASS * 9.81 / 4  # N
 MARGIN = 0.12  # m kept to structures where there is room
 ROBOT_MARGIN = 0.25
 INTAKE = 0.337
-BESIDE = 0.04  # m kept to a standing robot when driving slowly to a point beside it
+BESIDE = 0.03  # m kept to a standing robot when driving slowly to a point beside it
 # m of clearance at the centre with which no point of the outline can be within MARGIN: the
 # farthest one's distance, and what reading each of the two off the grid can be out by.
 ROOMY = MARGIN + math.hypot(REACH, INTAKE) + 2.0 * math.sqrt(2.0) * RES

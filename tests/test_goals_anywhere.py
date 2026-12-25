@@ -568,12 +568,13 @@ def put_other(bench, x, y, yaw=0.0):
 )
 def test_the_app_reaches_a_goal_beside_a_parked_robot(b, gap, bearing):  # noqa: F811
     """Its intake is out to the front, so with less than 1.13 m there is no room before that."""
-    goal, a = (8.27, 4.0), math.radians(bearing)
-    put_other(b, goal[0] + gap * math.cos(a), goal[1] + gap * math.sin(a))
+    a = math.radians(bearing)
+    put_other(b, 8.27 + gap * math.cos(a), 4.0 + gap * math.sin(a))
     b.place(5.9, 5.6)
     b.run(10)
     other = b.m.state.robot_pose[1].copy()
-    assert b.send("fsd.goto", 827, 400) == [Ack.APPLIED]
+    goal = other[0] - gap * math.cos(a), other[1] - gap * math.sin(a)
+    assert b.send("fsd.goto", *(round(100 * v) for v in goal)) == [Ack.APPLIED]
     for _ in range(160):
         b.run(5)
         if not b.engaged:

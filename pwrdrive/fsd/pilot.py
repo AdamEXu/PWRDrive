@@ -698,8 +698,10 @@ class Pilot:
         v = 0.0 if d < DOCK_STILL else min(DOCK_GAIN * d, DOCK_SPEED) / d
         to = robots[:, :2] - (x, y)
         ahead = (np.hypot(*to.T) < IN_THE_WAY) & (to @ (ex, ey) > 0.0)
-        if ahead.any() and v > 0.0:
-            stand = (np.hypot(*robots[ahead, 3:5].T) < STANDS).all()
+        stands = np.hypot(*robots[:, 3:5].T) < STANDS
+        beside = stands & (np.hypot(*(robots[:, :2] - self.point.xy).T) < IN_THE_WAY)
+        if (ahead | beside).any() and v > 0.0:
+            stand = stands[ahead].all()
             way = way_in(robots, (x, y, yaw), self.point.xy, self.heading) if stand else None
             if way is not None:
                 turn = math.remainder(way - yaw, math.tau)
