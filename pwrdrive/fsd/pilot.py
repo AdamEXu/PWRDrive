@@ -59,6 +59,9 @@ BESIDE_IT = 40  # points of the last path among which the robot is looked for
 STRAIGHT_ON = 60  # points of a path that are looked at for the way round it takes
 ANOTHER_WAY = 0.9  # m off the last path
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
+BAR_SPEED = 1.2  # m/s, enough to climb the bar of a depot
+IN_DEPOT = 0.2  # m from the bar to the robot's centre: from there in, the front wheels are over it
+OVER_BAR = 0.36, 0.45  # m, the same as they come off it going out, and where they meet it going in
 ACROSS_BAR = math.radians(60)  # off straight over a depot bar: wheels at rest climb it no other way
 PERCHED_TICKS = 25  # at rest on a bump before the robot counts as hanging on its crest
 OFF_PATH = 0.5  # m, farther than this from its path the robot has to get there first
@@ -151,6 +154,7 @@ class Pilot:
         self._leaving = 0.0  # which way off the bump it is on
         self._sharp = all("crest_x" in b for b in spec.raw["bumps"])
         self._perched = 0  # ticks at rest on it
+        self._aslant = False  # how it last tried to get off a depot's bar
         boxes = spec.raw.get("solids", {}).get("boxes", ())
         self._bars = [(*b["at"][:2], *b["half"][:2]) for b in boxes if "_bar_front" in b["name"]]
         self._way_there: np.ndarray | None = None  # the points of the last path
@@ -360,11 +364,15 @@ class Pilot:
             self._slow = 0
             again, self._blocked_at = self._blocked_at, (int(state.tick), x, y)
             way = way_out(self.field.near, robots, np.array((x, y, yaw)))
-            if again and state.tick - again[0] < 150 and math.dist(again[1:], (x, y)) < 0.3:
+            again = again and state.tick - again[0] < 150 and math.dist(again[1:], (x, y)) < 0.3
+            self._aslant = not (again and self._aslant)
+            over = self._off_bar(x, y)
+            if over is not None:
+                self._way_out, self._backing = over, 2 * BACK_OUT_TICKS
+            elif again:
                 self._shove = SHOVE_TICKS
             elif way is not None:
                 self._way_out, self._backing = way, BACK_OUT_TICKS
-                self._leave_depot(x, y)
         if self.path is None or self.goal is None or self._ticks % REPLAN_TICKS == 0:
             self._plan(state, x, y, vx, vy, robots)
         self._ticks += 1
@@ -642,7 +650,7 @@ class Pilot:
                 return
             if not self.goal.same(old):
                 self.beyond = self._way_there = self._start = self._tempted[1] = None
-        if self.goals.rim is not None and (self.plan is Plan.SCORE or self._held):
+        if self.goals.rim is not None and self._held:
             cost = cost + self.goals.rim.price
         if self._way_there is not None:
             cost = f.keep_to(self._from_here(x, y), cost, OTHER_WAY[self._settling])
@@ -787,6 +795,9 @@ class Pilot:
         side = self._off_bump(x, y, vel[0], robots)
         if side:
             return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, shoot=shoot)
+        way = self._over_bar(x, y, yaw)
+        if way is not None:
+            return Drive(*way, 0.0, shoot=shoot)
 
         soon = x + vel[0] * REACT_S, y + vel[1] * REACT_S
         k = int(np.argmin(np.hypot(*(p.xy[:15] - soon).T)))
@@ -871,12 +882,31 @@ class Pilot:
             self._perched += 1
         return self._perched >= PERCHED_TICKS
 
-    def _leave_depot(self, x: float, y: float) -> None:
+    def _over_bar(self, x: float, y: float, yaw: float) -> tuple[float, float] | None:
+        """Straight over the front bar of a depot, in or out, while the front wheels are at it.
+        Slower or while turning they stop there."""
+        g = self.goal
+        for bx, by, _, hy in self._bars:
+            out = math.copysign(1.0, self.field.length / 2.0 - bx)
+            off = out * (x - bx)
+            if abs(y - by) > hy + 0.2 or off > OVER_BAR[1]:
+                continue
+            along = max(-0.6, min(0.6, 2.0 * (g.y - y)))
+            if g.face is None or out * (g.x - bx) > HALF or abs(g.y - by) > hy + HALF:
+                return (out * BAR_SPEED, along) if off < OVER_BAR[0] else None
+            square = abs(math.remainder(g.face - yaw, math.tau)) < 0.5
+            return (-out * BAR_SPEED, along) if square and off > IN_DEPOT else None
+        return None
+
+    def _off_bar(self, x: float, y: float) -> np.ndarray | None:
+        """The way out of a depot for a robot that its bars stopped: at an angle to the front one,
+        away from the side one, and straight out when that did not do."""
         for bx, by, hx, hy in self._bars:
             if abs(x - bx) < hx + HALF and abs(y - by) < hy + HALF:
-                out = math.copysign(math.cos(ACROSS_BAR), self.field.length / 2.0 - bx)
-                along = math.copysign(math.sin(ACROSS_BAR), by - self.field.width / 2.0)
-                self._way_out, self._backing = np.array((out, along)), 2 * BACK_OUT_TICKS
+                turn = ACROSS_BAR if self._aslant else 0.0
+                out = math.copysign(math.cos(turn), self.field.length / 2.0 - bx)
+                return np.array((out, math.copysign(math.sin(turn), by - y)))
+        return None
 
     def _clear_of_ends(self, x: float, y: float) -> float:
         """Sideways speed that keeps a robot leaving a bump off the hub and the trench arm."""

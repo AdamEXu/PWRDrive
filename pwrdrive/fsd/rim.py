@@ -17,7 +17,6 @@ ASIDE = np.linspace(0.0, 2.4, 4)  # m/s across the way there
 FARTHEST = 4.5  # m, a shot goes in from there at any of these speeds
 ROOM = 0.05  # m more than it takes
 KEEP_OFF = 0.15  # m, the same for a route
-AT_MOUTH = 0.5  # m from the robot's centre to a ball as it is taken in
 PRICE = 0.5, 3.0  # added to a metre of route that is too close, and more for each metre it is so
 
 
@@ -25,7 +24,6 @@ class Rim:
     def __init__(self, config: Config, robot: int, hub: tuple[float, float, float], z: float,
                  field: FieldMap, red: bool):  # fmt: skip
         self.hub = np.array(hub[:2])
-        self._way = config.feed_times(robot)[0]
         out = 1.0 if red else -1.0
         yaw = math.pi if red else 0.0
 
@@ -60,24 +58,6 @@ class Rim:
         return (1 - u) * ((1 - v) * t[a, b] + v * t[a, b + 1]) + u * (
             (1 - v) * t[a + 1, b] + v * t[a + 1, b + 1]
         )
-
-    def _clears(self, at, way, speed):
-        """Whether a ball let go at each of `at` by a robot driving along `way` goes in."""
-        to = self.hub - at
-        away = np.maximum(np.hypot(*to.T), 1e-6)
-        closing = (way * to).sum(axis=1) / away
-        aside = np.sqrt(np.maximum(1.0 - closing**2, 0.0))
-        return away >= self.nearest(speed * closing, speed * aside) + ROOM
-
-    def scores(self, start, balls, stand, wall, speeds) -> np.ndarray:
-        """Which balls, fetched straight from `start` at one of `speeds`, are ready to leave where
-        they go in. At a `wall` the robot stops to take one."""
-        way = balls - start
-        way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
-        moving = np.zeros(len(balls), bool)
-        for v in speeds:
-            moving |= self._clears(balls + (v * self._way - AT_MOUTH) * way, way, v)
-        return np.where(wall, self._clears(stand, way, 0.0), moving)
 
     def in_reach(self, stand, wall, speed: float) -> np.ndarray:
         """Which balls can be scored at all, passing the hub if need be."""

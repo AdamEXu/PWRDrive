@@ -260,8 +260,7 @@ class Goals(Passes):
         else:
             ok &= depth < self.line
             if self.rim is not None:
-                speeds = [share * PICKUP_SPEED for share in SLOWER]
-                ok &= self.rim.scores(np.array(start), balls, stand, wall, speeds)
+                ok &= self.rim.in_reach(stand, wall, PICKUP_SPEED)
         if auto:
             ok &= self.on_our_half(balls[:, 0])
         leg = np.hypot(stand[:, 0] - start[0], stand[:, 1] - start[1])
