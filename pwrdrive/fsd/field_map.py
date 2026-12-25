@@ -364,7 +364,7 @@ class FieldMap:
         here = spots & (self.part == self._part(*start))
         i, j = nearest_cell(here if here.any() else spots, CELL, x, y, *start,
                             np.ascontiguousarray(robots), apart)  # fmt: skip
-        return ((i + 0.5) * CELL, (j + 0.5) * CELL) if i >= 0 else (x, y)
+        return (float(i + 0.5) * CELL, float(j + 0.5) * CELL) if i >= 0 else (x, y)
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
         return _add_robots(self.static, np.ascontiguousarray(robots), x, y)

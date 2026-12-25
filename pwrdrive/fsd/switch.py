@@ -24,12 +24,13 @@ from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
 from .field_map import FieldMap
 from .lookahead import room_for, way_out
-from .pilot import Pilot
+from .pilot import DOCK, IN_THE_WAY, Pilot
 from .rig import apply
 from .shown import overlay
 
 GHOST_TICKS = 15  # between plans while a person drives
 WAIT_M = 1.5  # m between centres at which ours waits for it: clear of it however both are turned
+TURN_ROOM = 0.03  # m round the robot, intake out, with which it can stand at a heading
 COVERED_M = 0.95  # m between centres: another robot stands on the point
 STANDING_MPS = 1.0
 WHY = {
@@ -82,15 +83,17 @@ class Routes:
     def __init__(self, field: FieldMap, robot: int):
         self.field, self.robot = field, robot
         self.state = None
+        self._held_off: Target | None = None
 
     def _here(self) -> tuple[float, float]:
         x, y = self.state.robot_pose[self.robot, :2]
         return float(x), float(y)
 
     def _turns(self, x: float, y: float, yaw: float | None) -> bool:
-        return yaw is None or room_for(self.field.near, x, y, yaw) > 0.0
+        return yaw is None or room_for(self.field.near, x, y, yaw) > TURN_ROOM
 
     def adjust(self, x: float, y: float, yaw: float | None) -> tuple[float, float]:
+        self._held_off = None
         spot = self.field.make_room(x, y, self._here())
         return spot if self._turns(*spot, yaw) else self.field.make_room(x, y, self._here(), True)
 
@@ -105,8 +108,19 @@ class Routes:
         return self.state.robot_pose[still, :2].astype(float)
 
     def covered(self, target: Target) -> bool:
-        gap = np.hypot(*(self._standing() - (target.x, target.y)).T)
-        return bool((gap < COVERED_M).any())
+        """Also once one that stands close by has kept ours from docking, until it is gone."""
+        others, to = self._standing(), np.array((target.x, target.y))
+        gap = np.hypot(*(others - to).T)
+        if (gap < COVERED_M).any():
+            return True
+        close = others[gap < IN_THE_WAY] - self._here()
+        to -= self._here()
+        ahead = (np.hypot(*close.T) < IN_THE_WAY) & (close @ to > 0.0)
+        if ahead.any() and np.hypot(*to) < DOCK:
+            self._held_off = target
+        elif not len(close) and self._held_off == target:
+            self._held_off = None
+        return self._held_off == target
 
     def beside(self, target: Target) -> tuple[float, float]:
         return self.field.nearest_room(target.x, target.y, self._here(), True,
@@ -157,6 +171,10 @@ class Switch:
         pilot.drive(state)
         boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
         way_out(self.field.near, boxed_in, state.robot_pose[self.robot].astype(float))
+        self.routes.state = state
+        corner = Target(*self.routes.adjust(0.0, 0.0, 0.8), 0.8)
+        self.routes.route_ok(corner)
+        self.routes.beside(corner)
 
     def toggle(self) -> None:
         """Takes effect in the next `apply`."""

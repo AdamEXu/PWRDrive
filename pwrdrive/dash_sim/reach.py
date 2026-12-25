@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from pwrdrive.learned_driving.field import LANE_CLEARANCE, NAV_MAX, FieldArrays
-from pwrdrive.learned_driving.geometry import keepout_gap, njit, route, route_table
+from pwrdrive.learned_driving.geometry import keepout_gap, njit, route, route_table, structure_gap
 from pwrdrive.parts import nearest_cell, parts
 
 CELL = 0.1
@@ -57,7 +57,7 @@ def _survey(F, half, nx, ny):
     for i in range(nx):
         for j in range(ny):
             x, y = (i + 0.5) * CELL, (j + 0.5) * CELL
-            passable[i, j] = keepout_gap(F, x, y, 0.0, 0.0) > 0.0
+            passable[i, j] = structure_gap(F, x, y, 0.0, 0.0) > 0.0
             fits[i, j] = _fits(F, x, y, 0.0, half)
             if fits[i, j]:
                 route_table(F, x, y, table)
@@ -81,6 +81,8 @@ class Reach:
         shape = math.ceil(F.length / CELL), math.ceil(F.width / CELL)
         self.fit, self.routed, passable = _survey(F, half, *shape)
         self.part = parts(self.fit, passable)
+        everywhere = set(np.unique(self.part[self.fit]).tolist())
+        self._pockets = everywhere - set(self.part[self.fit & self.routed].tolist())
         self.table = np.empty(NAV_MAX)
 
     def fits(self, x: float, y: float, yaw: float = 0.0) -> bool:
@@ -90,17 +92,26 @@ class Reach:
         """Route cost, metres at top speed."""
         return float(_cost(self.F, *start, x, y, self.table))
 
-    def _part(self, x: float, y: float) -> int:
+    def _cell(self, x: float, y: float) -> tuple[int, int]:
         i = min(max(int(x / CELL), 0), self.part.shape[0] - 1)
-        j = min(max(int(y / CELL), 0), self.part.shape[1] - 1)
-        return int(self.part[i, j])
+        return i, min(max(int(y / CELL), 0), self.part.shape[1] - 1)
+
+    def _open_to(self, start: tuple[float, float]) -> np.ndarray:
+        """The spots a robot at `start` can get to: those a route leads to, but in a pocket too
+        narrow for the routing every one there."""
+        part = self.part[self._cell(*start)]
+        if part in self._pockets:
+            return self.fit & (self.part == part)
+        routed = self.fit & self.routed
+        return routed & (self.part == part) if part else routed
 
     def ok(self, start: tuple[float, float], x: float, y: float, yaw: float | None) -> bool:
         """Whether our robot at `start` can get to (x, y) and stand there, turned to `yaw` or,
         with None, square to the field."""
-        if not self.fits(x, y, yaw or 0.0) or self._part(x, y) != self._part(*start):
+        here, there = self.part[self._cell(*start)], self.part[self._cell(x, y)]
+        if not self.fits(x, y, yaw or 0.0) or here not in (0, there):
             return False
-        return self.cost(start, x, y) < NO_ROUTE
+        return self.cost(start, x, y) < NO_ROUTE or bool(there in self._pockets)
 
     def nearest(
         self,
@@ -117,13 +128,11 @@ class Reach:
             spot = _nearby(self.F, x, y, yaw or 0.0, self.half)
             if self.ok(start, *spot, yaw):
                 return spot
-        spots = self.fit & self.routed
-        here = spots & (self.part == self._part(*start))
-        spots = here if here.any() else spots
+        spots = self._open_to(start)
         if yaw is not None:
             spots = _turnable(self.F, spots, yaw, self.half)
         i, j = nearest_cell(spots, CELL, x, y, *start, robots, room)
-        return ((i + 0.5) * CELL, (j + 0.5) * CELL) if i >= 0 else (x, y)
+        return (float(i + 0.5) * CELL, float(j + 0.5) * CELL) if i >= 0 else (x, y)
 
     def turned(self, x: float, y: float, yaw: float) -> float:
         """The heading nearest to `yaw` in which our robot fits at (x, y)."""
