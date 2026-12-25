@@ -193,7 +193,7 @@ def test_every_repeat_of_a_robot_standing_still_arrives(live):
 def test_a_robot_that_waits_while_it_drives_itself_sends_points_that_do_not_move(live):
     live.place(*STAND)
     live.place(STAND[0] + 0.05, STAND[1] + 1.2, robot=1)
-    live.cmd.set([str(live.server.dash.boot), "1", c.FSD_GOTO, "290", "400"])
+    live.cmd.set([str(live.server.dash.boot), "1", c.FSD_GOTO, "245", "520"])
     live.run(3.0)
     since = live.stamp
     live.run(2.0)
