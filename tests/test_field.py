@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import mujoco
 import numpy as np
-import pytest
 
 from pwrdrive.config.models import Config, FuelConfig, RobotEntry
 from pwrdrive.core.model import build_model, load_field
@@ -23,7 +22,6 @@ DEPOT_CURB_TOL = 0.004  # allow the 25.4–28.6 mm manual band (+hook fastener)
 # Manual reference clearance; CAD must land within tolerance (WARN-with-numbers on drift).
 TRENCH_CEILING_Z = 0.565
 TRENCH_CEILING_TOL = 0.01  # CAD ceiling underside must be within 1 cm of the manual 0.565
-OLD_FIELD = Config().field_file.with_name("rebuilt_2026.toml")
 REST_Z = 0.25  # robot body-center height at rest (robot_height / 2)
 BUMP_H = 0.16537
 
@@ -40,8 +38,8 @@ def _elem_center(kind: str, name_contains: str) -> tuple[float, float]:
     raise KeyError(f"no {kind} matching {name_contains!r}")
 
 
-def _single_robot_cfg(x: float, y: float, yaw: float = 0.0, **config) -> Config:
-    return Config(robots=(RobotEntry(name="r0", start_pose=(x, y, yaw)),), **config)
+def _single_robot_cfg(x: float, y: float, yaw: float = 0.0) -> Config:
+    return Config(robots=(RobotEntry(name="r0", start_pose=(x, y, yaw)),))
 
 
 def _drive(sim: Sim, vx: float, vy: float, ticks: int):
@@ -149,7 +147,7 @@ def _depot_blue():
 def test_depot_curb_height_from_cad():
     """The DEPOT curb is a LOW retaining rail (~25.4 mm), never a full-height wall — the
     root cause of the 'invisible wall' would be a tall curb here."""
-    for d in load_field(OLD_FIELD).raw["depots"]:
+    for d in _field().raw["depots"]:
         ch = d["curb_height"]
         assert abs(ch - DEPOT_CURB_H) <= DEPOT_CURB_TOL, (
             f"{d['name']} curb_height={ch:.4f} m outside the manual 25.4–28.6 mm band"
@@ -159,7 +157,7 @@ def test_depot_curb_height_from_cad():
 def test_depot_curb_excluded_from_robot_contact():
     """The four depot curbs live in a dedicated body that is <exclude>d from every robot,
     so the bumper box never collides with the low rail (it reaches over it)."""
-    cfg = _single_robot_cfg(2.0, _depot_blue()["center"][1], np.pi, field_file=OLD_FIELD)
+    cfg = _single_robot_cfg(2.0, _depot_blue()["center"][1], np.pi)
     model = build_model(cfg)
     # curb geoms exist and hang off a *_curbs body (not worldbody 0).
     for side in ("blue", "red"):
@@ -298,15 +296,11 @@ def test_walls_contain_fast_balls():
                 break
 
 
-@pytest.mark.parametrize(
-    ("file", "inset"), [("rebuilt_2026.toml", 0.05), ("rebuilt_2026_v2.toml", 0.0)]
-)
-def test_perimeter_walls_padded_outward_inner_faces_fixed(file, inset):
+def test_perimeter_walls_padded_outward_inner_faces_fixed():
     """The tunnel pad must never move an inner face, name, or top height — only thicken
     each wall outward (thin-axis half >= 0.55 absorbs 150 m/s * 4 ms - ball radius)."""
     m = build_model(
         Config(
-            field_file=OLD_FIELD.with_name(file),
             fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
             robots=(RobotEntry(name="r0", start_pose=(3.0, 1.0, 0.0)),),
         )
@@ -319,24 +313,23 @@ def test_perimeter_walls_padded_outward_inner_faces_fixed(file, inset):
         return m.geom_pos[gid], m.geom_size[gid]
 
     pos, size = geom("guardrail_low_y")
-    assert abs(pos[1] + size[1] - inset) < tol  # inner face
+    assert abs(pos[1] + size[1] - 0.05) < tol  # inner face
     assert size[1] >= 0.55 - 1e-9
     assert abs(pos[2] + size[2] - 0.508) < tol  # top height
     assert abs(size[0] - 8.2705) < tol  # long axis untouched
 
     pos, size = geom("guardrail_high_y")
-    assert abs(pos[1] - size[1] - (8.069 - inset)) < tol
+    assert abs(pos[1] - size[1] - 8.019) < tol
     assert size[1] >= 0.55 - 1e-9
     assert abs(pos[2] + size[2] - 0.508) < tol
 
     pos, size = geom("alliance_wall_blue")
-    assert abs(pos[0] + size[0] - inset) < tol
+    assert abs(pos[0] + size[0] - 0.05) < tol
     assert size[0] >= 0.55 - 1e-9
     assert abs(pos[2] + size[2] - 2.0) < tol
-    if inset:  # the corrected walls are split at the outposts' openings
-        assert abs(size[1] - 4.0345) < tol
+    assert abs(size[1] - 4.0345) < tol
 
     pos, size = geom("alliance_wall_red")
-    assert abs(pos[0] - size[0] - (16.541 - inset)) < tol
+    assert abs(pos[0] - size[0] - 16.491) < tol
     assert size[0] >= 0.55 - 1e-9
     assert abs(pos[2] + size[2] - 2.0) < tol

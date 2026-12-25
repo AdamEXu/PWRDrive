@@ -268,7 +268,7 @@ def test_angled_wall_release_slide_is_damped():
     s = sim.state()
     for _ in range(200):
         s = sim.step(c)
-        if s.robot_pose[0, 0] > 15.85 and abs(float(s.robot_vel[0, 0])) < 0.3:
+        if s.robot_pose[0, 0] > 16.0 and abs(float(s.robot_vel[0, 0])) < 0.3:
             hit_tick = True
             break
     assert hit_tick, "never stalled against the alliance wall"

@@ -92,7 +92,6 @@ def _feeds(*, shots=True, chute=True, spend: str | None = None) -> _Feeds:
         shooting=ShootingConfig(enabled=shots),
         chute=ChuteConfig(enabled=chute),
         robots=(RobotEntry(name="b", alliance="blue", start_pose=(1.6, 2.2, 0.0)),),
-        field_file=Config().field_file.with_name("rebuilt_2026.toml"),
     )
     sim = Sim(cfg)
     before = sim.reset(5).fuel_state.copy()

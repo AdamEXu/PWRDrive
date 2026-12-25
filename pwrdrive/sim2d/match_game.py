@@ -1,7 +1,8 @@
 """What `core.sim` does around the physics, once a tick in one world: clock, hubs, points, arm,
 intake, the way through the robot, shooter, flights, human players, damage. The rules and the order
 are those of `core/match.py`, `intake.py`, `our_intake.py`, `shooter.py`, `aiming.py`, `shooting.py`
-and `sim.py`, and every number comes from the shared `Config` (`match_config.py`)."""
+and `sim.py`, and every number comes from the shared `Config` (`match_config.py`). The fouls are
+`core/fouls.py` itself."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from collections import namedtuple
 
 import numpy as np
 
-from pwrdrive.core import strikes
+from pwrdrive.core import fouls, strikes
 
 from . import match_physics as mp
 from . import match_shapes as sh
@@ -26,12 +27,13 @@ PATH = 8  # balls in a robot at most
 EPISODES = 6
 BEFORE, AUTO, TELEOP, OVER = range(4)
 AUTO_S, GRACE_S, MATCH_S = 20.0, 3.0, 160.0
+NEVER = -(1 << 30)  # the tick at which a ball was launched that no robot has
 SHIFTS = (30.0, 55.0, 80.0, 105.0, 130.0)  # s, starts of the four shifts and of the endgame
 
 Game = namedtuple(
     "Game",
-    # the match, by world
-    "tick began running clock leader fuel_auto fuel_teleop fouls chute chute_n chute_wait "
+    # the match, by world; clock: ticks the robots have been enabled, -1 before the match
+    "tick began running paused clock leader fuel_auto fuel_teleop fouls chute chute_n chute_wait "
     "trigger cold "
     # robots
     "alliance human auto_idle stores ours fouled wrist wrist_v wrist_sp wrist_cmd wrist_dead "
@@ -79,7 +81,9 @@ Power = namedtuple(
     "roller inrush inrush_s index setpoint ramp tau decay loss limit climber standing scale",
 )
 Damage = namedtuple("Damage", "v_free v_ref j_ref strikes strike_j mass")
-Rules = namedtuple("Rules", "intake ours arm shooter launch field power damage strict")
+Rules = namedtuple(
+    "Rules", "intake ours arm shooter launch field power damage strict old pause fouls"
+)
 
 
 # --- the clock --------------------------------------------------------------------------
@@ -90,7 +94,7 @@ def state_of(G, w):
     if G.clock[w] < 0:
         return BEFORE
     t = G.clock[w] * TICK
-    return AUTO if t < AUTO_S else TELEOP if t < MATCH_S else OVER
+    return AUTO if t < AUTO_S or G.paused[w] else TELEOP if t < MATCH_S else OVER
 
 
 @njit
@@ -112,14 +116,22 @@ def dark_hub(G, w, t):
 
 
 @njit
-def _advance_clock(S, G, w):
+def enabled(t, pause):
+    """Ticks the robots have been enabled, from those since AUTO began."""
+    end = round(AUTO_S / TICK)
+    return t if t < end else max(end, t - pause)
+
+
+@njit
+def _advance_clock(S, G, w, pause):
     if not G.running[w]:
         return
     t = G.tick[w] - G.began[w]
-    if t > round(MATCH_S / TICK):
+    if t > round(MATCH_S / TICK) + pause:
         G.running[w] = False
         return
-    G.clock[w] = t
+    G.clock[w] = enabled(t, pause)
+    G.paused[w] = round(AUTO_S / TICK) <= t < round(AUTO_S / TICK) + pause
     if G.leader[w] < 0 and t * TICK >= AUTO_S + GRACE_S:
         r, b = G.fuel_auto[w, RED], G.fuel_auto[w, BLUE]
         if r == b:
@@ -129,12 +141,15 @@ def _advance_clock(S, G, w):
 
 
 @njit
-def _arrive(G, w, alliance, t):
+def _arrive(G, w, alliance, ticks, pause):
+    """A ball in the hub `ticks` after AUTO began."""
+    in_auto = ticks * TICK <= AUTO_S + GRACE_S
+    t = enabled(ticks, pause) * TICK
     if t >= MATCH_S + GRACE_S:
         return False
     if dark_hub(G, w, t) == alliance and t - SHIFTS[shift_of(t)] > GRACE_S:
         return False
-    if t <= AUTO_S + GRACE_S:
+    if in_auto:
         G.fuel_auto[w, alliance] += 1
     else:
         G.fuel_teleop[w, alliance] += 1
@@ -764,10 +779,11 @@ def _inside(X, x, y, z):
 
 
 @njit
-def _land(F, G, X, H, w, b, x, y, z, vx, vy, vz):
+def _land(F, G, K, w, b, x, y, z, vx, vy, vz):
+    X = K.field
     if X.flat:
         _loose(F, w, b, x, y, z, vx, vy, vz)
-        _drop_in(F, G, X, H, w, b)
+        _drop_in(F, G, K, w, b)
         return
     pad = BALL_R + 0.02
     for k in range(X.solid.shape[0]):
@@ -782,15 +798,16 @@ def _land(F, G, X, H, w, b, x, y, z, vx, vy, vz):
 
 
 @njit
-def _drop_in(F, G, X, H, w, b):
+def _drop_in(F, G, K, w, b):
     """A loose ball that a bounce took into a hub's opening, whoever's hub it is."""
+    H, X = K.shooter, K.field
     x, y, z = F.pos[w, b]
     if not X.open_z < z < X.open_z + BALL_R + LID_REACH:
         return
     for a in range(2):
         if strikes.in_hexagon(x - X.hub[a, 0], y - X.hub[a, 1], X.flat):
             if G.counts[w, b] and G.running[w]:
-                _arrive(G, w, a, max(0, G.tick[w] - G.began[w]) * TICK)
+                _arrive(G, w, a, max(0, G.tick[w] - G.began[w]), K.pause)
             G.hub[w, b], G.returns[w, b] = a, G.tick[w] + H.processing
             F.state[w, b] = IN_HUB
             _park(F, w, b)
@@ -802,13 +819,13 @@ def _flights(S, F, G, K, w):
     tick = G.tick[w]
     for b in range(F.state.shape[1]):
         if X.flat and F.state[w, b] == FIELD and F.pos[w, b, 2] > X.open_z:
-            _drop_in(F, G, X, H, w, b)
+            _drop_in(F, G, K, w, b)
         if F.state[w, b] != FLYING:
             continue
         if 0 <= G.arrives[w, b] <= tick:
             if G.counts[w, b]:
                 _arrive(G, w, G.hub[w, b],
-                        max(0, G.arrives[w, b] - G.began[w]) * TICK)  # fmt: skip
+                        max(0, G.arrives[w, b] - G.began[w]), K.pause)  # fmt: skip
             G.returns[w, b] = G.arrives[w, b] + H.processing
             F.state[w, b] = IN_HUB
             _park(F, w, b)
@@ -829,14 +846,14 @@ def _flights(S, F, G, K, w):
             x, y, z = p[0] + v[0] * t, p[1] + v[1] * t, p[2] + v[2] * t - 0.5 * mp.G * t * t
             vz = v[2] - mp.G * t
         if struck or (free and vz < 0.0 and z <= H.handoff):
-            _land(F, G, X, H, w, b, x, y, z, v[0], v[1], vz)
+            _land(F, G, K, w, b, x, y, z, v[0], v[1], vz)
             continue
         q, u = F.pos[w, b], F.vel[w, b]
         q[0], q[1], q[2], u[0], u[1], u[2] = x, y, z, v[0], v[1], vz
 
 
 @njit
-def _hub_returns(S, F, G, K, w):
+def _hub_returns(S, F, G, K, J, w):
     H, X = K.shooter, K.field
     for b in range(F.state.shape[1]):
         if F.state[w, b] == IN_HUB and G.tick[w] >= G.returns[w, b]:
@@ -845,6 +862,8 @@ def _hub_returns(S, F, G, K, w):
             v = H.exit_speed + H.exit_jitter * (2.0 * ph.uniform(S.seed, w) - 1.0)
             u = H.exit_lateral * (2.0 * ph.uniform(S.seed, w) - 1.0)
             _loose(F, w, b, e[0], e[1], e[2], d[0] * v, d[1] * v + u, 0.0)
+            G.launched[w, b] = NEVER
+            fouls.released(J, w, b)
 
 
 @njit
@@ -864,7 +883,7 @@ def exit_speed(H, rpm, setpoint, rise):
 
 
 @njit
-def _fire(S, B, F, G, K, w, i, aim):
+def _fire(S, B, F, G, K, J, w, i, aim):
     """Launch the ball at the muzzle if wheels and turret are ready. True if it left."""
     H, X, L = K.shooter, K.field, K.launch
     if G.fire_wait[w, i] > 0:
@@ -919,7 +938,9 @@ def _fire(S, B, F, G, K, w, i, aim):
     F.state[w, b], F.owner[w, b] = FLYING, i
     G.left[w, i] = True
     G.dry[w, i] = 0
-    if H.eject_foul and G.running[w] and not home:
+    if G.running[w] and not K.old:
+        fouls.launched(J, K.fouls, w, i, a, home, G.arrives[w, b] >= 0)
+    elif H.eject_foul and G.running[w] and not home:
         G.fouls[w, 1 - a] += 15
     return True
 
@@ -928,19 +949,20 @@ def _fire(S, B, F, G, K, w, i, aim):
 
 
 @njit
-def before(S, P, B, F, G, K, D, C, w, seen, cmd):
+def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
     """Everything that precedes the 5 physics steps. Writes the gated chassis command to `cmd`."""
     n = S.n[w]
-    _advance_clock(S, G, w)
+    J.calls_n[w] = 0
+    _advance_clock(S, G, w, K.pause)
     state = state_of(G, w)
-    waiting = G.cold[w] and not G.running[w] and G.clock[w] < 0
+    waiting = (G.cold[w] and not G.running[w] and G.clock[w] < 0) or G.paused[w]
     active, extake = np.zeros(n, np.bool_), np.zeros(n, np.bool_)
     shoot, on = np.zeros(n, np.bool_), np.zeros(n, np.bool_)
     aim = np.full((n, 2), np.nan)
     A = K.arm
     for i in range(n):
         off = waiting
-        if G.running[w] and state == AUTO:
+        if G.running[w] and state == AUTO and not waiting:
             off = G.auto_idle[w, i] and (K.strict or not G.human[w, i])
         elif state == OVER:
             off = G.human[w, i]
@@ -989,17 +1011,17 @@ def before(S, P, B, F, G, K, D, C, w, seen, cmd):
         fired = False
         if on[i] and G.path_n[w, i] and G.path_state[w, i, 0] == READY:
             wanted = shoot[i] or not (G.trigger[w] or not math.isnan(aim[i, 0]))
-            fired = wanted and _fire(S, B, F, G, K, w, i, aim[i])
+            fired = wanted and _fire(S, B, F, G, K, J, w, i, aim[i])
         moving = False
         for k in range(G.path_n[w, i]):
             moving |= G.path_state[w, i, k] == MOVING
         P.amps[w, i] = _amps(G, K, w, i, on[i] and (lit[i] or extake[i]), on[i] and moving,
                              last and on[i], on[i], 1.0 if fired else 0.0)  # fmt: skip
-    _hub_returns(S, F, G, K, w)
+    _hub_returns(S, F, G, K, J, w)
 
 
 @njit
-def _hurt(S, B, G, K, w):
+def _hurt(S, B, G, K, J, w):
     """Damage to the intakes from the contacts of the last physics step."""
     X = K.damage
     n = S.n[w]
@@ -1008,7 +1030,7 @@ def _hurt(S, B, G, K, w):
         g, f = B.hits_i[w, c], B.hits[w, c]
         for side in range(2):
             i = g[side]
-            if i < 0 or g[2 + side] != mp.ARM:
+            if i < 0 or g[2 + side] != mp.ARM or (G.damage[w, i] >= 1.0 and not K.old):
                 continue
             j = g[1 - side]
             key = 1 + (g[4] if j < 0 else 100 + 10 * j + g[3 - side])
@@ -1045,7 +1067,11 @@ def _hurt(S, B, G, K, w):
                 worth = min(((q[1] - X.v_free) / (X.v_ref - X.v_free)) ** 2, 1.0)
                 worth *= min(1.0, q[2] / X.j_ref)
             if worth > q[3]:
-                G.damage[w, i] += worth - q[3]
+                more = worth - q[3]
+                if j >= 0:
+                    by_arm = int(g[3 - side] == mp.ARM)
+                    J.harm[w, i, j, by_arm] += min(more, 1.0 - G.damage[w, i])
+                G.damage[w, i] += more
                 q[3] = worth
     for i in range(n):
         for e in range(EPISODES):
@@ -1102,11 +1128,24 @@ def _coast(F, D, w):
 
 
 @njit
-def after(S, B, F, G, K, Q, D, w):
+def _watch(S, B, F, G, K, D, C, J, w, n):
+    arm, upright = np.zeros(n), np.zeros(n)
+    for i in range(n):
+        arm[i] = B.arm_pos[w, i, 0] + D.arm_r - K.fouls.half[0]
+        upright[i] = 1.0 - 2.0 * (B.quat[w, i, 1] ** 2 + B.quat[w, i, 2] ** 2)
+    state = state_of(G, w)
+    live = G.running[w] and not G.paused[w] and state != OVER
+    fouls.tick(J, K.fouls, w, n, live, state == AUTO, G.clock[w] * TICK, G.alliance[w], S.pose[w],
+               B.vel[w], C.gated[w], B.pairs[w], arm, upright, F.owner[w])  # fmt: skip
+    G.fouls[w, RED], G.fouls[w, BLUE] = J.points[w, RED], J.points[w, BLUE]
+
+
+@njit
+def after(S, B, F, G, K, Q, D, C, J, w):
     n = S.n[w]
     _coast(F, D, w)
     X = K.field
-    _hurt(S, B, G, K, w)
+    _hurt(S, B, G, K, J, w)
     _trench(S, B, G, K, Q, D, w)
     m = X.margin
     for b in range(F.state.shape[1]):
@@ -1115,6 +1154,13 @@ def after(S, B, F, G, K, Q, D, w):
         x, y, z = F.pos[w, b]
         if x < -m or x > X.length + m or y < -m or y > X.width + m or z < -m:
             _queue(F, G, X, w, 1 if x >= X.length / 2.0 else 0, b)
+            if G.running[w]:
+                i = G.shot_by[w, b]
+                if not fouls.through_the_outpost(K.fouls, x, y, z):
+                    fouls.ejected(J, K.fouls, w, i, G.alliance[w, i],
+                                  (G.tick[w] - G.launched[w, b]) * TICK,
+                                  G.at_hub[w, b])  # fmt: skip
+                G.launched[w, b] = NEVER
     for end in range(2):
         G.chute_wait[w, end] = max(G.chute_wait[w, end] - 1, 0)
         if G.chute_n[w, end] == 0 or G.chute_wait[w, end] > 0:
@@ -1140,7 +1186,9 @@ def after(S, B, F, G, K, Q, D, w):
         d = X.chute_way[end]
         _loose(F, w, b, X.chute_at[end, 0], X.chute_at[end, 1], X.chute_at[end, 2],
                d[0] * v - d[1] * u, d[1] * v + d[0] * u, 0.0)  # fmt: skip
-    if G.running[w] and state_of(G, w) == AUTO:
+    if K.fouls.on:
+        _watch(S, B, F, G, K, D, C, J, w, n)
+    elif K.old and G.running[w] and state_of(G, w) == AUTO:
         for i in range(n):
             if G.fouled[w, i]:
                 continue
@@ -1155,12 +1203,12 @@ def after(S, B, F, G, K, Q, D, w):
 
 
 @ph.nb.njit(cache=True, nogil=True, error_model="numpy")
-def before_part(W, first, every, S, P, B, F, G, K, D, C):
+def before_part(W, first, every, S, P, B, F, G, K, D, C, J):
     for w in range(first, S.pose.shape[0], every):
-        before(S, P, B, F, G, K, D, C, w, W.busy, C.gated[w])
+        before(S, P, B, F, G, K, D, C, J, w, W.busy, C.gated[w])
 
 
 @ph.nb.njit(cache=True, nogil=True, error_model="numpy")
-def after_part(W, first, every, S, B, F, G, K, Q, D):
+def after_part(W, first, every, S, B, F, G, K, Q, D, C, J):
     for w in range(first, S.pose.shape[0], every):
-        after(S, B, F, G, K, Q, D, w)
+        after(S, B, F, G, K, Q, D, C, J, w)

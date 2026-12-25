@@ -35,7 +35,7 @@ from pwrdrive.core.model import build_mjcf, load_field
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "docs" / "img" / "lighting"
 RES = (800, 600)
-FIELD = REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
+FIELD = REPO / "assets" / "field" / "rebuilt_2026.toml"
 TAG_JSON = REPO / "assets" / "field" / "2026-rebuilt-welded.json"
 
 _VISUAL = None

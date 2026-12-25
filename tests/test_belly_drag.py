@@ -9,6 +9,7 @@ import pytest
 from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RobotEntry, RobotParams
 from pwrdrive.core.sim import Controls, Sim
 
+pytestmark = pytest.mark.field("2026_v2")
 CREST = (4.6256, 0.16542)
 NO_BALLS = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 

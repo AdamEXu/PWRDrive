@@ -1342,7 +1342,6 @@ class RobotTracker:
         same robot sharpen the cross-range axis, which really is independent between
         views, and do NOT sharpen the ego-pose and band-model error, which is not.
         """
-        c2 = self.cfg.common_sigma_m**2
         groups: list[list[RobotDetection]] = []
         for d in sorted(dets, key=lambda x: -x.confidence):
             for g in groups:
@@ -1353,32 +1352,29 @@ class RobotTracker:
                     break
             else:
                 groups.append([d])
-        out: list[RobotDetection] = []
-        for g in groups:
-            if len(g) == 1:
-                out.append(g[0])
-                continue
-            info = np.zeros((2, 2))
-            vec = np.zeros(2)
-            for d in g:
-                r_ind = d.cov - c2 * np.eye(2)
-                w, v = np.linalg.eigh(r_ind)
-                r_ind = v @ np.diag(np.maximum(w, 1e-4)) @ v.T
-                inv = np.linalg.inv(r_ind)
-                info += inv
-                vec += inv @ d.field_xy
-            cov = np.linalg.inv(info) + c2 * np.eye(2)
-            out.append(
-                replace(
-                    g[0],
-                    field_xy=np.linalg.solve(info, vec),
-                    cov=cov,
-                    n_cols=sum(d.n_cols for d in g),
-                    confidence=max(d.confidence for d in g),
-                    visible_fraction=max(d.visible_fraction for d in g),
-                )
-            )
-        return out
+        return [self._combine(g) for g in groups]
+
+    def _combine(self, group: list[RobotDetection]) -> RobotDetection:
+        if len(group) == 1:
+            return group[0]
+        c2 = self.cfg.common_sigma_m**2
+        info = np.zeros((2, 2))
+        vec = np.zeros(2)
+        for d in group:
+            r_ind = d.cov - c2 * np.eye(2)
+            w, v = np.linalg.eigh(r_ind)
+            r_ind = v @ np.diag(np.maximum(w, 1e-4)) @ v.T
+            inv = np.linalg.inv(r_ind)
+            info += inv
+            vec += inv @ d.field_xy
+        return replace(
+            group[0],
+            field_xy=np.linalg.solve(info, vec),
+            cov=np.linalg.inv(info) + c2 * np.eye(2),
+            n_cols=sum(d.n_cols for d in group),
+            confidence=max(d.confidence for d in group),
+            visible_fraction=max(d.visible_fraction for d in group),
+        )
 
     def _associate(self, d: RobotDetection, claimed: set[int]) -> RobotTrack | None:
         best, best_m = None, self.cfg.gate_chi2
@@ -1487,7 +1483,7 @@ def field_static_boxes(field_toml: str | None = None) -> list[StaticBox]:
 
     if field_toml is None:
         root = Path(__file__).resolve().parents[2]
-        field_toml = str(root / "assets" / "field" / "rebuilt_2026_v2.toml")
+        field_toml = str(root / "assets" / "field" / "rebuilt_2026.toml")
     with open(field_toml, "rb") as fh:
         d = tomllib.load(fh)
     top = tops(d)

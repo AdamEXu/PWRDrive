@@ -38,7 +38,6 @@ from pwrdrive.config import load_config  # noqa: E402
 from pwrdrive.render.hud import hub_schedule_line  # noqa: E402
 
 FIELD_LEN, FIELD_WID, MARGIN = 16.541, 8.069, 0.5
-ROOM_TO_STRAFE = {"start_pose": (2.4, 5.5585, 0.0)}
 
 
 def _dummy_video_available() -> bool:
@@ -83,7 +82,7 @@ class AppDriver:
     Hooks (installed for the duration of :meth:`run`):
       * ``pygame.display.flip``    -> runs scheduled actions, then the real flip
       * ``pygame.key.get_pressed`` -> the scripted key state
-      * ``pygame.time.Clock``      -> no-sleep clock (runs as fast as physics allows)
+      * ``cli.Pacer``              -> no waiting (runs as fast as physics allows)
       * ``cli.Sim``                -> a spy capturing the live Sim for state assertions
     """
 
@@ -142,7 +141,7 @@ class AppDriver:
         self._orig = {
             "flip": pygame.display.flip,
             "get_pressed": pygame.key.get_pressed,
-            "Clock": pygame.time.Clock,
+            "Pacer": cli.Pacer,
             "Sim": cli.Sim,
         }
 
@@ -158,9 +157,9 @@ class AppDriver:
             driver._orig["flip"]()
             driver.frame += 1
 
-        class _FastClock:
-            def tick(self, _fps=0):
-                return 0
+        class _NoWait:
+            def tick(self, _hz):
+                pass
 
         class _SimSpy(self._orig["Sim"]):
             def __init__(spy, *a, **k):
@@ -169,14 +168,14 @@ class AppDriver:
 
         pygame.display.flip = fake_flip
         pygame.key.get_pressed = lambda: driver.keys
-        pygame.time.Clock = _FastClock
+        cli.Pacer = _NoWait
         cli.Sim = _SimSpy
         try:
             cli.run_windowed(config, **kwargs)
         finally:
             pygame.display.flip = self._orig["flip"]
             pygame.key.get_pressed = self._orig["get_pressed"]
-            pygame.time.Clock = self._orig["Clock"]
+            cli.Pacer = self._orig["Pacer"]
             cli.Sim = self._orig["Sim"]
 
     def kinds(self, kind: str) -> list[tuple[int, int, str, tuple]]:
@@ -284,10 +283,7 @@ def sandbox_session():
     """
     config = load_config(None)
     config = config.model_copy(
-        update={
-            "render": config.render.model_copy(update={"meshes": False}),
-            "robots": (config.robots[0].model_copy(update=ROOM_TO_STRAFE),),
-        }
+        update={"render": config.render.model_copy(update={"meshes": False})}
     )
     d = AppDriver()
     probes: dict[str, object] = {}
@@ -506,7 +502,6 @@ def test_connected_pad_drives_the_robot_through_the_real_loop(capsys):
     config = config.model_copy(
         update={
             "render": config.render.model_copy(update={"meshes": False}),
-            "robots": (config.robots[0].model_copy(update=ROOM_TO_STRAFE),),
             "controls": config.controls.model_copy(
                 update={"stick_layout": StickLayout.FRC4765}
             ),
@@ -538,15 +533,18 @@ def test_out_of_zone_launch_tells_the_driver_it_did_not_count():
     means it did not COUNT. The HUD has to surface a red line saying so; a silent
     not-counting shot is the never-silent-again failure in its newest disguise."""
     from pwrdrive.config.models import (
-        Alliance, Config, FuelConfig, RenderConfig, RobotEntry, ShootingConfig, ShotPolicy,
+        Alliance,
+        Config,
+        FuelConfig,
+        RenderConfig,
+        RobotEntry,
     )
 
-    # Blue robot preloaded but started in the NEUTRAL zone (x=6, outside blue zone x<4.03).
+    # Blue robot preloaded but started in the NEUTRAL zone (x=7.1, outside blue zone x<4.03).
     config = Config(
-        robots=(RobotEntry(name="b0", alliance=Alliance.BLUE, start_pose=(6.0, 4.0, 0.0)),),
+        robots=(RobotEntry(name="b0", alliance=Alliance.BLUE, start_pose=(7.1, 4.0, 0.0)),),
         render=RenderConfig(meshes=False),
         fuel=FuelConfig(preload=6, chute_count=0),
-        shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT),
     )
     d = AppDriver()
     seen: dict[str, int] = {}

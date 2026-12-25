@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import heapq
 import math
 
 import mujoco
@@ -19,6 +18,12 @@ ROOM_WITHIN = 0.5  # m a given point is moved at most
 OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
 BUMP = 3
+
+ARRIVES = 2.5  # m/s, how soon ours gets anywhere
+AHEAD_S = 1.2  # s that another robot is taken to keep its velocity
+STRAYS = 0.5  # 1/m, how fast a robot's whereabouts blur with the way it goes until then
+LEAVES_S = 3.0  # s that waiting for a moving robot to clear the way would take at most
+SAME_WAY = 0.6  # m to the side within which it is still the same way round
 
 RES = 0.05  # m, cells of the grid the look-ahead reads
 
@@ -51,6 +56,25 @@ def away(rects, x, y):
     gy = _signed(rects, x, y + e)[0] - _signed(rects, x, y - e)[0]
     n = math.hypot(gx, gy)
     return (0.0, 0.0) if n < 1e-9 else (gx / n, gy / n)
+
+
+@nb.njit("f8[:](f8[:, :], f8[:, :])", cache=True, error_model="numpy")
+def _clearances(rects, pts):
+    out = np.empty(pts.shape[0])
+    for k in range(pts.shape[0]):
+        out[k] = clearance_at(rects, pts[k, 0], pts[k, 1])
+    return out
+
+
+@nb.njit("b1[:](f8[:, :], f8[:, :], f8)", cache=True)
+def _in_trench(rects, pts, margin):
+    out = np.zeros(pts.shape[0], np.bool_)
+    for k in range(pts.shape[0]):
+        x, y = pts[k]
+        for r in range(rects.shape[0]):
+            x0, y0, x1, y1 = rects[r]
+            out[k] |= x0 - margin < x < x1 + margin and y0 < y < y1
+    return out
 
 
 @njit
@@ -97,34 +121,60 @@ def _static_cost(clear, kind):
     return out
 
 
+SHELF = 0.1  # no step costs less: both cells of one are priced at 1 or more
+SHELVES = 2048  # more than the dearest step crosses
+
+
 @njit
 def _dijkstra(cost, gi, gj):
+    """Distances on shelves of like length instead of in a heap. The order within a shelf is open,
+    but no shorter way can turn up through a later one, so the result does not depend on it."""
     nx, ny = cost.shape
-    dist = np.full((nx, ny), np.inf)
-    dist[gi, gj] = 0.0
-    heap = [(0.0, gi, gj)]
-    while heap:
-        d, i, j = heapq.heappop(heap)
-        if d > dist[i, j]:
+    w = ny + 2
+    price = np.full((nx + 2) * w, np.inf)
+    dist = np.full((nx + 2) * w, np.inf)
+    for i in range(nx):
+        for j in range(ny):
+            c = cost[i, j]
+            price[(i + 1) * w + j + 1] = min(c, 1e3) if np.isfinite(c) else np.inf
+    shelf = np.full(SHELVES, -1, np.int32)
+    pool = 8 * nx * ny + 1
+    where, behind, at = np.empty(pool, np.int32), np.empty(pool, np.int32), np.empty(pool)
+    straight, across = CELL * math.hypot(1, 0) * 0.5, CELL * math.hypot(1, 1) * 0.5
+    start = (gi + 1) * w + gj + 1
+    dist[start] = 0.0
+    where[0], behind[0], at[0] = start, -1, 0.0
+    shelf[0], used, waiting, now = 0, 1, 1, 0
+    while waiting:
+        e = shelf[now % SHELVES]
+        if e < 0:
+            now += 1
             continue
+        shelf[now % SHELVES] = behind[e]
+        waiting -= 1
+        a, d = where[e], at[e]
+        if d > dist[a]:
+            continue
+        here = price[a]
         for di in range(-1, 2):
             for dj in range(-1, 2):
-                a, b = i + di, j + dj
-                if (di == 0 and dj == 0) or a < 0 or b < 0 or a >= nx or b >= ny:
+                if di == 0 and dj == 0:
                     continue
-                if not np.isfinite(cost[a, b]):
-                    continue
-                if di != 0 and dj != 0 and not (
-                    np.isfinite(cost[i, b]) and np.isfinite(cost[a, j])
-                ):
-                    continue
-                step = CELL * math.hypot(di, dj) * 0.5 * (
-                    min(cost[i, j], 1e3) + min(cost[a, b], 1e3)
-                )
-                if d + step < dist[a, b]:
-                    dist[a, b] = d + step
-                    heapq.heappush(heap, (d + step, a, b))
-    return dist
+                b = a + di * w + dj
+                if di != 0 and dj != 0:
+                    if price[a + dj] == np.inf or price[a + di * w] == np.inf:
+                        continue
+                    to = d + across * (here + price[b])
+                else:
+                    to = d + straight * (here + price[b])
+                if to < dist[b]:
+                    dist[b] = to
+                    n = int(to / SHELF) % SHELVES
+                    where[used], behind[used], at[used] = b, shelf[n], to
+                    shelf[n] = used
+                    used += 1
+                    waiting += 1
+    return dist.reshape(nx + 2, w)[1:-1, 1:-1].copy()
 
 
 @njit
@@ -150,22 +200,48 @@ def _descend(dist, i, j, limit):
 
 @njit
 def _add_robots(cost, robots, x, y):
-    """Price the cells around where each other robot will be when ours could get there."""
+    """Price the cells around where each other robot will be when ours could get to them, the less
+    the farther a moving one can go while ours gets there and waits: it is not worth a long way
+    round."""
     out = cost.copy()
     nx, ny = cost.shape
     for r in range(robots.shape[0]):
         rx, ry, vx, vy = robots[r]
-        t = min(1.2, math.hypot(rx - x, ry - y) / 2.5)
-        for px, py in ((rx, ry), (rx + vx * t, ry + vy * t)):
-            for i in range(max(0, int((px - 1.6) / CELL)), min(nx, int((px + 1.6) / CELL) + 1)):
-                for j in range(max(0, int((py - 1.6) / CELL)), min(ny, int((py + 1.6) / CELL) + 1)):
-                    d = math.hypot((i + 0.5) * CELL - px, (j + 0.5) * CELL - py)
-                    if d < 0.95:
-                        out[i, j] += 40.0
-                    elif d < 1.05:
-                        out[i, j] += 14.0
-                    elif d < 1.6:
-                        out[i, j] += 4.0 * (1.6 - d) / 0.55
+        speed = math.hypot(vx, vy)
+        ex, ey = rx + vx * AHEAD_S, ry + vy * AHEAD_S
+        i0, i1 = int((min(rx, ex) - 1.6) / CELL), int((max(rx, ex) + 1.6) / CELL)
+        j0, j1 = int((min(ry, ey) - 1.6) / CELL), int((max(ry, ey) + 1.6) / CELL)
+        for i in range(max(0, i0), min(nx, i1 + 1)):
+            for j in range(max(0, j0), min(ny, j1 + 1)):
+                cx, cy = (i + 0.5) * CELL, (j + 0.5) * CELL
+                after = math.hypot(cx - x, cy - y) / ARRIVES
+                t = min(after, AHEAD_S)
+                d = math.hypot(cx - rx - vx * t, cy - ry - vy * t)
+                if d >= 1.6:
+                    continue
+                strayed = STRAYS * speed * (after + LEAVES_S)
+                sure = 1.0 / (1.0 + strayed * strayed)
+                if d < 0.95:
+                    out[i, j] += 40.0 * sure
+                elif d < 1.05:
+                    out[i, j] += 14.0 * sure
+                else:
+                    out[i, j] += 4.0 * (1.6 - d) / 0.55 * sure
+    return out
+
+
+@njit
+def _keep_to(cost, way, more):
+    """Make every cell away from the points of `way` dearer."""
+    out = cost + more
+    nx, ny = cost.shape
+    n = int(SAME_WAY / CELL)
+    for k in range(way.shape[0]):
+        i, j = int(way[k, 0] / CELL), int(way[k, 1] / CELL)
+        for a in range(max(0, i - n), min(nx, i + n + 1)):
+            for b in range(max(0, j - n), min(ny, j + n + 1)):
+                if (a - i) ** 2 + (b - j) ** 2 <= n * n:
+                    out[a, b] = cost[a, b]
     return out
 
 
@@ -221,6 +297,7 @@ class FieldMap:
         self.bump_spans = [
             (*np.min(b, axis=0)[:2], *np.max(b, axis=0)[2:]) for b in spans.values()
         ]
+        self.trench_rects = np.array(self.trenches, float).reshape(-1, 4)
         self.near = clearance_grid(self.rects, self.length, self.width)
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
@@ -242,6 +319,9 @@ class FieldMap:
     def solid_clearance(self, x: float, y: float) -> float:
         return float(clearance_at(self.solid, x, y))
 
+    def solid_clearances(self, pts: np.ndarray) -> np.ndarray:
+        return _clearances(self.solid, pts)
+
     def make_room(self, x: float, y: float) -> tuple[float, float]:
         """The nearest point with room to stand turned any way, if one is near; else (x, y)."""
         if self.clearance(x, y) >= STAND:
@@ -253,7 +333,12 @@ class FieldMap:
         return (float(spots[k, 0]), float(spots[k, 1])) if gap[k] <= ROOM_WITHIN else (x, y)
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
-        return _add_robots(self.static, robots, x, y)
+        return _add_robots(self.static, np.ascontiguousarray(robots), x, y)
+
+    def keep_to(self, way: np.ndarray, cost: np.ndarray, more: float) -> np.ndarray:
+        """`cost` with which `way`, the points of a path, stays the way to go unless another is
+        clearly shorter: a metre of any other is priced `more` higher."""
+        return _keep_to(cost, way, more)
 
     def distances(self, x: float, y: float, cost: np.ndarray | None = None) -> np.ndarray:
         """Priced distance from every cell to a point."""
@@ -266,3 +351,7 @@ class FieldMap:
         return any(
             x0 - margin < x < x1 + margin and y0 < y < y1 for x0, y0, x1, y1 in self.trenches
         )
+
+    def in_trench(self, pts: np.ndarray, margin: float) -> np.ndarray:
+        """`trench_at` for every point."""
+        return _in_trench(self.trench_rects, pts, margin)

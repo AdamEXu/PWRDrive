@@ -29,7 +29,7 @@ CHASSIS_Z = 0.35
 HEIGHTS = (0.2527, 0.30, 0.35, 0.40, 0.4747, 0.55, 0.70, 0.90, 1.10)
 RANGE_BINS = ((0.75, 1.5), (1.5, 2.5), (2.5, 4.0), (4.0, 6.0), (6.0, 9.0))
 GEOMGROUP = np.array([1, 1, 1, 0, 0, 0], dtype=np.uint8)
-FIELD_TOML = Path(__file__).resolve().parents[2] / "assets/field/rebuilt_2026_v2.toml"
+FIELD_TOML = Path(__file__).resolve().parents[2] / "assets/field/rebuilt_2026.toml"
 
 
 def load():

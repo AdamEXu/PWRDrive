@@ -25,7 +25,7 @@ from .outlines import Detections, Outlines, ground_truth, outlines
 from .robots import Robots, load_robots
 
 REPO = Path(__file__).resolve().parents[2]
-FIELD_2026 = REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
+FIELD_2026 = REPO / "assets" / "field" / "rebuilt_2026.toml"
 BUMP_FIT = Path(__file__).with_name("bump_fit.json")
 BUMP_FIT_OLD = Path(__file__).with_name("bump_fit_old.json")  # for the bump of rebuilt_2026.toml
 TICK = ph.DT * ph.SUBSTEPS

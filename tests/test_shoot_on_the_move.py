@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "sim"))
 import shoot_on_the_move as measure  # noqa: E402
 
 CONFIG = Config()
+CORRECTED = Config(field_file=CONFIG.field_file.with_name("rebuilt_2026_v2.toml"))
 HUB = (4.6256, 4.0345, CONFIG.shooting.hub_opening_z)
 RADIUS = CONFIG.fuel.diameter / 2.0
 
@@ -73,7 +74,7 @@ def test_what_cannot_be_reached_is_said_and_why():
     assert ask(3.0).ok and ask(3.0).why == ""
     assert ask(1.0).why == aiming.TOO_CLOSE
     assert ask(8.8).why == aiming.TOO_FAR
-    assert ask(2.4, toward=2.0).why == aiming.TOO_CLOSE and ask(2.4).ok
+    assert ask(2.0, toward=2.0).why == aiming.TOO_CLOSE and ask(2.0).ok
     assert ask(5.5, toward=-2.5).why == aiming.TOO_FAR and ask(5.5).ok
     assert ask(3.0, turn=3.0).why == aiming.TURNING and ask(3.0, turn=2.0).ok
     assert ask(1.2, toward=-3.5).why == aiming.WHEELS
@@ -81,32 +82,9 @@ def test_what_cannot_be_reached_is_said_and_why():
     assert ask(2.5, target=floor).why == aiming.TOO_CLOSE and ask(6.0, target=floor).ok
 
 
-def test_a_shot_that_would_meet_the_front_edge_of_the_hub_is_too_close():
-    old = CONFIG.model_copy(update={"field_file": CONFIG.field_file.with_name("rebuilt_2026.toml")})
-    pose = (HUB[0] - 1.8, HUB[1], 0.25, 0.0)
-    assert ask(1.8).why == aiming.TOO_CLOSE
-    assert aiming.shot(old, pose, (0.0, 0.0, 0.0), HUB).ok
-
-
-def test_what_it_says_yes_to_meets_nothing_before_the_opening():
-    parts = strikes.parts(Sim(CONFIG).model, 0.5)
-    rng, yes = np.random.default_rng(2), 0
-    for _ in range(600):
-        pose = (*rng.uniform((1.6, 1.8), (3.5, 6.3)), 0.25, rng.uniform(-3, 3))
-        vel = (*rng.uniform(-3.0, 3.0, 2), 0.0)
-        shot = aiming.shot(CONFIG, pose, vel, HUB)
-        if not shot.ok:
-            continue
-        p, v = launch(shot, pose, vel, HUB)
-        met = strikes.arc_strike(parts, *p, *v, RADIUS, strikes.LIDS["blue"], 0.02, 0.6)
-        assert not 0.0 <= met < shot.flight - 1e-6, (pose, vel)
-        yes += 1
-    assert yes > 200
-
-
 @pytest.mark.parametrize(
     ("r", "speed", "way"),
-    ((3.4, 1.5, "towards"), (4.7, 3.0, "towards"), (2.5, 3.0, "across"), (3.0, 2.0, "away")),
+    ((2.9, 1.5, "towards"), (4.0, 3.0, "towards"), (2.5, 3.0, "across"), (3.0, 2.0, "away")),
 )
 def test_shots_from_a_driving_robot_go_in(rig, r, speed, way):
     rows = [measure.trial(rig, k, r, speed, measure.WAYS[way], 0.0, None)[0] for k in range(6)]
@@ -163,7 +141,30 @@ def test_the_aim_goes_by_what_the_robot_measures_not_by_what_it_does(rig):
     assert led < held - 0.2
 
 
+def test_a_shot_that_would_meet_the_front_edge_of_the_hub_is_too_close():
+    pose = (HUB[0] - 1.8, HUB[1], 0.25, 0.0)
+    assert aiming.shot(CORRECTED, pose, (0.0, 0.0, 0.0), HUB).why == aiming.TOO_CLOSE
+    assert ask(1.8).ok
+
+
+def test_what_it_says_yes_to_meets_nothing_before_the_opening():
+    parts = strikes.parts(Sim(CORRECTED).model, 0.5)
+    rng, yes = np.random.default_rng(2), 0
+    for _ in range(600):
+        pose = (*rng.uniform((1.6, 1.8), (3.5, 6.3)), 0.25, rng.uniform(-3, 3))
+        vel = (*rng.uniform(-3.0, 3.0, 2), 0.0)
+        shot = aiming.shot(CORRECTED, pose, vel, HUB)
+        if not shot.ok:
+            continue
+        p, v = launch(shot, pose, vel, HUB)
+        met = strikes.arc_strike(parts, *p, *v, RADIUS, strikes.LIDS["blue"], 0.02, 0.6)
+        assert not 0.0 <= met < shot.flight - 1e-6, (pose, vel)
+        yes += 1
+    assert yes > 200
+
+
+@pytest.mark.parametrize("config", (CONFIG, CORRECTED), ids=("old", "corrected"))
 @pytest.mark.parametrize("z", [0.5, 1.2, 1.4, 2.5])
-def test_a_robot_thrown_above_the_opening_still_gets_an_aim(z):
-    shot = aiming.shot(CONFIG, (HUB[0] - 2.5, HUB[1], z, 0.0), (3.0, 0.0, 1.0), HUB)
+def test_a_robot_thrown_above_the_opening_still_gets_an_aim(z, config):
+    shot = aiming.shot(config, (HUB[0] - 2.5, HUB[1], z, 0.0), (3.0, 0.0, 1.0), HUB)
     assert np.isfinite([shot.turret, shot.distance, shot.rpm, shot.miss, shot.flight]).all()

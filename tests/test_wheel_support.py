@@ -40,7 +40,6 @@ _MINIMAL_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 # around 1 m/s.
 _BUMP_LANE_Y = 2.71
 _CREST_X = 4.63
-_CREST_X_CAD = 4.6256
 
 
 def _sim(pose) -> Sim:
@@ -94,28 +93,18 @@ def test_slow_bump_approach_high_centres_and_cannot_drive_across():
     assert after[0] < _CREST_X, "robot got over the crest anyway"
 
 
-def _set_down(sim: Sim, x: float) -> None:
-    q, v = sim._qpos_adr[0], sim._qvel_adr[0]  # noqa: SLF001
-    sim._data.qpos[q : q + 7] = x, _BUMP_LANE_Y, 0.36, 1.0, 0.0, 0.0, 0.0  # noqa: SLF001
-    sim._data.qvel[v : v + 6] = 0.0  # noqa: SLF001
-    mujoco.mj_forward(sim.model, sim._data)  # noqa: SLF001
-    _drive(sim, [0.0, 0.0, 0.0], 50)
-
-
 def test_high_centred_robot_can_still_back_off_the_way_it_came():
-    """The counterpart: being stuck is a force balance, not a frozen state. 3 cm short of the
-    crest's middle the robot leans on its rear wheels enough to pull itself off. On the middle
-    nothing presses on the wheels and it stays; there `test_slow_bump_approach` ends."""
-    for short, leaves in ((0.03, True), (0.0, False)):
-        sim = _sim((2.5, _BUMP_LANE_Y, 0.0))
-        _set_down(sim, _CREST_X_CAD - short)
-        assert sim._drivetrain.frame_load_share()[0] > 0.8  # noqa: SLF001
-        assert float(_support(sim).min()) < 0.05
+    """The counterpart: being stuck is a force balance, not a frozen state. Reversing puts
+    the front axle back down on the ramp behind it and the robot drives itself off. Without
+    this the fix would just be a 'traction is nailed to zero here' switch."""
+    sim = _sim((2.5, _BUMP_LANE_Y, 0.0))
+    _drive(sim, [0.5, 0.0, 0.0], 500)
+    assert float(_support(sim).min()) < 0.05
 
-        pose, _ = _drive(sim, [-3.5, 0.0, 0.0], 150)
-        assert (pose[0] < 3.5) == leaves, f"{short} m short of the middle: x = {pose[0]:.3f}"
-        if leaves:
-            assert float(_support(sim).min()) == 1.0
+    pose, _ = _drive(sim, [-3.5, 0.0, 0.0], 150)
+    assert pose[0] < 3.5, f"beached robot could not reverse off the bump (x = {pose[0]:.3f})"
+    support = _support(sim)
+    assert float(support.min()) == 1.0, f"back on carpet but support is {support}"
 
 
 def test_flat_carpet_drive_is_bit_identical():

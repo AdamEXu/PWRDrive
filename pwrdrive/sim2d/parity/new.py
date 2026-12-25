@@ -7,7 +7,7 @@ import numpy as np
 from pwrdrive.sim2d.bumpers import IDLE_AMPS, BumperSim, load_field
 from pwrdrive.sim2d.robots import load_robots
 
-from .mujoco_ref import DOMAIN, OPEN_LOT
+from .mujoco_ref import DOMAIN, FIELD, OPEN_LOT
 from .scenarios import TICKS, Case
 
 OURS = "4765 intake idle"
@@ -21,7 +21,7 @@ def prepare(cases: list[Case], ref: dict, lot: bool, bump, table=None):
     """A simulator standing where MuJoCo's robots stood, after the pack has settled, with the
     commands and overruns to give it: (sim, commands (T, W, 2, 3), held (T, W, 2))."""
     table = table or load_robots(names=[OURS])
-    field = load_field(OPEN_LOT) if lot else load_field()
+    field = load_field(OPEN_LOT) if lot else load_field(FIELD)
     sim = BumperSim(len(cases), 2, field=field, table=table, randomize=False, bump=bump)
     start = np.zeros((len(cases), 2, 3))
     cmd, held = np.zeros((TICKS, len(cases), 2, 3)), np.zeros((TICKS, len(cases), 2), np.int64)
@@ -70,7 +70,7 @@ def run_trainer(cases: list[Case], ref: dict) -> dict:
     path = REPO_ROOT / "assets/field/rebuilt_2026_v2_plan.toml"
     plan = load_arena_field(path, bump_mps=1.5).arrays
     fields = []
-    for f in (load_field(), load_field(OPEN_LOT)):
+    for f in (load_field(FIELD), load_field(OPEN_LOT)):
         keep = {k: getattr(f, k)[: f.plain] for k in ("solid_v", "solid_h", "solid_n")}
         fields.append(plan._replace(bump_box=f.bumps, **keep))
     brains = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}

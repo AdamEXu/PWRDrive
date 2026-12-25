@@ -141,10 +141,16 @@ def test_field_mesh_geom_aligns_with_collider(meshed_sim):
     assert abs(vis[1] - col[1]) < 0.05, f"hub y: mesh {vis[1]:.3f} vs collider {col[1]:.3f}"
 
 
-def test_the_drawn_trench_arms_are_those_the_robots_hit(meshed_sim):
+def test_the_drawn_trench_arms_are_those_the_robots_hit(visual):
     import mujoco
 
-    m, d = meshed_sim.model, meshed_sim._data
+    from pwrdrive.config.models import Config, RenderConfig
+    from pwrdrive.core.sim import Sim
+
+    corrected = Config().field_file.with_name("rebuilt_2026_v2.toml")
+    sim = Sim(Config(field_file=corrected, render=RenderConfig(meshes=True)), visual=visual)
+    m, d = sim.model, sim._data
+    mujoco.mj_forward(m, d)
     drawn, solid = ([int(g == k) for g in range(6)] for k in (1, 3))
     hit = np.zeros(1, np.int32)
 

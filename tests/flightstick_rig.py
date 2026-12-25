@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import queue
 import struct
+import threading
 import time
 
 from pwrdrive.config.models import RobotParams
@@ -82,10 +83,12 @@ class FakeDevice:
 
 class FakeLib:
     """hidapi 0.16.0's mac/hid.c: `hid_init` sets exclusive mode, but only when it is not running
-    yet, and `hid_enumerate` and `hid_open_path` both call it. Importing hid starts it."""
+    yet, and `hid_enumerate` and `hid_open_path` both call it. Importing hid starts it. `hid_exit`
+    must run while the thread that started hidapi is alive: it uses that thread's run loop."""
 
     def __init__(self):
         self.running = self.seizes = True
+        self.started_by = threading.current_thread()
         self.restarts = 0
         self.can_share = True
         self.hid_init = lambda: self._init()
@@ -96,9 +99,11 @@ class FakeLib:
     def _init(self):
         if not self.running:
             self.running = self.seizes = True
+            self.started_by = threading.current_thread()
         return 0
 
     def _exit(self):
+        assert not self.running or self.started_by.is_alive(), "hid_exit on a freed run loop"
         self.running = False
         self.restarts += 1
         return 0
@@ -177,6 +182,7 @@ class Rig:
 
     def __exit__(self, *_) -> None:
         self.reader.close()
+        self.bus.lib.hid_exit()
         assert self.bus.forbidden == [] and not any(self.bus.exclusive)
 
     def put(self, axes=None, buttons=(), after_ms=5) -> None:

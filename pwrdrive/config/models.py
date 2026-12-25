@@ -11,13 +11,13 @@ import itertools
 import math
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Repo root: pwrdrive/config/models.py -> parents[2] == repo root.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
+_DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
 
 
 class ConfigError(ValueError):
@@ -41,10 +41,9 @@ class ControlSource(StrEnum):
 
 
 class ShotPolicy(StrEnum):
-    """What an invalid shot attempt does (DESIGN §3.6). `refuse` = the shot is silently
-    dropped (nothing leaves the hopper); `miss_eject` = the ball is ejected as a physical
-    miss and, if the invalidity was a G407 alliance-zone violation, a MAJOR foul is
-    credited to the opponent (DESIGN §3.7 auto-detected fouls)."""
+    """Only read with `match.rules = "old"`: under `miss_eject` a launch from outside the own
+    alliance zone is a MAJOR foul, a pass too; under `refuse` none is. The manual's G407, only for
+    a ball into the own hub, holds under both otherwise (`core/fouls.py`)."""
 
     REFUSE = "refuse"
     MISS_EJECT = "miss_eject"
@@ -330,8 +329,9 @@ class RobotParams(BaseModel):
     # DERIVED (material pairing), NOT MEASURED: no one has dragged this robot across a bump
     # with a scale on it, and the practice field has no bump to do it on.
     bump_drag_mu: float = 0.15
-    # False: that drag acts at the centre of mass, as it did when old recordings were made.
-    belly_drag_at_contact: bool = True
+    # Where that drag acts: True where the belly touches, False at the centre of mass, None by the
+    # field: at the centre of mass on rebuilt_2026.toml, so that its matches stay as they were.
+    belly_drag_at_contact: bool | None = None
 
     command_latency_ticks: int = 1  # control-source latency queue depth (DESIGN §3.5)
 
@@ -1052,18 +1052,32 @@ class IntakeConfig(BaseModel):
     extake_jitter: float = 0.2  # m/s max |uniform| seeded velocity jitter (x and y)
 
 
-class OurIntakeConfig(BaseModel):
-    """Our robot's own intake (core/our_intake.py), in place of IntakeConfig's for one robot.
-    `enabled = false` restores the old one exactly.
+RobotIndex = Annotated[int, Field(ge=0)]
 
-    Sizes stay inside the old roller bar's envelope (front 0.636 m, width 0.674 m), so what the
-    robot fits through and stands off is unchanged. Speeds and rates are those of published 2026
-    robots, see docs/our_intake.md; they are not measurements of ours."""
+
+class _OurPart(BaseModel):
+    """A part only our robot has. `robot`: the one that has it, or a list of them."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     enabled: bool = True
-    robot: int = Field(default=0, ge=0)
+    robot: RobotIndex | tuple[RobotIndex, ...] = 0
+
+    @property
+    def robots(self) -> tuple[int, ...]:
+        return (self.robot,) if isinstance(self.robot, int) else self.robot
+
+    def on(self, robot: int) -> bool:
+        return self.enabled and robot in self.robots
+
+
+class OurIntakeConfig(_OurPart):
+    """Our robot's own intake (core/our_intake.py), in place of IntakeConfig's for the robots that
+    have it. `enabled = false` restores the old one exactly.
+
+    Sizes stay inside the old roller bar's envelope (front 0.636 m, width 0.674 m), so what the
+    robot fits through and stands off is unchanged. Speeds and rates are those of published 2026
+    robots, see docs/our_intake.md; they are not measurements of ours."""
 
     # Geometry in the robot frame with the arm down, z above the carpet.
     half_width: float = 0.337  # m, between the side plates
@@ -1321,8 +1335,7 @@ class ShootingConfig(BaseModel):
     The ball leaves the muzzle in the direction the turret is actually pointing and flies a
     real arc; there is no validity gate here beyond the two mechanism gates in
     ContinuousShooter.java, which live in `ShooterConfig`. G407 (bumpers in the own
-    ALLIANCE ZONE) is applied as a SCORING rule, and `policy = miss_eject` additionally
-    credits the opponent a MAJOR foul for an out-of-zone launch.
+    ALLIANCE ZONE) is applied as a SCORING rule, and as a foul (`core/fouls.py`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -1335,6 +1348,10 @@ class ShootingConfig(BaseModel):
     # makes a ball that finishes transit wait for it (a policy seam the robot does not
     # have). `Controls.shoot` is retained for schema stability regardless.
     manual_fire: bool = False
+    # The robot that launches at its hub only from its own zone (G407) and anywhere else only passes
+    # to its own side: a ball that would do neither is held. An illegal launch by it is a foul,
+    # whatever `policy` says. None: nobody.
+    legal_robot: int | None = Field(default=None, ge=0)
     # A per-robot ceiling with NO counterpart in the robot code. The real cadence is set by
     # the mechanism: a ball has to travel one queue pitch to reach the muzzle, and the wheels
     # have to climb back through the 12.7% dip the last ball cost before IsSpunUp reopens the
@@ -1427,14 +1444,9 @@ class ShooterConfig(BaseModel):
     # live here was four GUESSes standing in for geometry the sim can just do.
 
 
-class OurShooterConfig(BaseModel):
+class OurShooterConfig(_OurPart):
     """What our robot's shooter does differently from ShootingConfig's and ShooterConfig's, measured
     from its code, logs, CAD and match video. `enabled = false` restores the common one."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    enabled: bool = True
-    robot: int = Field(default=0, ge=0)
 
     turret_offset: tuple[float, float, float] = (-0.007431, -0.004719, 0.250)  # 0.50 m high
     muzzle_radius: float = 0.02  # m ahead of the turret's axis
@@ -1476,6 +1488,15 @@ class ChuteConfig(BaseModel):
     release_interval: float = 1.0  # s between chute releases while triggered
 
 
+class MatchRules(StrEnum):
+    """`old`: the match as it was played before the 2026 manual's robot fouls were added. Recordings
+    from then need it: no pause after AUTO, the hub's warning after it went off, the zone line at
+    the middle of its tape, one foul for a robot across the centre line and none between robots."""
+
+    MANUAL = "manual"
+    OLD = "old"
+
+
 class MatchConfig(BaseModel):
     """Match FSM + gating settings (DESIGN §3.7, §4)."""
 
@@ -1497,6 +1518,21 @@ class MatchConfig(BaseModel):
     # True = FMS-parity behavior: every robot runs its `auton` routine through AUTO and
     # human input is locked out until TELEOP (the banner shows the countdown).
     strict_auto_lockout: bool = False
+    rules: MatchRules = MatchRules.MANUAL
+    # The fouls of core/fouls.py. Off, nobody is penalised; `rules = "old"` has its own.
+    fouls: bool = True
+
+
+class OthersConfig(BaseModel):
+    """Who drives the robots no person does (`pwrdrive/others`).
+
+    0 leaves that to each robot's `control`: "scripted" shoots what it starts with and soon stands
+    still, "idle" stands still. Above that, up to 1, both have a role and a driver about this good;
+    0.5 is an ordinary qualification match."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    strength: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
 class RobotEntry(BaseModel):
@@ -1536,7 +1572,7 @@ class RobotEntry(BaseModel):
     cameras: bool | None = None
     # Whether balls may wait inside. Ours has no hopper: what it takes in goes through and is shot,
     # so Controls.shoot cannot hold a ball back, only stop more from coming in, and as many balls
-    # are inside as fit in the path. None: false for robot 0, which is ours, true for the others.
+    # are inside as fit in the path. None: false for those `our_intake.robot` names, else true.
     stores_balls: bool | None = None
 
     @property
@@ -1750,7 +1786,7 @@ class Config(BaseModel):
 
     seed: int = 0
     solver: SolverConfig = Field(default_factory=SolverConfig)
-    field_file: Path = _DEFAULT_FIELD
+    field_file: Path = Field(default_factory=lambda: _DEFAULT_FIELD)
     robot_params: RobotParams = Field(default_factory=RobotParams)
     fuel: FuelConfig = Field(default_factory=FuelConfig)
     intake: IntakeConfig = Field(default_factory=IntakeConfig)
@@ -1762,6 +1798,10 @@ class Config(BaseModel):
     recirculation: RecirculationConfig = Field(default_factory=RecirculationConfig)
     chute: ChuteConfig = Field(default_factory=ChuteConfig)
     match: MatchConfig = Field(default_factory=MatchConfig)
+    # Left out of a dump while default, like robot_sight: older recordings have the older drivers.
+    others: OthersConfig = Field(
+        default_factory=OthersConfig, exclude_if=lambda others: others == OthersConfig()
+    )
     robots: tuple[RobotEntry, ...] = (
         RobotEntry(name="robot0", alliance=Alliance.BLUE, control=ControlSource.HUMAN),
     )
@@ -1780,7 +1820,7 @@ class Config(BaseModel):
 
     def stores_balls(self, robot: int) -> bool:
         own = self.robots[robot].stores_balls
-        return robot != 0 if own is None else own
+        return robot not in self.our_intake.robots if own is None else own
 
     @property
     def in_transit(self) -> int:
@@ -1789,20 +1829,22 @@ class Config(BaseModel):
         length = sum(math.dist(a, b) for a, b in itertools.pairwise(points))
         return int(length / self.fuel.diameter) + 1
 
+    def has_our_intake(self, robot: int) -> bool:
+        return self.our_intake.on(robot) and not self.stores_balls(robot)
+
     def path_limit(self, robot: int) -> int:
         return self.mechanism.path_capacity if self.stores_balls(robot) else self.in_transit
 
     def launch(self, robot: int) -> ShootingConfig | OurShooterConfig:
         """Where a robot's balls leave it: `turret_offset` and `muzzle_radius`."""
-        ours = self.our_shooter
-        return ours if ours.enabled and ours.robot == robot else self.shooting
+        return self.our_shooter if self.our_shooter.on(robot) else self.shooting
 
     def feed_times(self, robot: int) -> tuple[float, float]:
         """(s a ball on its own takes from the intake to the launch, s between two that queue)."""
         d, m, c = self.fuel.diameter, self.mechanism, self.our_intake
         span = lambda points: sum(math.dist(a, b) for a, b in itertools.pairwise(points))  # noqa: E731
         feed = span(m.path_points) / m.transit_time
-        if not (c.enabled and c.robot == robot):
+        if not c.on(robot):
             return m.transit_time, d / feed
         feed = c.turret_feed or feed
         return (span(c.lane_points) - d) / c.lane_speed + d / feed, d / feed

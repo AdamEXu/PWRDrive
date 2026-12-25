@@ -4,9 +4,13 @@ what the 2D publisher (`dash_sim.server.SimRobot`) sends for the same robots."""
 from __future__ import annotations
 
 import math
+import subprocess
+import sys
 import time
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import mujoco
 import ntcore
@@ -17,6 +21,7 @@ from cli_rig import run_app, ticks, until, write_config
 from flightstick_rig import Rig, Y
 from nt_rig import Client, free_port, started
 from nt_rig import until as wait_until
+from wpiutil.log import DataLogReader
 
 import pwrdrive.app.cli as cli
 from pwrdrive.config.models import Config, ControlSource, FuelConfig, RobotEntry
@@ -29,7 +34,9 @@ from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import Mode, Robot
 from pwrdrive.fakerobot.dash_feed import AUTO, CAPS, POST_MATCH, PRE_MATCH, TELEOP, DashFeed
 from scripts.record_dash_feed import Session, realtime, six_robots
+from scripts.record_fsd_feed import START_US
 
+ROOT = Path(__file__).resolve().parents[1]
 SECONDS = 8
 PUBLISHED = {c.HELLO, c.STATE, c.CLOCK, c.MOTION, c.ROBOTS, c.FSD, c.ACK}
 STRUCT_TOPICS = (c.STATE, c.CLOCK, c.MOTION, c.ROBOTS, c.FSD)
@@ -112,7 +119,7 @@ def drive(tmp_path_factory):
         )  # fmt: skip
         for handle in (*subs.values(), hello, ack, cmd, *schemas.values()):
             handle.close()
-    out.log = record.read(path)
+    out.path, out.log = path, record.read(path)
     return out
 
 
@@ -283,7 +290,7 @@ def test_robots_are_the_five_others(drive):
             assert abs((off + 180) % 360 - 180) <= 1.001
             assert (sigma, conf, age) == (0, 100, 0)
     first, last = (np.array(c.unpack_robots(drive.got[c.ROBOTS][k][1])) for k in (0, -1))
-    assert (np.hypot(*(last - first)[:, 2:4].T) > 30).sum() >= 2, "the others stand still"
+    assert (np.hypot(*(last - first)[:, 2:4].T) > 50).sum() >= 2, "the others stand still"
 
 
 @pytest.mark.build("box")
@@ -312,6 +319,28 @@ def test_the_recording_holds_every_value_at_its_timestamp(drive):
     assert len(drive.log["NT:" + c.CMD].records) == len(COMMANDS)
     for s in c.STRUCTS:
         assert drive.log[f"NT:/.schema/{s.type_string}"].records[0][1].decode() == s.schema
+
+
+def stamps(path) -> np.ndarray:
+    """Of every record of a wpilog, those that open and close an entry included."""
+    return np.array([r.getTimestamp() for r in DataLogReader(str(path))])
+
+
+@pytest.mark.build("box")
+def test_a_live_recording_has_one_clock(drive):
+    t, first = stamps(drive.path), min(drive.states)
+    assert first - 5e6 < t.min() and t.max() < max(drive.states) + 5e6
+    once = (c.HELLO, *(f"/.schema/{s.type_string}" for s in c.STRUCTS))
+    assert all(drive.log["NT:" + n].records[0][0] <= first for n in once)
+
+
+def test_a_recording_at_a_made_up_time_has_no_other_clock_in_it(tmp_path):
+    out = tmp_path / "feed.wpilog"
+    code = (f"import sys, scripts.record_fsd_feed as r; r.END_S = 0.4; "
+            f"sys.argv[1:] = [{str(out)!r}]; r.main()")  # fmt: skip
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=ROOT, capture_output=True)
+    t = stamps(out)
+    assert len(t) > 50 and t.min() == START_US and t.max() <= START_US + 400_000
 
 
 # byte for byte the 2D publisher
@@ -370,8 +399,10 @@ class Publishers:
             cycle=parse_cycle(cycle), fsd_caps=False, perfect_perception=True, teleop_clock_s=140,
             alliance=c.Alliance.RED if names[0] == "red" else c.Alliance.BLUE,
         )  # fmt: skip
-        self.flat = SimRobot(self.world, options, self.insts[1], now=lambda: self.now,
-                             boot=123456789)  # fmt: skip
+        with patch("pwrdrive.dash_sim.server.Strategy") as strategist:
+            strategist.return_value.step.return_value = None
+            self.flat = SimRobot(self.world, options, self.insts[1], now=lambda: self.now,
+                                 boot=123456789)  # fmt: skip
 
     def __enter__(self):
         return self

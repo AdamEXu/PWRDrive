@@ -45,10 +45,17 @@ _TURN_MAX = 4.0  # rad/s
 _TURN_DONE = 0.05  # rad
 
 
-class HomeTurn:
-    """Turns a robot that started with its back to its hub, once, as soon as it has room."""
+@lru_cache
+def starts_on_the_line(field_file: Path) -> bool:
+    return "start" in load_field(field_file).raw
 
-    def __init__(self, alliance: str):
+
+class HomeTurn:
+    """Turns a robot that started with its back to its hub, once, as soon as it has room. Only on a
+    field whose file says where the starting line is: there robots start that way round."""
+
+    def __init__(self, alliance: str, field_file: Path):
+        self._on = starts_on_the_line(field_file)
         self._home = 0.0 if alliance == "blue" else np.pi
         self._hub_x = _HUB_X[alliance]
         self.reset()
@@ -59,7 +66,7 @@ class HomeTurn:
     def omega(self, x: float, yaw: float) -> float:
         off = float(np.arctan2(np.sin(self._home - yaw), np.cos(self._home - yaw)))
         if self._due is None:
-            self._due = abs(off) > np.pi / 2
+            self._due = self._on and abs(off) > np.pi / 2
         self._due = self._due and abs(off) > _TURN_DONE
         if not self._due or abs(x - self._hub_x) < _TURN_ROOM:
             return 0.0
@@ -119,7 +126,7 @@ class ScriptedSource:
         self._obs: _Obs | None = None
         self._line = _zone_line(alliance, field_file)
         self._spot = _shoot_spot(alliance, field_file)
-        self._turn = HomeTurn(alliance)
+        self._turn = HomeTurn(alliance, field_file)
 
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
@@ -252,7 +259,7 @@ class AutonShootSource:
     intaked ball, and a path jammed at capacity has no room for one. Determinism: a pure
     function of the observation plus small integer counters reset with the robot (no RNG)."""
 
-    def __init__(self, robot_params: RobotParams, alliance: str):
+    def __init__(self, robot_params: RobotParams, alliance: str, field_file: Path):
         self._rp = robot_params
         self._alliance = alliance  # "blue" or "red"
         self._obs: _Obs | None = None
@@ -262,7 +269,7 @@ class AutonShootSource:
             self._collect_x = _CENTER_X - _AUTON_COLLECT_STANDOFF
         else:
             self._collect_x = _CENTER_X + _AUTON_COLLECT_STANDOFF
-        self._turn = HomeTurn(alliance)
+        self._turn = HomeTurn(alliance, field_file)
         self.reset()
 
     def reset(self) -> None:
@@ -362,9 +369,9 @@ class AutonShootSource:
         return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
 
-def build_auton_source(routine: str, robot_params: RobotParams, alliance: str):
+def build_auton_source(routine: str, robot_params: RobotParams, alliance: str, field_file: Path):
     """Construct an auton source by routine name (DESIGN §4). The only routine in v1 is
     ``auton_shoot``; the seam accepts more later. Raises on an unknown name."""
     if routine == "auton_shoot":
-        return AutonShootSource(robot_params, alliance)
+        return AutonShootSource(robot_params, alliance, field_file)
     raise ValueError(f"unknown auton routine {routine!r} (known: 'auton_shoot')")

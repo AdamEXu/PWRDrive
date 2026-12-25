@@ -9,6 +9,7 @@ Purity: imports only mujoco / numpy / stdlib / config. No renderer, no GL.
 
 from __future__ import annotations
 
+import functools
 import math
 import tomllib
 import xml.etree.ElementTree as ET
@@ -248,6 +249,7 @@ def frame_drag_mu(model: Any, carpet_mu: float, bump_mu: float) -> np.ndarray:
     return mu
 
 
+@functools.lru_cache(maxsize=256)
 def intake_collider_pose(
     u: float, box_hz: float
 ) -> tuple[tuple[float, float, float], tuple[float, float, float, float]]:
@@ -380,6 +382,11 @@ class FieldData:
         d /= float(np.hypot(d[0], d[1]))
         at = [cx + d[0] * (hx + 3 * radius), cy + d[1] * (hy + 3 * radius), radius + 0.002]
         return np.array(at), d
+
+
+def belly_drag_at_contact(config: Config) -> bool:
+    given = config.robot_params.belly_drag_at_contact
+    return "solids" in load_field(config.field_file).raw if given is None else given
 
 
 def load_field(path: str | Path) -> FieldData:
@@ -902,7 +909,7 @@ def _add_robot(
         "rgba": "0.95 0.62 0.10 1",
     }
     ours = config.our_intake
-    if ours.enabled and ours.robot == entry_index:
+    if ours.on(entry_index):
         intake_attrs["priority"] = "4"
         intake_attrs["solref"] = " ".join(map(str, ours.collider_solref))
         intake_attrs["solimp"] = " ".join(map(str, ours.collider_solimp))
@@ -1233,7 +1240,7 @@ def _add_field_visuals(world: ET.Element, fd: FieldData, visual: VisualAssets) -
             }
             if dz:
                 attrs["pos"] = f"0.000000 0.000000 {dz:.6f}"
-            if "Trench" in fm.name:
+            if "Trench" in fm.name and "solids" in fd.raw:
                 # The converted CAD is half a turn from the WPILib frame, and the trenches are
                 # the one structure that looks different after it (scripts/gen_field_from_cad.py).
                 attrs["pos"] = f"{fd.length:.6f} {fd.width:.6f} 0.000000"

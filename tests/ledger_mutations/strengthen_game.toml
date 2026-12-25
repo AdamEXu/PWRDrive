@@ -138,7 +138,7 @@ why_elsewhere = "the impl line asks shooter.aim_ready(), which is where the tole
 row = "GAME-23"
 tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
 file = "pwrdrive/core/shooting.py"
-old = '''if self._sc.policy is ShotPolicy.MISS_EJECT and'''
+old = '''if fouls and'''
 new = '''if False and'''
 breaks = "no foul is ever given (astra round 1)"
 
@@ -146,7 +146,7 @@ breaks = "no foul is ever given (astra round 1)"
 row = "GAME-23"
 tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
 file = "pwrdrive/core/shooting.py"
-old = '''if self._sc.policy is ShotPolicy.MISS_EJECT and'''
+old = '''if fouls and'''
 new = '''if True and'''
 breaks = "the foul is given under the default policy too"
 
@@ -154,16 +154,16 @@ breaks = "the foul is given under the default policy too"
 row = "GAME-23"
 tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
 file = "pwrdrive/core/shooting.py"
-old = '''ShotPolicy.MISS_EJECT and not in_zone and match_running:'''
-new = '''ShotPolicy.MISS_EJECT and match_running:'''
+old = '''if fouls and not in_zone and match_running:'''
+new = '''if fouls and match_running:'''
 breaks = "a legal shot is a foul"
 
 [[mutation]]
 row = "GAME-23"
 tests = ["tests/test_shooting.py::test_g407_miss_eject_foul_adds_15_points_to_the_opponent"]
 file = "pwrdrive/core/shooting.py"
-old = '''ShotPolicy.MISS_EJECT and not in_zone and match_running:'''
-new = '''ShotPolicy.MISS_EJECT and not in_zone:'''
+old = '''if fouls and not in_zone and match_running:'''
+new = '''if fouls and not in_zone:'''
 breaks = "a shot before the match gives the opponent points"
 
 [[mutation]]
@@ -340,16 +340,16 @@ breaks = "one second of grace (astra round 1)"
 row = "GAME-27"
 tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
 file = "pwrdrive/core/match.py"
-old = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):'''
-new = '''if AUTO_DURATION <= t_arrival < (AUTO_DURATION + GRACE_WINDOW):'''
+old = '''in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW'''
+new = '''in_auto = t_arrival < AUTO_DURATION + GRACE_WINDOW'''
 breaks = "the boundary tick after AUTO is TELEOP fuel"
 
 [[mutation]]
 row = "GAME-27"
 tests = ["tests/test_match.py::test_grace_boundaries_after_auto_and_after_match_end_are_each_exact"]
 file = "pwrdrive/core/match.py"
-old = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):'''
-new = '''if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW + TICK_DT):'''
+old = '''in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW'''
+new = '''in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW + TICK_DT'''
 breaks = "AUTO's grace is one tick longer"
 
 [[mutation]]

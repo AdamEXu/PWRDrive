@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,11 +11,13 @@ from .api import AUTO_ARM, Command, Frame
 from .scenario import Scenario
 
 AUTO = 1
+# The scenarios start clear of this field's structures, and the stored numbers were taken on it.
+FIELD = Path(__file__).resolve().parents[2] / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 def config_of(scenario: Scenario):
     """The simulator settings the drivers expect for these robots, in the box build."""
-    from pwrdrive.config.models import Config, RobotEntry
+    from pwrdrive.config.models import Config, MatchRules, RobotEntry
 
     control = {"fsd": "human", "script": "scripted", "idle": "idle", "schedule": "idle"}
     robots = tuple(
@@ -28,11 +31,15 @@ def config_of(scenario: Scenario):
         )
         for i, r in enumerate(scenario.robots)
     )
-    base = Config()
-    match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True)
+    base = Config(field_file=FIELD)
+    match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True,
+                 rules=MatchRules(scenario.rules))  # fmt: skip
+    which = scenario.ours[0] if len(scenario.ours) == 1 else scenario.ours
     return base.model_copy(
         update=dict(
             robots=robots,
+            our_intake=base.our_intake.model_copy(update={"robot": which}),
+            our_shooter=base.our_shooter.model_copy(update={"robot": which}),
             match=base.match.model_copy(update=match),
             shooting=base.shooting.model_copy(update={"manual_fire": scenario.trigger}),
             render=base.render.model_copy(update={"meshes": False}),
@@ -94,7 +101,7 @@ class Drivers:
             if r.drive == "script"
         }
         self.auto = {
-            i: build_auton_source("auton_shoot", rp, r.alliance)
+            i: build_auton_source("auton_shoot", rp, r.alliance, self.config.field_file)
             for i, r in enumerate(robots)
             if r.auto == "script"
         }

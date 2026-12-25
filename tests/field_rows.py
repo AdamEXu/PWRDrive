@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -12,12 +13,13 @@ from pwrdrive.config.models import Config, FuelConfig
 from pwrdrive.core.model import build_model, load_field
 
 BALL, STEP = 0.075, 0.001
+CORRECTED = Path(__file__).parents[1] / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 class Probe:
-    def __init__(self, field_file=None):
+    def __init__(self, field_file=CORRECTED):
         fuel = FuelConfig(pool_size=0, depot_count=0, chute_count=0, preload=0)
-        config = Config(fuel=fuel, **({"field_file": field_file} if field_file else {}))
+        config = Config(fuel=fuel, field_file=field_file)
         config = config.model_copy(
             update={"render": config.render.model_copy(update={"meshes": False}), "robots": ()}
         )

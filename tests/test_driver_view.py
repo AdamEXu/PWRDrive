@@ -97,8 +97,8 @@ def test_hidden_station_geoms_are_the_drivers_own_structures(field):
         for gid in station_geom_ids(model, field, "blue")
     }
     assert "alliance_wall_blue" in names  # the clear polycarb a driver looks through
-    assert {"tower_blue_base", "tower_blue_upright_lo", "tower_blue_rung2"} <= names
+    assert "tower_blue" in names
     assert "alliance_wall_red" not in names  # the far end is the backdrop; keep it
-    assert not any(name and name.startswith("tower_red") for name in names)
+    assert "tower_red" not in names
     assert "carpet" not in names  # infinite plane at the blue corner: never hide the floor
     assert all(name is None or "robot" not in name for name in names)

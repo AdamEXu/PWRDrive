@@ -1,4 +1,4 @@
-"""Bake `assets/field/rebuilt_2026_v2.toml` into plan-view collision geometry.
+"""Bake a field file, `assets/field/rebuilt_2026.toml` by default, into plan-view collision geometry.
 
 Parsed with `tomllib` directly rather than through `core.model.load_field`: the TOML is
 the source of truth, and sim2d must not pull MuJoCo (or `pwrdrive.config`) into its import
@@ -21,7 +21,7 @@ from pwrdrive.core.field_plan import blocks
 from .dynamics import FLOAT
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
+DEFAULT_FIELD = _REPO_ROOT / "assets" / "field" / "rebuilt_2026.toml"
 
 
 @dataclass(frozen=True, slots=True)

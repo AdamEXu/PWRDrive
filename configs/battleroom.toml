@@ -2,12 +2,14 @@
 #
 #   uv run pwrdrive run --config configs/battleroom.toml
 #
-# Three RED and three BLUE robots start inside their own ALLIANCE ZONES, which end at
-# x = 4.0284 (blue) and x = 12.5126 (red), assets/field/rebuilt_2026_v2.toml. These poses are
-# set back from the ROBOT STARTING LINE on purpose; robots without a start_pose get one with
-# their bumpers over the line, as rule G303 asks.
+# Three RED robots start at the red ROBOT STARTING LINE (edge of the red ALLIANCE
+# ZONE, in front of the two red BUMPS and the red HUB); three BLUE robots start at the
+# blue line, per the manual's ROBOT STARTING LINE (manual.md §2: "at edge of an
+# ALLIANCE ZONE, in front of two BUMPS and an ALLIANCE HUB"). Alliance zone edges (the CAD
+# painted-tape boundaries) are x = 4.0033 (blue) and x = 12.5377 (red), from the
+# CAD-generated assets/field/rebuilt_2026.toml zones.
 #
-# Start poses are at x = 2.4 (blue) / 14.141 (red): the whole
+# Start poses sit inside each ALLIANCE ZONE at x = 2.4 (blue) / 14.141 (red): the whole
 # band around x = 2.4 is clear of every field collider (the CAD HUB / BUMPS / TRENCHES all
 # begin at x >= 4.03; the TOWER / DEPOT / OUTPOST all end near x <= 1.15). Robots spread
 # across the field width (y = 1.3 / 4.0345 / 6.769) so their bumper boxes never overlap.

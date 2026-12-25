@@ -162,6 +162,7 @@ class Scenario:
         merged["our_intake"] = merged["our_shooter"] = {"enabled": False}
         merged.setdefault("field_file", "assets/field/rebuilt_2026.toml")
         merged.setdefault("robot_params", {}).setdefault("belly_drag_at_contact", False)
+        merged.setdefault("match", {})["rules"] = "old"
         entries = Config.model_validate(merged).robots
         merged["robots"] = [r.model_dump(mode="json", exclude_none=True) for r in entries]
         merged["robots"][0]["stores_balls"] = True
@@ -275,16 +276,14 @@ class _Edge:
                 self.pg.event.post(self.pg.event.Event(self.pg.QUIT))
         return self._real_event_get(*args, **kwargs)
 
-    def clock(self):
+    def pacer(self):
         edge = self
 
-        class VirtualClock:
-            def tick(self, fps: float = 0) -> int:
-                step = round(1000 / fps) if fps else 0
-                edge.now_ms += step
-                return step
+        class VirtualPacer:
+            def tick(self, hz: float) -> None:
+                edge.now_ms += round(1000 / hz)
 
-        return VirtualClock()
+        return VirtualPacer()
 
 
 @contextlib.contextmanager
@@ -488,7 +487,7 @@ def run_session(
         began = time.perf_counter()
         with _patched(
             (pygame.time, "get_ticks", lambda: edge.now_ms),
-            (pygame.time, "Clock", edge.clock),
+            (cli, "Pacer", edge.pacer),
             (pygame.event, "get", edge.event_get),
             (pygame.key, "get_pressed", lambda: edge.keys),
             (pygame.joystick, "init", lambda: None),

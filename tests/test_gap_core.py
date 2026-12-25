@@ -6,14 +6,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from pwrdrive.config.models import (
-    Alliance,
-    Config,
-    FuelConfig,
-    MechanismConfig,
-    RobotEntry,
-    RobotParams,
-)
+from pwrdrive.config.models import Alliance, Config, FuelConfig, MechanismConfig, RobotEntry
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_TOP, Controls, Sim
 
@@ -28,15 +21,14 @@ STILL = (0.0, 0.0, 0.0)
 MASS = 57.0
 
 
-def _sim(*poses, alliances=None, seed=0, sections=None, **fuel) -> Sim:
+def _sim(*poses, alliances=None, seed=0, **fuel) -> Sim:
     pool = {"pool_size": 0, "depot_count": 0, "chute_count": 0, "preload": 0} | fuel
     robots = tuple(
         RobotEntry(name=f"r{i}", start_pose=pose, alliance=alliances[i] if alliances else BLUE)
         for i, pose in enumerate(poses)
     )
     calm = MechanismConfig(jam_intake_rate=0.0, jam_end_rate=0.0, jam_shover_rate=0.0)
-    pool = FuelConfig(**pool)
-    sim = Sim(Config(seed=seed, robots=robots, fuel=pool, mechanism=calm, **(sections or {})))
+    sim = Sim(Config(seed=seed, robots=robots, fuel=FuelConfig(**pool), mechanism=calm))
     sim.reset(seed)
     return sim
 
@@ -77,7 +69,7 @@ class Hits:
 
 
 def _long_contact_is_one_hit_credited_as_it_pushes():
-    hits = Hits(_sim((13.25, 6.0, 0.0)))
+    hits = Hits(_sim((13.2, 6.0, 0.0)))
     s = hits.drive((2.1, 0.0, 0.0), ticks=220)
     wall = {"alliance_wall_red"}
     first = hits.touching.index(wall)
@@ -172,12 +164,8 @@ def test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned():
     angular velocity in the body's frame and Sim._robot_twist passes it on as the world's: right
     at heading 0, pitch reversed at heading 180. No design item covers it."""
     counted = []
-    as_measured = {
-        "field_file": Config().field_file.with_name("rebuilt_2026.toml"),
-        "robot_params": RobotParams(belly_drag_at_contact=False),
-    }
     for pose, vx in (((2.8, 2.4, 0.0), 2.5), ((13.741, 5.669, math.pi), -2.5)):
-        hits = Hits(_sim(pose, sections=as_measured))
+        hits = Hits(_sim(pose))
         hits.drive((vx, 0.0, 0.0), ticks=100)
         assert len(hits.seen) == 1
         _, _, closing, before = hits.seen[0]

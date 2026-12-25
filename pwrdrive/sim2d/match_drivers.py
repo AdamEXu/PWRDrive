@@ -19,7 +19,7 @@ njit = ph.njit
 Script = namedtuple("Script", "start_y last stall nudge unclog turn")
 Plan = namedtuple(
     "Plan",
-    "zone spot_x spot_y hold_x collect_x top nudge_max nudge_step stall unclog_after unclog hub_x",
+    "zone spot_x spot_y hold_x collect_x top nudge_max nudge_step stall unclog_after unclog hub_x turns",
 )
 
 
@@ -43,6 +43,7 @@ def plan(config) -> Plan:
         nudge_max=cs._AUTON_NUDGE_MAX, nudge_step=cs._AUTON_NUDGE_STEP, stall=cs._AUTON_STALL_TICKS,
         unclog_after=cs._AUTON_UNCLOG_AFTER, unclog=cs._AUTON_UNCLOG_TICKS,
         hub_x=np.array([cs._HUB_X["red"], cs._HUB_X["blue"]]),
+        turns=cs.starts_on_the_line(config.field_file),
     )  # fmt: skip
 
 
@@ -72,7 +73,7 @@ def _turn(S, G, T, A, w, i, routine):
     off = (0.0 if a == mg.BLUE else math.pi) - S.pose[w, i, 2]
     off = math.atan2(math.sin(off), math.cos(off))
     if A.turn[w, i, routine] < 0:
-        A.turn[w, i, routine] = abs(off) > math.pi / 2
+        A.turn[w, i, routine] = T.turns and abs(off) > math.pi / 2
     if abs(off) <= cs._TURN_DONE:
         A.turn[w, i, routine] = 0
     if not A.turn[w, i, routine] or abs(S.pose[w, i, 0] - T.hub_x[a]) < cs._TURN_ROOM:

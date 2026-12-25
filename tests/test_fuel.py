@@ -401,7 +401,7 @@ def test_sustained_plow_no_qacc_blowup():
         # descending arc as tunneling.
         ip = s.fuel_state == FuelState.IN_PLAY
         p = s.fuel_pos[ip]
-        assert p[:, 2].min() > BALL_R - 0.025, f"tick {t}: ball under carpet z={p[:, 2].min():.4f}"
+        assert p[:, 2].min() > BALL_R - 0.02, f"tick {t}: ball under carpet z={p[:, 2].min():.4f}"
         pos = s.fuel_pos
         inside = (
             (pos[:, 0] > 0.0) & (pos[:, 0] < field_l) & (pos[:, 1] > 0.0) & (pos[:, 1] < field_w)

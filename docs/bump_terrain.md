@@ -54,7 +54,7 @@ what the damage model is calibrated against.
 | `MechanismConfig.bump_strike_j_ref` | 60 N·s | **DERIVED from this model** — the normal impulse one full-command crossing at BOTTOM delivers to the intake collider. Re-measure with `bump_census.py --intake` if the bump geometry or the intake envelope changes. |
 | `sim._JACK_NZ` | 0.5 | **DERIVED** — the 45° ground/wall split, same as `drivetrain._MIN_GROUND_NZ`. A 15° ramp reads 0.966, a wall ~0. |
 | BUMP geometry | see §2.1 | **CAD** — `assets/field/rebuilt_2026_v2.toml`, written by `scripts/gen_field_from_cad.py`. |
-| `RobotParams.belly_drag_at_contact` | true | The belly's drag acts where the belly touches. False: at the centre of mass, as in recordings made before. |
+| `RobotParams.belly_drag_at_contact` | by field | True: the belly's drag acts where the belly touches. False: at the centre of mass, as in recordings made before. Unset: true on `rebuilt_2026_v2.toml`, false on `rebuilt_2026.toml`. |
 
 Not a free parameter, and worth stating because it is the whole mechanism: a 60 mm
 underside astride a 0.16542 m / 15° crest leaves the ramp **77.2 mm** below the frame at the
@@ -63,7 +63,7 @@ high-centred by 17.2 mm.** That is CAD and frame geometry only.
 
 ### 2.1 The size of the bump
 
-| | sim now, and the CAD | manual §5.5, drawing GE-26100 | sim before |
+| | `rebuilt_2026_v2.toml`, and the CAD | manual §5.5, drawing GE-26100 | `rebuilt_2026.toml` |
 |---|---|---|---|
 | height | 165.4 mm | 6.51 in = 165.4 mm | 165.4 mm |
 | depth, toe to toe | 1127.6 mm | 44.40 in = 1127.8 mm | 1334.7 mm |
@@ -72,14 +72,14 @@ high-centred by 17.2 mm.** That is CAD and frame geometry only.
 | lip at the toe | 15.4 mm | 0.61 in = 15.5 mm | none |
 | width of the ramps | 1.856 m | 73.0 in = 1.854 m | 2.233 m |
 
-Before, the ramps were stretched until they met the carpet, because the lip had been missed, and
-the width came from the ends of the bump's frame, which stand inside the HUB and the TRENCH. The
+In the old file the ramps are stretched until they meet the carpet, because the lip had been missed,
+and the width comes from the ends of the bump's frame, which stand inside the HUB and the TRENCH. The
 gap between HUB and TRENCH base was right (1.854 m); the bump ran 0.30 m into the one and 0.08 m
 into the other, and its toes stood 7 cm out in front of both.
 
-`rebuilt_2026.toml` keeps the old shape for old recordings and for drivers that learned its map.
+`rebuilt_2026.toml` is still the default, for old recordings and for drivers that learned its map.
 §3 and §4 were measured on it, with the belly's drag at the centre of mass. §6 has the
-crossings on the bump as it is.
+crossings on the corrected bump.
 
 ---
 
@@ -379,7 +379,7 @@ In rough order of how much the model depends on it:
 
 ---
 
-## 6. On the bump as it is
+## 6. On the corrected bump
 
 Same scenarios in MuJoCo on the old and the new bump, 2026-12. "Old" also had the belly's drag at
 the centre of mass.

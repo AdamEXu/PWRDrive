@@ -124,12 +124,12 @@ def test_feel_check_writes_png_strips_and_metrics(tmp_path):
         assert against_the_wall[0] == pytest.approx([15.31, 1.24], abs=2 * PIXEL)
 
     settle = [c[f"{leg}_settle_s"] for leg in ("sprint+x", "strafe+y", "diag-x-y")]
-    assert all(0.2 < t <= 1.5 for t in settle), settle
+    assert all(0.2 < t <= 1.25 for t in settle), settle
     assert 0.0 < c["speed_overshoot_mps"] < 0.05
     sprint, strafe, diagonal = (np.diff(leg, axis=0) for leg in np.split(turns, 3))
     assert (sprint[:, 0] > 1.0).all() and (np.abs(sprint[:, 1]) < 0.15).all(), "+x"
     assert (strafe[:, 1] > 1.0).all(), "+y"
-    assert (diagonal[-1] < -0.5).all(), "-x and -y, once it has stopped going +y"
+    assert (diagonal < -0.5).all(), "-x and -y"
 
     # Four modules at the supply limit stall at 474 N; the raised wrist takes some of the bus.
     assert 0.9 * 474 < d["min_push_N"] <= d["mean_push_N"] < 1.05 * 474

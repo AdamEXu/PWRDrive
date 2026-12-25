@@ -122,6 +122,8 @@ def _grip(o, mass: float, inertia: float) -> mp.Grip:
 
 
 def body(model, config: Config) -> mp.Body:
+    from pwrdrive.core.model import belly_drag_at_contact
+
     rp = config.robot_params
     box, wheel = model.geom("robot0_box"), model.geom("robot0_wheel0")
     arm, ball = model.geom("robot0_intake"), model.geom("fuel0_geom")
@@ -152,7 +154,7 @@ def body(model, config: Config) -> mp.Body:
         lever=rp.module_lever_arm, ceiling=rp.traction_normal_ceiling,
         up_floor=rp.traction_level_floor, up_full=rp.traction_upright_full,
         up_zero=rp.traction_upright_zero, tipped=rp.tipped_drag_mu, bump_mu=rp.bump_drag_mu,
-        drag_at_contact=rp.belly_drag_at_contact,
+        drag_at_contact=belly_drag_at_contact(config),
         tilt_moi=float(model.body("robot0").inertia[0] / model.body("robot0").mass[0]),
         contact=table, ball_m=float(fuel.mass[0]), ball_i=float(fuel.inertia[0]),
         ball_damping=float(model.dof_damping[model.body_dofadr[fuel.id]]),

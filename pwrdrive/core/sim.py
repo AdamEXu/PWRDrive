@@ -80,6 +80,8 @@ import numpy as np
 from pwrdrive.config.models import Alliance as ConfigAlliance
 from pwrdrive.config.models import Config, ConfigError, EventTierName
 from pwrdrive.config.models import ControlSource as ControlSourceKind
+from pwrdrive.config.models import MatchRules
+from pwrdrive.core import fouls
 from pwrdrive.core.drivetrain import SwerveDrivetrain
 from pwrdrive.core.field_plan import trench_legs
 from pwrdrive.core.fuel import FuelSystem
@@ -107,6 +109,7 @@ from pwrdrive.core.randomize import nominal as nominal_domain
 from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
 from pwrdrive.core.shooting import ShootingSystem, ShotResult
+from pwrdrive.core.substeps import Substeps, hooked, why_not
 from pwrdrive.dynamics import (
     FlywheelState,
     PowerParams,
@@ -115,6 +118,8 @@ from pwrdrive.dynamics import (
     from_mechanism_config,
     step_flywheel,
 )
+
+_MJ_STEP = mujoco.mj_step
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -242,6 +247,12 @@ class Controls:
     # by itself. A robot with a point here fires only while its `shoot` is set. Left without a
     # type so that it is not a field: those are CONTROL_SCHEMA_V3, which the golden sessions pin.
     aim = None
+    # (N,) bool or None, untyped for the same reason. A robot without storage shoots what is inside
+    # it whatever its `shoot` says; where this is set its balls wait at the muzzle for `shoot`.
+    hold = None
+    # (N,) bool or None, untyped for the same reason. Robots whose driver pulls the trigger himself;
+    # the app holds it down for the others (control/trigger.py).
+    fires = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -411,6 +422,8 @@ class Sim:
         self._intake = IntakeSystem(config, self._fuel, self._field)
         self._shooting = ShootingSystem(config, self._fuel, self._field)
 
+        self._fast: Substeps | None = None  # from the first reset on
+
         # Per-robot scoring alliance + config-alliance name (for chute policy / HUD).
         self._robot_alliance: list[Alliance] = [
             _CONFIG_ALLIANCE_MAP[e.alliance] for e in config.robots
@@ -444,6 +457,18 @@ class Sim:
             )
 
         self._shooting.bind_model(self._model, self._body_ids)
+        self._old = config.match.rules is MatchRules.OLD
+        self._fouls = fouls.book(1, self._n, config.fuel.pool_size)
+        self._foul_rules = fouls.rules(config, self._field)
+        self._shooting.bind_referee(self._fouls, self._foul_rules)
+        if self._foul_rules.on:
+            fouls.compiled()
+        self._sides = np.array([_ALLIANCE_ORDER.index(a) for a in self._robot_alliance], np.int64)
+        self._geom_party = np.full(self._model.ngeom, -1)  # the robot that a geom is part of
+        for g in range(self._model.ngeom):
+            name = self._model.geom(g).name
+            if name.startswith("robot") and name.endswith(("_box", "_intake")):
+                self._geom_party[g] = int(name[5 : name.index("_")])
         # Bind the intake's path-cleanup callback so a launched front ball is dropped from
         # the flow-through bookkeeping.
         self._shooting.bind_intake(self._intake.on_fired)
@@ -479,11 +504,10 @@ class Sim:
             int(g): i for i, g in enumerate(self._intake_geom) if g >= 0
         }
         self._intake_geom_set = self._intake_geom[self._intake_geom >= 0]
-        ours = config.our_intake
         names = ("intake_roller", "intake_plate0", "intake_plate1")
-        found = [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{ours.robot}_{n}")
-                 for n in names]  # fmt: skip
-        self._our_intake_geoms = {g: k for k, g in enumerate(found) if g >= 0}
+        found = {i: [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_{n}")
+                     for n in names] for i in range(self._n)}  # fmt: skip
+        self._our_intake_geoms = {i: gids for i, gids in found.items() if min(gids) >= 0}
         self._box_hz = config.robot_params.robot_height / 2.0
         # Cumulative damage severity in [0, 1] per collision, and the write-off latch
         # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
@@ -709,9 +733,10 @@ class Sim:
         self._shooting.reset()
         self._chute_cd[:] = 0
         self._g403_fouled[:] = False
+        fouls.clear(self._fouls, slice(None))
 
         # Match FSM (fresh per reset; consumes the "match" child stream for its tiebreak).
-        self._fsm = MatchFSM(self._rng_match, event_tier=self._event_tier)
+        self._fsm = MatchFSM(self._rng_match, event_tier=self._event_tier, old_rules=self._old)
         self._match_running = not self._config.match.practice_mode
         self._match_start_tick = 0
 
@@ -755,6 +780,10 @@ class Sim:
         else:
             self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
+        if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
+            ours = self._intake.ours.values()
+            self._fast = Substeps(self._model, self._data, self._drivetrain, ours)
+            self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
         # error is zero at t=0 by construction and everything after that is accumulation.
@@ -843,6 +872,16 @@ class Sim:
         return self._starts_disabled and waiting
 
     @property
+    def paused(self) -> bool:
+        """Between AUTO and TELEOP, when every robot is disabled."""
+        return self._match_running and self._fsm is not None and self._fsm.paused
+
+    @property
+    def fouls(self) -> fouls.Book:
+        """Every robot's penalties and cards so far, in world 0 (`core.fouls`)."""
+        return self._fouls
+
+    @property
     def fsm(self) -> MatchFSM | None:
         """The match FSM (read access for HUD / tests)."""
         return self._fsm
@@ -871,6 +910,7 @@ class Sim:
         # shooting already PRODUCE these events; we just retain this tick's batch so a
         # recorder can read them via `last_events`. No effect on physics or RNG order.
         self._last_events = []
+        self._fouls.calls_n[:] = 0
         # Fuel-state snapshot BEFORE this tick's intake, to synthesize capture/extake
         # events (the intake system does not emit its own — diffing is display-free).
         fuel_state_before = self._fuel.state.copy()
@@ -927,7 +967,7 @@ class Sim:
         wp = self._wrist_p
         auto_sp = np.where(intake_flags, wp.u_bottom, wp.u_mid)
         cmd = self._wrist_cmd(gated)
-        disabled = self.disabled_before_match
+        disabled = self.disabled_before_match or self.paused
         if not disabled:
             self._wrist.command(
                 np.select(
@@ -964,7 +1004,7 @@ class Sim:
                     self._tick,
                     pose4_pre,
                     fire_requests,
-                    shoot | flows,
+                    shoot | (flows if gated.hold is None else flows & ~gated.hold),
                     self._fsm,
                     self._rng_shooting,
                     match_running=self._match_running,
@@ -1000,10 +1040,7 @@ class Sim:
             qa = self._qpos_adr[i]
             self._pre_free_qpos[i] = self._data.qpos[qa : qa + 7]
 
-        for _ in range(self._substeps):
-            self._drivetrain.apply_substep(self._data, effective, self._dt)
-            self._intake.apply_substep(self._data, self._dt)
-            mujoco.mj_step(self._model, self._data)
+        self._advance_physics(effective)
 
         # Clear applied forces so a subsequent forward() doesn't double-count.
         self._data.xfrc_applied[:] = 0.0
@@ -1022,7 +1059,10 @@ class Sim:
         # policy: on the old field one can be fed back the same tick it is recovered, on the
         # corrected one, which lets balls through at the floor, it takes the player a while.
         empty = [not chute for chute in self._fuel.chutes]
-        if self._fuel.recover_out_of_bounds(self._data) and self._field.opening_flats:
+        at = self._fuel.positions(self._data).copy()
+        gone = self._fuel.recover_out_of_bounds(self._data)
+        self._check_ejected(gone, at)
+        if gone and self._field.opening_flats:
             for end in (0, 1):
                 if empty[end] and self._fuel.chutes[end]:
                     self._chute_cd[end] = max(self._chute_cd[end], self._chute_interval)
@@ -1030,9 +1070,11 @@ class Sim:
         # 6) Scripted human-player chute policy.
         self._chute_policy()
 
-        # 6b) G403 auto-foul rules check (DESIGN §3.7, manual G403). Runs on the post-physics
-        # pose so it reflects where the robot actually ended this tick.
-        self._check_g403()
+        # 6b) Fouls, on the post-physics pose so they reflect where the robots ended this tick.
+        if self._old:
+            self._check_g403()
+        else:
+            self._watch_fouls(np.asarray(gated.chassis, dtype=float))
 
         # 6c) Held balls are drawn at their place in the intestine queue, on the pose the
         # robot actually ended the tick at. After the chute policy so a ball fed this tick
@@ -1050,6 +1092,20 @@ class Sim:
         self._observe.tick(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
         return st
 
+    def _advance_physics(self, effective: np.ndarray) -> None:
+        fast = None if hooked(self._drivetrain) else self._fast
+        watched = mujoco.mj_step is not _MJ_STEP
+        if fast is not None and not watched:
+            fast.run(effective, self._dt, self._substeps)
+            return
+        for _ in range(self._substeps):
+            if fast is not None:
+                fast.run(effective, self._dt, 1, move=False)
+            else:
+                self._drivetrain.apply_substep(self._data, effective, self._dt)
+                self._intake.apply_substep(self._data, self._dt)
+            mujoco.mj_step(self._model, self._data)
+
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
         runs on enabled time offset from the Sim's free-running tick by the match start; it
@@ -1061,8 +1117,7 @@ class Sim:
         # Advance the FSM one tick per Sim tick while the match is live; once past match
         # end, stop ticking (arrivals within the post-match grace window still register via
         # register_fuel_arrival, which is time-based, not tick-driven).
-        end_tick = round(FULL_MATCH_DURATION / TICK_DT)
-        if match_tick > end_tick:
+        if match_tick > self._fsm.end_tick:
             self._match_running = False
             return []
         return self._fsm.update(match_tick)
@@ -1119,6 +1174,7 @@ class Sim:
           * POST_MATCH: robots disable at match end -> human-source robots are zeroed.
           * PRE_MATCH: everything passes through (free driving), unless
             ``match.practice_drive`` is off: then every robot is zeroed, and brakes to rest.
+          * The 3 s between AUTO and TELEOP: every robot is zeroed.
         """
         # Default: every robot's mechanism is enabled (path advances + auto-fires). A robot
         # whose controls are fully zeroed this period is DISABLED — its flow-through mechanism
@@ -1129,7 +1185,7 @@ class Sim:
             return controls
         state = self._fsm.state
         post_match = state is MatchState.POST_MATCH and (self._match_running or self._fsm.tick >= 0)
-        in_auto = self._match_running and state is MatchState.AUTO
+        in_auto = self._match_running and state is MatchState.AUTO and not self.paused
 
         # Build the per-robot zero mask for this period.
         if in_auto:
@@ -1142,7 +1198,7 @@ class Sim:
                 mask = self._auton_is_idle & ~self._is_human
         elif post_match:
             mask = self._is_human  # driver control disabled at match end.
-        elif self.disabled_before_match:
+        elif self.disabled_before_match or self.paused:
             mask = np.ones(self._n, dtype=bool)
         else:
             return controls  # TELEOP / PRE_MATCH: pass through.
@@ -1166,6 +1222,7 @@ class Sim:
         if controls.aim is not None:
             gated.aim = np.array(controls.aim, dtype=float)
             gated.aim[mask] = np.nan
+        gated.hold = controls.hold
         return gated
 
     @property
@@ -1203,10 +1260,51 @@ class Sim:
                 self._fuel.release_chute(self._data, outpost, self._rng_chute)
                 self._chute_cd[outpost] = self._chute_interval
 
+    def _check_ejected(self, balls: list[int], at: np.ndarray) -> None:
+        if not self._match_running:
+            return
+        for ball in balls:
+            tick, robot, at_hub = self._shooting.last_launch.pop(ball, (0, -1, False))
+            if robot >= 0 and not fouls.through_the_outpost(self._foul_rules, *at[ball]):
+                fouls.ejected(self._fouls, self._foul_rules, 0, robot, int(self._sides[robot]),
+                              (self._tick - tick) * TICK_DT, at_hub)  # fmt: skip
+
+    def _watch_fouls(self, command: np.ndarray) -> None:
+        """`fouls.tick` on this tick's contacts, and its penalties into the score and the events."""
+        if self._fsm is None or not self._foul_rules.on or not self._n:
+            return
+        n, con = self._n, self._data.contact
+        party = self._geom_party[con.geom[: self._data.ncon][con.dist[: self._data.ncon] <= 0.0]]
+        touch = np.zeros((n, n), bool)
+        for a, b in (party.T, party.T[::-1]):
+            both = (a >= 0) & (b >= 0) & (a != b)
+            touch[a[both], b[both]] = True
+        pose = np.ascontiguousarray(self._robot_pose4()[:, [0, 1, 3]])
+        q = np.array([self._data.qpos[a + 3 : a + 7] for a in self._qpos_adr])
+        arm = self._model.geom_pos[self._intake_geom, 0] + INTAKE_RADIUS - self._bumper_hx
+        state = self._fsm.state
+        fouls.tick(
+            self._fouls, self._foul_rules, 0, n,
+            self._match_running and not self.paused and state is not MatchState.POST_MATCH,
+            state is MatchState.AUTO, self._fsm.t, self._sides, pose, self._robot_planar_vel(),
+            np.ascontiguousarray(command[:, :2]), touch, arm,
+            1.0 - 2.0 * (q[:, 1] ** 2 + q[:, 2] ** 2), self._fuel.owner,
+        )  # fmt: skip
+        for kind, robot, other, points, card in self._fouls.calls[0, : self._fouls.calls_n[0]]:
+            side = self._robot_alliance[robot]
+            level = FoulLevel.MAJOR if points == fouls.MAJOR else FoulLevel.MINOR
+            if points:
+                self._fsm.score.register_foul(side.opponent, level)
+            data = (
+                fouls.KINDS[kind], int(robot), side.value, int(other), int(points),
+                ("NONE", "YELLOW", "RED")[card],
+            )  # fmt: skip
+            self._last_events.append(MatchEvent(self._tick, self._fsm.t, EventType.FOUL, data))
+
     def _check_g403(self) -> None:
-        """G403 auto-foul (DESIGN §3.7, manual G403). During AUTO, a robot whose bumper box
-        is FULLY across the center line onto the OPPONENT's side is a MAJOR foul: 15 points
-        credited to the opponent (of the crossing robot), once per robot per AUTO.
+        """What `match.rules = "old"` has of G403 (DESIGN §3.7, manual G403). During AUTO, a robot
+        whose bumper box is FULLY across the center line onto the OPPONENT's side is a MAJOR
+        foul: 15 points credited to the opponent (of the crossing robot), once per robot per AUTO.
 
         "Fully past" uses the robot's rotated-bumper world AABB: a BLUE robot (own side is
         low x) is fully past when its AABB x-min > center_x; a RED robot (own side is high x)
@@ -1325,11 +1423,11 @@ class Sim:
             pos, quat = intake_collider_pose(float(self._wrist.u[i]), self._box_hz)
             self._model.geom_pos[gid] = pos
             self._model.geom_quat[gid] = quat
-        if self._our_intake_geoms:
-            ours = self._config.our_intake
-            shapes = our_intake_geoms(ours, float(self._wrist.u[ours.robot]), self._box_hz)
-            for gid, k in self._our_intake_geoms.items():
-                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shapes[k]
+        for i, gids in self._our_intake_geoms.items():
+            u = float(self._wrist.u[i])
+            shapes = our_intake_geoms(self._config.our_intake, u, self._box_hz)
+            for gid, shape in zip(gids, shapes, strict=True):
+                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shape
 
     def _accumulate_intake_damage(self) -> None:
         """Grade every contact the intake collider is making and accrue damage severity.
@@ -1381,6 +1479,8 @@ class Sim:
     ) -> None:
         mc = self._config.mechanism
         aggressor = self._box_to_robot.get(other, self._intake_to_robot.get(other, -1))
+        if self._intake_destroyed[victim] and not self._old:
+            return
         ep = self._impact_episodes.get(key)
         if ep is None:
             # Contact normal in the contact frame's first row; the field is static, so the
@@ -1437,6 +1537,10 @@ class Sim:
             severity = speed * min(1.0, ep.j / mc.impact_j_ref)
         delta = severity - ep.credited
         if delta > 0.0:
+            if aggressor >= 0:
+                by_arm = int(other in self._intake_to_robot)
+                whole = 1.0 - float(self._intake_damage[victim])
+                self._fouls.harm[0, victim, aggressor, by_arm] += min(delta, whole)
             self._intake_damage[victim] += delta
             ep.credited = severity
 
@@ -1624,9 +1728,9 @@ class Sim:
         # its shots are G407-refused until it drives home, which read as "shooting is
         # broken" in the first real session. Partial overlap counts as inside (that is
         # the manual's own G407 bar).
+        zones = fouls.alliance_zones(self._field, self._old)
         for i in range(self._n):
-            zone = self._field.alliance_zone(self._robot_alliance_name[i])
-            x_min, y_min, x_max, y_max = zone
+            x_min, y_min, x_max, y_max = zone = tuple(zones[self._sides[i]].round(4).tolist())
             bx0, by0, bx1, by1 = boxes[i]
             outside = bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max
             if outside:

@@ -1,4 +1,4 @@
-"""The corrected 2026 field is the default; the old one stays for what was made on it."""
+"""The 2026 field with its official sizes, and the old one, which is the default."""
 
 from __future__ import annotations
 
@@ -25,8 +25,12 @@ IN = 0.0254
 OFFICIAL = {"half_depth": 22.2 * IN, "height": 6.51 * IN, "lip": 0.61 * IN}
 
 
-def test_the_default_bump_has_the_official_drawings_size():
-    assert Config().field_file == NEW
+def test_the_old_field_is_the_default():
+    assert Config().field_file == OLD
+    assert not Config().robot_params.belly_drag_at_contact
+
+
+def test_the_bump_has_the_official_drawings_size():
     for b in tomllib.loads(NEW.read_text())["bumps"]:
         shape = bump_shape(b)
         assert b["ramp_angle_deg"] == 15.0

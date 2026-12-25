@@ -29,9 +29,7 @@ needs_video = pytest.mark.skipif(
 
 def primitives():
     config = load_config(None)
-    robot = config.robots[0].model_copy(update={"start_pose": (2.4, 5.5585, 0.0)})
-    render = config.render.model_copy(update={"meshes": False})
-    return config.model_copy(update={"render": render, "robots": (robot,)})
+    return config.model_copy(update={"render": config.render.model_copy(update={"meshes": False})})
 
 
 class Session(AppDriver):
@@ -242,11 +240,11 @@ def test_strict_auto_locks_the_stick_out_and_teleop_starts_on_its_newest_state(m
         s = Session(rig)
         s.hold(10, {Y: 1.0}, (EXTAKE,))
         s.hold(500, {Y: -1.0}, (INTAKE,))
-        s.drive(monkeypatch, 1020, config, auto_start=True)
+        s.drive(monkeypatch, 1170, config, auto_start=True)
         top = rig.params.max_vel
     teleop = s.phases.index(cli._MATCH_STATE_AUTO + 1)
     locked_out = slice(1, teleop)
-    assert teleop > 990 and set(s.phases[locked_out]) == {cli._MATCH_STATE_AUTO}
+    assert teleop > 1140 and set(s.phases[locked_out]) == {cli._MATCH_STATE_AUTO}
     cmd = np.array([c for _, c, *_ in s.log])
     intake = np.array([i for *_, i, _ in s.log])
     extake = np.array([e for e, *_ in s.mechanisms])

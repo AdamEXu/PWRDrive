@@ -27,7 +27,7 @@ from pwrdrive.core.sim import (
 _NO_FUEL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
 # Red alliance wall inner face; the field is the single source (walls carry a build-time
 # outward tunnelling pad, so the face is the authored half, not the collider's).
-_WALL_X = 16.541
+_WALL_X = 16.541 - 0.05
 _BUMPER_HALF_LEN = 0.9144 / 2.0
 
 
@@ -69,8 +69,8 @@ def test_deployed_intake_stops_the_robot_short_of_the_wall():
     a roller's protrusion (~0.18 m) shy of where a robot with the intake retracted stalls.
     Before the collider existed both stopped in the same place and the intake swept through
     the wall."""
-    down = _drive(_sim((15.0, 3.1, 0.0)), 3.0, 120, WRIST_CMD_BOTTOM)
-    up = _drive(_sim((15.0, 3.1, 0.0)), 3.0, 120, WRIST_CMD_TOP, settle=160)
+    down = _drive(_sim((15.0, 4.0, 0.0)), 3.0, 120, WRIST_CMD_BOTTOM)
+    up = _drive(_sim((15.0, 4.0, 0.0)), 3.0, 120, WRIST_CMD_TOP, settle=160)
 
     x_down = float(down.robot_pose[0, 0])
     x_up = float(up.robot_pose[0, 0])
@@ -87,7 +87,7 @@ def test_deployed_intake_stops_the_robot_short_of_the_wall():
 
 
 def test_full_throttle_wall_slam_damages_the_intake():
-    sim = _sim((15.0, 3.1, 0.0))
+    sim = _sim((15.0, 4.0, 0.0))
     s = _drive(sim, 4.4, 120, WRIST_CMD_BOTTOM)
     assert float(s.robot_intake_damage[0]) > 0.0, "a 4.4 m/s wall slam cost nothing"
     assert int(s.robot_intake_impacts[0]) >= 1
@@ -100,7 +100,7 @@ def test_intaking_against_a_wall_is_free():
     ``impact_v_free`` = 1.2 m/s sits just above ``IntakeConfig.capture_v_good`` = 1.1 m/s,
     the top of the full-rate capture band, so the entire useful intaking approach is free —
     and it stays free however long the robot leans on the wall afterwards."""
-    sim = _sim((15.0, 3.1, 0.0))
+    sim = _sim((15.0, 4.0, 0.0))
     c = Controls.zeros(1)
     c.wrist_cmd[0] = WRIST_CMD_BOTTOM
     c.intake_active[0] = True
@@ -181,7 +181,7 @@ def test_intake_collider_never_touches_fuel_or_the_carpet():
 
 def test_intake_damage_is_deterministic():
     def run() -> bytes:
-        sim = _sim((15.0, 3.1, 0.0))
+        sim = _sim((15.0, 4.0, 0.0))
         s = _drive(sim, 4.4, 140, WRIST_CMD_BOTTOM)
         return (
             s.robot_intake_damage.tobytes()

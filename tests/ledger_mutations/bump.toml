@@ -209,7 +209,7 @@ breaks = "a CAD that lies 2 cm off passes for the field's"
 row = "-"
 tests = [
   "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
-  "tests/test_bump_profile.py::test_no_part_of_the_default_fields_bumps_is_off_the_cad",
+  "tests/test_bump_profile.py::test_no_part_of_the_corrected_fields_bumps_is_off_the_cad",
 ]
 file = "pwrdrive/core/bump_shape.py"
 old = '''top = float(bump["crest_x"]) / 2.0'''
@@ -250,7 +250,7 @@ breaks = "the ramps reach the carpet, without the toe's lip"
 row = "-"
 tests = [
   "tests/test_bump_profile.py::test_the_collider_is_as_wide_as_the_cads_ramp_plates",
-  "tests/test_bump_profile.py::test_no_part_of_the_default_fields_bumps_is_off_the_cad",
+  "tests/test_bump_profile.py::test_no_part_of_the_corrected_fields_bumps_is_off_the_cad",
 ]
 file = "pwrdrive/core/model.py"
 old = '''hy = b["width_y"] / 2.0'''
@@ -261,7 +261,7 @@ breaks = "the collider is 20 mm narrower in y"
 row = "-"
 tests = [
   "tests/test_bump_profile.py::test_the_collider_is_as_wide_as_the_cads_ramp_plates",
-  "tests/test_bump_profile.py::test_no_part_of_the_default_fields_bumps_is_off_the_cad",
+  "tests/test_bump_profile.py::test_no_part_of_the_corrected_fields_bumps_is_off_the_cad",
 ]
 file = "assets/field/rebuilt_2026_v2.toml"
 old = '''center = [4.6256, 2.5123]

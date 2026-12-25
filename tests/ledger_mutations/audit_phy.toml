@@ -1012,7 +1012,7 @@ breaks = "the wrist starts at MIDDLE"
 [[mutation]]
 row = "PHY-27"
 tests = [
-  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_from_a_15_mm_lip",
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
   "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m",
 ]
 file = "pwrdrive/core/model.py"
@@ -1027,7 +1027,7 @@ breaks = "the ramps are 12 degrees in place of 15"
 [[mutation]]
 row = "PHY-27"
 tests = [
-  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_from_a_15_mm_lip",
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
   "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m",
 ]
 file = "pwrdrive/core/model.py"
@@ -1043,7 +1043,7 @@ breaks = "the BUMP is 0.132 m high in place of 0.165 m"
 [[mutation]]
 row = "PHY-27"
 tests = [
-  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_from_a_15_mm_lip",
+  "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step",
 ]
 file = "pwrdrive/core/model.py"
 old = '''

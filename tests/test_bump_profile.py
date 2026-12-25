@@ -1,5 +1,5 @@
 """The bumps' cross-section measured from the field CAD (scripts/measure_bump_profile.py), the
-colliders of the default field, which have it, and those of rebuilt_2026.toml, which stay wrong
+colliders of rebuilt_2026_v2.toml, which have it, and those of rebuilt_2026.toml, which stay wrong
 because old recordings and learned drivers name that file."""
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import measure_bump_profile as bump  # noqa: E402
 
+pytestmark = pytest.mark.field("2026_v2")
 BUMPS = ["bump_blue_low", "bump_blue_high", "bump_red_low", "bump_red_high"]
 GROUP = dict(zip(BUMPS, (1, 2, 3, 4), strict=True))
 CENTRE_X = {"blue": 4.6256, "red": 11.9154}
@@ -344,7 +345,7 @@ def test_the_collider_is_as_wide_as_the_cads_ramp_plates(stored, box_field, name
         assert _ray_height(*box_field, x, y)[0] == pytest.approx(0.0, abs=0.01), f"y = {y:.3f}"
 
 
-def test_no_part_of_the_default_fields_bumps_is_off_the_cad(stored, box_field):
+def test_no_part_of_the_corrected_fields_bumps_is_off_the_cad(stored, box_field):
     live = bump.make_comparison(stored, box_field[0], 0.0445)
     for name in BUMPS:
         x, y = live["bumps"][name]["F-BUMP-X"], live["bumps"][name]["F-BUMP-Y"]

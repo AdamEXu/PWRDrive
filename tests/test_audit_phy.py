@@ -30,7 +30,6 @@ pytestmark = [
 
 NO_FUEL = FuelConfig(pool_size=0, depot_count=0, chute_count=0, preload=0)
 ONE_BALL = FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0)
-OLD_FIELD = Path(Config().field_file).with_name("rebuilt_2026.toml")
 UP = math.pi / 2
 TICK = 0.02
 BUMPER = 0.4572
@@ -43,10 +42,6 @@ def _sim(*poses, fuel=NO_FUEL, field=None, **sections) -> Sim:
     sim = Sim(Config(seed=0, fuel=fuel, robots=robots, **sections, **extra))
     sim.reset(0)
     return sim
-
-
-def _old_field(robots) -> Config:
-    return Config(seed=0, fuel=NO_FUEL, field_file=OLD_FIELD, robots=robots)
 
 
 def _controls(*chassis, wrist=WRIST_CMD_BOTTOM) -> Controls:
@@ -236,7 +231,7 @@ def test_the_climber_draws_2_2_amps_from_the_start_of_endgame():
     sim = Sim(Config(seed=0, fuel=NO_FUEL, robots=(entry,)))
     sim.reset(0)
     sim.start_match()
-    sim._match_start_tick -= 6400  # 128 s in: two seconds before ENDGAME
+    sim._match_start_tick -= 6550  # 128 s in: two seconds before ENDGAME
     clock, draw = [], []
     for _ in range(150):
         s = sim.step(_controls([0.0, 0.0, 0.0]))
@@ -249,7 +244,7 @@ def test_the_climber_draws_2_2_amps_from_the_start_of_endgame():
 
 
 def _strip_field(folder: Path, name: str) -> Path:
-    text = OLD_FIELD.read_text()
+    text = Path(Config().field_file).read_text()
     text += f"""
 [[towers]]
 name = "{name}"
@@ -357,7 +352,7 @@ def test_a_trench_leg_stops_the_roller_before_the_bumper():
         s = sim.step(_controls([0.0, 1.0, 0.0]))
     assert ("robot0_intake", "trench_blue_low_leg_hi") in _touching(sim)
     assert float(s.robot_vel[0, 1]) == pytest.approx(0.0, abs=0.01)
-    assert 1.2786 - float(s.robot_pose[0, 1]) == pytest.approx(ROLLER, abs=0.015)
+    assert 1.2774 - float(s.robot_pose[0, 1]) == pytest.approx(ROLLER, abs=0.015)
 
 
 @pytest.mark.parametrize(
@@ -462,25 +457,21 @@ def test_a_hit_counts_the_speed_of_the_robot_that_comes_in():
 def test_one_long_drag_on_the_ramp_is_one_strike_of_a_sixth():
     sim = _sim((3.1, 2.71, 0.0))
     ramp = sim.model.geom("bump_blue_low_ramp_lo").id
-    held, damage, before, drag = 0, 0.0, 0.0, None
+    held, damage = 0, 0.0
     for _ in range(400):
         s = sim.step(_controls([0.3, 0.0, 0.0]))
         touched = _others(sim)
         if "bump_blue_low_crest" in touched:
             break
-        now = sim._impact_episodes.get((0, ramp))
-        if now is not drag:
-            # The roller hops once as it gets over the lip at the toe: a strike of its own.
-            drag, held, before = now, 0, damage
         held += "bump_blue_low_ramp_lo" in touched
         damage = float(s.robot_intake_damage[0])
+    drag = sim._impact_episodes[(0, ramp)]
     assert held > 50 and drag.j > 4 * 60.0, "the drag was not long"
-    assert damage - before == pytest.approx(1 / 6, abs=0.002)
-    assert before < 1 / 6
+    assert damage == pytest.approx(1 / 6, abs=0.002)
 
 
 def _approach_the_trench(yaw, raise_ticks, wrist=WRIST_CMD_TOP, y=0.6387, speed=3.0):
-    sim = _sim((2.8, y, yaw), field=OLD_FIELD)
+    sim = _sim((2.8, y, yaw))
     for _ in range(raise_ticks):
         sim.step(_controls([0.0, 0.0, 0.0], wrist=wrist))
     for _ in range(160):
@@ -519,17 +510,16 @@ def test_a_sideways_robot_strikes_with_the_end_of_its_roller():
     assert 4.029 - float(after.robot_pose[0, 0]) == pytest.approx(0.337, abs=0.06)
 
 
-# Middles of the CAD's ramp plates, which reach 0.928 m to each side.
 BUMPS = {
-    "bump_blue_low": (4.6256, 2.5123),
-    "bump_blue_high": (4.6256, 5.5567),
-    "bump_red_low": (11.9154, 2.5123),
-    "bump_red_high": (11.9154, 5.5567),
+    "bump_blue_low": (4.6256, 2.4000),
+    "bump_blue_high": (4.6256, 5.6690),
+    "bump_red_low": (11.9154, 2.4000),
+    "bump_red_high": (11.9154, 5.6690),
 }
 
 
 @pytest.mark.parametrize("name", BUMPS)
-def test_the_bump_is_two_15_degree_ramps_to_0_165_from_a_15_mm_lip(name):
+def test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step(name):
     cx, cy = BUMPS[name]
     sim = _sim((8.27, 4.03, 0.0))
     hit = np.zeros(1, dtype=np.int32)
@@ -538,14 +528,13 @@ def test_the_bump_is_two_15_degree_ramps_to_0_165_from_a_15_mm_lip(name):
         start, down = np.array([x, y, 1.0]), np.array([0.0, 0.0, -1.0])
         return 1.0 - mujoco.mj_ray(sim.model, sim._data, start, down, None, 1, -1, hit)
 
-    for y in (cy - 0.91, cy, cy + 0.91):
+    for y in (cy - 1.1, cy, cy + 1.1):
         for side in (-1.0, 1.0):
-            assert height(cx + side * 0.003, y) == pytest.approx(0.1654, abs=5e-4), "crest"
-            assert height(cx + side * 0.563, y) == pytest.approx(0.0157, abs=5e-4), "lip"
-            assert height(cx + side * 0.565, y) == pytest.approx(0.0, abs=5e-4), "past the toe"
-            slope = [height(cx + side * d, y) for d in np.arange(0.01, 0.561, 0.05)]
-            ideal = [0.1654 - math.tan(math.radians(15.0)) * (d - 0.0041)
-                     for d in np.arange(0.01, 0.561, 0.05)]  # fmt: skip
+            assert height(cx + side * 0.03, y) == pytest.approx(0.1654, abs=5e-4), "crest"
+            assert height(cx + side * 0.68, y) == pytest.approx(0.0, abs=5e-4), "past the toe"
+            slope = [height(cx + side * d, y) for d in np.arange(0.06, 0.661, 0.05)]
+            ideal = [0.1654 - math.tan(math.radians(15.0)) * (d - 0.05)
+                     for d in np.arange(0.06, 0.661, 0.05)]  # fmt: skip
             assert slope == pytest.approx(ideal, abs=1e-3), f"ramp at side {side:+.0f}, y={y:.2f}"
 
 
@@ -574,7 +563,7 @@ TRENCHES = {
 @pytest.mark.parametrize("name", TRENCHES)
 def test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way(name):
     x, low, high = TRENCHES[name]
-    sim = _sim((x, (low + high) / 2, 0.0), field=OLD_FIELD)
+    sim = _sim((x, (low + high) / 2, 0.0))
     for push, stop in ((1.0, high - BUMPER), (-1.0, low + BUMPER)):
         for _ in range(60):
             s = sim.step(_controls([0.0, push, 0.0]))
@@ -600,7 +589,7 @@ def test_every_robot_drives_over_the_curb_of_both_depots_as_over_carpet():
             x, y, way = DEPOTS[side]
             poses.append((x - way * 1.6, y, 0.0 if way > 0 else math.pi))
             commands.append([way * 1.0, 0.0, 0.0])
-        sim = _sim(*poses, field=OLD_FIELD)
+        sim = _sim(*poses)
         still = [[0.0, 0.0, 0.0]] * 2
         for _ in range(150):
             sim.step(_controls(*still, wrist=WRIST_CMD_TOP))
@@ -623,7 +612,7 @@ def test_the_curb_holds_a_slow_ball_on_all_open_sides(side):
     x, y, way = DEPOTS[side]
     for heading, reach in (((-way, 0), 0.343), ((0, 1), 0.533), ((0, -1), 0.533)):
         for speed, held in ((0.5, True), (1.5, False)):
-            sim = _sim((8.27, 4.03, 0.0), fuel=ONE_BALL, field=OLD_FIELD)
+            sim = _sim((8.27, 4.03, 0.0), fuel=ONE_BALL)
             out = np.array([*heading, 0.0], dtype=float)
             start = np.array([x, y, 0.075]) + out * (reach - 0.2)
             sim.fuel._activate_ball(sim._data, 0, start, speed * out)
@@ -637,7 +626,7 @@ def test_the_curb_holds_a_slow_ball_on_all_open_sides(side):
 
 
 def test_the_field_file_is_the_only_source_of_the_field(tmp_path):
-    text = OLD_FIELD.read_text()
+    text = Path(Config().field_file).read_text()
     for old, new in (
         ("length = 16.5410 ", "length = 17.5410 "),
         ("width = 8.0690 ", "width = 9.0690 "),
@@ -666,7 +655,7 @@ def test_the_field_file_is_the_only_source_of_the_field(tmp_path):
 @pytest.mark.parametrize("alliance", ["blue", "red"])
 def test_a_lone_robot_faces_the_open_gap_beside_the_hub(alliance):
     entry = RobotEntry(name="r0", alliance=Alliance(alliance))
-    sim = Sim(_old_field((entry,)))
+    sim = Sim(Config(seed=0, fuel=NO_FUEL, robots=(entry,)))
     s = sim.reset(0)
     way = 1.0 if alliance == "blue" else -1.0
     x = 2.4 if alliance == "blue" else 14.141
@@ -682,7 +671,7 @@ def test_two_alliances_line_up_on_their_start_lines():
     robots = [RobotEntry(name=f"b{i}", alliance=Alliance.BLUE) for i in range(3)]
     robots += [RobotEntry(name=f"r{i}", alliance=Alliance.RED) for i in range(2)]
     robots.insert(1, RobotEntry(name="set", alliance=Alliance.BLUE, start_pose=placed))
-    s = Sim(_old_field(tuple(robots[:1] + robots[2:]))).reset(0)
+    s = Sim(Config(seed=0, fuel=NO_FUEL, robots=tuple(robots[:1] + robots[2:]))).reset(0)
     blue, red = s.robot_pose[:3], s.robot_pose[3:]
     assert blue[:, :2] == pytest.approx(
         np.array([[2.4, 1.3], [2.4, 4.0345], [2.4, 6.769]]), abs=0.002)  # fmt: skip
@@ -690,7 +679,7 @@ def test_two_alliances_line_up_on_their_start_lines():
         np.array([[14.141, 2.6673], [14.141, 5.4018]]), abs=0.002)  # fmt: skip
     assert np.cos(blue[:, 2]) == pytest.approx(1.0) and np.cos(red[:, 2]) == pytest.approx(-1.0)
 
-    s = Sim(_old_field((robots[1], robots[0], robots[2]))).reset(0)
+    s = Sim(Config(seed=0, fuel=NO_FUEL, robots=(robots[1], robots[0], robots[2]))).reset(0)
     assert s.robot_pose[0] == pytest.approx(placed, abs=0.002)
     assert s.robot_pose[1:, 1] == pytest.approx([2.6673, 5.4018], abs=0.002)
 

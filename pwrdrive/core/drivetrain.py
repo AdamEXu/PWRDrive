@@ -49,7 +49,7 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
-from pwrdrive.core.model import frame_drag_mu
+from pwrdrive.core.model import belly_drag_at_contact, frame_drag_mu
 from pwrdrive.core.randomize import DomainSample, nominal
 from pwrdrive.dynamics import (
     ModuleBankOutput,
@@ -145,6 +145,7 @@ class SwerveDrivetrain:
         self._model = model
         self._config = config
         self._rp: RobotParams = config.robot_params
+        self._drag_at_contact = belly_drag_at_contact(config)
         self._n = num_robots
 
         # Cached ids per robot: free-joint qvel address + body id (for xfrc_applied).
@@ -906,7 +907,7 @@ class SwerveDrivetrain:
                     drag = nz * self._con_drag_mu[c]
                     self._frame_nz[cf[c]] += nz
                     self._frame_drag[cf[c]] += drag
-                    if self._rp.belly_drag_at_contact:
+                    if self._drag_at_contact:
                         com = data.xipos[self._body_ids[cf[c]]]
                         self._frame_drag_at[cf[c]] += drag * (data.contact.pos[c] - com)
                 self._frame_drag_at /= np.maximum(self._frame_drag, 1e-12)[:, None]

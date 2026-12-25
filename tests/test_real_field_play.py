@@ -17,6 +17,7 @@ from pwrdrive.simref.behaviours.base import ball, go, scenario
 from pwrdrive.simref.mujoco_sim import MujocoSim
 from pwrdrive.simref.scenario import ARM_DOWN, ARM_MID, ARM_UP, AT_MUZZLE, Robot
 
+pytestmark = pytest.mark.field("2026_v2")
 HALF = 0.4572
 HUB = (4.6256, 4.0345)
 R = 0.075  # m, a ball

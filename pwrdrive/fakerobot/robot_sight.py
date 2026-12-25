@@ -91,6 +91,7 @@ class RobotSight:
         self.tracker = SightTracker(self.c, self.length, self.width)
         self.t = 0.0  # never goes back, unlike sim_time
         self.sim_time: float | None = None
+        self.here: np.ndarray | None = None  # where we stand
         self.ticks = 0
         self.last: tuple[float, np.ndarray] | None = None
         self.arrived = -math.inf
@@ -107,6 +108,7 @@ class RobotSight:
             self.queue.clear()
             self.last, elapsed = None, c.LOOP_S
         self.t += elapsed
+        self.here = np.array(state.robot_pose[self.us][:2], dtype=float)
         if self.ticks % self.c.frame_ticks == 0:
             self._expose(state.robot_pose)
         self.ticks += 1
@@ -115,7 +117,7 @@ class RobotSight:
             self.tracker.cycle(t, self._detections(out), lambda xy, ego=ego: self._chance(ego, xy))
 
     def estimate(self) -> list[c.DetectedRobot]:
-        return self.tracker.estimate(self.t)
+        return self.tracker.estimate(self.t, self.here)
 
     def _expose(self, poses: np.ndarray) -> None:
         moved = np.zeros_like(poses)
@@ -208,6 +210,7 @@ class RobotSight:
                 heading=float(row[Out.HEADING]) if pointed else None,
                 heading_sigma=float(row[Out.HEADING_SIGMA]), period=float(row[Out.PERIOD]),
                 colour=int(row[Out.ALLIANCE]), robot=int(robot),
+                camera=int(camera),
             ))  # fmt: skip
         return reject_static(found, self.solids, ROBOT_CLEARANCE)
 

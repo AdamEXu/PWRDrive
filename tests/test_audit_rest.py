@@ -222,7 +222,7 @@ def _through_auto(held: bool) -> App:
             for k in (pygame.K_w, pygame.K_q, pygame.K_z, pygame.K_x):
                 app.down(k)
             pad.axes[0] = -1.0
-        yield 1150
+        yield 1300
 
     config = box_config(match={"strict_auto_lockout": True}, **DRIVERS)
     with pytest.MonkeyPatch.context() as mp:
@@ -243,7 +243,7 @@ def strict_controls_held() -> App:
 def _auto(app: App) -> tuple[int, int]:
     states = app.match_states()
     start, stop = states.index(AUTO), states.index(TELEOP)
-    assert stop - start == 1000, "AUTO is 20 s"
+    assert stop - start == 1150, "AUTO is 20 s and the pause 3 s"
     return start, stop
 
 
@@ -1209,7 +1209,7 @@ def test_the_2d_sim_drives_on_the_robot_params_of_the_3d_sim():
 
 
 REPO = Path(__file__).parents[1]
-FIELD = REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
+FIELD = REPO / "assets" / "field" / "rebuilt_2026.toml"
 
 
 def _generator(monkeypatch, out: Path, *argv: str) -> int:

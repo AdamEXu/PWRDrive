@@ -101,8 +101,8 @@ def _merge(base: dict, over: dict) -> dict:
 def config_of(table: dict, build: str):
     from pwrdrive.config.models import Config
 
-    table = _merge(_merge(AS_RECORDED, table), {"render": {"meshes": build == "cad"}})
-    return Config.model_validate(table)
+    fixed = {"render": {"meshes": build == "cad"}, "match": {"rules": "old"}}
+    return Config.model_validate(_merge(_merge(AS_RECORDED, table), fixed))
 
 
 @functools.cache

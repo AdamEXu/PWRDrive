@@ -183,7 +183,7 @@ def test_a_crawling_approach_strands_the_robot_on_the_crest():
     This is measured geometry, not a heuristic: `frame_load_share` is the fraction of the
     robot's weight MuJoCo reports on the frame box rather than on the four wheel colliders,
     and the arithmetic behind it is that a 60 mm underside astride a 0.16542 m / 15 deg
-    crest leaves the ramp 77.2 mm below the frame at the 0.2921 m module offset — 17.2 mm
+    crest leaves the ramp 64.9 mm below the frame at the 0.2921 m module offset — 4.9 mm
     more than a wheel can reach."""
     rows = [_cross(y, 2.5 + o, 0.5, WRIST_CMD_MIDDLE) for y in _LANES for o in _OFFSETS]
     stranded = [r for r in rows if r["beached"]]
@@ -267,6 +267,7 @@ def test_a_deployed_intake_fouls_the_bump_and_a_raised_one_does_not():
             assert dmg_up == 0.0, f"cmd {cmd}: a raised crossing cost {dmg_up:.4f} damage"
 
 
+@pytest.mark.old_intake
 def test_the_intake_is_written_off_at_a_rate_not_at_a_speed():
     """The calibration the lead gave is a RATE: destroyed about once a competition of hard
     use, and they cannot afford more. `MechanismConfig.bump_strikes_to_destroy` states that

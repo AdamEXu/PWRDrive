@@ -47,8 +47,6 @@ from pwrdrive.core.scoring import Alliance, FoulLevel
 from pwrdrive.core.shooting import ShotResult
 from pwrdrive.core.sim import STATE_SCHEMA_V7, WRIST_CMD_TOP, Controls, Sim
 
-OLD_FIELD = Config().field_file.with_name("rebuilt_2026.toml")
-
 # --------------------------------------------------------------------------------------
 # Fixtures / helpers
 # --------------------------------------------------------------------------------------
@@ -766,11 +764,10 @@ def test_missed_shot_still_recirculates():
 
 
 def test_g407_foul_in_miss_eject_mode():
-    """policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR foul is
-    credited to the OPPONENT of the violator (manual Table 6-6)."""
-    sim = Sim(
-        _blue_cfg(start_pose=(8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
-    )
+    """Old match rules: policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR
+    foul is credited to the OPPONENT of the violator (manual Table 6-6)."""
+    cfg = _blue_cfg((8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
+    sim = Sim(cfg.model_copy(update={"match": MatchConfig(rules="old")}))
     sim.reset(0)
     sim.start_match()
     ball = sim._fuel.hoppers[0][0]
@@ -817,8 +814,8 @@ def test_intake_impact_emitted_on_two_robot_hit():
     cfg = Config(
         seed=0,
         robots=(
-            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(2.4, 1.6, 1.571)),
-            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(2.4, 4.0, 0.0)),
+            RobotEntry(name="b0", alliance="blue", control="idle", start_pose=(0.8, 6.0, 0.0)),
+            RobotEntry(name="r0", alliance="red", control="idle", start_pose=(3.0, 6.0, 0.0)),
         ),
     )
     sim = Sim(cfg)
@@ -827,7 +824,7 @@ def test_intake_impact_emitted_on_two_robot_hit():
     pairs: set[tuple[int, int]] = set()
     for _ in range(120):
         c = Controls.zeros(2)
-        c.chassis[0] = [0.0, 3.5, 0.0]  # blue rams red (blue's intake is deployed).
+        c.chassis[0] = [3.5, 0.0, 0.0]  # blue rams red (blue's intake is deployed).
         c.intake_active[0] = True
         s = sim.step(c)
         for e in sim.last_events:
@@ -1008,7 +1005,7 @@ def _g403_cfg(start_pose):
             RobotEntry(name="b0", alliance="blue", control="scripted", start_pose=start_pose),
             RobotEntry(name="r0", alliance="red", control="idle", start_pose=(15.0, 1.0, 3.14)),
         ),
-        match=MatchConfig(practice_mode=False),
+        match=MatchConfig(practice_mode=False, rules="old"),
     )
 
 
@@ -1151,7 +1148,7 @@ def test_default_auton_drives_during_auto():
 def test_default_auton_never_violates_g403():
     """The default auton stays a safe margin short of the center line while collecting, so it
     triggers no G403 AUTO center-line foul (either alliance)."""
-    from pwrdrive.core.match import EventType
+    from pwrdrive.core.fouls import G403
 
     cfg = _auton_battleroom_cfg(seed=0)
     sim = Sim(cfg)
@@ -1161,16 +1158,12 @@ def test_default_auton_never_violates_g403():
     sources = _build_sources(cfg, keyboard=None)
     auton_sources = _build_auton_sources(cfg)
     s = sim.state()
-    g403 = 0
     while int(s.match.match_state) in (0, 1):  # PRE/AUTO only.
         c = _controls_from_sources(sources, s, cfg.num_robots, auton_sources)
         s = sim.step(c)
-        g403 += sum(1 for e in sim.last_events if getattr(e, "type", None) is EventType.G403_FOUL)
         if s.tick > 1100:
             break
-    assert g403 == 0
-    assert sim._fsm.score.scores[Alliance.RED].foul_points == 0
-    assert sim._fsm.score.scores[Alliance.BLUE].foul_points == 0
+    assert not sim.fouls.count[0, :, G403].any()
 
 
 def test_idle_auton_opt_out_scores_nothing():
@@ -1477,14 +1470,13 @@ def _only_preloads(preload=3):
     return FuelConfig(pool_size=8, depot_count=0, chute_count=0, preload=preload)
 
 
-def _start(*robots, **config):
+def _start(*robots):
     """Reset a Sim with robots ``(name, alliance, start_pose)``. -> (sim, zone warnings)."""
     cfg = Config(
         fuel=_only_preloads(0),
         robots=tuple(
             RobotEntry(name=n, alliance=a, control="idle", start_pose=p) for n, a, p in robots
         ),
-        **config,
     )
     sim = Sim(cfg)
     with warnings.catch_warnings(record=True) as caught:
@@ -1540,7 +1532,7 @@ def test_spawn_validation_does_not_notice_a_robot_inside_a_field_wall():
 
     for pose in ((0.3, 4.0, 0.0), (2.0, 0.3, 0.0)):
         try:
-            sim, _ = _start(("ann", "blue", pose), field_file=OLD_FIELD)
+            sim, _ = _start(("ann", "blue", pose))
         except ConfigError as e:
             pytest.fail(f"the gap is closed, so assert the refusal here instead: {e}")
         assert np.linalg.norm(sim.state().robot_pose[0, :2] - pose[:2]) > 1.0
@@ -1590,9 +1582,9 @@ def _launches(alliance, x, policy, *, match=True):
             ),
         ),
         fuel=_only_preloads(),
-        field_file=OLD_FIELD,  # it has no net, which stops these on the corrected field
         mechanism=MechanismConfig(jam_end_rate=0.0),
         shooting=ShootingConfig(policy=policy),
+        match=MatchConfig(rules="old"),
     )
     sim = Sim(cfg)
     sim.reset(0)
@@ -1636,7 +1628,7 @@ def _volley(press_m: str):
     """Shoot three preloads at the own hub, unstaged by running the intake. M is pressed
     "before" the first tick, "in_flight" just after the first launch, or "never".
     -> launch ticks, arrivals (tick, scored, BLUE fuel points so far), M tick, sim."""
-    cfg = _blue_cfg((2.2, 4.0, 0.0), mechanism=MechanismConfig(jam_end_rate=0.0)).model_copy(
+    cfg = _blue_cfg(mechanism=MechanismConfig(jam_end_rate=0.0)).model_copy(
         update={"fuel": _only_preloads()}
     )
     sim = Sim(cfg)
