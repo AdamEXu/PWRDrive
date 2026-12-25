@@ -764,11 +764,10 @@ def test_missed_shot_still_recirculates():
 
 
 def test_g407_foul_in_miss_eject_mode():
-    """policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR foul is
-    credited to the OPPONENT of the violator (manual Table 6-6)."""
-    sim = Sim(
-        _blue_cfg(start_pose=(8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
-    )
+    """Old match rules: policy=miss_eject + an out-of-zone launch -> the ball flies AND a MAJOR
+    foul is credited to the OPPONENT of the violator (manual Table 6-6)."""
+    cfg = _blue_cfg((8.0, 4.0, 0.0), shooting=ShootingConfig(policy=ShotPolicy.MISS_EJECT))
+    sim = Sim(cfg.model_copy(update={"match": MatchConfig(rules="old")}))
     sim.reset(0)
     sim.start_match()
     ball = sim._fuel.hoppers[0][0]
@@ -1006,7 +1005,7 @@ def _g403_cfg(start_pose):
             RobotEntry(name="b0", alliance="blue", control="scripted", start_pose=start_pose),
             RobotEntry(name="r0", alliance="red", control="idle", start_pose=(15.0, 1.0, 3.14)),
         ),
-        match=MatchConfig(practice_mode=False),
+        match=MatchConfig(practice_mode=False, rules="old"),
     )
 
 
@@ -1149,7 +1148,7 @@ def test_default_auton_drives_during_auto():
 def test_default_auton_never_violates_g403():
     """The default auton stays a safe margin short of the center line while collecting, so it
     triggers no G403 AUTO center-line foul (either alliance)."""
-    from pwrdrive.core.match import EventType
+    from pwrdrive.core.fouls import G403
 
     cfg = _auton_battleroom_cfg(seed=0)
     sim = Sim(cfg)
@@ -1159,16 +1158,12 @@ def test_default_auton_never_violates_g403():
     sources = _build_sources(cfg, keyboard=None)
     auton_sources = _build_auton_sources(cfg)
     s = sim.state()
-    g403 = 0
     while int(s.match.match_state) in (0, 1):  # PRE/AUTO only.
         c = _controls_from_sources(sources, s, cfg.num_robots, auton_sources)
         s = sim.step(c)
-        g403 += sum(1 for e in sim.last_events if getattr(e, "type", None) is EventType.G403_FOUL)
         if s.tick > 1100:
             break
-    assert g403 == 0
-    assert sim._fsm.score.scores[Alliance.RED].foul_points == 0
-    assert sim._fsm.score.scores[Alliance.BLUE].foul_points == 0
+    assert not sim.fouls.count[0, :, G403].any()
 
 
 def test_idle_auton_opt_out_scores_nothing():
@@ -1589,6 +1584,7 @@ def _launches(alliance, x, policy, *, match=True):
         fuel=_only_preloads(),
         mechanism=MechanismConfig(jam_end_rate=0.0),
         shooting=ShootingConfig(policy=policy),
+        match=MatchConfig(rules="old"),
     )
     sim = Sim(cfg)
     sim.reset(0)

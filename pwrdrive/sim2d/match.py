@@ -7,7 +7,8 @@
     sim.command.chassis[:, 0] = ...             # (worlds, robots, 3), field-relative, m/s and rad/s
     sim.step()
 
-Everything is in plain arrays by world: `state.pose`, `bots`, `balls.pos`, `game`. The driving-only
+Everything is in plain arrays by world: `state.pose`, `bots`, `balls.pos`, `game`,
+`fouls` (every robot's penalties and cards, `core.fouls.Book`). The driving-only
 simulator (`arena`, `physics`) does not know about this one.
 """
 
@@ -18,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.core import fouls
 
 from . import match_config as mc
 from . import match_drivers as md
@@ -60,8 +62,9 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
         frame_drag=f((w, r)), total=f((w, r)), touched=f((w, r), bool), support=np.ones((w, r, 4)),
         arm_pos=f((w, r, 3)), arm_axis=f((w, r, 3)), arm_on=np.ones((w, r), bool),
         wheel_l=f((w, r, 4)), ours=f((w, r), bool), roller=f((w, r, 2)), roller_at=f((w, r, 3)),
-        roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), hits=f((w, mp.MAX_HITS, 8)),
-        hits_i=f((w, mp.MAX_HITS, 5), np.int64), hits_n=f(w, np.int64), was_pos=f((w, r, 3)),
+        roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), pairs=f((w, r, r), bool),
+        hits=f((w, mp.MAX_HITS, 8)), hits_i=f((w, mp.MAX_HITS, 5), np.int64),
+        hits_n=f(w, np.int64), was_pos=f((w, r, 3)),
         was_quat=f((w, r, 4)), was_vel=f((w, r, 3)), was_spin=f((w, r, 3)),
     )  # fmt: skip
     fuel = mp.Balls(
@@ -131,6 +134,7 @@ class MatchSim:
         self.state.n[:] = n
         self.bots, self.balls = bodies(worlds, max(n, 1), p, self.body.rest)
         self.game = mc.game(worlds, max(n, 1), p)
+        self.fouls = fouls.book(worlds, max(n, 1), p)
         threads = min(worlds, threads or ph.nb.get_num_threads())
         self.work = [mp.work(p) for _ in range(threads)]
         self._pool = ThreadPoolExecutor(threads) if threads > 1 else None
@@ -178,6 +182,8 @@ class MatchSim:
                 a[at] = 0
         for a in (G.clock, G.leader, G.shover, G.dwell_by, G.barred_by, G.arrives):
             a[at] = -1
+        G.launched[at] = mg.NEVER
+        fouls.clear(self.fouls, at)
         for a in (G.wrist, G.wrist_sp, G.wrist_cmd):
             a[at] = self.rules.arm.u_bottom
         self.script.start_y[at], self.script.last[at] = np.nan, -1
@@ -275,9 +281,9 @@ class MatchSim:
 
     def step(self) -> None:
         S, B, F, G, K, D = self.state, self.bots, self.balls, self.game, self.rules, self.body
-        self._each(mg.before_part, S, self.plant, B, F, G, K, D, self.command)
+        self._each(mg.before_part, S, self.plant, B, F, G, K, D, self.command, self.fouls)
         self._physics(self._all, 1, True)
-        self._each(mg.after_part, S, B, F, G, K, self.scene, D)
+        self._each(mg.after_part, S, B, F, G, K, self.scene, D, self.command, self.fouls)
 
     def _physics(self, which, ticks: int, driven: bool) -> None:
         self._each(mp.tick_part, self.state, self.plant, self.motor, self.bots, self.balls,
@@ -318,7 +324,7 @@ class MatchSim:
     def nbytes(self) -> int:
         total = 0
         parts = [self.state, self.plant, self.bots, self.balls, self.game, self.command,
-                 self.script, *self.work]  # fmt: skip
+                 self.fouls, self.script, *self.work]  # fmt: skip
         for part in parts:
             total += sum(a.nbytes for a in part if isinstance(a, np.ndarray))
         if self.others is not None:

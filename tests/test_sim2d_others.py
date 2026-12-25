@@ -46,6 +46,7 @@ def show(sim, state):
     G.path_n[0], F.pos[0], F.state[0] = state.robot_hopper, state.fuel_pos, state.fuel_state
     G.tick[0], G.leader[0] = state.tick, m.game_data
     G.clock[0] = round(m.elapsed / mg.TICK) if m.match_state else -1
+    G.paused[0] = m.match_state == mg.AUTO and m.elapsed >= mg.AUTO_S
 
 
 def state_of(sim, w=0):
