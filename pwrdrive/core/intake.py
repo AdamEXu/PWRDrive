@@ -258,7 +258,7 @@ class IntakeSystem:
 
         self._path = PathGeometry(self._mc.path_points)
         c = config.our_intake
-        self.ours = OurIntake(config, fuel) if c.enabled and c.robot < self._n else None
+        self.ours = {i: OurIntake(config, fuel, i) for i in range(self._n) if c.on(i)}
         self._lane = PathGeometry(c.lane_points)
         self._pitch = config.fuel.diameter  # centre-to-centre spacing of queued balls.
         self._feed_speed = self._path.length / max(self._mc.transit_time, 1e-6)
@@ -317,15 +317,17 @@ class IntakeSystem:
         self._shot_exit[:] = False
         self._feed_dry[:] = 0
         self._ran_loaded[:] = self._stopped_loaded[:] = False
-        if self.ours is not None:
-            self.ours.reset()
+        for ours in self.ours.values():
+            ours.reset()
 
     def _route(self, robot: int) -> PathGeometry:
-        return self._lane if self.ours is not None and robot == self.ours.robot else self._path
+        return self._lane if robot in self.ours else self._path
 
     def apply_substep(self, data: mujoco.MjData, dt: float) -> None:
-        if self.ours is not None:
-            self.ours.apply_substep(data, dt)
+        for ours in self.ours.values():
+            ours.let_go(data)
+        for ours in self.ours.values():
+            ours.apply_substep(data, dt)
 
     def on_dribbled(self, robot: int, ball: int) -> None:
         """The ShootingSystem dribble-ejected ``ball`` out of ``robot``'s turret (an invalid
@@ -495,10 +497,13 @@ class IntakeSystem:
         in_any_reach = np.zeros(fuel.pool_size, dtype=bool)
 
         # -- 1) capture / extake (per robot, index order) ---------------------------------
+        back = extake & enabled
+        for i, ours in self.ours.items():
+            u = 0.0 if wrist_u is None else float(wrist_u[i])
+            ours.command(data, -1.0 if back[i] else float(intake_active[i]), u)
         for i in range(self._n):
-            if self.ours is not None and i == self.ours.robot:
-                u = 0.0 if wrist_u is None else float(wrist_u[i])
-                self._our_tick(data, bool(intake_active[i]), bool(extake[i] and enabled[i]), u, rng)
+            if i in self.ours:
+                self._our_tick(data, i, bool(intake_active[i]), bool(back[i]), rng)
                 continue
             rx, ry, rz, yaw = robot_pose[i]
 
@@ -582,7 +587,7 @@ class IntakeSystem:
             if not enabled[i]:
                 continue
             self._resolve_shove(i, rng)
-            if self.ours is None or i != self.ours.robot:
+            if i not in self.ours:
                 self._advance_queue(i, rng)
             elif not extake[i]:
                 self._advance_lane(i, rng)
@@ -607,15 +612,14 @@ class IntakeSystem:
     # -- our robot's intake (our_intake.py) ----------------------------------------------
 
     def _our_tick(
-        self, data: mujoco.MjData, active: bool, extake: bool, wrist_u: float, rng
+        self, data: mujoco.MjData, i: int, active: bool, extake: bool, rng
     ) -> None:
         """Hand the balls the roller holds at the throat to the lane, or run both backwards. RNG:
         1 uniform per ball taken in, 2 per ball let out."""
-        ours = self.ours
-        i, c = ours.robot, ours.c
-        ours.command(data, -1.0 if extake else float(active), wrist_u)
+        ours = self.ours[i]
+        c = ours.c
         if extake:
-            self._reverse_lane(data, rng)
+            self._reverse_lane(data, i, rng)
             return
         if not active or ours.speed < 0.25 * c.surface_speed:
             return
@@ -646,7 +650,7 @@ class IntakeSystem:
     def _advance_lane(self, robot: int, rng: np.random.Generator) -> None:
         """`_advance_queue` for our lane: quick up to the last ball length, the measured feed over
         that. RNG: 1 uniform per jammed ball, 1 per ball that arrives at the turret."""
-        c, dt = self.ours.c, _tick_dt()
+        c, dt = self._config.our_intake, _tick_dt()
         length = limit = self._lane.length
         feed = self._feed_speed if c.turret_feed is None else c.turret_feed
         for b in self._fuel.hoppers[robot]:
@@ -661,11 +665,11 @@ class IntakeSystem:
                 self._path_state[b] = PathState.JAMMED_END if stuck else PathState.READY
             limit = new - self._pitch
 
-    def _reverse_lane(self, data: mujoco.MjData, rng: np.random.Generator) -> None:
+    def _reverse_lane(self, data: mujoco.MjData, i: int, rng: np.random.Generator) -> None:
         """The whole column backs out at lane speed, which also frees what was stuck. The ball at
         the mouth leaves once nothing lies in its place."""
-        ours = self.ours
-        i, step = ours.robot, ours.c.lane_speed * _tick_dt()
+        ours = self.ours[i]
+        step = ours.c.lane_speed * _tick_dt()
         path = self._fuel.hoppers[i]
         if not path:
             return
@@ -879,8 +883,8 @@ class IntakeSystem:
             if not path:
                 continue
             placed = True
-            if self.ours is not None and i == self.ours.robot:
-                self._place_in_lane(data, robot_vel[i])
+            if i in self.ours:
+                self._place_in_lane(data, i, robot_vel[i])
                 continue
             yaw = robot_pose[i, 3]
             c, s = np.cos(yaw), np.sin(yaw)
@@ -901,10 +905,10 @@ class IntakeSystem:
             # on the 504-ball scene, and no renderer needs the constraint solve.
             mujoco.mj_kinematics(self._fuel.model, data)
 
-    def _place_in_lane(self, data: mujoco.MjData, base_vel: np.ndarray) -> None:
-        ours, dt = self.ours, _tick_dt()
+    def _place_in_lane(self, data: mujoco.MjData, robot: int, base_vel: np.ndarray) -> None:
+        ours, dt = self.ours[robot], _tick_dt()
         p0, rot = ours.frame(data)
-        for b in self._fuel.hoppers[ours.robot]:
+        for b in self._fuel.hoppers[robot]:
             off = ours.offset.get(b)
             shift = np.zeros(3)
             if off is not None:
@@ -931,8 +935,8 @@ class IntakeSystem:
         self._path_state.pop(ball, None)
         self._s.pop(ball, None)
         self._ds.pop(ball, None)
-        if self.ours is not None:
-            self.ours.offset.pop(ball, None)
+        if robot in self.ours:
+            self.ours[robot].offset.pop(ball, None)
         if self._shover[robot] == ball:
             self._shover[robot] = -1
         self._shot_exit[robot] = True

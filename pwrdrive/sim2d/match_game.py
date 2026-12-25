@@ -62,7 +62,7 @@ Shooter = namedtuple(
     "Shooter",
     "rpm_per_m rpm_intercept min_rpm max_rpm base_rpm ramp tau coast follower band track_tau "
     "aim_tolerance park wait handoff processing eject_foul exit_speed exit_jitter exit_lateral cos "
-    "sin tan firm past",
+    "sin tan firm past lowest",
 )
 Launch = namedtuple("Launch", "offset muzzle_r max_rate max_accel loss check_once softest")
 Field = namedtuple(
@@ -669,7 +669,7 @@ def _solve(H, o, ahead, softest, open_z, x, y, z, yaw, vx, vy, tx, ty, tz):
     """`aiming._solve`: range for the wheels, field azimuth."""
     c, s = math.cos(yaw), math.sin(yaw)
     dx, dy = tx - x - c * o[0] + s * o[1], ty - y - s * o[0] - c * o[1]
-    rise, up = open_z - z - o[2], tz - z - o[2]
+    rise, up = max(open_z - z - o[2], H.lowest), tz - z - o[2]
     near = _topping_out(H, softest, rise)
     far = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, near)
     best, firm = (
@@ -704,7 +704,7 @@ def aim_at(G, K, w, i, pose, z, vx, vy, spin, aim):
     if abs(swing) > H.aim_tolerance:
         swing = 0.0
     trailing = (soon - distance) / lag * H.rpm_per_m * (H.tau - TICK)
-    rise = open_z - z - o[2]
+    rise = max(open_z - z - o[2], H.lowest)
     gain = 1.0 / distance - H.tan / (2.0 * (distance * H.tan - rise))
     wheels = distance + trailing / (H.rpm_per_m * distance + H.rpm_intercept) / max(gain, 0.05)
     hardest = max((H.max_rpm - H.rpm_intercept) / H.rpm_per_m, distance)

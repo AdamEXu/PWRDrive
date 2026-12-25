@@ -1,5 +1,6 @@
 """Whole matches in the fast simulator: what the kit in `pwrdrive.simref` does not look at."""
 
+import json
 import math
 
 import mujoco
@@ -13,13 +14,13 @@ from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
 from pwrdrive.sim2d.match import MatchSim
 from pwrdrive.sim2d.simref import Sim2d
-from pwrdrive.simref.api import run
+from pwrdrive.simref.api import FIELD, HELD, run
 from pwrdrive.simref.behaviours import ALL
-from pwrdrive.simref.behaviours.base import go, scenario
+from pwrdrive.simref.behaviours.base import ball, go, scenario
 from pwrdrive.simref.behaviours.matches import match
 from pwrdrive.simref.drivers import config_of
 from pwrdrive.simref.mujoco_sim import MujocoSim
-from pwrdrive.simref.scenario import Robot
+from pwrdrive.simref.scenario import Robot, Scenario
 
 SCENE = match("script", 160)
 POSES = np.array([r.pose for r in SCENE.robots])
@@ -97,10 +98,11 @@ def test_the_aim_is_the_shared_one(config):
         pose = rng.uniform((1.0, 0.5, -3.1), (15.5, 7.5, 3.1))
         vel = rng.uniform(-3.5, 3.5, 3)
         aim = np.full(2, np.nan) if k % 3 else rng.uniform((0, 0), (16, 8))
+        z = 0.13 if k % 5 else rng.uniform(1.0, 2.0)
         hub = hubs[k % 2]
         there = (*hub, high) if mg.at_own_hub(hub, aim) else (*aim, mp.BALL_R)
-        want = aiming.shot(config, (pose[0], pose[1], 0.13, pose[2]), vel, there, robot=0)
-        got = mg.aim_at(game, rules, 0, 0, pose, 0.13, *vel, aim)
+        want = aiming.shot(config, (pose[0], pose[1], z, pose[2]), vel, there, robot=0)
+        got = mg.aim_at(game, rules, 0, 0, pose, z, *vel, aim)
         assert got[0] == pytest.approx(want.distance, abs=1e-9)
         assert abs(math.remainder(got[1] - want.turret, math.tau)) < 1e-9
         assert abs(math.remainder(got[2] - want.azimuth, math.tau)) < 1e-9
@@ -159,6 +161,49 @@ def test_two_robots_nose_to_nose_part_as_in_mujoco(first):
     theirs, ours = run(MujocoSim(), scene), run(Sim2d(), scene)
     assert (theirs.touch[:, first] > 0).any()
     np.testing.assert_allclose(ours.pose[..., :2], theirs.pose[..., :2], atol=0.003)
+
+
+@pytest.mark.parametrize("gap, speed", [(1.2, 1.5), (0.9, 3.0)])
+def test_two_of_ours_meet_intake_to_intake_as_in_mujoco(gap, speed):
+    robots = [Robot("blue", (1.5, 7.0, 0.0)), Robot("blue", (8.27 - gap, 4.0, 0.0)),
+              Robot("red", (1.5, 1.0, 0.0)), Robot("red", (8.27 + gap, 4.1, math.pi))]  # fmt: skip
+    drive = [go(0, 1, speed, intake=True), go(0, 3, -speed, intake=True)]
+    scene = scenario(60, robots, schedule=drive, ours=(1, 3), balls=[ball(8.0, 4.0)])
+    theirs, ours = run(MujocoSim(), scene), run(Sim2d(), scene)
+    assert (theirs.touch[:, 1] > 0).any()
+    taken = [[(c.robot, c.tick) for c in rec.went(FIELD, HELD)] for rec in (theirs, ours)]
+    assert taken[0] == taken[1] and taken[0]
+    before = taken[0][0][1]
+    np.testing.assert_allclose(ours.pose[..., :2], theirs.pose[..., :2], atol=0.005)
+    np.testing.assert_allclose(ours.ball_pos[:before], theirs.ball_pos[:before], atol=0.01)
+
+
+def test_four_of_ours_on_both_alliances(config):
+    which = (0, 1, 3, 4)
+    parts = {k: getattr(config, k).model_copy(update={"robot": which})
+             for k in ("our_intake", "our_shooter")}  # fmt: skip
+    sim = MatchSim(config.model_copy(update=parts), 2, threads=1)
+    ours = np.isin(np.arange(6), which)
+    np.testing.assert_array_equal(sim.bots.ours, np.tile(ours, (2, 1)))
+    np.testing.assert_array_equal(sim.game.stores, np.tile(~ours, (2, 1)))
+    np.testing.assert_array_equal(sim.rules.launch.check_once, ours)
+    sim.reset(POSES, 3)
+    sim.start()
+    shot = np.zeros(6, int)
+
+    def look():
+        shot[:] += sim.game.left.sum(0)
+        assert (sim.game.path_n.sum(1) == (sim.balls.state == mp.HELD).sum(1)).all()
+
+    play(sim, 1000, look)
+    assert (shot[list(which)] > 0).all()
+
+
+def test_a_scenario_says_which_robots_are_like_ours_only_if_it_is_not_the_first():
+    s = scenario(1, [Robot("blue", (1, 1, 0))] * 2)
+    assert "ours" not in s.to_json() and Scenario.from_json(s.to_json()) == s
+    s.ours = (0, 1)
+    assert Scenario.from_json(json.loads(json.dumps(s.to_json()))).ours == s.ours
 
 
 def test_what_the_fuel_map_gets(config):
