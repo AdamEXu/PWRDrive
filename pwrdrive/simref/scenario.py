@@ -41,6 +41,7 @@ class Scenario:
     match "running": AUTO starts at tick 0. "off": it never does, and robots may drive.
     trigger: a ball ready at the muzzle waits for `shoot`.
     cold: the robots were disabled until tick 0, so the flywheels stand still.
+    ours: the robots built like ours, with its intake and shooter.
     Ball numbers: `balls`, then each robot's held ones, then `waiting` (blue, red human player),
     then the spare ones."""
 
@@ -63,13 +64,18 @@ class Scenario:
     ball_every: int = 1  # ticks between two stored ball positions
     needs: tuple[str, ...] = ()
     notes: dict = field(default_factory=dict)  # what the measurements need to know
+    ours: tuple[int, ...] = (0,)
 
     def to_json(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if self.ours == (0,):
+            del d["ours"]  # the fingerprints of the reference are older than this field
+        return d
 
     @classmethod
     def from_json(cls, d: dict) -> Scenario:
-        return cls(**{**d, "robots": [Robot(**r) for r in d["robots"]]})
+        ours = tuple(d.get("ours", (0,)))
+        return cls(**{**d, "robots": [Robot(**r) for r in d["robots"]], "ours": ours})
 
 
 def save(path: Path, scenarios: list[Scenario]) -> None:

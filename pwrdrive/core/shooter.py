@@ -78,8 +78,9 @@ class ShooterSystem:
         self._max_accel = np.full(n, np.inf)
         self._checks_once = np.zeros(n, dtype=bool)
         self._feeding = np.zeros(n, dtype=bool)
-        if ours is not None and ours.enabled and ours.robot < n:
-            i = ours.robot
+        for i in range(n):
+            if ours is None or not ours.on(i):
+                continue
             self._max_rate[i], self._max_accel[i] = ours.max_rate, ours.max_accel
             self._loss[i] = ours.ball_speed_loss
             self._checks_once[i] = ours.spinup_check is SpinupCheck.BURST
