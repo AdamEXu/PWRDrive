@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import math
 
 import mujoco
@@ -156,22 +157,36 @@ def test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_
     _a_turning_robot_hits_with_the_speed_of_the_point_that_hits()
 
 
+def _speed_into(sim: Sim, data: mujoco.MjData, geom: str, at, normal) -> float:
+    """How fast the point of robot 0 at `at` goes along `normal`, by MuJoCo's own Jacobian."""
+    mujoco.mj_forward(sim.model, data)
+    jac = np.zeros((3, sim.model.nv))
+    body = sim.model.geom(geom).bodyid[0]
+    mujoco.mj_jac(sim.model, data, jac, None, np.array(at), body)
+    return abs(float(normal @ jac @ data.qvel))
+
+
 @pytest.mark.old_intake
-def test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned():
-    """The field is symmetric, so both crossings are the same one. MuJoCo gives a free body's
-    angular velocity in the body's frame and Sim._robot_twist passes it on as the world's: right
-    at heading 0, pitch reversed at heading 180. No design item covers it."""
-    counted = []
+def test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes():
+    """Coming off the crest, the arm swings up as the nose does, at either heading."""
     for pose, vx in (((2.8, 2.4, 0.0), 2.5), ((13.741, 5.669, math.pi), -2.5)):
-        hits = Hits(_sim(pose))
-        hits.drive((vx, 0.0, 0.0), ticks=100)
+        sim = _sim(pose)
+        hits, struck = Hits(sim), []
+        for _ in range(100):
+            before = copy.copy(sim._data)
+            known = len(hits.seen)
+            hits.drive((vx, 0.0, 0.0), ticks=1)
+            if len(hits.seen) > known:
+                g1, g2, normal, at, _ = next(iter(sim._tick_hits()))
+                assert "robot0_intake" in {sim.model.geom(g).name for g in (g1, g2)}
+                struck.append(_speed_into(sim, before, "robot0_intake", at, normal))
         assert hits.seen, "the crossing was no hit"
         _, _, closing, before = hits.seen[-1]
         travelled = abs(float(before.robot_pose[0, 0]) - pose[0])
         assert travelled == pytest.approx(2.011, abs=0.02), "coming off the crest"
         assert abs(float(before.robot_vel[0, 0])) == pytest.approx(2.245, abs=0.03)
-        counted.append(closing)
-    assert counted == pytest.approx([1.47, 1.86], abs=0.06)
+        print("CLOSING", closing, struck)
+        assert closing == pytest.approx(struck[-1], abs=0.03)
 
 
 def _held(sim: Sim) -> list[list[int]]:

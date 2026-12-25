@@ -1029,6 +1029,7 @@ def _hurt(S, B, G, K, J, w):
     X = K.damage
     n = S.n[w]
     E = G.episodes
+    R = np.empty(9)
     for c in range(B.hits_n[w]):
         g, f = B.hits_i[w, c], B.hits[w, c]
         for side in range(2):
@@ -1052,7 +1053,11 @@ def _hurt(S, B, G, K, J, w):
                 for r, sign in ((i, 1.0), (j, -1.0)):
                     if r < 0:
                         continue
-                    v, s, x = B.was_vel[w, r], B.was_spin[w, r], B.was_pos[w, r]
+                    v, x = B.was_vel[w, r], B.was_pos[w, r]
+                    s = B.was_spin[w, r, 0], B.was_spin[w, r, 1], B.was_spin[w, r, 2]
+                    if not K.old:
+                        sh.matrix(B.was_quat[w, r], R)
+                        s = sh.to_world(R, s[0], s[1], s[2])
                     ax, ay, az = f[0] - x[0], f[1] - x[1], f[2] - x[2]
                     vx += sign * (v[0] + s[1] * az - s[2] * ay)
                     vy += sign * (v[1] + s[2] * ax - s[0] * az)
