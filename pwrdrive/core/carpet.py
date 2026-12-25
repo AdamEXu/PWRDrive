@@ -122,7 +122,7 @@ def _force(c, z, r, v):
 
 @njit
 def _outline(c, colliders, geom_pos, geom_quat, boxes):
-    """Per robot, the box around its colliders in its own frame, grown by a ball. Its intake moves."""
+    """Per robot, the box around its colliders in its own frame, grown by a ball."""
     ids, owner, centre, half = colliders
     boxes[:, :3], boxes[:, 3:] = math.inf, -math.inf
     for k in range(len(ids)):
@@ -335,4 +335,3 @@ class Carpet:
 
     def after(self) -> None:
         land(*self.args)
-
