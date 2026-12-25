@@ -1045,6 +1045,48 @@ def test_scoring_from_outside_the_zone_is_a_major_a_ball_and_passing_is_free(sim
     assert called(shots(simulator, 2.5)) == {}
 
 
+def both_shoot(sim, x, at, ticks=250):
+    """Blue and red each shoot three balls at their hub, `x` m from their own wall, from `at` s of
+    the match on. Whose hub was on at first, the G407s and the balls that scored: blue, red."""
+    from pwrdrive.simref.api import Command
+    from pwrdrive.simref.scenario import Robot, Scenario
+
+    robots = [Robot("blue", (x, 4.0, 0.0), auto="schedule", held=3),
+              Robot("red", turned((x, 4.0, 0.0)), auto="schedule", held=3)]  # fmt: skip
+    f = sim.start(Scenario("shots", "", 1, ticks, robots, match="running", trigger=True,
+                           rules="manual"))  # fmt: skip
+    late = round((at + 3.0) / fl.DT)
+    if hasattr(sim.sim, "game"):
+        sim.sim.game.began[0] -= late
+    else:
+        sim.sim._match_start_tick -= late
+    for k in range(ticks):
+        c = Command.zeros(2)
+        c.shoot[:], c.wrist_cmd[:] = True, 1
+        f = sim.step(c)
+        if k == 1:
+            on = f.hub_on.astype(bool).tolist()[::-1]
+    fouls = [called(f).get(("G407", i), 0) for i in range(2)]
+    return on, fouls, (f.auto_fuel + f.teleop_fuel).tolist()[::-1]
+
+
+def test_a_shot_from_home_is_legal_with_the_hub_off_and_worth_nothing(simulator):
+    on, fouls, scored = both_shoot(simulator, 2.5, 40.0)
+    assert sorted(on) == [False, True] and fouls == [0, 0]
+    assert scored == [3 * k for k in on]
+
+
+def test_a_shot_from_outside_is_a_foul_whether_the_hub_is_on_or_off(simulator):
+    on, fouls, scored = both_shoot(simulator, 6.9, 40.0)
+    assert sorted(on) == [False, True] and fouls == [3, 3] and scored == [0, 0]
+
+
+def test_shooting_may_start_before_the_hub_goes_on(simulator):
+    on, fouls, scored = both_shoot(simulator, 2.5, 53.7)
+    assert sorted(on) == [False, True] and fouls == [0, 0]
+    assert scored[on.index(False)] > 0
+
+
 def test_the_old_rules_charge_nothing_new(simulator):
     robots = [("blue", (MID, 5.9, math.pi / 2), 0), ("red", (MID, 7.3, math.pi / 2), 0)]
 
