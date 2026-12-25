@@ -8,13 +8,18 @@ import mujoco
 import numba as nb
 import numpy as np
 
+from pwrdrive.parts import nearest_cell, parts
+
 CELL = 0.1
 HALF = 0.457  # m, half the bumper square
 REACH = 0.636  # m, robot centre to the front of the deployed intake
 NEED = 0.60  # m, centre clearance the smoothed path is pushed out to
 STAND = 0.75  # m, centre clearance in which the robot can turn right round, intake out
 FITS = 0.48  # m, centre clearance in which it can stand at all
-ROOM_WITHIN = 0.5  # m a given point is moved at most
+ROOM_WITHIN = 0.5  # m a given point with less room than STAND is moved to have it
+SQUARE = 0.55  # m from the centre to each side: with less it jams, and trenches have 0.57
+TIGHT = 0.2  # m from room for that at which it still stops with less
+NOBODY = np.zeros((0, 2))
 OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
 BUMP = 3
@@ -245,6 +250,35 @@ def _keep_to(cost, way, more):
     return out
 
 
+@njit
+def _square_fits(rects, nx, ny):
+    """The cells in which the robot, square to the field, stands clear."""
+    out = np.ones((nx, ny), np.bool_)
+    for i in range(nx):
+        for j in range(ny):
+            x, y = (i + 0.5) * CELL, (j + 0.5) * CELL
+            for k in range(rects.shape[0]):
+                x0, y0, x1, y1 = rects[k]
+                out[i, j] &= max(x0 - x, x - x1, y0 - y, y - y1) >= SQUARE
+    return out
+
+
+@njit
+def _near(cells, within):
+    """The cells at most `within` metres from one of `cells`."""
+    out = cells.copy()
+    nx, ny = cells.shape
+    n = round(within / CELL)
+    for i in range(nx):
+        for j in range(ny):
+            if not cells[i, j]:
+                continue
+            for a in range(max(0, i - n), min(nx, i + n + 1)):
+                for b in range(max(0, j - n), min(ny, j + n + 1)):
+                    out[a, b] |= (a - i) ** 2 + (b - j) ** 2 <= n * n
+    return out
+
+
 ROUNDING = 1e-9  # m
 
 
@@ -306,6 +340,15 @@ class FieldMap:
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
         self.static = _static_cost(self.clear, self.kind)
+        self.roomy = self.clear >= STAND
+        free, passable = self.clear >= FITS, self.kind != STRUCTURE
+        part = parts(free, passable)
+        # Clearance is a circle's, so it also finds room between posts closer than the bumpers.
+        self.pocket = ~np.isin(part, part[self.roomy])
+        self.part = parts(free & ~self.pocket, passable)
+        lane = free & _square_fits(self.rects, self.nx, self.ny)
+        self.stands = (self.roomy | (lane & ~_near(self.roomy, ROOM_WITHIN))) & ~self.pocket
+        self.leaves = _near(lane, TIGHT) & ~self.pocket
 
     def cell(self, x: float, y: float) -> tuple[int, int]:
         """The cell of a point, or the nearest one that is not inside a structure."""
@@ -326,15 +369,45 @@ class FieldMap:
     def solid_clearances(self, pts: np.ndarray) -> np.ndarray:
         return _clearances(self.solid, pts)
 
-    def make_room(self, x: float, y: float) -> tuple[float, float]:
-        """The nearest point with room to stand turned any way, if one is near; else (x, y)."""
-        if self.clearance(x, y) >= STAND:
+    def _part(self, x: float, y: float) -> int:
+        return int(self.part[self.cell(x, y)])
+
+    def can_get_to(self, at: tuple[float, float], start: tuple[float, float]) -> bool:
+        """Whether a robot at `start` can get to a point and stand there."""
+        if self.clearance(*at) < FITS or not self.leaves[self.cell(*at)]:
+            return False
+        return self._part(*at) == self._part(*start)
+
+    def make_room(
+        self, x: float, y: float, start: tuple[float, float], turning: bool = False
+    ) -> tuple[float, float]:
+        """The nearest point that a robot at `start` can get to, with room to stand turned any way
+        if there is some near or it is to be `turning` there."""
+        room = self.clearance(x, y)
+        if room >= STAND and self.can_get_to((x, y), start):
             return x, y
-        i, j = np.nonzero(self.clear >= STAND)
-        spots = np.column_stack(((i + 0.5) * CELL, (j + 0.5) * CELL))
-        gap = np.hypot(spots[:, 0] - x, spots[:, 1] - y)
-        k = int(np.argmin(gap))
-        return (float(spots[k, 0]), float(spots[k, 1])) if gap[k] <= ROOM_WITHIN else (x, y)
+        spot = self.nearest_room(x, y, start, True)
+        if turning or math.dist(spot, (x, y)) <= ROOM_WITHIN:
+            return spot
+        if self.can_get_to((x, y), start):
+            return x, y
+        return self.nearest_room(x, y, start, False)
+
+    def nearest_room(
+        self,
+        x: float,
+        y: float,
+        start: tuple[float, float],
+        turning: bool,
+        robots: np.ndarray = NOBODY,
+        apart: float = 0.0,
+    ) -> tuple[float, float]:
+        """The middle of the nearest cell to stand in, `apart` from the middles of `robots`."""
+        spots = self.roomy if turning else self.stands
+        here = spots & (self.part == self._part(*start))
+        i, j = nearest_cell(here if here.any() else spots, CELL, x, y, *start,
+                            np.ascontiguousarray(robots), apart)  # fmt: skip
+        return (float(i + 0.5) * CELL, float(j + 0.5) * CELL) if i >= 0 else (x, y)
 
     def with_robots(self, robots: np.ndarray, x: float, y: float) -> np.ndarray:
         return _add_robots(self.static, np.ascontiguousarray(robots), x, y)

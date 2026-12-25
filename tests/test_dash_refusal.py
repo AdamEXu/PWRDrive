@@ -8,7 +8,7 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.contract import Ack, Drive, FsdValue, Source
 from pwrdrive.dash_sim.fsd import Stick
-from pwrdrive.dash_sim.scenarios import At, Scenario, engage, send, send_as
+from pwrdrive.dash_sim.scenarios import At, Scenario, close_route, engage, send, send_as
 from pwrdrive.dash_sim.server import DashPublisher, Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
 
@@ -248,10 +248,11 @@ def test_goto_answers_2_to_5_and_a_replay_publish_nothing(inst, read):
         At(0.2, send(c.FSD_GOTO, 4000, 305)),
         At(0.6, send("fsd.warp")),
         At(0.8, send_as(0, 0, *GOTO)),
+        At(0.9, close_route()),
         At(1.0, send(c.FSD_GOTO, 462, 403)),
         At(1.4, send_as(1, None, c.FSD_GOTO, 462, 403)),
         At(1.6, send_as(0, None, c.FSD_GOTO, 462, 403)),
-    ])  # fmt: skip
+    ], refuses=True)  # fmt: skip
     got = sim.run(2.0)
     n = sim.script.nonce
     codes = [a[1] for _, a in sim.acks]

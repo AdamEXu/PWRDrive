@@ -14,7 +14,7 @@ from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.model import load_field
 
 from . import shifts
-from .field_map import FieldMap
+from .field_map import STAND, FieldMap
 from .goals import (
     CRUISE,
     MUZZLE,
@@ -26,7 +26,7 @@ from .goals import (
     Plan,
     fastest_shot,
 )
-from .lookahead import OUTLINE, candidates, choose, steer, way_out
+from .lookahead import OUTLINE, candidates, choose, room_beside, steer, way_in, way_out
 from .path import ACCEL, Path, make_path, straight
 
 DT = 0.02
@@ -88,6 +88,10 @@ SHOOTS_WITHIN = 2.5  # m, as far as it gets in that time
 DOCK = 0.6  # m from a given point: the last stretch is driven straight at it
 DOCK_GAIN, DOCK_SPEED, DOCK_TURN = 2.5, 1.0, 4.0  # 1/s, m/s, 1/s
 IN_THE_WAY = 1.3  # m between centres
+BESIDE_IT_SPEED = 0.5  # m/s past a robot that stands by the point
+MAKE_ROOM_SPEED = 0.3  # m/s back from it where the robot cannot turn to go in
+STANDS = 0.1  # m/s
+SQUARED = 0.1  # rad from the heading that fits beside it, before the robot goes in
 DOCK_STILL = 0.04  # m and rad within which the robot is let come to rest
 
 
@@ -733,18 +737,43 @@ class Pilot:
         self.path = p
 
     def _dock(self, x, y, yaw, robots) -> Drive:
-        """Straight onto the point and at rest there, waiting for a robot in the way. The
-        look-ahead weighs centimetres too little to end on the spot."""
+        """Straight onto the point and at rest there, past a robot that stands by it if there is
+        room and waiting for any other in the way. The look-ahead weighs centimetres too little to
+        end on the spot."""
         ex, ey = self.stop.x - x, self.stop.y - y
         face = None if self.point is None else self.heading
         turn = 0.0 if face is None else math.remainder(face - yaw, math.tau)
         d = math.hypot(ex, ey)
         v = 0.0 if d < DOCK_STILL else min(DOCK_GAIN * d, DOCK_SPEED) / d
-        spin = 0.0 if abs(turn) < DOCK_STILL / 2 else max(-2.0, min(2.0, DOCK_TURN * turn))
         to = robots[:, :2] - (x, y)
-        if ((np.hypot(*to.T) < IN_THE_WAY) & (to @ (ex, ey) > 0.0)).any():
-            v = 0.0
+        ahead = (np.hypot(*to.T) < IN_THE_WAY) & (to @ (ex, ey) > 0.0)
+        stands = np.hypot(*robots[:, 3:5].T) < STANDS
+        beside = stands & (np.hypot(*(robots[:, :2] - self.stop.xy).T) < IN_THE_WAY)
+        if (ahead | beside).any() and v > 0.0:
+            stand = stands[ahead].all()
+            way = way_in(robots, (x, y, yaw), self.stop.xy, face) if stand else None
+            if way is not None:
+                turn = math.remainder(way - yaw, math.tau)
+            elif stand and room_beside(robots, *self.stop.xy, face):
+                back = self._back_from(x, y, robots)
+                if back is not None:
+                    return Drive(*back)
+            go = way is not None and abs(turn) < SQUARED
+            v = min(v, BESIDE_IT_SPEED / d) if go else 0.0
+        spin = 0.0 if abs(turn) < DOCK_STILL / 2 else max(-2.0, min(2.0, DOCK_TURN * turn))
         return Drive(v * ex, v * ey, spin)
+
+    def _back_from(self, x, y, robots) -> tuple[float, float] | None:
+        """The velocity away from the nearest robot, None where that is not clear."""
+        off = (x, y) - robots[:, :2]
+        gaps = np.hypot(*off.T)
+        k = int(np.argmin(gaps))
+        way = off[k] / max(gaps[k], 1e-6)
+        to = np.array((x, y)) + 0.3 * way
+        others = np.delete(robots[:, :2], k, axis=0)
+        if self.field.clearance(*to) < STAND or (np.hypot(*(others - to).T) < 1.5).any():
+            return None
+        return tuple(float(u) for u in MAKE_ROOM_SPEED * way)
 
     def _keep_on_ball(self, state, fuel) -> None:
         g = self.goal
