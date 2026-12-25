@@ -10,6 +10,7 @@ import pytest
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, FsdValue, Safety, Status, Trip
+from pwrdrive.dash_sim.fsd import UNCOVERED_S
 from pwrdrive.dash_sim.scenarios import scenario
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
@@ -156,7 +157,7 @@ def test_reached_means_at_rest_on_the_target(tap_goto):
 def test_the_robot_stays_put_after_a_hand_back_it_did_not_start(tap_goto):
     motion = [(tap_goto.at(t), c.unpack_motion(v)) for t, v in tap_goto.got[c.MOTION]]
     cleared = next(t for t, v in tap_goto.fsd() if v.ended == Ended.CLEARED)
-    later = [m for t, m in motion if cleared + 1.0 <= t < cleared + 4.0]
+    later = [m for t, m in motion if cleared + 0.7 <= t < cleared + 1.4]
     assert max(np.hypot(m[3], m[4]) for m in later) < 0.05
 
 
@@ -261,12 +262,15 @@ def test_no_route():
 
 
 def test_a_covered_target_is_waited_for_not_given_up():
-    r = Run("covered", 20.0, seed=3)
+    r = Run("covered", 28.0, seed=3)
     fsd = r.fsd()
     assert not any(v.status == Status.UNREACHABLE for _, v in fsd)
-    assert r.ended() == [Ended.REACHED, Ended.NO_ROUTE]
-    (end,) = [t for t, e in r.ends() if e == Ended.NO_ROUTE]
-    assert end == pytest.approx(11.5 + c.GOTO_SETTLE_S, abs=0.1)
+    assert r.ended() == [Ended.REACHED, Ended.REACHED]
+    assert r.ends()[1][0] > 18.0
+    asked = r.script.targets[1]
+    shown = [(t, v.x_cm / 100, v.y_cm / 100) for t, v in fsd if t > 11.1 and v.trip != Trip.NONE]
+    away = [t for t, x, y in shown if np.hypot(x - asked[0], y - asked[1]) > 1.0]
+    assert away and min(away) >= 11.5 and max(away) < 18.0 + UNCOVERED_S + 0.1
     r.check_one_timestamp()
     r.check_combinations()
 

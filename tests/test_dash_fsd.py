@@ -19,7 +19,7 @@ class FakePlanner:
         self.refuse = ""
         self.checks = []
 
-    def adjust(self, x, y):
+    def adjust(self, x, y, yaw):
         return x, y
 
     def route_ok(self, target):
@@ -36,9 +36,12 @@ class FakePlanner:
 class Bench:
     """The controller in a 50 Hz loop, with the robot standing at `pose`."""
 
-    def __init__(self, base=Drive.HUMAN, latency=0.0):
+    refuses = True
+
+    def __init__(self, base=Drive.HUMAN, latency=0.0, refuses=None):
+        refuses = self.refuses if refuses is None else refuses
         self.planner = FakePlanner()
-        self.ctl = FsdController(self.planner, check_latency_s=latency)
+        self.ctl = FsdController(self.planner, latency, check_driver=refuses, refuses=refuses)
         self.handler = CommandHandler(BOOT, True, FIELD)
         self.base = base
         self.pose = (5.0, 4.0, 0.0, 0.0, 0.0, 0.0)
@@ -63,13 +66,14 @@ class Bench:
         out = self.handler.check([str(BOOT), str(self.nonce), *map(str, args)], [])
         return out
 
-    def loop(self, stick=CENTRED, cmds=(), engage=False):
+    def loop(self, stick=CENTRED, cmds=(), engage=False, checked=False):
         parsed, acks = [], []
         for cmd in cmds:
             out = self.cmd(*cmd)
             (parsed if isinstance(out, Command) else acks).append(out)
         inp = Inputs(self.t, self.base, stick, self.pose, self.inputs_ok, self.gave_up,
-                     engage_pressed=engage, planner_cycle=self.loops % 5 == 0)  # fmt: skip
+                     engage_pressed=engage, engage_checked=checked,
+                     planner_cycle=self.loops % 5 == 0)  # fmt: skip
         step = self.ctl.step(inp, parsed)
         acks += step.acks
         self.acks += [(self.t, a) for a in acks]
@@ -91,6 +95,16 @@ class Bench:
             self.loop()
             assert self.t < 1
         return self.t - c.LOOP_S
+
+
+@pytest.fixture(params=[True, False], ids=["refuses", "as shipped"], autouse=True)
+def refuses(request, monkeypatch):
+    """By the contract's stricter rules, and as both simulators run it."""
+    monkeypatch.setattr(Bench, "refuses", request.param)
+    return request.param
+
+
+refusing = pytest.mark.parametrize("refuses", [True], indirect=True)
 
 
 def combo_ok(v: FsdValue, drive: Drive) -> bool:
@@ -143,13 +157,13 @@ def test_go_to_and_stop_exchange_of_section_11_4():
     check_combos(b)
 
 
-def test_errand_exchange_of_section_11_4():
+def test_errand_exchange_of_section_11_4(refuses):
     b = Bench()
     b.loop(engage=True)
     assert b.ctl.drive == Drive.FSD and b.values[-1][1] == FsdValue(Status.DRIVING)
     b.loop(cmds=[("fsd.goto", 1500, 600)])
     assert b.values[-1][1] == FsdValue(Status.DRIVING, Trip.ERRAND, 0, 1500, 600)
-    assert b.planner.checks == [(None, Trip.NONE)]
+    assert b.planner.checks == ([(None, Trip.NONE)] if refuses else [])
     b.loop(cmds=[("fsd.stance", -100)])
     assert b.values[-1][1] == FsdValue(Status.DRIVING, Trip.ERRAND, -100, 1500, 600)
     b.pose = (15.0, 6.05, 1.0, 2.0, 0.0, 0.5)
@@ -394,6 +408,7 @@ def test_stance_is_kept_through_human_and_fault():
     assert b.ctl.offense == 10
 
 
+@refusing
 def test_engage_check_refusal_is_ack_6_and_changes_nothing():
     b = Bench()
     b.planner.refuse = "contact kind 2 in 0.60 s"
@@ -404,6 +419,7 @@ def test_engage_check_refusal_is_ack_6_and_changes_nothing():
     assert b.values == [(0.0, FsdValue())] and b.drives == [(0.0, Drive.HUMAN)]
 
 
+@refusing
 @pytest.mark.parametrize(("closing", "refused"), [(0.99, False), (1.01, True)])
 def test_a_partner_contact_refuses_only_above_partner_hard_mps(closing, refused):
     b = Bench()
@@ -453,6 +469,7 @@ def test_each_cancellation_of_a_pending_engage_is_answered_1(cancel):
     assert cancel == "newer goto" or not b.ctl.engaged
 
 
+@refusing
 def test_goto_refusals_in_human():
     b = Bench()
     b.loop(cmds=[("fsd.goto", 600, 400)], stick=Stick(0.4, 0.0))
@@ -468,7 +485,7 @@ def test_goto_refusals_in_human():
         assert b.acks[-1][1][1] == Ack.NOT_ALLOWED, base
 
 
-def test_fsd_goto_while_fsd_replaces_the_trip_by_the_table():
+def test_fsd_goto_while_fsd_replaces_the_trip_by_the_table(refuses):
     b = Bench()
     b.goto_engaged()
     b.loop(cmds=[("fsd.goto", 900, 300)])
@@ -478,7 +495,7 @@ def test_fsd_goto_while_fsd_replaces_the_trip_by_the_table():
     b2.loop(cmds=[("fsd.goto", 900, 300)])
     b2.loop(cmds=[("fsd.goto", 1000, 300)])
     assert b2.values[-1][1] == FsdValue(Status.DRIVING, Trip.ERRAND, 0, 1000, 300)
-    assert len(b2.planner.checks) == 1
+    assert len(b2.planner.checks) == refuses
 
 
 def test_a_new_target_with_no_route_while_fsd_drives_is_unreachable():
@@ -567,6 +584,7 @@ def circling(b: Bench, until: float) -> float | None:
     return first
 
 
+@refusing
 def test_settle_timeout_hands_back_no_route_after_goto_settle_s():
     b = Bench()
     b.goto_engaged()
@@ -587,6 +605,7 @@ def test_arrival_just_before_the_settle_timeout():
     assert b.values[-1][1].ended == Ended.REACHED
 
 
+@refusing
 def test_a_new_goto_restarts_the_settle_timer():
     b = Bench()
     b.goto_engaged()
@@ -665,6 +684,7 @@ def test_ended_resets_only_on_engage():
     assert b.values[-1][1] == FsdValue(Status.DRIVING, offense=30)
 
 
+@refusing
 def test_a_refused_driver_engage_stays_human():
     b = Bench()
     b.planner.refuse = "safety STOPPED"
