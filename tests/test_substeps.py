@@ -16,10 +16,17 @@ MAC = platform.machine() == "arm64"
 CONFIG = "configs/battleroom-boxes.toml"
 
 
+def two(ours):
+    config = load_config(CONFIG)
+    parts = {k: getattr(config, k).model_copy(update={"robot": ours})
+             for k in ("our_intake", "our_shooter")}  # fmt: skip
+    config = config.model_copy(update=parts)
+    return Sim(config), Sim(config)
+
+
 @pytest.fixture(scope="module")
 def pair():
-    reference, compiled = (Sim(load_config(CONFIG)) for _ in range(2))
-    return reference, compiled
+    return two(0)
 
 
 def start(pair, seed):
@@ -50,6 +57,16 @@ def same(a, b, what):
 
 @pytest.mark.parametrize("seed", [0, 1])
 def test_a_match_goes_the_same_way(pair, seed):
+    compare(pair, seed)
+
+
+def test_a_match_with_four_of_ours_goes_the_same_way():
+    several = two((0, 1, 3, 4))
+    compare(several, 0)
+    assert len(several[1]._fast.ours) == 4
+
+
+def compare(pair, seed):
     start(pair, seed)
     a, b = pair
     for k, c in enumerate(commands(seed, 300)):
