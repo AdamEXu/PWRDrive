@@ -16,7 +16,6 @@ from pathlib import Path
 
 import llvmlite.binding as llvm
 import mujoco
-import numba as nb
 import numpy as np
 from mujoco.introspect import ast_nodes, structs
 from numba import types
@@ -34,6 +33,7 @@ from pwrdrive.core.drivetrain import (
 from pwrdrive.core.exact import fma, njit, python_hypot, sin
 from pwrdrive.core.model import our_roller_pose
 from pwrdrive.core.our_intake import OurIntake
+from pwrdrive.jit_cache import nb
 
 _SIZES = {"int": 4, "float": 4, "char": 1, "mjtByte": 1, "mjtBool": 1, "mjtNum": 8, "mjtSize": 8,
           "size_t": 8, "uintptr_t": 8, "uint64_t": 8}  # fmt: skip

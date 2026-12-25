@@ -5,8 +5,9 @@ from __future__ import annotations
 import math
 
 import mujoco
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 CELL = 0.1
 HALF = 0.457  # m, half the bumper square

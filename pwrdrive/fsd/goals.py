@@ -11,13 +11,13 @@ import math
 from dataclasses import dataclass, replace
 from enum import Enum
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.core import aiming
 from pwrdrive.core.exact import python_hypot
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.passing import INSIDE, MUZZLE, PASS_LONG, PASS_SHORT, Passes, passes_from
+from pwrdrive.jit_cache import nb
 
 from .field_map import CELL, HALF, REACH, FieldMap, njit
 from .field_map import _descend as descend
