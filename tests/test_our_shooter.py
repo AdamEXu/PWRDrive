@@ -181,3 +181,13 @@ def test_the_last_ball_of_a_burst_from_the_shortest_range_still_goes_in():
     assert shortest < 1.45
     _, left, into = supply(rig(pose=(HUB[0] - shortest, HUB[1], 0.0)), 8, 160)
     assert len(left) == 8 and all(into)
+
+
+def test_every_robot_named_has_the_shooter():
+    both = OurShooterConfig(robot=(1, 3))
+    sh = ShooterSystem(ShooterConfig(), 4, TICK_DT, both)
+    assert list(np.isfinite(sh._max_accel)) == list(sh._checks_once) == [False, True, False, True]
+    c = Config(our_shooter={"robot": [1, 3]}, our_intake={"robot": [1, 3]})
+    assert [c.launch(i) is c.our_shooter for i in range(4)] == [False, True, False, True]
+    assert c.feed_times(3) == Config().feed_times(0) and c.feed_times(0) == Config().feed_times(1)
+    assert Config.model_validate_json(c.model_dump_json()) == c
