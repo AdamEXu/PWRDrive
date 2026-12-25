@@ -18,10 +18,10 @@ import math
 from dataclasses import dataclass, fields
 from typing import NamedTuple
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.config.models import RobotParams
+from pwrdrive.jit_cache import nb
 
 from .config import MAX_OTHERS
 from .env import DEFAULT_THREADS, EnvSpec, thread_limit

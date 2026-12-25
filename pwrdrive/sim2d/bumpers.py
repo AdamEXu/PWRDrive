@@ -13,11 +13,11 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.config.models import DomainRandomization, RobotParams
 from pwrdrive.dynamics import from_robot_params
+from pwrdrive.jit_cache import nb
 
 from . import physics as ph
 from .outlines import Detections, Outlines, ground_truth, outlines

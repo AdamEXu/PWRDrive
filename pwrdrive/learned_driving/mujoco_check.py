@@ -30,11 +30,11 @@ from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
-import numba as nb
 import numpy as np
 
 from pwrdrive.config.models import Config, FuelConfig, RobotEntry
 from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.jit_cache import nb
 
 from . import kernel
 from .arena import LegacyObserver

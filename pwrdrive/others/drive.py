@@ -13,10 +13,10 @@ from __future__ import annotations
 import math
 from collections import namedtuple
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.core.ballistics import G as GRAVITY
+from pwrdrive.jit_cache import nb
 
 from .field import CELL, FINE, GOAL, STEP, TIGHT
 from .mind import DEFEND, DEFENDER, FEEDER, GO, GRAB, MEMORY, WAIT

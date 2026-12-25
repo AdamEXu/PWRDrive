@@ -12,12 +12,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-import numba as nb
-
 from pwrdrive.config.models import Config
 from pwrdrive.core.ballistics import LAUNCH_ELEVATION, G
 from pwrdrive.core.exact import njit, python_hypot
 from pwrdrive.core.match import TICK_DT
+from pwrdrive.jit_cache import nb
 
 _TAN = math.tan(LAUNCH_ELEVATION)
 # How high a shot tops out, as a share of the climb from the muzzle to the hub's opening. One that
