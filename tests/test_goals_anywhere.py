@@ -17,7 +17,7 @@ from pwrdrive.dash_sim.fsd import UNCOVERED_S, WAIT_WITHIN_M, Stick, Target
 from pwrdrive.dash_sim.reach import Reach
 from pwrdrive.dash_sim.server import Options, SimRobot, parse_cycle
 from pwrdrive.dash_sim.world import DEFAULT_DRIVER, GAMES, SimWorld
-from pwrdrive.fsd.field_map import FITS, STAND, FieldMap
+from pwrdrive.fsd.field_map import FITS, LANE, STAND, FieldMap
 from pwrdrive.fsd.rig import Rig
 from pwrdrive.fsd.switch import Routes
 from pwrdrive.learned_driving.field import load_field
@@ -97,7 +97,8 @@ def test_a_goal_is_moved_to_the_nearest_spot_and_no_farther(world, routes):
     r.state = stand(state, 6.5, 4.0, 0.0)
     assert r.adjust(8.0, 0.0, None) == pytest.approx((8.0, STAND + 0.05), abs=0.11)
     assert r.adjust(6.51, 4.02, None) == (6.51, 4.02)
-    assert r.adjust(4.6, 0.64, None) == (4.6, 0.64)
+    for y in (0.55, 0.64, 7.32, 7.4, 7.52):
+        assert r.adjust(4.6, y, None) == (4.6, y)
 
 
 def test_a_heading_there_is_no_room_for_moves_the_goal_out_of_the_trench(routes):
@@ -305,4 +306,7 @@ def test_a_gap_between_posts_closer_than_the_bumpers_holds_no_goal_and_no_robot(
     assert field.make_room(9.0, 5.0, inside) == (9.0, 5.0)
     assert not field.can_get_to((0.7, 3.75), outside)
     x, y = field.make_room(0.7, 3.75, outside)
-    assert not 3.34 < y < 4.15 and field.can_get_to((x, y), inside)
+    assert field.clearance(x, y) >= LANE and field.can_get_to((x, y), inside)
+    x, y = field.make_room(0.0, 3.4, outside)
+    assert field.clearance(x, y) >= LANE
+    assert not any(field.can_get_to((0.55, y), outside) for y in (2.95, 3.05))

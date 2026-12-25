@@ -17,6 +17,8 @@ NEED = 0.60  # m, centre clearance the smoothed path is pushed out to
 STAND = 0.75  # m, centre clearance in which the robot can turn right round, intake out
 FITS = 0.48  # m, centre clearance in which it can stand at all
 ROOM_WITHIN = 0.5  # m a given point with less room than STAND is moved to have it
+LANE = 0.56  # m, centre clearance of a cell that it can drive on from, such as a trench's middle
+TIGHT = 0.1  # m from such a cell at which it stops with less: any deeper in, it jams
 NOBODY = np.zeros((0, 2))
 OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
@@ -249,21 +251,18 @@ def _keep_to(cost, way, more):
 
 
 @njit
-def _stands(clear):
-    """The cells a given point stays in: those with room to turn, and those the robot fits in
-    with no such room near."""
-    out = clear >= STAND
-    nx, ny = clear.shape
-    n = round(ROOM_WITHIN / CELL)
+def _near(cells, within):
+    """The cells at most `within` metres from one of `cells`."""
+    out = cells.copy()
+    nx, ny = cells.shape
+    n = round(within / CELL)
     for i in range(nx):
         for j in range(ny):
-            if not FITS <= clear[i, j] < STAND:
+            if not cells[i, j]:
                 continue
-            near = False
             for a in range(max(0, i - n), min(nx, i + n + 1)):
                 for b in range(max(0, j - n), min(ny, j + n + 1)):
-                    near |= clear[a, b] >= STAND and (a - i) ** 2 + (b - j) ** 2 <= n * n
-            out[i, j] = not near
+                    out[a, b] |= (a - i) ** 2 + (b - j) ** 2 <= n * n
     return out
 
 
@@ -311,7 +310,9 @@ class FieldMap:
         # Clearance is a circle's, so it also finds room between posts closer than the bumpers.
         self.pocket = ~np.isin(part, part[self.roomy])
         self.part = parts(free & ~self.pocket, passable)
-        self.stands = _stands(self.clear) & ~self.pocket
+        lane = self.clear >= LANE
+        self.stands = (self.roomy | lane & ~_near(self.roomy, ROOM_WITHIN)) & ~self.pocket
+        self.leaves = _near(lane, TIGHT) & ~self.pocket
 
     def cell(self, x: float, y: float) -> tuple[int, int]:
         """The cell of a point, or the nearest one that is not inside a structure."""
@@ -337,7 +338,7 @@ class FieldMap:
 
     def can_get_to(self, at: tuple[float, float], start: tuple[float, float]) -> bool:
         """Whether a robot at `start` can get to a point and stand there."""
-        if self.clearance(*at) < FITS or self.pocket[self.cell(*at)]:
+        if self.clearance(*at) < FITS or not self.leaves[self.cell(*at)]:
             return False
         return self._part(*at) == self._part(*start)
 
