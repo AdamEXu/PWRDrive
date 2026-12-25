@@ -158,7 +158,7 @@ class Match:
                     robots=rows, wall=round(wall, 1))  # fmt: skip
 
 
-def mujoco(seed: int, strength: float, seconds: float):
+def mujoco(seed: int, strength: float, seconds: float, keep: bool):
     config = six(strength)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -181,7 +181,7 @@ def mujoco(seed: int, strength: float, seconds: float):
             vel=f.vel, sent=f.sent, state=f.match_state, damage=f.damage,
             fuel=np.asarray(f.auto_fuel + f.teleop_fuel, float),
         ))  # fmt: skip
-        if t % 2 == 0:
+        if keep and t % 2 == 0:
             kept.append(shot(f.pose, f.ball_pos, f.ball_state, f.held, match.score, f.elapsed,
                              crew.mind, 0))  # fmt: skip
     return [(match.result("mujoco", time.time() - began), kept)]
@@ -272,11 +272,13 @@ def main() -> None:
     a = p.parse_args()
     if a.what == "table":
         return table(Path(a.args[0]))
+    if not 0.0 < a.strength <= 1.0:
+        p.error("--strength must be above 0, where these drivers play, and at most 1")
     seeds = [int(s) for s in a.args]
     done = (
         sim2d(seeds, a.strength, a.seconds, a.keep)
         if a.what == "sim2d"
-        else (r for s in seeds for r in mujoco(s, a.strength, a.seconds))
+        else (r for s in seeds for r in mujoco(s, a.strength, a.seconds, a.keep))
     )
     for out, log in done:
         name = f"{a.what}_{a.strength:g}_{out['seed']:03d}"
