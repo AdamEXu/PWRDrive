@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import ctypes
 import math
+from pathlib import Path
 
 import llvmlite.binding as llvm
+import mujoco
 import numba as nb
 from numba import types
 from numba.extending import intrinsic
@@ -15,6 +17,12 @@ njit = nb.njit(cache=True, error_model="numpy", nogil=True)
 # Under its own name: LLVM makes one call of a sine and a cosine, which rounds the sine differently.
 llvm.add_symbol("pwrdrive_sin", ctypes.cast(ctypes.CDLL(None).sin, ctypes.c_void_p).value)
 sin = types.ExternalFunction("pwrdrive_sin", types.float64(types.float64))
+
+
+def mujoco_library() -> ctypes.CDLL:
+    """The MuJoCo library Python's own bindings have loaded."""
+    here = Path(mujoco.__file__).parent
+    return ctypes.CDLL(str(next(p for p in here.glob("libmujoco*") if p.is_file())))
 
 
 @intrinsic

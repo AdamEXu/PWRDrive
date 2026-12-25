@@ -12,7 +12,6 @@ from __future__ import annotations
 import ctypes
 import functools
 import math
-from pathlib import Path
 
 import llvmlite.binding as llvm
 import mujoco
@@ -23,6 +22,7 @@ from numba import types
 from numba.extending import intrinsic
 
 from pwrdrive.core import drivetrain
+from pwrdrive.core.carpet import Carpet, land, lift
 from pwrdrive.core.drivetrain import (
     _EPS_V,
     _MIN_GROUND_NZ,
@@ -31,7 +31,7 @@ from pwrdrive.core.drivetrain import (
     _TREAD_TOUCH,
     SwerveDrivetrain,
 )
-from pwrdrive.core.exact import fma, njit, python_hypot, sin
+from pwrdrive.core.exact import fma, mujoco_library, njit, python_hypot, sin
 from pwrdrive.core.model import our_roller_pose
 from pwrdrive.core.our_intake import OurIntake
 
@@ -74,14 +74,8 @@ CONTACT = np.dtype({
 _NCON, _CONTACTS, _EFC = (_layout("mjData")[0][k] for k in ("ncon", "contact", "efc_force"))
 
 
-def _library() -> ctypes.CDLL:
-    """The MuJoCo library Python's own bindings have loaded."""
-    here = Path(mujoco.__file__).parent
-    return ctypes.CDLL(str(next(p for p in here.glob("libmujoco*") if p.is_file())))
-
-
 for _name in ("mj_step", "mj_ray", "mju_rotVecQuat", "mju_quat2Mat"):
-    llvm.add_symbol(_name, ctypes.cast(getattr(_library(), _name), ctypes.c_void_p).value)
+    llvm.add_symbol(_name, ctypes.cast(getattr(mujoco_library(), _name), ctypes.c_void_p).value)
 
 _P = types.voidptr
 _mj_step = types.ExternalFunction("mj_step", types.void(_P, _P))
@@ -508,7 +502,7 @@ def _minus(a, b):
 
 @njit
 def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
-         total, touched, probes):  # fmt: skip
+         total, touched, probes, carpet):  # fmt: skip
     ncon = nb.carray(_pointer(data + _NCON), (1,), np.int32)
     at = nb.carray(_pointer(data + _CONTACTS), (1,), np.int64)
     efc_at = nb.carray(_pointer(data + _EFC), (1,), np.int64)
@@ -529,7 +523,11 @@ def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
         if c.on:
             _roller(c, dt, *roller, qpos, qvel, xipos, applied)
         if move:
+            if carpet is not None:
+                lift(*carpet)
             _mj_step(m, p)
+            if carpet is not None:
+                land(*carpet)
 
 
 def why_not(drive: SwerveDrivetrain) -> str:
@@ -558,8 +556,9 @@ class Substeps:
     where the reference keeps it, so either can take the next tick."""
 
     def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, drive: SwerveDrivetrain,
-                 ours: OurIntake | None):  # fmt: skip
+                 ours: OurIntake | None, carpet: Carpet | None):  # fmt: skip
         self.model, self.data, self.drive, self.ours = model, data, drive, ours
+        self.carpet = None if carpet is None else carpet.args
         self.bodies = np.array(drive._body_ids, np.int64)
         self.dofs = np.array(drive._dof_adr, np.int64)
         self.geoms = (np.array(model.geom_bodyid, np.int64), drive._geom_module,
@@ -652,7 +651,7 @@ class Substeps:
             (*self.parts, cmd, drive._hold_mask, drive._accessory_a, (drive._p.module_xy,
              drive._patch_m), self.bodies, self.dofs),
             (float(turning), *pose, balls, self.ball_bodies, self.speed, self.pushed),
-            self.state, self.total, self.touched, drive._probe_modules,
+            self.state, self.total, self.touched, drive._probe_modules, self.carpet,
         )  # fmt: skip
         drive._substep_i += steps
         if ours is not None:
