@@ -78,3 +78,12 @@ def test_at_rest_in_the_depot_it_gets_out_over_the_bars(rig, pose):
         if ours(rig.side, *rig.state.robot_pose[0])[0] > 1.35:
             return
     pytest.fail(f"still in the depot, at {rig.state.robot_pose[0]}")
+
+
+def test_no_route_leads_between_the_posts_of_the_tower_and_the_wall(rig):
+    field = rig.pilot.field
+    a, b = (ours(rig.side, 0.55, y)[:2] for y in (5.0, 2.4))
+    route = field.descend(field.distances(*b), *a)
+    beside = route[np.abs(route[:, 1] - ours(rig.side, 0.0, 3.7455)[1]) < 0.4]
+    depth = beside[:, 0] if rig.side == "blue" else field.length - beside[:, 0]
+    assert len(depth) and depth.min() > 1.4
