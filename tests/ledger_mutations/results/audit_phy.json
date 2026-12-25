@@ -1222,14 +1222,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_audit_phy.py:399: assert got == pytest.approx(damage, abs=0.012), f\"a {closing:.2f} m/s hit\"",
-     "message": "AssertionError: a 1.51 m/s hit\nassert 0.17215706408023834 == 0.03 \u00b1 0.012\n  \n  comparison failed\n  Obtained: 0.17215706408023834\n  Expected: 0.03 \u00b1 0.012"
+     "message": "AssertionError: a 1.51 m/s hit\nassert 0.10951589047908783 == 0.021 \u00b1 0.012\n  \n  comparison failed\n  Obtained: 0.10951589047908783\n  Expected: 0.021 \u00b1 0.012"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "9ad02ee063926c3967783b32b58d506afd130a5c8c50e8608c8f533b94d94c44",
-    "tests/test_audit_phy.py": "66bab063df94682c9667651ced6c463e3823695e6a983a1b4baf303fb478e73a"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_audit_phy.py": "7d6061f02c63d49554be9ebb49cf92bedf5df58e6f3fe9073e4ba8a7ffd01132"
    },
-   "seconds": 147.2
+   "seconds": 69.4
   },
   {
    "key": "876e962af276ada6",
@@ -1243,14 +1243,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_intake_collision.py:110: assert float(s.robot_intake_damage[0]) == 0.0",
-     "message": "AssertionError: assert 0.011585818603634834 == 0.0\n +  where 0.011585818603634834 = float(np.float32(0.011585819))"
+     "message": "AssertionError: assert 0.006515208166092634 == 0.0\n +  where 0.006515208166092634 = float(np.float32(0.006515208))"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "9ad02ee063926c3967783b32b58d506afd130a5c8c50e8608c8f533b94d94c44",
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
     "tests/test_intake_collision.py": "c3beaa6e6d084547f748d917662d21977ccb5bb095f7a4140feeefd99699e6e0"
    },
-   "seconds": 146.8
+   "seconds": 69.3
   },
   {
    "key": "266fe6c74a14a39b",
@@ -1268,10 +1268,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "9ad02ee063926c3967783b32b58d506afd130a5c8c50e8608c8f533b94d94c44",
-    "tests/test_audit_phy.py": "66bab063df94682c9667651ced6c463e3823695e6a983a1b4baf303fb478e73a"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_audit_phy.py": "7d6061f02c63d49554be9ebb49cf92bedf5df58e6f3fe9073e4ba8a7ffd01132"
    },
-   "seconds": 148.8
+   "seconds": 68.0
   },
   {
    "key": "21f6709a41667ecf",
@@ -1289,10 +1289,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "9ad02ee063926c3967783b32b58d506afd130a5c8c50e8608c8f533b94d94c44",
-    "tests/test_audit_phy.py": "66bab063df94682c9667651ced6c463e3823695e6a983a1b4baf303fb478e73a"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_audit_phy.py": "7d6061f02c63d49554be9ebb49cf92bedf5df58e6f3fe9073e4ba8a7ffd01132"
    },
-   "seconds": 146.7
+   "seconds": 70.7
   },
   {
    "key": "8a5f9a4c6bae1e4a",
@@ -1310,10 +1310,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "9ad02ee063926c3967783b32b58d506afd130a5c8c50e8608c8f533b94d94c44",
-    "tests/test_audit_phy.py": "66bab063df94682c9667651ced6c463e3823695e6a983a1b4baf303fb478e73a"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_audit_phy.py": "7d6061f02c63d49554be9ebb49cf92bedf5df58e6f3fe9073e4ba8a7ffd01132"
    },
-   "seconds": 146.7
+   "seconds": 71.6
   },
   {
    "key": "5627b28c9bae5330",
@@ -1326,15 +1326,15 @@
     "tests/test_audit_phy.py::test_one_long_drag_on_the_ramp_is_one_strike_of_a_sixth": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_audit_phy.py:468: assert damage == pytest.approx(1 / 6, abs=0.002)",
-     "message": "AssertionError: assert 1.5240839719772339 == 0.16666666666666666 \u00b1 0.002\n  \n  comparison failed\n  Obtained: 1.5240839719772339\n  Expected: 0.16666666666666666 \u00b1 0.002"
+     "line": "tests/test_audit_phy.py:471: assert damage == pytest.approx(1 / 6, abs=0.002)",
+     "message": "AssertionError: assert 1.0075701475143433 == 0.16666666666666666 \u00b1 0.002\n  \n  comparison failed\n  Obtained: 1.0075701475143433\n  Expected: 0.16666666666666666 \u00b1 0.002"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_audit_phy.py": "7d6061f02c63d49554be9ebb49cf92bedf5df58e6f3fe9073e4ba8a7ffd01132"
    },
-   "seconds": 1.0
+   "seconds": 85.4
   },
   {
    "key": "f37ce6b8de394078",
@@ -1347,15 +1347,15 @@
     "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_bump_terrain.py:296: assert seen[6][1], f\"six bump crossings left the intake alive ({seen[6][0]:.3f})\"",
-     "message": "AssertionError: six bump crossings left the intake alive (0.855)\nassert False"
+     "line": "tests/test_bump_terrain.py:298: assert seen[8][1], f\"eight bump crossings left the intake alive ({seen[8][0]:.3f})\"",
+     "message": "AssertionError: eight bump crossings left the intake alive (0.909)\nassert False"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_bump_terrain.py": "67152bf6a5402f3bb520d5bffc45735910ce7bd5ae4614e919d0f62344d648a7"
    },
-   "seconds": 1.9
+   "seconds": 83.7
   },
   {
    "key": "668f30b977a487b4",
@@ -1368,21 +1368,21 @@
     "tests/test_bump_terrain.py::test_a_deployed_intake_fouls_the_bump_and_a_raised_one_does_not": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_bump_terrain.py:262: assert dmg_down > 0.05, f\"cmd {cmd}: fouling the bump was free ({dmg_down:.4f})\"",
-     "message": "AssertionError: cmd 1.6: fouling the bump was free (0.0000)\nassert 0.0 > 0.05"
+     "line": "tests/test_bump_terrain.py:263: assert dmg_down > 0.05, f\"cmd {cmd}: fouling the bump was free ({dmg_down:.4f})\"",
+     "message": "AssertionError: cmd 1.6: fouling the bump was free (0.0118)\nassert 0.011772934347391129 > 0.05"
     },
     "tests/test_bump_terrain.py::test_the_intake_is_written_off_at_a_rate_not_at_a_speed": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_bump_terrain.py:296: assert seen[6][1], f\"six bump crossings left the intake alive ({seen[6][0]:.3f})\"",
-     "message": "AssertionError: six bump crossings left the intake alive (0.000)\nassert False"
+     "line": "tests/test_bump_terrain.py:298: assert seen[8][1], f\"eight bump crossings left the intake alive ({seen[8][0]:.3f})\"",
+     "message": "AssertionError: eight bump crossings left the intake alive (0.000)\nassert False"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_bump_terrain.py": "efd7ee433a3b4c5ed4c54d3eb9439adc3af1557be459ffaeebbee949929141ca"
+    "pwrdrive/core/sim.py": "48ef38923e81f7ced39e34cb3b5966cce15cbfd2783fd4ff5e9e8729cceb35bd",
+    "tests/test_bump_terrain.py": "67152bf6a5402f3bb520d5bffc45735910ce7bd5ae4614e919d0f62344d648a7"
    },
-   "seconds": 2.0
+   "seconds": 85.9
   },
   {
    "key": "ee493ed6268f9794",
@@ -1607,54 +1607,6 @@
    "seconds": 1.2
   },
   {
-   "key": "275432896bbefb59",
-   "row": "PHY-27",
-   "file": "pwrdrive/core/model.py",
-   "breaks": "the BUMP is 0.132 m high in place of 0.165 m",
-   "result": "CAUGHT",
-   "reason": "",
-   "tests": {
-    "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_audit_phy.py:531: assert height(cx + side * 0.03, y) == pytest.approx(0.1654, abs=5e-4), \"crest\"",
-     "message": "AssertionError: crest\nassert 0.132336 == 0.1654 \u00b1 5.0e-04\n  \n  comparison failed\n  Obtained: 0.132336\n  Expected: 0.1654 \u00b1 5.0e-04"
-    },
-    "tests/test_audit_phy.py::test_a_2_m_s_crossing_leans_16_degrees_and_rises_0_11_m": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_audit_phy.py:550: assert height == pytest.approx(0.109, abs=0.01)",
-     "message": "AssertionError: assert 0.08390783427807263 == 0.109 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.08390783427807263\n  Expected: 0.109 \u00b1 0.01"
-    }
-   },
-   "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
-   },
-   "seconds": 1.2
-  },
-  {
-   "key": "f9e6573bdd408324",
-   "row": "PHY-27",
-   "file": "pwrdrive/core/model.py",
-   "breaks": "the low ramp sits 1 cm high: a step at its toe and at the crest",
-   "result": "CAUGHT",
-   "reason": "",
-   "tests": {
-    "tests/test_audit_phy.py::test_the_bump_is_two_15_degree_ramps_to_0_165_with_no_step": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_audit_phy.py:536: assert slope == pytest.approx(ideal, abs=1e-3), f\"ramp at side {side:+.0f}, y={y:.2f}\"",
-     "message": "AssertionError: ramp at side -1, y=1.30\nassert [0.1727401473...35966667, ...] == approx([0.162...5146 \u00b1 0.001])\n  \n  comparison failed. Mismatched elements: 13 / 13:\n  Max absolute difference: 0.010019639518834778\n  Max relative difference: 0.8370184134911081\n  Index | Obtained             | Expected                    \n  0     | 0.17274014737667853  | 0.16272050807568877 \u00b1 0.001 \n  1     | 0.15934268777327598  | 0.14932304845413263 \u00b1 0.001 ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
-    }
-   },
-   "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
-   },
-   "seconds": 0.8
-  },
-  {
    "key": "f93b7f0209487b22",
    "row": "PHY-28",
    "file": "pwrdrive/core/model.py",
@@ -1674,27 +1626,6 @@
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
    "seconds": 0.9
-  },
-  {
-   "key": "1cfd6b64282065fb",
-   "row": "PHY-28",
-   "file": "pwrdrive/core/model.py",
-   "breaks": "the trench legs stand 13 cm into the opening on each side",
-   "result": "CAUGHT",
-   "reason": "",
-   "tests": {
-    "tests/test_audit_phy.py::test_the_trench_opening_is_as_wide_as_the_cad_and_covered_all_the_way": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_audit_phy.py:569: assert float(s.robot_pose[0, 1]) == pytest.approx(stop, abs=0.01), f\"side {push:+.0f}\"",
-     "message": "AssertionError: side +1\nassert 0.6923963730893504 == 0.8202 \u00b1 0.01\n  \n  comparison failed\n  Obtained: 0.6923963730893504\n  Expected: 0.8202 \u00b1 0.01"
-    }
-   },
-   "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_audit_phy.py": "774418b8c68111ce189b9a466e445b52bf38ed0fd1b2b19e1ec370167b313668"
-   },
-   "seconds": 1.2
   },
   {
    "key": "df6df0ff7a94eeb9",
@@ -1925,48 +1856,6 @@
     "tests/test_field.py": "bf6e2059765d5b41c758391e31bec34fa6b837ebd1d4ce5b4cfab71dfb72ab7a"
    },
    "seconds": 3.6
-  },
-  {
-   "key": "fa663b20f94c5c58",
-   "row": "PHY-32",
-   "file": "assets/field/rebuilt_2026.toml",
-   "breaks": "one trench opening is 5 cm off in the field file",
-   "result": "CAUGHT",
-   "reason": "",
-   "tests": {
-    "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
-     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'scripts.gen_field_fr...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
-    }
-   },
-   "sha256": {
-    "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
-    "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
-   },
-   "seconds": 2.6
-  },
-  {
-   "key": "ce5125bfc3d85f55",
-   "row": "PHY-32",
-   "file": "assets/field/rebuilt_2026.toml",
-   "breaks": "the red tower is 20 cm narrower than the CAD",
-   "result": "CAUGHT",
-   "reason": "",
-   "tests": {
-    "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad": {
-     "caught": true,
-     "how": "AssertionError",
-     "line": "tests/test_meshes.py:129: assert r.returncode == 0, (",
-     "message": "AssertionError: assets/field/rebuilt_2026.toml is out of date with the field CAD \u2014 run `make field` (uv run python -m scripts.gen_field_from_cad).\n  \n  rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\n  \nassert 1 == 0\n +  where 1 = CompletedProcess(args=['/Users/adam/Developer/FIR/src/PWRDrive-simbase/.venv/bin/python3', '-m', 'scripts.gen_field_fr...de=1, stdout='', stderr='rebuilt_2026.toml is STALE \u2014 regenerate with `uv run python -m scripts.gen_field_from_cad`\\n').returncode"
-    }
-   },
-   "sha256": {
-    "assets/field/rebuilt_2026.toml": "53c7578b31112acdc7c8084b84212190265d9ebf5e43c7ce7cc715520f7db9c2",
-    "tests/test_meshes.py": "c7163734e45f7f18e00e4afc772880fe3a95476f803af16927548b3e4b098186"
-   },
-   "seconds": 2.5
   },
   {
    "key": "1ce1c87891ea9ee3",
