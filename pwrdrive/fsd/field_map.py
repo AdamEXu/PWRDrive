@@ -245,16 +245,20 @@ def _keep_to(cost, way, more):
     return out
 
 
+ROUNDING = 1e-9  # m
+
+
 def _lane(roofs, legs) -> tuple[float, float, float, float]:
     """The floor of a trench between its legs, or the leg and the wall, as long as the legs are."""
     x0, y0, _, _ = np.min(roofs, axis=0)
     _, _, x1, y1 = np.max(roofs, axis=0)
     for a, b, c, d in legs:
         x0, x1 = min(x0, a), max(x1, c)
-        if (b + d) > (y0 + y1):
-            y1 = min(y1, b)
-        else:
-            y0 = max(y0, d)
+        above = b + d > y0 + y1
+        if above and b < y1 - ROUNDING:
+            y1 = b
+        elif not above and d > y0 + ROUNDING:
+            y0 = d
     return float(x0), float(y0), float(x1), float(y1)
 
 
