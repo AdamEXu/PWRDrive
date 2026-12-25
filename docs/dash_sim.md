@@ -24,11 +24,10 @@ uv run python -m pwrdrive.dash_sim        # 127.0.0.1:5810; then: comp-gpui --nt
 
 `--cycle HUMAN:15,REST:15,FSD:30` (the default) sets the stretches: PARKED (disabled; auto.select
 is accepted only then), AUTO (the learned driver plays an auto, without the filter), HUMAN (our
-driver drives, so a tap is refused with 1 while a stick is past 15%), REST (enabled, hands off: a
-tap engages FSD) and FSD (engaged by the driver's own control). `fsd.goto` from HUMAN is a
-go-to-then-stop trip behind the engage check (ack 6 when the first plan contacts something within
-1.5 s or the filter has to replace or stop it), docking at rest on the target and handing back
-with REACHED; while FSD drives it is an errand. `fsd.clear` and `fsd.stance` follow section 11.4;
+driver drives, so a tap engages FSD and the takeover rule ends it if a stick stays past 15%), REST
+(enabled, hands off: a tap engages FSD) and FSD (engaged by the driver's own control). `fsd.goto`
+from HUMAN is a go-to-then-stop trip, docking at rest on the target and handing back with REACHED;
+while FSD drives it is an errand. `fsd.clear` and `fsd.stance` follow section 11.4;
 the stance is stored and echoed and changes nothing yet. When an FSD stretch ends our driver
 takes over (`--takeover fast|hold|button`), and after a hand-back the robot started, a stick
 resting past the deadband is held at zero until it centres. `--scenario NAME` scripts taps,
@@ -40,6 +39,16 @@ test the dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST)
 `pwrdrive/dash_sim/contract.py`, FSD's rules in `fsd.py` (a pure calculator), the tracker in
 `perception.py`.
 
+**A goal is never refused for where it is.** A point the robot cannot stand on, or cannot get to
+from where it is, becomes the nearest spot it can, and `/dash/fsd` shows that spot. An asked
+heading is kept, so the spot is one where it fits. While another robot stands on the goal ours
+waits beside it, shown as the target, for as long as it takes, and goes on once the goal has been
+clear for 1 s. Waiting is not arriving. If the way to the goal closes, the goal is placed again
+from the point that was asked. FSD engages from anywhere in HUMAN and refuses (ack 1) only when
+the robot is not in HUMAN or FSD, or FSD's inputs are missing. The `refusals` and `settle-timeout`
+scenarios use the stricter rules section 11.4 allows (the engage check, no engage while a stick is
+past 15%, NO_ROUTE when a trip does not settle), so that a dashboard can be tested against them.
+
 `/dash/fsd/refusal` (section 9.6) carries every engage refused in HUMAN: a counter, the reason as
 an ack code (1 not allowed now, 6 the engage check) and the source (0 the driver's own control,
 1 `fsd.goto`, at its ack's timestamp). The counter is 1 for a boot's first refusal and wraps from
@@ -49,9 +58,9 @@ an ack code (1 not allowed now, 6 the engage check) and the source (0 the driver
 **Version 3 fails the engage check on most first plans on 2026.** From where the human-like
 driver leaves the robot, a go-to-then-stop tap about 3 m away was refused on 18 of 36 tries, 16
 of them because the filter had to stop or replace the plan to keep it off a structure; FSD's own
-play from a random start was refused 14 times in 19. So the driver's own engage control skips the
-check (a "should" in the spec) unless `--check-driver-engage` is given, or FSD stretches would
-mostly not start.
+play from a random start was refused 14 times in 19. The filter keeps the robot off the structure
+either way, so FSD engages without the check (a "should" in the spec); `--check-driver-engage`
+puts it before the driver's own engage control.
 
 `--stick` puts a person on our robot: the flightstick (10f5:7055, F2 firmware, PC mode) drives it
 instead of the human-like driver. The stick takes FSD back by the takeover rule (15% for 100 ms,
@@ -67,11 +76,10 @@ and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negat
 
 The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
 press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.45 s apart
-(`--stick-double-press-s`) engage FSD's own play from HUMAN behind the engage check of a
-`fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
-first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
-lone press does nothing. While FSD is engaged, or an engage check is pending, one press ends it
-with `DRIVER_TAKEOVER` (or cancels the check), whatever started it, and a `fsd.goto` read in the
+(`--stick-double-press-s`) engage FSD's own play from HUMAN, at the first plan, as a
+`fsd.goto` from HUMAN does. A
+lone press does nothing. While FSD is engaged, or an engage is pending, one press ends it
+with `DRIVER_TAKEOVER` (or cancels the engage), whatever started it, and a `fsd.goto` read in the
 same loop is answered 1. Presses come in bursts, each within the window of the one before. A burst
 that has cancelled cannot engage, and the presses right after a burst's own engage do not cancel
 it, but any press cancels what the dashboard started, even between two presses. Both presses of
@@ -92,8 +100,7 @@ least 30% of its changes are, whatever their sum. DOWN shows as it rolls; UP sho
 ends, or after 8 changes if none counted DOWN. A lost stick or 100 ms without a report ends the
 stroke, and what the wheel did meanwhile is not counted. The stance is echoed on `/dash/fsd` and
 changes nothing in how FSD drives. Version 3's own play, once engaged, ran 30 s from
-each of 24 spots our human-like driver left it, with no crash and no end; the engage check refused
-13 of those 24 starts, all for the safety filter stopping or replacing the first plan within 1.5 s.
+each of 24 spots our human-like driver left it, with no crash and no end.
 
 A thread reads every report (`pwrdrive/dash_sim/stick.py`). Each 20 ms loop takes all of them at
 once, so that axes and presses are of one moment, and drives by the newest, zero input if it is

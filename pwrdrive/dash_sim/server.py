@@ -118,7 +118,7 @@ class Options:
     rest: Stick = REST
     seed: int = 0
     refuses: bool = False  # refuse and give up as section 11.4 has it, for a dashboard to show
-    check_driver_engage: bool = False  # the engage check before the driver's own control too
+    check_driver_engage: bool = False  # the engage check before the driver's own control
 
 
 class DashPublisher:
@@ -244,9 +244,9 @@ class SimRobot:
         with an empty path. `on_strategy(nt_time_us, json)` gets the strategist's decision
         (`strategy.Strategy`) at every evaluation while enabled. `scenario`
         (`scenarios.Scenario`) acts at set times. `stick`: our driver is a person on a real
-        stick, who drives in HUMAN, engages FSD's own play with a double press of the trim wheel
-        behind the engage check, takes FSD back with the stick or one press of the wheel, and
-        rolls the wheel to set the stance; without the FSD cap the stick only drives.
+        stick, who drives in HUMAN, engages FSD's own play with a double press of the trim
+        wheel, takes FSD back with the stick or one press of the wheel, and rolls the wheel to set
+        the stance; without the FSD cap the stick only drives.
         `on_stick(nt_time_us, text)` hears each double press, cancelling press and refused
         engage."""
         if not options.fsd_caps and any(m == Intent.FSD for m, _ in options.cycle):
