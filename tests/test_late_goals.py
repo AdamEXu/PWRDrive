@@ -6,11 +6,12 @@ from stick_rig import Rig
 from test_dash_fsd import Bench as GotoBench
 from test_dash_fsd import FakePlanner
 from test_fsd_drive import b, make  # noqa: F401
+from test_goals_anywhere import world_loop
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Trip
 from pwrdrive.dash_sim.fsd import CENTRED, Stick
-from pwrdrive.dash_sim.world import DEFAULT_DRIVER
+from pwrdrive.dash_sim.world import DEFAULT_DRIVER, SimWorld
 from pwrdrive.fsd.switch import Rules
 
 needs_driver = pytest.mark.skipif(not DEFAULT_DRIVER.exists(), reason="driver.npz is missing")
@@ -243,15 +244,11 @@ def test_on_the_dash_sim_a_lagging_loop_clock_does_not_let_an_old_goal_in():
 
 @needs_driver
 def test_the_simulated_driver_lets_go_for_a_tap_however_long_it_took():
-    from test_goals_anywhere import world_loop
-
-    from pwrdrive.dash_sim.world import SimWorld
-
     robot, _, run = world_loop(SimWorld("2026", seed=0), "HUMAN:9999")
     cmd = robot.inst.getStringArrayTopic(c.CMD).publish(ntcore.PubSubOptions(sendAll=True))
-    robot.fsd.hands_on = True
     sent = ntcore._now()
-    run(50)
+    run(500, until=lambda: robot.fsd.driven_at > sent)
+    assert robot.fsd.driven_at > sent
     cmd.set([str(robot.boot), "1", c.FSD_GOTO, "800", "400"], sent)
     run(10)
     assert robot.fsd.engaged
