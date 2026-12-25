@@ -101,27 +101,43 @@ def _draw(order, first_clear, buffers, looks, pos, mat, lights):
         _disable(_LIGHT0 + i)
 
 
-def _corners(model: mujoco.MjModel, mesh: int) -> tuple[np.ndarray, np.ndarray]:
-    """``mesh`` as unique (position, normal) rows and the triangles' indices into them."""
-    faces = slice(model.mesh_faceadr[mesh], model.mesh_faceadr[mesh] + model.mesh_facenum[mesh])
-    v = model.mesh_face[faces].ravel()
-    n = model.mesh_facenormal[faces].ravel()
-    vert = model.mesh_vert[model.mesh_vertadr[mesh] :][: model.mesh_vertnum[mesh]]
-    norm = model.mesh_normal[model.mesh_normaladr[mesh] :][: model.mesh_normalnum[mesh]]
-
-    tri = vert[v].reshape(-1, 3, 3)
-    flat = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    length = np.linalg.norm(flat, axis=1, keepdims=True)
-    flat = np.where(length < mujoco.mjMINVAL, (0, 0, 1), flat / np.maximum(length, mujoco.mjMINVAL))
-    flat = np.repeat(flat.astype(np.float32), 3, axis=0)
-    # MuJoCo's own rule: a vertex normal far off its triangle's gives way to the triangle's.
-    hard = np.einsum("ij,ij->i", flat, norm[n]) < _MIN_NORMAL_DOT
-
-    key = v.astype(np.int64) * len(norm) + n
-    key[hard] = len(vert) * len(norm) + np.flatnonzero(hard)
-    _, first, index = np.unique(key, return_index=True, return_inverse=True)
-    normals = np.where(hard[first, None], flat[first], norm[n[first]])
-    return np.hstack([vert[v[first]], normals]).astype(np.float32), index.astype(np.uint32)
+@nb.njit(nogil=True, cache=True)
+def _corners(vert, norm, face, face_normal):
+    """A mesh as unique (position, normal) rows and the triangles' indices into them."""
+    rows = np.empty((3 * len(face), 6), np.float32)
+    index = np.empty(3 * len(face), np.uint32)
+    normal_of, older = np.empty(len(rows), np.int64), np.empty(len(rows), np.int64)
+    newest = np.full(len(vert), -1)
+    p, q, flat = np.empty(3, np.float32), np.empty(3, np.float32), np.empty(3, np.float32)
+    used = 0
+    for f in range(len(face)):
+        for i in range(3):
+            p[i] = vert[face[f, 1], i] - vert[face[f, 0], i]
+            q[i] = vert[face[f, 2], i] - vert[face[f, 0], i]
+        for i in range(3):
+            flat[i] = p[i - 2] * q[i - 1] - p[i - 1] * q[i - 2]
+        length = np.sqrt(flat[0] ** 2 + flat[1] ** 2 + flat[2] ** 2)
+        for i in range(3):
+            flat[i] = flat[i] / length if length >= mujoco.mjMINVAL else i == 2
+        for k in range(3):
+            v, n = face[f, k], face_normal[f, k]
+            # MuJoCo's own rule: a vertex normal far off its triangle's gives way to it.
+            dot = flat[0] * norm[n, 0] + flat[1] * norm[n, 1] + flat[2] * norm[n, 2]
+            hard = dot < _MIN_NORMAL_DOT
+            row = -1 if hard else newest[v]
+            while row >= 0 and normal_of[row] != n:
+                row = older[row]
+            if row < 0:
+                row = used
+                used += 1
+                for i in range(3):
+                    rows[row, i] = vert[v, i]
+                    rows[row, 3 + i] = flat[i] if hard else norm[n, i]
+                normal_of[row] = -1 if hard else n
+                older[row] = newest[v]
+                newest[v] = row
+            index[3 * f + k] = row
+    return rows[:used].copy(), index
 
 
 def _looks(model: mujoco.MjModel, geoms: np.ndarray) -> np.ndarray:
@@ -183,9 +199,15 @@ class StaticMeshRenderer(mujoco.Renderer):
         self._data: mujoco.MjData | None = None
 
     def _upload(self) -> list[tuple[int, int, int]]:
-        names = {}
-        for mesh in np.unique(self._model.geom_dataid[self._geoms]):
-            rows, index = _corners(self._model, mesh)
+        m, names = self._model, {}
+        for mesh in np.unique(m.geom_dataid[self._geoms]):
+            faces = slice(m.mesh_faceadr[mesh], m.mesh_faceadr[mesh] + m.mesh_facenum[mesh])
+            rows, index = _corners(
+                m.mesh_vert[m.mesh_vertadr[mesh] :][: m.mesh_vertnum[mesh]],
+                m.mesh_normal[m.mesh_normaladr[mesh] :][: m.mesh_normalnum[mesh]],
+                m.mesh_face[faces],
+                m.mesh_facenormal[faces],
+            )
             vbo, ibo = (int(b) for b in GL.glGenBuffers(2))
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
             GL.glBufferData(GL.GL_ARRAY_BUFFER, rows.nbytes, rows, GL.GL_STATIC_DRAW)
@@ -197,7 +219,7 @@ class StaticMeshRenderer(mujoco.Renderer):
             GL.glEndList()
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
         GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0)
-        return [names[mesh] for mesh in self._model.geom_dataid[self._geoms]]
+        return [names[mesh] for mesh in m.geom_dataid[self._geoms]]
 
     def update_scene(self, data, camera=-1, scene_option=None):
         self._data = data
