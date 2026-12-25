@@ -41,10 +41,9 @@ class ControlSource(StrEnum):
 
 
 class ShotPolicy(StrEnum):
-    """What an invalid shot attempt does (DESIGN §3.6). `refuse` = the shot is silently
-    dropped (nothing leaves the hopper); `miss_eject` = the ball is ejected as a physical
-    miss and, if the invalidity was a G407 alliance-zone violation, a MAJOR foul is
-    credited to the opponent (DESIGN §3.7 auto-detected fouls)."""
+    """Only read with `match.rules = "old"`: under `miss_eject` a launch from outside the own
+    alliance zone is a MAJOR foul, a pass too; under `refuse` none is. The manual's G407, only for
+    a ball into the own hub, holds under both otherwise (`core/fouls.py`)."""
 
     REFUSE = "refuse"
     MISS_EJECT = "miss_eject"
@@ -1335,8 +1334,7 @@ class ShootingConfig(BaseModel):
     The ball leaves the muzzle in the direction the turret is actually pointing and flies a
     real arc; there is no validity gate here beyond the two mechanism gates in
     ContinuousShooter.java, which live in `ShooterConfig`. G407 (bumpers in the own
-    ALLIANCE ZONE) is applied as a SCORING rule, and `policy = miss_eject` additionally
-    credits the opponent a MAJOR foul for an out-of-zone launch.
+    ALLIANCE ZONE) is applied as a SCORING rule, and as a foul (`core/fouls.py`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -1489,6 +1487,15 @@ class ChuteConfig(BaseModel):
     release_interval: float = 1.0  # s between chute releases while triggered
 
 
+class MatchRules(StrEnum):
+    """`old`: the match as it was played before the 2026 manual's robot fouls were added. Recordings
+    from then need it: no pause after AUTO, the hub's warning after it went off, the zone line at
+    the middle of its tape, one foul for a robot across the centre line and none between robots."""
+
+    MANUAL = "manual"
+    OLD = "old"
+
+
 class MatchConfig(BaseModel):
     """Match FSM + gating settings (DESIGN §3.7, §4)."""
 
@@ -1510,6 +1517,9 @@ class MatchConfig(BaseModel):
     # True = FMS-parity behavior: every robot runs its `auton` routine through AUTO and
     # human input is locked out until TELEOP (the banner shows the countdown).
     strict_auto_lockout: bool = False
+    rules: MatchRules = MatchRules.MANUAL
+    # The fouls of core/fouls.py. Off, nobody is penalised; `rules = "old"` has its own.
+    fouls: bool = True
 
 
 class OthersConfig(BaseModel):

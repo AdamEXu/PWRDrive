@@ -6,11 +6,12 @@ import math
 
 import numpy as np
 
-from pwrdrive.config.models import Config, ShotPolicy
-from pwrdrive.core import aiming, ballistics
+from pwrdrive.config.models import Config, MatchRules, ShotPolicy
+from pwrdrive.core import aiming, ballistics, fouls
 from pwrdrive.core import model as core_model
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.intake import PathGeometry
+from pwrdrive.core.match import PAUSE_DURATION
 from pwrdrive.dynamics import PowerParams, from_mechanism_config
 
 from . import match_field as mf
@@ -152,7 +153,7 @@ def _field(config: Config, field) -> mg.Field:
     return mg.Field(
         length=float(field.length), width=float(field.width), hub=hub, open_z=s.hub_opening_z,
         open_r=s.opening_radius, exits=exits, exit_way=way,
-        zone=np.array([field.alliance_zone(a) for a in ALLIANCES], float),
+        zone=fouls.alliance_zones(field, config.match.rules is MatchRules.OLD),
         solid=np.array(solid, float), outpost=at, chute_at=at + to * (half + 3 * r), chute_way=to,
         chute_of=np.array([ALLIANCES.index(str(o["alliance"])) for o in posts]),
         chute_r=config.chute.trigger_radius if config.chute.enabled else -1.0,
@@ -182,14 +183,16 @@ def rules(config: Config) -> mg.Rules:
             j_ref=m.impact_j_ref, strikes=max(m.bump_strikes_to_destroy, 1e-6),
             strike_j=max(m.bump_strike_j_ref, 1e-6), mass=config.robot_params.mass,
         ),
-        strict=config.match.strict_auto_lockout,
+        strict=config.match.strict_auto_lockout, old=config.match.rules is MatchRules.OLD,
+        pause=0 if config.match.rules is MatchRules.OLD else _ticks(PAUSE_DURATION),
+        fouls=fouls.rules(config, field),
     )  # fmt: skip
 
 
 def game(w: int, n: int, balls: int) -> mg.Game:
     f, i, b = np.zeros, np.int64, bool
     shape = dict(
-        tick=(i,), began=(i,), running=(b,), clock=(i,), leader=(i,), fuel_auto=(i, 2),
+        tick=(i,), began=(i,), running=(b,), paused=(b,), clock=(i,), leader=(i,), fuel_auto=(i, 2),
         fuel_teleop=(i, 2), fouls=(i, 2), chute=(i, 2, balls), chute_n=(i, 2), chute_wait=(i, 2),
         trigger=(b,), cold=(b,), alliance=(i, n), human=(b, n), auto_idle=(b, n), stores=(b, n),
         ours=(b, n), fouled=(b, n), wrist=(float, n), wrist_v=(float, n), wrist_sp=(float, n),

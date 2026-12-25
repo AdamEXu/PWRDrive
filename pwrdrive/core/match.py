@@ -9,14 +9,16 @@ Two parity targets live in this repo's two scoring modules:
 
 The seam between them ("synthesized game data") also lives here: there is no FMS, so the
 FSM originates what FMS would provide -- it reads AUTO fuel out of `ScoreState`, latches
-it at AUTO-end + 3 s, and synthesizes the SHIFT-1 game-data letter (leader's hub inactive;
-injected-RNG pick on a tie), exactly mirroring `doesGameDataDeactivateUsInShift1`.
+it at AUTO-end + 3 s (the start of TELEOP, manual 6.4.1), and synthesizes the SHIFT-1
+game-data letter (leader's hub inactive; injected-RNG pick on a tie), exactly mirroring
+`doesGameDataDeactivateUsInShift1`.
 
 Time base (DESIGN §3.1): tick-driven at 50 Hz. `update(tick)` advances the machine to
-elapsed enabled time `t = tick * TICK_DT` (0.02 s). No wall clock, no float accumulation:
-time is always derived from the integer tick. Total enabled time is exactly 160 s = AUTO
-20 + TELEOP 140 (8000 ticks; tick 8000 is match-end 0:00). The +3 s assessment windows
-overlap TELEOP -- they are assessment windows, not a timed period.
+elapsed enabled time `t`. No wall clock, no float accumulation: time is always derived from
+the integer tick (0.02 s). Total enabled time is exactly 160 s = AUTO 20 + TELEOP 140.
+Between them the robots are disabled for `PAUSE_DURATION` (manual 6.4), in which AUTO's fuel is
+still counted and `t` stands at 20 s, so the match ends 163 s after it began. `old_rules`
+has no pause: TELEOP follows AUTO at once and AUTO's 3 s window overlaps it.
 
 Purity: stdlib + numpy only. RNG is injected (a `numpy.random.Generator`); this module
 never constructs one.
@@ -53,7 +55,10 @@ ENDGAME_DURATION = 30.0
 TELEOP_DURATION = TRANSITION_DURATION + 4 * SHIFT_DURATION + ENDGAME_DURATION  # 140
 FULL_MATCH_DURATION = AUTO_DURATION + TELEOP_DURATION  # 160
 
-HUB_WARNING_WINDOW = 3.0  # HUD-only: first 3 s of a hub's inactivity (robot_code.md §6).
+# The hub's lights pulse for the 3 s before it goes off (manual Table 5-3). `old_rules`: for the
+# first 3 s after, as the robot code has it (robot_code.md §6).
+HUB_WARNING_WINDOW = 3.0
+PAUSE_DURATION = 3.0  # manual 6.4: the delay between AUTO and TELEOP "for scoring purposes".
 GRACE_WINDOW = 3.0  # Scoring: assessment continues 3 s after deactivate / AUTO / end.
 
 # Teleop-relative phase boundaries, mirroring MatchStatusCalculator (robot_code.md §6):
@@ -88,6 +93,7 @@ _PERIOD_START = {
     Period.SHIFT4: 105.0,
     Period.ENDGAME: 130.0,
 }
+_ORDER = list(_PERIOD_START)
 
 
 # --------------------------------------------------------------------------------------
@@ -106,7 +112,8 @@ class MatchState(enum.Enum):
 
 class HubStatus(enum.Enum):
     """Per-alliance hub status for the HUD (robot_code.md §6). NONE pre/post; BOTH in
-    AUTO/TRANSITION/ENDGAME; ACTIVE / WARNING / INACTIVE during the shifts."""
+    AUTO/TRANSITION/ENDGAME; ACTIVE / INACTIVE during the shifts; WARNING in the 3 s before the
+    hub goes off, when it still scores. `old_rules`: WARNING in the 3 s after."""
 
     HUB_NONE = "HUB_NONE"
     HUB_BOTH = "HUB_BOTH"
@@ -128,6 +135,7 @@ class EventType(enum.Enum):
     FUEL_MISSED = "FUEL_MISSED"
     GAME_DATA_LATCH = "GAME_DATA_LATCH"
     G403_FOUL = "G403_FOUL"
+    FOUL = "FOUL"
     MATCH_END = "MATCH_END"
 
 
@@ -197,8 +205,13 @@ class MatchFSM:
         self,
         rng: np.random.Generator,
         event_tier: EventTier = EventTier.REGIONAL_DISTRICT,
+        old_rules: bool = False,
     ) -> None:
         self._rng = rng
+        self.old_rules = old_rules
+        self.pause = 0.0 if old_rules else PAUSE_DURATION
+        self.end_tick = round((FULL_MATCH_DURATION + self.pause) / TICK_DT)
+        self.paused = False
         self.score = ScoreState(event_tier=event_tier)
 
         # Clock / phase.
@@ -249,6 +262,8 @@ class MatchFSM:
         """HUD hub status for `alliance` at time `t` (robot_code.md §6)."""
         if period is None:
             return HubStatus.HUB_NONE
+        if not self.old_rules and self._goes_off_soon(alliance, period, t):
+            return HubStatus.HUB_WARNING
         if period not in _SHIFT_INACTIVE_IS_LEADER:
             return HubStatus.HUB_BOTH  # AUTO / TRANSITION / ENDGAME.
         inactive = self._hub_inactive_alliance(period)
@@ -259,26 +274,47 @@ class MatchFSM:
         if alliance is not inactive:
             return HubStatus.HUB_ACTIVE
         deact = self._deactivated_at[alliance]
-        if deact is not None and (t - deact) < HUB_WARNING_WINDOW:
+        if self.old_rules and deact is not None and (t - deact) < HUB_WARNING_WINDOW:
             return HubStatus.HUB_WARNING
         return HubStatus.HUB_INACTIVE
+
+    def _goes_off_soon(self, alliance: Alliance, period: Period, t: float) -> bool:
+        if period is Period.ENDGAME:
+            return t >= FULL_MATCH_DURATION - HUB_WARNING_WINDOW
+        if period is Period.AUTO or self._hub_inactive_alliance(period) is alliance:
+            return False
+        after = _ORDER[_ORDER.index(period) + 1]
+        soon = t >= _PERIOD_START[after] - HUB_WARNING_WINDOW
+        return soon and self._hub_inactive_alliance(after) is alliance
+
+    # -- the clock ---------------------------------------------------------------------
+
+    def enabled_time(self, since_start: float) -> float:
+        """Seconds the robots have been enabled, from the seconds since AUTO began."""
+        if self.pause == 0.0 or since_start < AUTO_DURATION:
+            return since_start
+        return max(AUTO_DURATION, round(since_start - self.pause, 9))
+
+    def _in_pause(self, since_start: float) -> bool:
+        return AUTO_DURATION <= since_start < AUTO_DURATION + self.pause
 
     # -- the tick driver ---------------------------------------------------------------
 
     def update(self, tick: int) -> list[MatchEvent]:
-        """Advance the FSM to `tick` (elapsed enabled time = tick * TICK_DT). Returns the
+        """Advance the FSM to `tick`, counted from the start of AUTO. Returns the
         list of events emitted at this tick. Deterministic: same tick sequence + same RNG
         => same event stream. Idempotent is NOT guaranteed -- call once per tick in order.
         """
         self.tick = tick
-        self.t = tick * TICK_DT
-        t = self.t
+        since_start = tick * TICK_DT
+        self.paused = self._in_pause(since_start)
+        self.t = t = self.enabled_time(since_start)
 
         new_events: list[MatchEvent] = []
 
         # Resolve coarse state + fine period at this instant.
-        self.state = resolve_state(t)
-        self.period = resolve_period(t)
+        self.state = MatchState.AUTO if self.paused else resolve_state(t)
+        self.period = Period.AUTO if self.paused else resolve_period(t)
 
         # Update per-alliance hub active flags + record deactivation timestamps.
         inactive = self._hub_inactive_alliance(self.period)
@@ -297,8 +333,8 @@ class MatchFSM:
         if self.state is not MatchState.PRE_MATCH and self._prev_state is MatchState.PRE_MATCH:
             new_events.append(MatchEvent(tick, t, EventType.MATCH_START, data=()))
 
-        # --- game-data latch: at AUTO-end + 3 s (t = 23). The window overlaps TELEOP. ---
-        if not self.game_data_latched and t >= (AUTO_DURATION + GRACE_WINDOW):
+        # --- game-data latch: AUTO-end + 3 s, when AUTO's fuel is counted ---
+        if not self.game_data_latched and since_start >= (AUTO_DURATION + GRACE_WINDOW):
             self._latch_game_data(tick, t, new_events)
 
         # --- period transition events ---
@@ -402,12 +438,13 @@ class MatchFSM:
         return (t_arrival - deact) <= GRACE_WINDOW
 
     def register_fuel_arrival(self, alliance: Alliance, t_arrival: float) -> bool:
-        """Register a fuel ball arriving at `alliance`'s hub at enabled time `t_arrival`.
+        """Register a fuel ball arriving at `alliance`'s hub `t_arrival` seconds after AUTO
+        began, the pause included.
 
         Scores (1 pt) iff the hub is effectively active (active at arrival, or deactivated
         <= 3 s before). Also honours the two end-of-phase grace windows:
           * AUTO 0:00: arrivals <= 3 s after AUTO end count as AUTO fuel (the seam).
-          * match end 0:00: arrivals <= 3 s after 160 s still score (balls in flight).
+          * match end 0:00: arrivals <= 3 s after the end still score (balls in flight).
         Arrivals later than match-end + 3 s never score.
 
         Returns True if scored. Emits a FUEL_SCORED / FUEL_MISSED event.
@@ -416,6 +453,8 @@ class MatchFSM:
         if t_arrival < 0:
             raise ValueError("t_arrival must be non-negative")
 
+        in_auto = t_arrival <= AUTO_DURATION + GRACE_WINDOW
+        t_arrival = self.enabled_time(t_arrival)
         if t_arrival >= FULL_MATCH_DURATION + GRACE_WINDOW:
             # Past the post-match assessment window: never scores.
             self._emit_fuel(alliance, t_arrival, scored=False, period=None, reason="out_of_window")
@@ -424,7 +463,7 @@ class MatchFSM:
         # Period the ball is assessed under. Within the post-match grace window it is
         # assessed as ENDGAME (the last live period); within the post-AUTO grace window an
         # arrival at exactly/just-after t=20 is still AUTO.
-        assess_period = self._assessment_period(t_arrival)
+        assess_period = Period.AUTO if in_auto else self._assessment_period(t_arrival)
 
         scored = self._hub_effectively_active(alliance, t_arrival)
         if scored:
@@ -440,13 +479,8 @@ class MatchFSM:
     def _assessment_period(self, t_arrival: float) -> Period:
         """The period a fuel arrival is *assessed* under, accounting for grace windows.
 
-        A ball arriving within GRACE_WINDOW after AUTO 0:00 counts as AUTO (the seam --
-        in-flight AUTO balls). A ball arriving within GRACE_WINDOW after match end counts
-        as ENDGAME. Otherwise it is the live period at arrival."""
-        # Post-AUTO grace: arrivals in (20, 23] that were launched under AUTO. We attribute
-        # to AUTO for the whole 3 s window after AUTO 0:00.
-        if AUTO_DURATION <= t_arrival <= (AUTO_DURATION + GRACE_WINDOW):
-            return Period.AUTO
+        A ball arriving within GRACE_WINDOW after match end counts as ENDGAME. Otherwise it
+        is the live period at arrival."""
         period = resolve_period(t_arrival)
         if period is not None:
             return period

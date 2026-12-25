@@ -13,7 +13,7 @@ import pytest
 from nt_rig import Client, free_port, until
 from test_fsd_drive import config
 
-from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION
+from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION, PAUSE_DURATION
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Drive, Ended
 from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
@@ -83,7 +83,9 @@ class Live:
         return self
 
     def skip_to(self, seconds: float) -> None:
-        self.m.sim._match_start_tick = self.m.sim._tick - round(seconds * 50) + 3
+        """Three ticks before this time of TELEOP, without driving through what is between."""
+        ticks = round((seconds + PAUSE_DURATION) * 50)
+        self.m.sim._match_start_tick = self.m.sim._tick - ticks + 3
 
     @property
     def engaged(self) -> bool:

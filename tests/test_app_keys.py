@@ -224,7 +224,7 @@ def test_f_fires_a_held_ball_only_with_manual_fire_on():
 
 @box
 def test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op():
-    in_auto, in_teleop, compared, over = 300, 1200, 1250, 8001
+    in_auto, in_teleop, compared, over = 300, 1200, 1250, 8151
 
     def script(app):
         for at in (in_auto, in_teleop):
@@ -235,7 +235,7 @@ def test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op():
         yield from app.tap(pygame.K_m)
         yield compared
 
-    # One physics substep per tick instead of five: the match clock counts ticks, and 8,000 of
+    # One physics substep per tick instead of five: the match clock counts ticks, and 8,150 of
     # them have to pass.
     auton = RobotEntry(name="auton", alliance="blue", start_pose=(2.4, 2.0, 0.0))
     config = box_config(
@@ -248,7 +248,8 @@ def test_m_after_match_over_resets_and_restarts_and_mid_match_is_a_no_op():
     config = config.model_copy(update={"seed": 7})
     app = App().run(config, script, auto_start=True, max_ticks=10_000)
     elapsed = [t.state.match.elapsed for t in app.ticks]
-    assert np.allclose(elapsed[:compared], np.arange(compared) * 0.02, atol=1e-6), (
+    enabled = [min(k, max(1000, k - 150)) for k in range(compared)]
+    assert np.allclose(elapsed[:compared], np.array(enabled) * 0.02, atol=1e-6), (
         "M mid match moved the match clock"
     )
     assert app.match_states(in_auto - 1, in_auto + 1) == [AUTO] * 2

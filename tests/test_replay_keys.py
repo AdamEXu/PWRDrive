@@ -17,7 +17,7 @@ import pygame
 import pytest
 
 import pwrdrive.app.cli as cli
-from pwrdrive.config.models import Config, FuelConfig, RenderConfig, RobotEntry
+from pwrdrive.config.models import Config, FuelConfig, MatchConfig, RenderConfig, RobotEntry
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.record.reader import SessionReader
 from pwrdrive.record.writer import ParquetRecorder
@@ -49,6 +49,7 @@ def recording(tmp_path_factory) -> Path:
     config = Config(
         fuel=FuelConfig(pool_size=1, depot_count=0, chute_count=0, preload=0),
         render=RenderConfig(width=W, height=H),
+        match=MatchConfig(rules="old"),
         robots=(RobotEntry(name="r0", start_pose=(6.4, 1.0, 0.0)),),
     )
     path = tmp_path_factory.mktemp("replay") / "match.parquet"

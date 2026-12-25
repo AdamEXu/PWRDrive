@@ -12,7 +12,7 @@ import pytest
 from pwrdrive.config.models import Config, RobotEntry, ShootingConfig, ShotPolicy
 from pwrdrive.core import ballistics
 from pwrdrive.core.intake import PathState
-from pwrdrive.core.match import MatchFSM
+from pwrdrive.core.match import AUTO_DURATION, PAUSE_DURATION, MatchFSM
 from pwrdrive.core.scoring import Alliance
 from pwrdrive.core.shooting import ShotEvent
 from pwrdrive.core.sim import Controls, Sim
@@ -164,7 +164,8 @@ def at(side: str, elapsed: float, off_first: bool, seed: int = 5) -> Rig:
     rig = Rig(seed, no_jams(alone(side)))
     fsm = rig.sim._fsm
     fsm.game_data, fsm.game_data_latched = "RB"[(side == "blue") == off_first], True
-    rig.sim._match_start_tick -= round(elapsed * 50)
+    pause = PAUSE_DURATION if elapsed > AUTO_DURATION else 0.0
+    rig.sim._match_start_tick -= round((elapsed + pause) * 50)
     rig.step()
     assert rig.pilot.engage(rig.state) == ""
     return rig

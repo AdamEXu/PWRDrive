@@ -4,7 +4,12 @@ Part-1 parity target is `MatchStatusCalculator` (robot_code.md §6/§7); the tim
 grace facts are cited from the manual (`docs/ground_truth/manual.md`). Tests exercise every
 period boundary tick, both game-data values plus the tie path (injected RNG), the 3 s grace
 windows, the AUTO latch of in-flight balls, and determinism of the event stream.
+
+These hold the clock of recordings from before the pause between AUTO and TELEOP, `old_rules`.
+The clock of the 2026 manual is in `test_match_clock.py`.
 """
+
+from functools import partial
 
 import numpy as np
 import pytest
@@ -17,12 +22,14 @@ from pwrdrive.core.match import (
     TICK_DT,
     EventType,
     HubStatus,
-    MatchFSM,
     MatchState,
     resolve_period,
     resolve_state,
 )
+from pwrdrive.core.match import MatchFSM as AnyMatchFSM
 from pwrdrive.core.scoring import Alliance, EventTier, Period
+
+MatchFSM = partial(AnyMatchFSM, old_rules=True)
 
 R = Alliance.RED
 B = Alliance.BLUE
