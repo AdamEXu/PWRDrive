@@ -555,10 +555,12 @@ class SimRobot:
         if k is not None:
             track = self.listed.get(k.robot, c.NO_TRACK) if k.robot else c.NO_TRACK
             meta = c.PathMeta(k.x, k.y, k.kind, self.safety, track, k.t, disagree)
-        raw = points if w.mode == Mode.AUTO else w.predict(filtered=False)
+        raw = None
+        if self.on_raw_path is not None:
+            raw = points if w.mode == Mode.AUTO else w.predict(filtered=False)
         self._send_path(stamp, c.pack_path(points), meta, raw)
 
-    def _send_path(self, stamp: int, path: bytes, meta: c.PathMeta, raw: np.ndarray) -> None:
+    def _send_path(self, stamp: int, path: bytes, meta: c.PathMeta, raw: np.ndarray | None) -> None:
         self.pub.path.set(path, stamp)
         self.pub.meta.set(c.pack_meta(meta), stamp)
         self.safety = Safety.NONE
