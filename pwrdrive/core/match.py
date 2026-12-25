@@ -10,7 +10,8 @@ Two parity targets live in this repo's two scoring modules:
 The seam between them ("synthesized game data") also lives here: there is no FMS, so the
 FSM originates what FMS would provide -- it reads AUTO fuel out of `ScoreState`, latches
 it at AUTO-end + 3 s (the start of TELEOP, manual 6.4.1), and synthesizes the SHIFT-1
-game-data letter (leader's hub inactive; injected-RNG pick on a tie), exactly mirroring `doesGameDataDeactivateUsInShift1`.
+game-data letter (leader's hub inactive; injected-RNG pick on a tie), exactly mirroring
+`doesGameDataDeactivateUsInShift1`.
 
 Time base (DESIGN §3.1): tick-driven at 50 Hz. `update(tick)` advances the machine to
 elapsed enabled time `t`. No wall clock, no float accumulation: time is always derived from

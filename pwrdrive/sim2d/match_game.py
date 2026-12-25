@@ -79,7 +79,9 @@ Power = namedtuple(
     "roller inrush inrush_s index setpoint ramp tau decay loss limit climber standing scale",
 )
 Damage = namedtuple("Damage", "v_free v_ref j_ref strikes strike_j mass")
-Rules = namedtuple("Rules", "intake ours arm shooter launch field power damage strict old pause fouls")
+Rules = namedtuple(
+    "Rules", "intake ours arm shooter launch field power damage strict old pause fouls"
+)
 
 
 # --- the clock --------------------------------------------------------------------------
