@@ -3,7 +3,8 @@
     sim = MatchSim(config, worlds=1024)          # the robots, balls and rules of a `Config`
     sim.reset(seed=0)                            # stages the balls and lets them settle
     sim.start()                                  # the match clock runs from here
-    sim.command.chassis[:] = ...                # (worlds, robots, 3), field-relative, m/s and rad/s
+    sim.scripted()                               # commands of the robots with a scripted driver
+    sim.command.chassis[:, 0] = ...             # (worlds, robots, 3), field-relative, m/s and rad/s
     sim.step()
 
 Everything is in plain arrays by world: `state.pose`, `bots`, `balls.pos`, `game`. The driving-only
@@ -22,6 +23,7 @@ from . import match_config as mc
 from . import match_drivers as md
 from . import match_field as mf
 from . import match_game as mg
+from . import match_others as mo
 from . import match_physics as mp
 from . import physics as ph
 from .bumpers import IDLE_AMPS, motor
@@ -139,6 +141,10 @@ class MatchSim:
         )  # fmt: skip
         self.held, self._all = np.full(r, -1, np.int64), np.ones(worlds, bool)
         self.plan, self.script = md.plan(config), md.script(worlds, max(n, 1))
+        self.driven = np.zeros(r, bool)
+        play = ("scripted", "idle") if config.others.strength > 0.0 else ("scripted",)
+        self.driven[:, :n] = [e.control.value in play for e in config.robots]
+        self.others = mo.Others(self) if config.others.strength > 0.0 else None
         g = self.game
         for i, e in enumerate(config.robots):
             g.alliance[:, i] = mc.ALLIANCES.index(str(e.alliance.value))
@@ -177,6 +183,8 @@ class MatchSim:
         self.script.start_y[at], self.script.last[at] = np.nan, -1
         for a in (self.script.stall, self.script.nudge, self.script.unclog):
             a[at] = 0
+        if self.others is not None:
+            self.others.deal(at)
         self.command.chassis[at] = 0.0
         self.command.arm[at], self.command.aim[at] = -1, np.nan
         for a in (self.command.intake, self.command.extake, self.command.shoot):
@@ -255,8 +263,13 @@ class MatchSim:
         G.running[which], G.began[which] = True, G.tick[which]
         self.release(which)
 
-    def scripted(self, who) -> None:
-        """Commands of the scripted drivers for the robots `who` (worlds, robots)."""
+    def scripted(self, who=None) -> None:
+        """Commands of the scripted drivers, once a tick: those of `others` if the config gives them
+        a strength, else the simple ones. `who` (worlds, robots): all that are `driven`."""
+        who = self.driven if who is None else who
+        if self.others is not None:
+            self._each(mo.drive_part, *self.others.parts(), who)
+            return
         self._each(md.drive_part, self.state, self.balls, self.game, self.plan, self.script,
                    self.command, who)  # fmt: skip
 
@@ -308,6 +321,8 @@ class MatchSim:
                  self.script, *self.work]  # fmt: skip
         for part in parts:
             total += sum(a.nbytes for a in part if isinstance(a, np.ndarray))
+        if self.others is not None:
+            total += self.others.nbytes()
         return total
 
 

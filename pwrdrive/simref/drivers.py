@@ -30,9 +30,12 @@ def config_of(scenario: Scenario):
     )
     base = Config()
     match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True)
+    which = scenario.ours[0] if len(scenario.ours) == 1 else scenario.ours
     return base.model_copy(
         update=dict(
             robots=robots,
+            our_intake=base.our_intake.model_copy(update={"robot": which}),
+            our_shooter=base.our_shooter.model_copy(update={"robot": which}),
             match=base.match.model_copy(update=match),
             shooting=base.shooting.model_copy(update={"manual_fire": scenario.trigger}),
             render=base.render.model_copy(update={"meshes": False}),

@@ -74,10 +74,12 @@
 # jam_shover_rate = 0.08  # ) driven into the chain, or X = Unclog, gets it moving again.
 
 # --- Our robot's own shooter (core/shooter.py, docs/our_intake.md) -----------------------
-# Robot 0 only, over what [shooting] and [shooter] say. Its feed is [our_intake] lane_speed and
-# turret_feed: 0.5 s to the launch, 4.6 balls/s from a full supply (that rate is assumed).
+# Only for the robots `robot` names, over what [shooting] and [shooter] say. Its feed is
+# [our_intake] lane_speed and turret_feed: 0.5 s to the launch, 4.6 balls/s from a full supply
+# (that rate is assumed). For several robots like ours give both sections the same list.
 # [our_shooter]
 # enabled = true          # false = the shooter every other robot has
+# robot = 0               # or a list such as [0, 3, 4]
 # turret_offset = [-0.007431, -0.004719, 0.250]  # the ball leaves 0.50 m above the carpet ...
 # muzzle_radius = 0.02    # ... and 0.02 m ahead of the turret's axis
 # max_rate = 30.0         # rad/s
