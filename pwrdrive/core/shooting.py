@@ -92,6 +92,7 @@ class ShotResult(enum.Enum):
 
 
 LID_REACH = 0.05  # m above a ball that rests on the opening, more than it falls in a tick
+NOBODY = -1  # the robot of a ball that fell into a hub without being shot
 CROSSING_S = 0.1  # s of driving out of our zone that a launch at the hub leaves room for
 AT_HUB_M = 1.0  # m from the middle of the hub: a point aimed at this near is a shot at the hub
 
@@ -465,9 +466,10 @@ class ShootingSystem:
         for fl in self._flights:
             if fl.recirc_tick is not None and tick >= fl.recirc_tick:
                 self._recirculate(data, fl, rng)
-                events.append(
-                    ShotEvent(tick, fl.robot, "RECIRC", data=(fl.ball, fl.alliance.value))
-                )
+                if fl.robot != NOBODY:
+                    events.append(
+                        ShotEvent(tick, fl.robot, "RECIRC", data=(fl.ball, fl.alliance.value))
+                    )
             elif not fl.done:
                 still.append(fl)
         self._flights = still
@@ -563,24 +565,36 @@ class ShootingSystem:
         match_running: bool,
         match_start_tick: int,
     ) -> list[ShotEvent]:
-        """Shots that struck something and then dropped into a hub's opening, whoever's it is."""
+        """Balls that dropped into a hub's opening, whoever's it is. One that was a shot which
+        struck something may still score."""
         events = []
         rim = self._sc.hub_opening_z
-        for ball, shot in list(self._loose.items()):
-            if self._fuel.state[ball] != FuelState.IN_PLAY:
-                del self._loose[ball]
-                continue
-            q = self._fuel.qpos_slice(ball).start
-            x, y, z = data.qpos[q : q + 3]
-            if not rim < z < rim + self._radius + LID_REACH:
-                continue
+        in_play = self._fuel.state == FuelState.IN_PLAY
+        for ball in [b for b in self._loose if not in_play[b]]:
+            del self._loose[ball]
+        height = self._fuel.positions(data)[:, 2]
+        above = in_play & (height > rim) & (height < rim + self._radius + LID_REACH)
+        for ball in map(int, np.flatnonzero(above)):
+            x, y, _ = self._fuel.positions(data)[ball]
             for alliance in (Alliance.BLUE, Alliance.RED):
                 name = "blue" if alliance is Alliance.BLUE else "red"
                 cx, cy, _ = self._field.hub_opening_center(name, rim)
                 if not strikes.in_hexagon(x - cx, y - cy, self._flat):
                     continue
-                del self._loose[ball]
+                shot = self._loose.pop(ball, None)
                 self._fuel.drop_in(data, ball)
+                if shot is None:
+                    shot = _Flight(
+                        ball=ball,
+                        robot=NOBODY,
+                        alliance=alliance,
+                        alliance_name=name,
+                        p0=np.array([x, y, rim]),
+                        v0=np.zeros(3),
+                        launch_tick=tick,
+                        score=False,
+                        match_start_tick=-1,
+                    )
                 fl = _Flight(
                     ball=ball,
                     robot=shot.robot,
@@ -593,7 +607,9 @@ class ShootingSystem:
                     match_start_tick=match_start_tick if match_running else -1,
                     arrival_tick=tick,
                 )
-                events.append(self._arrive(tick, fl, fsm))
+                arrival = self._arrive(tick, fl, fsm)
+                if fl.robot != NOBODY:
+                    events.append(arrival)
                 self._flights.append(fl)
                 break
         return events

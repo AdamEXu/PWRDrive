@@ -8,12 +8,15 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config, RobotEntry
+from pwrdrive.control.scripted import ScriptedSource
 from pwrdrive.core import strikes
 from pwrdrive.core.model import build_model, load_field
 from pwrdrive.core.sim import Sim
+from pwrdrive.sim2d.match import MatchSim
 from pwrdrive.sim2d.simref import Sim2d
 from pwrdrive.simref.api import FIELD, FLYING, IN_HUB, WAITING, run
 from pwrdrive.simref.behaviours.base import ball, go, scenario
+from pwrdrive.simref.drivers import config_of
 from pwrdrive.simref.mujoco_sim import MujocoSim
 from pwrdrive.simref.scenario import ARM_DOWN, ARM_MID, ARM_UP, AT_MUZZLE, Robot
 
@@ -196,6 +199,34 @@ def test_the_opening_lets_balls_in_from_above_only(side):
     falls_in = met(0.9, 0.3, 3.0, 0.5)
     t = (0.5 + math.sqrt(0.5**2 + 2 * 9.81 * 0.3)) / 9.81
     assert falls_in < 0.0 or falls_in >= t - 1e-6
+
+
+@pytest.mark.parametrize("hub", (HUB, (16.541 - HUB[0], HUB[1])), ids=("blue", "red"))
+def test_a_ball_nobody_shot_that_falls_into_a_hub_comes_back_and_scores_nothing(both, hub):
+    robot = Robot("blue", (8.0, 1.0, 0.0))
+    s = scenario(200, [robot], balls=[ball(*hub, 2.4)], match="running")
+    for rec in both(s):
+        assert [(c.was, c.now) for c in rec.changes] == [(FIELD, IN_HUB), (IN_HUB, FIELD)]
+        assert (rec.points[-1] == 0).all() and rec.ball_pos[-1, 0, 2] < 0.2
+
+
+def test_a_scripted_robot_turns_round_again_after_a_reset():
+    line = scenario(1, [Robot("blue", (3.55, 5.6, math.pi), drive="script")])
+    config = config_of(line)
+    sim = MatchSim(config, 1, 1)
+    source = ScriptedSource(config.robot_params, "blue", config.field_file)
+    for _ in range(2):
+        sim.reset(np.array([[2.4, 5.6, math.pi]]), 0, stage=False)
+        sim.start()
+        source.reset()
+        turns = []
+        for _ in range(100):
+            sim.scripted(np.ones((1, 1), bool))
+            turns.append(abs(sim.command.chassis[0, 0, 2]))
+            sim.step()
+        assert max(turns) > 1.0 and abs(sim.state.pose[0, 0, 2]) < 0.2
+        assert source._turn.omega(2.4, math.pi) != 0.0
+        assert source._turn.omega(2.4, 0.0) == 0.0
 
 
 def test_robots_start_with_their_bumpers_over_the_line_and_touch_nothing():

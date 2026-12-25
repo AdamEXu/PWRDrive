@@ -128,6 +128,9 @@ class ScriptedSource:
         self._spot = _shoot_spot(alliance, field_file)
         self._turn = HomeTurn(alliance, field_file)
 
+    def reset(self) -> None:
+        self._turn.reset()
+
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
 

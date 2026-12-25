@@ -193,6 +193,7 @@ class MatchSim:
         for a in (G.wrist, G.wrist_sp, G.wrist_cmd):
             a[at] = self.rules.arm.u_bottom
         self.script.start_y[at], self.script.last[at] = np.nan, -1
+        self.script.turn[at] = -1
         for a in (self.script.stall, self.script.nudge, self.script.unclog):
             a[at] = 0
         if self.others is not None:

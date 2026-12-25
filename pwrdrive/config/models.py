@@ -1324,8 +1324,8 @@ class MechanismConfig(BaseModel):
     # DERIVED from this model: the unit `bump_strikes_to_destroy` counts, the normal impulse of
     # one full-command crossing at BOTTOM on the bump of rebuilt_2026.toml with the old intake.
     # On the corrected bump our intake takes 25 N.s at a 3.5 m/s command and 124 at 1.0
-    # (scripts/sim/bump_census.py --intake), and the rate the unit stands for holds: four
-    # crossings leave the arm alive, six do not.
+    # (scripts/sim/bump_census.py --intake --field 2026_v2), and the rate the unit
+    # stands for holds: four crossings leave the arm alive, six do not.
     bump_strike_j_ref: float = 60.0  # N.s
 
 

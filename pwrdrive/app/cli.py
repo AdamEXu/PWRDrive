@@ -324,11 +324,11 @@ def _primary_auton_name(config: Config) -> str | None:
     return config.robots[0].auton_routine
 
 
-def _reset_auton(auton_sources: list[ControlSource | None]) -> None:
-    """Re-arm every auton source (called when the sim resets, so nudge/stall state is
+def _reset_scripts(sources: list[ControlSource | None]) -> None:
+    """Re-arm every scripted source (called when the sim resets, so nudge/stall state is
     cleared and the routine is a fresh, deterministic function of the new run)."""
-    for src in auton_sources:
-        if src is not None and hasattr(src, "reset"):
+    for src in sources:
+        if isinstance(src, (AutonShootSource, ScriptedSource)):
             src.reset()
 
 
@@ -1191,7 +1191,7 @@ def run_windowed(
                         # (start_match no-ops post-match, so re-arm via a fresh reset first).
                         if state.match.match_state == 3:  # POST-MATCH
                             state = sim.reset(config.seed)
-                            _reset_auton(auton_sources)
+                            _reset_scripts([*sources, *auton_sources])
                             shots.reset()
                             if self_driving is not None:
                                 self_driving.reset()
@@ -1203,7 +1203,7 @@ def run_windowed(
                         # Full reset: reseed back to PRE-MATCH (re-arms M). Deterministic —
                         # same seed+config reproduces the run bit-for-bit (DESIGN §3.1).
                         state = sim.reset(config.seed)
-                        _reset_auton(auton_sources)
+                        _reset_scripts([*sources, *auton_sources])
                         shots.reset()
                         if self_driving is not None:
                             self_driving.reset()
