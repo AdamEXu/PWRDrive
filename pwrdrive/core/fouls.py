@@ -447,6 +447,8 @@ def _shoves(J, Z, w, n, alliance, pose, vel, cmd, touch):
 
 # --- damage ------------------------------------------------------------------------------------
 
+HIT_TICKS = 3  # a hit on an arm is over by then, and what still pushes is the robot leaning
+
 
 @njit
 def _would_hit(J, Z, w, r, v, pose, arm, first, vx, vy, moves):

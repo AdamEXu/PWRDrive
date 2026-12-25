@@ -295,7 +295,7 @@ class MatchSim:
     def _physics(self, which, ticks: int, driven: bool) -> None:
         self._each(mp.tick_part, self.state, self.plant, self.motor, self.bots, self.balls,
                    self.scene, self.body, self.command.gated, self.held, which, ticks,
-                   driven)  # fmt: skip
+                   driven, self.rules.old)  # fmt: skip
 
     def _each(self, part, *args) -> None:
         """Run a kernel over all worlds. Numba's own parallel loops take no nested structures."""

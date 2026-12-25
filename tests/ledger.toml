@@ -1749,7 +1749,7 @@ existing = [
 id = "PHY-23"
 class = "EXISTING"
 classification = "PRESERVE"
-capability = "Intake damage: hits above 1.2 m/s closing speed add damage in [0, 1]; at 1.0 the intake is flagged destroyed. Signal only, the intake keeps working"
+capability = "Intake damage: hits above 1.2 m/s closing speed add damage in [0, 1]; at 1.0 the intake is flagged destroyed and takes in no more balls until the reset"
 impl = [
   "pwrdrive/core/sim.py:1278",
   "pwrdrive/core/sim.py:1323",
@@ -3818,7 +3818,7 @@ PHY-22 = [
 PHY-23 = [
   "tests/test_audit_phy.py::test_damage_of_a_hit_grows_with_the_square_of_the_speed_above_1_2",
   "tests/test_audit_phy.py::test_the_intake_is_destroyed_at_1_0_and_not_before",
-  "tests/test_audit_phy.py::test_a_destroyed_intake_still_picks_up_a_ball",
+  "tests/test_audit_phy.py::test_only_a_whole_intake_picks_up_a_ball",
   "tests/test_audit_phy.py::test_a_hit_counts_the_speed_of_the_robot_that_comes_in",
 ]
 PHY-24 = [

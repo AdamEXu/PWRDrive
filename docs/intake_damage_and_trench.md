@@ -438,7 +438,7 @@ one. Three routes, cheapest first:
    Three runs, under two minutes of robot time. Look for the speed at which
    `WristPosition` moves without a setpoint change (the arm deflecting).
 
-Until one of those lands, ship `v_ref = 3.0` and put it in config with a comment saying it
+Until one of those lands (3.6 has what is in use now), ship `v_ref = 3.0` and put it in config with a comment saying it
 is unmeasured. Do not bury the guess in code.
 
 ### 3.5 Also fix, while in there
@@ -449,6 +449,61 @@ is unmeasured. Do not bury the guess in code.
   `deployed` is inferred as "intaking or holding fuel" (`sim.py:1096`); once the wrist is a
   commanded state (§4.1) the gate is `u < u_safe`, and a *retracted* intake should be
   correspondingly harder to damage — which is the entire point of having a TOP position.
+
+### 3.6 As built: what a hit does, how often it breaks, and what a break does
+
+This replaces the constants of 3.3. `match.rules = "old"` keeps those, with the impulse read from the
+last physics step of a tick, and an intake that works on when destroyed, for recordings from then.
+
+**One hit.** The impulse is summed over every physics step of its first three ticks. By then a hit is
+over, and what still pushes is the robot leaning. Damage is
+
+    ((v_n - 1.2) / (v_break - 1.2))^2 * min(1, J / (57 kg * v_break)),   0 below 1.2 m/s
+
+Square hits, 12 moments within a tick, both fields and both simulators, least to most damage. The
+two simulators and the two fields agree to 0.002 at every speed.
+
+| hit at | wall, old reading | wall, now | robot, old reading | robot, now |
+|--:|--:|--:|--:|--:|
+| 1.0 m/s | 0 | 0 | 0 | 0 |
+| 1.5 m/s | 0.00 to 0.03 | 0.02 | 0.01 to 0.02 | 0.01 |
+| 2.0 m/s | 0.00 to 0.20 | 0.18 to 0.19 | 0.06 to 0.17 | 0.11 to 0.12 |
+| 2.5 m/s | 0.00 to 0.52 | 0.57 to 0.62 | 0.17 to 0.52 | 0.33 to 0.36 |
+| 3.0 m/s | 0.00 to 1 | 1 | 0.24 to 1 | 0.63 to 0.68 |
+| 3.5 m/s | 0.00 to 1 | 1 | 0.26 to 1 | 0.72 to 0.76 |
+| 4.3 m/s | 0.47 to 1 | 1 | 0.30 to 1 | 0.86 to 0.93 |
+| 4.8 m/s | 0.51 to 1 | 1 | 0.32 to 1 | 0.94 to 1 |
+
+The old columns have the old `v_ref` of 3.0. A hit on a robot brings about 0.6 of the impulse.
+
+**`v_break` = 2.85 m/s is a GUESS**, set to a rate. The only evidence is the report that the arm
+breaks about once a competition. ASSUMED: a competition is 12 matches, and our drivers bump into
+things as the scripted ones do at strength 0.5. In 240 matches of the 2D sim with six of them, in
+which every hit was written down and nothing broke:
+
+| `v_break`, m/s | robots whose intake would break in a match |
+|--:|--:|
+| 2.6 | 18.7% [16.7, 20.8] |
+| 2.8 | 10.0% [8.4, 11.7] |
+| **2.85, in use** | **8.1% [6.7, 9.5]** |
+| 2.9 | 6.8% [5.5, 8.1] |
+| 3.0 | 4.7% [3.6, 5.8] |
+| 3.5 | 0.5% [0.1, 0.9] |
+
+Played as it is on 240 other seeds, 9.1% [7.6, 10.6] break in 2D. In 46 matches in MuJoCo, hits
+written down in the same way, it is 8.0% [4.7, 12.0], and 6.2% [3.6, 9.1] in 2D on the same seeds.
+One in 12 is 8.3%. Intervals are 95%, over matches.
+How hard they drive matters most: in 48 matches each, 0.7% [0, 1.7] at strength 0.2 and 19%
+[15, 24] at 1.0.
+
+**Hits add up.** A break takes 3 to 6 hits that count, the hardest one of 2.3 to 3.5 m/s. Hits that
+do less than 0.1 each make up 5% of it: ordinary bumps do not break an arm, a few hard ones do. A
+hit under 1.2 m/s does nothing, however often. Without adding up, the same rate needs an arm that
+one hit of about 2.3 m/s destroys and one of 2.2 leaves as new, which is harder to believe.
+
+**After a break** the intake takes in, lets out and stirs no ball until the reset. The arm still
+moves, and balls inside still go to the shooter. Self-driving shoots them, then parks in the corner
+of its own zone. Standing in an opponent's way was tried: no measurable effect, and fouls.
 
 ---
 
