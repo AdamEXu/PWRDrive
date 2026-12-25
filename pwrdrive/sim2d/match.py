@@ -63,7 +63,8 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
         arm_pos=f((w, r, 3)), arm_axis=f((w, r, 3)), arm_on=np.ones((w, r), bool),
         wheel_l=f((w, r, 4)), ours=f((w, r), bool), roller=f((w, r, 2)), roller_at=f((w, r, 3)),
         roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), pairs=f((w, r, r), bool),
-        hits=f((w, mp.MAX_HITS, 8)), hits_i=f((w, mp.MAX_HITS, 5), np.int64), hits_n=f(w, np.int64), was_pos=f((w, r, 3)),
+        hits=f((w, mp.MAX_HITS, 8)), hits_i=f((w, mp.MAX_HITS, 5), np.int64),
+        hits_n=f(w, np.int64), was_pos=f((w, r, 3)),
         was_quat=f((w, r, 4)), was_vel=f((w, r, 3)), was_spin=f((w, r, 3)),
     )  # fmt: skip
     fuel = mp.Balls(

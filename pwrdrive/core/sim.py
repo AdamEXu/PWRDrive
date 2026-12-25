@@ -1292,8 +1292,8 @@ class Sim:
 
     def _check_g403(self) -> None:
         """What `match.rules = "old"` has of G403 (DESIGN §3.7, manual G403). During AUTO, a robot
-        whose bumper box is FULLY across the center line onto the OPPONENT's side is a MAJOR foul: 15 points
-        credited to the opponent (of the crossing robot), once per robot per AUTO.
+        whose bumper box is FULLY across the center line onto the OPPONENT's side is a MAJOR
+        foul: 15 points credited to the opponent (of the crossing robot), once per robot per AUTO.
 
         "Fully past" uses the robot's rotated-bumper world AABB: a BLUE robot (own side is
         low x) is fully past when its AABB x-min > center_x; a RED robot (own side is high x)
