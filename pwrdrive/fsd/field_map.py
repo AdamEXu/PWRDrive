@@ -305,9 +305,13 @@ class FieldMap:
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
         self.static = _static_cost(self.clear, self.kind)
-        self.part = parts(self.clear >= FITS, self.kind != STRUCTURE)
         self.roomy = self.clear >= STAND
-        self.stands = _stands(self.clear)
+        free, passable = self.clear >= FITS, self.kind != STRUCTURE
+        part = parts(free, passable)
+        # Clearance is a circle's, so it also finds room between posts closer than the bumpers.
+        self.pocket = ~np.isin(part, part[self.roomy])
+        self.part = parts(free & ~self.pocket, passable)
+        self.stands = _stands(self.clear) & ~self.pocket
 
     def cell(self, x: float, y: float) -> tuple[int, int]:
         """The cell of a point, or the nearest one that is not inside a structure."""
@@ -333,7 +337,9 @@ class FieldMap:
 
     def can_get_to(self, at: tuple[float, float], start: tuple[float, float]) -> bool:
         """Whether a robot at `start` can get to a point and stand there."""
-        return self.clearance(*at) >= FITS and self._part(*at) == self._part(*start)
+        if self.clearance(*at) < FITS or self.pocket[self.cell(*at)]:
+            return False
+        return self._part(*at) == self._part(*start)
 
     def make_room(
         self, x: float, y: float, start: tuple[float, float], turning: bool = False
