@@ -893,8 +893,9 @@ class Pilot:
                     side = self._leaving or to or side
                 if self._perched >= PERCHED_TICKS:
                     # Only wheels on the side the centre lies on touch a ramp, and they push the
-                    # robot off no other way.
-                    side = math.copysign(1.0, x - middle)
+                    # robot off no other way, whoever stands there.
+                    self._leaving = math.copysign(1.0, x - middle)
+                    return self._leaving
                 ahead = robots[np.abs(robots[:, 1] - y) < 0.8, 0] - x
                 taken = [bool(((s * ahead > 0.0) & (s * ahead < 1.4)).any()) for s in (side, -side)]
                 self._leaving = -side if taken[0] and not taken[1] else side

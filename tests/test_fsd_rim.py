@@ -12,6 +12,7 @@ from test_fsd_rules import SIDES, at, ours
 
 from pwrdrive.core import aiming
 from pwrdrive.fsd.goals import Plan
+from pwrdrive.fsd.pilot import PERCHED_TICKS
 
 pytestmark = [pytest.mark.build("box"), pytest.mark.field("2026_v2")]
 
@@ -65,6 +66,15 @@ def test_astride_the_crest_it_leaves_the_way_it_leans(rig, lean):
             assert (x > crest) == (lean > 0.0)
             return
     pytest.fail(f"still on the bump, at {x:.2f}")
+
+
+@pytest.mark.parametrize("lean", (-0.03, 0.03))
+def test_a_robot_in_the_way_does_not_turn_it_back_onto_the_crest(rig, lean):
+    x, y, _ = ours(rig.side, 4.6256 + lean, 5.6)
+    down = math.copysign(1.0, x - ours(rig.side, 4.6256, 5.6)[0])
+    there = np.array([[x + 1.2 * down, y, 0.0, 0.0, 0.0]])
+    rig.pilot._perched = PERCHED_TICKS
+    assert rig.pilot._off_bump(x, y, 0.0, there) == down
 
 
 @pytest.mark.parametrize("pose", ((0.89, 5.4, 1.52), (0.81, 5.68, -0.12), (0.67, 6.29, -1.09)))
