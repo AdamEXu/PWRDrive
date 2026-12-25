@@ -26,6 +26,7 @@ from pwrdrive.core import drivetrain
 from pwrdrive.core.drivetrain import (
     _EPS_V,
     _MIN_GROUND_NZ,
+    _RAY_GROUPS,
     _RAY_START_H,
     _SUPPORT_TAPER,
     _TREAD_TOUCH,
@@ -133,8 +134,8 @@ def _rays(model, data, d, bodies, xpos, xmat, probes, body_of, support):
             start[0] = p[0] + r[0] * lx + r[1] * ly + r[2] * lz
             start[1] = p[1] + r[3] * lx + r[4] * ly + r[5] * lz
             start[2] = p[2] + r[6] * lx + r[7] * ly + r[8] * lz + _RAY_START_H
-            far = _mj_ray(model, data, start.ctypes, down.ctypes, null, 1, bodies[i], hit.ctypes,
-                          null)  # fmt: skip
+            far = _mj_ray(model, data, start.ctypes, down.ctypes, _RAY_GROUPS.ctypes, 1, bodies[i],
+                          hit.ctypes, null)  # fmt: skip
             if far < 0.0 or hit[0] < 0 or body_of[hit[0]] >= d.first_fuel:
                 support[i, k] = 0.0
             else:

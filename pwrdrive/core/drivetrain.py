@@ -49,7 +49,7 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
-from pwrdrive.core.model import frame_drag_mu
+from pwrdrive.core.model import VISUAL_GROUP, frame_drag_mu
 from pwrdrive.core.randomize import DomainSample, nominal
 from pwrdrive.dynamics import (
     ModuleBankOutput,
@@ -130,6 +130,8 @@ _SUPPORT_TAPER = 0.005
 # crest, 0.0254 m DEPOT curb), under the 0.5652 m TRENCH ceiling.
 _RAY_START_H = 0.35
 _RAY_DOWN = np.array([0.0, 0.0, -1.0])
+# The CAD meshes of the robot itself are on child bodies, which `bodyexclude` lets through.
+_RAY_GROUPS = np.array([g != VISUAL_GROUP for g in range(mujoco.mjNGROUP)], np.uint8)
 # Below this contact-normal z a contact is a WALL: no vertical support, no traction. A
 # 15 deg BUMP ramp reads 0.966, a 45 deg face 0.707.
 _MIN_GROUND_NZ = 0.5
@@ -1050,7 +1052,7 @@ class SwerveDrivetrain:
             pnt[1] = pos[1] + rot[3] * lx + rot[4] * ly + rot[5] * lz
             pnt[2] = pos[2] + rot[6] * lx + rot[7] * ly + rot[8] * lz + _RAY_START_H
             gid = self._ray_gid
-            dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)
+            dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, _RAY_GROUPS, 1, body_id, gid)
             hit = int(gid[0])
             if dist < 0.0 or hit < 0 or self._model.geom_bodyid[hit] >= self._first_fuel_body:
                 out[k] = math.inf
