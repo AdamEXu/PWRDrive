@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+import ntcore
 import numpy as np
 
 from pwrdrive.control.flightstick import FlightstickSource
@@ -62,6 +63,8 @@ class Rules(FsdController):
         asked = asked_for(cmd)
         if self._kept(asked, inp):
             return Ack.APPLIED
+        if self._late(cmd, out):
+            return Ack.NOT_ALLOWED
         self._engage(Trip.GOTO_THEN_STOP, asked, self._fitted(asked), Source.CMD, out)
         return Ack.APPLIED
 
@@ -244,6 +247,7 @@ class Switch:
             engage_pressed=engage,
             cancel_pressed=cancel,
             stance_nudge=trim.stance,
+            nt_now=ntcore._now(),
         )
         self.asked = self.interrupted = False
         self.step = rules.step(inputs, self.inbox())
@@ -274,7 +278,9 @@ class Switch:
             why = "the robot has tipped over" if tipped and base == Drive.HUMAN else (
                 "AUTO runs its own routine" if base == Drive.AUTO else "the robot is disabled"
             )  # fmt: skip
-            self.said.append(f"self-driving refused: {why}")
+            late = base == Drive.HUMAN and not tipped
+            self.said.append("goal refused: it was sent before you took over or cancelled" if late
+                             else f"self-driving refused: {why}")  # fmt: skip
         if self.step.engaged and self.rules.engaged:
             self.said.append("self-driving ON")
 

@@ -202,7 +202,7 @@ class DashFeed:
         """The commands for self-driving that came since the last tick. The rest is answered."""
         out = []
         for v in self.cmd.readQueue():
-            checked = self.commands.check(list(v.value), ())
+            checked = self.commands.check(list(v.value), (), v.time)
             if isinstance(checked, Command) and checked.name in c.FSD_COMMANDS:
                 out.append(checked)
             elif isinstance(checked, Command):

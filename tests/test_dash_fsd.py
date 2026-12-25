@@ -61,18 +61,25 @@ class Bench:
     def prev(self):
         return round((self.loops - 1) * c.LOOP_S, 6)
 
-    def cmd(self, *args):
+    @property
+    def nt_now(self):
+        return 1_000_000_000 + self.loops * 20_000
+
+    def cmd(self, *args, sent=None):
         self.nonce += 1
-        out = self.handler.check([str(BOOT), str(self.nonce), *map(str, args)], [])
+        sent = self.nt_now - 5_000 if sent is None else sent
+        out = self.handler.check([str(BOOT), str(self.nonce), *map(str, args)], [], sent)
         return out
 
-    def loop(self, stick=CENTRED, cmds=(), engage=False, checked=False):
+    def loop(self, stick=CENTRED, cmds=(), engage=False, checked=False, cancel=False,
+             sent=None):  # fmt: skip
         parsed, acks = [], []
         for cmd in cmds:
-            out = self.cmd(*cmd)
+            out = self.cmd(*cmd, sent=sent)
             (parsed if isinstance(out, Command) else acks).append(out)
         inp = Inputs(self.t, self.base, stick, self.pose, self.inputs_ok, self.gave_up,
-                     engage_pressed=engage, engage_checked=checked,
+                     engage_pressed=engage, engage_checked=checked, cancel_pressed=cancel,
+                     nt_now=self.nt_now,
                      planner_cycle=self.loops % 5 == 0)  # fmt: skip
         step = self.ctl.step(inp, parsed)
         acks += step.acks
