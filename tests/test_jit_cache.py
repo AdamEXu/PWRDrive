@@ -417,16 +417,23 @@ ONE_SYMBOL = """
     from pwrdrive import jit_cache
 
     def factory(k):
-        @nb.njit(cache=True)
+        @nb.njit
         def inner(x):
             return x + k
-        return inner
 
-    print([factory(int(k))(100) for k in sys.argv[1:]])
+        @nb.njit(cache=True)
+        def outer(x):
+            return inner(x) * 2
+        return outer
+
+    kernels = [factory(int(k)) for k in sys.argv[1:]]
+    print([f(100) for f in kernels])
+    print(sum(f.stats.cache_hits.total() for f in kernels))
+    print(len({o.fndesc.mangled_name for f in kernels for o in f.overloads.values()}))
 """
 
 
-def test_kernels_of_one_name_from_two_processes_do_not_run_each_other(tmp_path):
+def test_kernels_of_one_name_from_two_processes_have_symbols_of_their_own(tmp_path):
     script = tmp_path / "one_symbol.py"
     script.write_text(textwrap.dedent(ONE_SYMBOL))
 
@@ -434,10 +441,10 @@ def test_kernels_of_one_name_from_two_processes_do_not_run_each_other(tmp_path):
         env = os.environ | {"PYTHONPATH": str(REPO), "NUMBA_CACHE_DIR": str(tmp_path / "cache")}
         done = subprocess.run([sys.executable, str(script), *ks], env=env, text=True,
                               capture_output=True, check=True, timeout=300)  # fmt: skip
-        return done.stdout.strip()
+        return done.stdout.splitlines()
 
-    assert (run("1"), run("2")) == ("[101]", "[102]")
-    assert run("1", "2") == "[101, 102]"
+    assert (run("1"), run("2")) == (["[202]", "0", "1"], ["[204]", "0", "1"])
+    assert run("1", "2") == ["[202, 204]", "2", "2"]
 
 
 def test_pruning_drops_the_least_recently_used(tmp_path):

@@ -503,9 +503,10 @@ class KernelDispatcher(CPUDispatcher):
 
 
 def _fresh_symbol_names() -> None:
-    """Numba tells apart two compiled functions of one name by a count that starts at 1 in every
-    process, so kernels two processes stored can define one symbol for different code, and the
-    linker takes the first."""
+    """Numba tells two compiled functions of one name apart by a count that starts at 1 in every
+    process, so kernels that two processes stored could define one symbol for different code. It
+    needs the names to be unique (`numba.core.funcdesc`), so each process counts from its own
+    random start."""
     bytecode.FunctionIdentity._unique_ids = itertools.count(secrets.randbits(62))
 
 
