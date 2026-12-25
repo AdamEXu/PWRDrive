@@ -256,6 +256,16 @@ def test_the_post_is_between_the_opponent_and_its_hub(rig):
         assert g.field.clearance(*post.xy) >= 0.6
 
 
+def test_the_post_is_never_beside_the_opponent(rig):
+    g = rig.pilot.goals
+    for x in np.arange(0.8, g.length - 0.7, 0.4):
+        for y in np.arange(0.8, g.width - 0.7, 0.4):
+            if g.field.clearance(x, y) >= 0.5:
+                for climbs in (False, True):
+                    post = g.post((8.27, 3.0), x, y, climbs)
+                    assert post.distance(x, y) >= 1.5, (x, y, climbs, post.xy)
+
+
 def test_the_nearest_opponent_is_marked_and_kept():
     from pwrdrive.fsd.goals import Goals
 

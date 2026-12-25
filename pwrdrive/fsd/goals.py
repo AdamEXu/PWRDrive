@@ -42,8 +42,8 @@ STAY = 0.2  # of its cost by which another pickup must beat the one already chos
 STAY_BALL_S, STAY_SPOT_S = 0.1, 0.7  # s, at least: for each ball, and on the way to a spot
 SAME = 0.4  # m within which it is still the same goal
 POST_GAP = 1.7  # m between centres: clear of the opponent's intake, which G416 protects
-POST_SHARE = 0.6  # of the way from an opponent to its hub, at most
-POST_ASIDE = (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5)  # rad off that way, if it has no room
+POST_NEAR = 1.5  # m, the least of that where a structure moves the spot
+POST_ASIDE = (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5)  # rad off that way
 POST_BEHIND = 1.6  # m past the middle of their hub, where an opponent coming home goes
 THEIR_TOWER = 3.7  # m from their wall: no robot is touched at its tower there, G420
 STAY_MARK = 3.0  # m by which another opponent must be nearer
@@ -318,13 +318,13 @@ class Goals(Passes):
         hx, hy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
         out = -1.0 if self.red else 1.0
         tx = hx + out * POST_BEHIND * (self.depth(x) < self.length - self.line - 0.4)
-        way, d = math.atan2(hy - y, tx - x), math.hypot(tx - x, hy - y)
-        gap = min(POST_GAP, POST_SHARE * d)
+        way = math.atan2(hy - y, tx - x)
         for aside in POST_ASIDE:
-            spot = self.field.make_room(x + gap * math.cos(way + aside),
-                                        y + gap * math.sin(way + aside), start)  # fmt: skip
+            spot = self.field.make_room(x + POST_GAP * math.cos(way + aside),
+                                        y + POST_GAP * math.sin(way + aside), start)  # fmt: skip
             near_tower = climbs and self.depth(spot[0]) > self.length - THEIR_TOWER
-            if self.field.clearance(*spot) >= NEED and not near_tower:
+            clear = math.dist(spot, (x, y)) >= POST_NEAR and self.field.clearance(*spot) >= NEED
+            if clear and not near_tower:
                 return Goal(Kind.POST, *spot)
         return Goal(Kind.POST, *self.field.make_room(hx - out * POST_BEHIND, hy, start))
 
