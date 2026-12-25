@@ -35,6 +35,7 @@ BALL = np.dtype([(k, "f8") for k in (
 
 _CLEAR = 1e-3  # m of air around a ball that still counts as touching
 _ROUNDS = 30
+_MIN_FRICTION = 1e-3  # MuJoCo clamps at 1e-5; rounding in `_solve` grows as 1 / friction**2
 _IN_PLAY = int(FuelState.IN_PLAY)
 _NO_FORCE = (0.0, 0.0, 0.0, True)
 
@@ -246,6 +247,7 @@ def why_not(model: mujoco.MjModel, fuel: FuelSystem, robot_bodies: list[int]) ->
     if fuel.pool_size == 0:
         return "no balls"
     o, g = model.opt, int(fuel._geom_ids[0])
+    imp0, imp1, width = model.geom_solimp[g, :3]
     if (
         o.cone != mujoco.mjtCone.mjCONE_PYRAMIDAL
         or o.integrator != mujoco.mjtIntegrator.mjINT_IMPLICITFAST
@@ -263,6 +265,9 @@ def why_not(model: mujoco.MjModel, fuel: FuelSystem, robot_bodies: list[int]) ->
         model.geom_condim[g] != 3
         or model.geom_solref[g, 0] < 2.0 * o.timestep
         or model.geom_solref[g, 1] <= 0.0
+        or not model.geom_friction[g, 0] >= _MIN_FRICTION
+        or not mujoco.mjMINIMP <= min(imp0, imp1) <= max(imp0, imp1) <= mujoco.mjMAXIMP
+        or not width >= 1e-6
         or tuple(model.geom_solimp[g, 3:]) != (0.5, 2.0)
         or model.geom_margin.any()
     ):

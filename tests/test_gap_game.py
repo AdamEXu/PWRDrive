@@ -81,6 +81,7 @@ def _roll_and_drop(**fuel):
 
 def _weight_on_the_carpet(sim: Sim, ball: int) -> float:
     total, force = 0.0, np.zeros(6)
+    mujoco.mj_forward(sim.model, sim._data)
     for k in range(sim._data.ncon):
         con = sim._data.contact[k]
         names = {sim.model.geom(int(g)).name for g in (con.geom1, con.geom2)}

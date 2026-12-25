@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from pwrdrive.config import load_config
+from pwrdrive.config.models import Alliance, Config, FuelConfig, RobotEntry
 from pwrdrive.core import carpet
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.sim import Controls, Sim
@@ -107,3 +108,59 @@ def test_a_contact_it_does_not_know_stays_with_mujoco(sim, condim):
     model = copy.copy(sim._model)
     model.geom_condim[sim._fuel._geom_ids] = condim
     assert carpet.why_not(model, sim._fuel, sim._body_ids) == "the balls' contact"
+
+
+def lone_robot(**fuel):
+    robot = RobotEntry(name="r", alliance=Alliance.BLUE, start_pose=(2.0, 7.0, 0.0))
+    fuel = {"pool_size": 20, "depot_count": 0, "chute_count": 0, "preload": 0} | fuel
+    s = Sim(Config(seed=0, robots=(robot,), fuel=FuelConfig(**fuel)))
+    s.reset(0)
+    return s
+
+
+@pytest.mark.parametrize(
+    "fuel",
+    [
+        {"sliding_friction": 0.0},
+        {"sliding_friction": -0.5},
+        {"sliding_friction": 1e-9},
+        {"solimp": (0.0, 0.0, 0.001)},
+        {"solimp": (0.0, 0.95, 0.001)},
+        {"solimp": (0.9, 1.0, 0.001)},
+        {"solimp": (0.9, 0.95, 0.0)},
+        {"solimp": (0.9, 0.95, -0.001)},
+    ],
+    ids=str,
+)
+def test_a_value_it_cannot_divide_by_stays_with_mujoco(fuel):
+    s = lone_robot(**fuel)
+    s._fuel._activate_ball(s._data, 0, np.array([10.0, 5.0, 0.0749]), np.array([1.0, 0.0, 0.0]))
+    for _ in range(20):
+        s.step(Controls.zeros(1))
+    assert s._data.warning[mujoco.mjtWarning.mjWARN_BADQACC].number == 0
+    assert carpet.why_not(s._model, s._fuel, s._body_ids) == "the balls' contact"
+    assert s._carpet is None
+
+
+@pytest.mark.parametrize(
+    "fuel",
+    [
+        {"sliding_friction": 0.001},
+        {"torsional_friction": 0.0, "rolling_friction": 0.0},
+        {"restitution": 0.0},
+        {"linear_damping": 0.0},
+        {"solimp": (0.0001, 0.9999, 0.001)},
+    ],
+    ids=str,
+)
+def test_extreme_values_it_accepts_step_as_mujoco_steps_them(fuel):
+    s, rng, seen = lone_robot(**fuel), np.random.default_rng(5), 0
+    for b in range(20):
+        s._fuel._activate_ball(s._data, b, np.array([9.0 + 0.4 * (b % 5), 2.0 + b // 5, 0.074]))
+        balls(s, s._data)[1][b] = np.r_[rng.uniform(-2, 2, 3), rng.uniform(-40, 40, 3)]
+    for _ in range(30):
+        expected, alone = step_both_ways(s)
+        np.testing.assert_allclose(s._data.qpos, expected.qpos, rtol=0, atol=1e-9)
+        np.testing.assert_allclose(s._data.qvel, expected.qvel, rtol=0, atol=1e-7)
+        seen += alone.sum()
+    assert seen > 30 * 15
