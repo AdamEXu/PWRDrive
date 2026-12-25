@@ -269,7 +269,9 @@ class ShootingSystem:
         ``aiming.shot``. ``vel`` is (N,3) field-frame vx, vy, yaw rate; None (reset) is at rest."""
         vel = np.zeros((self._n, 3)) if vel is None else vel
         shots = [
-            aiming.shot(self._config, pose4[i], vel[i], self.target(i), robot=i)
+            aiming.shot(
+                self._config, pose4[i], vel[i], self.target(i), robot=i, flats=self._flat
+            )
             for i in range(self._n)
         ]
         self._azimuth = np.array([s.azimuth for s in shots])

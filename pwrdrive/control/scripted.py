@@ -45,7 +45,6 @@ _TURN_MAX = 4.0  # rad/s
 _TURN_DONE = 0.05  # rad
 
 
-@lru_cache
 def starts_on_the_line(field_file: Path) -> bool:
     return "start" in load_field(field_file).raw
 

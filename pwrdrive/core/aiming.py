@@ -139,12 +139,19 @@ def _over_the_rim(flat, radius, rise, slowed, azimuth, distance, flight, short, 
 
 
 def shot(
-    config: Config, pose, vel, target, within: float | None = None, robot: int = 0
+    config: Config,
+    pose,
+    vel,
+    target,
+    within: float | None = None,
+    robot: int = 0,
+    flats: float | None = None,
 ) -> Shot:
     """Whether a ball let go now, by a robot at `pose` (x, y, z, yaw) moving at `vel` (vx, vy, yaw
     rate), field frame, comes down through `target` (x, y, z), and the aim for it. A hub is
     ``FieldData.hub_opening_center``; for a pass give the point on the floor, z a ball's radius.
-    `within`: m it may be off, by default what lets the whole ball through the hub's opening."""
+    `within`: m it may be off, by default what lets the whole ball through the hub's opening.
+    `flats`: ``FieldData.opening_flats``, by default read from the config's field file."""
     s, launch = config.shooter, config.launch(robot)
     if within is None:
         within = config.shooting.opening_radius - 0.5 * config.fuel.diameter
@@ -170,7 +177,7 @@ def shot(
     wheels = distance + trailing / (s.rpm_per_m * distance + s.rpm_intercept) / max(gain, 0.05)
     hardest = max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, distance)
     wheels = min(max(wheels, _topping_out(softest, rise)), hardest)
-    flat = _opening_flats(config.field_file)
+    flat = _opening_flats(config.field_file) if flats is None else flats
     at_hub = flat and target[2] > z + launch.turret_offset[2]
     why = ""
     if abs(short) > within:
