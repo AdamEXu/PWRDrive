@@ -81,7 +81,7 @@ from pwrdrive.config.models import Alliance as ConfigAlliance
 from pwrdrive.config.models import Config, ConfigError, EventTierName
 from pwrdrive.config.models import ControlSource as ControlSourceKind
 from pwrdrive.config.models import MatchRules
-from pwrdrive.core import fouls
+from pwrdrive.core import carpet, fouls
 from pwrdrive.core.drivetrain import SwerveDrivetrain
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.intake import IntakeSystem, PathState
@@ -423,6 +423,7 @@ class Sim:
         self._shooting = ShootingSystem(config, self._fuel, self._field)
 
         self._fast: Substeps | None = None  # from the first reset on
+        self._carpet: carpet.Carpet | None = None
 
         # Per-robot scoring alliance + config-alliance name (for chute policy / HUD).
         self._robot_alliance: list[Alliance] = [
@@ -780,9 +781,14 @@ class Sim:
         else:
             self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
+        if self._carpet is None and not carpet.why_not(self._model, self._fuel, self._body_ids):
+            self._carpet = carpet.Carpet(
+                self._model, self._data, self._fuel, self._body_ids, self._qpos_adr
+            )
         if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
-            ours = self._intake.ours.values()
-            self._fast = Substeps(self._model, self._data, self._drivetrain, ours)
+            self._fast = Substeps(
+                self._model, self._data, self._drivetrain, self._intake.ours.values(), self._carpet
+            )
             self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
@@ -1096,7 +1102,11 @@ class Sim:
             else:
                 self._drivetrain.apply_substep(self._data, effective, self._dt)
                 self._intake.apply_substep(self._data, self._dt)
+            if self._carpet is not None:
+                self._carpet.before()
             mujoco.mj_step(self._model, self._data)
+            if self._carpet is not None:
+                self._carpet.after()
 
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
