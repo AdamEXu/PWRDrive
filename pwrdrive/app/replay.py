@@ -126,21 +126,23 @@ def _timeline_colors(reader: SessionReader, width: int) -> np.ndarray:
     return strip
 
 
-def _draw_timeline(frame: np.ndarray, strip: np.ndarray, playhead: float) -> None:
-    """Blit the period-colored timeline bar + playhead onto the bottom of an RGB frame."""
-    h, w = frame.shape[:2]
+def _timeline_bar(strip: np.ndarray):
+    """The period-colored strip as a pygame ``Surface`` of the bar's height."""
+    import pygame
+
     bar_h = 14
-    y0 = h - bar_h
-    # Resize the precomputed strip to the frame width (nearest-neighbor).
-    if strip.shape[0] != w:
-        idx = np.minimum((np.arange(w) / w * strip.shape[0]).astype(int), strip.shape[0] - 1)
-        row = strip[idx]
-    else:
-        row = strip
-    frame[y0:h, :] = row[np.newaxis, :, :]
+    return pygame.surfarray.make_surface(np.repeat(strip[:, np.newaxis], bar_h, axis=1))
+
+
+def _draw_timeline(frame, bar, playhead: float) -> None:
+    """Blit the timeline bar + playhead onto the bottom of a pygame ``Surface``."""
+    w, h = frame.get_size()
+    y0 = h - bar.get_height()
+    frame.blit(bar, (0, y0))
     # Playhead: a white vertical line.
     px = int(np.clip(playhead, 0.0, 1.0) * (w - 1))
-    frame[max(0, y0 - 4) : h, max(0, px - 1) : min(w, px + 2)] = (255, 255, 255)
+    left, right = max(0, px - 1), min(w, px + 2)
+    frame.fill((255, 255, 255), (left, y0 - 4, right - left, h - y0 + 4))
 
 
 def run_replay(path: str | Path, *, headless_probe: int | None = None) -> int:
@@ -160,12 +162,10 @@ def run_replay(path: str | Path, *, headless_probe: int | None = None) -> int:
     alliance_names = scene.sim.robot_alliance_names
     nt = max(reader.num_ticks, 1)
 
-    def render_tick(tick: int) -> np.ndarray:
+    def render_tick(tick: int):
         state = reader.state_at(tick)
         scene.apply(state)
-        rgb = renderer.render().copy()
-        rgb = hud.render(rgb, state, alliance_names)
-        return rgb
+        return hud.render_surface(renderer.render(), state, alliance_names)
 
     # Headless probe: render a few frames deterministically and return (no window).
     if headless_probe is not None:
@@ -177,7 +177,7 @@ def run_replay(path: str | Path, *, headless_probe: int | None = None) -> int:
     import pygame
 
     pygame.init()
-    strip = _timeline_colors(reader, renderer.width)
+    bar = _timeline_bar(_timeline_colors(reader, renderer.width))
     screen = pygame.display.set_mode((renderer.width, renderer.height))
     pygame.display.set_caption(f"PWRDrive REPLAY — {Path(path).name}")
     clock = pygame.time.Clock()
@@ -188,6 +188,7 @@ def run_replay(path: str | Path, *, headless_probe: int | None = None) -> int:
     speed_i = _SPEEDS.index(1.0)
     frac = 0.0  # sub-tick accumulator for fractional-speed playback.
 
+    shown = None
     running = True
     while running:
         for event in pygame.event.get():
@@ -216,6 +217,8 @@ def run_replay(path: str | Path, *, headless_probe: int | None = None) -> int:
                     speed_i = min(len(_SPEEDS) - 1, speed_i + 1)
                 elif event.key == pygame.K_LEFTBRACKET:
                     speed_i = max(0, speed_i - 1)
+            elif pygame.WINDOWSHOWN <= event.type <= pygame.WINDOWDISPLAYCHANGED:
+                shown = None
 
         if playing:
             frac += _SPEEDS[speed_i]
@@ -226,17 +229,17 @@ def run_replay(path: str | Path, *, headless_probe: int | None = None) -> int:
                 tick = nt - 1
                 playing = False
 
-        rgb = render_tick(tick)
-        _draw_timeline(rgb, strip, tick / max(nt - 1, 1))
-        surf = pygame.surfarray.make_surface(np.transpose(rgb, (1, 0, 2)))
-        screen.blit(surf, (0, 0))
-        state = "PLAY" if playing else "PAUSE"
-        hint = (
-            f"[{state} {_SPEEDS[speed_i]:g}x]  tick {tick}/{nt - 1}  "
-            "SPACE play  <-/-> step  up/dn +-1s  Home/End  [ ] speed  ESC quit"
-        )
-        screen.blit(hint_font.render(hint, True, (220, 220, 220)), (12, 8))
-        pygame.display.flip()
+        if shown != (tick, playing, speed_i):
+            shown = (tick, playing, speed_i)
+            screen.blit(render_tick(tick), (0, 0))
+            _draw_timeline(screen, bar, tick / max(nt - 1, 1))
+            state = "PLAY" if playing else "PAUSE"
+            hint = (
+                f"[{state} {_SPEEDS[speed_i]:g}x]  tick {tick}/{nt - 1}  "
+                "SPACE play  <-/-> step  up/dn +-1s  Home/End  [ ] speed  ESC quit"
+            )
+            screen.blit(hint_font.render(hint, True, (220, 220, 220)), (12, 8))
+            pygame.display.flip()
         clock.tick(60)
 
     renderer.close()

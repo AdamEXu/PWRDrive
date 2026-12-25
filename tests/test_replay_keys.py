@@ -103,8 +103,8 @@ class Viewer:
 
 
 def replay(path: Path, script: Callable[[Viewer], Generator[None, None, None]]) -> Viewer:
-    """``pwrdrive replay``. ``script`` resumes after every drawn frame; the window is closed when it
-    ends."""
+    """``pwrdrive replay``. ``script`` resumes after every pass of the loop; the window is closed
+    when it ends."""
     viewer = Viewer()
     plan = script(viewer)
     real_state_at = SessionReader.state_at
@@ -226,6 +226,39 @@ def test_every_replay_key_under_the_dummy_driver(recording):
     assert done == [True]
     # Today 1x is 60 recorded ticks a second: 1.2 times the speed at which they were driven.
     assert set(viewer.fps) == {60}
+
+
+def test_the_window_is_drawn_again_only_when_it_has_something_new_to_show(recording):
+    done = []
+
+    def script(v: Viewer):
+        v.press(pygame.K_UP)
+        yield
+        want, passes = v.window.astype(int), len(v.drawn)
+        for _ in range(5):
+            yield
+        assert len(v.drawn) == passes, "a paused picture was drawn again"
+
+        for name in ("WINDOWEXPOSED", "WINDOWRESTORED", "WINDOWSHOWN", "WINDOWDISPLAYCHANGED"):
+            pygame.display.get_surface().fill((255, 0, 255))
+            pygame.event.post(pygame.event.Event(getattr(pygame, name)))
+            yield
+            assert np.abs(v.window - want).max() <= 2, f"{name} left the window damaged"
+
+        v.press(pygame.K_LEFTBRACKET, pygame.K_LEFTBRACKET)
+        yield
+        assert v.says("PAUSE", "0.25"), "a paused viewer does not show its new speed"
+
+        passes = len(v.drawn)
+        v.press(pygame.K_SPACE)
+        for _ in range(8):
+            yield
+        assert v.says("PLAY", "0.25")
+        assert v.drawn[passes:] == [50, 51, 52], "slow motion draws each row once"
+        done.append(True)
+
+    replay(recording, script)
+    assert done == [True]
 
 
 def test_today_c_changes_nothing_although_the_viewer_documents_a_feed_panel(recording):

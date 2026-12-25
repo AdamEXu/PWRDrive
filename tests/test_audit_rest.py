@@ -1111,15 +1111,16 @@ def test_the_header_and_the_controls_alone_play_the_same_match_again(session):
 def _replayed(monkeypatch, session, ticks: int) -> list[SimpleNamespace]:
     """What the replay draws for the first ticks: the field, the picture, the HUD's input."""
     drawn = []
-    render = HudRenderer.render
+    render_surface = HudRenderer.render_surface
 
     def watched(self, frame, state, alliances, *args, **kw):
-        out = render(self, frame, state, alliances, *args, **kw)
-        drawn.append(SimpleNamespace(field=frame.copy(), picture=out, state=state))
+        out = render_surface(self, frame, state, alliances, *args, **kw)
+        picture = np.transpose(pygame.surfarray.array3d(out), (1, 0, 2))
+        drawn.append(SimpleNamespace(field=frame.copy(), picture=picture, state=state))
         return out
 
     with monkeypatch.context() as mp:
-        mp.setattr(HudRenderer, "render", watched)
+        mp.setattr(HudRenderer, "render_surface", watched)
         assert replay.run_replay(session.path, headless_probe=ticks) == 0
     return drawn
 
