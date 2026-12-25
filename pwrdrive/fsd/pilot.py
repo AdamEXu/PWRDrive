@@ -18,7 +18,6 @@ from .field_map import HALF, STAND, FieldMap
 from .goals import (
     CRUISE,
     MUZZLE,
-    PICKUP_SPEED,
     REACHED_M,
     STAY,
     Goal,
@@ -36,6 +35,7 @@ REPLAN_TICKS = 5
 TOP_SPEED = 3.0
 TRENCH_SPEED = 2.4
 BESIDE_SPEED = 1.0  # as close to a structure as the robot can turn
+PICKUP_SPEED = 1.6  # the most balls a minute: faster, more of them bounce away
 IN_THE_HUB = 0.45  # m from the middle of the opening, which is 0.53 m in radius
 TURN_RATE = 5.0
 REACT_S = 0.15  # s before a new command has moved the robot: the wheels steer first
@@ -185,7 +185,7 @@ class Pilot:
         self._floor = 0.5 * self.config.fuel.diameter
         if spec.opening_flats:
             self.goals.mind_rim(Rim(self.config, self.robot, self._hub, self._z, self.field,
-                                    alliance == "red"))  # fmt: skip
+                                    alliance == "red", PICKUP_SPEED))  # fmt: skip
 
     @property
     def hub_xy(self) -> tuple[float, float]:

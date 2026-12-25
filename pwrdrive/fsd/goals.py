@@ -27,7 +27,6 @@ from .rim import Rim
 
 REACHED_M = 0.35  # m from the robot's centre to the goal
 CRUISE = 2.4  # m/s, what a metre of route is priced at
-PICKUP_SPEED = 1.6  # the most balls a minute: faster, more of them bounce away
 MIN_LEG = 1.5  # m, a scoring goal is never chosen closer than this to the one before it
 MIN_PICKUP = 0.8  # m, the same for a pickup goal
 TURN_PRICE = 2.5  # s for each unit of cosine a turn is sharper than about 70 degrees
@@ -239,7 +238,7 @@ class Goals(Passes):
         """Balls on our side that can be had."""
         balls, stand, wall, _, ok = self._stands(state)
         if self.rim is not None:
-            ok &= self.rim.in_reach(stand, wall, PICKUP_SPEED)
+            ok &= self.rim.in_reach(stand, wall)
         for g in avoid:
             ok &= np.hypot(stand[:, 0] - g[0], stand[:, 1] - g[1]) > 0.5
         return int((ok & (self.depth(balls[:, 0]) < self.line)).sum())
@@ -260,7 +259,7 @@ class Goals(Passes):
         else:
             ok &= depth < self.line
             if self.rim is not None:
-                ok &= self.rim.in_reach(stand, wall, PICKUP_SPEED)
+                ok &= self.rim.in_reach(stand, wall)
         if auto:
             ok &= self.on_our_half(balls[:, 0])
         leg = np.hypot(stand[:, 0] - start[0], stand[:, 1] - start[1])

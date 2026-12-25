@@ -31,11 +31,9 @@ def goes_in(pilot, x, y, vx=0.0, vy=0.0) -> bool:
 def test_the_nearest_place_to_score_from_is_where_the_shooter_says(rig):
     pilot, rim = rig.pilot, rig.pilot.goals.rim
     (hx, hy), out = rim.hub, 1.0 if rig.side == "red" else -1.0
-    for closing, aside in ((0.0, 0.0), (0.6, 0.0), (1.6, 0.0), (0.0, 1.6), (-1.2, 0.0), (1.2, 0.8)):
-        d = float(rim.nearest(closing, aside))
-        vx = -out * closing
-        assert goes_in(pilot, hx + out * (d + 0.05), hy, vx, aside), (closing, aside)
-        assert not goes_in(pilot, hx + out * (d - 0.05), hy, vx, aside), (closing, aside)
+    for across, near in ((0.0, rim.standing), (1.6, rim.passing)):
+        assert goes_in(pilot, hx + out * (near + 0.05), hy, 0.0, across), across
+        assert not goes_in(pilot, hx + out * (near - 0.05), hy, 0.0, across), across
 
 
 def test_every_spot_to_score_from_clears_the_rim(rig):

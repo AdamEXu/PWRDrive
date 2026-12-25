@@ -1,5 +1,5 @@
 """Where a ball clears the rim of our hub. It has to come down steeply enough, so the robot must
-stay off the hub, the farther the faster it drives at it."""
+stay off the hub."""
 
 from __future__ import annotations
 
@@ -12,9 +12,7 @@ from pwrdrive.core import aiming
 
 from .field_map import CELL, FieldMap
 
-CLOSING = np.linspace(-2.4, 2.4, 9)  # m/s towards the hub
-ASIDE = np.linspace(0.0, 2.4, 4)  # m/s across the way there
-FARTHEST = 4.5  # m, a shot goes in from there at any of these speeds
+NEAREST, FARTHEST = 0.8, 4.5  # m from the hub's middle: no shot goes in, every shot does
 ROOM = 0.05  # m more than it takes
 KEEP_OFF = 0.15  # m, the same for a route
 PRICE = 0.5, 3.0  # added to a metre of route that is too close, and more for each metre it is so
@@ -22,44 +20,29 @@ PRICE = 0.5, 3.0  # added to a metre of route that is too close, and more for ea
 
 class Rim:
     def __init__(self, config: Config, robot: int, hub: tuple[float, float, float], z: float,
-                 field: FieldMap, red: bool):  # fmt: skip
+                 field: FieldMap, red: bool, speed: float):  # fmt: skip
+        """`speed`: at which balls are picked up."""
         self.hub = np.array(hub[:2])
         out = 1.0 if red else -1.0
-        yaw = math.pi if red else 0.0
 
-        def goes_in(away: float, closing: float, aside: float) -> bool:
-            pose = hub[0] + out * away, hub[1], z, yaw
-            return aiming.shot(config, pose, (-out * closing, aside, 0.0), hub, robot=robot).ok
-
-        def nearest(closing: float, aside: float) -> float:
-            near, far = 0.8, FARTHEST
+        def nearest(across: float) -> float:
+            near, far = NEAREST, FARTHEST
             for _ in range(9):
                 mid = 0.5 * (near + far)
-                near, far = (near, mid) if goes_in(mid, closing, aside) else (mid, far)
+                pose = hub[0] + out * mid, hub[1], z, math.pi if red else 0.0
+                ok = aiming.shot(config, pose, (0.0, across, 0.0), hub, robot=robot).ok
+                near, far = (near, mid) if ok else (mid, far)
             return far
 
-        self._nearest = np.array([[nearest(c, a) for a in ASIDE] for c in CLOSING])
+        # The nearest to the hub's middle that the robot scores from.
+        self.standing, self.passing = nearest(0.0), nearest(speed)
         x, y = ((np.arange(n) + 0.5) * CELL for n in (field.nx, field.ny))
         away = np.hypot(x[:, None] - hub[0], y[None] - hub[1])
         inside = self.standing + KEEP_OFF - away
         self.price = np.where(inside > 0.0, PRICE[0] + PRICE[1] * inside, 0.0)
 
-    @property
-    def standing(self) -> float:
-        """The nearest to the hub's middle that a robot at rest scores from."""
-        return float(self._nearest[len(CLOSING) // 2, 0])
-
-    def nearest(self, closing, aside):
-        """The same for a robot that drives at `closing` m/s towards the hub and `aside` across."""
-        i = np.clip((closing - CLOSING[0]) / (CLOSING[1] - CLOSING[0]), 0.0, len(CLOSING) - 1.001)
-        j = np.clip(np.abs(aside) / ASIDE[1], 0.0, len(ASIDE) - 1.001)
-        a, b = np.floor(i).astype(int), np.floor(j).astype(int)
-        u, v, t = i - a, j - b, self._nearest
-        return (1 - u) * ((1 - v) * t[a, b] + v * t[a, b + 1]) + u * (
-            (1 - v) * t[a + 1, b] + v * t[a + 1, b + 1]
-        )
-
-    def in_reach(self, stand, wall, speed: float) -> np.ndarray:
-        """Which balls can be scored at all, passing the hub if need be."""
+    def in_reach(self, stand: np.ndarray, wall: np.ndarray) -> np.ndarray:
+        """Which balls can be scored at all: at a `wall` the robot stops, the others it takes on
+        the way past the hub if need be."""
         away = np.hypot(*(stand - self.hub).T)
-        return away >= np.where(wall, self.standing, self.nearest(0.0, speed)) + ROOM
+        return away >= np.where(wall, self.standing, self.passing) + ROOM
