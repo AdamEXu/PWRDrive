@@ -652,7 +652,7 @@ def _hold(J, Z, w, n, a, b, alliance, pose, vel, cmd):
         return 0.0, False
     x, y, known = _net(J, w, b, pose, 25)
     if not known:
-        x, y = vel[b]
+        x, y = vel[b, 0], vel[b, 1]
     if tries and (x * to_x + y * to_y) / wants >= 0.7 * wants:
         return 0.0, False
     v = min(math.hypot(x, y), math.hypot(vel[b, 0], vel[b, 1]))

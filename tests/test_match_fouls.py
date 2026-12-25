@@ -78,6 +78,13 @@ def test_a_pin_of_three_seconds_is_legal_and_a_longer_one_a_minor():
     assert r.points == [5, 0]
 
 
+def test_a_robot_held_from_the_first_tick_with_velocities_in_three_dimensions():
+    r = pinned()
+    fl.tick(r.book, RULES, 0, 2, True, False, 60.0, r.side, r.at, np.zeros((2, 3)), r.cmd, r.touch,
+            r.arm, r.upright, r.owner)  # fmt: skip
+    assert r.book.held[0, 0, 1] == 1.0
+
+
 def test_every_three_seconds_more_is_a_major_and_past_fifteen_a_yellow_card():
     r = pinned()
     r.run(3.02)
