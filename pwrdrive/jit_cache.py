@@ -57,6 +57,8 @@ MAX_AGE_S = 30 * 86400
 _LIBRARIES = {"builtins", "math", "cmath", "operator", "numpy", "numba", "llvmlite"}
 _NOT_IN_CODE = {"CACHE_DIR", "CACHE_LOCATOR_CLASSES", "DEBUG_CACHE", "NUMBA_NUM_THREADS",
                 "NUMBA_DEFAULT_NUM_THREADS", "_NUMBA_NUM_THREADS"}  # fmt: skip
+_REACHES_PAST_NAMES = {"globals", "locals", "vars", "eval", "exec", "__import__", "__globals__",
+                       "__dict__", "compile_internal", "compile_subroutine"}  # fmt: skip
 _BY_NAME = (types.Integer, types.Float, types.Complex, types.Boolean, types.NoneType,
             types.RawPointer, types.UnicodeType, types.SliceType)  # fmt: skip
 _VERSIONS = (hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), sys.version,
@@ -69,6 +71,9 @@ class Unknown(Exception):
 
 def _is_library(name) -> bool:
     return isinstance(name, str) and name.partition(".")[0] in _LIBRARIES
+
+
+_first_described: dict[pytypes.FunctionType, tuple] = {}
 
 
 class Inputs:
@@ -84,6 +89,8 @@ class Inputs:
         while done < len(self._functions):
             f, host = self._functions[done]
             self._own[f, host] = self._described(f, host)
+            if host:
+                _first_described.setdefault(f, self._own[f, host])
             done += 1
         self.parts = first, tuple(
             (own, tuple(self._index[r] for r in refs)) for own, refs in self._own.values())
@@ -106,11 +113,14 @@ class Inputs:
 
     def linked_as_described(self) -> bool:
         """False if a kernel here holds code from before a global it reads was assigned to. A
-        caller compiled now links that code."""
+        caller compiled now links that code. Numba also runs an intrinsic only once per types."""
         return all(built == self.own(d) for d in self.kernels.values()
-                   for built in getattr(d, "built_from", ()))  # fmt: skip
+                   for built in getattr(d, "built_from", ())) and all(
+            _first_described[f] == own for (f, host), own in self._own.items() if host)  # fmt: skip
 
     def _function(self, f, host: bool):
+        if host and (past := _names(f.__code__) & _REACHES_PAST_NAMES):
+            raise Unknown(f"{', '.join(sorted(past))} in {f.__qualname__}")
         cells = []
         for cell in f.__closure__ or ():
             try:
@@ -196,7 +206,7 @@ class Inputs:
             found = sys.modules.get(home)
             for part in name.split("."):
                 found = getattr(found, part, None)
-            if found is v:
+            if found is v and not (home == "builtins" and name in _REACHES_PAST_NAMES):
                 return "library", home, name
         raise Unknown(repr(v)[:200])
 
@@ -301,6 +311,11 @@ def _constant(c):
     if isinstance(c, complex):
         return "complex", c.real.hex(), c.imag.hex()
     return type(c).__name__, repr(c)
+
+
+def _names(code) -> set[str]:
+    inner = (_names(c) for c in code.co_consts if isinstance(c, pytypes.CodeType))
+    return set(code.co_names).union(*inner)
 
 
 @_once

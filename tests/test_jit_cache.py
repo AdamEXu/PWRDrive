@@ -315,6 +315,57 @@ def plain(x):
         assert any("total is compiled anew" in w for w in again.warnings)
 
 
+@pytest.mark.parametrize("constant", [
+    "globals()['TIMES']", "look()['TIMES']", "codegen.__globals__['TIMES']",
+    "context.compile_internal(builder, lambda: TIMES, types.float64(), ())"])  # fmt: skip
+def test_an_intrinsic_that_reads_what_it_does_not_name_is_never_stored(cache, tmp_path, constant):
+    root = tree(tmp_path / "tree")
+    edit(root, "far", "OFFSET = 0.0625", "OFFSET = 0.0625\nTIMES = 2.0\nlook = globals")
+    if "compile_internal" not in constant:
+        constant = f"context.get_constant(types.float64, {constant})"
+    edit(root, "far", "builder.fadd(args[0], args[0])", f"builder.fmul(args[0], {constant})")
+    first = start(root, cache)
+    assert any("total is compiled anew" in w for w in first.warnings)
+    edit(root, "far", "TIMES = 2.0", "TIMES = 3.0")
+    assert float.fromhex(start(root, cache).result[0]) == float.fromhex(first.result[0]) + 2.0
+
+
+def test_an_intrinsic_whose_global_was_assigned_to_does_not_spoil_the_cache(cache, tmp_path):
+    """Numba keeps what the intrinsic returned for the first kernel that called it."""
+    root = tree(tmp_path / "tree")
+    edit(root, "far", "OFFSET = 0.0625", "OFFSET = 0.0625\nTIMES = 2.0")
+    edit(root, "far", "    def codegen(", "    times = TIMES\n\n    def codegen(")
+    edit(root, "far", "builder.fadd(args[0], args[0])",
+         "builder.fmul(args[0], context.get_constant(types.float64, times))")  # fmt: skip
+    code = """
+        import sys
+        from pwrdrive.jit_cache import nb
+        from kernels import far
+
+        def kernel():
+            @nb.njit(cache=True)
+            def shifted(x):
+                return far.shift(x)
+            return shifted
+
+        if sys.argv[1] == "late":
+            kernel()(1.0)
+        far.TIMES = 3.0
+        print(kernel()(1.0))
+    """
+
+    def run(when):
+        paths = os.pathsep.join((str(root), str(REPO)))
+        env = os.environ | {"PYTHONPATH": paths, "NUMBA_CACHE_DIR": str(cache)}
+        command = [sys.executable, "-c", textwrap.dedent(code), when]
+        done = subprocess.run(command, cwd=root, env=env, text=True, capture_output=True,
+                              check=True, timeout=300)  # fmt: skip
+        return float(done.stdout)
+
+    assert run("late") == 2.0, "numba itself keeps the first"
+    assert run("early") == 3.0
+
+
 def damage_empty(path):
     path.write_bytes(b"")
 
