@@ -66,10 +66,10 @@ import numpy as np
 from pwrdrive.perception.calibration import CameraCalibration
 from pwrdrive.perception.fuel_detect import undistort_point  # noqa: F401  (re-export)
 
-BUMP_CREST = 0.16542  # m, assets/field/rebuilt_2026.toml — above the whole rule band
+BUMP_CREST = 0.16542  # m, assets/field/rebuilt_2026_v2.toml — above the whole rule band
 VMAX = 4.4  # m/s, docs/swerve_envelope_calibration.md
 AMAX = 6.2  # m/s^2, ditto
-FIELD_LX, FIELD_LY = 16.5410, 8.0690  # assets/field/rebuilt_2026.toml
+FIELD_LX, FIELD_LY = 16.5410, 8.0690  # assets/field/rebuilt_2026_v2.toml
 
 # E[sec psi] and sd[sec psi] for psi uniform on [0, 45 deg] — the depth correction from
 # a square's centre to its surface along the centre ray when the aspect is unmeasurable.
@@ -1479,16 +1479,15 @@ def field_static_boxes(field_toml: str | None = None) -> list[StaticBox]:
     import tomllib
     from pathlib import Path
 
+    from pwrdrive.core.field_plan import blocks, tops
+
     if field_toml is None:
         root = Path(__file__).resolve().parents[2]
         field_toml = str(root / "assets" / "field" / "rebuilt_2026.toml")
     with open(field_toml, "rb") as fh:
         d = tomllib.load(fh)
-    boxes: list[StaticBox] = []
-    for key in ("hubs", "towers", "outposts"):
-        for e in d.get(key, []):
-            c, hf = e["center"], e["half"]
-            boxes.append(StaticBox(c[0], c[1], hf[0], hf[1], hf[2]))
+    top = tops(d)
+    boxes = [StaticBox(*at, top[name]) for name, *at in blocks(d) if "_leg_" not in name]
     for e in d.get("bumps", []):
         c = e["center"]
         boxes.append(StaticBox(c[0], c[1], e["depth_x"] / 2.0, e["width_y"] / 2.0, e["height"]))

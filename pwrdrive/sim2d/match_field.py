@@ -11,6 +11,8 @@ from pwrdrive.config.models import Config, RobotEntry
 
 from . import match_physics as mp
 
+OUT_OF_REACH = 0.9  # m, no part of a robot gets this high
+
 
 def compiled(config: Config):
     """The model `core.sim.Sim` would build, with our robot, another one and one ball."""
@@ -37,8 +39,6 @@ def scene(model) -> mp.Scene:
         g for g in range(model.ngeom)
         if model.geom_type[g] == 6 and not model.geom(g).name.startswith("robot")
     ]  # fmt: skip
-    if len(keep) > 64:
-        raise ValueError(f"{len(keep)} boxes on the field, and a cell's mask holds 64")
     pos = np.array([model.geom_pos[g] + model.body_pos[model.geom_bodyid[g]] for g in keep])
     half = np.array([model.geom_size[g] for g in keep])
     rot = np.array([_matrix(model.geom_quat[g]) for g in keep])
@@ -54,7 +54,7 @@ def scene(model) -> mp.Scene:
     low, high = pos - reach[..., 0], pos + reach[..., 0]
     length, width = model.geom("carpet").pos[:2] * 2
     nx, ny = math.ceil((length + 0.6) / mp.CELL), math.ceil((width + 0.6) / mp.CELL)
-    cells = np.zeros(nx * ny, np.uint64)
+    cells = [[] for _ in range(nx * ny)]
     r = mp.BALL_R + 1e-6
     for o in range(len(keep)):
         for cx in range(nx):
@@ -65,11 +65,12 @@ def scene(model) -> mp.Scene:
                 y1 = math.inf if cy == ny - 1 else (cy + 1) * mp.CELL - 0.3
                 if (x0 < high[o, 0] + r and x1 > low[o, 0] - r
                         and y0 < high[o, 1] + r and y1 > low[o, 1] - r):  # fmt: skip
-                    cells[cx * ny + cy] |= np.uint64(1) << np.uint64(o)
+                    cells[cx * ny + cy].append(o)
     masks = np.array([model.geom_contype[g] for g in keep])
     return mp.Scene(
-        pos=pos, half=half, rot=rot, robot=kind != mp.CURB, arm=(masks & 2) > 0, kind=kind,
-        low=low, high=high, cells=cells, nx=nx, ny=ny,
+        pos=pos, half=half, rot=rot, kind=kind, arm=(masks & 2) > 0,
+        robot=(kind != mp.CURB) & (low[:, 2] < OUT_OF_REACH), low=low, high=high, first=np.cumsum([0, *map(len, cells)]),
+        boxes=np.array(sum(cells, []), np.int64), nx=nx, ny=ny,
     )  # fmt: skip
 
 
@@ -121,6 +122,8 @@ def _grip(o, mass: float, inertia: float) -> mp.Grip:
 
 
 def body(model, config: Config) -> mp.Body:
+    from pwrdrive.core.model import belly_drag_at_contact
+
     rp = config.robot_params
     box, wheel = model.geom("robot0_box"), model.geom("robot0_wheel0")
     arm, ball = model.geom("robot0_intake"), model.geom("fuel0_geom")
@@ -151,6 +154,7 @@ def body(model, config: Config) -> mp.Body:
         lever=rp.module_lever_arm, ceiling=rp.traction_normal_ceiling,
         up_floor=rp.traction_level_floor, up_full=rp.traction_upright_full,
         up_zero=rp.traction_upright_zero, tipped=rp.tipped_drag_mu, bump_mu=rp.bump_drag_mu,
+        drag_at_contact=belly_drag_at_contact(config),
         tilt_moi=float(model.body("robot0").inertia[0] / model.body("robot0").mass[0]),
         contact=table, ball_m=float(fuel.mass[0]), ball_i=float(fuel.inertia[0]),
         ball_damping=float(model.dof_damping[model.body_dofadr[fuel.id]]),

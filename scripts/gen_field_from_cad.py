@@ -4,7 +4,7 @@ Adam's directive (2026-07): stop hand-authoring / reconciling manual-vs-CAD fiel
 positions — make the converted field CAD the ONE geometric source of truth. This script
 reads the CAD group geometry from the build cache (``assets/build/field``: the manifest
 bboxes + the converted OBJ meshes, already transformed into the WPILib blue-corner Z-up
-frame by ``pwrdrive.assets.pipeline``) and emits ``assets/field/rebuilt_2026.toml`` with
+frame by ``pwrdrive.assets.pipeline``) and emits ``assets/field/rebuilt_2026_v2.toml`` with
 every element's POSITION and SIZE derived from CAD, annotated with provenance.
 
 What is CAD-derived vs. a physics-only overlay:
@@ -13,14 +13,15 @@ What is CAD-derived vs. a physics-only overlay:
     upper trim / backboard / rails do not inflate the collision box — the base slice is the
     structural footprint the robot actually contacts and the plane the AprilTags mount on.
   * PHYSICS-ONLY OVERLAY (not geometry, kept as authored): the ``cost`` pathfinding weight,
-    the BUMP 15deg beveled-ramp construction (angle is behaviour-critical; the wedge shapes
-    are fitted to the CAD footprint + height), the alliance-wall 2.0 m safety-wall height
-    override (intentionally taller than the CAD ~1.99 m polycarb — containment defence), and
-    the carpet friction triple.
+    the alliance-wall 2.0 m safety-wall height override (intentionally taller than the CAD
+    ~1.99 m polycarb — containment defence), and the carpet friction triple.
 
 Manual dimensions are NO LONGER a source — they become the sanity assertions in
 ``tests/test_field.py`` / ``tests/test_meshes.py`` (WARN-with-numbers if a future CAD swap
 drifts beyond tolerance).
+
+``rebuilt_2026.toml`` is the field before its bumps were corrected. Old recordings and the
+learned drivers up to v3 name it, so it stays as it is and nothing generates it any more.
 
 Run:  uv run python -m scripts.gen_field_from_cad          # regenerate the toml
       uv run python -m scripts.gen_field_from_cad --check   # verify the toml is up to date
@@ -30,19 +31,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
 import numpy as np
 
+from pwrdrive import official_field as of
+
 _REPO = Path(__file__).resolve().parents[1]
 _BUILD_FIELD = _REPO / "assets" / "build" / "field"
 _MANIFEST = _BUILD_FIELD / "manifest.json"
-_OUT_TOML = _REPO / "assets" / "field" / "rebuilt_2026.toml"
+_OUT_TOML = _REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 # Height below which a group's XY footprint is read as its structural (contact) footprint,
 # so upper trim/backboard/rails on the HUB etc. do not inflate the collision box.
 BASE_Z = 0.5
+BALL = 0.075  # m, radius
 
 
 def _load_manifest() -> dict:
@@ -83,7 +88,138 @@ def _base_footprint(man: dict, key: str, zmax: float = BASE_Z) -> tuple[float, f
 
 
 def _f(x: float) -> str:
-    return f"{x:.4f}"
+    return f"{round(x, 4) + 0.0:.4f}"
+
+
+Box = tuple[str, tuple[float, float, float], tuple[float, float, float], float, float]
+
+
+def _span(name: str, x, y, z, pitch: float = 0.0, yaw: float = 0.0) -> Box:
+    """A box from its extents. `pitch` turns it about y and `yaw` about z, in degrees."""
+    ends = (x, y, z)
+    middle, half = (tuple((b + k * a) / 2 for a, b in ends) for k in (1, -1))
+    return name, middle, half, pitch, yaw
+
+
+def _slope(name: str, a, b, y, thick: float) -> Box:
+    """A plate whose top face runs from `a` to `b`, both (x, z)."""
+    (x0, z0), (x1, z1) = a, b
+    long, way = math.hypot(x1 - x0, z1 - z0), math.atan2(z1 - z0, x1 - x0)
+    middle = (
+        (x0 + x1) / 2 + thick / 2 * math.sin(way),
+        (y[0] + y[1]) / 2,
+        (z0 + z1) / 2 - thick / 2 * math.cos(way),
+    )
+    return name, middle, (long / 2, (y[1] - y[0]) / 2, thick / 2), -math.degrees(way), 0.0
+
+
+def _trench_boxes(name: str, t: dict) -> list[Box]:
+    cx, low = t["cx"], name.endswith("low")
+    hinged = not low
+    lo, hi = t["cy"] - t["clear_span"] / 2, t["cy"] + t["clear_span"] / 2
+    base = (hi, t["arm_hi"]) if low else (t["arm_lo"], lo)
+    leg, hx, r = f"{name}_leg_{'hi' if low else 'lo'}", t["depth_x"] / 2, of.RISER.m / 2
+    foot, top = of.SKIRT_FOOT.m, of.SKIRT_TOP.m
+    under, over = t["ceiling_z"], of.ARM_TOP.m
+    mount, tag = of.TAG_MOUNT[1].m / 2, of.TAG_MOUNT_Y[0 if low else 1].m
+    arm = (of.HINGED_ARM if hinged else of.FIXED_ARM).m / 2
+    fork = lo + of.FORK_FROM_BASE.m
+    reach = (fork if hinged else t["arm_lo"], t["arm_hi"])
+    deep = of.TAG_MOUNT[0].m / 2
+    out = [
+        _span(leg, (cx - hx, cx + hx), base, (0.0, foot)),
+        _slope(f"{leg}_skirt_lo", (cx - hx, foot), (cx - r, top), base, 0.04),
+        _slope(f"{leg}_skirt_hi", (cx + r, top), (cx + hx, foot), base, 0.04),
+        _span(f"{leg}_riser", (cx - r, cx + r), base, (0.0, of.HINGE_TOP.m if hinged else under)),
+        _span(f"{name}_ceiling", (cx - arm, cx + arm), reach, (under, over)),
+        _span(f"{name}_tag", (cx - deep, cx + deep), (tag - mount, tag + mount),
+              (over, t["structure_height"])),
+    ]  # fmt: skip
+    if hinged:
+        wide, tube = of.FORK_DEPTH.m / 2, of.FORK_TUBE.m
+        cross = (cx - r - 0.025, cx + r + 0.025)
+        tubes = (lo - of.FORK_OVER_BASE.m, fork)
+        out.append(_span(f"{name}_cross_ceiling", cross, (fork - 0.102, fork), (under, over)))
+        for tag_, x in (("lo", (cx - wide, cx - wide + tube)), ("hi", (cx + wide - tube, cx + wide))):
+            out.append(_span(f"{name}_fork_{tag_}_ceiling", x, tubes, (under, over)))
+    return out
+
+
+def _hub_boxes(h: dict) -> list[Box]:
+    """Up to the rim the hub is closed: a ball that comes to lie in the opening is taken in."""
+    cx, cy, hx, hy = h["cx"], h["cy"], h["sx"] / 2, h["sy"] / 2
+    body, rim, flat = of.HUB_BODY_TOP.m, of.HUB_RIM.m, of.HUB_OPENING.m / 2
+    side = flat * math.tan(math.radians(30.0))
+    out = [_span("hub", (cx - hx, cx + hx), (cy - hy, cy + hy), (0.0, body))]
+    for k, yaw in enumerate((0.0, 60.0, -60.0)):
+        out.append(_span(f"hub_top{k}", (cx - side, cx + side), (cy - flat, cy + flat), (body, rim),
+                         yaw=yaw))  # fmt: skip
+    # The corners beside the opening slope to the outside, so that no ball stays there.
+    rise = (hx - side) * math.tan(math.radians(57.0))
+    y = (cy - hy, cy + hy)
+    out += [
+        _slope("hub_corner_lo", (cx - hx, body), (cx - side, body + rise), y, 0.04),
+        _slope("hub_corner_hi", (cx + side, body + rise), (cx + hx, body), y, 0.04),
+    ]
+    back, wide, low = cx + hx + of.NET_BEHIND.m, of.NET_WIDTH.m / 2, of.NET_BOTTOM.m
+    out.append(_span("hub_net", (back - 0.03, back), (cy - wide, cy + wide), (low, of.NET_TOP.m)))
+    (x0, z0), (x1, z1) = of.NET_POLE
+    front = of.NET_FRONT_X.m
+    step = (back - front) / 3
+    for k in range(3):
+        a = front + k * step
+        top = z0 + (z1 - z0) * (a + step / 2 - x0) / (x1 - x0)
+        for tag, y0 in (("lo", cy - wide), ("hi", cy + wide - 0.03)):
+            out.append(_span(f"hub_net_{tag}{k}", (a, a + step), (y0, y0 + 0.03), (low, top)))
+    return out
+
+
+def _tower_boxes(cy: float) -> list[Box]:
+    x, gap, (deep, thick) = of.UPRIGHT_X.m, of.UPRIGHT_GAP.m / 2, of.UPRIGHT
+    r, reach, tube = of.RUNG.m / 2, of.RUNG_LENGTH.m / 2, of.TOWER_TUBE.m
+    plate, middle = of.TOWER_PLATE, x + deep.m / 2
+    out = [_span("tower_base", (0.0, plate[0].m), (cy - plate[1].m / 2, cy + plate[1].m / 2),
+                 (0.0, of.TOWER_PLATE_TOP.m))]  # fmt: skip
+    for tag, side in (("lo", -1), ("hi", 1)):
+        faces = sorted((cy + side * gap, cy + side * (gap + thick.m)))
+        out.append(_span(f"tower_upright_{tag}", (x, x + deep.m), faces, (0.0, of.UPRIGHT_TOP.m)))
+        faces = sorted((cy + side * gap, cy + side * (gap + tube)))
+        out.append(_span(f"tower_tube_{tag}", (0.0, x), faces, tuple(z.m for z in of.TOWER_TUBE_Z)))
+    for k, z in enumerate(of.RUNGS):
+        out.append(_span(f"tower_rung{k}", (middle - r, middle + r), (cy - reach, cy + reach),
+                         (z.m - r, z.m + r)))  # fmt: skip
+    return out
+
+
+def _depot_boxes(d: dict) -> list[Box]:
+    x, wide, bar, z = d["tray_x"], d["tray_y"] / 2, of.DEPOT_BAR.m, (0.0, of.DEPOT_BAR_TOP.m)
+    lo, hi = d["cy"] - wide, d["cy"] + wide
+    return [
+        _span("depot_bar_front", (x - bar, x), (lo, hi), z),
+        _span("depot_bar_lo", (0.0, x - bar), (lo, lo + bar), z),
+        _span("depot_bar_hi", (0.0, x - bar), (hi - bar, hi), z),
+    ]
+
+
+def _divider_box() -> Box:
+    r, x, y = of.DIVIDER.m / 2, of.DIVIDER_X.m, of.OUTPOST_Y.m
+    low = of.FLOOR_OPENING_BOTTOM.m
+    top = low + of.FLOOR_OPENING[1].m
+    return _span("outpost_divider", (x - r, x + r), (y - r, y + r), (low, top))
+
+
+def _solids(L: float, W: float, hub: dict, tower: dict, trench: dict, depot: dict) -> list[Box]:
+    blue = _hub_boxes(hub["blue"]) + _tower_boxes(W / 2 - of.TOWER_BELOW_MIDDLE.m)
+    blue += [*_depot_boxes(depot["blue"]), _divider_box()]
+    out = []
+    for name, (x, y, z), half, pitch, yaw in blue:
+        kind, _, part = name.partition("_")
+        end = f"_{part}" if part else ""
+        out.append((f"{kind}_blue{end}", (x, y, z), half, pitch, yaw))
+        out.append((f"{kind}_red{end}", (L - x, W - y, z), half, -pitch, yaw))
+    for name, t in trench.items():
+        out += _trench_boxes(name, t)
+    return sorted(out)
 
 
 def build_toml(man: dict) -> str:
@@ -102,7 +238,8 @@ def build_toml(man: dict) -> str:
         _, mx = _bbox(man, key)
         hub[side] = {"cx": cx, "cy": cy, "sx": sx, "sy": sy, "h": float(mx[2])}
 
-    # BUMP: full bbox (short structure, no trim); ramp construction retained downstream.
+    # BUMP: the group's bbox also spans the frame ends, which stand inside the HUB and the
+    # TRENCH legs. The width is that of the ramp plates, by what lies in the ramps' planes.
     bump = {}
     for name, key in (
         ("bump_blue_low", "GE-26100_Bump_1"),
@@ -111,21 +248,34 @@ def build_toml(man: dict) -> str:
         ("bump_red_high", "GE-26100_Bump_4"),
     ):
         mn, mx = _bbox(man, key)
+        v = _group_verts(man, key)
+        out = np.abs(v[:, 0] - (mn[0] + mx[0]) / 2)
+        depth = float(mx[0] - mn[0])
+        crest = 2.0 * float(out[v[:, 2] > mx[2] - 1e-6].max())
+        lip = float(v[out > depth / 2 - 1e-6, 2].max())
+        slope = (float(mx[2]) - lip) / ((depth - crest) / 2)
+        plate = v[np.abs(v[:, 2] - lip - slope * (depth / 2 - out)) < 1e-4, 1]
+        lo, hi = float(plate.min()), float(plate.max())
         bump[name] = {
             "cx": float((mn[0] + mx[0]) / 2),
-            "cy": float((mn[1] + mx[1]) / 2),
-            "height": float(mx[2] - mn[2]),
-            "depth_x": float(mx[0] - mn[0]),
-            "width_y": float(mx[1] - mn[1]),
+            "cy": (lo + hi) / 2,
+            "height": float(mx[2]),
+            "depth_x": depth,
+            "crest_x": crest,
+            "width_y": hi - lo,
+            "angle": math.degrees(math.atan(slope)),
         }
 
     # TRENCH: split the single per-side group into its two arms by the y-gap, per arm
     # derive the x-line, arm y-extent, depth, structure height, and the CAD ceiling
     # underside (lowest z of structure spanning the opening).
+    # The converted CAD is half a turn from the WPILib frame: its red tape and tags 1, 6, 7 and
+    # 12 are at low x. Only the trenches differ after that turn, so only they are turned here.
     trench = {}
-    for side, key in (("blue", "GE-26200_Trench_1"), ("red", "GE-26200_Trench_2")):
+    for side, key in (("blue", "GE-26200_Trench_2"), ("red", "GE-26200_Trench_1")):
         v = _group_verts(man, key)
-        mn, mx = _bbox(man, key)
+        v[:, :2] = np.array([L, W]) - v[:, :2]
+        mn, mx = v.min(0), v.max(0)
         depth_x = float(mx[0] - mn[0])
         cx = float((mn[0] + mx[0]) / 2)
         struct_h = float(v[:, 2].max())
@@ -152,28 +302,12 @@ def build_toml(man: dict) -> str:
                 if col_zmin > 0.2:
                     ceil_candidates.append(col_zmin)
             ceil_z = min(ceil_candidates) if ceil_candidates else 0.565
-            # Drive-through opening, MEASURED: the longest contiguous run of leg-free
-            # columns, clamped to the carpet. This used to be fabricated as 76% of the arm
-            # span centred on the arm, which is both narrower than the CAD opening and
-            # off-centre from it — the collider then put a full-height leg across carpet
-            # the mesh shows as open, and a robot hit an invisible wall driving the trench.
-            step = 0.02
-            legs = []
-            ys_fine = np.arange(ay_lo, ay_hi, step)
-            for y0 in ys_fine:
-                col = a[(a[:, 1] >= y0) & (a[:, 1] < y0 + step)]
-                legs.append(len(col) >= 3 and float(col[:, 2].min()) <= 0.20)
-            best = cur = best_start = cur_start = 0
-            for i, is_leg in enumerate(legs):
-                if is_leg:
-                    cur = 0
-                    continue
-                cur_start = cur_start if cur else i
-                cur += 1
-                if cur > best:
-                    best, best_start = cur, cur_start
-            clear_lo = max(0.0, float(ys_fine[best_start])) if best else ay_lo
-            clear_hi = min(W, float(ys_fine[best_start]) + best * step) if best else ay_hi
+            # The opening: the widest stretch without a leg. Only one end of an arm has one,
+            # the other is carried by the guardrail.
+            legs = np.sort(a[a[:, 2] <= 0.2][:, 1])
+            edges = np.concatenate(([max(ay_lo, 0.0)], legs, [min(ay_hi, W)]))
+            k = int(np.argmax(np.diff(edges)))
+            clear_lo, clear_hi = float(edges[k]), float(edges[k + 1])
             # `center` is the OPENING centre, not the arm centre: every consumer treats
             # (center, clear_span) as the drive-through gate, so anchoring it here makes
             # them all correct without each having to know the arm is asymmetric.
@@ -209,15 +343,7 @@ def build_toml(man: dict) -> str:
             "tray_y": float(mx[1] - mn[1]),
         }
 
-    # ZONES: derive the alliance-zone / scoring boundary from the CAD painted tape lines.
-    # The full-width 317-in tape lines are the ALLIANCE ZONE boundaries; the 316-in white
-    # line is the center line. Zone boundary != hub line (the hub sits inboard of it).
-    def _tape_x(key: str) -> float:
-        mn, mx = _bbox(man, key)
-        return float((mn[0] + mx[0]) / 2)
-
-    blue_zone_x = _tape_x("Gaffer_Tape_Red_2in_Wide_317.19in_Long")  # blue zone boundary
-    red_zone_x = _tape_x("Gaffer_Tape_Blue_2in_Wide_317.19in_Long")  # red zone boundary
+    blue_zone_x, red_zone_x = of.ZONE.m, L - of.ZONE.m  # the line is part of the zone
 
     # --- emit -------------------------------------------------------------------------
     out: list[str] = []
@@ -230,21 +356,20 @@ def build_toml(man: dict) -> str:
     A("#")
     A("# SINGLE SOURCE OF TRUTH = the converted field CAD (assets/build/field, transformed")
     A("# into the WPILib blue-corner Z-up frame by pwrdrive.assets.pipeline). Every element")
-    A("# center / footprint / height below is read directly from that CAD — NOT from the")
-    A("# game manual's prose (whose HUB '158.6 in from the wall' number is ~0.6 m off the")
-    A("# built field). Because the visual meshes render at these same native CAD positions")
+    A("# center / footprint / height below is read directly from that CAD, and what the meshes do")
+    A("# not show on its own from pwrdrive/official_field.py, which names the drawing or the page.")
+    A("# Because the visual meshes render at these same native CAD positions")
     A("# and the WPILib AprilTag map is the same frame, tags sit FLUSH on the CAD faces by")
     A("# construction (tests/test_visual_scene.py::test_tag_quads_flush_on_cad_faces).")
     A("#")
     A(f"# HUB / TOWER / OUTPOST footprints use the CAD BASE SLICE (z < {BASE_Z:.2f} m) so upper")
     A("# trim / backboard / rails do not inflate the collision box; height is the full CAD")
-    A("# bbox height. BUMP wedges are fitted to the CAD footprint + height with the 15deg")
-    A("# beveled-ramp construction retained (physics-critical). Manual dims are now only")
+    A("# bbox height. Manual dims are now only")
     A("# sanity assertions (tests WARN-with-numbers on CAD drift), never the source.")
     A("#")
     A("# PHYSICS-ONLY OVERLAY (kept, not geometry): `cost` pathfinding weights, the alliance-")
     A("# wall 2.0 m safety-wall height (intentionally taller than CAD ~1.99 m polycarb —")
-    A("# containment defence), the BUMP ramp angle, and carpet friction.")
+    A("# containment defence) and carpet friction.")
     A("#")
     A(f"# Frame: WPILib blue-origin, right-handed. x length {L:.3f} m, y width {W:.3f} m, z up.")
     A(f"# Origin at the blue alliance-wall corner. Field center = ({L / 2:.4f}, {W / 2:.4f}).")
@@ -257,11 +382,11 @@ def build_toml(man: dict) -> str:
     A(f"# CAD welded-perimeter envelope height = {_f(perim_h)} m (guardrail/polycarb; info).")
     A("")
     A("# --- Perimeter: guardrails (long edges) + alliance walls (short edges) -------------")
-    A("# Thin boxes framing the field rectangle, inner faces flush with the field edges.")
+    A("# Thin boxes framing the field rectangle, their inner faces on its edges.")
     A("# Guardrails stay 0.508 m; alliance walls override to 2.0 m (safety-wall overlay).")
     for nm, cx, cy, hx, hy in (
-        ("guardrail_low_y", L / 2, 0.0, L / 2, 0.05),
-        ("guardrail_high_y", L / 2, W, L / 2, 0.05),
+        ("guardrail_low_y", L / 2, -0.05, L / 2, 0.05),
+        ("guardrail_high_y", L / 2, W + 0.05, L / 2, 0.05),
     ):
         A("[[walls]]")
         A(f'name = "{nm}"')
@@ -270,7 +395,12 @@ def build_toml(man: dict) -> str:
         A(f"half = [{_f(hx)}, {_f(hy)}]")
         A("cost = 1.0")
         A("")
-    for nm, cx in (("alliance_wall_blue", 0.0), ("alliance_wall_red", L)):
+    opening = of.FLOOR_OPENING_BOTTOM.m, of.FLOOR_OPENING_BOTTOM.m + of.FLOOR_OPENING[1].m
+    wide = of.FLOOR_OPENING[0].m / 2
+    for nm, cx, oy in (
+        ("alliance_wall_blue", -0.05, of.OUTPOST_Y.m),
+        ("alliance_wall_red", L + 0.05, W - of.OUTPOST_Y.m),
+    ):
         A("[[walls]]")
         A(f'name = "{nm}"')
         A('kind = "wall"')
@@ -279,16 +409,15 @@ def build_toml(man: dict) -> str:
         A("# Safety-wall overlay: full ~2.0 m barrier (base + polycarb, manual p29) so nothing")
         A("# physical ever leaves the field over an alliance wall (containment defence-in-depth).")
         A("height = 2.0")
+        A("# y0, y1, z0, z1 of the outpost's opening at the floor")
+        A(f"opening = [{', '.join(map(_f, (oy - wide, oy + wide, *opening)))}]")
         A("cost = 1.0")
         A("")
 
-    A("# --- ALLIANCE ZONE boundary markers (from the CAD painted tape lines) --------------")
-    A("# The full-width 317-in gaffer-tape lines ARE the ALLIANCE ZONE / scoring boundaries")
-    A(f"# in the CAD (blue boundary x={blue_zone_x:.4f}, red x={red_zone_x:.4f}); the white")
-    A(f"# 316-in line is the center line (x={L / 2:.4f}). The zone boundary is NOT the hub")
-    A(f"# line — the HUB (x={hub['blue']['cx']:.4f} blue) sits "
-      f"~{hub['blue']['cx'] - blue_zone_x:.2f} m inboard of its zone boundary, in the")
-    A("# structure.")
+    A("# --- ALLIANCE ZONES: the manual's 158.6 in, which include the starting line --------")
+    A("[start]")
+    A(f"line = [{_f(of.ZONE.m - of.START_LINE.m)}, {_f(of.ZONE.m)}]  # x of the blue tape")
+    A("")
     for nm, x0, x1 in (
         ("alliance_zone_blue", 0.0, blue_zone_x),
         ("alliance_zone_red", red_zone_x, L),
@@ -314,22 +443,33 @@ def build_toml(man: dict) -> str:
         A(f'alliance = "{side}"')
         A(f"center = [{_f(h['cx'])}, {_f(h['cy'])}]")
         A(f"half = [{_f(h['sx'] / 2)}, {_f(h['sy'] / 2)}, {_f(h['h'] / 2)}]  # CAD base, height")
+        A(f"opening_flats = {_f(of.HUB_OPENING.m)}  # hexagon, two of its sides along x")
+        way = 1.0 if side == "blue" else -1.0
+        exit_x = h["cx"] + way * (h["sx"] / 2 + BALL + 0.003)
+        rows = []
+        for sign, lane, turn in ((-1, 1, 1), (-1, 0, 0), (1, 0, 0), (1, 1, 1)):
+            a = math.radians(of.EXIT_TURN_DEG) * turn
+            y = h["cy"] + sign * of.EXIT_LANES[lane].m
+            rows.append((exit_x, y, of.EXIT_SILL.m + BALL, way * math.cos(a), sign * math.sin(a)))
+        A("# x, y, z of a ball as it leaves each exit, and which way it goes")
+        A(f"exits = [{', '.join('[' + ', '.join(map(_f, r)) + ']' for r in rows)}]")
         A("cost = 1.0")
         A("")
 
-    A("# --- BUMP x4: CAD footprint + height, 15deg beveled-ramp construction retained -----")
-    A("# center/depth_x/height from CAD bbox; ramp angle is the physics overlay. The builder")
-    A("# fits two 15deg ramps + a crest to `height`; footprint runs from the CAD bbox.")
+    A("# --- BUMP x4: the two ramp plates of the CAD ---------------------------------------")
+    A("# The ramps rise at the CAD's own angle to the flat top and end short of the carpet, in")
+    A("# a lip of height - (depth_x - crest_x) / 2 * tan(angle).")
     for nm in ("bump_blue_low", "bump_blue_high", "bump_red_low", "bump_red_high"):
         b = bump[nm]
         A("[[bumps]]")
         A(f'name = "{nm}"')
         A('kind = "ramp_bump"')
         A(f"center = [{_f(b['cx'])}, {_f(b['cy'])}]")
-        A(f"width_y = {_f(b['width_y'])}              # CAD y-span (incl. beveled toe)")
+        A(f"width_y = {_f(b['width_y'])}              # CAD y-span of the ramp plates")
+        A(f"crest_x = {b['crest_x']:.5f}             # CAD x-span of the flat top")
         A(f"depth_x = {_f(b['depth_x'])}              # CAD x-footprint")
         A(f"height = {b['height']:.5f}              # CAD crest height")
-        A("ramp_angle_deg = 15.0        # physics overlay (behaviour-critical drive-over angle)")
+        A(f"ramp_angle_deg = {b['angle']:.2f}       # CAD slope")
         A("cost = 0.0")
         A("")
 
@@ -353,7 +493,7 @@ def build_toml(man: dict) -> str:
         A("")
 
     A("# --- DEPOT x2: CAD tray footprint against the alliance wall, inside the zone --------")
-    A("# Tray center + size from the CAD depot group; the builder frames it with 4 curbs.")
+    A("# Tray center + size from the CAD depot group; the bars are among the solids.")
     for side in ("blue", "red"):
         d = depot[side]
         A("[[depots]]")
@@ -363,8 +503,11 @@ def build_toml(man: dict) -> str:
         A(f"center = [{_f(d['cx'])}, {_f(d['cy'])}]")
         A(f"tray_x = {_f(d['tray_x'])}                # CAD tray x-size")
         A(f"tray_y = {_f(d['tray_y'])}                # CAD tray y-size")
-        A("curb_height = 0.0254           # 1.0 in retaining curb (physics overlay)")
-        A("curb_thickness = 0.02")
+        inner = d["tray_x"] - of.DEPOT_BAR.m
+        x0 = 0.0 if side == "blue" else L - inner
+        lo, hi = d["cy"] - d["tray_y"] / 2 + of.DEPOT_BAR.m, d["cy"] + d["tray_y"] / 2 - of.DEPOT_BAR.m
+        A("# x0, y0, x1, y1 between the bars and the wall, where the balls lie")
+        A(f"inside = [{', '.join(map(_f, (x0, lo, x0 + inner, hi)))}]")
         A("cost = 0.0")
         A("")
 
@@ -391,8 +534,25 @@ def build_toml(man: dict) -> str:
         A(f'alliance = "{side}"')
         A(f"center = [{_f(o['cx'])}, {_f(o['cy'])}]")
         A(f"half = [{_f(o['sx'] / 2)}, {_f(o['sy'] / 2)}, {_f(o['h'] / 2)}]")
+        x, y = BALL + 0.005, of.OUTPOST_Y.m
+        way = 1.0 if side == "blue" else -1.0
+        if side == "red":
+            x, y = L - x, W - y
+        A("# x, y, z of a ball as it leaves the chute, and which way it goes")
+        A(f"chute = [{_f(x)}, {_f(y)}, {_f(of.CHUTE_BOTTOM.m + BALL + 0.005)}, {way:.1f}, 0.0]")
         A("cost = 1.0")
         A("")
+
+    A("# --- SOLIDS: what balls and robots hit, in place of the plain footprints of the ------")
+    A("# hubs, towers, trenches, depots and outposts above. Sizes: pwrdrive/official_field.py.")
+    A("# at = middle, half = half sizes, turn = degrees about y and about z.")
+    A("[solids]")
+    A("boxes = [")
+    for name, at, half, pitch, yaw in _solids(L, W, hub, tower, trench, depot):
+        numbers = (", ".join(map(_f, v)) for v in (at, half))
+        turn = f", turn = [{pitch + 0.0:.3f}, {yaw:.1f}]" if pitch or yaw else ""
+        A(f'  {{name = "{name}", at = [{next(numbers)}], half = [{next(numbers)}]{turn}}},')
+    A("]")
 
     return "\n".join(out) + "\n"
 
@@ -415,12 +575,12 @@ def main() -> int:
         current = _OUT_TOML.read_text() if _OUT_TOML.exists() else ""
         if current != text:
             print(
-                "rebuilt_2026.toml is STALE — regenerate with "
+                "rebuilt_2026_v2.toml is STALE — regenerate with "
                 "`uv run python -m scripts.gen_field_from_cad`",
                 file=sys.stderr,
             )
             return 1
-        print("rebuilt_2026.toml is up to date with CAD.")
+        print("rebuilt_2026_v2.toml is up to date with CAD.")
         return 0
 
     _OUT_TOML.write_text(text)

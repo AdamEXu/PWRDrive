@@ -100,7 +100,8 @@ Book = namedtuple(
 )
 # `gates`: (side, trench or bump, low or high y, 4) x0 x1 y0 y1. `towers`: x y half-x half-y.
 # `solid`: (k, 4) x0 x1 y0 y1. `hubs`: x y half-x half-y, and the way to the neutral zone.
-Rules = namedtuple("Rules", "on zone middle half arm_half towers gates solid hubs")
+# `outposts`: (k, 4) x of the wall, y0 y1, top of its opening at the floor.
+Rules = namedtuple("Rules", "on zone middle half arm_half towers gates solid hubs outposts")
 
 
 def book(worlds: int, robots: int, balls: int = 0) -> Book:
@@ -182,6 +183,10 @@ def rules(config, field) -> Rules:
         arm_half=INTAKE_HALF_LEN + INTAKE_RADIUS, towers=towers, gates=gates,
         solid=np.array(solid, float).reshape(-1, 4),
         hubs=np.column_stack([hubs, np.where(hubs[:, 0] <= middle, 1.0, -1.0)]),
+        outposts=np.array(
+            [(w["center"][0], *w["opening"][:2], w["opening"][3])
+             for w in raw.get("walls", []) if "opening" in w], float,
+        ).reshape(-1, 4),
     )  # fmt: skip
 
 
@@ -191,7 +196,8 @@ def compiled() -> None:
     n, f, i = 2, np.zeros, np.int64
     b = book(1, n, 1)
     z = Rules(True, f((2, 4)), 0.0, np.ones(2), 0.3, f((2, 4)), f((2, 2, 2, 4)), f((1, 4)),
-              f((2, 5)))  # fmt: skip
+              f((2, 5)), f((1, 4)))  # fmt: skip
+    through_the_outpost(z, 0.0, 0.0, 0.0)
     launched(b, z, 0, 0, 0, True, True)
     ejected(b, z, 0, 0, 0, 9.0, True)
     released(b, 0, 0)
@@ -235,6 +241,16 @@ def ejected(J, Z, w, robot, alliance, seconds, at_hub):
         return
     call(J, w, G405, robot, -1, alliance, MAJOR if J.ejects[w, robot] else MINOR, NO_CARD)
     J.ejects[w, robot] += 1
+
+
+@njit
+def through_the_outpost(Z, x, y, z):
+    """Whether a ball that is off the field went through the opening G405 leaves to it."""
+    for k in range(Z.outposts.shape[0]):
+        wall, y0, y1, top = Z.outposts[k]
+        if abs(x - wall) < 1.0 and y0 < y < y1 and z < top:
+            return True
+    return False
 
 
 @njit

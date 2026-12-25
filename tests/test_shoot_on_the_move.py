@@ -10,13 +10,15 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config
-from pwrdrive.core import aiming, ballistics
+from pwrdrive.core import aiming, ballistics, strikes
 from pwrdrive.core.intake import FireRequest
+from pwrdrive.core.sim import Sim
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "sim"))
 import shoot_on_the_move as measure  # noqa: E402
 
 CONFIG = Config()
+CORRECTED = Config(field_file=CONFIG.field_file.with_name("rebuilt_2026_v2.toml"))
 HUB = (4.6256, 4.0345, CONFIG.shooting.hub_opening_z)
 RADIUS = CONFIG.fuel.diameter / 2.0
 
@@ -31,8 +33,8 @@ def ask(r, toward=0.0, across=0.0, turn=0.0, target=HUB):
     return aiming.shot(CONFIG, pose, (toward, across, turn), target)
 
 
-def lands(shot, pose, vel, target):
-    """Where a ball in the air for `shot.flight` comes down, thrown the way the turret points."""
+def launch(shot, pose, vel, target):
+    """Where and how a ball in the air for `shot.flight` leaves, the way the turret points."""
     sc, sh = CONFIG.launch(0), CONFIG.shooter
     x, y, z, yaw = pose
     lag = sh.track_tau * vel[2]
@@ -46,7 +48,12 @@ def lands(shot, pose, vel, target):
     t = shot.flight
     climb = (target[2] - p[2] + 0.5 * ballistics.G * t * t) / t
     v = ballistics.launch_velocity(azimuth, climb / math.sin(ballistics.LAUNCH_ELEVATION))
-    return p[:2] + (v[:2] + vel[:2]) * t
+    return p, v + (*vel[:2], 0.0)
+
+
+def lands(shot, pose, vel, target):
+    p, v = launch(shot, pose, vel, target)
+    return p[:2] + v[:2] * shot.flight
 
 
 @pytest.mark.parametrize("target", (HUB, (1.5, 6.0, RADIUS)), ids=("hub", "pass"))
@@ -132,3 +139,32 @@ def test_the_aim_goes_by_what_the_robot_measures_not_by_what_it_does(rig):
     assert held == pytest.approx(aiming.shot(CONFIG, pose[0], still[0], HUB).turret)
     assert led == pytest.approx(aiming.shot(CONFIG, pose[0], moving[0], HUB).turret)
     assert led < held - 0.2
+
+
+def test_a_shot_that_would_meet_the_front_edge_of_the_hub_is_too_close():
+    pose = (HUB[0] - 1.8, HUB[1], 0.25, 0.0)
+    assert aiming.shot(CORRECTED, pose, (0.0, 0.0, 0.0), HUB).why == aiming.TOO_CLOSE
+    assert ask(1.8).ok
+
+
+def test_what_it_says_yes_to_meets_nothing_before_the_opening():
+    parts = strikes.parts(Sim(CORRECTED).model, 0.5)
+    rng, yes = np.random.default_rng(2), 0
+    for _ in range(600):
+        pose = (*rng.uniform((1.6, 1.8), (3.5, 6.3)), 0.25, rng.uniform(-3, 3))
+        vel = (*rng.uniform(-3.0, 3.0, 2), 0.0)
+        shot = aiming.shot(CORRECTED, pose, vel, HUB)
+        if not shot.ok:
+            continue
+        p, v = launch(shot, pose, vel, HUB)
+        met = strikes.arc_strike(parts, *p, *v, RADIUS, strikes.LIDS["blue"], 0.02, 0.6)
+        assert not 0.0 <= met < shot.flight - 1e-6, (pose, vel)
+        yes += 1
+    assert yes > 200
+
+
+@pytest.mark.parametrize("config", (CONFIG, CORRECTED), ids=("old", "corrected"))
+@pytest.mark.parametrize("z", [0.5, 1.2, 1.4, 2.5])
+def test_a_robot_thrown_above_the_opening_still_gets_an_aim(z, config):
+    shot = aiming.shot(config, (HUB[0] - 2.5, HUB[1], z, 0.0), (3.0, 0.0, 1.0), HUB)
+    assert np.isfinite([shot.turret, shot.distance, shot.rpm, shot.miss, shot.flight]).all()

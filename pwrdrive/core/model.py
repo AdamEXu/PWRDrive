@@ -21,6 +21,8 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Alliance, Config, Lighting, MechanismConfig, OurIntakeConfig
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.field_plan import trench_legs
 
 if TYPE_CHECKING:
     # Type-only import: the plain-data VisualAssets bundle is prepared OUTSIDE core
@@ -34,6 +36,7 @@ _RED_RGBA = "0.867 0.067 0.067 1"
 _BLUE_RGBA = "0.067 0.067 0.867 1"
 _FIELD_RGBA = "0.55 0.55 0.58 1"
 _HUB_RGBA = "0.75 0.65 0.2 1"
+_NET_RGBA = "0.75 0.65 0.15 0.25"
 _BUMP_RGBA = "0.85 0.45 0.15 1"
 _TRENCH_RGBA = "0.4 0.42 0.45 0.9"
 _CARPET_RGBA = "0.2 0.22 0.25 1"
@@ -154,6 +157,9 @@ WRIST_STOWED = wrist_qpos(_MC.wrist_u_top)  # -2.1237 rad, onto the rear stop
 # from it: the collider must exist on the primitive path too, where no VisualAssets bundle
 # (and possibly no built manifest) is present.
 INTAKE_RADIUS = 0.129244  # m, half the CAD cross-section thickness
+INTAKE_TOP = 0.6  # m, no structure that begins higher is in the way of a raised intake
+# m, a lowered intake's plates ride 0.058 up, though the capsule that stands for them does not
+INTAKE_BOTTOM = 0.05
 INTAKE_HALF_LEN = 0.337138 - INTAKE_RADIUS  # m, capsule cylinder half-length along the hinge
 _INTAKE_CENTER = (0.260912, 0.093690, -0.270806)  # m, joint-local roller axis centre
 # index_wrist `attachment_transform_zup` rotation/translation: joint frame -> mesh-root
@@ -341,6 +347,47 @@ class FieldData:
         cx, cy = h["center"]
         return (float(cx), float(cy), float(opening_z))
 
+    @property
+    def opening_flats(self) -> float:
+        """Half the hub opening's width between two sides of its hexagon, or 0 for a field file in
+        which the opening is a circle and the hub a closed box."""
+        return float(self.raw["hubs"][0].get("opening_flats", 0.0)) / 2.0
+
+    def hub_exits(
+        self, alliance: str, radius: float, inset: float
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Where a ball comes out of each of the four exits, (4, 3), and which way, (4, 2)."""
+        h = self.hub(alliance)
+        if "exits" in h:
+            rows = np.array(h["exits"], float)
+            return rows[:, :3], rows[:, 3:]
+        cx, cy = h["center"]
+        hx, hy, _ = h["half"]
+        way = 1.0 if self.center[0] >= cx else -1.0
+        # One ball further out than the face, so that none starts in a ball that lies there.
+        x = cx + way * (hx + (inset + radius + 2.0 * radius))
+        offsets = np.array([-0.85, -0.3, 0.3, 0.85]) * hy
+        at = np.array([[x, cy + oy, radius + 0.002] for oy in offsets])
+        return at, np.tile([way, 0.0], (4, 1))
+
+    def chute(self, outpost: int, radius: float) -> tuple[np.ndarray, np.ndarray]:
+        """Where the human player's balls come onto the field, (3,), and which way, (2,)."""
+        o = self.raw["outposts"][outpost]
+        if "chute" in o:
+            row = np.array(o["chute"], float)
+            return row[:3], row[3:]
+        cx, cy = o["center"]
+        hx, hy, _ = o["half"]
+        d = np.array(self.center, float) - (cx, cy)
+        d /= float(np.hypot(d[0], d[1]))
+        at = [cx + d[0] * (hx + 3 * radius), cy + d[1] * (hy + 3 * radius), radius + 0.002]
+        return np.array(at), d
+
+
+def belly_drag_at_contact(config: Config) -> bool:
+    given = config.robot_params.belly_drag_at_contact
+    return "solids" in load_field(config.field_file).raw if given is None else given
+
 
 def load_field(path: str | Path) -> FieldData:
     with Path(path).open("rb") as fh:
@@ -430,16 +477,25 @@ def _build_walls(world: ET.Element, fd: FieldData) -> None:
             out = -1.0 if wy < cy else 1.0
             hy += _WALL_TUNNEL_PAD
             wy += out * _WALL_TUNNEL_PAD
-        _add_box_geom(
-            world,
-            w["name"],
-            (wx, wy),
-            height / 2.0,
-            (hx, hy, height / 2.0),
-            _FIELD_RGBA,
-            w.get("cost", 1.0),
-            intake=True,
-        )
+        parts = [("", wy - hy, wy + hy, 0.0, height)]
+        if "opening" in w:
+            y0, y1, z0, z1 = w["opening"]
+            near, far = ("_corner", "") if y0 < cy else ("", "_corner")
+            parts = [
+                (near, wy - hy, y0, 0.0, height), (far, y1, wy + hy, 0.0, height),
+                ("_sill", y0, y1, 0.0, z0), ("_lintel", y0, y1, z1, height),
+            ]  # fmt: skip
+        for tag, y0, y1, z0, z1 in parts:
+            _add_box_geom(
+                world,
+                w["name"] + tag,
+                (wx, (y0 + y1) / 2.0),
+                (z0 + z1) / 2.0,
+                (hx, (y1 - y0) / 2.0, (z1 - z0) / 2.0),
+                _FIELD_RGBA,
+                w.get("cost", 1.0),
+                intake=True,
+            )
 
 
 def _build_boxes(world: ET.Element, fd: FieldData, key: str, rgba: str) -> None:
@@ -458,95 +514,64 @@ def _build_boxes(world: ET.Element, fd: FieldData, key: str, rgba: str) -> None:
         )
 
 
+def _build_solids(world: ET.Element, fd: FieldData) -> None:
+    rgba = {"hub": _HUB_RGBA, "trench": _TRENCH_RGBA, "depot": _HUB_RGBA}
+    for b in fd.raw["solids"]["boxes"]:
+        name, (x, y, z), half = b["name"], b["at"], tuple(b["half"])
+        about_y, about_z = (math.radians(a) / 2.0 for a in b.get("turn", (0.0, 0.0)))
+        w, s = (math.cos(about_y), math.sin(about_y)) if about_y else (math.cos(about_z), 0.0)
+        # A raised arm under a trench is `sim._check_trench_strike`'s, not a contact.
+        over = name.endswith(("_ceiling", "_tag")) or z - half[2] > INTAKE_TOP
+        _add_box_geom(
+            world,
+            name,
+            (x, y),
+            z,
+            half,
+            _NET_RGBA if "_net" in name else rgba.get(name.split("_")[0], _FIELD_RGBA),
+            1.0,
+            quat=f"{w:.9f} 0 {s:.9f} {math.sin(about_z):.9f}",
+            intake=not over and z + half[2] > INTAKE_BOTTOM,
+        )
+
+
 def _build_bumps(world: ET.Element, fd: FieldData) -> None:
-    """BUMP: two 15deg inclined ramp boxes meeting the carpet (beveled toe) + a flat
-    crest cap (DESIGN §3.3). Ramps slope along x. Transforms computed from the physical
-    params in the data file."""
+    """BUMP: two inclined plates along x, which end in the toe lip, and a flat crest cap."""
     for b in fd.raw.get("bumps", []):
         cx, cy = b["center"]
-        wy = b["width_y"]
-        h = b["height"]
+        shape = bump_shape(b)
         ang = math.radians(b["ramp_angle_deg"])
         cost = b.get("cost", 0.0)
-
-        slope_len = h / math.sin(ang)  # incline length of one ramp
-        run = h / math.tan(ang)  # horizontal run of one ramp
-        thick = 0.04  # ramp plate thickness
-        hy = wy / 2.0
-        crest_hx = 0.05  # flat crest half-width along x
-
-        # NOTE (deviation from manual footprint, see README/report): two full 15 deg
-        # ramps to h=0.16537 need 2*0.617 m of run > the manual's 1.128 m depth. The
-        # angle and crest height are behavior-critical (drive-over dynamics), so they
-        # are exact and the modeled footprint is 2*run + 2*crest_hx ~= 1.335 m.
-        #
-        # Each ramp is a thin box whose TOP face is the ideal ramp plane: from the toe
-        # exactly at the carpet (beveled toe, no vertical lip) up to the crest top edge
-        # at (cx -/+ crest_hx, h) — flush with the flat crest, no lip to wedge against.
-        # The box center sits half a thickness below the plane midpoint along the
-        # plane's inward normal.
-        dz = (thick / 2.0) * math.cos(ang)
-        dx = (thick / 2.0) * math.sin(ang)
-        lo_mid_x = cx - crest_hx - run / 2.0
-        hi_mid_x = cx + crest_hx + run / 2.0
-        _add_box_geom(
-            world,
-            f"{b['name']}_ramp_lo",
-            (lo_mid_x + dx, cy),
-            h / 2.0 - dz,
-            (slope_len / 2.0, hy, thick / 2.0),
-            _BUMP_RGBA,
-            cost,
-            quat=_quat_about_y(-ang),
-            intake=True,
-        )
-        _add_box_geom(
-            world,
-            f"{b['name']}_ramp_hi",
-            (hi_mid_x - dx, cy),
-            h / 2.0 - dz,
-            (slope_len / 2.0, hy, thick / 2.0),
-            _BUMP_RGBA,
-            cost,
-            quat=_quat_about_y(ang),
-            intake=True,
-        )
-        # Flat crest: top face at exactly z=h, meeting both ramp planes at its edges.
+        thick = 0.04
+        hy = b["width_y"] / 2.0
+        half = (shape.run / math.cos(ang) / 2.0, hy, thick / 2.0)
+        # The plate's top face is the ramp, so its centre lies half a thickness below, along
+        # the ramp's normal.
+        dx, dz = thick / 2.0 * math.sin(ang), thick / 2.0 * math.cos(ang)
+        mid_x = shape.top + shape.run / 2.0 - dx
+        mid_z = (shape.height + shape.lip) / 2.0 - dz
+        for tag, side in (("lo", -1.0), ("hi", 1.0)):
+            _add_box_geom(
+                world,
+                f"{b['name']}_ramp_{tag}",
+                (cx + side * mid_x, cy),
+                mid_z,
+                half,
+                _BUMP_RGBA,
+                cost,
+                quat=_quat_about_y(side * ang),
+                intake=True,
+            )
         _add_box_geom(
             world,
             f"{b['name']}_crest",
             (cx, cy),
-            h - thick / 2.0,
-            (crest_hx, hy, thick / 2.0),
+            shape.height - thick / 2.0,
+            (shape.top, hy, thick / 2.0),
             _BUMP_RGBA,
             cost,
             intake=True,
         )
-
-
-def trench_legs(t: dict) -> list[tuple[str, float, float, float, float]]:
-    """The leg columns of one trench arm as (name, cx, cy, half_x, half_y).
-
-    The CAD arm is ASYMMETRIC: one end is carried by the guardrail and has no leg to the
-    carpet at all, so the legs fill the arm on either side of the measured opening rather
-    than as a symmetric pair. Building them symmetrically put a full-height collider
-    across carpet the mesh shows as open — Adam's invisible wall in the trench. Shared so
-    the 3D geoms and the 2D collider mirrors cannot drift apart.
-    """
-    cx, cy = t["center"]
-    hx = float(t["depth_x"]) / 2.0
-    half_clear = float(t["clear_span"]) / 2.0
-    arm_lo = float(t.get("arm_lo", cy - float(t["span_y"]) / 2.0))
-    arm_hi = float(t.get("arm_hi", cy + float(t["span_y"]) / 2.0))
-    out = []
-    for tag, lo, hi in (
-        ("leg_lo", arm_lo, float(cy) - half_clear),
-        ("leg_hi", float(cy) + half_clear, arm_hi),
-    ):
-        if hi - lo < 0.02:
-            continue
-        out.append((f"{t['name']}_{tag}", float(cx), (lo + hi) / 2.0, hx, (hi - lo) / 2.0))
-    return out
 
 
 def _build_trenches(world: ET.Element, fd: FieldData) -> None:
@@ -696,13 +721,17 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
     red faces -x). Robots of the same alliance stagger along y; the stagger is offset off
     the hub's y-shadow so no auto-placed robot starts nose-to-hub with zero runway (bug 7,
     cold-start review). A lone robot is aimed at the widest gap in the structure it faces,
-    which is what actually leaves the field length open ahead of it (see _lone_runway_y)."""
+    which is what actually leaves the field length open ahead of it (see _lone_runway_y).
+
+    A field file that says where the starting line is gets robots with their front bumper on it."""
     n_blue = sum(
         1 for e in config.robots if e.start_pose is None and e.alliance == Alliance.BLUE
     )
     n_red = sum(
         1 for e in config.robots if e.start_pose is None and e.alliance != Alliance.BLUE
     )
+    if "start" in fd.raw:
+        return _poses_on_the_line(config, fd, n_blue, n_red)
     poses: list[tuple[float, float, float]] = []
     blue_i = red_i = 0
     for entry in config.robots:
@@ -725,6 +754,33 @@ def _default_start_poses(config: Config, fd: FieldData) -> list[tuple[float, flo
         else:
             y = fd.width / 2.0 + (idx - (count - 1) / 2.0) * _START_STAGGER_Y
         poses.append((x, y, yaw))
+    return poses
+
+
+def _poses_on_the_line(
+    config: Config, fd: FieldData, n_blue: int, n_red: int
+) -> list[tuple[float, float, float]]:
+    """Trench lanes first, then the hub, then the bumps. In front of a hub or a bump a lowered
+    intake has no room, so a robot there faces its own wall."""
+    x = sum(fd.raw["start"]["line"]) / 2.0 - config.robot_params.bumper_length / 2.0
+    lanes = sorted(float(t["center"][1]) for t in fd.raw["trenches"][:2])
+    bumps = sorted({float(b["center"][1]) for b in fd.raw["bumps"]})
+    slots = [*lanes, float(fd.hub("blue")["center"][1]), *bumps]
+    taken = {}
+    for blue, n in ((True, n_blue), (False, n_red)):
+        spread = [fd.width / 2.0 + (i - (n - 1) / 2.0) * _START_STAGGER_Y for i in range(n)]
+        taken[blue] = sorted(slots[:n]) if 1 < n <= len(slots) else spread
+        if n == 1:
+            taken[blue] = [lanes[-1]]
+    poses = []
+    for entry in config.robots:
+        if entry.start_pose is not None:
+            poses.append(entry.start_pose)
+            continue
+        blue = entry.alliance == Alliance.BLUE
+        y = taken[blue].pop(0)
+        yaw = 0.0 if blue == (y in lanes) else math.pi
+        poses.append((x if blue else fd.length - x, y, yaw))
     return poses
 
 
@@ -1184,6 +1240,11 @@ def _add_field_visuals(world: ET.Element, fd: FieldData, visual: VisualAssets) -
             }
             if dz:
                 attrs["pos"] = f"0.000000 0.000000 {dz:.6f}"
+            if "Trench" in fm.name and "solids" in fd.raw:
+                # The converted CAD is half a turn from the WPILib frame, and the trenches are
+                # the one structure that looks different after it (scripts/gen_field_from_cad.py).
+                attrs["pos"] = f"{fd.length:.6f} {fd.width:.6f} 0.000000"
+                attrs["quat"] = "0 0 0 1"
             ET.SubElement(world, "geom", attrs)
 
 
@@ -1575,12 +1636,17 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     )
 
     _build_walls(world, fd)
-    _build_boxes(world, fd, "hubs", _HUB_RGBA)
-    _build_boxes(world, fd, "towers", _FIELD_RGBA)
-    _build_boxes(world, fd, "outposts", _FIELD_RGBA)
-    _build_bumps(world, fd)
-    _build_trenches(world, fd)
-    depot_curb_bodies = _build_depots(world, fd)
+    depot_curb_bodies: list[str] = []
+    if "solids" in fd.raw:
+        _build_bumps(world, fd)
+        _build_solids(world, fd)
+    else:
+        _build_boxes(world, fd, "hubs", _HUB_RGBA)
+        _build_boxes(world, fd, "towers", _FIELD_RGBA)
+        _build_boxes(world, fd, "outposts", _FIELD_RGBA)
+        _build_bumps(world, fd)
+        _build_trenches(world, fd)
+        depot_curb_bodies = _build_depots(world, fd)
 
     # Real-mesh field visuals + AprilTag panels (build step 5). When meshes are on, the
     # primitive field colliders stay (collision-only) but are hidden from rendering

@@ -12,6 +12,7 @@ from pwrdrive.sim2d.mechanism2d import CMD_MIDDLE
 from pwrdrive.sim2d.params import default_params
 from pwrdrive.sim2d.world import Sim2D
 
+from .mujoco_ref import FIELD
 from .scenarios import TICKS, Case
 
 
@@ -26,7 +27,7 @@ def _empty(cases):
 
 def run_sim2d(cases: list[Case], ref: dict) -> dict:
     out = _empty(cases)
-    field = load_field2d()
+    field = load_field2d(FIELD)
     away = np.array([[1.0, 1.0, 0.1, 0.1]], np.float32)  # it cannot run without an obstacle
     lot = replace(field, length=60.0, width=40.0, boxes=away, gates=away[:0], names=("away",),
                   gate_names=())  # fmt: skip
@@ -70,7 +71,7 @@ class Arena:
             lot = load_field(folder / "open.toml").arrays
             self.F = lot._replace(bound=lot.bound + np.array([0.0, 0.0, 1e3]))
         else:
-            self.F = load_field(folder / "rebuilt_2026_plan.toml", bump_mps=1.5).arrays
+            self.F = load_field(folder / "rebuilt_2026_v2_plan.toml", bump_mps=1.5).arrays
         self.K = arena_kernel_config(ArenaConfig(), dict.fromkeys(("primary", "driver", "defender"),
                                                                   (1.0,)))  # fmt: skip
         rand = ArenaRandomization.nominal()

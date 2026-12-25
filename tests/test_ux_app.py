@@ -201,9 +201,8 @@ def _shot_events(kind, robot, data):
 
 
 def _fake_field():
-    """A tiny stand-in for load_field: only ``hub(alliance)['center']`` is read."""
     return SimpleNamespace(
-        hub=lambda a: {"center": (1.0, 4.0) if a == "blue" else (15.0, 4.0)}
+        hub=lambda a: {"center": (1.0, 4.0) if a == "blue" else (15.0, 4.0)}, opening_flats=0.53
     )
 
 

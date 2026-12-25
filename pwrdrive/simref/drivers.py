@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,6 +11,7 @@ from .api import AUTO_ARM, Command, Frame
 from .scenario import Scenario
 
 AUTO = 1
+FIELDS = Path(__file__).resolve().parents[2] / "assets" / "field"
 
 
 def config_of(scenario: Scenario):
@@ -28,7 +30,7 @@ def config_of(scenario: Scenario):
         )
         for i, r in enumerate(scenario.robots)
     )
-    base = Config()
+    base = Config(field_file=FIELDS / f"rebuilt_{scenario.field_name}.toml")
     match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True,
                  rules=MatchRules(scenario.rules))  # fmt: skip
     which = scenario.ours[0] if len(scenario.ours) == 1 else scenario.ours
@@ -93,10 +95,12 @@ class Drivers:
         rp = self.config.robot_params
         robots = scenario.robots
         self.script = {
-            i: ScriptedSource(rp, r.alliance) for i, r in enumerate(robots) if r.drive == "script"
+            i: ScriptedSource(rp, r.alliance, self.config.field_file)
+            for i, r in enumerate(robots)
+            if r.drive == "script"
         }
         self.auto = {
-            i: build_auton_source("auton_shoot", rp, r.alliance)
+            i: build_auton_source("auton_shoot", rp, r.alliance, self.config.field_file)
             for i, r in enumerate(robots)
             if r.auto == "script"
         }

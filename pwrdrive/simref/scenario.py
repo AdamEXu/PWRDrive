@@ -64,6 +64,7 @@ class Scenario:
     ball_every: int = 1  # ticks between two stored ball positions
     needs: tuple[str, ...] = ()
     rules: str = "old"  # `match.rules`; the reference numbers were taken under the old ones
+    field_name: str = "2026_v2"  # as in assets/field; the reference numbers were taken on this one
     notes: dict = field(default_factory=dict)  # what the measurements need to know
     ours: tuple[int, ...] = (0,)
 
@@ -73,6 +74,8 @@ class Scenario:
             del d["ours"]  # the fingerprints of the reference are older than this field
         if self.rules == "old":  # as the stored scenarios and their fingerprints have it
             del d["rules"]
+        if self.field_name == "2026_v2":
+            del d["field_name"]
         return d
 
     @classmethod

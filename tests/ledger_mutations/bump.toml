@@ -208,62 +208,82 @@ breaks = "a CAD that lies 2 cm off passes for the field's"
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad",
+  "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
+  "tests/test_bump_profile.py::test_no_part_of_the_corrected_fields_bumps_is_off_the_cad",
 ]
-file = "pwrdrive/core/model.py"
-old = '''crest_hx = 0.05  #'''
-new = '''crest_hx = 0.045  #'''
-breaks = "the collider's crest is 10 mm narrower"
+file = "pwrdrive/core/bump_shape.py"
+old = '''top = float(bump["crest_x"]) / 2.0'''
+new = '''top = 0.05'''
+breaks = "the crest is 100 mm wide again"
 
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad",
+  "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
 ]
 file = "pwrdrive/core/model.py"
-old = '''lo_mid_x = cx - crest_hx - run / 2.0'''
-new = '''lo_mid_x = cx - crest_hx - run / 2.0 - 0.002'''
-breaks = "the lower ramp stands 2 mm farther out"
+old = '''mid_x = shape.top + shape.run / 2.0 - dx'''
+new = '''mid_x = shape.top + shape.run / 2.0 - dx + 0.002'''
+breaks = "the ramps stand 2 mm farther out"
 
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_f_bump_x_the_collider_is_207_mm_longer_and_its_ramps_12_mm_higher_than_the_cad",
+  "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
 ]
 file = "pwrdrive/core/model.py"
-old = '''dz = (thick / 2.0) * math.cos(ang)'''
-new = '''dz = (thick / 2.0)'''
+old = '''thick / 2.0 * math.cos(ang)'''
+new = '''thick / 2.0'''
 breaks = "the ramps lie 0.7 mm too low"
 
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub",
-  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+  "tests/test_bump_profile.py::test_the_collider_has_the_cads_height_everywhere_along_x",
+]
+file = "pwrdrive/core/bump_shape.py"
+old = '''height - run * tan)'''
+new = '''0.0)'''
+breaks = "the ramps reach the carpet, without the toe's lip"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_collider_is_as_wide_as_the_cads_ramp_plates",
+  "tests/test_bump_profile.py::test_no_part_of_the_corrected_fields_bumps_is_off_the_cad",
 ]
 file = "pwrdrive/core/model.py"
-old = '''hy = wy / 2.0
-        crest_hx'''
-new = '''hy = wy / 2.0 - 0.01
-        crest_hx'''
+old = '''hy = b["width_y"] / 2.0'''
+new = '''hy = b["width_y"] / 2.0 - 0.01'''
 breaks = "the collider is 20 mm narrower in y"
 
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_f_bump_y_the_collider_runs_past_the_cad_ramps_into_the_trench_leg_and_the_hub[bump_blue_low]",
+  "tests/test_bump_profile.py::test_the_collider_is_as_wide_as_the_cads_ramp_plates",
+  "tests/test_bump_profile.py::test_no_part_of_the_corrected_fields_bumps_is_off_the_cad",
 ]
-file = "assets/field/rebuilt_2026.toml"
-old = '''center = [4.6256, 2.4000]
+file = "assets/field/rebuilt_2026_v2.toml"
+old = '''center = [4.6256, 2.5123]
+width_y = 1.8563 '''
+new = '''center = [4.6256, 2.4000]
 width_y = 2.2333 '''
-new = '''center = [4.6256, 2.5109]
-width_y = 1.8534 '''
-breaks = "one bump has the narrower collider of F-BUMP-Y without its test being replaced"
+breaks = "one bump runs into the HUB and the TRENCH leg again"
 
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+  "tests/test_bump_profile.py::test_the_old_field_still_has_the_bumps_its_recordings_were_made_on",
+]
+file = "pwrdrive/core/bump_shape.py"
+old = '''BumpShape(height / tan, 0.05, height, 0.0)'''
+new = '''BumpShape(height / tan, 0.004, height, 0.0)'''
+breaks = "the old field file gets the new crest"
+
+[[mutation]]
+row = "-"
+tests = [
+  "tests/test_bump_profile.py::test_the_old_field_still_has_the_bumps_its_recordings_were_made_on",
 ]
 file = "scripts/measure_bump_profile.py"
 old = '''return round((box[key] - cad[key]) * 1e3, 3)'''
@@ -273,7 +293,7 @@ breaks = "the comparison has the wrong sign"
 [[mutation]]
 row = "-"
 tests = [
-  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+  "tests/test_bump_profile.py::test_the_old_field_still_has_the_bumps_its_recordings_were_made_on",
 ]
 file = "scripts/measure_bump_profile.py"
 old = '''(corners * model.geom_size[i])'''
@@ -284,7 +304,7 @@ breaks = "the colliders are measured one percent too large"
 row = "-"
 tests = [
   "tests/test_bump_profile.py::test_a_wheel_meets_the_lip_before_its_axle_is_over_it",
-  "tests/test_bump_profile.py::test_the_stored_comparison_is_of_the_present_colliders",
+  "tests/test_bump_profile.py::test_the_old_field_still_has_the_bumps_its_recordings_were_made_on",
 ]
 file = "scripts/measure_bump_profile.py"
 old = '''(windows + drop).max(axis=1)'''

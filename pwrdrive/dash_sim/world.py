@@ -50,7 +50,7 @@ from .contract import ENGAGE_CONTACT_S
 from .reach import Reach
 
 DEFAULT_DRIVER = REPO_ROOT / "runs" / "learned_driving" / "v3" / "driver.npz"
-GAMES = ("2026", "2025")
+GAMES = ("2026", "2026_v2", "2025")
 BRAINS = {"primary": (1.0,), "driver": (1.0,), "defender": (1.0,)}
 SCORE, PICKUP = KINDS.index("score"), KINDS.index("pickup")
 DWELL_S = 1.0
@@ -67,8 +67,8 @@ STAGE_GAP = 0.2  # m kept, however both are turned, to the robots standing where
 STANDING_MPS = 1.0  # a robot slower than this on a target blocks it
 LEFT_S = 0.1  # s off a structure that a robot resting on it has left it
 # 2026 Game Manual G303 D-E: BUMPERS overlap the ROBOT STARTING LINE without touching a BUMP.
-# The line is 2-in tape centred on the ALLIANCE ZONE edge (rebuilt_2026.toml, blue x 4.0033)
-# whose far edge is flush with the HUB and TRENCH faces. Only the BUMP lanes are used, our
+# The line is 2-in tape round blue x 4.0033, whose far edge ends the ALLIANCE ZONE (4.0284 in
+# rebuilt_2026_v2.toml) and is flush with the HUB and TRENCH faces. Only the BUMP lanes are used, our
 # front bumper on the tape's near edge: 8 cm from the BUMP, which our robot cannot cross, keeps
 # it outside the safety filter's margin at rest. In front of the HUB it would sit inside it,
 # and from a TRENCH opening version 3's first plans are mostly corrected.
@@ -84,6 +84,7 @@ STARTING_GAMES = ("2026",)
 MEASURED = {
     "2026": "version 3 crashed on 52.8% of 2000 trips among human-like robots with bumps closed "
     "to it; behind the safety filter 2.0%, arriving on 89.5%",
+    "2026_v2": "not measured; its map has the towers' uprights where 2026's has a block",
     "2025": "version 3 crashed on 0.9% of 2000 trips among human-like robots (planner 3.8%); "
     "behind the safety filter 0.0%, arriving on 99.1%",
 }

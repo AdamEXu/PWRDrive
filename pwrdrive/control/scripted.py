@@ -28,24 +28,54 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.config.models import RobotParams
 from pwrdrive.control.source import RobotCommand
 from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.model import load_field
 
 _FIELD_WIDTH = 8.069
+_HUB_X = {"blue": 4.6256, "red": 11.9154}
+_TURN_ROOM = 1.3  # m from the middle of the hub's line at which a turning robot clears it
+_TURN_GAIN = 4.0  # 1/s
+_TURN_MAX = 4.0  # rad/s
+_TURN_DONE = 0.05  # rad
 
 
-@lru_cache(maxsize=1)
-def _zone_bounds() -> dict[str, tuple[float, float]]:
-    """(x_min, x_max) of each ALLIANCE ZONE from the field data (CAD painted-tape lines).
+def starts_on_the_line(field_file: Path) -> bool:
+    return "start" in load_field(field_file).raw
 
-    Read once (cached) from the default field file on first use — NOT at import — so the
-    module imports without touching the filesystem."""
-    fd = load_field(Config().field_file)
+
+class HomeTurn:
+    """Turns a robot that started with its back to its hub, once, as soon as it has room. Only on a
+    field whose file says where the starting line is: there robots start that way round."""
+
+    def __init__(self, alliance: str, field_file: Path):
+        self._on = starts_on_the_line(field_file)
+        self._home = 0.0 if alliance == "blue" else np.pi
+        self._hub_x = _HUB_X[alliance]
+        self.reset()
+
+    def reset(self) -> None:
+        self._due: bool | None = None
+
+    def omega(self, x: float, yaw: float) -> float:
+        off = float(np.arctan2(np.sin(self._home - yaw), np.cos(self._home - yaw)))
+        if self._due is None:
+            self._due = self._on and abs(off) > np.pi / 2
+        self._due = self._due and abs(off) > _TURN_DONE
+        if not self._due or abs(x - self._hub_x) < _TURN_ROOM:
+            return 0.0
+        return float(np.clip(_TURN_GAIN * off, -_TURN_MAX, _TURN_MAX))
+
+
+@lru_cache
+def _zone_bounds(field_file: Path) -> dict[str, tuple[float, float]]:
+    """(x_min, x_max) of each ALLIANCE ZONE from the field data (CAD painted-tape lines)."""
+    fd = load_field(field_file)
     out = {}
     for alliance in ("blue", "red"):
         x_min, _, x_max, _ = fd.alliance_zone(alliance)
@@ -53,20 +83,16 @@ def _zone_bounds() -> dict[str, tuple[float, float]]:
     return out
 
 
-def _blue_zone_xmax() -> float:
-    return _zone_bounds()["blue"][1]  # ~4.003 (CAD blue tape line)
+def _zone_line(alliance: str, field_file: Path) -> float:
+    blue = alliance == "blue"
+    return _zone_bounds(field_file)[alliance][1 if blue else 0]
 
 
-def _red_zone_xmin() -> float:
-    return _zone_bounds()["red"][0]  # ~12.538 (CAD red tape line)
-
-
-def _shoot_spot(alliance: str) -> tuple[float, float]:
+def _shoot_spot(alliance: str, field_file: Path) -> tuple[float, float]:
     """A shooting spot ~1.2 m inside the alliance's ZONE boundary, centered on width, so
     G407 (bumper in own zone) is comfortably met while the robot faces its hub."""
-    if alliance == "blue":
-        return (_blue_zone_xmax() - 1.2, _FIELD_WIDTH / 2.0)
-    return (_red_zone_xmin() + 1.2, _FIELD_WIDTH / 2.0)
+    inwards = -1.2 if alliance == "blue" else 1.2
+    return (_zone_line(alliance, field_file) + inwards, _FIELD_WIDTH / 2.0)
 
 
 @dataclass
@@ -93,19 +119,24 @@ class ScriptedSource:
     """A scripted placeholder policy for one robot (DESIGN §4). Stateless across resets
     apart from the coarse phase; a pure function of the observation otherwise."""
 
-    def __init__(self, robot_params: RobotParams, alliance: str):
+    def __init__(self, robot_params: RobotParams, alliance: str, field_file: Path):
         self._rp = robot_params
         self._alliance = alliance  # "blue" or "red"
         self._obs: _Obs | None = None
-        self._spot = _shoot_spot(alliance)
+        self._line = _zone_line(alliance, field_file)
+        self._spot = _shoot_spot(alliance, field_file)
+        self._turn = HomeTurn(alliance, field_file)
+
+    def reset(self) -> None:
+        self._turn.reset()
 
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
 
     def _in_own_zone(self, x: float) -> bool:
         if self._alliance == "blue":
-            return x <= _blue_zone_xmax()
-        return x >= _red_zone_xmin()
+            return x <= self._line
+        return x >= self._line
 
     def _drive_toward(self, tx: float, ty: float) -> tuple[float, float]:
         """Field-relative velocity toward (tx, ty), capped to the command envelope."""
@@ -130,25 +161,26 @@ class ScriptedSource:
         # are unaffected (they are a different source type; sandbox free-drive is the feature).
         if not obs.match_running:
             return RobotCommand()
+        turn = self._turn.omega(obs.x, obs.yaw)
 
         # HOLD + AUTO-FIRE: in own zone with fuel in the path -> hold; the flow-through
         # mechanism auto-fires it out the turret (no shoot button, mechanism rebuild). Keep
         # the intake ready so a ball we roll over still feeds.
         if obs.hopper > 0 and self._in_own_zone(obs.x):
-            return RobotCommand(vx=0.0, vy=0.0, omega=0.0, intake_active=True)
+            return RobotCommand(vx=0.0, vy=0.0, omega=turn, intake_active=True)
 
         # RETURN: have fuel but not yet in the zone -> drive to the shooting spot (it
         # auto-fires once the bumpers are inside the alliance zone).
         if obs.hopper > 0:
             vx, vy = self._drive_toward(*self._spot)
-            return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+            return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
         # SEEK: path empty -> drive to the nearest IN_PLAY fuel with intake running.
         if obs.fuel_xy is not None and len(obs.fuel_xy):
             d2 = (obs.fuel_xy[:, 0] - obs.x) ** 2 + (obs.fuel_xy[:, 1] - obs.y) ** 2
             k = int(np.argmin(d2))
             vx, vy = self._drive_toward(float(obs.fuel_xy[k, 0]), float(obs.fuel_xy[k, 1]))
-            return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+            return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
         # No fuel visible -> idle with intake ready.
         return RobotCommand(intake_active=True)
@@ -173,7 +205,7 @@ def observe_from_state(state, robot_index: int) -> _Obs:
 # Auton routine: auton_shoot (DESIGN §4, task deliverable 2)
 # --------------------------------------------------------------------------------------
 
-# ROBOT STARTING LINE band inside each ALLIANCE ZONE (assets/field/rebuilt_2026.toml
+# ROBOT STARTING LINE band inside each ALLIANCE ZONE (assets/field/rebuilt_2026_v2.toml
 # zones + battleroom start poses). The whole band x in [1.5, 2.9] blue / mirror red is
 # clear of every field collider, so a shooting hold-point here is always G407-legal and
 # never near the center line (G403 cannot be violated by a robot that never leaves it).
@@ -229,7 +261,7 @@ class AutonShootSource:
     intaked ball, and a path jammed at capacity has no room for one. Determinism: a pure
     function of the observation plus small integer counters reset with the robot (no RNG)."""
 
-    def __init__(self, robot_params: RobotParams, alliance: str):
+    def __init__(self, robot_params: RobotParams, alliance: str, field_file: Path):
         self._rp = robot_params
         self._alliance = alliance  # "blue" or "red"
         self._obs: _Obs | None = None
@@ -239,6 +271,7 @@ class AutonShootSource:
             self._collect_x = _CENTER_X - _AUTON_COLLECT_STANDOFF
         else:
             self._collect_x = _CENTER_X + _AUTON_COLLECT_STANDOFF
+        self._turn = HomeTurn(alliance, field_file)
         self.reset()
 
     def reset(self) -> None:
@@ -249,6 +282,7 @@ class AutonShootSource:
         self._nudge = 0  # signed nudge index; magnitude*step = current y offset.
         self._collecting = False  # True while driving out to grab a ball.
         self._unclog = 0  # ticks of extake left to run.
+        self._turn.reset()
 
     def observe(self, obs: _Obs) -> None:
         self._obs = obs
@@ -286,6 +320,8 @@ class AutonShootSource:
             self._stall = 0
             return RobotCommand(extake=True)
 
+        turn = self._turn.omega(obs.x, obs.yaw)
+
         # PHASE 2 — path empty: collect from the near pile, then return to fire.
         if obs.hopper <= 0:
             self._prev_hopper = obs.hopper
@@ -307,7 +343,7 @@ class AutonShootSource:
                     k = int(np.argmin(d2))
                     tx, ty = float(own[k, 0]), float(own[k, 1])
             vx, vy = self._drive_toward(tx, ty)
-            return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+            return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
         # PHASE 1/RETURN — path has fuel: return to the hold line (auto-fire does the rest).
         # A ball just entered the path -> stop collecting and head home to fire it.
@@ -332,12 +368,12 @@ class AutonShootSource:
         # Drive to the hold point; keep the intake ready so a ball we pass over still feeds.
         # The flow-through mechanism auto-fires whenever the bumpers are in the zone + valid.
         vx, vy = self._drive_toward(tx, ty)
-        return RobotCommand(vx=vx, vy=vy, omega=0.0, intake_active=True)
+        return RobotCommand(vx=vx, vy=vy, omega=turn, intake_active=True)
 
 
-def build_auton_source(routine: str, robot_params: RobotParams, alliance: str):
+def build_auton_source(routine: str, robot_params: RobotParams, alliance: str, field_file: Path):
     """Construct an auton source by routine name (DESIGN §4). The only routine in v1 is
     ``auton_shoot``; the seam accepts more later. Raises on an unknown name."""
     if routine == "auton_shoot":
-        return AutonShootSource(robot_params, alliance)
+        return AutonShootSource(robot_params, alliance, field_file)
     raise ValueError(f"unknown auton routine {routine!r} (known: 'auton_shoot')")

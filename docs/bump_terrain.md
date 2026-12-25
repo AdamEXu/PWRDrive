@@ -53,13 +53,33 @@ what the damage model is calibrated against.
 | `MechanismConfig.bump_strikes_to_destroy` | 6 | **VERBAL-REPORT + ASSUMED** — "about once a comp, and we can't afford more" over an ASSUMED handful of BOTTOM crossings per competition. This is the number one sentence from Adam replaces. |
 | `MechanismConfig.bump_strike_j_ref` | 60 N·s | **DERIVED from this model** — the normal impulse one full-command crossing at BOTTOM delivers to the intake collider. Re-measure with `bump_census.py --intake` if the bump geometry or the intake envelope changes. |
 | `sim._JACK_NZ` | 0.5 | **DERIVED** — the 45° ground/wall split, same as `drivetrain._MIN_GROUND_NZ`. A 15° ramp reads 0.966, a wall ~0. |
-| BUMP geometry (0.16542 m, 15°, 2.2333 m span) | — | **CAD** — `assets/field/rebuilt_2026.toml`. The 15° ramp angle is a physics overlay: two full 15° ramps need more run than the manual's 1.128 m footprint, and the angle was kept exact because drive-over dynamics depend on it. |
+| BUMP geometry | see §2.1 | **CAD** — `assets/field/rebuilt_2026_v2.toml`, written by `scripts/gen_field_from_cad.py`. |
+| `RobotParams.belly_drag_at_contact` | by field | True: the belly's drag acts where the belly touches. False: at the centre of mass, as in recordings made before. Unset: true on `rebuilt_2026_v2.toml`, false on `rebuilt_2026.toml`. |
 
 Not a free parameter, and worth stating because it is the whole mechanism: a 60 mm
-underside astride a 0.16542 m / 15° crest leaves the ramp **64.9 mm** below the frame at the
+underside astride a 0.16542 m / 15° crest leaves the ramp **77.2 mm** below the frame at the
 0.2921 m module offset. A wheel reaches 60 mm. **The real robot astride this crest is
-high-centred by 4.9 mm.** Everything in §4 follows from that one number, which is CAD and
-frame geometry only.
+high-centred by 17.2 mm.** That is CAD and frame geometry only.
+
+### 2.1 The size of the bump
+
+| | `rebuilt_2026_v2.toml`, and the CAD | manual §5.5, drawing GE-26100 | `rebuilt_2026.toml` |
+|---|---|---|---|
+| height | 165.4 mm | 6.51 in = 165.4 mm | 165.4 mm |
+| depth, toe to toe | 1127.6 mm | 44.40 in = 1127.8 mm | 1334.7 mm |
+| ramps | 15.0° | 15.0° | 15.0° |
+| flat top | 8.2 mm | | 100 mm |
+| lip at the toe | 15.4 mm | 0.61 in = 15.5 mm | none |
+| width of the ramps | 1.856 m | 73.0 in = 1.854 m | 2.233 m |
+
+In the old file the ramps are stretched until they meet the carpet, because the lip had been missed,
+and the width comes from the ends of the bump's frame, which stand inside the HUB and the TRENCH. The
+gap between HUB and TRENCH base was right (1.854 m); the bump ran 0.30 m into the one and 0.08 m
+into the other, and its toes stood 7 cm out in front of both.
+
+`rebuilt_2026.toml` is still the default, for old recordings and for drivers that learned its map.
+§3 and §4 were measured on it, with the belly's drag at the centre of mass. §6 has the
+crossings on the corrected bump.
 
 ---
 
@@ -239,7 +259,8 @@ A 0.5 m/s approach — the speed a driver uses when they are trying not to launc
 grounds out on the crest at x = 4.608 with **90% of the robot's weight measured on the frame
 box** and the wheels off the ramp. Three seconds of full forward command move it 5 mm.
 
-It is not a frozen state: reversing drives it off (4.10 m back), and so does rocking at
+On the old bump it is not a frozen state (on the new one it is, §6): reversing drives it off
+(4.10 m back), and so does rocking at
 0.5 Hz. Reversing works because it walks the CoM back off the pivot, which loads the rear
 wheels, which buys the traction to keep going. Strafing alone does not free it.
 
@@ -348,11 +369,38 @@ In rough order of how much the model depends on it:
    same defect as item 1.
 3. **How often a crossing strands the robot**, and at what approach speed. The model's cliff
    is sharp — 0/20 at 0.5 m/s, 20/20 at 1.0 — and real experience will be messier.
-4. **How a stranded robot gets off**, and how long it takes. The model says reverse and
+4. **How a stranded robot gets off**, and how long it takes. On the old bump the model said reverse and
    0.5 Hz rocking work and strafing does not; `bump_drag_mu` is the constant that decides it
    and it is a materials-handbook number, not a measurement.
 5. **How often the arm is really dragged over a bump**, which is the ASSUMED denominator in
    `bump_strikes_to_destroy`. One sentence from Adam replaces it and nothing else moves.
 6. **Whether the frame underside is really 60 mm**, measured on the built robot with the
-   battery in. Everything in §4.5 is 4.9 mm of margin; a 55 mm frame strands far more often
-   and a 70 mm one barely strands at all.
+   battery in. The wheels hang 17 mm short of the ramps at 60 mm, and not at all from 77 mm up.
+
+---
+
+## 6. On the corrected bump
+
+Same scenarios in MuJoCo on the old and the new bump, 2026-12. "Old" also had the belly's drag at
+the centre of mass.
+
+| | old | new |
+|---|---|---|
+| crossings at 0.5 m/s that stop on the crest | 24 of 48 | 33 of 48 |
+| crossings at 1, 2 and 3 m/s that stop | 0 of 144 | 0 of 144 |
+| seconds to cross at 1, 2 and 3 m/s | 2.19, 1.27, 1.01 | 2.26, 1.33, 1.07 |
+| robots set down within 10 cm of the crest that no full command frees | 32 of 154 | 14 of 154 |
+| robots shoved onto it that cannot leave | 0 of 48 | 0 of 48 |
+| balls at 3 m/s that get over | 12 of 12 | 0 of 12 |
+| balls let down on the crest that stay there | 24 of 24 | 0 of 24 |
+
+A sharper crest reaches higher between the wheels, so more slow crossings stop: square and at 15° all
+of them, at 30° half, at 45° one in eight. What the old top got wrong is where a robot can be stuck.
+It held robots as far as 5 cm to either side of the middle. Now all 14 were set down on the middle
+itself, and a square robot is free from about 2 cm off it.
+
+A square crawl stops 14 mm short of the middle, inside that zone, and then neither reversing nor
+rocking frees it, where on the old bump both did (§4.5). With `bump_drag_mu` at 0.10, the low end of
+its range, a robot 10 mm short does come off, so this rests on a number nobody has measured.
+The wheels' friction on the bump stays at 1.2 (§4.7): the only outside figure found, 0.31 for one
+tread, is too weak a source to replace it.

@@ -16,7 +16,7 @@ import numpy as np
 from pwrdrive.sim2d.bumpers import BumperSim, load_field
 from pwrdrive.sim2d.robots import load_robots
 
-from .mujoco_ref import Touches, make_config
+from .mujoco_ref import FIELD, Touches, make_config
 from .new import OURS
 from .scenarios import DT, LENGTH, TRENCH_Y, VMAX, WIDTH, WMAX, Case
 
@@ -130,7 +130,7 @@ def in_mujoco(points: np.ndarray) -> dict:
 
 def in_2d(points: np.ndarray) -> dict:
     n = len(points)
-    sim = BumperSim(n, 2, field=load_field(mujoco_bumps=True), table=load_robots(names=[OURS]),
+    sim = BumperSim(n, 2, field=load_field(FIELD), table=load_robots(names=[OURS]),
                     randomize=False)  # fmt: skip
     sim.reset(points[:, :, 0], np.zeros(n, int), kinds=0)
     for _ in range(25):

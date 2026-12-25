@@ -1895,7 +1895,7 @@ classification = "PRESERVE"
 capability = "Field geometry is one TOML generated from CAD"
 impl = [
   "pwrdrive/core/model.py:327",
-  "assets/field/rebuilt_2026.toml:1",
+  "assets/field/rebuilt_2026_v2.toml:1",
 ]
 existing = [
   "tests/test_meshes.py::test_field_toml_is_generated_from_current_cad",

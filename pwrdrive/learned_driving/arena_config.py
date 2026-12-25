@@ -401,6 +401,7 @@ def arena_kernel_config(
     values["bumpers"] = bumper_record(
         cfg.physics == "mujoco", detected, None if cfg.robots is None else str(cfg.robots),
         str(cfg.field_path) if cfg.pose_error else None,
+        field=str(cfg.field_path),
     )
     values |= {f"human_{name}": value for name, value in humans._asdict().items()}
     return ArenaKernelConfig(**values)
