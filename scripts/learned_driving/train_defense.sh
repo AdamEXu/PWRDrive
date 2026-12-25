@@ -1,0 +1,22 @@
+#!/bin/sh
+# Train the learned defense skill (pwrdrive.learned_driving.defense_train), holding the GPU lock
+# that the bumper queue and the driver runs wait on. Waits while another job holds the lock.
+# Resumable: run it again after a stop. While the hold file exists the lock outlives this script; to
+# ask for that before it starts, see lib.sh.
+# To reserve the GPU by hand, see lib.sh.
+#   nohup sh scripts/learned_driving/train_defense.sh 180 main [trainer options] > train.out 2>&1 &
+cd "$(dirname "$0")/../.." || exit 1
+. scripts/learned_driving/lib.sh
+minutes=${1:-180}
+run=${2:-main}
+[ $# -ge 2 ] && shift 2
+lock=/Volumes/T9/pwrdrive-work/GPU_LOCK_DRIVING
+
+until mount | grep -q " on /Volumes/T9 ("; do say "waiting for the T9"; sleep 30; done
+keep_hold=1
+take_gpu_lock "feat/defense-stage3 train_defense.sh" defense
+export TMPDIR=/Volumes/T9/pwrdrive-work/tmp
+say "training $run for $minutes minutes"
+resume_option=
+train_with_retries nice -n 15 caffeinate -i uv run python -m pwrdrive.learned_driving.defense_train train --run "$run" --minutes "$minutes" --threads 6 "$@" || exit $?
+say "done"

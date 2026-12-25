@@ -25,6 +25,8 @@ from .arena_config import (
     Lineup,
 )
 from .baseline import BaselineConfig, _add_octagon
+from . import pose_error as pe
+from .bumper_tick import bodies, equip, world_fields
 from .config import TICK
 from .contact import (
     CONTACT,
@@ -35,9 +37,10 @@ from .contact import (
     solve_contacts,
     square,
 )
-from .field import LANE_CLEARANCE, NAV_MAX, FieldArrays
+from .field import LANE_CLEARANCE, NAV_MAX, OUR_HALF, FieldArrays
 from .geometry import (
     body_cast,
+    box_span,
     clip,
     in_lane,
     in_lane_box,
@@ -49,10 +52,13 @@ from .geometry import (
     line_free,
     nearest_lane,
     njit,
+    passage_box,
     push_to_free,
     robot_gap,
     route,
+    route_shut,
     route_table,
+    route_table_shut,
     structure_gap,
     wrap,
     zone_gap,
@@ -117,7 +123,24 @@ OBS_LANE = OBS_KEEPOUT + N_CASTS  # the nearest passage lane within LANE_SEE: pr
 LANE_SIZE = 8
 LANE_SEE = 3.0  # m
 LANE_ACROSS = 0.5  # m
-ARENA_OBS_SIZE = OBS_LANE + LANE_SIZE
+OBS_ROUTE = OBS_LANE + LANE_SIZE  # the first passage on the route ahead: 1 if there is one,
+#   route m before it / TARGET_SCALE, then from the own tracks the robot in it or at its mouths
+#   that holds it up longest: present, along the passage from its middle in our direction / its
+#   half length, velocity that way / VEL_SCALE, seconds standing still / 2, opponent, expected
+#   wait / WAIT_SCALE; then the route with that wait priced in: 1 if it goes round the passage,
+#   unit vector to its waypoint, its cost / 10, going round less the open route / TARGET_SCALE
+ROUTE_SIZE = 13
+ARENA_OBS_SIZE = OBS_ROUTE + ROUTE_SIZE
+ROUTE_LEGS = 8
+LANE_PAD = 0.3  # m around a lane's box, run-outs included, in which a robot holds it
+# ASSUMPTIONS for pricing a passage another robot holds: a robot standing in it stays a while
+# longer the longer it has stood; one leaving it takes its time to clear the lane.
+WAIT_STILL_S = 2.0
+WAIT_PER_STILL = 0.5
+WAIT_STILL_CAP_S = 8.0
+WAIT_CAP_S = 10.0
+WAIT_SCALE = 5.0
+PRICE_HYSTERESIS = 0.5  # m of route cost before the priced route changes its mind
 
 PRIV_SELF = 20
 PRIV_OTHER = 24
@@ -138,13 +161,17 @@ PLAN_MARGIN = 0.3  # m
 PATH_CAP = 30.0  # m; a robot with no route reports 1e9
 UNROUTED = 1e8
 TRENCH_BEYOND = 1.0  # m past a lane's run-out that trench targets still reach
-# The safety filter's defaults (`shield.ShieldConfig`): delay plus hold before braking, margin,
-# its growth per second of braking and per m/s, how far ahead a passage counts as near, and how
-# far off square it lets the robot be in one.
+# The light safety filter (`shield.LIGHT`): delay plus hold before braking, margin, its growth
+# per second ahead and per m/s, how much closer than now it lets a command bring the robot, in a
+# passage square-on the margin to its faces and the creep, how far ahead a passage counts as
+# near, and how far off square it lets the robot be in one.
 FILTER_REACT_S = 0.36
-FILTER_MARGIN = 0.06
-FILTER_GROWTH = 0.04
-FILTER_HEADWAY = 0.05
+FILTER_MARGIN = 0.03
+FILTER_GROWTH = 0.02
+FILTER_HEADWAY = 0.0
+FILTER_CREEP = 0.03
+FILTER_LANE_MARGIN = 0.05
+FILTER_LANE_CREEP = 0.01
 FILTER_LANE_LOOK_S = 1.5
 FILTER_SQUARE = math.radians(5.0)
 PARTNER_TOUCHED = 1e-3  # m/s; marks a touch without speed
@@ -163,6 +190,12 @@ R_DELAY, R_JITTER, R_FRICTION = (
 R_POS_SIG, R_VEL_SIG, R_DROP, R_DROP_S = (
     _R["other_pos_sigma"], _R["other_vel_sigma"], _R["dropout_start"], _R["dropout_seconds"],
 )  # fmt: skip
+
+_TORQUE = np.array(
+    [_R[n] for n in ("drive_efficiency", "module_spread", "battery_v_oc", "battery_r_pack",
+                     "module_angle_deg")]
+)  # fmt: skip
+_POSE = np.array([_R[n] for n in pe.FIELDS])
 
 _BC = BaselineConfig()
 TRACK_Q = _BC.track_accel**2
@@ -187,6 +220,8 @@ WORLD = np.dtype(
         ("tick", "i8"),
         ("n", "i8"),
         ("friction", "f8"),
+        *world_fields(_N),
+        *pe.world_fields(_N),
         # bodies
         *((name, "f8", (_N,)) for name in ("x", "y", "yaw", "vx", "vy", "w")),
         ("az", "f8", (_N, 4)),
@@ -260,6 +295,18 @@ WORLD = np.dtype(
         # bumps and passages
         *((name, "f8", (_N,)) for name in ("x0", "y0", "stuck_s", "stuck_for")),
         *((name, "i8", (_N,)) for name in ("via", "stuck", "lane_hits", "lane_shoved")),
+        # the route round a passage: the lane + 1 its table is for (0 for none) and to where
+        ("shut_lane", "i8", (_N,)),
+        *((name, "f8", (_N,)) for name in ("shut_tx", "shut_ty")),
+        ("shut_table", "f8", (_N, NAV_MAX)),
+        # the last observation's pricing: lane + 1 (0 for none), 1 if it went round, the route
+        # cost it gave, the wait it priced; how far the robot is behind its best along such
+        # routes, the most since it was last at its best and in the episode, seconds round
+        *((name, "i8", (_N,)) for name in ("plane", "palt")),
+        *((name, "f8", (_N,)) for name in ("ppath", "pwait", "back", "back_peak", "back_max")),
+        ("alt_s", "f8", (_N,)),
+        ("loiter", "i8", (_N,)),  # tick until which it stands where it was put
+        ("loiterer", "i8"),  # the robot put in or at the primary's passage; 0 for none
     ],
     align=True,
 )
@@ -272,7 +319,7 @@ EPISODE = np.dtype(
             "pinned_s", "structure_s", "hard_hits", "hard_taken", "fouls", "arrivals",
             "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s", "x0", "y0", "tx",
             "ty", "plant", "via", "stuck", "stuck_s", "lane_hits", "lane_shoved",
-            "partner_peak", "partner_own", "touches",
+            "partner_peak", "partner_own", "touches", "back_max", "alt_s", "loiterer",
         )
     ],
     align=True,
@@ -366,6 +413,8 @@ def _start_task(w, F, K, i):
     w.t0[i] = w.tick
     w.camp[i] = w.cclear[i] = 0.0
     w.cfouls[i] = 0
+    w.back[i] = w.back_peak[i] = 0.0
+    w.plane[i] = w.palt[i] = 0
     return found
 
 
@@ -456,6 +505,15 @@ def _equip(w, K, i):
     w.drop_p[i] = _draw(w, K, R_DROP)
     w.az[i] = _uni(w, -math.pi, math.pi)
     w.yaw[i] = _uni(w, -math.pi, math.pi)
+    B = K.bumpers[0]
+    if B.on:
+        ranges, noise = np.empty((5, 2)), np.empty((3, 4))
+        for k in range(5):
+            ranges[k] = K.rand[_TORQUE[k]]
+        kind = _pick(w, B.our_cdf if i == 0 else B.cdf)
+        for k in range(12):
+            noise[k // 4, k % 4] = _rnd(w)
+        equip(w, B, i, kind, ranges, noise)
 
 
 @njit
@@ -596,11 +654,12 @@ def _send_defender(w, K):
 
 
 @njit
-def _hand_over(w, F, K):
+def _hand_over(w, F, K, toward):
     """Start the primary under way, as when the driver hands it over: moving the way a person
-    was driving it, toward its route or anywhere, its wheels along the motion and the person's
-    command still in flight. Never so fast toward a structure that it cannot stop in time."""
-    if _rnd(w) < 0.5:
+    was driving it, toward its route (a share `toward` of the time) or anywhere, its wheels along
+    the motion and the person's command still in flight. Never so fast toward a structure that
+    it cannot stop in time."""
+    if _rnd(w) < toward:
         heading = math.atan2(w.wy[0] - w.y[0], w.wx[0] - w.x[0]) + 0.6 * _gauss(w)
     else:
         heading = _uni(w, -math.pi, math.pi)
@@ -630,6 +689,85 @@ def _hand_over(w, F, K):
 
 
 @njit
+def _near_start(w, F, K):
+    """Move the primary to within 0.5-2 m of its target, as when a trip ends at speed."""
+    h = w.half[0]
+    for _ in range(60):
+        d, a = _uni(w, 0.5, 2.0), _uni(w, -math.pi, math.pi)
+        x, y = w.tx[0] + d * math.cos(a), w.ty[0] + d * math.sin(a)
+        near_yaw = _rnd(w) < 0.5
+        yaw = wrap(w.tyaw[0] + _uni(w, -0.6, 0.6)) if near_yaw else _uni(w, -math.pi, math.pi)
+        if keepout_gap(F, x, y, yaw, h) < 0.15:
+            continue
+        length, wx, wy = route(F, w.table[0], x, y, w.tx[0], w.ty[0])
+        if length > 3.0:
+            continue
+        w.x[0], w.y[0], w.yaw[0] = x, y, yaw
+        w.path[0] = w.path0[0] = length
+        w.wx[0], w.wy[0] = wx, wy
+        w.x0[0], w.y0[0] = x, y
+        return True
+    return False
+
+
+@njit
+def _loiter(w, F, K, k, sign):
+    """Put one of the others in passage `k`, which the primary's route runs through, or at one
+    of its mouths, standing there for a while or for good."""
+    b = F.lane[k]
+    along_x = b[2] - b[0] >= b[3] - b[1]
+    lo, hi = (b[4], b[6]) if along_x else (b[5], b[7])
+    mid_across = 0.5 * (b[1] + b[3]) if along_x else 0.5 * (b[0] + b[2])
+    heading = 0.0 if along_x else 0.5 * math.pi
+    first = _int(w, 1, w.n - 1)
+    for t in range(w.n - 1):
+        j = 1 + (first - 1 + t) % (w.n - 1)
+        if w.role[j] == DEFENDER and w.mark[j] == 0:
+            continue
+        h = min(w.half[j], OUR_HALF - 0.005)
+        for _ in range(30):
+            if _rnd(w) < 0.5:
+                along = _uni(w, lo + b[8], hi - b[8])
+                across = mid_across + _uni(w, -0.5, 0.5) * 0.5 * (
+                    (b[3] - b[1]) if along_x else (b[2] - b[0])
+                )
+                yaw = heading + 0.5 * math.pi * _int(w, 0, 3) + _uni(w, -0.03, 0.03)
+            else:
+                low_end = (sign > 0) == (_rnd(w) < 0.65)
+                mouth, out = (lo + b[8], -1.0) if low_end else (hi - b[8], 1.0)
+                along = mouth + out * _uni(w, 0.5, 1.3)
+                across = mid_across + _uni(w, -0.3, 0.3)
+                yaw = _uni(w, -math.pi, math.pi)
+            x, y = (along, across) if along_x else (across, along)
+            if structure_gap(F, x, y, yaw, h) < 0.005:
+                continue
+            if robot_gap(w.tx[0], w.ty[0], w.tyaw[0], w.half[0], x, y, yaw, h) < 0.3:
+                continue
+            clear = True
+            for i in range(w.n):
+                if i != j:
+                    need = 0.6 if i == 0 else 0.1
+                    if robot_gap(w.x[i], w.y[i], w.yaw[i], w.half[i], x, y, yaw, h) < need:
+                        clear = False
+            if not clear:
+                continue
+            w.x[j], w.y[j], w.yaw[j], w.half[j] = x, y, wrap(yaw), h
+            w.vx[j] = w.vy[j] = w.w[j] = 0.0
+            for q in range(CMD_QUEUE):
+                w.q_cmd[j, q, 0] = w.q_cmd[j, q, 1] = w.q_cmd[j, q, 2] = 0.0
+            u = _rnd(w)
+            if u < 0.3:
+                stay = 1e6
+            elif u < 0.65:
+                stay = _uni(w, 1.0, 4.0)
+            else:
+                stay = _uni(w, 4.0, 10.0)
+            w.loiter[j] = w.tick + int(stay / TICK)
+            w.loiterer = j
+            return
+
+
+@njit
 def reset_world(w, F, K, seed, lineup):
     w.rng = _mix(np.uint64(seed) ^ np.uint64(0x2545F4914F6CDD1D))
     w.seed = np.uint64(seed)
@@ -639,7 +777,7 @@ def reset_world(w, F, K, seed, lineup):
         w.lineup = L_HUMAN
     w.touch[:] = LONG_AGO
     w.stouch[:] = LONG_AGO
-    w.friction = _draw(w, K, R_FRICTION)
+    w.friction = max(_draw(w, K, R_FRICTION), 0.0)
     w.brain[:] = -1
     w.mark[:] = -1
 
@@ -652,10 +790,17 @@ def reset_world(w, F, K, seed, lineup):
             w, F, K, 0
         ):
             break
-    if K.moving_start > 0.0 and _rnd(w) < K.moving_start:
-        _hand_over(w, F, K)
+    if K.near_start > 0.0 and _rnd(w) < K.near_start and _near_start(w, F, K):
+        _hand_over(w, F, K, 0.8)
+    elif K.moving_start > 0.0 and _rnd(w) < K.moving_start:
+        _hand_over(w, F, K, 0.5)
     w.n = 1
     _line_up(w, F, K)
+    if K.lane_loiter > 0.0 and F.lane.shape[0] and w.n > 1:
+        k, ahead, sign = route_lane(F, w.table[0], w.x[0], w.y[0], w.wx[0], w.wy[0], w.tx[0],
+                                    w.ty[0])  # fmt: skip
+        if k >= 0 and ahead > 1.0 and _rnd(w) < K.lane_loiter:
+            _loiter(w, F, K, k, sign)
     for i in range(w.n):
         if w.behaviour[i] == BRAIN:
             sense(w, K, i, True)
@@ -665,12 +810,33 @@ def reset_world(w, F, K, seed, lineup):
 
 
 @njit
+def _look(w, K, i, first):
+    """The estimate of its own pose robot `i` is given this decision."""
+    if not K.bumpers[0].pose_error:
+        return
+    if not first:
+        pe.look(w, i)
+        return
+    rand = np.empty((len(_POSE), 2))
+    for k in range(len(_POSE)):
+        rand[k] = K.rand[_POSE[k]]
+    pe.start(w, i, rand)
+    for k in range(HISTORY):
+        if w.past[i, k, 0] != 0.0 or w.past[i, k, 1] != 0.0 or w.past[i, k, 2] != 0.0:
+            _past_velocity(w, i, k, w.e_seen[i, 3], w.e_seen[i, 4], w.e_seen[i, 5])
+
+
+@njit
 def sense(w, K, i, first):
     """What robot `i` sees of the others this decision, then its filtered tracks of them.
 
     Sightings carry no noise of identity: FRC bumpers show the team number, so a track is never
-    attached to the wrong robot."""
+    attached to the wrong robot. With `detected` they come from `ArenaEnv.detector` instead,
+    through `detected_batch`."""
+    if K.bumpers[0].detected:
+        return
     dt = TICK * K.decision_ticks
+    _look(w, K, i, first)
     for j in range(w.n):
         if j == i:
             continue
@@ -682,12 +848,33 @@ def sense(w, K, i, first):
                 w.sdrop[i, j] -= dt
                 w.sage[i, j] += dt
                 seen = False
-        if seen:
+        if seen:  # stands in for a detector, see `ArenaEnv.detector`
             w.sx[i, j] = w.x[j] + w.pos_sigma[i] * _gauss(w)
             w.sy[i, j] = w.y[j] + w.pos_sigma[i] * _gauss(w)
             w.svx[i, j] = w.vx[j] + w.vel_sigma[i] * _gauss(w)
             w.svy[i, j] = w.vy[j] + w.vel_sigma[i] * _gauss(w)
+            if K.bumpers[0].pose_error:
+                pe.relocate(w, i, j)
             w.sage[i, j] = 0.0
+        update_track(w, i, j, dt, first)
+
+
+@njit
+def sense_detected(w, K, i, first, pose, velocity, valid):
+    """`sense` from a detector's output for viewer `i`: (R, 3), (R, 3) and (R,)."""
+    dt = TICK * K.decision_ticks
+    _look(w, K, i, first)
+    for j in range(w.n):
+        if j == i:
+            continue
+        if valid[j] or first:
+            w.sx[i, j], w.sy[i, j] = pose[j, 0], pose[j, 1]
+            w.svx[i, j], w.svy[i, j] = velocity[j, 0], velocity[j, 1]
+            if K.bumpers[0].pose_error:
+                pe.relocate(w, i, j)
+            w.sage[i, j] = 0.0
+        else:
+            w.sage[i, j] += dt
         update_track(w, i, j, dt, first)
 
 
@@ -780,9 +967,10 @@ def route_between(F, x, y, gx, gy, ox, oy, radii):
             keep[at - base] = radii[j]
             at += 1
     G = FieldArrays(
-        F.length, F.width, F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
+        F.length, F.width, F.solid_v, F.solid_h, F.solid_n, F.bump_box,
+        F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         F.route_radius, grown_h, grown_n, F.nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
-        F.bump_mps, F.other_mps, F.route_mps, F.route_accel,
+        F.bump_mps, F.other_mps, F.route_mps, F.route_accel, F.nav_shut,
     )  # fmt: skip
     outer = 1.0 / math.cos(math.pi / 8)
     for i in range(size - 1):
@@ -995,6 +1183,124 @@ def write_agent(w, F, K, i, o):
         o[q + 17] = min(_foul_count(w, at, i) / K.pin_limit_s, 3.0)
         o[q + 18] = min(_foul_count(w, i, at) / K.pin_limit_s, 3.0)
     write_casts(F, w.x[i], w.y[i], w.yaw[i], w.half[i], w.vx[i], w.vy[i], o)
+    write_route(w, F, i, o, length, wx, wy, ux, uy, defender)
+
+
+@njit
+def route_lane(F, table, x, y, wx, wy, gx, gy):
+    """(lane, route m before it, +1 or -1 along its axis) of the first passage the route from
+    (x, y) by waypoint (wx, wy) drives through; lane -1 if none."""
+    ax, ay, bx, by = x, y, wx, wy
+    gone = 0.0
+    for _ in range(ROUTE_LEGS):
+        first, at = 2.0, -1
+        for k in range(F.lane.shape[0]):
+            lo_x, lo_y, hi_x, hi_y = passage_box(F, k)
+            t0, t1 = box_span(lo_x, lo_y, hi_x, hi_y, ax, ay, bx, by)
+            if t0 < t1 and t0 < first:
+                first, at = t0, k
+        leg = math.hypot(bx - ax, by - ay)
+        if at >= 0:
+            b = F.lane[at]
+            d = bx - ax if b[2] - b[0] >= b[3] - b[1] else by - ay
+            return at, gone + first * leg, 1.0 if d >= 0.0 else -1.0
+        gone += leg
+        if bx == gx and by == gy:
+            break
+        _, cx, cy = route(F, table, bx, by, gx, gy)
+        if abs(cx - bx) + abs(cy - by) < 1e-6:
+            break
+        ax, ay, bx, by = bx, by, cx, cy
+    return -1, 0.0, 0.0
+
+
+@njit
+def _occupant(w, F, i, k, sign):
+    """(seconds, robot) of the robot in or at passage `k` ahead of robot `i` that holds it up
+    longest by `i`'s own tracks, crossing in direction `sign`; robot -1 if none."""
+    b = F.lane[k]
+    along_x = b[2] - b[0] >= b[3] - b[1]
+    lo, hi = (b[4], b[6]) if along_x else (b[5], b[7])
+    mid, half_len = 0.5 * (lo + hi), 0.5 * (hi - lo)
+    mine = ((w.x[i] if along_x else w.y[i]) - mid) * sign
+    best, at = -1.0, -1
+    for j in range(w.n):
+        if j == i:
+            continue
+        px, py = w.track[i, j, 0], w.track[i, j, 1]
+        if not (b[4] - LANE_PAD <= px <= b[6] + LANE_PAD):
+            continue
+        if not (b[5] - LANE_PAD <= py <= b[7] + LANE_PAD):
+            continue
+        s = ((px if along_x else py) - mid) * sign
+        if s < mine - LANE_PAD:
+            continue
+        vx, vy = w.track[i, j, 2], w.track[i, j, 3]
+        va = (vx if along_x else vy) * sign
+        if math.hypot(vx, vy) < STILL_SPEED:
+            wait = WAIT_STILL_S + WAIT_PER_STILL * min(w.still[i, j], WAIT_STILL_CAP_S)
+        elif va > STILL_SPEED:
+            rest = max(half_len - s + LANE_PAD, 0.0)
+            wait = max(rest / va - rest / w.max_speed[i], 0.0)
+        elif va < -STILL_SPEED:
+            wait = (s + half_len + LANE_PAD) / -va + 0.5
+        else:
+            wait = 1.0
+        wait = min(wait, WAIT_CAP_S)
+        if wait > best:
+            best, at = wait, j
+    return max(best, 0.0), at
+
+
+@njit
+def _round(w, F, i, k, x, y):
+    """(cost, waypoint) of robot `i`'s route from (x, y) with lane `k` closed."""
+    if w.shut_lane[i] != k + 1 or w.shut_tx[i] != w.tx[i] or w.shut_ty[i] != w.ty[i]:
+        route_table_shut(F, k, w.tx[i], w.ty[i], w.shut_table[i])
+        w.shut_lane[i], w.shut_tx[i], w.shut_ty[i] = k + 1, w.tx[i], w.ty[i]
+    return route_shut(F, k, w.shut_table[i], x, y, w.tx[i], w.ty[i])
+
+
+@njit
+def write_route(w, F, i, o, length, wx, wy, ux, uy, defender):
+    """`OBS_ROUTE`, and the pricing it shows in `plane`, `palt`, `ppath` and `pwait`."""
+    q = OBS_ROUTE
+    for c in range(ROUTE_SIZE):
+        o[q + c] = 0.0
+    o[q + 9], o[q + 10], o[q + 11] = ux, uy, min(length, PATH_CAP) / 10.0
+    was_round, was_lane = w.palt[i], w.plane[i]
+    w.ppath[i], w.plane[i], w.palt[i], w.pwait[i] = length, 0, 0, 0.0
+    if F.lane.shape[0] == 0 or length >= UNROUTED or defender:
+        return
+    x, y = w.x[i], w.y[i]
+    k, ahead, sign = route_lane(F, w.table[i], x, y, wx, wy, w.tx[i], w.ty[i])
+    if k < 0:
+        return
+    o[q], o[q + 1] = 1.0, min(ahead / TARGET_SCALE, 2.0)
+    wait, j = _occupant(w, F, i, k, sign)
+    if j >= 0:
+        b = F.lane[k]
+        along_x = b[2] - b[0] >= b[3] - b[1]
+        lo, hi = (b[4], b[6]) if along_x else (b[5], b[7])
+        t = w.track[i, j]
+        o[q + 2] = 1.0
+        o[q + 3] = clip(((t[0] if along_x else t[1]) - 0.5 * (lo + hi)) * sign / (0.5 * (hi - lo)),
+                        -3.0, 3.0)  # fmt: skip
+        o[q + 4] = (t[2] if along_x else t[3]) * sign / VEL_SCALE
+        o[q + 5] = min(0.5 * w.still[i, j], 3.0)
+        o[q + 6] = 1.0 if w.team[j] != w.team[i] else 0.0
+        o[q + 7] = wait / WAIT_SCALE
+    if ahead <= 0.0:
+        return
+    alt, ax, ay = _round(w, F, i, k, x, y)
+    o[q + 12] = 3.0 if alt >= UNROUTED else clip((alt - length) / TARGET_SCALE, 0.0, 3.0)
+    priced = length + wait * F.route_mps
+    keep = PRICE_HYSTERESIS if was_round and was_lane == k + 1 else -PRICE_HYSTERESIS
+    w.plane[i], w.pwait[i] = k + 1, wait
+    if alt < UNROUTED and alt < priced + keep:
+        w.palt[i], w.ppath[i] = 1, alt
+        bx, by, _ = _unit(ax - x, ay - y)
+        o[q + 8], o[q + 9], o[q + 10], o[q + 11] = 1.0, bx, by, min(alt, PATH_CAP) / 10.0
 
 
 @njit
@@ -1215,7 +1521,7 @@ def _decide_unaware(w, F, K, j):
 def decide(w, F, K, j):
     """A scripted robot's field-relative command, m/s and rad/s."""
     kind = w.behaviour[j]
-    if kind == PARKED:
+    if kind == PARKED or w.loiter[j] > w.tick:
         return 0.0, 0.0, 0.0
     if kind == HUMAN:
         return _decide_unaware(w, F, K, j)
@@ -1276,14 +1582,19 @@ def _send(w, K, i, cx, cy, cw):
 
 
 @njit
-def _drive(w, K, i, work):
-    """Wheel forces for one tick, under the newest command that has arrived."""
-    h = w.q_head[i]
+def _arrived(w, i):
+    """Where in the queue the newest command is that has arrived."""
     for back in range(CMD_QUEUE):
         at = (w.q_head[i] - back) % CMD_QUEUE
         if w.q_at[i, at] <= w.tick:
-            h = at
-            break
+            return at
+    return w.q_head[i]
+
+
+@njit
+def _drive(w, K, i, work):
+    """Wheel forces for one tick, under the newest command that has arrived."""
+    h = _arrived(w, i)
     c, s = math.cos(w.yaw[i]), math.sin(w.yaw[i])
     p = w.plant[i]
     cx, cy, vx, vy = w.q_cmd[i, h, 0], w.q_cmd[i, h, 1], w.vx[i], w.vy[i]
@@ -1604,7 +1915,53 @@ def _on_bumps(w, F, i):
 
 
 @njit
-def physics_tick(w, F, K, cs, V, H, work):
+def _stick(w, F, x, y, yaw):
+    """`_on_bumps` for a robot 0 that cannot cross bumps, after it has moved from (x, y, yaw)."""
+    held = w.stuck_for[0] > 0.0
+    depth = _bump_depth(F, w.x[0], w.y[0], w.yaw[0], w.half[0])
+    if held:
+        w.stuck_for[0] -= TICK
+        w.stuck_s[0] += TICK
+        if w.stuck_for[0] <= 0.0:
+            w.stuck_for[0] = -1.0
+    elif depth < 0.5 * BUMP_STUCK_DEPTH:
+        w.stuck_for[0] = 0.0
+    elif depth > BUMP_STUCK_DEPTH:
+        if w.stuck_for[0] == 0.0:
+            held = True
+            w.stuck_for[0] = BUMP_STUCK_S
+            w.stuck[0] += 1
+            w.via[0] |= VIA_BUMP
+        held = held or depth > _bump_depth(F, x, y, yaw, w.half[0])
+    if held:
+        w.x[0], w.y[0], w.yaw[0] = x, y, yaw
+        w.vx[0] = w.vy[0] = w.w[0] = 0.0
+
+
+@njit
+def _bumper_tick(w, F, K, cs):
+    """`physics_tick`'s motion and contacts under `ArenaConfig.physics` "mujoco"."""
+    x, y, yaw = w.x[0], w.y[0], w.yaw[0]
+    for i in range(w.n):
+        w.calm[i] = w.calm[i] + TICK if math.hypot(w.vx[i], w.vy[i]) < STILL_SPEED else 0.0
+        h = _arrived(w, i)
+        for a in range(3):
+            w.b_eff[0, i, a] = w.q_cmd[i, h, a]
+    count = bodies(w, F, K.bumpers[0], cs)
+    if F.zone_n.shape[0]:
+        if F.bump_mps <= 0.0:
+            _stick(w, F, x, y, yaw)
+        else:
+            for z in range(F.zone_n.shape[0]):
+                if in_zone(F, z, w.x[0], w.y[0]):
+                    w.via[0] |= VIA_BUMP
+    for i in range(w.n):
+        w.travel[i] += math.hypot(w.vx[i], w.vy[i]) * TICK
+    return count
+
+
+@njit
+def _tracker_tick(w, F, K, cs, V, H, work):
     n = w.n
     for i in range(n):
         w.calm[i] = w.calm[i] + TICK if math.hypot(w.vx[i], w.vy[i]) < STILL_SPEED else 0.0
@@ -1622,22 +1979,64 @@ def physics_tick(w, F, K, cs, V, H, work):
         w.travel[i] += math.hypot(w.vx[i], w.vy[i]) * TICK
     if count:
         separate(F, cs, count, w.x, w.y, w.yaw, w.half, w.mass, V, H)
+    return count
+
+
+@njit
+def physics_tick(w, F, K, cs, V, H, work):
+    if K.bumpers[0].on:
+        count = _bumper_tick(w, F, K, cs)
+    else:
+        count = _tracker_tick(w, F, K, cs, V, H, work)
     for k in range(F.lane.shape[0]):
         if in_passage(F, k, w.x[0], w.y[0]):
             w.via[0] |= VIA_PASSAGE
     w.tick += 1
     _judge_contacts(w, F, K, cs, count)
     _judge_pins(w, K, cs, count)
+    if K.bumpers[0].pose_error:
+        B = K.bumpers[0]
+        for i in range(w.n):
+            if w.behaviour[i] == BRAIN:
+                on_bump = F.zone_n.shape[0] > 0 and _bump_depth(
+                    F, w.x[i], w.y[i], w.yaw[i], w.half[i]
+                ) > 0.0  # fmt: skip
+                pe.follow(w, i, B.tags, B.n_tags, on_bump)
 
 
 # --- step -----------------------------------------------------------------------------
 
 
 @njit
-def _potential(w, K, i):
-    near = math.exp(-w.path[i] / K.r_heading_fade)
-    progress = (K.r_progress + K.r_progress_s / w.max_speed[i]) * w.path[i]
+def _potential(w, K, i, path):
+    near = math.exp(-path / K.r_heading_fade)
+    progress = (K.r_progress + K.r_progress_s / w.max_speed[i]) * path
     return progress + K.r_heading_progress * near * abs(wrap(w.tyaw[i] - w.yaw[i]))
+
+
+@njit
+def _priced_path(w, F, i):
+    """Robot `i`'s route cost now, priced as its last observation priced it."""
+    if w.palt[i] and w.plane[i] > 0:
+        return _round(w, F, i, w.plane[i] - 1, w.x[i], w.y[i])[0]
+    return w.path[i]
+
+
+@njit
+def _reversal(w, K, i, delta, shoved):
+    """The cost of falling `delta` m further behind the best it has made along its route:
+    `reverse` per m of a fall back past `reverse_dead`, counted once until it is back at its
+    best, and nothing while it is being pushed."""
+    w.back[i] = max(w.back[i] + delta, 0.0)
+    if w.back[i] <= 0.0:
+        w.back_peak[i] = 0.0
+        return 0.0
+    w.back_max[i] = max(w.back_max[i], w.back[i])
+    over = w.back[i] - max(w.back_peak[i], K.r_reverse_dead)
+    w.back_peak[i] = max(w.back_peak[i], w.back[i])
+    if over <= 0.0 or shoved:
+        return 0.0
+    return K.r_reverse * over
 
 
 @njit
@@ -1701,11 +2100,11 @@ def _switch_cost(w, F, K, i, ax, ay):
 
 @njit
 def _filter_cost(w, F, K, i, ax, ay):
-    """What the safety filter would hold against a command, roughly: how far its path to a
-    stop, at the speed the command can reach within the filter's assumed delay and with its
-    growing margin, falls short of the room before a structure or closed bump; and, on or
-    heading into a passage, how far the robot is turned off square beyond what the filter
-    allows there."""
+    """What the light safety filter would hold against a command, roughly: how far its path to
+    a stop, at the speed the command can reach within the filter's assumed delay, falls short
+    of the room before a structure or closed bump with the filter's margin, which never asks
+    for more than the robot has now less a creep, and less again in a passage square-on; and,
+    on or heading into a passage, how far the robot is turned off square beyond what fits."""
     x, y, yaw = w.x[i], w.y[i], w.yaw[i]
     cost = 0.0
     size = math.hypot(ax, ay)
@@ -1713,8 +2112,18 @@ def _filter_cost(w, F, K, i, ax, ay):
         brake = max(w.plant[i, 2], 1.0)
         now = math.hypot(w.vx[i], w.vy[i])
         speed = min(size * w.max_speed[i], now + brake * FILTER_REACT_S)
-        need = (speed * FILTER_REACT_S + 0.5 * speed * speed / brake + FILTER_MARGIN
-                + FILTER_HEADWAY * speed + FILTER_GROWTH * speed / brake)  # fmt: skip
+        ahead = FILTER_REACT_S + speed / brake
+        margin = FILTER_MARGIN + FILTER_GROWTH * ahead + FILTER_HEADWAY * speed
+        gap0 = keepout_gap(F, x, y, yaw, w.half[i])
+        on_lane = False
+        for k in range(F.lane.shape[0]):
+            on_lane = on_lane or in_lane(F, k, x, y)
+        off = (yaw + 0.25 * math.pi) % (0.5 * math.pi) - 0.25 * math.pi
+        if on_lane and abs(off) <= FILTER_SQUARE:
+            margin = min(margin, FILTER_LANE_MARGIN, gap0 - FILTER_LANE_CREEP)
+        else:
+            margin = min(margin, gap0 - FILTER_CREEP)
+        need = speed * FILTER_REACT_S + 0.5 * speed * speed / brake + max(margin, 0.0)
         room = keepout_cast(F, x, y, yaw, w.half[i], ax / size, ay / size, need + 0.01)
         cost += K.r_margin * max(need - room, 0.0)
     if K.r_square != 0.0 and F.lane.shape[0]:
@@ -1729,11 +2138,16 @@ def _filter_cost(w, F, K, i, ax, ay):
 
 
 @njit
-def remember(w, i):
+def _past_velocity(w, i, k, vx, vy, omega):
+    w.past[i, k, 0], w.past[i, k, 1] = vx / VEL_SCALE, vy / VEL_SCALE
+    w.past[i, k, 2] = omega / OMEGA_SCALE
+
+
+@njit
+def remember(w, i, vx, vy, omega):
     for k in range(HISTORY - 1, 0, -1):
         w.past[i, k] = w.past[i, k - 1]
-    w.past[i, 0, 0], w.past[i, 0, 1] = w.vx[i] / VEL_SCALE, w.vy[i] / VEL_SCALE
-    w.past[i, 0, 2] = w.w[i] / OMEGA_SCALE
+    _past_velocity(w, i, 0, vx, vy, omega)
     for k in range(3):
         w.past[i, 0, 3 + k] = w.prev[i, k]
 
@@ -1749,6 +2163,7 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
     terminated[:] = False
     truncated[:] = False
     before = np.zeros(MAX_ROBOTS)
+    start = np.zeros(MAX_ROBOTS)
     routed = np.zeros(MAX_ROBOTS, np.bool_)
     switch = np.zeros(MAX_ROBOTS)
     for i in range(w.n):
@@ -1758,7 +2173,10 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
             cx, cy, cw = decide(w, F, K, i)
             cw = clip(cw, -K.max_omega, K.max_omega)
         else:
-            remember(w, i)
+            if K.bumpers[0].pose_error:
+                remember(w, i, w.e_seen[i, 3], w.e_seen[i, 4], w.e_seen[i, 5])
+            else:
+                remember(w, i, w.vx[i], w.vy[i], w.w[i])
             ax, ay = clip(actions[i, 0], -1.0, 1.0), clip(actions[i, 1], -1.0, 1.0)
             aw = clip(actions[i, 2], -1.0, 1.0)
             size = max(math.hypot(ax, ay), 1.0)
@@ -1770,8 +2188,9 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
             w.prev[i, 0], w.prev[i, 1], w.prev[i, 2] = ax, ay, aw
             cx, cy, cw = ax * w.max_speed[i], ay * w.max_speed[i], aw * K.max_omega
             if w.role[i] == DRIVER:
-                before[i] = _potential(w, K, i)
-                routed[i] = w.path[i] < UNROUTED
+                start[i] = w.ppath[i] if K.lane_price else w.path[i]
+                before[i] = _potential(w, K, i, start[i])
+                routed[i] = start[i] < UNROUTED
             else:
                 m = w.mark[i]
                 before[i] = K.r_defend_approach * math.hypot(w.x[i] - w.x[m], w.y[i] - w.y[m])
@@ -1803,13 +2222,19 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
         if w.role[i] == DRIVER:
             if w.calm[i] > 0.0 and w.path[i] > 0.5 and not _shoved(w, K, i):
                 w.idle_s[i] += TICK * K.decision_ticks
-            if routed[i] and w.path[i] < UNROUTED:
-                r += before[i] - _potential(w, K, i)
+            now = _priced_path(w, F, i) if K.lane_price else w.path[i]
+            if routed[i] and now < UNROUTED:
+                r += before[i] - _potential(w, K, i, now)
+                if K.r_reverse != 0.0:
+                    r += _reversal(w, K, i, now - start[i], _shoved(w, K, i))
+            if w.palt[i]:
+                w.alt_s[i] += TICK * K.decision_ticks
             r += K.r_time + switch[i]
             r += K.r_proximity * clip(1.0 - _nearest_gap(w, i) / K.r_proximity_range, 0.0, 1.0)
             v = w.verdict[i]
             if v == 1:
-                r += K.r_arrive
+                left = max(1.0 - (w.tick - w.t0[i]) / K.timeout_ticks, 0.0)
+                r += K.r_arrive + K.r_arrive_left * left
                 w.arrivals[i] += 1
             elif v == 2:
                 r += K.r_crash
@@ -1855,14 +2280,73 @@ def reset_batch(S, F, K, seeds, lineups, obs):
     for i in nb.prange(S.shape[0]):
         S[i] = _BLANK[0]
         reset_world(S[i], F, K, seeds[i], lineups[i])
-        _write_world(S[i], F, K, obs[i])
+        if not K.bumpers[0].detected:
+            _write_world(S[i], F, K, obs[i])
+
+
+@nb.njit(parallel=True, cache=True, error_model="numpy")
+def detected_batch(S, F, K, mask, first, pose, velocity, valid, obs):
+    """Tracks and observations of the worlds in `mask` from a detector's output, (W, viewer, seen,
+    ...). `first`: they have just been reset."""
+    for i in nb.prange(S.shape[0]):
+        if mask[i]:
+            w = S[i]
+            for r in range(w.n):
+                if w.behaviour[r] == BRAIN:
+                    sense_detected(w, K, r, first, pose[i, r], velocity[i, r], valid[i, r])
+            _write_world(w, F, K, obs[i])
+
+
+if "ppath" in WORLD.names:
+
+    @njit
+    def _swap_pricing(w, i):
+        w.plane[i], w.e_plane[i] = w.e_plane[i], w.plane[i]
+        w.palt[i], w.e_palt[i] = w.e_palt[i], w.palt[i]
+        w.ppath[i], w.e_ppath[i] = w.e_ppath[i], w.ppath[i]
+        w.pwait[i], w.e_pwait[i] = w.e_pwait[i], w.pwait[i]
+
+    @njit
+    def _true_pricing(w, F, i, o):
+        """The priced route rewards are measured along, from where the robot really is."""
+        ux, uy, _ = _unit(w.wx[i] - w.x[i], w.wy[i] - w.y[i])
+        write_route(w, F, i, o, w.path[i], w.wx[i], w.wy[i], ux, uy, w.role[i] == DEFENDER)
+
+else:
+
+    @njit
+    def _swap_pricing(w, i):
+        pass
+
+    @njit
+    def _true_pricing(w, F, i, o):
+        pass
+
+
+@njit
+def _write_estimated(w, F, K, i, o):
+    """`write_agent` for a robot that knows itself only by its estimate."""
+    _true_pricing(w, F, i, o)
+    held = w.e_seen[i].copy()
+    path, wx, wy = w.path[i], w.wx[i], w.wy[i]
+    pe.swap(w, i, held)
+    _swap_pricing(w, i)
+    if w.role[i] == DRIVER:
+        w.path[i], w.wx[i], w.wy[i] = route(F, w.table[i], w.x[i], w.y[i], w.tx[i], w.ty[i])
+    write_agent(w, F, K, i, o)
+    _swap_pricing(w, i)
+    pe.swap(w, i, held)
+    w.path[i], w.wx[i], w.wy[i] = path, wx, wy
 
 
 @njit
 def _write_world(w, F, K, obs):
     for i in range(MAX_ROBOTS):
         if i < w.n and w.behaviour[i] == BRAIN:
-            write_agent(w, F, K, i, obs[i])
+            if K.bumpers[0].pose_error:
+                _write_estimated(w, F, K, i, obs[i])
+            else:
+                write_agent(w, F, K, i, obs[i])
         else:
             obs[i] = 0.0
 
@@ -1882,7 +2366,7 @@ def step_batch(S, F, K, actions, obs, reward, terminated, truncated):
         w = S[i]
         live = w.outcome == 0
         step_world(w, F, K, actions[i], reward[i], terminated[i], truncated[i])
-        if live:
+        if live and not K.bumpers[0].detected:
             _write_world(w, F, K, obs[i])
 
 
@@ -1901,6 +2385,7 @@ def _record(w, e):
     e.lane_shoved[:] = w.lane_shoved
     e.partner_peak[:], e.partner_own[:] = w.partner_peak, w.partner_own
     e.touches[:] = w.touches
+    e.back_max[:], e.alt_s[:], e.loiterer = w.back_max, w.alt_s, w.loiterer
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
@@ -1921,7 +2406,8 @@ def autoreset_batch(S, F, K, obs, final_obs, final_priv, ended, seed_span):
             nxt = (w.seed + np.uint64(S.shape[0])) % np.uint64(seed_span)
             S[i] = _BLANK[0]
             reset_world(w, F, K, nxt, -1)
-            _write_world(w, F, K, obs[i])
+            if not K.bumpers[0].detected:
+                _write_world(w, F, K, obs[i])
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")

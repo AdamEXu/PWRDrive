@@ -193,11 +193,11 @@ def measure_tracks(event: str, split: str, root: Path, levels: dict, pool, jobs:
 
 def simulate(
     year: int, matches: int, seed: int, pool, jobs: int, *, habits: HumanConfig | None = None,
-    itineraries=None,
+    itineraries=None, scored: bool = False,
 ) -> dict:  # fmt: skip
     extra = {} if itineraries is None else {"itineraries": itineraries}
     with tempfile.TemporaryDirectory() as folder:
-        played = play(str(year), matches, seed, habits=habits, **extra)
+        played = play(str(year), matches, seed, habits=habits, scored=scored, **extra)
         path = write(str(year), played, seed, Path(folder) / "sim")
         levels = json.loads(path.with_suffix(".levels.json").read_text())
         return combine(measure_tracks(f"{year}sim", "sim", Path(folder), levels, pool, jobs))

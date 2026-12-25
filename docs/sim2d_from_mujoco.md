@@ -1,0 +1,61 @@
+# The 2D simulator measured against MuJoCo
+
+`pwrdrive/sim2d/physics.py` moves bumper outlines with MuJoCo's own motor law and soft contact, one 20 ms tick as five 4 ms steps. Two things use it:
+
+- `pwrdrive.sim2d.bumpers.BumperSim`: robots and nothing else, for measurements.
+- `ArenaConfig(physics="mujoco")`: the trainers' arena. The default, `physics="tracker"`, is the arena as it was.
+
+The older `Sim2D` (`docs/sim2d.md`) is unchanged.
+
+```
+uv run python -m pwrdrive.sim2d.parity            # parity and closed-loop tables, from nothing
+uv run python -m pwrdrive.sim2d.parity --folder DIR   # keeps the MuJoCo runs
+uv run python -m pwrdrive.sim2d.parity --fit-bump # fits the bump again
+uv run python -m pwrdrive.sim2d.parity --speed
+uv run pytest tests/test_sim2d_mujoco_parity.py tests/test_pose_error.py
+```
+
+The tests hold the simulator to `tests/fixtures/sim2d_mujoco_reported.json`; `--update` writes it.
+
+## How the comparison is made
+
+25 manoeuvres, 16 seeded variants each, MuJoCo's box build, identical commands per tick. The 2D robot starts from MuJoCo's pose after it has settled. Commands are turned by a degree or two, because at exactly 90 degrees both wheel solutions are equal and either simulator may take either. The fit of the bump uses other seeds than the table.
+
+## Bumps and trenches
+
+A bump has no shape in 2D. `physics._bump` applies its effect wheel by wheel with 16 parameters (`BUMP_KEYS`): the pull up and down the slope, the strike of a wheel on the ramp, flight over the crest, lost grip and belly drag. `bump_fit.json` holds them, with the number of MuJoCo crossings they were fitted to and the loss before and after. Position after 4 s is right to 0.05 to 0.12 m in the median and 0.12 to 0.40 m at p95; heading after a diagonal crossing is off by up to 10 degrees in the median and 20 at p95. `belly_at` and `belly_span` ended at the lower end of their ranges, so those two are not determined by the data.
+
+`RobotParams.bump_crossable` is False: in the arena our own robot is still stopped by a bump, as it was. MuJoCo lets it cross. Other robots cross with the fitted bump.
+
+A trench is its walls. In the arena a robot too tall for it is not stopped; no robot in the table is.
+
+## Robots
+
+`assets/robots/bumpers.toml` describes its format at the top and holds our robot in three states. `assets/robots/catalogue.toml` holds the other teams' robots, written by `python -m pwrdrive.sim2d.catalogue FOLDER` from the catalogue of published CAD. In the arena robot 0 is ours and every other one is drawn by the world's seed from the whole table except the 11 robots marked `split = "held_out"`, the same ones as in `bumpers.csv` of the camera work. The outline drawn is what collides, and what `env.outlines()` reports.
+
+Parts that reach over a bumper are only there for our own robot. The catalogue has how far they reach but not where along the side.
+
+## What a driver sees
+
+- `ArenaConfig.pose_error=True`: robots driven by a brain see the estimate of `pose_error.py`, never the true state. Physics, rules and rewards keep the truth. The ranges are the `pose_*` fields of `ArenaRandomization`, each labelled MEASURED, SIZED or ASSUMED.
+- `ArenaEnv(detector=...)`: gets `Outlines` and returns `Detections`, which replace the other robots' true positions in the observation. `outlines.ground_truth` is the stand-in and returns the truth.
+- `ArenaEnv(fuel=...)`: gets the environment, returns an array kept as `env.fuel`. The arena has no balls, so there is no true position to replace, and the policy does not read it yet.
+
+## MuJoCo behaviour not copied
+
+Bump colliders 0.207 m and 0.377 m too long; bumpers without friction (the arena keeps its 0.2 to 0.6, which has no measurement behind it); the intake sinking into robots and walls beyond its soft contact; walls 0.05 m inside the field; start poses inside a wall.
+
+## Not simulated
+
+Balls, collecting, shooting; height, pitch, roll and tipping; anything above bumper height except the parts in the robots table. The driver is told its robot's size as one square half-width, not its outline. Only the 2026 field has been compared with MuJoCo. The other fields use the same motion and contact, with no reference to compare to.
+
+## Missing for a full match
+
+Balls on the field; an intake that picks them up; shooting; scoring by zone; the hub's on and off schedule; the match clock. The arena plays single trips to a target.
+
+## Open
+
+- Heading after a diagonal bump crossing.
+- Bumper friction: no measurement.
+- Fields other than 2026 have no MuJoCo reference.
+- `delay_and_jitter` is up to 0.18 m off at p95 after 2 s; the cause was not found.

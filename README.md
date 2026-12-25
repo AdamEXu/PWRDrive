@@ -1,583 +1,288 @@
 # PWRDrive
 
-FRC team 4765 robot simulator for the 2026 **REBUILT** game. v1 is a local 3D physics
-sandbox on Apple Silicon: up to 6 human/scripted-driven robots, believable fuel physics,
-abstracted shooting, real 3D camera feeds, a top-down driving view, and full session
-recording/replay. Physics and rendering share one MuJoCo scene; the simulation **core is
-fully headless and deterministic** so a Gymnasium/training wrapper can slot in later
-without touching the physics.
+A simulator of FRC team 4765's robot in the 2026 game, **REBUILT**. Up to six robots play a match
+with real ball physics in MuJoCo, and you drive one of them with a keyboard, a game controller or a
+flightstick.
 
-- **Architecture:** [DESIGN.md](DESIGN.md) — the authoritative design, engine choice,
-  and per-module contracts.
-- **Requirements / definition of done:** [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
-- **Ground-truth game facts** (manual dims, robot constants): [docs/ground_truth/](docs/ground_truth/).
-- **Recording schema:** [docs/recording_schema.md](docs/recording_schema.md).
-- **Linux headless proof** (DoD): [docs/linux_headless_proof.md](docs/linux_headless_proof.md).
-- **BUMP terrain — PROVISIONAL, no validation data:**
-  [docs/bump_terrain.md](docs/bump_terrain.md). Crossing cost, high-centring and intake
-  damage are physics reasoning plus a verbal account; the practice field has no bump and the
-  replay harness cannot score any of it.
+![Four robots among hundreds of yellow balls on the REBUILT field: our blue robot takes in balls in front while passed balls fly toward the blue hub](docs/img/readme/match.webp)
 
-Tooling is **`uv` only** (see [CLAUDE.md](CLAUDE.md)) — never `pip`. Python is pinned to
-the 3.12 series.
+*Our robot (front) passes balls to its own side while two partners and an opponent work the middle.*
 
----
+It also has:
+
+- **Self-driving** for our robot, with hand-written goals and planning (`--fsd`).
+- **Other robots** that score, feed and defend, at a strength you set.
+- **The team dashboard's data** over NT4, from this simulator (`--dash`) or from a lighter 2D one
+  with a learned driver ([Dashboard simulator](#dashboard-simulator)).
+- **Perception in the loop**: rendered camera frames go through the team's real AprilTag and pose
+  code on three emulated Pis (`--perception`, [guide](docs/USING_PERCEPTION.md)).
+- **Recording and replay** of whole sessions.
+- **Fast 2D simulators** for training: driving matched to MuJoCo
+  ([docs/sim2d_from_mujoco.md](docs/sim2d_from_mujoco.md)), whole matches with balls
+  (`pwrdrive/sim2d/match.py`), and an older one ([docs/sim2d.md](docs/sim2d.md)).
+
+The physics core runs without a display and is deterministic.
 
 ## Quickstart
 
-```sh
-uv sync                                          # create the environment
-make assets                                      # (once) build the CAD meshes → real visuals + camera feeds
-
-uv run pwrdrive run                              # window, keyboard-driven (WASD, ESC quits)
-uv run pwrdrive run --config configs/battleroom.toml   # full 6-robot 3v3, HID controllers
-uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd  # self-driving on T or two trim wheel presses
-
-uv run pwrdrive run --record                     # record to sessions/<ts>_<seed>.parquet
-uv run pwrdrive run --record my_run.parquet      # ...to a chosen path
-uv run pwrdrive replay sessions/<ts>_<seed>.parquet    # scrub a recording (top-down + HUD)
-
-uv run pytest                                    # test suite
-make help                                        # all dev tasks (test/perf/lint/linux-proof/…)
-```
-
-**First time in?** Press **H** (or **?**) any time for the in-app keybinding + rules
-overlay — it also pops up automatically for the first few seconds of every run. The
-essentials:
-
-- **Free-drive first.** On launch you're in **PRE-MATCH**: drive around freely (WASD /
-  Q-E). Press **M** to start the match.
-- **You keep driving through AUTO (by default).** The real field's AUTO rule only bars
-  *human* input — in this sandbox the human driver is the point, so the default
-  `match.strict_auto_lockout = false` lets you drive straight through the 20 s **AUTO**
-  period (the banner shows *"AUTO — YOU DRIVE (sandbox)"* with the TELEOP countdown).
-  Robots with `scripted`/`idle` teleop still run their **autonomous routine**
-  (`auton_shoot` by default) during AUTO. Want FMS parity? Set
-  `strict_auto_lockout = true` (the battleroom config does): every robot then runs its
-  auton — your robot fires its **3 preloads** (the flow-through path holds
-  `mechanism.path_capacity` = 3; a config `preload` above that is clamped, the rest go to
-  neutral) from the ROBOT STARTING LINE — driver input is gated off, and the HUD shows
-  *"AUTO — AUTONOMOUS RUNNING (auton_shoot) — driver control at 0:14"* counting down to
-  **TELEOP** ("TELEOP — GO!"). Note the preloads **hold at rest until you press M** — they
-  do not self-fire in PRE-MATCH; match start releases them into transit and the AUTO volley
-  begins then. Configure the AUTO routine
-  per-robot with `auton = "scripted:auton_shoot"` (default) or `auton = "idle"`
-  (DESIGN §4).
-- **Shots always talk back, and the ball is a real object.** There is no shoot button and
-  nothing refuses a shot on position — the real robot has no such interlock. A ball leaves
-  the muzzle in the direction the turret is actually pointing, at a speed set by the
-  flywheel, and flies a real arc you can watch: it either drops through the hub's top
-  opening or lands on the carpet for someone to collect. The HUD says why the indexer is
-  holding (wheels not spun up / turret not there yet — the two gates in
-  `ContinuousShooter.java`), where a miss went ("0.6 m short", "0.4 m left"), and when
-  G407 means a shot did not count.
-- **Camera feeds need meshes.** `uv run pwrdrive run` **auto-enables real CAD meshes +
-  camera feeds when the build cache is present** (run `make assets` once to build it). Toggle
-  the feed panel with **C**. Without the build cache the app falls back to fast primitive
-  shapes and prints a one-line notice — feeds are unavailable until you `make assets`. An
-  explicit `render.meshes` in your config always wins over the auto-detect.
-- **Restart** the match with **R** (full reset back to PRE-MATCH — deterministic for a fixed
-  seed) or, once a match is over, **M** to run it again.
-
-Headless / CI-friendly path (no window, saves PNG frames — lets a non-GUI host verify the
-full app loop end to end):
+You need [uv](https://docs.astral.sh/uv/); it installs Python 3.12 if it is missing.
 
 ```sh
-uv run pwrdrive run --frames 60 --headless --out /tmp/frames
+uv sync
+
+# six robots, flightstick, dashboard data and self-driving
+uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd
+
+uv run pwrdrive run                      # one robot, keyboard or game controller
+uv run pwrdrive run --fsd                # six robots, self-driving on from the start
+uv run pwrdrive run --help               # all flags
 ```
 
-### Recording & replay
+With `configs/battleroom-boxes.toml` every robot is disabled until you press **M**, and ours stands
+still through the 20 s of AUTO. You can drive, or turn on self-driving, once TELEOP starts. Add
+`--practice` to drive before the match. Without the flightstick plugged in, the keyboard drives.
 
-`--record` streams the full `State` per control tick (50 Hz) to a documented, fixed-width
-Parquet trio — a tick table, a sparse event table, and a JSON header carrying the seed,
-full resolved config, solver settings, and package versions. That header is everything
-needed to **re-simulate** (not just re-watch) a session, which is the future BC/training
-data surface. `pwrdrive replay <stem>.parquet` re-renders every view (top-down + HUD, and
-camera feeds when meshes are on) from recorded state, so replays scrub freely. Schema:
-[docs/recording_schema.md](docs/recording_schema.md).
+| Flag | What it does |
+|---|---|
+| `--config PATH` | Settings file, see [Configuration](#configuration) |
+| `--flightstick` | Drive with the flightstick (USB `10f5:7055`, PC mode); game controllers are ignored |
+| `--fsd` | Allow self-driving. Without `--config` it uses `configs/fsd.toml` and starts the match at once |
+| `--dash` | Publish the dashboard's `/dash` topics on NT4, port 5810 |
+| `--nt` | Only publish the robot's state on NT4, for AdvantageScope |
+| `--others 0.8` | How well the other robots play, from 0 (nearly idle) to 1 (strong) |
+| `--view driver` | See the field from the driver station instead of from above |
+| `--practice` | Drive before the match also where the config forbids it |
+| `--auto-start` | Start the match without pressing M |
+| `--record [PATH]` | Record the session |
 
----
+![The field seen from behind the blue alliance wall, with score, clock, hub status and robot list on screen](docs/img/readme/driver-view.webp)
 
-## Battleroom (6-robot 3v3, HID controllers)
+*`--view driver`: the match as seen from the blue driver station, here with self-driving on.*
 
-```sh
-uv run pwrdrive run --config configs/battleroom.toml
-```
+**CAD visuals and camera feeds** need a mesh cache that `make assets` builds once. The CAD files
+(GLB) it reads are not in this repo; `uv run python -m pwrdrive.assets.pipeline --help` lists the
+options for their paths. Without the cache the app draws boxes and has no camera feeds.
 
-Six robots — three RED at the red ROBOT STARTING LINE, three BLUE at the blue line
-(alliance colors applied to each robot). `robot0` (red0) is human-driven on **pad0**; the
-rest are a scripted/idle mix. Press **M** to start the match (or pass `--auto-start`),
-**ESC** to quit. In PRE-MATCH you can free-drive; battleroom sets
-`strict_auto_lockout = true` (FMS parity), so human input is gated off during AUTO and
-re-enabled at TELEOP (DESIGN §4).
+![The whole field from straight above, with six CAD robots among the balls](docs/img/readme/field-from-above.webp)
 
-### Game controllers (hot-plug)
+*The default view with CAD meshes, on-screen display left out.*
 
-Plug in an Xbox, Nintendo Switch Pro, or generic USB/Bluetooth HID gamepad — **before or
-during** a session. The app assigns physical pads to the config's `pad<n>` slots in the
-order they connect (`pad0` first). Unplug a pad mid-match and that robot falls back to
-**idle** (it holds its ground via the traction cap); plug it back in and control resumes.
-Connect/disconnect events show as HUD toasts (bottom-right); each robot's live source +
-connection status shows in the ROBOTS panel (bottom-left). Up to **5 pads** simultaneously;
-a 6th robot uses the keyboard.
+**Without a window**, `uv run pwrdrive run --frames 60 --headless --out frames` runs 60 ticks and
+saves pictures.
 
-**No pads plugged in?** The first `pad`-bound human robot automatically falls back to the
-**keyboard** so the sim is drivable at a desk.
-
-> **Physical-controller verification is deferred to Adam.** This session tests the
-> assignment / hot-plug / mapping logic against a stub SDL layer, not real hardware. To
-> verify on hardware: plug in a gamepad, run the battleroom config, confirm the ROBOTS
-> panel shows `pad0:<type>` for red0 and that the left stick drives it (in TELEOP); unplug
-> it and confirm red0 goes idle with a disconnect toast; re-plug and confirm it resumes.
-
----
-
-## Dashboard simulator
-
-A fake robot for the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`): an NT4
-server that publishes the `/dash/*` contract (dash/1.2, `caps` 31: FSD, ROBOTS, FSD_CMD,
-PATH_META, REFUSALS) as our robot would, on the 2026 field among five human-like robots. A
-human-like driver has our robot in HUMAN, with `/dash/path` the learned driver's grey ghost; in FSD the learned
-driver (version 3) drives to pickup and scoring spots in turn, or to a target tapped on the
-dashboard. `/dash/path` is the learned driver rolled 3 s forward in the simulator, other robots
-included, and `/dash/path/meta` goes with every path value at the same timestamp: the first
-predicted contact (a structure, a likely foul on a robot, or a partner closing faster than
-1.0 m/s), the strongest step-in of the safety filter since the last meta, and how far the plan
-moved. `/dash/robots` is what our cameras make of the other robots at 10 Hz: noise growing with
-distance, robots hidden behind hubs and towers or for a while, tracks dropped after 1.5 s unseen
-that come back under a new id, a few false tracks, heading only from close up
-(`--perfect-perception` sends the truth).
-
-```sh
-uv run python -m pwrdrive.dash_sim        # 127.0.0.1:5810; then: comp-gpui --nt-host=127.0.0.1
-```
-
-`--cycle HUMAN:15,REST:15,FSD:30` (the default) sets the stretches: PARKED (disabled; auto.select
-is accepted only then), AUTO (the learned driver plays an auto, without the filter), HUMAN (our
-driver drives, so a tap is refused with 1 while a stick is past 15%), REST (enabled, hands off: a
-tap engages FSD) and FSD (engaged by the driver's own control). `fsd.goto` from HUMAN is a
-go-to-then-stop trip behind the engage check (ack 6 when the first plan contacts something within
-1.5 s or the filter has to replace or stop it), docking at rest on the target and handing back
-with REACHED; while FSD drives it is an errand. `fsd.clear` and `fsd.stance` follow section 11.4;
-the stance is stored and echoed and changes nothing yet. When an FSD stretch ends our driver
-takes over (`--takeover fast|hold|button`), and after a hand-back the robot started, a stick
-resting past the deadband is held at zero until it centres. `--scenario NAME` scripts taps,
-takeovers, refusals and timeouts (`tap-goto`, `errand`, `takeovers`, `refusals`, `no-route`,
-`covered`, `settle-timeout`, `safety-gave-up`, `auto`); the commands go out on the robot's own `/dash/cmd`.
-`--game 2025` uses the 2025 field, `--teleop-clock 140` adds a practice countdown that runs while
-enabled and holds while disabled, `--no-fsd-caps` (`caps` 10) and `--fault <name>` (see `--help`)
-test the dashboard's failure handling (`planner-stops` ends FSD with INPUT_LOST). The contract lives in
-`pwrdrive/dash_sim/contract.py`, FSD's rules in `fsd.py` (a pure calculator), the tracker in
-`perception.py`.
-
-`/dash/fsd/refusal` (section 9.6) carries every engage refused in HUMAN: a counter, the reason as
-an ack code (1 not allowed now, 6 the engage check) and the source (0 the driver's own control,
-1 `fsd.goto`, at its ack's timestamp). The counter is 1 for a boot's first refusal and wraps from
-255 to 0; until then the topic is not published. A cancelled check, a replayed nonce, answers 2 to
-5 and anything outside HUMAN publish nothing, and neither does `--no-fsd-caps`.
-
-**Version 3 fails the engage check on most first plans on 2026.** From where the human-like
-driver leaves the robot, a go-to-then-stop tap about 3 m away was refused on 18 of 36 tries, 16
-of them because the filter had to stop or replace the plan to keep it off a structure; FSD's own
-play from a random start was refused 14 times in 19. So the driver's own engage control skips the
-check (a "should" in the spec) unless `--check-driver-engage` is given, or FSD stretches would
-mostly not start.
-
-`--stick` puts a person on our robot: the flightstick (10f5:7055, F2 firmware, PC mode) drives it
-instead of the human-like driver. The stick takes FSD back by the takeover rule (15% for 100 ms,
-50% at once), so `--takeover` and `--scenario` do not apply, and the cycle (default `HUMAN:3600`)
-takes PARKED, AUTO and HUMAN only. The bindings are 2026Rebuilt's `SwerveMoveTeleop` on one
-stick, field relative: forward is -axis 1, left -axis 0, counter-clockwise -axis 2 (the robot
-turns with its left stick), and the driving deadband is the robot's 5%, rescaled to full
-deflection as its `LocalMath.deadband` does (`--stick-deadband`). No button drives: on the robot
-B5 and B6 (0-based 4 and 5) re-zero the driver-relative heading, which a field-relative sim has
-no use for. FSD's takeover rule and no-drift latch read the raw stick, the latch with its own 8%
-deadband. `--stick-forward-axis`, `--stick-strafe-axis` and `--stick-twist-axis` move an axis,
-and `--stick-flip-forward`, `--stick-flip-strafe` and `--stick-flip-twist` negate one.
-
-The trim wheel is FSD's own control, after Tesla's double press of the right scroll wheel. Its
-press is button 14 (PWRUPCore's `SCROLLPRESS`). Two presses at most 0.45 s apart
-(`--stick-double-press-s`) engage FSD's own play from HUMAN behind the engage check of a
-`fsd.goto` from HUMAN: the sticks inside the takeover rule's input, FSD's inputs up, and the
-first plan within `ENGAGE_CHECK_S` free of contact and of a safety replace or stop for 1.5 s. A
-lone press does nothing. While FSD is engaged, or an engage check is pending, one press ends it
-with `DRIVER_TAKEOVER` (or cancels the check), whatever started it, and a `fsd.goto` read in the
-same loop is answered 1. Presses come in bursts, each within the window of the one before. A burst
-that has cancelled cannot engage, and the presses right after a burst's own engage do not cancel
-it, but any press cancels what the dashboard started, even between two presses. Both presses of
-an engage must come from one unbroken stream of reports, the second no more than 100 ms ago; a
-cancel counts however late it is read. The stick takes over at any time. With `--no-fsd-caps` the
-wheel does nothing. A refused engage goes out on `/dash/fsd/refusal` with source 0 and
-changes nothing else on NT; the reason in words goes to the log and, with `--record`, to
-`debug/stick`. The dashboard's `fsd.goto` still engages a go-to-then-stop trip.
-The switch bounces, so a press within 40 ms of the last release is not one.
-
-Rolling the wheel sets the stance at any time, as `fsd.stance` does (0 again whenever the robot is
-PARKED), by `--stick-stance-step` points a detent (5, so 40 detents from full defense to full
-offense; negative reverses it). UP is defense. The wheel is an endless counter on axis 7 (the Dial,
-`--stick-trim-axis`) that the stick itself miscounts: rolled DOWN it also counts backwards, the more
-the faster. `pwrdrive/trim_wheel.py`, which the MuJoCo simulator's `--flightstick` uses too,
-therefore reads a roll as strokes, which end after 120 ms without a change. A stroke is DOWN if at
-least 30% of its changes are, whatever their sum. DOWN shows as it rolls; UP shows when the stroke
-ends, or after 8 changes if none counted DOWN. A lost stick or 100 ms without a report ends the
-stroke, and what the wheel did meanwhile is not counted. The stance is echoed on `/dash/fsd` and
-changes nothing in how FSD drives on this branch. Version 3's own play, once engaged, ran 30 s from
-each of 24 spots our human-like driver left it, with no crash and no end; the engage check refused
-13 of those 24 starts, all for the safety filter stopping or replacing the first plan within 1.5 s.
-
-A thread reads every report (`pwrdrive/dash_sim/stick.py`). Each 20 ms loop takes all of them at
-once, so that axes and presses are of one moment, and drives by the newest, zero input if it is
-older than 100 ms. That command goes to the robot every loop, as on the real one, and is what the
-learned driver sees as the last action when FSD engages. The stick is opened
-shared, so the dashboard reads it at the same time (on macOS hidapi seizes a device unless told
-not to), and only read: nothing in the simulator can send it an output or feature report, as the
-dashboard must stay the stick's only sender. Unplugged, the robot gets zero input, a line on
-stderr says so, and the stick is tried every 0.5 s until reports come again.
-`python -m pwrdrive.dash_sim.stick` prints the report rate, axes and buttons for 5 s.
-
-```sh
-uv run python -m pwrdrive.dash_sim --host 0.0.0.0 --stick
-```
-
-`--record PATH.wpilog` logs the run for replay, through ntcore's own entry data log: every `/dash`
-topic and every `/.schema/struct:*` schema, each value at its NT timestamp (integer µs, the same
-number a client reads as the value's server time), `/dash/cmd` as received and `/dash/ack` as
-answered, and `NTConnection` for connects and disconnects. Entries are named as WPILib's
-DataLogManager names them, `NT:` + the topic (`NT:/dash/motion`); an NT `int[]` is `int64[]` in
-the log, and timestamps are as published, faults included (`stale-path`, `timestamps-x1000`).
-Records need not be in timestamp order. AdvantageScope opens the file; `dash_sim.record.read(path)`
-reads it back in Python.
-
-```sh
-uv run python -m pwrdrive.dash_sim --seed 1 --cycle PARKED:8,HUMAN:24,FSD:46,HUMAN:16 \
-    --teleop-clock 140 --seconds 94 --record runs/dash_sim/sample_seed1.wpilog   # 94 s, 270 KB
-```
-
-**The learned driver crashes on the 2026 field; the safety filter stops it.** Version 3 was
-trained on the 2025 field only. Among human-like robots (`python -m pwrdrive.dash_sim.measure
---episodes 2000`) it ends a trip in a crash this often on its own, with this simulator's
-noise-free sensing (with training's sensor noise: 55.2% and 0.8%); the hand-written planner is
-beside it:
-
-| field | version 3 crashed | arrived | planner crashed |
-|---|---|---|---|
-| 2026 (`assets/field/rebuilt_2026_plan.toml`) | 54.5% | 44.7% | 5.6% |
-| 2025 | 0.9% | 98.6% | 3.8% |
-
-Most 2026 crashes are into the thin trench legs. So every command of the learned driver, in FSD
-and in every `/dash/path` prediction, passes the safety filter (`pwrdrive.learned_driving.shield`,
-on by default, `--no-shield` turns it off), and the path shown is the one followed. Each
-decision it rolls the command forward through the drivetrain, the commands still in flight
-included, then brakes; a command that would come within a margin of a structure, drive into an
-opponent in a protected zone, push on toward a robot we are close to being called for pinning,
-or hit a partner harder than 1.0 m/s is swapped for the closest one that does not (slower,
-turned, the planner's route, or a stop). Other contact with robots never makes it step in.
-Stuck, it lets the planner's route drive for 2 s; finding nothing safe for 3 s, it hands FSD back
-to our human until FSD comes round again. With training's sensor noise and command delays,
-2000 fresh trips per field (`python -m pwrdrive.learned_driving.shield_eval`, 95% intervals):
-
-| field | driver | crashed | arrived | timed out | time to target |
-|---|---|---|---|---|---|
-| 2026 | version 3 | 55.9% [53.7, 58.1] | 43.2% [41.1, 45.4] | 0.9% | 4.05 s |
-| 2026 | version 3 + filter | 1.2% [0.8, 1.8] | 86.0% [84.4, 87.5] | 12.8% | 6.58 s |
-| 2026 | planner | 7.5% [6.5, 8.8] | 79.1% [77.3, 80.8] | 13.4% | 5.97 s |
-| 2026 | planner + filter | 1.1% [0.7, 1.6] | 81.8% [80.0, 83.4] | 17.2% | 6.35 s |
-| 2025 | version 3 | 0.9% [0.6, 1.4] | 98.6% [98.0, 99.0] | 0.5% | 4.58 s |
-| 2025 | version 3 + filter | 0.0% [0.0, 0.2] | 99.1% [98.5, 99.4] | 0.9% | 4.89 s |
-
-Times are over the trips that arrived; on trips both arrived on, the filter costs version 3
-0.68 s on 2026 and 0.30 s on 2025. `--record` adds `debug/path_raw`, the plan without the filter,
-with every `/dash/path` at its timestamp (empty with an empty path), `debug/intervention`, each
-change of what the filter does (NONE, SLOWED, STEERED, FALLBACK_PLANNER, STOPPED, SAFETY_GAVE_UP),
-and `dash/boot_id`; none is on NT.
-`python -m pwrdrive.dash_sim.paths` counts plans that still predict contact and how far
-consecutive plans disagree: in 16 min of FSD on 2026, 8.8% of the plans shown still touch a
-structure somewhere in their 3 s (38.5% without the filter), with 1 crash against 102 without
-it; consecutive plans disagree by 0.036 m on average (0.046 m without).
-
-### Trenches, bumps and routes in time
-
-Our drive base cannot cross a 2026 bump reliably (it may stick, high-centre or tip), so
-`RobotParams.bump_crossable` is false and bumps are structures to our robot: in its routing, the
-learned driver's route hint and progress reward, the planner, the safety filter and target
-placement. In the simulator it high-centres on one for 3 s (`arena_kernel.BUMP_STUCK_*`, an
-assumption). Every other robot crosses bumps at `field.OTHER_BUMP_MPS`, 1.5 m/s, also an
-assumption until measured; `RobotParams.bump_max_mps` is ours if the mechanism changes. The
-plan field (`assets/field/rebuilt_2026_plan.toml`) lists the bumps as `[[terrain]]` and the trench
-openings as `[[passages]]`. Routing keeps its 0.70 m circle in the open, and through a passage
-our footprint (0.914 m square, 3 cm a side, `field.LANE_CLEARANCE`) fits square-on, it drives a
-lane. Route costs are seconds at top speed, written as metres at that speed, so a crossable
-bump costs its slow crossing plus the braking and speeding up around it; on fields without
-passages or bumps (2022-2025) routes are as before. In a passage the filter keeps 5 cm to the
-faces instead of its growing margin, turns the robot square, and the planner keeps to the lane's
-middle. A target another robot stands on is waited for beside it; a go-to-then-stop ends
-NO_ROUTE only if it is still covered `GOTO_SETTLE_S` on.
-
-`python -m pwrdrive.learned_driving.route_eval` measures 2000 fresh trips among human-like robots
-(seeds from 400000 of "validation", training's sensing noise and delays, 95% intervals). "Before"
-is the old routing and filter (`+legacy`); "as built" also leaves bumps out of the physics,
-though the other robots still price them in their routes. On 2025, which has neither passages
-nor bumps, outcomes with the old filter are identical to before the change on 300 fixed seeds:
-
-| bumps | routing, filter | driver | arrived | timed out | crashed | median s | ratio median / p90 |
-|---|---|---|---|---|---|---|---|
-| none | as built | version 3 | 88.1% [86.6, 89.4] | 10.8% | 1.1% | 6.16 | 2.26 / 4.16 |
-| none | as built | planner | 82.5% [80.8, 84.1] | 16.9% | 0.6% | 5.40 | 2.05 / 4.66 |
-| closed | before | version 3 | 42.8% [40.6, 45.0] | 56.2% | 1.0% | 4.16 | 2.22 / 4.45 |
-| closed | before | planner | 34.5% [32.5, 36.7] | 64.8% | 0.6% | 4.34 | 2.51 / 5.91 |
-| closed | lanes, filter | version 3 | 89.5% [88.1, 90.8] | 8.5% | 2.0% | 7.29 | 2.38 / 3.89 |
-| closed | lanes, old filter | version 3 | 82.1% [80.4, 83.7] | 15.6% | 2.3% | 7.15 | 2.46 / 3.95 |
-| closed | lanes, filter | planner | 81.0% [79.2, 82.7] | 18.1% | 0.9% | 7.61 | 2.70 / 4.82 |
-| 1.5 m/s | lanes, filter | version 3 | 88.2% [86.8, 89.6] | 10.4% | 1.3% | 6.46 | 2.30 / 4.03 |
-| 1.5 m/s | lanes, filter | planner | 84.1% [82.4, 85.6] | 15.1% | 0.8% | 6.58 | 2.43 / 4.97 |
-
-The ratio is trip time over the best possible: our robot alone, on its own route, at its top
-speed and acceleration, slowing for corners and bumps. With bumps closed, version 3 behind the
-filter goes through a trench on 68% of trips and fails to cross on 3% (64% before); its bumpers
-touch a trench leg or wall, unpushed, on 16% of trench trips (the planner 5%), and other robots
-push it onto a bump on 3.5%. Its arrived trips spend on average 2.2 s with the filter's planner
-driving and 2.3 s being slowed or turned, against 2.9 s of best possible time; against a best
-time that also gets past the other robots' recorded paths the median ratio is 2.27.
-
-Retraining the learned driver for this: its progress reward is per metre of route cost, which is
-now seconds of route time saved times the top speed, and its route hint runs through the trench
-lanes and around closed bumps; it has never seen either. It should be trained with bumps closed,
-on targets in and beyond trenches, with the reward in route seconds (`r_progress` divided by the
-top speed to keep its scale), square to a passage before it enters, and ideally with the lanes in
-its observation, so that the filter stops having to drive it there.
-
-**Version 4** (`runs/learned_driving/v4/driver.npz`, `--driver` it) is version 3 trained on for
-200 minutes, mostly on 2026 (`pwrdrive.learned_driving.train_2026`). Version 3 cut toward its
-target and clipped the leg ends, which its rays from the robot's centre miss; version 4 also sees
-how far its whole bumper can slide in each direction. On fresh seeds (`eval_2026`, noise-free,
-among human-like robots, 95% intervals):
-
-| field | v4 structure crash | v3 | v4 arrived | v3 | planner structure crash |
-|---|---|---|---|---|---|
-| 2026 | 1.3% [0.9, 1.9] | 54.8% [52.6, 57.0] | 97.6% | 44.6% | 5.5% |
-| 2025 | 0.4% [0.2, 0.9] | 0.8% [0.5, 1.3] | 99.3% | 99.1% | 3.9% |
-| dash sim 2026, taken over from our driver | 1.5% [0.7, 3.2] | 42.2% [37.5, 47.1] | 98.5% | 57.0% | - |
-
-It touches alliance partners hard (over 1 m/s) more often than version 3, and it fails the plan's
-pass rule by 0.4 points on one condition (2025 with scripted defenders: crashes counting fouls and
-hard partner contact, 9.8% against 6.4%). The dashboard simulator still defaults to version 3.
-Those partner numbers counted the contact point's normal speed, spin included, whoever brought
-it; the arena now judges partner contact as the filter and the dashboard do (closing speed along
-the line between the centres), and a hard contact is ours only when our robot brought at least
-half of that speed.
-
-**Version 5** (`runs/learned_driving/v5/driver.npz`) is version 4 trained on for 240 minutes
-(`pwrdrive.learned_driving.train_v5`) on the 2026 field with the bumps closed and the trench lanes
-open, as built and jittered, 30% of its targets in or past a trench, with 2025 and 2022-2024 kept
-in the mix. It also sees casts that stop at closed bumps and the nearest lane. Rewards are in
-route seconds at the robot's own top speed, less 1/s, with costs for structure touches, likely
-fouls, running into teammates and for commands the safety filter would brake or turn
-(`arena_kernel._filter_cost`). Fresh seeds (`eval_v5`, plan fixed before training), 2026, among
-human-like robots with training's noise and delays, 2000 trips, 95% intervals:
-
-| driver | arrived (reachable) | timed out | structure crash | crash incl. fouls, hard partner | trench-leg touch per trench trip | median time / best |
-|---|---|---|---|---|---|---|
-| version 5 | 96.5% [95.6, 97.2] | 3.4% | 0.1% [0.0, 0.4] | 2.1% [1.6, 2.8] | 4.4% [3.5, 5.6] | 1.92 [1.89, 1.95] |
-| version 5 + filter | 94.5% [93.4, 95.4] | 5.3% | 0.2% [0.1, 0.5] | 3.2% [2.5, 4.1] | 3.6% [2.8, 4.7] | 2.04 [2.00, 2.07] |
-| version 3 + filter | 87.6% [86.1, 89.0] | 10.3% | 2.0% [1.5, 2.7] | 7.3% [6.2, 8.5] | 15.9% [14.1, 17.9] | 2.36 [2.32, 2.43] |
-| version 4 + filter | 86.0% [84.4, 87.5] | 11.9% | 2.1% [1.5, 2.8] | 8.0% [6.8, 9.2] | 16.5% [14.6, 18.6] | 2.47 [2.43, 2.51] |
-| planner + filter | 79.8% [78.0, 81.5] | 19.5% | 0.7% [0.4, 1.2] | 4.2% [3.5, 5.2] | 6.7% [5.5, 8.1] | 2.65 [2.55, 2.74] |
-
-The filter adds 0.06 s [0.04, 0.08] to version 5's median trip, but 64 timeouts against 25 it
-removes, mostly where it hands a stuck robot to the planner, which then runs out of time; version 5
-fails the plan's pass rule on those two counts (arrival with the filter at least 97%, no net added
-timeouts) and passes the rest. On 2025 it arrives as often as version 4 (99.6% against 99.1%) but
-takes longer (median ratio 1.79 against 1.65). Results: `runs/learned_driving/v5/eval/results.md`.
-
-The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
-repository's owner for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
-then `pick`), and point `--driver` at it if it lives elsewhere.
+**Tests**: `uv run pytest`. A few need the CAD meshes or depth model weights, which are not in the
+repo, and crash without them ([#8](https://github.com/AdamEXu/PWRDrive/issues/8)). `make help` lists
+the other development tasks.
 
 ## Controls
 
-### Keyboard (dev / fallback / 6th driver)
+### Keyboard
 
 | Key | Action |
 |---|---|
-| **W A S D** | Translate (field-relative, holonomic) |
-| **Q / E** | Rotate CCW / CW |
-| **SPACE** | Intake — the **one** mechanism control. The robot has no hopper: an intaked ball flows through the "intestine" and **leaves out the turret** as soon as the indexer feeds. Shoot from outside your alliance zone and it still flies; G407 just means it does not count. |
-| **X** | Extake / **Unclog** — reverse-eject the frontmost ball out the intake (clears a jam). |
-| **F** | Fire. With `--fsd` or `--flightstick` (where it is button **A** of the stick) our robot takes balls in and shoots only while it is held; let go, it shoots what is still inside and stops, because it cannot store balls. From our own zone it shoots at our hub; from anywhere else it passes to our side, and where no pass is possible (behind a hub, under a trench, right at the line, too far away) it holds the balls until one is. A line above the robots panel says which and why. Self-driving fires by itself, by the same rule. Without those flags balls leave by themselves and F only matters with `shooting.manual_fire = true`. |
-| **M** | Start the match (leave PRE-MATCH); after a match, restart it |
-| **R** | Full reset — reseed back to PRE-MATCH (re-arms **M**; deterministic per seed) |
-| **C** | Toggle the camera-feed side panel (needs meshes — `make assets`) |
-| **H** / **?** | Toggle the keybinding + rules help overlay |
+| **M** | Start the match, or restart it once it is over |
+| **T** | Self-driving on / off (with `--fsd`) |
+| **R** | Reset to before the match |
+| **H** or **?** | Show or hide the help |
+| **C** | Show or hide the camera feeds (needs the CAD meshes) |
 | **ESC** | Quit |
+| **W A S D** | Drive, relative to the field: W is always toward the red wall |
+| **Q / E** or **left / right arrow** | Turn left / right |
+| **SPACE** | Intake on / off (press once for each) |
+| **F** | Fire while held (with `--fsd` or `--flightstick`) |
+| **X** | Unclog: push balls back out of the intake while held |
+| **Z** | Stow the intake while held |
 
-> **Heads-up:** during **AUTO** (the first 20 s after **M**) the default sandbox keeps
-> YOU driving (`match.strict_auto_lockout = false`; the banner reads "AUTO — YOU DRIVE").
-> With `strict_auto_lockout = true` (battleroom / FMS parity) driver control is gated off
-> by design (DESIGN §4) — but your robot runs its **auton** (fires its preloads), it does
-> not freeze. The HUD says so and counts down to TELEOP; control returns on its own.
+### Flightstick
 
-### Gamepad (field-relative swerve — matches the real drive feel)
+| Input | Action |
+|---|---|
+| Push / pull, left / right | Drive, as seen from your own alliance wall |
+| Twist | Turn |
+| **TRIGGER** | Intake while held |
+| **A** | Fire while held |
+| **B17** | Unclog while held |
+| **Y** | Stow the intake while held |
+| Trim wheel, two quick presses | Self-driving on (with `--fsd`) |
+| Trim wheel, one press | Self-driving off |
+| Trim wheel, roll | Offense / defense stance: shown, but changes nothing yet |
 
-Default layout is the **real FRC 4765** driver mapping — **LEFT stick = rotate, RIGHT stick
-= translate** (the FlightModule flight-stick convention). Flip it with
-`controls.stick_layout = "standard"` (LEFT translate, RIGHT rotate) if you prefer the common
-sim layout.
+`uv run python -m pwrdrive.control.flightstick` shows the stick's axes and buttons live.
 
-| Input | Action (`stick_layout = "4765"`, default) | Action (`"standard"`) |
-|---|---|---|
-| Left stick | **Rotate** (X: left = CCW / +ω) | Translate (field-relative) |
-| Right stick | **Translate** (field-relative, holonomic — world-frame regardless of heading) | Rotate (X: left = CCW / +ω) |
-| Right trigger **or** right bumper | Intake (the one mechanism control — auto-fire handles shooting) | ← same |
-| Left trigger **or** left bumper | Manual-fire trigger (only with `shooting.manual_fire = true`) | ← same |
-| X **or** B face button | Extake / Unclog | ← same |
+### Self-driving
 
-Deadband (default 0.12, radial on the sticks) and expo (default 0.35, cubic) condition the
-stick inputs. Xbox / Switch Pro / generic pads are auto-detected by name and mapped
-per-family (they share the SDL GameController axis layout; face-button/trigger indices are
-picked per type).
+Turn it on with **T** or two presses of the trim wheel within 0.45 s. Turn it off with **T**, one
+press, or by driving: the stick takes over at 50% deflection at once, or above 15% after 0.1 s, and
+any drive key or controller stick at once. It is refused while the robot is disabled, during its
+AUTO routine, and when the robot has tipped over.
 
----
+![Top-down view with a cyan line from our robot through the trench to the next balls, and a status bar saying what self-driving is doing](docs/img/readme/self-driving.webp)
+
+*Self-driving shows its planned path (cyan), the next two stops, and what it is doing and why.*
+
+### Game controllers
+
+Xbox, Switch Pro and generic pads can be plugged in before or during a session, up to five. Each
+drives one robot with `control = "human"`. When one is unplugged, the keyboard takes over the first
+human robot without a pad and any others stand still.
+
+| Input | Action |
+|---|---|
+| Left stick / right stick | Drive / turn (`controls.stick_layout = "4765"` swaps them, as on the real robot) |
+| Right trigger or bumper | Intake on / off |
+| Left trigger or bumper | Fire (with `--fsd`) |
+| Xbox **X** or **B**, Switch **Y** or **A** | Unclog |
+| Xbox **Y**, Switch **X** | Stow the intake while held |
+
+### Shooting
+
+Our robot cannot store balls: what it takes in goes through and out of the turret. Without `--fsd`
+or `--flightstick`, balls leave by themselves once the wheels and turret are ready. With either
+flag, our robot takes balls in and shoots only while you hold fire; let go and it shoots what is
+still inside and stops. It then shoots at our hub from our own zone and passes to our side from
+elsewhere, or holds the ball if neither is possible. A line on screen says which and why.
+Self-driving fires by itself.
+
+![Clip: our robot drives through a pile of balls, takes them in at the front and shoots them out of the turret](docs/img/readme/intake-and-pass.webp)
+
+*Balls go in at the front, through the robot and out of the turret.*
 
 ## Configuration
 
-One TOML file is the single config root (DESIGN §7); defaults live in code
-(`pwrdrive/config/models.py`) and the TOML overrides selectively. Anything you don't set
-keeps its default, and the **full resolved config is written into every session header**,
-so recordings are self-describing. Point at one with `--config path.toml`.
+One TOML file sets everything. Anything left out keeps its default from
+[`pwrdrive/config/models.py`](pwrdrive/config/models.py).
 
-- [`configs/default.toml`](configs/default.toml) — a documented menu of every knob you'll
-  actually reach for, all commented out (so it yields the code defaults). Start here.
-- [`configs/battleroom.toml`](configs/battleroom.toml) — a complete, heavily-commented
-  6-robot 3v3 setup with meshes + camera feeds on.
-- [`configs/boxes.toml`](configs/boxes.toml),
-  [`configs/battleroom-boxes.toml`](configs/battleroom-boxes.toml): one robot, or the
-  battleroom's six, in box visuals and run as on a real field. Every robot is disabled until
-  **M** starts the match, and ours stands still through AUTO. `--practice` allows driving
-  before the match.
+| File | What it is |
+|---|---|
+| [`default.toml`](configs/default.toml) | The common settings, commented out. Start here |
+| [`battleroom-boxes.toml`](configs/battleroom-boxes.toml) | Six robots drawn as boxes, run as on a real field |
+| [`battleroom.toml`](configs/battleroom.toml) | Six robots with CAD meshes and camera feeds |
+| [`boxes.toml`](configs/boxes.toml) | One robot drawn as a box, run as on a real field |
+| [`fsd.toml`](configs/fsd.toml) | What `--fsd` uses on its own |
 
-The tunables you'll touch most:
+Settings you are most likely to change:
 
 | Section | Key | What it does |
 |---|---|---|
-| top level | `seed` | Drives all model RNG; same seed+config+binaries → bit-exact re-sim (§3.1) |
-| `[robot_params]` | `mass` | The most impactful contact knob (57 kg default; PathPlanner's 100 kg is a believed-wrong override) |
-| `[robot_params]` | `wheel_cof`, `traction_cap_scale` | Push/defense authority: traction cap = μ·N |
-| `[fuel]` | `restitution`, `sliding_friction`, `linear_damping` | Ball bounce / friction / coast-down feel |
-| `[fuel]` | `depot_count`, `chute_count`, `preload`, `pool_size` | Staging layout & counts (preload is clamped to `mechanism.path_capacity`; budget uses the clamped value) |
-| `[intake]` | `capture_rate`, `dwell_ticks` | How forgiving/fast capture is |
-| `[mechanism]` | `path_capacity`, `transit_time`, `jam_*_rate`, `path_points`, `impact_min_force` | Flow-through "intestine": path size, transit, jam rates, the route through the robot, intake-impact threshold |
-| `[our_shooter]` | `spinup_check`, `max_rate`, `max_accel`, `turret_offset`, `muzzle_radius` | Our robot's shooter as measured, instead of `[shooting]`'s and `[shooter]`'s |
-| `[shooting]` | `manual_fire`, `policy`, `turret_offset`, `muzzle_radius`, `hub_opening_z`, `opening_radius`, `fire_rate` | Where the ball leaves from and what it has to hit. No validity gates — the robot code has none |
-| `[controls]` | `stick_layout` | Gamepad sticks: `"4765"` (default, LEFT rotate / RIGHT translate) or `"standard"` |
-| `[match]` | `practice_mode`, `practice_drive`, `strict_auto_lockout`, `event_tier` | PRE-MATCH gating; driving before the match (false = every robot disabled until M, `--practice` overrides); AUTO human lockout (false = sandbox driving, true = FMS parity); RP threshold row (Table 6-5) |
-| `[[robots]]` | `control`, `auton`, `alliance`, `pad`, `start_pose` | Per-robot TELEOP source (`human`/`scripted`/`idle`), AUTO routine (`scripted:auton_shoot`/`idle`), color, controller slot, spawn |
-| `[others]` | `strength` | How well the robots nobody drives play: 0 (the default) leaves it to their `control`, 0.5 a usual qualification match (set in `configs/fsd.toml` and `configs/battleroom-boxes.toml`), 1 strong. Above 0 each is a scorer, a feeder or a defender, by the seed. `--others 0.8` sets it for one run |
-| `[render]` | `meshes`, `feeds_on`, `feed_fps` | Real CAD meshes + camera feeds vs. fast primitives |
+| top level | `seed` | Same seed, config and package versions on the same machine: same match |
+| `[match]` | `practice_drive` | Whether you can drive before the match |
+| `[match]` | `strict_auto_lockout` | `true`: AUTO runs each robot's routine, as on a real field. `false` (default): you keep driving |
+| `[others]` | `strength` | As `--others`. At 0 (default) each robot follows its own `control` |
+| `[[robots]]` | `control`, `auton`, `alliance`, `pad`, `start_pose` | One entry per robot |
+| `[robot_params]` | `mass`, `wheel_cof` | Weight and grip, which decide pushing |
+| `[fuel]` | `restitution`, `linear_damping`, `preload` | Bounce, rolling, and balls at the start (at most 3 fit in a robot) |
+| `[render]` | `meshes`, `feeds_on`, `feed_fps` | CAD meshes and camera feeds. If `meshes` is not set, it is on when the mesh cache exists |
 
-Run `uv run pwrdrive run --help` for the CLI flags.
+## Recording and replay
 
----
+```sh
+uv run pwrdrive run --record             # sessions/<time>_<seed>.parquet, or give a path
+uv run pwrdrive replay sessions/<file>.parquet
+```
 
-## Architecture map
+A recording holds the full state and controls at 50 Hz and the config, so it can be simulated again
+as well as watched. In the replay, SPACE plays or pauses, left / right step one tick, up / down jump
+1 s, and `[` / `]` change the speed. Format: [docs/recording_schema.md](docs/recording_schema.md).
 
-Full design in [DESIGN.md](DESIGN.md); this is the file-level map.
+## Dashboard simulator
+
+A fake robot for working on the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`)
+without the 3D simulator. It publishes the `/dash/*` topics (dash/1.2) from a 2D match with five
+human-like robots, while our robot switches between a human-like driver and a learned one.
+
+```sh
+uv run python -m pwrdrive.dash_sim            # 127.0.0.1:5810; then: comp-gpui --nt-host=127.0.0.1
+uv run python -m pwrdrive.dash_sim --stick    # drive our robot with the flightstick
+uv run python -m pwrdrive.dash_sim --record runs/dash_sim/run.wpilog
+```
+
+It needs the learned driver's weights, `runs/learned_driving/v3/driver.npz`, which are not in git.
+Ask the maintainer for the file, or train one with `pwrdrive.learned_driving.human_train` (`train`,
+then `pick`). `--driver PATH` uses another file.
+
+Details: [docs/dash_sim.md](docs/dash_sim.md) for its modes, scenarios, faults and logs, and
+[docs/learned_driving.md](docs/learned_driving.md) for the learned driver, its safety filter and
+their measured results. [docs/defense.md](docs/defense.md) has the strategist and what defense gains.
+
+## Code map
 
 ```
 pwrdrive/
-  config/     # pydantic models + TOML loader; the single config root      (DESIGN §7)
-  core/       # HEADLESS sim — MJCF assembly, Sim API, swerve, fuel FSM,    (DESIGN §3)
-              #   intake, shooting, match FSM, scoring. Physics-API only.
-  assets/     # GLB→OBJ mesh conversion + MJCF generation; build cache      (DESIGN §1, §5)
-  render/     # offscreen renderers over core State: top-down ortho, feeds  (DESIGN §5)
-  others/     # drivers of the other robots: roles, habits, one kernel for all
-  control/    # control sources: keyboard, HID hot-plug, scripted           (DESIGN §4)
-  record/     # session recording/replay: Parquet writer/reader + schema    (DESIGN §6)
-  app/        # the sandbox: window, HUD, realtime loop, CLI, replay
-assets/field/ # field geometry (rebuilt_2026.toml) + WPILib AprilTag map
-configs/      # checked-in run configs
-scripts/      # perf gates + the Linux headless proof driver
-tests/        # purity, determinism, field-sanity, scoring, record, … contracts
+  core/             # the 3D simulation: robots, balls, scoring, match. No display code
+  dynamics/         # swerve, battery and intake-arm models shared by the 3D and 2D simulators
+  config/           # settings and the TOML loader
+  control/          # keyboard, game controllers, flightstick, scripted routines
+  fsd/              # self-driving in the 3D simulator
+  others/           # drivers of the other robots
+  render/           # top-down view, driver view, camera feeds, HUD
+  app/              # window, main loop, command line, replay
+  record/           # session recording
+  assets/           # CAD mesh conversion
+  fakerobot/        # NT4 server: robot state and the /dash topics
+  perception/       # camera export, tag, ball, robot and depth detection
+  belief/           # tracking of what the cameras saw
+  dash_sim/         # dashboard simulator
+  learned_driving/  # learned driver, human-like robots, safety filter, training
+  sim2d/            # batched 2D simulators, whole matches included
+  simref/           # reference runs from MuJoCo that grade another simulator
+assets/field/       # field geometry
+infra/pis/          # the emulated Pis
 ```
 
-**Perception-in-the-loop:** `pwrdrive/{perception,fakerobot}` + `infra/pis` close the loop —
-sim cameras → the team's REAL april-servers + pos-extrapolator on 3 emulated Pis → NT `Global/pose`
-(`uv run pwrdrive run --perception`). Operator's guide: [docs/USING_PERCEPTION.md](docs/USING_PERCEPTION.md).
+`core` must run without a display: `tests/test_purity.py` checks this, and `make linux-proof` runs it
+in a Linux container without graphics libraries.
 
-**Core-purity rule (DESIGN §3.0):** `pwrdrive/core` touches only the MuJoCo physics API —
-no GL, no rendering, no pygame. `render`/`control`/`app`/`record` import `core`, never the
-reverse. This is *enforced* (not asserted) by `tests/test_purity.py` and the ubuntu
-`headless-core` CI job (`MUJOCO_GL=disable`, no GL libraries), and proven end-to-end on a
-plain Linux container by `make linux-proof` (see [docs/linux_headless_proof.md](docs/linux_headless_proof.md)).
+More to read: [DESIGN.md](DESIGN.md) and [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) (written for
+version 1), [docs/ground_truth/](docs/ground_truth/) for game and robot facts, and
+[FIRST's game manual](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf).
 
----
+## Known limitations
 
-## Performance notes
+**Assumed, not measured**
 
-Rendering is decoupled from physics (DESIGN §5, `pwrdrive/render/pipeline.py`): the 50 Hz
-physics loop publishes latest-wins state snapshots and never waits on a renderer; the
-top-down view (+HUD) and the 4 camera feeds render on worker threads with their own
-offscreen GL contexts (macOS CGL — thread-safe offscreen, no main-thread GL constraint).
-Measured on the target M3 Max with the full meshed 6-robot + 504-fuel battleroom scene
-(`make perf`, or `uv run python scripts/step5_perf.py`):
+- **Launch angle.** Shots leave at 60 degrees, because neither the robot code nor any log says what
+  the real angle is (`pwrdrive/core/ballistics.py`).
+- **Robot weight.** 57 kg is a guess; the robot has not been weighed. Pushing, grip and impacts all
+  depend on it.
+- **Our intake.** Its speeds, forces and jam rates are assumed or come from other teams' robots
+  ([docs/our_intake.md](docs/our_intake.md)).
+- **Bumps.** Nothing about crossing a bump has been checked on a real one
+  ([docs/bump_terrain.md](docs/bump_terrain.md)). Robots can hang on the crest
+  ([#15](https://github.com/AdamEXu/PWRDrive/issues/15)).
+- **Cameras.** Mount heights come from CAD, which has three camera plates for four cameras, and all
+  cameras are taken to be level.
 
-| metric | measured | target |
-|---|---|---|
-| physics, flat-out, full rendering active | ~2.9× realtime | ≥ 1.5× |
-| physics tick cost in the paced app loop | ~7.5 ms mean / ~9 ms p95 | 20 ms budget |
-| top-down view | ~44 fps rendered / display blit-capped at 50 | 60 target, 30 floor |
-| camera feeds (4×, 800×600) | ~24 fps each | 24 target, ~10 floor |
-| top-down input-to-screen latency | ~60 ms ballpark | — |
+**Simplified**
 
-The binding constraint is the ~16 ms fixed cost of each offscreen `Renderer.render` (GL
-draw + readback; scene rebuild via `update_scene` is negligible). Offscreen renders
-parallelize across threads (~2× at 2 contexts, ~2.4× at 3), which is what buys the feed
-rates; the top-down view saturates its worker at ~44 fps. Lower `render.feed_fps` in config
-to trade feed freshness for top-down fps (DESIGN allows feeds at 20–30 fps). Determinism is
-unaffected by rendering on/off/slow — workers get read-only snapshot copies, never the live
-`MjData` (`tests/test_render_pipeline.py`).
+- **Bump size.** Two 15 degree ramps at the CAD height need about 1.335 m, so bumps are longer than
+  the 1.128 m in CAD.
+- **Rolling balls** slow down by damping instead of real rolling friction, which was about twice as
+  slow to simulate. `fuel.condim = 6` turns on the real one.
+- **Climbing** is not simulated.
+- **Repeatability** holds on one machine, not between different ones.
 
----
+**Known bugs**
 
-## Known limitations (v1)
+- CAD meshes change the physics, so a match with them plays out differently than with boxes
+  ([#6](https://github.com/AdamEXu/PWRDrive/issues/6)).
+- The top-down view is slow with CAD meshes: one frame takes about 44 ms
+  ([#7](https://github.com/AdamEXu/PWRDrive/issues/7)).
+- The simulator can stall for 0.2 s ([#10](https://github.com/AdamEXu/PWRDrive/issues/10)).
+- With `strict_auto_lockout`, the driver's command still acts on the first two ticks of AUTO
+  ([#4](https://github.com/AdamEXu/PWRDrive/issues/4)).
+- The alliance wall stands in front of the OUTPOST, so robots touch the wall first
+  ([#5](https://github.com/AdamEXu/PWRDrive/issues/5)).
+- The robot does not fire while turning at 3 rad/s or more
+  ([#14](https://github.com/AdamEXu/PWRDrive/issues/14)).
+- Self-driving can meet oncoming robots head-on in a trench
+  ([#13](https://github.com/AdamEXu/PWRDrive/issues/13)).
+- One robot seen by two cameras can be listed twice
+  ([#3](https://github.com/AdamEXu/PWRDrive/issues/3)).
+- The depth fit can be badly wrong next to a robot and still report success. Only scripts and tests
+  use it ([#9](https://github.com/AdamEXu/PWRDrive/issues/9)).
+- The 2D simulator drifts from the 3D one with command delay and jitter
+  ([#16](https://github.com/AdamEXu/PWRDrive/issues/16)).
 
-Honest list of the modeling shortcuts and open items. None block the definition of done;
-each has a documented rationale and, where relevant, is flagged for Adam.
+## License
 
-- **The launch elevation is the one number in the shot that is assumed.** Everything else
-  comes from the robot code or the manual: the turret pivot and hood radius are CAD, the
-  flywheel setpoint is `ShooterConstants.DistanceFromTargetToVelocity`, the feed gates are
-  `ContinuousShooter.java:115-120`, the target is the manual's 41.7 in opening at 72 in.
-  `TurretConstants.kTurretTheta`'s 45° is dead code in the robot (its only reader sits in a
-  `@SuppressWarnings("unused")` method and a commented-out block) and cannot reach a 1.83 m
-  top opening from under 2.86 m, which would make the near-hub half of the alliance zone
-  unscoreable. The sim launches at 60° and says so — see `core/ballistics.py`. Relatedly,
-  the team's 135 RPM/m range regression is ~2.5x too shallow to be a fixed-geometry
-  launcher at all; the sim treats it as the calibration it is and models only deviation
-  from setpoint.
-- **CAD-vs-manual field element offset.** Where the field GLB and manual dimensions
-  disagree, the sim commits to the manual dims for colliders. Notably the BUMP footprint:
-  the manual's 1.128 m depth is geometrically inconsistent with two full 15° ramps to the
-  0.16537 m crest, so the sim models the angle + height exactly and lets the footprint be
-  ~1.335 m (see `assets/field/rebuilt_2026.toml`).
-- **Ball roll uses a viscous tail, not true Coulomb rolling resistance.** The cheap model
-  (condim-3 + linear damping on the ball's linear DOFs, tuned to ~3.5 m coast from 2 m/s)
-  is used because true condim-6 rolling friction ~doubles solver cost at 500 balls and
-  busts the realtime gate (349 vs 725 steps/s measured). Config can switch to the physical
-  model (`fuel.condim = 6`) at a performance cost.
-- **Top-down ~44 fps ceiling with meshes + feeds.** With the full meshed scene and 4
-  camera feeds active, the top-down view saturates its render worker at ~44 fps (blit-capped
-  at the 50 Hz loop); the 60 fps target is met only with feeds off / lighter scenes. Lower
-  `render.feed_fps` to buy top-down headroom.
-- **Camera mount heights/pitch are CAD-derived with a pitch-0 assumption.** Real mount
-  heights and pitch are unknown; v1 estimates heights from the robot GLB and assumes level
-  (pitch 0). Getting measured values from Adam/CAD would make the feeds faithful (DESIGN §5, §10).
-- **Robot mass (57 kg) is pending Adam's measurement.** Mass drives every contact behavior
-  the DoD cares about. 57 kg is the FRC-class default; PathPlanner's 100.089 kg is available
-  as an override but believed wrong (DESIGN §3.4). Confirm the real weight (with battery +
-  bumpers).
-- **Determinism is same-machine, not cross-platform.** Bit-exact re-simulation is guaranteed
-  for a fixed (seed, config, binary versions) on the same machine — not across architectures
-  (DESIGN §3.1).
-- **Out of scope for v1** (architected as additive, not built): RL/BC training, networking,
-  other teams' robot library, perception/detection outputs, climber mechanics, SITL,
-  alliance-station POV windows, multi-monitor output.
+MIT, see [LICENSE](LICENSE).

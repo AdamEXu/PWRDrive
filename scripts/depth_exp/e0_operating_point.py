@@ -33,7 +33,7 @@ from pwrdrive.perception.depth import (
 CAM = "front_right"
 OUT = Path("/Users/adam/Developer/FIR/src/PWRDrive/sessions/depth_calibration/E0")
 FRAMES_NPZ = OUT / "frames.npz"
-_MODEL_DIR = Path("/Users/adam/Developer/FIR/src/PWRDrive/assets/models/depth")
+_MODEL_DIR = Path(__file__).resolve().parents[2] / "assets" / "models" / "depth"
 
 _PRECISIONS = {"fp32": "model.onnx", "fp16": "model_fp16.onnx"}
 _PROVIDERS = {

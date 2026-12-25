@@ -60,9 +60,11 @@ SEED_RANGES: dict[str, tuple[int, int]] = {
     "held_out_v3": (2**35, 2**35 + 2**24),
     "held_out_v4": (2**36, 2**36 + 2**24),
     "held_out_v5": (2**37, 2**37 + 2**24),
+    "held_out_v6": (2**38, 2**38 + 2**24),
 }
 _SCENARIO_STRIDE = 2**20
 LEDGER = REPO_ROOT / "runs" / "learned_driving" / "held_out_v2_uses.jsonl"
+TRAIN_RUNS = REPO_ROOT / "runs" / "learned_driving" / "train"
 
 
 def seeds_for(split: str, scenario: Scenario, count: int) -> np.ndarray:
@@ -81,7 +83,7 @@ def open_seeds(split: str, seeds: np.ndarray) -> None:
     s = np.asarray(seeds, np.uint64)
     if s.size and (int(s.min()) < lo or int(s.max()) >= hi):
         raise ValueError(f"seeds outside the {split!r} range [{lo}, {hi})")
-    if split in ("held_out_v2", "held_out_v3", "held_out_v4", "held_out_v5"):
+    if split in ("held_out_v2", "held_out_v3", "held_out_v4", "held_out_v5", "held_out_v6"):
         LEDGER.parent.mkdir(parents=True, exist_ok=True)
         at = time.strftime("%Y-%m-%dT%H:%M:%S")
         entry = {"at": at, "split": split, "seeds": int(s.size), "argv": sys.argv}

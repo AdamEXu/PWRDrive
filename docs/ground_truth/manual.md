@@ -1,7 +1,7 @@
 # REBUILT (2026 FRC) — Ground-Truth Game Facts
 
 Single source of truth for the PWRDrive physics simulator. Extracted from the 2026
-*FIRST AGE* / **REBUILT presented by Haas** Game Manual, version **TU22**, 166 pages.
+*FIRST AGE* / **REBUILT presented by Haas** Game Manual, version **TU22**, 166 pages ([PDF](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf), from FIRST's [season materials](https://www.firstinspires.org/resources/library/frc/season-materials); not in this repo).
 Every fact below cites the manual page it came from. Where the manual gives imperial
 units, both original and metric are recorded (the manual itself usually provides both;
 where it gives only one, the other is a direct conversion and is marked "(conv.)").
