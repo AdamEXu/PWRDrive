@@ -34,9 +34,9 @@ class Mouth:
 
 
 class OurIntake:
-    def __init__(self, config: Config, fuel: FuelSystem):
+    def __init__(self, config: Config, fuel: FuelSystem, robot: int = 0):
         self.c: OurIntakeConfig = config.our_intake
-        self.robot = self.c.robot
+        self.robot = robot
         self._fuel = fuel
         self._r = config.fuel.diameter / 2.0
         self._m = config.fuel.mass
@@ -77,12 +77,16 @@ class OurIntake:
         push = np.clip(c.roller_mass * (want - self.speed) / dt, -c.roller_force, c.roller_force)
         self.speed += (push - load) * dt / c.roller_mass
 
-    def apply_substep(self, data: mujoco.MjData, dt: float) -> None:
-        """Add the roller's and the plates' forces to `xfrc_applied`, after the drivetrain's."""
-        fuel, c = self._fuel, self.c
+    def let_go(self, data: mujoco.MjData) -> None:
+        """Take back the last substep's forces on the balls. Every robot's, before any adds its new
+        ones: two rollers may hold the same ball."""
         if len(self._pushed):
             data.xfrc_applied[self._pushed] = 0.0
             self._pushed = self._pushed[:0]
+
+    def apply_substep(self, data: mujoco.MjData, dt: float) -> None:
+        """Add the roller's and the plates' forces to `xfrc_applied`, after the drivetrain's."""
+        fuel, c = self._fuel, self.c
         ids = self._near
         if not len(ids):
             self._spin_up(0.0, dt)
@@ -150,8 +154,8 @@ class OurIntake:
         if not push.any():
             return
         bodies = fuel.ball_bodies[ids[push]]
-        data.xfrc_applied[bodies, :3] = force[push] @ rot.T
-        data.xfrc_applied[bodies, 3:] = torque[push] @ rot.T
+        data.xfrc_applied[bodies, :3] += force[push] @ rot.T
+        data.xfrc_applied[bodies, 3:] += torque[push] @ rot.T
         self._pushed = bodies
         com = data.xipos[self._body] - p0
         arm = pos[push] - com @ rot

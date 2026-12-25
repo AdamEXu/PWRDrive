@@ -1008,7 +1008,8 @@ def checkout(tmp_path_factory):
     shutil.copy(box.module, root / "pwrdrive" / "learned_driving" / "gpu_lock.py")
     for name in ("assets", "configs"):
         (root / name).symlink_to(REPO_ROOT / name)
-    stubs = ("mlx", "core", "nn", "optimizers", "utils"), ("numba",), ("matplotlib", "pyplot")
+    stubs = (("mlx", "core", "nn", "optimizers", "utils"), ("numba", "extending"),
+             ("matplotlib", "pyplot"))  # fmt: skip
     for package, *parts in stubs:
         (root / package).mkdir()
         (root / package / "__init__.py").write_text((SEEN if package == "mlx" else "") + ANYTHING)

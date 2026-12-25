@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from types import SimpleNamespace
 
 import ntcore
@@ -26,7 +27,7 @@ from pwrdrive.config.models import Config, RobotEntry, RobotSightConfig
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.fakerobot.dash_feed import DashFeed
 from pwrdrive.fakerobot.robot_sight import RobotSight, camera_layout, field_outline
-from pwrdrive.fakerobot.robot_tracks import BumperDetection, SightTracker
+from pwrdrive.fakerobot.robot_tracks import COLOURS, BumperDetection, SightTracker
 from pwrdrive.perception.robot_detect import RobotDetection
 
 SIGHT = RobotSightConfig()
@@ -327,6 +328,207 @@ def test_ids_are_unique_never_0_in_order_and_not_reused_within_10_s():
             used[k] = t
         t += 0.3
     assert len(order) > 20 and order == [(253 + k) % 255 + 1 for k in range(len(order))]
+
+
+@pytest.mark.parametrize(("colours", "left"), [((0, 1), 1), ((1, 0), 1), ((1, 2), 2)])
+def test_two_tracks_that_close_in_are_one_robot_unless_both_colours_are_read(colours, left):
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(80):
+        t, gap = 0.04 * k, max(0.9 - 0.01 * k, 0.3)
+        tracker.cycle(t, view(5.0, colours[0]) + view(5.0 + gap, colours[1]), nobody)
+        if k == 10:
+            older = tracker.estimate(t)[0].id
+            assert len(tracker.tracks) == 2
+    ids = [r.id for r in tracker.estimate(t)]
+    assert len(tracker.tracks) == len(ids) == left and older in ids
+    assert set(tracker.memory) == {tr.track_id for tr in tracker.tracks}
+
+
+def view(x, colour=0, camera=0, y=4.0, sigma=0.1):
+    return [replace(d, alliance=COLOURS[colour], camera=camera)
+            for d in seen_at((x, y), colour=colour, sigma=sigma)]  # fmt: skip
+
+
+def test_of_two_colours_in_one_place_the_one_still_read_stays():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(60):
+        tracker.cycle(0.04 * k, view(5.0, 1) + view(5.0 + max(0.9 - 0.02 * k, 0.1), 2), nobody)
+    assert len(tracker.estimate(0.04 * k)) == 2
+    for k in range(60, 66):
+        tracker.cycle(0.04 * k, view(5.0, 1), nobody)
+    listed = tracker.estimate(0.04 * k)
+    assert [r.alliance for r in listed] == [c.Alliance.RED]
+
+
+@pytest.mark.parametrize(("camera", "robots"), [(1, 1), (0, 2)])
+def test_another_cameras_view_beside_a_robot_is_the_same_robot(camera, robots):
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(20):
+        both = view(5.0, 1) + (view(5.0, 0, camera, 4.75, 0.3) if k > 9 else [])
+        tracker.cycle(0.04 * k, both, nobody)
+    assert len(tracker.tracks) == robots
+
+
+@pytest.mark.parametrize(
+    ("colours", "camera", "left"),
+    [((1, 1), 1, 1), ((1, 1), 0, 2), ((1, 2), 1, 2), ((1, 0), 1, 2)],
+    ids=["same robot", "seen at once", "two colours", "colour not read"],
+)
+def test_tracks_a_little_apart_are_one_robot_if_of_one_colour_and_never_seen_at_once(
+    colours, camera, left
+):
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    listed = []
+    for k in range(120):
+        gap = max(1.6 - 0.02 * k, 0.62)
+        tracker.cycle(0.04 * k, view(5.0, colours[0]) + view(5.0 + gap, colours[1], camera), nobody)
+        if k == 12:
+            older = {r.id for r in tracker.estimate(0.04 * k)}
+            assert len(older) == 2
+        if k >= 80:
+            listed.append({r.id for r in tracker.estimate(0.04 * k)})
+    assert all(min(older) in ids for ids in listed)
+    assert np.mean([len(ids) == left for ids in listed]) >= 0.75
+
+
+def test_two_robots_seen_at_once_stay_two_when_the_camera_loses_one():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(80):
+        gap = max(1.6 - 0.02 * k, 0.62)
+        tracker.cycle(0.04 * k, view(5.0, 1) + view(5.0 + gap, 1, int(k > 20)), nobody)
+    assert len(tracker.estimate(0.04 * k)) == 2
+
+
+def test_two_robots_one_camera_sees_stay_two_when_another_sees_one_of_them_better():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(60):
+        gap = max(1.6 - 0.02 * k, 0.7)
+        better = [replace(d, confidence=0.95) for d in view(5.0, 1, 1)]
+        tracker.cycle(0.04 * k, better + view(5.0, 1) + view(5.0 + gap, 1), nobody)
+    assert len(tracker.estimate(0.04 * k)) == 2
+
+
+def test_two_robots_seen_at_once_stay_two_when_older_tracks_take_theirs_over():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    most = 0
+    for k in range(200):
+        right = 8.0 - min(0.02 * max(k - 80, 0), 2.3)
+        seen = view(5.0, 1, 1) + view(right, 1, 2)
+        if 10 <= k < 70:
+            off = max(1.6 - 0.02 * k, 0.6)
+            seen += view(5.0 - off, 1) + view(right + off, 1)
+        tracker.cycle(0.04 * k, seen, nobody)
+        most = max(most, len(tracker.tracks))
+        if k == 80:
+            assert most == 4 and [tr.track_id for tr in tracker.tracks] == [0, 1]
+    assert len(tracker.estimate(0.04 * k)) == 2
+
+
+def test_a_track_remembers_only_living_tracks_seen_beside_it():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(400):
+        passing = view(8.0 + k // 80, 1) if k % 80 < 10 else []
+        tracker.cycle(0.04 * k, view(5.0, 1) + passing, nobody)
+        tracker.estimate(0.04 * k)
+        for j, m in tracker.memory.items():
+            assert m.beside <= tracker.memory.keys() - {j}
+    assert len(tracker.tracks) == 1
+
+
+def test_a_track_that_takes_another_over_was_read_when_that_one_was():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(120):
+        t = 0.04 * k
+        seen = view(5.0, int(k < 10)) + view(5.0, 2 if k < 20 else 0, y=6.0)
+        if k >= 20 and (k < 30 or len(tracker.tracks) == 3):
+            seen += view(5.0 + max(1.6 - 0.02 * (k - 20), 0.6), 1, 1)
+        tracker.cycle(t, seen, nobody)
+        if k == 29:
+            assert len(tracker.tracks) == 3
+    assert len(tracker.tracks) == 2
+    for k in range(120, 240):
+        near = view(5.0, y=max(6.0 - 0.02 * (k - 120), 4.2))
+        tracker.cycle(0.04 * k, view(5.0) + near, nobody)
+    assert [r.alliance for r in tracker.estimate(0.04 * k)] == [c.Alliance.RED]
+
+
+@pytest.mark.parametrize("misread", [1, 3])
+def test_a_robot_beside_another_is_not_taken_for_it_when_its_first_reads_are_wrong(misread):
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(60):
+        seen = view(5.0, 1, 0, 4.0, 0.08)
+        if k >= 40:
+            seen += view(5.7, 1 if k < 40 + misread else 2, 1, 4.0, 0.08)
+        tracker.cycle(0.04 * k, seen, nobody)
+        assert len(tracker.tracks) == (1 if k < 40 else 2)
+    listed = tracker.estimate(0.04 * k)
+    assert sorted(r.alliance for r in listed) == [c.Alliance.RED, c.Alliance.BLUE]
+
+
+def beside_a_red_one(gap, speed, red_until, seed):
+    """A blue robot shows up at 2 s, ``gap`` from a red one, and drives off at ``speed``; another
+    camera saw the red one. Yields the blue one's place and the listing over the next 3 s."""
+    tracker, rng = SightTracker(SIGHT, 16.5, 8.0), np.random.default_rng(seed)
+    for k in range(125):
+        t = 0.04 * k
+        blue = 5.0 + gap + speed * max(t - 2.0, 0.0)
+        dx, dy = rng.normal(0.0, 0.08, (2, 2))
+        seen = view(5.0 + dx[0], 1, 0, 4.0 + dy[0], 0.08) if t < red_until else []
+        if t >= 2.0:
+            seen += view(blue + dx[1], 2, 1, 4.0 + dy[1], 0.08)
+        tracker.cycle(t, seen, nobody)
+        if t >= 2.0:
+            yield (blue, 4.0), tracker.estimate(t)
+
+
+def share(rows, alliance):
+    return np.mean([any(r.alliance == alliance and math.dist((r.x, r.y), blue) < 0.4
+                        for r in listed) for blue, listed in rows])  # fmt: skip
+
+
+def test_a_robot_that_shows_up_beside_a_lost_one_does_not_take_its_colour():
+    rows = [row for seed in range(8) for row in beside_a_red_one(0.62, 1.5, 1.5, seed)]
+    assert share(rows, c.Alliance.BLUE) > 0.85 and share(rows, c.Alliance.RED) < 0.05
+
+
+def test_a_robot_that_shows_up_beside_one_still_seen_is_listed():
+    rows = [row for seed in range(8) for row in beside_a_red_one(0.55, 0.0, 99.0, seed)]
+    assert share(rows, c.Alliance.BLUE) > 0.8 and share(rows, c.Alliance.RED) == 0.0
+
+
+def test_no_robot_is_inside_ours():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    t = follow(tracker, 0.0, 20, (5.0, 4.0)) - 0.04
+    (seen,) = tracker.estimate(t, np.array([5.3, 4.0]))
+    assert math.dist((seen.x, seen.y), (5.3, 4.0)) == pytest.approx(0.85) and seen.x < 5.3
+    for us in ((5.6, 4.0), (5.3, 4.0), (5.0, 4.0)):
+        (unseen,) = tracker.estimate(t + 0.5, np.array(us))
+        assert math.dist((unseen.x, unseen.y), us) == pytest.approx(0.85)
+
+
+@pytest.mark.parametrize("speed", [1.5, 3.0, 4.5])
+def test_a_robot_that_rams_us_unseen_stays_listed_where_it_hit(speed):
+    tracker, us = SightTracker(SIGHT, 16.5, 8.0), np.array([8.0, 4.0])
+    for k in range(26):
+        t = 0.04 * k
+        tracker.cycle(t, view(6.6 - speed * (1.0 - t), 1), nobody)
+    for k in range(1, 100):
+        listed = tracker.estimate(t + 0.02 * k, us)
+        assert all(math.dist((r.x, r.y), us) > 0.84 for r in listed)
+        if 0.5 < 0.02 * k < 1.2:
+            assert len(listed) == 1 and math.dist((listed[0].x, listed[0].y), (7.1, 4.0)) < 0.3
+    assert not tracker.estimate(t + 2.05, us) and not tracker.tracks
+
+
+def test_a_track_left_beside_us_goes_once_its_place_is_seen_empty():
+    tracker, us = SightTracker(SIGHT, 16.5, 8.0), np.array([8.0, 4.0])
+    t = follow(tracker, 0.0, 25, (7.1, 4.0))
+    assert tracker.estimate(t, us)
+    for _ in range(40):
+        tracker.cycle(t, [], lambda xy: np.full(len(xy), 0.95))
+        listed = tracker.estimate(t, us)
+        t += 0.04
+    assert not listed and not tracker.tracks
 
 
 def test_two_drop_limits():

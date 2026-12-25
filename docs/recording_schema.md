@@ -110,6 +110,7 @@ phase-gating + latency; `ctrl_chassis` is the *commanded* value pre-gating.)
 | `ctrl_intake_active` | 1 | bool | intake deployed + running. |
 | `ctrl_extake` | 1 | bool | reversed intake (eject). |
 | `ctrl_shoot` | 1 | bool | shot request. |
+| `ctrl_aim` | 2 | float64 | field point the turret aims at; NaN = the own hub. Absent in older files. |
 
 ### Fuel[POOL] arrays — `fixed_size_list`, length `POOL·K`, row-major
 

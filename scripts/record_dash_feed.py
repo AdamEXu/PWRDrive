@@ -50,7 +50,7 @@ def six_robots() -> Config:
 
 
 class Session:
-    """A match whose human robot follows LAP."""
+    """A match whose human robot stands still in AUTO, then follows LAP."""
 
     def __init__(self, config: Config) -> None:
         self.config, self.sim = config, Sim(config)
@@ -65,8 +65,8 @@ class Session:
         controls = _controls_from_sources(
             self.sources, self.state, self.config.num_robots, self.autons
         )
-        if self.state.match.match_state >= TELEOP:
-            controls.chassis[self.us] = self._lap()
+        teleop = self.state.match.match_state >= TELEOP
+        controls.chassis[self.us] = self._lap() if teleop else (0.0, 0.0, 0.0)
         self.state = self.sim.step(controls)
         return self.state
 

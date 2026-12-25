@@ -9,6 +9,7 @@ Purity: imports only mujoco / numpy / stdlib / config. No renderer, no GL.
 
 from __future__ import annotations
 
+import functools
 import math
 import tomllib
 import xml.etree.ElementTree as ET
@@ -242,6 +243,7 @@ def frame_drag_mu(model: Any, carpet_mu: float, bump_mu: float) -> np.ndarray:
     return mu
 
 
+@functools.lru_cache(maxsize=256)
 def intake_collider_pose(
     u: float, box_hz: float
 ) -> tuple[tuple[float, float, float], tuple[float, float, float, float]]:
@@ -851,7 +853,7 @@ def _add_robot(
         "rgba": "0.95 0.62 0.10 1",
     }
     ours = config.our_intake
-    if ours.enabled and ours.robot == entry_index:
+    if ours.on(entry_index):
         intake_attrs["priority"] = "4"
         intake_attrs["solref"] = " ".join(map(str, ours.collider_solref))
         intake_attrs["solimp"] = " ".join(map(str, ours.collider_solimp))

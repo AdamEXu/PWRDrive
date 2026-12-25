@@ -50,11 +50,12 @@ def turned(state, since) -> np.ndarray:
     return np.abs((state.robot_pose - since.robot_pose)[:, 2])
 
 
-def test_the_owners_battleroom_is_the_battleroom_with_four_settings_changed():
+def test_the_owners_battleroom_is_the_battleroom_with_all_six_robots_playing():
     want = tomllib.loads((CONFIGS / "battleroom.toml").read_text())
     want["match"] |= {"practice_drive": False, "strict_auto_lockout": True}
     want["render"]["meshes"] = False
     want["robots"][0]["auton"] = "idle"
+    want["others"] = {"strength": 0.5}
     assert tomllib.loads((CONFIGS / "battleroom-boxes.toml").read_text()) == want
 
 

@@ -8,9 +8,11 @@ they truly are, as the 2D publisher does with ``--perfect-perception``. Velociti
 are the change of pose since the previous ``/dash/motion`` value, or since the previous tick for
 the true robots, over the simulation time between them. Without self-driving no capability bit
 but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the commands go to its rules
-and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. ``/dash/path/meta`` is
-not sent: the planner does not predict contacts. The driver does not read this feed: it goes by
-the exact robots whatever ``/dash/robots`` says.
+and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. In HUMAN the path is
+the one self-driving would start on if engaged now. In AUTO it is empty: the routines steer by
+what they see each tick and follow no trajectory. ``/dash/path/meta`` is not sent: the planner does
+not predict contacts. The driver does not read this feed: it goes by the exact robots whatever
+``/dash/robots`` says.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from pwrdrive.fakerobot.robot_sight import RobotSight
 CAPS = c.CAP_ROBOTS
 FSD_CAPS = CAPS | c.CAP_FSD | c.CAP_FSD_CMD | c.CAP_REFUSALS
 PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
+PLANNED = (c.Drive.HUMAN, c.Drive.FSD, c.Drive.AUTO)
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
 
 
@@ -118,8 +121,8 @@ class DashFeed:
             driver.inbox = self._inbox
         self.acks: list[list[int]] = []
         self.last_fsd = c.pack_fsd(c.START_FSD)
-        self.last_path: int | None = None
-        self.was_driving = False
+        self.last_drive: c.Drive | None = None
+        self.path_loop, self.plan_failed = 0, False
         self.refusals = 0
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
@@ -128,11 +131,18 @@ class DashFeed:
         self.recorder: Recorder | None = None
         if record is not None:
             run = info(self.boot, int(sim.config.seed), {}, sys.argv[1:])
-            self.recorder = Recorder(inst, record, run | {"tool": "pwrdrive.fakerobot"})
+            self.recorder = Recorder(inst, record, run | {"tool": "pwrdrive.fakerobot"}, now)
             self.recorder.boot(self.boot, now())
 
-        for s in c.STRUCTS:
-            inst.addSchema(s.type_string, "structschema", s.schema)
+        # inst.addSchema would stamp these with ntcore's own clock.
+        self.schemas = [
+            inst.getRawTopic(f"/.schema/{s.type_string}").publishEx(
+                "structschema", {"retained": True}
+            )
+            for s in c.STRUCTS
+        ]
+        for publisher, s in zip(self.schemas, c.STRUCTS, strict=True):
+            publisher.set(s.schema.encode(), now())
         self.hello = inst.getIntegerArrayTopic(c.HELLO).publish()
         self.state, self.clock = self._raw(c.STATE), self._raw(c.CLOCK)
         self.motion, self.robots = self._raw(c.MOTION), self._raw(c.ROBOTS)
@@ -146,7 +156,7 @@ class DashFeed:
             [],
             ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=c.CMD_QUEUE_DEPTH),
         )
-        self.hello.set(c.hello(self.boot, self.caps))
+        self.hello.set(c.hello(self.boot, self.caps), now())
         self.fsd.set(self.last_fsd, now())
 
     def _raw(self, name: str) -> ntcore.RawPublisher:
@@ -166,7 +176,7 @@ class DashFeed:
             drive = c.Drive.FSD
         self.state.set(c.pack_state(drive, self.alliances[self.us]), now)
         if self.driver is not None:
-            self._self_driving(state, now)
+            self._self_driving(state, now, drive)
         self.clock.set(clock_value(state.match), now)
 
         x, y, yaw = map(float, state.robot_pose[self.us])
@@ -201,14 +211,14 @@ class DashFeed:
                 self.acks.append([int(x) for x in checked])
         return out
 
-    def _self_driving(self, state: Any, now: int) -> None:
+    def _self_driving(self, state: Any, now: int, drive: c.Drive) -> None:
         """What the driver decided this tick. The dashboard pairs a change of ``/dash/state``'s
         drive with the ``/dash/fsd`` value of exactly the same timestamp."""
         value = c.pack_fsd(self.driver.rules.value())
         if value != self.last_fsd:
             self.fsd.set(value, now)
             self.last_fsd = value
-        step, engaged = self.driver.take_step(), self.driver.engaged
+        step = self.driver.take_step()
         for ack in (*self.acks, *step.acks):
             self.ack.set(ack, now)
         self.acks = []
@@ -217,17 +227,22 @@ class DashFeed:
                 self.refusal = self._raw(c.FSD_REFUSAL)
             self.refusals = (self.refusals + 1) % 256
             self.refusal.set(c.pack_refusal(self.refusals, reason, source), now)
-        due = self.last_path is None or self.loops - self.last_path >= c.PATH_LOOPS
-        points = None
-        if engaged and (due or not self.was_driving):
+        changed, self.last_drive = drive != self.last_drive, drive
+        due = drive in PLANNED and self.loops - self.path_loop >= c.PATH_LOOPS
+        if changed or due:
+            self.path_loop = self.loops
+            self.path.set(c.pack_path(self._plan(state)), now)
+
+    def _plan(self, state: Any) -> Any:
+        try:
             points = self.driver.path(state)
-        if points is not None:
-            self.path.set(c.pack_path(points), now)
-            self.last_path = self.loops
-        elif self.last_path is not None and (due or not engaged):
-            self.path.set(c.pack_path(()), now)
-            self.last_path = None
-        self.was_driving = engaged
+        except Exception as exc:  # noqa: BLE001 (the other topics go on)
+            if not self.plan_failed:
+                print(f"note: no /dash/path, the planner failed ({type(exc).__name__}: {exc})")
+            self.plan_failed = True
+            return ()
+        self.plan_failed = False
+        return () if points is None else points
 
     def _robots(self, state: Any) -> list[c.DetectedRobot]:
         if self.sight is not None:
@@ -251,12 +266,15 @@ class DashFeed:
         return [int(x) for x in checked]
 
     def close(self) -> None:
+        if self.path is not None:
+            self.path.set(c.pack_path(()), self.now())
+            self.inst.flush()
         if self.recorder is not None:
             self.recorder.close()
             self.recorder = None
         if self.driver is not None:
             self.driver.inbox = tuple
-        for handle in (self.hello, self.state, self.clock, self.motion, self.robots, self.fsd,
-                       self.ack, self.cmd, self.path, self.refusal):  # fmt: skip
+        for handle in (*self.schemas, self.hello, self.state, self.clock, self.motion, self.robots,
+                       self.fsd, self.ack, self.cmd, self.path, self.refusal):  # fmt: skip
             if handle is not None:
                 handle.close()

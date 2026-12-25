@@ -114,6 +114,9 @@ class Hid(Protocol):
 
     def open(self, found: Any) -> Device: ...
 
+    def release(self) -> None:
+        """Called last, by the thread that called `find`."""
+
 
 class ReadOnly:
     """A HID device that can only be read and closed: it holds those two bound methods and offers
@@ -175,6 +178,10 @@ class HidApi:
     initialises it on the main thread, so a replugged stick could stay invisible to the reader.
     Every open sets macOS's exclusive mode off and checks it before and after.
 
+    hidapi keeps that thread's run loop without retaining it, and `import hid` registers a
+    `hid_exit` at interpreter exit that detaches from it. The thread must call `release` before it
+    ends, or that `hid_exit` uses a freed run loop and crashes.
+
     The first stick opened is the only one it finds from then on. Without serial numbers a stick
     that comes back at a new path is taken for it unless it was already there beside it."""
 
@@ -222,6 +229,11 @@ class HidApi:
                 raise OSError("hidapi opened the stick exclusively, closed it again")
         self._chosen, self._others = found, self._seen - {found["path"]}
         return ReadOnly(device)
+
+    def release(self) -> None:
+        with HIDAPI:
+            if self.darwin is not None:
+                self.darwin.restart()
 
 
 def describe(found: Any) -> str:
@@ -325,6 +337,12 @@ class StickReader:
             self._reports += 1
 
     def _run(self) -> None:
+        try:
+            self._read_until_stopped()
+        finally:
+            self._hid.release()
+
+    def _read_until_stopped(self) -> None:
         device: Device | None = None
         found: Any = None
         heard, first = 0, True

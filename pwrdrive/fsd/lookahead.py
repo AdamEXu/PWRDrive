@@ -14,11 +14,15 @@ STEPS = 22
 ARM = 0.2921  # m, wheels fore and aft and to the side of the centre
 MASS, MOI = 57.0, 6.4
 STEER_K, STEER_MAX = 4.0, 6.11  # 1/s, rad/s: how fast a wheel turns to where it is told
+STEER_GAIN = 1.0 - math.exp(-STEER_K * STEP_S)
 DRIVE_K, SIDE_K = MASS / 4 / 0.078, 400.0  # N per m/s along and across a wheel
 GRIP = 1.2 * MASS * 9.81 / 4  # N
-MARGIN = 0.10  # m kept to structures where there is room
+MARGIN = 0.12  # m kept to structures where there is room
 ROBOT_MARGIN = 0.25
 INTAKE = 0.337
+# m of clearance at the centre with which no point of the outline can be within MARGIN: the
+# farthest one's distance, and what reading each of the two off the grid can be out by.
+ROOMY = MARGIN + math.hypot(REACH, INTAKE) + 2.0 * math.sqrt(2.0) * RES
 
 
 def _outline() -> np.ndarray:
@@ -45,7 +49,10 @@ def _clear(grid, x, y):
 
 @njit
 def _wrap(a):
-    return (a + math.pi) % (2.0 * math.pi) - math.pi
+    a += math.pi
+    if not 0.0 <= a < 2.0 * math.pi:  # a remainder is slow, and most angles need none
+        a %= 2.0 * math.pi
+    return a - math.pi
 
 
 @njit
@@ -80,28 +87,31 @@ def _robots_clear(robots, x, y, yaw, t):
 
 
 @njit
-def steer(az, cmd, yaw):
-    """Turn the wheels one tick toward a field-relative command. Returns each wheel's speed."""
-    c, s = math.cos(yaw), math.sin(yaw)
+def _steer(az, cmd, c, s, out):
     bx, by, w = c * cmd[0] + s * cmd[1], -s * cmd[0] + c * cmd[1], cmd[2]
-    out = np.empty(4)
     for m in range(4):
         rx, ry = ARM * (1 if m < 2 else -1), ARM * (1 if m % 2 == 0 else -1)
         mx, my = bx - w * ry, by + w * rx
         speed, err = math.hypot(mx, my), _wrap(math.atan2(my, mx) - az[m])
         if abs(err) > 0.5 * math.pi:
             err, speed = _wrap(err + math.pi), -speed
-        turn = err * (1.0 - math.exp(-STEER_K * STEP_S))
+        turn = err * STEER_GAIN
         if abs(err) >= 0.026:
             az[m] = _wrap(az[m] + min(max(turn, -STEER_MAX * STEP_S), STEER_MAX * STEP_S))
         out[m] = speed
+
+
+@njit
+def steer(az, cmd, yaw):
+    """Turn the wheels one tick toward a field-relative command. Returns each wheel's speed."""
+    out = np.empty(4)
+    _steer(az, cmd, math.cos(yaw), math.sin(yaw), out)
     return out
 
 
 @njit
-def _drive(az, speeds, pose, vel):
-    """Move the robot one tick by the forces of its wheels."""
-    c, s = math.cos(pose[2]), math.sin(pose[2])
+def _drive(az, speeds, pose, vel, c, s):
+    """Move the robot one tick by the forces of its wheels. `c` and `s` are of its heading."""
     bx, by, w = c * vel[0] + s * vel[1], -s * vel[0] + c * vel[1], vel[2]
     fx = fy = torque = 0.0
     for m in range(4):
@@ -130,32 +140,64 @@ def roll(az, pose, vel, waiting, cmd, steps):
     """Where a command held for `steps` ticks takes the robot; `waiting` is the command sent last
     tick, which the drivetrain only acts on now."""
     az, pose, vel = az.copy(), pose.copy(), vel.copy()
-    out = np.empty((steps, 6))
+    out, speeds = np.empty((steps, 6)), np.empty(4)
     for k in range(steps):
-        _drive(az, steer(az, waiting if k == 0 else cmd, pose[2]), pose, vel)
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        _steer(az, waiting if k == 0 else cmd, c, s, speeds)
+        _drive(az, speeds, pose, vel, c, s)
         out[k, :3], out[k, 3:] = pose, vel
     return out
 
 
 @njit
-def _cost(track, want, last, cmd, grid, outline, robots, clear0, robot0):
-    cost = 0.0
-    for n in range(want.shape[0]):
-        k = int(want[n, 4])
-        dx, dy = track[k, 0] - want[n, 0], track[k, 1] - want[n, 1]
-        along = dx * math.cos(want[n, 3]) + dy * math.sin(want[n, 3])
-        across = dy * math.cos(want[n, 3]) - dx * math.sin(want[n, 3])
-        turn = _wrap(track[k, 2] - want[n, 2])
-        cost += 4.0 * along * along + 12.0 * across * across + want[n, 5] * turn * turn
-    low, near = 1e9, 1e9
-    for k in range(1, track.shape[0], 3):
-        low = min(low, _outline_clear(grid, outline, track[k, 0], track[k, 1], track[k, 2]))
-        near = min(near, _robots_clear(robots, track[k, 0], track[k, 1], track[k, 2],
-                                       (k + 1) * STEP_S))  # fmt: skip
+def _near_cost(low, near, clear0, robot0):
+    cost = 40.0 * max(MARGIN - low, 0.0) ** 2 + 60.0 * max(min(0.05, clear0 - 0.005) - low, 0.0)
+    cost += 4.0 * max(ROBOT_MARGIN - near, 0.0) ** 2
+    return cost + 15.0 * max(min(0.05, robot0 - 0.01) - near, 0.0)
+
+
+@njit
+def _cost(az, pose, vel, waiting, want, last, cmd, grid, outline, robots, clear0, robot0, best, sp):
+    """What a command costs, or infinity once it is sure to cost more than `best`. No term is
+    negative, so what has been added up so far is a floor. Drives `az`, `pose` and `vel`."""
+    ahead = 0.004 * ((cmd[0] - last[0]) ** 2 + (cmd[1] - last[1]) ** 2)
+    ahead += 0.001 * (cmd[2] - last[2]) ** 2
+    beaten = best * (1.0 + 1e-9)
+    cost, low, near, end, n = 0.0, 1e9, 1e9, 1e9, 0
+    if ahead > beaten:
+        return np.inf
+    for k in range(STEPS):
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        _steer(az, waiting if k == 0 else cmd, c, s, sp)
+        _drive(az, sp, pose, vel, c, s)
+        x, y, yaw = pose[0], pose[1], pose[2]
+        seen = False
+        while n < want.shape[0] and int(want[n, 4]) == k:
+            dx, dy = x - want[n, 0], y - want[n, 1]
+            along = dx * math.cos(want[n, 3]) + dy * math.sin(want[n, 3])
+            across = dy * math.cos(want[n, 3]) - dx * math.sin(want[n, 3])
+            turn = _wrap(yaw - want[n, 2])
+            cost += 4.0 * along * along + 12.0 * across * across + want[n, 5] * turn * turn
+            n += 1
+            seen = True
+        if seen and cost + ahead > beaten:
+            return np.inf
+        if k % 3 == 1 or k == STEPS - 1:
+            clear = 1e9
+            if _clear(grid, x, y) < ROOMY:
+                clear = _outline_clear(grid, outline, x, y, yaw)
+            if k == STEPS - 1:
+                end = clear
+        if k % 3 == 1:
+            low = min(low, clear)
+            near = min(near, _robots_clear(robots, x, y, yaw, (k + 1) * STEP_S))
+            if (low < MARGIN or near < ROBOT_MARGIN) and (
+                cost + ahead + _near_cost(low, near, clear0, robot0) > beaten
+            ):
+                return np.inf
     # Already too close: only getting closer still is held against a candidate.
-    end = _outline_clear(grid, outline, track[-1, 0], track[-1, 1], track[-1, 2])
     cost += 40.0 * max(MARGIN - low, 0.0) ** 2 + 4.0 * max(MARGIN - end, 0.0)
-    cost += 60.0 * max(min(0.03, clear0 - 0.005) - low, 0.0)
+    cost += 60.0 * max(min(0.05, clear0 - 0.005) - low, 0.0)
     cost += 4.0 * max(ROBOT_MARGIN - near, 0.0) ** 2
     cost += 15.0 * max(min(0.05, robot0 - 0.01) - near, 0.0)
     cost += 0.004 * ((cmd[0] - last[0]) ** 2 + (cmd[1] - last[1]) ** 2)
@@ -164,12 +206,15 @@ def _cost(track, want, last, cmd, grid, outline, robots, clear0, robot0):
 
 @njit
 def choose(cands, want, az, pose, vel, last, grid, outline, robots):
+    """The candidate that costs least. The rows of `want` are in order of their model step."""
     clear0 = _outline_clear(grid, outline, pose[0], pose[1], pose[2])
     robot0 = _robots_clear(robots, pose[0], pose[1], pose[2], 0.0)
     best, which = 1e18, 0
+    az1, pose1, vel1, speeds = np.empty(4), np.empty(3), np.empty(3), np.empty(4)
     for n in range(cands.shape[0]):
-        track = roll(az, pose, vel, last, cands[n], STEPS)
-        cost = _cost(track, want, last, cands[n], grid, outline, robots, clear0, robot0)
+        az1[:], pose1[:], vel1[:] = az, pose, vel
+        cost = _cost(az1, pose1, vel1, last, want, last, cands[n], grid, outline, robots,
+                     clear0, robot0, best, speeds)  # fmt: skip
         if cost < best:
             best, which = cost, n
     return which

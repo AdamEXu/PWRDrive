@@ -82,7 +82,7 @@ class AppDriver:
     Hooks (installed for the duration of :meth:`run`):
       * ``pygame.display.flip``    -> runs scheduled actions, then the real flip
       * ``pygame.key.get_pressed`` -> the scripted key state
-      * ``pygame.time.Clock``      -> no-sleep clock (runs as fast as physics allows)
+      * ``cli.Pacer``              -> no waiting (runs as fast as physics allows)
       * ``cli.Sim``                -> a spy capturing the live Sim for state assertions
     """
 
@@ -141,7 +141,7 @@ class AppDriver:
         self._orig = {
             "flip": pygame.display.flip,
             "get_pressed": pygame.key.get_pressed,
-            "Clock": pygame.time.Clock,
+            "Pacer": cli.Pacer,
             "Sim": cli.Sim,
         }
 
@@ -157,9 +157,9 @@ class AppDriver:
             driver._orig["flip"]()
             driver.frame += 1
 
-        class _FastClock:
-            def tick(self, _fps=0):
-                return 0
+        class _NoWait:
+            def tick(self, _hz):
+                pass
 
         class _SimSpy(self._orig["Sim"]):
             def __init__(spy, *a, **k):
@@ -168,14 +168,14 @@ class AppDriver:
 
         pygame.display.flip = fake_flip
         pygame.key.get_pressed = lambda: driver.keys
-        pygame.time.Clock = _FastClock
+        cli.Pacer = _NoWait
         cli.Sim = _SimSpy
         try:
             cli.run_windowed(config, **kwargs)
         finally:
             pygame.display.flip = self._orig["flip"]
             pygame.key.get_pressed = self._orig["get_pressed"]
-            pygame.time.Clock = self._orig["Clock"]
+            cli.Pacer = self._orig["Pacer"]
             cli.Sim = self._orig["Sim"]
 
     def kinds(self, kind: str) -> list[tuple[int, int, str, tuple]]:

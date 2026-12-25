@@ -74,10 +74,12 @@
 # jam_shover_rate = 0.08  # ) driven into the chain, or X = Unclog, gets it moving again.
 
 # --- Our robot's own shooter (core/shooter.py, docs/our_intake.md) -----------------------
-# Robot 0 only, over what [shooting] and [shooter] say. Its feed is [our_intake] lane_speed and
-# turret_feed: 0.5 s to the launch, 4.6 balls/s from a full supply (that rate is assumed).
+# Only for the robots `robot` names, over what [shooting] and [shooter] say. Its feed is
+# [our_intake] lane_speed and turret_feed: 0.5 s to the launch, 4.6 balls/s from a full supply
+# (that rate is assumed). For several robots like ours give both sections the same list.
 # [our_shooter]
 # enabled = true          # false = the shooter every other robot has
+# robot = 0               # or a list such as [0, 3, 4]
 # turret_offset = [-0.007431, -0.004719, 0.250]  # the ball leaves 0.50 m above the carpet ...
 # muzzle_radius = 0.02    # ... and 0.02 m ahead of the turret's axis
 # max_rate = 30.0         # rad/s
@@ -167,6 +169,14 @@
 # auton = "scripted:auton_shoot"   # AUTO routine (default); "idle" to stand still in AUTO
 # pad = "pad0"            # optional HID slot; drop it for keyboard
 # start_pose = [2.4, 4.0, 0.0]
+
+# --- The other robots: who drives those no person does ----------------------------------
+# [others]
+# strength = 0.0          # 0 (default) = as their `control` says: "scripted" shoots its preload
+                          # and then mostly stands still, "idle" stands still. Above 0, up to 1,
+                          # both get a driver: each robot is a scorer, a feeder
+                          # or a defender, by the seed, and plays about this well: 0.2 weak,
+                          # 0.5 a usual qualification match (configs/fsd.toml), 1 strong.
 
 # --- Rendering (DESIGN §5; not in the physics hot path) --------------------------------
 # [render]

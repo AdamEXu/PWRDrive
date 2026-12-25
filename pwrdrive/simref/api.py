@@ -111,7 +111,7 @@ SHAPES = {
     "teleop_fuel": (2,),
     "fouls": (2,),
     "points": (2,),
-    "penalties": ("N", 9),
+    "penalties": ("N", 11),
 }
 EVERY_TICK = [
     f.name for f in fields(Frame) if f.name not in (*OF_BALLS, "ball_state", "ball_owner")

@@ -31,19 +31,15 @@ import pygame
 from flightstick_rig import Rig
 
 cli.StickReader = lambda _api: SimpleNamespace(start=lambda: Rig().reader)
-Clock = pygame.time.Clock
-
 class Counted:
-    def __init__(self):
-        self.real, self.ticks = Clock(), 0
+    ticks = 0
 
-    def tick(self, _fps=0):
+    def tick(self, _hz):
         self.ticks += 1
         if self.ticks == 100:
             pygame.event.post(pygame.event.Event(pygame.QUIT))
-        return self.real.tick()
 
-pygame.time.Clock = Counted
+cli.Pacer = Counted
 """
 )
 

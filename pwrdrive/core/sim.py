@@ -109,6 +109,7 @@ from pwrdrive.core.randomize import nominal as nominal_domain
 from pwrdrive.core.randomize import sample as sample_domain
 from pwrdrive.core.scoring import Alliance, EventTier, FoulLevel, Period
 from pwrdrive.core.shooting import ShootingSystem, ShotResult
+from pwrdrive.core.substeps import Substeps, hooked, why_not
 from pwrdrive.dynamics import (
     FlywheelState,
     PowerParams,
@@ -117,6 +118,8 @@ from pwrdrive.dynamics import (
     from_mechanism_config,
     step_flywheel,
 )
+
+_MJ_STEP = mujoco.mj_step
 
 # M5 spawn-validation penetration tolerance: a start pose whose bumper AABB sinks more than
 # this (metres) into a wall / trench leg or another robot's spawn box is a config typo. An
@@ -244,6 +247,12 @@ class Controls:
     # by itself. A robot with a point here fires only while its `shoot` is set. Left without a
     # type so that it is not a field: those are CONTROL_SCHEMA_V3, which the golden sessions pin.
     aim = None
+    # (N,) bool or None, untyped for the same reason. A robot without storage shoots what is inside
+    # it whatever its `shoot` says; where this is set its balls wait at the muzzle for `shoot`.
+    hold = None
+    # (N,) bool or None, untyped for the same reason. Robots whose driver pulls the trigger himself;
+    # the app holds it down for the others (control/trigger.py).
+    fires = None
 
     @classmethod
     def zeros(cls, num_robots: int) -> Controls:
@@ -413,6 +422,8 @@ class Sim:
         self._intake = IntakeSystem(config, self._fuel, self._field)
         self._shooting = ShootingSystem(config, self._fuel, self._field)
 
+        self._fast: Substeps | None = None  # from the first reset on
+
         # Per-robot scoring alliance + config-alliance name (for chute policy / HUD).
         self._robot_alliance: list[Alliance] = [
             _CONFIG_ALLIANCE_MAP[e.alliance] for e in config.robots
@@ -493,11 +504,10 @@ class Sim:
             int(g): i for i, g in enumerate(self._intake_geom) if g >= 0
         }
         self._intake_geom_set = self._intake_geom[self._intake_geom >= 0]
-        ours = config.our_intake
         names = ("intake_roller", "intake_plate0", "intake_plate1")
-        found = [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{ours.robot}_{n}")
-                 for n in names]  # fmt: skip
-        self._our_intake_geoms = {g: k for k, g in enumerate(found) if g >= 0}
+        found = {i: [mujoco.mj_name2id(self._model, mujoco.mjtObj.mjOBJ_GEOM, f"robot{i}_{n}")
+                     for n in names] for i in range(self._n)}  # fmt: skip
+        self._our_intake_geoms = {i: gids for i, gids in found.items() if min(gids) >= 0}
         self._box_hz = config.robot_params.robot_height / 2.0
         # Cumulative damage severity in [0, 1] per collision, and the write-off latch
         # (schema V5). Both are pure read-side signals: nothing in the dynamics consults
@@ -770,6 +780,10 @@ class Sim:
         else:
             self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
+        if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
+            ours = self._intake.ours.values()
+            self._fast = Substeps(self._model, self._data, self._drivetrain, ours)
+            self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
         # error is zero at t=0 by construction and everything after that is accumulation.
@@ -990,7 +1004,7 @@ class Sim:
                     self._tick,
                     pose4_pre,
                     fire_requests,
-                    shoot | flows,
+                    shoot | (flows if gated.hold is None else flows & ~gated.hold),
                     self._fsm,
                     self._rng_shooting,
                     match_running=self._match_running,
@@ -1026,10 +1040,7 @@ class Sim:
             qa = self._qpos_adr[i]
             self._pre_free_qpos[i] = self._data.qpos[qa : qa + 7]
 
-        for _ in range(self._substeps):
-            self._drivetrain.apply_substep(self._data, effective, self._dt)
-            self._intake.apply_substep(self._data, self._dt)
-            mujoco.mj_step(self._model, self._data)
+        self._advance_physics(effective)
 
         # Clear applied forces so a subsequent forward() doesn't double-count.
         self._data.xfrc_applied[:] = 0.0
@@ -1072,6 +1083,20 @@ class Sim:
         # 8) Sensor model, on the post-physics truth (DESIGN §3.5). Physics never reads it.
         self._observe.tick(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
         return st
+
+    def _advance_physics(self, effective: np.ndarray) -> None:
+        fast = None if hooked(self._drivetrain) else self._fast
+        watched = mujoco.mj_step is not _MJ_STEP
+        if fast is not None and not watched:
+            fast.run(effective, self._dt, self._substeps)
+            return
+        for _ in range(self._substeps):
+            if fast is not None:
+                fast.run(effective, self._dt, 1, move=False)
+            else:
+                self._drivetrain.apply_substep(self._data, effective, self._dt)
+                self._intake.apply_substep(self._data, self._dt)
+            mujoco.mj_step(self._model, self._data)
 
     def _advance_fsm(self) -> list:
         """Advance the match FSM to the enabled-time tick for the current Sim tick. The FSM
@@ -1189,6 +1214,7 @@ class Sim:
         if controls.aim is not None:
             gated.aim = np.array(controls.aim, dtype=float)
             gated.aim[mask] = np.nan
+        gated.hold = controls.hold
         return gated
 
     def _chute_policy(self) -> None:
@@ -1386,11 +1412,11 @@ class Sim:
             pos, quat = intake_collider_pose(float(self._wrist.u[i]), self._box_hz)
             self._model.geom_pos[gid] = pos
             self._model.geom_quat[gid] = quat
-        if self._our_intake_geoms:
-            ours = self._config.our_intake
-            shapes = our_intake_geoms(ours, float(self._wrist.u[ours.robot]), self._box_hz)
-            for gid, k in self._our_intake_geoms.items():
-                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shapes[k]
+        for i, gids in self._our_intake_geoms.items():
+            u = float(self._wrist.u[i])
+            shapes = our_intake_geoms(self._config.our_intake, u, self._box_hz)
+            for gid, shape in zip(gids, shapes, strict=True):
+                _, self._model.geom_pos[gid], self._model.geom_quat[gid] = shape
 
     def _accumulate_intake_damage(self) -> None:
         """Grade every contact the intake collider is making and accrue damage severity.
