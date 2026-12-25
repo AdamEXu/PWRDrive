@@ -47,21 +47,27 @@ def test_wheels_feel_the_field_and_not_the_drawn_robot(sims):
     assert np.min(seen) == 0.0 and np.max(seen) == 1.0
 
 
-def test_compiled_wheel_support_is_the_reference_with_cad(sims):
+def test_compiled_wheel_support_is_the_reference_with_cad(sims, monkeypatch):
     drawn = sims[0]
-    fast = drawn._fast
-    assert fast is not None
+    python_substeps = []
+    real = drawn._intake.apply_substep
+    monkeypatch.setattr(
+        drawn._intake, "apply_substep", lambda *a: (python_substeps.append(1), real(*a))
+    )
     c = Controls.zeros(6)
     c.chassis[:] = (2.0, 1.0, 1.0)
     runs = []
-    for engine in (fast, None):
-        drawn._fast = engine
+    for compiled in (True, False):
         drawn.reset(1)
+        assert drawn._fast is not None
+        if not compiled:
+            drawn._fast = None
+        python_substeps.clear()
         support = []
         for _ in range(60):
             drawn.step(c)
             support.append(drawn._drivetrain.wheel_support().copy())
+        assert len(python_substeps) == (0 if compiled else 60 * drawn._substeps)
         runs.append(np.array(support))
-    drawn._fast = fast
     np.testing.assert_allclose(runs[0], runs[1], rtol=0, atol=1e-6)
     assert runs[0].min() < 1.0
