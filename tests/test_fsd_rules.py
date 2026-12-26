@@ -161,9 +161,10 @@ def no_jams(config: Config) -> Config:
     })  # fmt: skip
 
 
-def at(side: str, elapsed: float, off_first: bool, seed: int = 5) -> Rig:
+def at(side: str, elapsed: float, off_first: bool, seed: int = 5, others: tuple = ()) -> Rig:
     """A match that has got to `elapsed`, with our hub the one that is off in SHIFT 1 or not."""
-    rig = Rig(seed, no_jams(alone(side)))
+    config = no_jams(alone(side))
+    rig = Rig(seed, config.model_copy(update={"robots": (*config.robots, *others)}))
     fsm = rig.sim._fsm
     fsm.game_data, fsm.game_data_latched = "RB"[(side == "blue") == off_first], True
     pause = PAUSE_DURATION if elapsed > AUTO_DURATION else 0.0

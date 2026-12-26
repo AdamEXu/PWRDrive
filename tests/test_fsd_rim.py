@@ -10,9 +10,10 @@ import numpy as np
 import pytest
 from test_fsd_rules import SIDES, at, ours
 
+from pwrdrive.config.models import Config, RobotEntry
 from pwrdrive.core import aiming
 from pwrdrive.fsd.goals import Plan
-from pwrdrive.fsd.pilot import PERCHED_TICKS
+from pwrdrive.fsd.pilot import PERCHED_TICKS, Pilot
 
 pytestmark = [pytest.mark.build("box"), pytest.mark.field("2026_v2")]
 
@@ -75,6 +76,76 @@ def test_a_robot_in_the_way_does_not_turn_it_back_onto_the_crest(rig, lean):
     there = np.array([[x + 1.2 * down, y, 0.0, 0.0, 0.0]])
     rig.pilot._perched = PERCHED_TICKS
     assert rig.pilot._off_bump(x, y, 0.0, there) == down
+
+
+def with_another(side: str, x: float):
+    them = RobotEntry(name="them", alliance="red" if side == "blue" else "blue", control="human",
+                      start_pose=ours(side, x, 5.6))  # fmt: skip
+    rig = at(side, 32.0, False, others=(them,))
+    rig.side = side
+    return rig
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_stopped_on_a_slope_it_turns_back_from_a_robot_below(side):
+    rig = with_another(side, 4.6256 + 1.45)
+    rig.place(*ours(side, 4.6256 + 0.4, 5.6, math.pi), 0.0, 0.0)
+    goal = ours(side, 2.2, 5.6)[:2]
+    rig.pilot.go_to(*goal)
+    before = rig.state.robot_pose[1, :2].copy()
+    for _ in range(300):
+        rig.step()
+        if math.dist(rig.state.robot_pose[0, :2], goal) < 0.6:
+            break
+    else:
+        pytest.fail(f"not there after 6 s, at {rig.state.robot_pose[0]}")
+    assert math.dist(rig.state.robot_pose[1, :2], before) < 0.5
+
+
+LIMITS = ((0.0, 0.137), (math.pi / 8, 0.246), (math.pi / 4, 0.277), (math.pi, 0.137))
+
+
+@pytest.mark.parametrize("yaw, limit", LIMITS)
+def test_only_near_the_crest_does_a_robot_at_rest_hang(rig, yaw, limit):
+    pilot = rig.pilot
+    for lean in (-1.0, 1.0):
+        for off, hangs in ((limit - 0.01, True), (limit + 0.01, False)):
+            x, _, heading = ours(rig.side, 4.6256 + lean * off, 5.6, yaw)
+            pilot._perched = 0
+            for _ in range(PERCHED_TICKS):
+                hung = pilot._hangs(pilot._over_crest(x, heading), True, 0.0)
+            assert hung == hangs, (lean, off)
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("lean", (-1.0, 1.0))
+@pytest.mark.parametrize("yaw, limit", LIMITS)
+def test_once_leaving_the_crest_it_goes_on_past_the_limit(side, yaw, limit, lean):
+    crest = 4.6256
+    rig = with_another(side, crest + lean * 1.6)
+    x, y, heading = ours(rig.side, crest + lean * (limit - 0.01), 5.6, yaw)
+    rig.place(x, y, heading, 0.0, 0.0)
+    rig.pilot.go_to(*ours(rig.side, crest - lean * 2.6, 5.6)[:2])
+    rig.pilot._perched = PERCHED_TICKS
+    farthest = 0.0
+    for _ in range(150):
+        rig.step()
+        off = lean * (ours(rig.side, *rig.state.robot_pose[0])[0] - crest)
+        assert off > farthest - 0.05, "turned back uphill"
+        farthest = max(farthest, off)
+        if off > 0.6:
+            return
+    pytest.fail(f"still on the bump, {farthest:.2f} m off its crest")
+
+
+def test_whether_a_crest_is_sharp_is_told_from_its_width(rig, tmp_path):
+    text = Config().field_file.with_name("rebuilt_2026_v2.toml").read_text()
+    assert text.count("crest_x = 0.00816") == 4
+    path = tmp_path / "wide.toml"
+    path.write_text(text.replace("crest_x = 0.00816", "crest_x = 0.1"))
+    wide = rig.pilot.config.model_copy(update={"field_file": path})
+    assert rig.pilot._sharp
+    assert not Pilot(wide, rig.pilot.field)._sharp
 
 
 @pytest.mark.parametrize("pose", ((0.89, 5.4, 1.52), (0.81, 5.68, -0.12), (0.67, 6.29, -1.09)))

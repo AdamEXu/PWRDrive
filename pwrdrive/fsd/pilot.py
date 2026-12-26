@@ -11,7 +11,8 @@ import numpy as np
 
 from pwrdrive.config.models import Config, MatchRules
 from pwrdrive.core import aiming, ballistics
-from pwrdrive.core.model import load_field
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.model import BUMPER_CLEARANCE, load_field
 
 from . import shifts
 from .field_map import HALF, STAND, FieldMap
@@ -157,7 +158,14 @@ class Pilot:
         self._turn: int | None = None  # the path's at the goal, None until there is one
         self._start: int | None = None  # the same for how it sets off
         self._leaving = 0.0  # which way off the bump it is on
-        self._sharp = all("crest_x" in b for b in spec.raw["bumps"])
+        shapes = [bump_shape(b) for b in spec.raw["bumps"]]
+        # A wheel finds a foothold on a top that is wider than it is.
+        self._sharp = all(s.top < self.config.robot_params.wheel_radius for s in shapes)
+        # Half the distance between wheels astride a crest that just touches the belly.
+        self._astride = min(
+            (BUMPER_CLEARANCE * s.run / (s.height - s.lip) + s.top for s in shapes),
+            default=math.inf,
+        )
         self._perched = 0  # ticks at rest on it
         self._aslant = False  # how it last tried to get off a depot's bar
         boxes = spec.raw.get("solids", {}).get("boxes", ())
@@ -371,7 +379,7 @@ class Pilot:
         self._slow = self._slow + 1 if speed < BLOCKED_SPEED and not waiting else 0
         on_bump = bool(self._off_bump(x, y, vx, robots))
         self._lift = on_bump and (self._lift or self._slow * DT >= BLOCKED_S)
-        if self._hangs(on_bump, speed):
+        if self._hangs(on_bump and self._over_crest(x, yaw), on_bump, speed):
             self._lift, self._slow, self._backing = True, 0, 0
         if self._slow * DT >= BLOCKED_S and self.goal is not None:
             if self.stop is None:
@@ -941,14 +949,20 @@ class Pilot:
         self._leaving = 0.0
         return 0.0
 
-    def _hangs(self, on_bump: bool, speed: float) -> bool:
-        """Whether the robot has come to rest on a sharp crest. It then hangs until it is off."""
-        if not (self._sharp and on_bump) or (
-            self._perched < PERCHED_TICKS and speed >= BLOCKED_SPEED
-        ):
-            self._perched = 0
-        else:
-            self._perched += 1
+    def _over_crest(self, x: float, yaw: float) -> bool:
+        """Whether a crest reaches above the line between the wheels on either side of it by more
+        than the belly's clearance: farther off it, all wheels drive."""
+        reach = self.config.robot_params.module_offset * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
+        off = min(abs(x - 0.5 * (x0 + x1)) for x0, _, x1, _ in self.field.bump_spans)
+        return off * off < reach * (reach - self._astride)
+
+    def _hangs(self, over_crest: bool, on_bump: bool, speed: float) -> bool:
+        """Whether the robot has come to rest on a sharp crest. It then hangs until it is off the
+        bump."""
+        if self._perched >= PERCHED_TICKS and on_bump:
+            return True
+        at_rest = self._sharp and over_crest and speed < BLOCKED_SPEED
+        self._perched = self._perched + 1 if at_rest else 0
         return self._perched >= PERCHED_TICKS
 
     def _from_behind_posts(self, x: float, y: float) -> np.ndarray | None:
