@@ -53,11 +53,11 @@ missing. The `refusals` and `settle-timeout` scenarios use the stricter rules se
 that a dashboard can be tested against them.
 
 **A person's stick always wins.** While a stick is past 15%, and after any takeover or cancel until
-the stick has been centred (every axis inside 8%, no driving button), a `fsd.goto` does not engage.
-It is answered 0 and kept: the driver's own engage control, which works at once whatever the stick
-does, then drives to the newest goal kept, as an errand. Centring the stick forgets it, and the next
-`fsd.goto` engages again. After a cancel with the stick already centred that is the next one that
-comes. A `fsd.goto` read in the same loop as a cancel is answered 1. So is one that comes late: its NT
+the stick has been centred (every axis inside 8%, no driving button), a `fsd.goto` is answered 1 and
+forgotten. No goal is ever kept for later: the driver's own engage control, which works at once
+whatever the stick does, starts FSD's own play. Once the stick is centred the next `fsd.goto`
+engages again. After a cancel with the stick already centred that is the next one that comes. A
+`fsd.goto` read in the same loop as a cancel is answered 1. So is one that comes late: its NT
 timestamp is not after the last loop in which the driver had the robot, by a takeover until the
 stick was centred or by a cancel. It does not redirect a trip engaged since either. `fsd.clear` is
 no such moment. The MuJoCo app has the same rules. The simulated human driver lets go for a tap

@@ -60,11 +60,9 @@ class Rules(FsdController):
         if inp.base != Drive.HUMAN or not inp.inputs_ok or inp.cancel_pressed:
             out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
             return Ack.NOT_ALLOWED
-        asked = asked_for(cmd)
-        if self._kept(asked, inp):
-            return Ack.APPLIED
-        if self._late(cmd, out):
+        if self._held(inp, out) or self._late(cmd, out):
             return Ack.NOT_ALLOWED
+        asked = asked_for(cmd)
         self._engage(Trip.GOTO_THEN_STOP, asked, self._fitted(asked), Source.CMD, out)
         return Ack.APPLIED
 
@@ -251,7 +249,8 @@ class Switch:
         )
         self.asked = self.interrupted = False
         self.step = rules.step(inputs, self.inbox())
-        self._tell(base, tipped, cancel)
+        held = (rules.hands_on or inputs.stick.active) and (self.step.engaged or not rules.engaged)
+        self._tell(base, tipped, cancel, held)
         self._follow_rules(state)
         apply(self.pilot, controls, state)
         self.trigger.apply(controls, state, base, self.pilot.engaged)
@@ -270,17 +269,21 @@ class Switch:
         out, self.step = self.step, Step()
         return out
 
-    def _tell(self, base: Drive, tipped: bool, cancel: bool) -> None:
+    def _tell(self, base: Drive, tipped: bool, cancel: bool, held: bool) -> None:
+        """`held`: the commands of this tick found the robot in the driver's hands."""
         if self.step.ended is not None:
             why = "you switched it off" if cancel else WHY[self.step.ended]
             self.said.append(f"self-driving OFF: {why}")
         if self.step.refusals and not cancel:
-            why = "the robot has tipped over" if tipped and base == Drive.HUMAN else (
-                "AUTO runs its own routine" if base == Drive.AUTO else "the robot is disabled"
-            )  # fmt: skip
-            late = base == Drive.HUMAN and not tipped
-            self.said.append("goal refused: it was sent before you took over or cancelled" if late
-                             else f"self-driving refused: {why}")  # fmt: skip
+            if base == Drive.HUMAN and not tipped:
+                why = ("you are driving, centre the stick first" if held
+                       else "it was sent before you took over or cancelled")  # fmt: skip
+                self.said.append(f"goal refused: {why}")
+            else:
+                why = "the robot has tipped over" if tipped and base == Drive.HUMAN else (
+                    "AUTO runs its own routine" if base == Drive.AUTO else "the robot is disabled"
+                )  # fmt: skip
+                self.said.append(f"self-driving refused: {why}")
         if self.step.engaged and self.rules.engaged:
             self.said.append("self-driving ON")
 
