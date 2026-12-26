@@ -456,7 +456,8 @@ This replaces the constants of 3.3. `match.rules = "old"` keeps those, with the 
 last physics step of a tick, and an intake that works on when destroyed, for recordings from then.
 
 **One hit.** The impulse is summed over every physics step of its first three ticks. By then a hit is
-over, and what still pushes is the robot leaning. Damage is
+over, and what still pushes is the robot leaning. `v_n` is the speed of the point that hits, pitching
+and turning included, and is the same at every heading (#56). Damage is
 
     ((v_n - 1.2) / (v_break - 1.2))^2 * min(1, J / (57 kg * v_break)),   0 below 1.2 m/s
 
