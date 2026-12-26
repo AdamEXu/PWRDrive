@@ -281,3 +281,69 @@ def test_in_the_app(b, how):  # noqa: F811
     take_back()
     assert arrives(ntcore._now(), 800) == [[b.nonce, Ack.APPLIED]]
     assert b.engaged and b.fsd.x_cm == 800
+
+
+def goal(app, sent) -> list[list[int]]:
+    app.nonce += 1
+    app.cmd.set([str(app.m.feed.boot), str(app.nonce), c.FSD_GOTO, "700", "400"], sent)
+    app.run()
+    return [list(v.value) for v in app.acks.readQueue()]
+
+
+def call_off(app, how):
+    if how == "wheel":
+        app.press()
+    else:
+        app.m.switch.toggle()
+        app.run()
+
+
+@pytest.fixture
+def waiting(make):  # noqa: F811
+    """Self-driving was on when the app was reset, and is to come on again with the match."""
+    app = make(practice_drive=True, strict_auto_lockout=False)
+    app.run(5)
+    app.engage()
+    app.run(30)
+    app.m.reset()
+    app.run(3)
+    assert not app.engaged and app.m.switch.wanted and app.drive == Drive.HUMAN
+    return app
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("how", ["key", "wheel"])
+def test_calling_off_the_engage_after_a_reset_is_a_cancel(waiting, how):
+    app, old = waiting, ntcore._now()
+    call_off(app, how)
+    assert goal(app, old) == [[app.nonce, Ack.NOT_ALLOWED]]
+    assert not app.engaged and app.refusals() == [(1, Ack.NOT_ALLOWED, Source.CMD)]
+    app.m.sim.start_match()
+    app.run(10)
+    assert not app.engaged
+    assert goal(app, ntcore._now()) == [[app.nonce, Ack.APPLIED]] and app.engaged
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("how", ["key", "wheel"])
+def test_a_cancel_of_a_goal_taken_while_waiting_also_calls_off_the_wait(waiting, how):
+    app = waiting
+    assert goal(app, ntcore._now()) == [[app.nonce, Ack.APPLIED]] and app.engaged
+    app.run(30)
+    call_off(app, how)
+    assert not app.engaged and app.fsd.ended == Ended.DRIVER_TAKEOVER
+    app.m.sim.start_match()
+    app.run(10)
+    assert not app.engaged
+
+
+@pytest.mark.build("box")
+def test_two_presses_while_waiting_still_engage(waiting):
+    waiting.engage()
+
+
+@pytest.mark.build("box")
+def test_without_a_cancel_it_engages_when_the_match_starts(waiting):
+    waiting.m.sim.start_match()
+    waiting.run(3)
+    assert waiting.engaged
