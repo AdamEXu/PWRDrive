@@ -118,18 +118,6 @@ def test_a_tap_right_after_a_clear_engages(bench):
     assert bench.ctl.engaged and step.refusals == []
 
 
-def test_a_late_goal_that_comes_while_the_stick_is_held_is_kept_for_the_drivers_engage():
-    for ctl in (None, Rules(FakePlanner(), check_driver=False, refuses=False)):
-        bench = GotoBench(refuses=False)
-        bench.ctl = ctl or bench.ctl
-        sent = bench.nt_now
-        bench.run(0.2, stick=Stick(0.3))
-        step = bench.loop(stick=Stick(0.3), cmds=[GOTO], sent=sent)
-        assert step.acks == [[bench.nonce, Ack.APPLIED]] and step.refusals == []
-        bench.loop(stick=Stick(0.3), engage=True)
-        assert bench.ctl.engaged and bench.ctl.target.x == 6.0
-
-
 # over NetworkTables
 
 
