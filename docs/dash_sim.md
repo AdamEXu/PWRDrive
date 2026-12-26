@@ -57,14 +57,17 @@ the stick has been centred (every axis inside 8%, no driving button), a `fsd.got
 It is answered 0 and kept: the driver's own engage control, which works at once whatever the stick
 does, then drives to the newest goal kept, as an errand. Centring the stick forgets it, and the next
 `fsd.goto` engages again. After a cancel with the stick already centred that is the next one that
-comes. A `fsd.goto` read in the same loop as a cancel is answered 1. The MuJoCo app has the same
-rules.
+comes. A `fsd.goto` read in the same loop as a cancel is answered 1. So is one that comes late: its NT
+timestamp is not after the last loop in which the driver had the robot, by a takeover until the
+stick was centred or by a cancel. It does not redirect a trip engaged since either. `fsd.clear` is
+no such moment. The MuJoCo app has the same rules. The simulated human driver lets go for a tap
+whenever it was sent.
 
 `/dash/fsd/refusal` (section 9.6) carries every engage refused in HUMAN: a counter, the reason as
 an ack code (1 not allowed now, 6 the engage check) and the source (0 the driver's own control,
 1 `fsd.goto`, at its ack's timestamp). The counter is 1 for a boot's first refusal and wraps from
 255 to 0; until then the topic is not published. A cancelled check, a replayed nonce, answers 2 to
-5 and anything outside HUMAN publish nothing, and neither does `--no-fsd-caps`.
+5 and anything outside HUMAN but a late `fsd.goto` publish nothing, and neither does `--no-fsd-caps`.
 
 **Version 3 fails the engage check on most first plans on 2026.** From where the human-like
 driver leaves the robot, a go-to-then-stop tap about 3 m away was refused on 18 of 36 tries, 16

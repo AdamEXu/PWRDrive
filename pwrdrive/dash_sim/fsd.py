@@ -140,6 +140,7 @@ class Inputs:
     engage_checked: bool = False  # the driver's own engage control, behind fsd.goto's checks
     cancel_pressed: bool = False  # the driver's own cancel control: a takeover
     stance_nudge: int = 0  # stance points the driver adds
+    nt_now: int = 0  # NT server time once the driver's controls were read, us
 
     @property
     def driving(self) -> bool:
@@ -196,6 +197,7 @@ class FsdController:
         self.mask = (True, True, True)
         self.hands_on = False  # since a takeover or cancel the stick has not been centred
         self.firing = False  # the takeover rule's last answer
+        self.driven_at = -1  # NT time of the last loop with `hands_on` while FSD was off, us
         self.offered: Target | None = None  # sent meanwhile, for the driver's own engage
         self.engaged = False
         self.trip = Trip.NONE
@@ -261,6 +263,8 @@ class FsdController:
             self._end(Ended.INPUT_LOST, out)
         if self.engaged and inp.safety_gave_up:
             self._end(Ended.SAFETY_GAVE_UP, out)
+        if self.hands_on and not self.engaged:
+            self.driven_at = inp.nt_now
         driven = grabbed or self._driven(inp)
         if self.pending is not None and (self._drive(inp) != Drive.HUMAN or driven):
             self.why = "the driver is driving" if driven else "not HUMAN"
@@ -308,6 +312,13 @@ class FsdController:
             self.offered = asked
             return True
         return False
+
+    def _late(self, cmd: Command, out: Step) -> bool:
+        """Whether a goal is from before the driver last had the robot. It is then refused."""
+        if cmd.sent > self.driven_at:
+            return False
+        out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
+        return True
 
     def _fitted(self, asked: Target) -> Target:
         x, y = self.planner.adjust(asked.x, asked.y, asked.yaw)
@@ -402,6 +413,8 @@ class FsdController:
                 self.why = "a newer fsd.goto"
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             return Ack.APPLIED
+        if self._late(cmd, out):
+            return Ack.NOT_ALLOWED
         target = self._fitted(asked)
         if drive == Drive.HUMAN:
             if self.pending is not None:

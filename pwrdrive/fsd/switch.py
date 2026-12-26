@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+import ntcore
 import numpy as np
 
 from pwrdrive.control.flightstick import FlightstickSource
@@ -62,6 +63,8 @@ class Rules(FsdController):
         asked = asked_for(cmd)
         if self._kept(asked, inp):
             return Ack.APPLIED
+        if self._late(cmd, out):
+            return Ack.NOT_ALLOWED
         self._engage(Trip.GOTO_THEN_STOP, asked, self._fitted(asked), Source.CMD, out)
         return Ack.APPLIED
 
@@ -159,6 +162,7 @@ class Switch:
         self.step = Step()
         self.asked = self.interrupted = False
         self.wanted = False  # engaged when the simulator was reset: again from the match's start
+        self.called_off = False  # the driver's, of `wanted`: a cancel in the next `apply`
         self.human_in_auto = not sim.config.match.strict_auto_lockout
         self.said: list[str] = []
         self._ghosted: int | None = None  # the tick of the last plan made while a person drives
@@ -196,9 +200,12 @@ class Switch:
     def toggle(self) -> None:
         """Takes effect in the next `apply`."""
         if self.wanted:
-            self.wanted = False
+            self._call_off()
         else:
             self.asked = not self.asked
+
+    def _call_off(self) -> None:
+        self.wanted, self.called_off = False, True
 
     def reset(self) -> None:
         """The simulator was reset: the plan is of a robot that is no longer there."""
@@ -220,7 +227,10 @@ class Switch:
             return self.wheel.step((), 0, None)
         if base == Drive.AUTO:
             source.poll()  # nobody else does, and presses would wait there for TELEOP
-        return self.wheel.step(source.presses(), source.notches(), self.rules.started_by)
+        presses = source.presses()
+        if self.wanted and any(t is not None for t in presses):
+            self._call_off()
+        return self.wheel.step(presses, source.notches(), self.rules.started_by)
 
     def apply(self, controls: Controls, state, source: ControlSource) -> None:
         """Call each tick with the controls the hand-driven sources gave."""
@@ -228,7 +238,7 @@ class Switch:
         trim, rules = self._trim(source, base), self.rules
         again = self.wanted and base == Drive.HUMAN and int(state.match.match_state) != PRE_MATCH
         engage = trim.engage or again or (self.asked and not rules.engaged)
-        cancel = trim.cancel or (self.asked and rules.engaged)
+        cancel = trim.cancel or self.called_off or (self.asked and rules.engaged)
         self.wanted = self.wanted and not (again or engage)
         tipped = self.pilot.tipped(state)
         self.routes.state = state
@@ -244,8 +254,9 @@ class Switch:
             engage_pressed=engage,
             cancel_pressed=cancel,
             stance_nudge=trim.stance,
+            nt_now=ntcore._now(),
         )
-        self.asked = self.interrupted = False
+        self.asked = self.interrupted = self.called_off = False
         self.step = rules.step(inputs, self.inbox())
         self._tell(base, tipped, cancel)
         self._follow_rules(state)
@@ -274,7 +285,9 @@ class Switch:
             why = "the robot has tipped over" if tipped and base == Drive.HUMAN else (
                 "AUTO runs its own routine" if base == Drive.AUTO else "the robot is disabled"
             )  # fmt: skip
-            self.said.append(f"self-driving refused: {why}")
+            late = base == Drive.HUMAN and not tipped
+            self.said.append("goal refused: it was sent before you took over or cancelled" if late
+                             else f"self-driving refused: {why}")  # fmt: skip
         if self.step.engaged and self.rules.engaged:
             self.said.append("self-driving ON")
 
