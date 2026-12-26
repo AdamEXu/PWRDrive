@@ -5,7 +5,7 @@ from stick_rig import Rig
 from test_dash_fsd import Bench as GotoBench
 from test_dash_fsd import FakePlanner
 from test_fsd_drive import b, make  # noqa: F401
-from test_late_goals import Wire
+from test_late_goals import Wire, call_off, waiting  # noqa: F401
 
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Trip
@@ -148,3 +148,17 @@ def test_a_goal_from_before_a_reset_of_the_app_is_not_used_after_it(make):  # no
     app.run()
     assert app.engaged and app.fsd.trip == Trip.NONE
     assert answer == [Ack.NOT_ALLOWED]
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("how", ["key", "wheel"])
+def test_a_goal_after_the_wait_was_called_off_with_the_stick_off_centre(waiting, how):  # noqa: F811
+    waiting.m.stick.axes[1] = -0.1
+    waiting.run(3)
+    call_off(waiting, how)
+    waiting.run(30)
+    assert waiting.send(*GOTO) == [Ack.NOT_ALLOWED]
+    assert waiting.refusals() == [(1, *REFUSED)] and not waiting.engaged
+    waiting.m.switch.toggle()
+    waiting.run()
+    assert waiting.engaged and waiting.fsd.trip == Trip.NONE
