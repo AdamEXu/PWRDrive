@@ -527,7 +527,7 @@ def test_stance_and_clear_are_applied_and_bad_ones_are_not(b):
     assert b.send("fsd.stance", 101) == [Ack.BAD_ARGUMENTS]
     assert b.send("fsd.clear") == [Ack.APPLIED] and not b.engaged
     assert b.send("fsd.goto", 9000, 400) == [Ack.BAD_ARGUMENTS]
-    assert b.send("fsd.engage") == [Ack.UNKNOWN_COMMAND]
+    assert b.send("fsd.nonsense") == [Ack.UNKNOWN_COMMAND]
     assert b.send("auto.select", "") == [Ack.NOT_ALLOWED]
     assert b.refusals() == []
 

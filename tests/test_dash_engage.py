@@ -322,7 +322,11 @@ def test_the_simulated_driver_lets_go_for_a_fresh_one_only(age):
     run(50)
     cmd.set([str(robot.boot), "1", *ENGAGE], ntcore._now() - age)
     run(3)
-    assert robot.fsd.engaged == (age == 0)
+    engaged = robot.fsd.engaged
+    cmd.close()
+    robot.close()
+    ntcore.NetworkTableInstance.destroy(robot.inst)
+    assert engaged == (age == 0)
 
 
 @needs_driver
