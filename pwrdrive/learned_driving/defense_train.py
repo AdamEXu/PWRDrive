@@ -36,9 +36,10 @@ from pathlib import Path
 
 import mlx.core as mx
 import mlx.optimizers as optim
-import numba as nb
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
+
+from pwrdrive.jit_cache import nb
 
 from . import arena_kernel as ak
 from . import defense_skill as ds

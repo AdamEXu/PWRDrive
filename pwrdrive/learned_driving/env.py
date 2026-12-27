@@ -16,8 +16,9 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 from . import kernel
 from .config import SEED_RANGES, EnvConfig, Scenario, kernel_config, open_seeds

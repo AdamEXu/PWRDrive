@@ -35,8 +35,9 @@ import functools
 import math
 from collections import namedtuple
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 njit = nb.njit(cache=True, error_model="numpy", fastmath=False)
 

@@ -13,8 +13,9 @@ from __future__ import annotations
 import math
 from collections import namedtuple
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 from . import match_shapes as sh
 from . import physics as ph

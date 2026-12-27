@@ -23,8 +23,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 # AUTO ends 20 s into the match (match.AUTO_DURATION). Kept as a local literal so the HUD
 # (a render-layer module) does not import core just for a countdown constant.

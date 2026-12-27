@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.core.exact import njit, python_hypot
+from pwrdrive.jit_cache import nb
 
 PASS_DEPTH, PASS_SIDE = 2.9, 2.3  # m from our wall and from the hub's middle: where passes land
 PASS_SHORT, PASS_LONG = 0.7, 2.0  # m a pass may come down before and beyond where it is meant to

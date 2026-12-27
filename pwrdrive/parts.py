@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 
 @nb.njit(cache=True)

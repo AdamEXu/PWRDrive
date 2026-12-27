@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 
 import mujoco
-import numba as nb
 import numpy as np
 
+from pwrdrive.jit_cache import nb
 from pwrdrive.parts import nearest_cell, parts
 
 CELL = 0.1

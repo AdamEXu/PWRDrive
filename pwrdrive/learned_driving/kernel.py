@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 from .config import CMD_RING, MAX_OTHERS, RAND_NAMES, TICK
 from .field import NAV_MAX

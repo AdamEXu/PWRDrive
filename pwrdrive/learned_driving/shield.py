@@ -42,10 +42,10 @@ from enum import IntEnum
 from pathlib import Path
 from typing import NamedTuple
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.config.models import RobotParams
+from pwrdrive.jit_cache import nb
 
 from .arena_config import MAX_ROBOTS
 from .arena_kernel import OBS_HINT, OBS_PAST, OBS_TRACKS, TRACK_SIZE
