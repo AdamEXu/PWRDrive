@@ -13,10 +13,11 @@ from collections.abc import Collection
 
 import llvmlite.binding as llvm
 import mujoco
-import numba as nb
 import numpy as np
 from numba import types
 from OpenGL import GL
+
+from pwrdrive.jit_cache import nb
 
 _STRIDE = 24  # float32 position, then normal
 _NORMAL_AT = 12
@@ -38,14 +39,15 @@ _enable_array = _gl("glEnableClientState", _u32)
 _disable_array = _gl("glDisableClientState", _u32)
 _blend_func = _gl("glBlendFunc", _u32, _u32)
 _depth_mask = _gl("glDepthMask", types.uint8)
+_alpha_func = _gl("glAlphaFunc", _u32, types.float32)
 _bind = _gl("glBindBuffer", _u32, _u32)
 _vertex_pointer = _gl("glVertexPointer", _i32, _u32, _i32, _ptr)
 _normal_pointer = _gl("glNormalPointer", _u32, _i32, _ptr)
 _push_matrix = _gl("glPushMatrix")
 _pop_matrix = _gl("glPopMatrix")
-_mult_matrix = _gl("glMultMatrixf", types.CPointer(types.float32))
-_color = _gl("glColor4fv", types.CPointer(types.float32))
-_material_v = _gl("glMaterialfv", _u32, _u32, types.CPointer(types.float32))
+_mult_matrix = _gl("glMultMatrixf", _ptr)
+_color = _gl("glColor4fv", _ptr)
+_material_v = _gl("glMaterialfv", _u32, _u32, _ptr)
 _material = _gl("glMaterialf", _u32, _u32, types.float32)
 _draw_elements = _gl("glDrawElements", _u32, _i32, _u32, _ptr)
 
@@ -54,6 +56,7 @@ _VERTICES, _NORMALS = int(GL.GL_VERTEX_ARRAY), int(GL.GL_NORMAL_ARRAY)
 _FLOAT, _UINT, _TRIANGLES = int(GL.GL_FLOAT), int(GL.GL_UNSIGNED_INT), int(GL.GL_TRIANGLES)
 _FACES, _SPECULAR = int(GL.GL_FRONT_AND_BACK), int(GL.GL_SPECULAR)
 _SHININESS, _LIGHT0, _BLEND = int(GL.GL_SHININESS), int(GL.GL_LIGHT0), int(GL.GL_BLEND)
+_ALPHA_TEST, _GREATER = int(GL.GL_ALPHA_TEST), int(GL.GL_GREATER)
 _ALPHA, _REST = int(GL.GL_SRC_ALPHA), int(GL.GL_ONE_MINUS_SRC_ALPHA)
 
 
@@ -67,6 +70,10 @@ def _draw(order, first_clear, buffers, looks, pos, mat, lights):
         _enable(_LIGHT0 + i)
     _enable_array(_VERTICES)
     _enable_array(_NORMALS)
+    # Never rejects anything. Without it Apple's GPU shades small neighbouring triangles
+    # together or apart from one frame to the next, and pictures of one state differ.
+    _enable(_ALPHA_TEST)
+    _alpha_func(_GREATER, 0)
     for n, k in enumerate(order):
         if n == first_clear:
             _enable(_BLEND)
@@ -77,10 +84,10 @@ def _draw(order, first_clear, buffers, looks, pos, mat, lights):
                 pose[4 * c + r] = mat[k, 3 * r + c]
             pose[12 + c] = pos[k, c]
         _push_matrix()
-        _mult_matrix(pose.ctypes)
-        _color(looks[k].ctypes)
+        _mult_matrix(pose.ctypes.data)
+        _color(looks[k].ctypes.data)
         specular[:3] = looks[k, 4]
-        _material_v(_FACES, _SPECULAR, specular.ctypes)
+        _material_v(_FACES, _SPECULAR, specular.ctypes.data)
         _material(_FACES, _SHININESS, looks[k, 5])
         if buffers[k, 0] != bound:
             bound = buffers[k, 0]
@@ -93,6 +100,7 @@ def _draw(order, first_clear, buffers, looks, pos, mat, lights):
     if first_clear < len(order):
         _disable(_BLEND)
         _depth_mask(1)
+    _disable(_ALPHA_TEST)
     _bind(_ARRAY, 0)
     _bind(_ELEMENTS, 0)
     _disable_array(_VERTICES)

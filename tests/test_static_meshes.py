@@ -8,7 +8,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from pwrdrive.render.static_meshes import StaticMeshRenderer
+from pwrdrive.render.static_meshes import StaticMeshRenderer, _plain_mesh_geoms
 
 SCENE = """
 <mujoco>
@@ -39,6 +39,8 @@ SCENE = """
   </worldbody>
 </mujoco>
 """
+
+PLAIN = {"steel", "red", "round", "glass", "film"}
 
 mac_only = pytest.mark.skipif(sys.platform != "darwin", reason="other systems keep the lists")
 
@@ -76,7 +78,7 @@ def pair():
 @mac_only
 def test_only_plain_visible_meshes_leave_the_display_lists(pair):
     model, _, _, buffers = pair
-    assert _drawn(buffers, model) == {"steel", "red", "round", "glass", "film"}
+    assert _drawn(buffers, model) == PLAIN
 
 
 def test_the_picture_is_the_one_mujoco_draws(pair):
@@ -128,14 +130,50 @@ def test_a_model_with_shadows_keeps_the_lists_unless_the_caller_turns_them_off()
         assert _pixels_apart(flat.render().astype(int), lists.render().astype(int)) < 40
 
 
-@pytest.mark.parametrize("why", ["reflective material", "clear primitive", "clear textured mesh"])
-def test_scenes_that_need_mujocos_order_keep_the_lists(why):
+@pytest.mark.parametrize(
+    ("why", "plain"),
+    [
+        ("nothing special", PLAIN),
+        ("reflective material", set()),
+        ("clear primitive", set()),
+        ("clear textured mesh", set()),
+    ],
+)
+def test_scenes_that_need_mujocos_order_keep_the_lists(why, plain):
     model, _ = _model()
     if why == "reflective material":
         model.mat_reflectance[model.mat("steel").id] = 0.5
     elif why == "clear textured mesh":
         model.mat_rgba[model.mat("grid").id, 3] = 0.5
-    else:
+    elif why == "clear primitive":
         model.geom_rgba[model.ngeom - 1, 3] = 0.5
-    with StaticMeshRenderer(model, 240, 320) as renderer:
-        assert not _drawn(renderer, model)
+    assert {model.geom(g).name for g in _plain_mesh_geoms(model)} == plain
+
+
+def test_small_triangles_are_shaded_as_mujoco_shades_them_every_time():
+    balls = "".join(
+        f'<geom type="mesh" mesh="ball" pos="{0.3 * x - 1.5} {0.3 * y - 0.9} .3"'
+        f' euler="{17 * x} {31 * y} 0" rgba=".{x % 9 + 1} .{y + 2} .5 1"/>'
+        for x in range(11)
+        for y in range(7)
+    )
+    model = mujoco.MjModel.from_xml_string(f"""
+<mujoco>
+  <visual><global offwidth="640" offheight="480"/></visual>
+  <asset><mesh name="ball" builtin="sphere" params="4" scale=".14 .14 .14"/></asset>
+  <worldbody>
+    <light pos="1 -2 3" dir="-.3 .5 -1" castshadow="false"/>
+    <camera name="eye" pos="0 -2 1.6" xyaxes="1 0 0 0 .62 .78"/>
+    {balls}
+  </worldbody>
+</mujoco>""")
+    data = mujoco.MjData(model)
+    mujoco.mj_forward(model, data)
+    with (
+        mujoco.Renderer(model, 480, 640) as lists,
+        StaticMeshRenderer(model, 480, 640) as buffers,
+    ):
+        expected = _picture(lists, data)
+        for _ in range(20):
+            off = np.abs(_picture(buffers, data) - expected)
+            assert off.max() <= 2 and np.count_nonzero(off.max(axis=2)) < 100
