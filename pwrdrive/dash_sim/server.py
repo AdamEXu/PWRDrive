@@ -317,10 +317,11 @@ class SimRobot:
             self._new_stretch(intent, t)
         acks, fsd_cmds = self._read_commands()
         yields = self.live is None and intent == Intent.HUMAN and not self.fsd.refuses
-        if yields and any(cmd.name == c.FSD_GOTO for cmd in fsd_cmds):
+        if yields and any(self._lets_go(cmd) for cmd in fsd_cmds):
             # Unlike a person on a stick, the simulated driver lets go for the dashboard.
             self.sticks.hands_off_until = t + c.ENGAGE_CHECK_S
-            fsd_cmds = [replace(cmd, sent=ntcore._now()) for cmd in fsd_cmds]
+            fsd_cmds = [replace(cmd, sent=ntcore._now()) if self._lets_go(cmd) else cmd
+                        for cmd in fsd_cmds]  # fmt: skip
         stick = self._stick(t, intent) if self.live is None else self.live()
         trim = Trim()
         if self.live is not None and self.caps & c.CAP_FSD:
@@ -388,6 +389,11 @@ class SimRobot:
         if self.t >= self.next_summary:
             self.next_summary += SUMMARY_S
             self._summary()
+
+    def _lets_go(self, cmd: Command) -> bool:
+        if cmd.name == c.FSD_ENGAGE:
+            return not self.fsd.stale(cmd.sent, ntcore._now())
+        return cmd.name == c.FSD_GOTO
 
     def _new_stretch(self, intent: Intent, t: float) -> None:
         if self.intent is not None:

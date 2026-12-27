@@ -242,7 +242,7 @@ def run():
 
 @needs_driver
 def test_hello(run):
-    assert run["hello"] == [1, 2, 2027, 0, run["boot"], 31]
+    assert run["hello"] == [1, 2, 2027, 0, run["boot"], 63]
     assert 0 <= run["boot"] < 2**31
 
 
