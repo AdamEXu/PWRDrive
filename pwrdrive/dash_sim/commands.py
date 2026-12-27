@@ -86,7 +86,7 @@ class CommandHandler:
         values = [parse_decimal(a) for a in args]
         if any(v is None for v in values):
             return None
-        if name == c.FSD_CLEAR:
+        if name in (c.FSD_CLEAR, c.FSD_ENGAGE):
             return () if not values else None
         if name == c.FSD_STANCE:
             return tuple(values) if len(values) == 1 and -100 <= values[0] <= 100 else None

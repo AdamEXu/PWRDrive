@@ -111,7 +111,7 @@ the other development tasks.
 
 ### Self-driving
 
-Turn it on with **T** or two presses of the trim wheel within 0.45 s. Turn it off with **T**, one
+Turn it on with **T**, two presses of the trim wheel within 0.45 s, or the dashboard. Turn it off with **T**, one
 press, or by driving: the stick takes over at 50% deflection at once, or above 15% after 0.1 s, and
 any drive key or controller stick at once. It is refused while the robot is disabled, during its
 AUTO routine, and when the robot has tipped over.

@@ -198,6 +198,7 @@ class FsdController:
         self.hands_on = False  # since a takeover or cancel the stick has not been centred
         self.firing = False  # the takeover rule's last answer
         self.driven_at = -1  # NT time of the last loop with `hands_on` while FSD was off, us
+        self.closed_at = -1  # and of the last one that ended with nothing for an engage to start
         self.engaged = False
         self.trip = Trip.NONE
         self.asked: Target | None = None  # as the dashboard sent it
@@ -283,6 +284,8 @@ class FsdController:
         if self.shown is not None and inp.t >= self.shown.until - EPS:
             self.shown = None
         self.drive = self._drive(inp)
+        if self.drive != Drive.HUMAN or not inp.inputs_ok:
+            self.closed_at = inp.nt_now
         if self.drive != before:
             if self.drive == Drive.PARKED:
                 self.offense = 0
@@ -303,15 +306,21 @@ class FsdController:
         return inp.driving if self.refuses else inp.cancel_pressed
 
     def _held(self, inp: Inputs, out: Step) -> bool:
-        """Whether a goal finds the robot in the driver's hands. It is then refused."""
+        """Whether a command finds the robot in the driver's hands. It is then refused."""
         if not (self.hands_on or inp.stick.active):
             return False
         out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
         return True
 
-    def _late(self, cmd: Command, out: Step) -> bool:
-        """Whether a goal is from before the driver last had the robot. It is then refused."""
-        if cmd.sent > self.driven_at:
+    def stale(self, sent: int, now: int) -> bool:
+        """Whether an `fsd.engage` is too old to act on, whatever the driver did since: it would
+        start the robot long after the tap, or was sent while it could not start anything."""
+        return sent <= self.closed_at or now - sent > c.ENGAGE_MAX_AGE_S * 1e6
+
+    def _late(self, cmd: Command, inp: Inputs, out: Step) -> bool:
+        """Whether a command is from before the driver last had the robot. It is then refused."""
+        stale = cmd.name == c.FSD_ENGAGE and self.stale(cmd.sent, inp.nt_now)
+        if cmd.sent > self.driven_at and not stale:
             return False
         out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
         return True
@@ -351,8 +360,8 @@ class FsdController:
         self.latch.clear()
         out.engaged = True
 
-    def _engage_own(self, out: Step) -> None:
-        self._engage(Trip.NONE, None, None, Source.OWN_CONTROL, out)
+    def _engage_own(self, out: Step, by: Source = Source.OWN_CONTROL) -> None:
+        self._engage(Trip.NONE, None, None, by, out)
 
     def _end(self, reason: Ended, out: Step) -> None:
         reached = self.target if reason == Ended.REACHED else None
@@ -390,8 +399,10 @@ class FsdController:
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             self._clear(inp, out)
             return Ack.APPLIED
-        if cmd.name != c.FSD_GOTO:
+        if cmd.name not in (c.FSD_GOTO, c.FSD_ENGAGE):
             raise ValueError(f"{cmd.name} is not an FSD command")
+        if cmd.name == c.FSD_ENGAGE and self.engaged:
+            return Ack.APPLIED
         if drive not in (Drive.FSD, Drive.HUMAN):
             return Ack.NOT_ALLOWED
         if drive == Drive.HUMAN and (not inp.inputs_ok or self._driven(inp)):
@@ -399,11 +410,13 @@ class FsdController:
             return Ack.NOT_ALLOWED
         if drive == Drive.HUMAN and self._held(inp, out):
             if self.pending is not None and self.pending.source == Source.CMD:
-                self.why = "a newer fsd.goto"
+                self.why = f"a newer {cmd.name}"
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             return Ack.NOT_ALLOWED
-        if self._late(cmd, out):
+        if self._late(cmd, inp, out):
             return Ack.NOT_ALLOWED
+        if cmd.name == c.FSD_ENGAGE:
+            return self._start_own(cmd.nonce, inp, out)
         asked = asked_for(cmd)
         target = self._fitted(asked)
         if drive == Drive.HUMAN:
@@ -462,18 +475,24 @@ class FsdController:
             if self._drive(inp) == Drive.HUMAN:
                 out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
             return
+        self._start_own(None, inp, out)
+
+    def _start_own(self, nonce: int | None, inp: Inputs, out: Step) -> int | None:
+        """Own play from HUMAN: at once, or None while an engage check decides it."""
         if self.pending is not None:
-            self.why = "the driver's own engage control"
+            self.why = "the driver's own engage control" if nonce is None else "a newer fsd.engage"
             self._answer_pending(Ack.NOT_ALLOWED, out)
         if self.refuses or self.check_driver:
-            self.pending = Pending(None, None, None, inp.t, self.loop)
-        else:
-            self._engage_own(out)
+            self.pending = Pending(nonce, None, None, inp.t, self.loop)
+            return None
+        self._engage_own(out, Source.OWN_CONTROL if nonce is None else Source.CMD)
+        return Ack.APPLIED
 
     def _check_pending(self, inp: Inputs, out: Step) -> None:
         p = self.pending
-        own = p.source == Source.OWN_CONTROL
-        ready = inp.planner_cycle and self.loop > p.read_loop and (own or not inp.stick.active)
+        own = p.asked is None
+        held = p.source == Source.CMD and inp.stick.active
+        ready = inp.planner_cycle and self.loop > p.read_loop and not held
         if ready and inp.t - p.read_at >= self.check_latency_s - EPS:
             if own:
                 self.why = self.planner.engage_check(None, Trip.NONE)
@@ -485,7 +504,7 @@ class FsdController:
                 return
             self._answer_pending(Ack.APPLIED, out)
             if own:
-                self._engage_own(out)
+                self._engage_own(out, p.source)
             else:
                 self._engage(Trip.GOTO_THEN_STOP, p.asked, p.target, p.source, out)
         elif inp.t - p.read_at >= c.ENGAGE_CHECK_S - EPS:
