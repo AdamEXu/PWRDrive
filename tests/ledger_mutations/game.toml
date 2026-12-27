@@ -108,15 +108,17 @@ breaks = "a bumper that hits an intake is taken for a part of the field"
 
 [[mutation]]
 row = "PHY-37"
-tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned"]
+tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes"]
 file = "pwrdrive/core/sim.py"
-old = '''            omega[i] = self._data.qvel[va + 3 : va + 6]'''
-new = '''            omega[i] = self._data.xmat[self._body_ids[i]].reshape(3, 3) @ self._data.qvel[va + 3 : va + 6]'''
-breaks = "the pinned defect changes: the pitch rate is turned into the world frame"
+old = '''            if not self._old:
+                qa = self._qpos_adr[i]'''
+new = '''            if False:
+                qa = self._qpos_adr[i]'''
+breaks = "the pitch rate is left in the robot's frame"
 
 [[mutation]]
 row = "PHY-37"
-tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned"]
+tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes"]
 file = "pwrdrive/core/sim.py"
 old = '''            omega[i] = self._data.qvel[va + 3 : va + 6]'''
 new = '''            omega[i, 2] = self._data.qvel[va + 5]'''

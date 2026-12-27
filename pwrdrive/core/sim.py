@@ -1864,7 +1864,8 @@ class Sim:
         The impact grader needs all three: the z because a BUMP landing is a horizontal
         normal where a planar closing speed is zero by construction, and the angular part
         because the intake sits 0.64 m ahead of the body, where pitching over a crest whips
-        its tip down at more than a metre per second the body centre never sees."""
+        its tip down at more than a metre per second the body centre never sees. MuJoCo has
+        the angular part in the body's frame, and ``match.rules = "old"`` leaves it there."""
         vel = np.zeros((self._n, 3))
         omega = np.zeros((self._n, 3))
         pos = np.zeros((self._n, 3))
@@ -1872,6 +1873,9 @@ class Sim:
             va = self._qvel_adr[i]
             vel[i] = self._data.qvel[va : va + 3]
             omega[i] = self._data.qvel[va + 3 : va + 6]
+            if not self._old:
+                qa = self._qpos_adr[i]
+                mujoco.mju_rotVecQuat(omega[i], omega[i].copy(), self._data.qpos[qa + 3 : qa + 7])
             pos[i] = self._data.xpos[self._body_ids[i]]
         return vel, omega, pos
 

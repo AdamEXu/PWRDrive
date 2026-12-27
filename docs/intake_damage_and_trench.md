@@ -456,7 +456,8 @@ This replaces the constants of 3.3. `match.rules = "old"` keeps those, with the 
 last physics step of a tick, and an intake that works on when destroyed, for recordings from then.
 
 **One hit.** The impulse is summed over every physics step of its first three ticks. By then a hit is
-over, and what still pushes is the robot leaning. Damage is
+over, and what still pushes is the robot leaning. `v_n` is the speed of the point that hits, pitching
+and turning included, and is the same at every heading (#56). Damage is
 
     ((v_n - 1.2) / (v_break - 1.2))^2 * min(1, J / (57 kg * v_break)),   0 below 1.2 m/s
 
@@ -490,9 +491,11 @@ which every hit was written down and nothing broke:
 | 3.0 | 4.7% [3.6, 5.8] |
 | 3.5 | 0.5% [0.1, 0.9] |
 
-Played as it is on 240 other seeds, 9.1% [7.6, 10.6] break in 2D. In 46 matches in MuJoCo, hits
-written down in the same way, it is 8.0% [4.7, 12.0], and 6.2% [3.6, 9.1] in 2D on the same seeds.
-One in 12 is 8.3%. Intervals are 95%, over matches.
+All of these were measured before #56, when the speed of a pitching robot was counted wrong at most
+headings. With that corrected, 240 matches of the 2D sim as it is (seeds 5000 to 5239) give **8.2%
+[6.8, 9.7]**, and 8.4% [7.0, 9.9] without the correction on the same seeds: 2.85 stays. One in 12 is
+8.3%. Before #56, 46 matches in MuJoCo, hits written down in the same way, gave 8.0% [4.7, 12.0],
+and 6.2% [3.6, 9.1] in 2D on the same seeds. Intervals are 95%, over matches.
 How hard they drive matters most: in 48 matches each, 0.7% [0, 1.7] at strength 0.2 and 19%
 [15, 24] at 1.0.
 

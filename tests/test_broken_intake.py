@@ -204,6 +204,43 @@ def hit(w, what, speed, phase, field="2026_v2", lean=0, rules="manual"):
     return float(w.frame.damage[0])
 
 
+def pitching_hit(w, heading, pitch, speed=2.4, compiled=True):
+    """The damage of a square hit on the side of a robot, made while the body pitches."""
+    ahead = np.array([math.cos(heading), math.sin(heading)])
+    middle = np.array([8.27, 4.03])
+    w.start((*(middle - 0.6 * ahead), heading), (*(middle + 1.1 * ahead), heading + math.pi / 2),
+            spare=1)  # fmt: skip
+    if not compiled:
+        w.sim.sim._fast = None
+    w.step(25)
+    go = (*(speed * ahead), 0.0)
+    for _ in range(60):
+        apart = np.hypot(*(w.frame.pose[1, :2] - w.frame.pose[0, :2]))
+        spin = (0.0, pitch if apart < 1.25 else 0.0, 0.0)
+        s = w.sim.sim
+        if isinstance(w.sim, MujocoSim):
+            at = s._qvel_adr[0]
+            s._data.qvel[at : at + 6] = *go, *spin
+        else:
+            s.bots.vel[0, 0], s.state.vel[0, 0], s.bots.spin[0, 0] = go, go, spin
+        if w.step(1, go).touch[0] & ROBOT:
+            break
+    assert w.frame.touch[0] & ROBOT
+    w.step(30, (*(-1.5 * ahead), 0.0))
+    return float(w.frame.damage[0])
+
+
+def test_a_hit_while_pitching_does_the_same_damage_at_every_heading(world):
+    level = pitching_hit(world, 0.0, 0.0)
+    for compiled in (True, False) if isinstance(world.sim, MujocoSim) else (True,):
+        for pitch in (-1.5, 1.5):
+            turns = [k * math.pi / 4 for k in range(8)]
+            got = [pitching_hit(world, turn, pitch, compiled=compiled) for turn in turns]
+            assert np.ptp(got) < 0.002, got
+            # The arm hits below the middle of the body, which a falling nose swings backwards.
+            assert got[0] < 0.75 * level if pitch > 0.0 else got[0] > 1.2 * level
+
+
 @pytest.mark.parametrize("what", ("wall", "robot"))
 def test_the_damage_is_that_of_the_hit_and_not_of_when_it_lands(world, what):
     middle = []
