@@ -104,8 +104,8 @@ def main() -> None:
         "--stick: our robot is driven by the flightstick (10f5:7055, F2 firmware, PC mode), read "
         "only and shared with the dashboard, instead of the simulated driver. A double press of "
         "the trim wheel (button 14) engages FSD's own play, as the dashboard's fsd.engage does, "
-        "and its fsd.goto engages a trip; one press of the wheel, the dashboard's fsd.cancel or the "
-        "stick (15% for 100 ms, 50% at once) takes FSD back. Rolling the wheel (axis 7) sets the stance. Axes "
+        "and its fsd.goto engages a trip; one press of the wheel, its fsd.cancel or the stick (15% "
+        "for 100 ms, 50% at once) takes FSD back. Rolling the wheel (axis 7) sets the stance. Axes "
         "and buttons are WPILib's, 0-based. The defaults are 2026Rebuilt's: forward -axis 1, "
         "left -axis 0, counter-clockwise -axis 2; no button drives (B5 and B6 re-zero heading).",
     )

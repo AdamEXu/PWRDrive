@@ -159,8 +159,8 @@ while engaged it is an errand. `fsd.clear` ends the trip and does nothing during
 two presses of the trim wheel do, and changes nothing while engaged. Unlike those it is refused (1)
 while the driver holds the stick and when it comes late, as [dash_sim.md](../../docs/dash_sim.md)
 has it. `fsd.cancel` hands the robot back as one press of the wheel does, and also calls off the
-engage that waits for the match after a reset. `/dash/path/meta` is not published. Self-driving itself steers
-by the exact robots, also where `/dash/robots` misses one or puts it elsewhere.
+engage that waits for the match after a reset. `/dash/path/meta` is not published. Self-driving
+itself steers by the exact robots, also where `/dash/robots` misses one or puts it elsewhere.
 
 `uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
 records the feed. `uv run python -m scripts.record_fsd_feed OUT.wpilog` records 90 s with
