@@ -207,6 +207,23 @@ def test_one_from_the_future_stops_and_blocks_no_later_start(bench, how):
     assert send(bench, (ENGAGE, bench.nt_now - 5_000))[0] == [OK] and bench.ctl.engaged
 
 
+@pytest.mark.parametrize("cmd", [ENGAGE, GOTO])
+@pytest.mark.parametrize(("stop", "go", "engaged"), [
+    (50_000, 50_000, False), (50_000, 49_999, False), (50_000, 50_001, True),
+    (50_000, -5_000, False), (-5_000, 50_000, True),
+])  # fmt: skip
+def test_two_taps_with_clocks_ahead_in_one_loop(bench, cmd, stop, go, engaged):
+    now = bench.nt_now
+    acks, _ = send(bench, (CANCEL, now + stop), (cmd, now + go))
+    assert acks == [OK, OK if engaged else NO] and bench.ctl.engaged == engaged
+
+
+def test_a_cancel_read_with_a_start_from_the_future_stops_it(bench):
+    now = bench.nt_now
+    acks, _ = send(bench, (ENGAGE, now + 60_000_000), (CANCEL, now - 5_000))
+    assert acks[1] == OK and not bench.ctl.engaged
+
+
 def test_a_start_from_the_future_can_be_stopped(bench):
     send(bench, (ENGAGE, bench.nt_now + 60_000_000))
     bench.run(0.1)

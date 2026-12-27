@@ -297,6 +297,7 @@ class FsdController:
         if self.engaged:
             self.on_at = inp.nt_now
         self.read_at = inp.nt_now
+        self.stopped_at = min(self.stopped_at, inp.nt_now)
         if self.drive != before:
             if self.drive == Drive.PARKED:
                 self.offense = 0
@@ -338,7 +339,8 @@ class FsdController:
         return True
 
     def _begin(self, cmd: Command, inp: Inputs) -> None:
-        self.began_at = min(cmd.sent, inp.nt_now) - 1
+        ahead = cmd.sent > inp.nt_now
+        self.began_at = self.read_at if ahead else cmd.sent - 1
 
     def _begin_own(self) -> bool:
         """False if an `fsd.cancel` of this loop may be newer than the driver's engage."""
@@ -351,11 +353,10 @@ class FsdController:
 
     def _cancel(self, cmd: Command, inp: Inputs, out: Step) -> Ack:
         """What the driver's own cancel control does, as of when the command was sent."""
-        sent = min(cmd.sent, inp.nt_now)
-        self.stopped_at = max(self.stopped_at, sent)
+        self.stopped_at = max(self.stopped_at, cmd.sent)
         if not (self.engaged or self.pending is not None or self.waiting):
             return Ack.APPLIED
-        if sent <= self.began_at:
+        if cmd.sent <= self.began_at:
             return Ack.NOT_ALLOWED
         out.cancelled = True
         if self.pending is not None:
@@ -364,7 +365,7 @@ class FsdController:
         if self.engaged:
             self._end(Ended.DRIVER_TAKEOVER, out)
             out.takeover = True
-        self.on_at = min(self.on_at, sent)
+        self.on_at = min(self.on_at, cmd.sent)
         if not inp.stick.centred:
             self.hands_on, self.driven_at = True, inp.nt_now
         return Ack.APPLIED

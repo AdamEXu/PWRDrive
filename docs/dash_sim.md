@@ -74,7 +74,8 @@ While FSD is off it is answered 0 and changes nothing, whoever or whatever has t
 - It counts from when it was sent, not read. An `fsd.engage` or `fsd.goto` sent no later is refused
   (1) if it is read after the cancel, and one sent later engages, also when both are read in one
   loop. A cancel sent since the last loop also stops the driver's own engage of this loop.
-- A timestamp in the future counts as the time the command is read. If the server's clock went back,
+- A cancel with a timestamp in the future stops FSD and blocks nothing read in a later loop. If a
+  start has one, any cancel sent since the loop before it stops it. If the server's clock went back,
   any cancel stops the FSD that was on.
 - With the stick centred FSD can start again at once. If it is not centred, the dashboard has to
   wait until it has been, and two presses of the wheel engage at once.
