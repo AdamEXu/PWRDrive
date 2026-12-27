@@ -8,7 +8,7 @@ import secrets
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -320,6 +320,7 @@ class SimRobot:
         if yields and any(cmd.name == c.FSD_GOTO for cmd in fsd_cmds):
             # Unlike a person on a stick, the simulated driver lets go for the dashboard.
             self.sticks.hands_off_until = t + c.ENGAGE_CHECK_S
+            fsd_cmds = [replace(cmd, sent=ntcore._now()) for cmd in fsd_cmds]
         stick = self._stick(t, intent) if self.live is None else self.live()
         trim = Trim()
         if self.live is not None and self.caps & c.CAP_FSD:
@@ -347,6 +348,8 @@ class SimRobot:
             engage_checked=trim.engage,
             cancel_pressed=trim.cancel,
             stance_nudge=trim.stance,
+            # Not `now`, a deadline that falls behind the clock of `Command.sent` in late loops.
+            nt_now=ntcore._now(),
         )
         before = self.fsd.drive
         step = self.fsd.step(inp, fsd_cmds)
@@ -413,7 +416,7 @@ class SimRobot:
         acks, fsd_cmds = [], []
         for v in self.pub.cmd.readQueue():
             cmd = list(v.value)
-            checked = self.commands.check(cmd, self.o.autos)
+            checked = self.commands.check(cmd, self.o.autos, v.time)
             if isinstance(checked, Command) and checked.name == c.AUTO_SELECT:
                 drive = self.fsd.drive if self.drive is not None else None
                 if drive == Drive.PARKED:

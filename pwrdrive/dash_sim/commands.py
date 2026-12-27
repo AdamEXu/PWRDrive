@@ -37,6 +37,7 @@ class Command:
     nonce: int
     name: str
     args: tuple  # parsed: auto name, or ints in wire units
+    sent: int = 0  # NT server time, us
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,8 +56,11 @@ class CommandHandler:
         self.field = field
         self.seen: set[int] = set()
 
-    def check(self, cmd: Sequence[str], auto_options: Sequence[str]) -> Command | list[int]:
-        """The command with its arguments parsed, or the [nonce, result] that answers it."""
+    def check(
+        self, cmd: Sequence[str], auto_options: Sequence[str], sent: int = 0
+    ) -> Command | list[int]:
+        """The command with its arguments parsed, or the [nonce, result] that answers it. `sent`:
+        the value's NT timestamp."""
         nonce = _parse_nonce(cmd[1]) if len(cmd) > 1 else NO_NONCE
         boot_id = parse_decimal(cmd[0]) if cmd else None
         if len(cmd) < 3 or nonce == NO_NONCE or boot_id is None:
@@ -73,7 +77,7 @@ class CommandHandler:
         parsed = self._arguments(name, args, auto_options)
         if parsed is None:
             return [nonce, Ack.BAD_ARGUMENTS]
-        return Command(nonce, name, parsed)
+        return Command(nonce, name, parsed, sent)
 
     def _arguments(self, name: str, args: list[str], auto_options: Sequence[str]) -> tuple | None:
         if name == AUTO_SELECT:

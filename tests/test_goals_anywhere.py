@@ -411,7 +411,7 @@ def test_a_stream_of_goals_does_not_take_the_robot_from_a_held_stick(stick, ever
         goals = [("fsd.goto", 1400 + k % 50, 500)] if k % every == 0 else []
         bench.loop(stick=stick, cmds=goals)
         assert not bench.ctl.engaged, k
-    assert {a[1] for _, a in bench.acks} == {Ack.APPLIED}
+    assert {a[1] for _, a in bench.acks} == {Ack.NOT_ALLOWED}
     bench.run(0.5)
     assert not bench.ctl.engaged
     bench.loop(cmds=[("fsd.goto", 1200, 500)])
@@ -433,7 +433,7 @@ def test_a_takeover_among_a_stream_of_goals_is_in_time_and_lasts(stick, loops, e
         assert not bench.ctl.engaged
 
 
-def test_the_drivers_own_engage_starts_at_once_with_the_stick_held_and_goes_to_the_last_goal():
+def test_the_drivers_own_engage_starts_at_once_with_the_stick_held():
     bench = Bench(refuses=False)
     stick = Stick(0.3, 0.0)
     bench.run(0.2, stick=stick)
@@ -443,19 +443,7 @@ def test_the_drivers_own_engage_starts_at_once_with_the_stick_held_and_goes_to_t
     assert bench.ctl.engaged
     bench.loop(stick=stick)
     assert not bench.ctl.engaged and bench.ctl.ended == Ended.DRIVER_TAKEOVER
-    bench.loop(stick=stick, cmds=[("fsd.goto", 1300, 500)])
-    bench.loop(stick=stick, cmds=[("fsd.goto", 1200, 500)])
     bench.loop(stick=stick, engage=True)
-    v = bench.ctl.value()
-    assert bench.ctl.engaged and (v.trip, v.x_cm) == (Trip.ERRAND, 1200)
-
-
-def test_a_goal_sent_while_the_stick_was_held_is_forgotten_when_it_is_let_go():
-    bench = Bench(refuses=False)
-    bench.run(0.2, stick=Stick(0.3, 0.0))
-    bench.loop(stick=Stick(0.3, 0.0), cmds=[("fsd.goto", 1300, 500)])
-    bench.loop()
-    bench.loop(engage=True)
     assert bench.ctl.engaged and bench.ctl.value().trip == Trip.NONE
 
 
@@ -468,13 +456,13 @@ def test_a_yank_while_an_engage_is_pending_cancels_it(stick):
     assert not bench.ctl.engaged and [a for _, a in bench.acks] == [[81, Ack.NOT_ALLOWED]]
 
 
-def test_a_goal_kept_while_the_stick_is_held_takes_the_place_of_a_pending_one():
+def test_a_goal_refused_for_a_held_stick_still_cancels_a_pending_one():
     bench = Bench(refuses=False, latency=0.1)
     bench.loop(cmds=[("fsd.goto", 1400, 500)])
     bench.loop(stick=Stick(0.3, 0.0), cmds=[("fsd.goto", 1200, 500)])
     bench.run(0.5)
     assert not bench.ctl.engaged
-    assert [a[1] for _, a in bench.acks] == [Ack.NOT_ALLOWED, Ack.APPLIED]
+    assert [a[1] for _, a in bench.acks] == [Ack.NOT_ALLOWED, Ack.NOT_ALLOWED]
 
 
 def test_an_engage_with_a_driving_button_held_is_handed_over():
@@ -504,12 +492,14 @@ def test_the_option_to_check_the_drivers_own_engage_is_kept():
 def test_on_the_dash_sim_a_held_stick_keeps_the_robot_from_a_stream_of_goals(deflection, every):
     with StickRig(seed=3) as r:
         r.loop(12, y=-deflection)
+        sent = len(range(0, 100, every))
         for k in range(100):
             if k % every == 0:
                 r.send(c.FSD_GOTO, 800 + k % 50, 500)
             r.loop(y=-deflection)
             assert not r.robot.fsd.engaged and r.robot.drive == Drive.HUMAN, k
-        assert set(a for _, a in r.acks()) == {Ack.APPLIED} and r.refusals() == []
+        assert r.acks() == [(n + 1, Ack.NOT_ALLOWED) for n in range(sent)]
+        assert r.refusals() == [(n + 1, Ack.NOT_ALLOWED, c.Source.CMD) for n in range(sent)]
 
 
 @pytest.mark.build("box")
@@ -524,14 +514,16 @@ def test_in_the_app_a_held_stick_keeps_the_robot(b, deflection, every, engaged):
     b.run(6)
     for k in range(100):
         if k % every == 0:
-            assert b.send("fsd.goto", 800 + k % 50, 500) == [Ack.APPLIED]
+            assert b.send("fsd.goto", 800 + k % 50, 500) == [Ack.NOT_ALLOWED]
         else:
             b.run()
         assert not b.engaged and b.drive == Drive.HUMAN, k
-    assert b.refusals() == [] and b.m.state.robot_last_controls[0, 0] > 0.3
+    sent = len(range(0, 100, every))
+    assert b.refusals() == [(n + 1, Ack.NOT_ALLOWED, c.Source.CMD) for n in range(sent)]
+    assert b.m.state.robot_last_controls[0, 0] > 0.3
     b.m.switch.toggle()
     b.run()
-    assert b.engaged and b.fsd.trip == Trip.ERRAND
+    assert b.engaged and b.fsd.trip == Trip.NONE
     b.run(6)
     assert not b.engaged
     b.m.stick.axes[1] = 0.0
