@@ -202,7 +202,7 @@ class DashFeed:
         """The commands for self-driving that came since the last tick. The rest is answered."""
         out = []
         for v in self.cmd.readQueue():
-            checked = self.commands.check(list(v.value), ())
+            checked = self.commands.check(list(v.value), (), v.time)
             if isinstance(checked, Command) and checked.name in c.FSD_COMMANDS:
                 out.append(checked)
             elif isinstance(checked, Command):
@@ -222,7 +222,7 @@ class DashFeed:
         for ack in (*self.acks, *step.acks):
             self.ack.set(ack, now)
         self.acks = []
-        for reason, source in step.refusals:
+        for reason, source in step.refusals if self.caps & c.CAP_REFUSALS else ():
             if self.refusal is None:
                 self.refusal = self._raw(c.FSD_REFUSAL)
             self.refusals = (self.refusals + 1) % 256
