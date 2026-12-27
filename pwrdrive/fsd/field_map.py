@@ -20,6 +20,7 @@ ROOM_WITHIN = 0.5  # m a given point with less room than STAND is moved to have 
 SQUARE = 0.55  # m from the centre to each side: with less it jams, and trenches have 0.57
 TIGHT = 0.2  # m from room for that at which it still stops with less
 NOBODY = np.zeros((0, 2))
+CLOSED = 25.0  # a metre where the robot does not fit
 OUTSIDE = 1  # cell kinds
 STRUCTURE = 2
 BUMP = 3
@@ -120,7 +121,7 @@ def _static_cost(clear, kind):
             elif kind[i, j] == BUMP:
                 out[i, j] = 40.0
             elif c < 0.48:
-                out[i, j] = 25.0
+                out[i, j] = CLOSED
             else:
                 out[i, j] = 1.0 + 2.5 * max(0.0, (0.85 - c) / 0.37) ** 2
     return out
@@ -303,7 +304,7 @@ class FieldMap:
         data = mujoco.MjData(model)
         mujoco.mj_kinematics(model, data)
         solid, bumps, self.roofs = [], [], []
-        spans, legs = {}, {}
+        spans, legs, posts = {}, {}, {}
         for g in range(model.ngeom):
             name = model.geom(g).name
             if model.geom_bodyid[g] != 0 or model.geom_type[g] != mujoco.mjtGeom.mjGEOM_BOX:
@@ -319,6 +320,8 @@ class FieldMap:
                 spans.setdefault(trench, []).append(rect)
             elif c[2] - e[2] < 0.5 and c[2] + e[2] > 0.05:
                 (bumps if name.startswith("bump") else solid).append(rect)
+                if "_upright_" in name:
+                    posts.setdefault(name.split("_upright_")[0], []).append(rect)
                 if "_leg_" in name:
                     legs.setdefault(trench, []).append(rect)
         self.trenches = [_lane(spans[k], legs[k]) for k in spans]
@@ -340,6 +343,16 @@ class FieldMap:
         self.nx, self.ny = math.ceil(self.length / CELL), math.ceil(self.width / CELL)
         self.clear, self.kind = _grids(self.rects, self.n_solid, self.nx, self.ny)
         self.static = _static_cost(self.clear, self.kind)
+        # Between a tower's posts and the wall a robot fits, but it cannot turn there, and its shots
+        # hit the rungs.
+        self.behind_posts = []
+        for pair in posts.values():
+            (x0, y0), (x1, y1) = np.min(pair, axis=0)[:2], np.max(pair, axis=0)[2:]
+            low = x0 < self.length / 2.0
+            self.behind_posts.append((0.0, y0, x1, y1) if low else (x0, y0, self.length, y1))
+            i = slice(0, int(x1 / CELL)) if low else slice(int(x0 / CELL) + 1, None)
+            j = slice(int(y0 / CELL), int(y1 / CELL) + 1)
+            self.static[i, j] = np.maximum(self.static[i, j], CLOSED)
         self.roomy = self.clear >= STAND
         free, passable = self.clear >= FITS, self.kind != STRUCTURE
         part = parts(free, passable)
