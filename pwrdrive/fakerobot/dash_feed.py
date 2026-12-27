@@ -35,7 +35,9 @@ from pwrdrive.dash_sim.record import Recorder, info
 from pwrdrive.fakerobot.robot_sight import RobotSight
 
 CAPS = c.CAP_ROBOTS
-FSD_CAPS = CAPS | c.CAP_FSD | c.CAP_FSD_CMD | c.CAP_REFUSALS | c.CAP_FSD_ENGAGE
+FSD_CAPS = (
+    CAPS | c.CAP_FSD | c.CAP_FSD_CMD | c.CAP_REFUSALS | c.CAP_FSD_ENGAGE | c.CAP_FSD_CANCEL
+)
 PRE_MATCH, AUTO, TELEOP, POST_MATCH = range(4)  # State.match.match_state
 PLANNED = (c.Drive.HUMAN, c.Drive.FSD, c.Drive.AUTO)
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}

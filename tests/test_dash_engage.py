@@ -211,7 +211,7 @@ def test_the_checks_every_command_goes_through():
 
 
 def test_the_capability_bit():
-    assert c.CAP_FSD_ENGAGE == 32 and c.CAPS_ALL == 63
+    assert c.CAP_FSD_ENGAGE == 32 and c.CAPS_ALL & 32
     assert FSD_CAPS & c.CAP_FSD_ENGAGE and not CAPS & c.CAP_FSD_ENGAGE
 
 

@@ -64,6 +64,7 @@ class Rules(FsdController):
             return super()._apply(cmd, inp, out)
         if self._held(inp, out) or self._late(cmd, inp, out):
             return Ack.NOT_ALLOWED
+        self._begin(cmd, inp)
         asked = asked_for(cmd)
         self._engage(Trip.GOTO_THEN_STOP, asked, self._fitted(asked), Source.CMD, out)
         return Ack.APPLIED
@@ -239,6 +240,7 @@ class Switch:
         again = self.wanted and base == Drive.HUMAN and int(state.match.match_state) != PRE_MATCH
         engage = trim.engage or again or (self.asked and not rules.engaged)
         cancel = trim.cancel or self.called_off or (self.asked and rules.engaged)
+        rules.waiting = self.wanted
         self.wanted = self.wanted and not (again or engage)
         tipped = self.pilot.tipped(state)
         self.routes.state = state
@@ -259,6 +261,7 @@ class Switch:
         self.asked = self.interrupted = self.called_off = False
         commands = self.inbox()
         self.step = rules.step(inputs, commands)
+        self.wanted = self.wanted and not self.step.cancelled
         held = (rules.hands_on or inputs.stick.active) and (self.step.engaged or not rules.engaged)
         goal = any(cmd.name == c.FSD_GOTO for cmd in commands)
         self._tell(base, tipped, cancel, held, goal)
@@ -284,11 +287,14 @@ class Switch:
         """`held`: the commands of this tick found the robot in the driver's hands. `goal`: one
         of them was a goal."""
         if self.step.ended is not None:
-            why = "you switched it off" if cancel else WHY[self.step.ended]
+            why = ("you switched it off" if cancel
+                   else "the dashboard switched it off" if self.step.cancelled
+                   else WHY[self.step.ended])  # fmt: skip
             self.said.append(f"self-driving OFF: {why}")
         if self.step.refusals and not cancel:
             if base == Drive.HUMAN and not tipped:
                 why = ("you are driving, centre the stick first" if held
+                       else "the dashboard switched it off" if self.step.cancelled
                        else "it was sent before you took over or cancelled" if goal
                        else "the dashboard's command came too late")  # fmt: skip
                 self.said.append(f"{'goal' if goal else 'self-driving'} refused: {why}")
