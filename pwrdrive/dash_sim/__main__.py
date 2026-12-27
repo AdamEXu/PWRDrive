@@ -73,7 +73,7 @@ def main() -> None:
     p.add_argument(
         "--check-driver-engage",
         action="store_true",
-        help="run the engage check before the driver's own engage control too (version 3 on "
+        help="run the engage check before the driver's own engage control (version 3 on "
         "2026 fails it on most first plans, so FSD stretches then often do not start)",
     )
     p.add_argument(
@@ -103,7 +103,7 @@ def main() -> None:
         "flightstick",
         "--stick: our robot is driven by the flightstick (10f5:7055, F2 firmware, PC mode), read "
         "only and shared with the dashboard, instead of the simulated driver. A double press of "
-        "the trim wheel (button 14) engages FSD's own play behind fsd.goto's engage check, and "
+        "the trim wheel (button 14) engages FSD's own play, and "
         "the dashboard's fsd.goto engages a trip; one press of the wheel or the stick (15% for "
         "100 ms, 50% at once) takes FSD back. Rolling the wheel (axis 7) sets the stance. Axes "
         "and buttons are WPILib's, 0-based. The defaults are 2026Rebuilt's: forward -axis 1, "

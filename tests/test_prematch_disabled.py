@@ -20,7 +20,7 @@ import pwrdrive.app.cli as cli
 from pwrdrive.app.cli import _build_auton_sources, _build_sources, _controls_from_sources
 from pwrdrive.config import load_config
 from pwrdrive.config.models import Config, MatchConfig
-from pwrdrive.core.match import FULL_MATCH_DURATION, TICK_HZ
+from pwrdrive.core.match import FULL_MATCH_DURATION, PAUSE_DURATION, TICK_HZ
 from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Drive
@@ -162,7 +162,7 @@ def test_the_feed_through_a_whole_match(tmp_path):
 
         run(20)
         sim.start_match()
-        run(round(FULL_MATCH_DURATION * TICK_HZ) + 20)
+        run(round((FULL_MATCH_DURATION + PAUSE_DURATION) * TICK_HZ) + 20)
     assert seen == {
         PRE: [Drive.PARKED], AUTO: [Drive.AUTO], TELEOP: [Drive.HUMAN], POST: [Drive.PARKED]
     }  # fmt: skip

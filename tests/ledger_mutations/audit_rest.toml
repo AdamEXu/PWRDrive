@@ -1635,11 +1635,10 @@ tests = [
 ]
 file = "pwrdrive/app/replay.py"
 old = '''
-        rgb = hud.render(rgb, state, alliance_names)
-        return rgb
+        return hud.render_surface(renderer.render(), state, alliance_names)
 '''
 new = '''
-        return rgb
+        return hud._surface(renderer.render())
 '''
 breaks = "the replay has no HUD"
 
@@ -1666,10 +1665,10 @@ tests = [
 ]
 file = "pwrdrive/app/replay.py"
 old = '''
-        rgb = hud.render(rgb, state, alliance_names)
+        return hud.render_surface(renderer.render(), state, alliance_names)
 '''
 new = '''
-        rgb = hud.render(rgb, state, alliance_names[::-1])
+        return hud.render_surface(renderer.render(), state, alliance_names[::-1])
 '''
 breaks = "the HUD of a replay gives every robot the other end's alliance colour"
 

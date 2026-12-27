@@ -80,7 +80,7 @@ tests = [
   "tests/test_protrusion_collision.py::test_field_solids_match_the_manifest",
   "tests/test_protrusion_collision.py::test_first_contact_is_the_expected_one_at_speed[trench_leg_bottom]",
 ]
-file = "pwrdrive/core/model.py"
+file = "pwrdrive/core/field_plan.py"
 old = '''
         if hi - lo < 0.02:
 '''

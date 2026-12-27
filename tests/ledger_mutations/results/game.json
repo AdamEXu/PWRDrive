@@ -12,15 +12,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:84: assert 0.10 < credit[0] < 0.20, \"about 100 N s after two ticks\"",
-     "message": "AssertionError: about 100 N s after two ticks\nassert 0.1 < np.float32(0.0)"
+     "line": "tests/test_gap_core.py:84: assert np.all(credit[:3] > 0.0), \"it comes in over three ticks\"",
+     "message": "AssertionError: it comes in over three ticks\nassert np.False_\n +  where np.False_ = <function all at 0x1049bcbf0>(array([0.1371032, 0.       , 0.       ], dtype=float32) > 0.0)\n +    where <function all at 0x1049bcbf0> = np.all"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.2
+   "seconds": 34.9
   },
   {
    "key": "bc63cdcf854fec0a",
@@ -33,15 +33,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:92: assert len(hits.seen) == 2 and int(s.robot_intake_impacts[0]) == 2, \"a new contact, a new hit\"",
+     "line": "tests/test_gap_core.py:91: assert len(hits.seen) == 2 and int(s.robot_intake_impacts[0]) == 2, \"a new contact, a new hit\"",
      "message": "AssertionError: a new contact, a new hit\nassert (1 == 2)\n +  where 1 = len([(0, -1, 2.1052631578947367, State(schema='STATE_SCHEMA_V7', tick=73, sim_time=1.46, match=MatchStateBlock(running=Fal...uel_vel=array([], shape=(0, 3), dtype=float32), fuel_state=array([], dtype=uint8), fuel_owner=array([], dtype=int16)))])\n +    where [(0, -1, 2.1052631578947367, State(schema='STATE_SCHEMA_V7', tick=73, sim_time=1.46, match=MatchStateBlock(running=Fal...uel_vel=array([], shape=(0, 3), dtype=float32), fuel_state=array([], dtype=uint8), fuel_owner=array([], dtype=int16)))] = <test_gap_core.Hits object a"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.7
+   "seconds": 34.8
   },
   {
    "key": "e66d645a7eb9b695",
@@ -54,15 +54,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:99: assert sorted(h[:2] for h in hits.seen) == [(0, 1), (0, 2)]",
+     "line": "tests/test_gap_core.py:98: assert sorted(h[:2] for h in hits.seen) == [(0, 1), (0, 2)]",
      "message": "AssertionError: assert [(0, 1)] == [(0, 1), (0, 2)]\n  \n  Right contains one more item: (0, 2)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 2.3
+   "seconds": 35.0
   },
   {
    "key": "62bd08ac006a7ed8",
@@ -75,18 +75,18 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:86: assert np.all(credit[30:] == 0.0), \"leaning on costs nothing more\"",
-     "message": "AssertionError: leaning on costs nothing more\nassert np.False_\n +  where np.False_ = <function all at 0x104171130>(array([0.2577424 , 0.2577424 , 0.25774193, 0.25774288, 0.25774193,\\n       0.25774193, 0.25774193, 0.25774288, 0.257741...4384, 0.25774002,\\n       0.25774384, 0.25774384, 0.25774002, 0.25774384, 0.25774002,\\n       0.25774384], dtype=float32) == 0.0)\n +    where <function all at 0x104171130> = np.all"
+     "line": "tests/test_gap_core.py:85: assert np.all(credit[3:] == 0.0), \"leaning on costs nothing more\"",
+     "message": "AssertionError: leaning on costs nothing more\nassert np.False_\n +  where np.False_ = <function all at 0x106bc9fb0>(array([0.08827573, 0.18024209, 0.08827573, 0.18024212, 0.08827573,\\n       0.        , 0.        , 0.        , 0.      ... 0.        , 0.        , 0.        , 0.        ,\\n       0.        , 0.        , 0.        , 0.        ], dtype=float32) == 0.0)\n +    where <function all at 0x106bc9fb0> = np.all"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.2
+   "seconds": 51.8
   },
   {
-   "key": "cc472647421133ca",
+   "key": "ccdbe3431536fa70",
    "row": "PHY-37",
    "file": "pwrdrive/core/sim.py",
    "breaks": "the impulse of a contact is not added up over its ticks",
@@ -96,18 +96,18 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:84: assert 0.10 < credit[0] < 0.20, \"about 100 N s after two ticks\"",
-     "message": "AssertionError: about 100 N s after two ticks\nassert 0.1 < np.float32(0.0)"
+     "line": "tests/test_gap_core.py:84: assert np.all(credit[:3] > 0.0), \"it comes in over three ticks\"",
+     "message": "AssertionError: it comes in over three ticks\nassert np.False_\n +  where np.False_ = <function all at 0x102075af0>(array([0.1371032, 0.       , 0.       ], dtype=float32) > 0.0)\n +    where <function all at 0x102075af0> = np.all"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.1
+   "seconds": 52.5
   },
   {
-   "key": "b1dacf10f833718a",
+   "key": "2938e81230da9fa1",
    "row": "PHY-37",
    "file": "pwrdrive/core/sim.py",
    "breaks": "a hit is credited in full at its first tick instead of with its impulse",
@@ -117,15 +117,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:84: assert 0.10 < credit[0] < 0.20, \"about 100 N s after two ticks\"",
-     "message": "AssertionError: about 100 N s after two ticks\nassert np.float32(0.25774223) < 0.2"
+     "line": "tests/test_gap_core.py:84: assert np.all(credit[:3] > 0.0), \"it comes in over three ticks\"",
+     "message": "AssertionError: it comes in over three ticks\nassert np.False_\n +  where np.False_ = <function all at 0x106344e30>(array([0.3067346, 0.       , 0.       ], dtype=float32) > 0.0)\n +    where <function all at 0x106344e30> = np.all"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.2
+   "seconds": 52.1
   },
   {
    "key": "95c5af41f545cd71",
@@ -138,15 +138,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:107: assert len(hits.seen) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x1122b3050>.seen"
+     "line": "tests/test_gap_core.py:106: assert len(hits.seen) == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x13a9255b0>.seen"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 3.3
+   "seconds": 39.4
   },
   {
    "key": "27f61fb444836a9d",
@@ -159,15 +159,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:107: assert len(hits.seen) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x11737de80>.seen"
+     "line": "tests/test_gap_core.py:106: assert len(hits.seen) == 1",
+     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x128ff95e0>.seen"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 3.7
+   "seconds": 39.4
   },
   {
    "key": "e3eb3a66f4df8297",
@@ -180,15 +180,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:133: assert [h[:2] for h in hits.seen] == [(0, 1)]",
+     "line": "tests/test_gap_core.py:132: assert [h[:2] for h in hits.seen] == [(0, 1)]",
      "message": "AssertionError: assert [] == [(0, 1)]\n  \n  Right contains one more item: (0, 1)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 5.0
+   "seconds": 39.6
   },
   {
    "key": "53e46c7e9ca8fbe0",
@@ -201,15 +201,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:143: assert [h[:2] for h in hits.seen] == [(0, 1)]",
+     "line": "tests/test_gap_core.py:142: assert [h[:2] for h in hits.seen] == [(0, 1)]",
      "message": "AssertionError: assert [] == [(0, 1)]\n  \n  Right contains one more item: (0, 1)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 5.7
+   "seconds": 38.7
   },
   {
    "key": "b831ba18fea83b51",
@@ -222,18 +222,18 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:112: assert s.robot_intake_damage == pytest.approx([0.456, 0.0], abs=0.01)",
-     "message": "AssertionError: assert array([0.2552...dtype=float32) == approx([0.456..., 0.0 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 0.20101682841777802\n  Max relative difference: 1.0\n  Index | Obtained   | Expected    \n  0     | 0.25521708 | 0.456 \u00b1 0.01\n  1     | 0.20101683 | 0.0 \u00b1 0.01"
+     "line": "tests/test_gap_core.py:111: assert s.robot_intake_damage == pytest.approx([damage, 0.0], abs=0.01)",
+     "message": "AssertionError: assert array([0.    ...dtype=float32) == approx([0.212..., 0.0 \u00b1 0.01])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 0.21199999749660492\n  Max relative difference: inf\n  Index | Obtained   | Expected    \n  0     | 0.0        | 0.212 \u00b1 0.01\n  1     | 0.21172872 | 0.0 \u00b1 0.01"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 2.7
+   "seconds": 38.0
   },
   {
-   "key": "5ae88489c361721f",
+   "key": "d6d8b7c7e1b1cec6",
    "row": "PHY-37",
    "file": "pwrdrive/core/sim.py",
    "breaks": "roller on roller damages one of the two intakes",
@@ -243,15 +243,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:123: assert sorted(h[:2] for h in hits.seen) == [(0, 1), (1, 0)], \"roller on roller: both pay\"",
+     "line": "tests/test_gap_core.py:122: assert sorted(h[:2] for h in hits.seen) == [(0, 1), (1, 0)], \"roller on roller: both pay\"",
      "message": "AssertionError: roller on roller: both pay\nassert [(0, 1)] == [(0, 1), (1, 0)]\n  \n  Right contains one more item: (1, 0)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 4.8
+   "seconds": 38.4
   },
   {
    "key": "fdb5fd776fc60e7a",
@@ -264,57 +264,57 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:99: assert sorted(h[:2] for h in hits.seen) == [(0, 1), (0, 2)]",
+     "line": "tests/test_gap_core.py:98: assert sorted(h[:2] for h in hits.seen) == [(0, 1), (0, 2)]",
      "message": "AssertionError: assert [(0, -1), (0, -1)] == [(0, 1), (0, 2)]\n  \n  At index 0 diff: (0, -1) != (0, 1)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 2.4
+   "seconds": 38.1
   },
   {
-   "key": "98f1a431c8696c5b",
+   "key": "e50dfd8c9c9e9553",
    "row": "PHY-37",
    "file": "pwrdrive/core/sim.py",
-   "breaks": "the pinned defect changes: the pitch rate is turned into the world frame",
+   "breaks": "the pitch rate is left in the robot's frame",
    "result": "CAUGHT",
    "reason": "",
    "tests": {
-    "tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned": {
+    "tests/test_gap_core.py::test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:174: assert counted == pytest.approx([1.47, 1.86], abs=0.06)",
-     "message": "AssertionError: assert [1.4736842105...2456140350878] == approx([1.47 ... 1.86 \u00b1 0.06])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.5617543859649123\n  Max relative difference: 0.4327027027027027\n  Index | Obtained           | Expected   \n  1     | 1.2982456140350878 | 1.86 \u00b1 0.06"
+     "line": "tests/test_gap_core.py:189: assert closing == pytest.approx(struck[-1], abs=0.04)",
+     "message": "AssertionError: assert 1.8245614035087718 == 1.2228043315595107 \u00b1 0.04\n  \n  comparison failed\n  Obtained: 1.8245614035087718\n  Expected: 1.2228043315595107 \u00b1 0.04"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.3
+   "seconds": 38.0
   },
   {
-   "key": "f562eb288ef2a004",
+   "key": "3d51ad17613a0127",
    "row": "PHY-37",
    "file": "pwrdrive/core/sim.py",
    "breaks": "the arm's whip over the crest is not counted",
    "result": "CAUGHT",
    "reason": "",
    "tests": {
-    "tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned": {
+    "tests/test_gap_core.py::test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:168: assert len(hits.seen) == 1",
-     "message": "AssertionError: assert 0 == 1\n +  where 0 = len([])\n +    where [] = <test_gap_core.Hits object at 0x1060045c0>.seen"
+     "line": "tests/test_gap_core.py:183: assert hits.seen, \"the crossing was no hit\"",
+     "message": "AssertionError: the crossing was no hit\nassert []\n +  where [] = <test_gap_core.Hits object at 0x105afcb30>.seen"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.1
+   "seconds": 38.1
   },
   {
    "key": "447d880d5b2e723d",
@@ -327,15 +327,15 @@
     "tests/test_gap_core.py::test_extake_event_is_emitted": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:225: assert told == seen and [(tick, robot) for tick, robot, _ in told] == [(0, 0), (0, 1)]",
+     "line": "tests/test_gap_core.py:240: assert told == seen and [(tick, robot) for tick, robot, _ in told] == [(0, 0), (0, 1)]",
      "message": "AssertionError: assert ([(0, 0, 6)] == [(0, 0, 6), (0, 1, 9)]\n  \n  Right contains one more item: (0, 1, 9)\n  Use -v to get more diff)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.7
+   "seconds": 38.3
   },
   {
    "key": "7c57944c89749101",
@@ -348,15 +348,15 @@
     "tests/test_gap_core.py::test_extake_event_is_emitted": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:211: assert told == seen, \"one event for each ball that came out, at its tick, with its robot\"",
+     "line": "tests/test_gap_core.py:226: assert told == seen, \"one event for each ball that came out, at its tick, with its robot\"",
      "message": "AssertionError: one event for each ball that came out, at its tick, with its robot\nassert [(0, -1, 9), ..., (10, -1, 7)] == [(0, 1, 9), (...), (10, 1, 7)]\n  \n  At index 0 diff: (0, -1, 9) != (0, 1, 9)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.0
+   "seconds": 37.9
   },
   {
    "key": "42adf8b2491e7e40",
@@ -369,15 +369,15 @@
     "tests/test_gap_core.py::test_extake_event_is_emitted": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:221: assert told == [] and seen == [], \"but were shot, and robot 1 is empty\"",
-     "message": "AssertionError: but were shot, and robot 1 is empty\nassert ([(240, 0, 4),..., (286, 0, 6)] == []\n  \n  Left contains 3 more items, first extra item: (240, 0, 4)\n  Use -v to get more diff)"
+     "line": "tests/test_gap_core.py:236: assert told == [] and seen == [], \"but were shot, and robot 1 is empty\"",
+     "message": "AssertionError: but were shot, and robot 1 is empty\nassert ([(193, 0, 4),..., (214, 0, 6)] == []\n  \n  Left contains 3 more items, first extra item: (193, 0, 4)\n  Use -v to get more diff)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.7
+   "seconds": 38.2
   },
   {
    "key": "fe8fe3b8f8910302",
@@ -390,15 +390,15 @@
     "tests/test_gap_core.py::test_extake_event_is_emitted": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:211: assert told == seen, \"one event for each ball that came out, at its tick, with its robot\"",
+     "line": "tests/test_gap_core.py:226: assert told == seen, \"one event for each ball that came out, at its tick, with its robot\"",
      "message": "AssertionError: one event for each ball that came out, at its tick, with its robot\nassert [] == [(0, 1, 9), (...), (10, 1, 7)]\n  \n  Right contains 3 more items, first extra item: (0, 1, 9)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.1
+   "seconds": 38.5
   },
   {
    "key": "d2ffec80709fede7",
@@ -411,15 +411,15 @@
     "tests/test_gap_core.py::test_extake_event_is_emitted": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:211: assert told == seen, \"one event for each ball that came out, at its tick, with its robot\"",
+     "line": "tests/test_gap_core.py:226: assert told == seen, \"one event for each ball that came out, at its tick, with its robot\"",
      "message": "AssertionError: one event for each ball that came out, at its tick, with its robot\nassert [(1, 1, 9), (...), (11, 1, 7)] == [(0, 1, 9), (...), (10, 1, 7)]\n  \n  At index 0 diff: (1, 1, 9) != (0, 1, 9)\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 0.9
+   "seconds": 38.7
   },
   {
    "key": "83f27d5b1fc71ce0",
@@ -432,15 +432,15 @@
     "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:255: assert s.robot_flywheel_sp == pytest.approx([2279.6, 2268.8], abs=1.0)",
-     "message": "AssertionError: assert array([1500., 1500.]) == approx([2279...., 2268.8 \u00b1 1])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 779.5999999999999\n  Max relative difference: 0.5197333333333333\n  Index | Obtained | Expected  \n  0     | 1500.0   | 2279.6 \u00b1 1\n  1     | 1500.0   | 2268.8 \u00b1 1"
+     "line": "tests/test_gap_core.py:270: assert s.robot_flywheel_sp == pytest.approx([2278.0, 2252.7], abs=1.0)",
+     "message": "AssertionError: assert array([1500., 1500.]) == approx([2278...., 2252.7 \u00b1 1])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 778.0\n  Max relative difference: 0.5186666666666667\n  Index | Obtained | Expected  \n  0     | 1500.0   | 2278.0 \u00b1 1\n  1     | 1500.0   | 2252.7 \u00b1 1"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.3
+   "seconds": 38.4
   },
   {
    "key": "092b6d98c2c31866",
@@ -453,15 +453,15 @@
     "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:255: assert s.robot_flywheel_sp == pytest.approx([2279.6, 2268.8], abs=1.0)",
-     "message": "AssertionError: assert array([1500., 1500.]) == approx([2279...., 2268.8 \u00b1 1])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 779.5999999999999\n  Max relative difference: 0.5197333333333333\n  Index | Obtained | Expected  \n  0     | 1500.0   | 2279.6 \u00b1 1\n  1     | 1500.0   | 2268.8 \u00b1 1"
+     "line": "tests/test_gap_core.py:270: assert s.robot_flywheel_sp == pytest.approx([2278.0, 2252.7], abs=1.0)",
+     "message": "AssertionError: assert array([1500., 1500.]) == approx([2278...., 2252.7 \u00b1 1])\n  \n  comparison failed. Mismatched elements: 2 / 2:\n  Max absolute difference: 778.0\n  Max relative difference: 0.5186666666666667\n  Index | Obtained | Expected  \n  0     | 1500.0   | 2278.0 \u00b1 1\n  1     | 1500.0   | 2252.7 \u00b1 1"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.2
+   "seconds": 41.1
   },
   {
    "key": "2eb2f0d1d2192fbb",
@@ -474,15 +474,15 @@
     "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:268: assert empty.robot_flywheel_sp.tolist() == [1500.0, 1500.0], \"idle speed without balls\"",
-     "message": "AssertionError: idle speed without balls\nassert [2279.5646146...8354977804543] == [1500.0, 1500.0]\n  \n  At index 0 diff: 2279.5646146048407 != 1500.0\n  Use -v to get more diff"
+     "line": "tests/test_gap_core.py:283: assert empty.robot_flywheel_sp.tolist() == [1500.0, 1500.0], \"idle speed without balls\"",
+     "message": "AssertionError: idle speed without balls\nassert [2277.9887423....681343859872] == [1500.0, 1500.0]\n  \n  At index 0 diff: 2277.9887423632276 != 1500.0\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.4
+   "seconds": 41.3
   },
   {
    "key": "27ea3a772b868ea3",
@@ -495,15 +495,15 @@
     "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:251: assert s.tick == 0 and s.sim_time == 0.0 and sim._data.time == 0.0",
+     "line": "tests/test_gap_core.py:266: assert s.tick == 0 and s.sim_time == 0.0 and sim._data.time == 0.0",
      "message": "AssertionError: assert (0 == 0 and 0.0 == 0.0 and 0.4000000000000003 == 0.0)\n +  where 0 = State(schema='STATE_SCHEMA_V7', tick=0, sim_time=0.0, match=MatchStateBlock(running=False, match_state=0, period=-1, s...el_state=array([0, 0, 1, 1, 1, 1, 1, 1], dtype=uint8), fuel_owner=array([-1, -1,  0,  0,  0,  1,  1,  1], dtype=int16)).tick\n +  and   0.0 = State(schema='STATE_SCHEMA_V7', tick=0, sim_time=0.0, match=MatchStateBlock(running=False, match_state=0, period=-1, s...el_state=array([0, 0, 1, 1, 1, 1, 1, 1], dtype=uint8), fuel_owner=array([-1, -1,  0,  0,  0,  1,  1,  1], dtype=int16)).sim_ti"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.3
+   "seconds": 41.3
   },
   {
    "key": "76c8e173f8bb5d81",
@@ -516,15 +516,15 @@
     "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:250: assert max(settled_until) == settled_until[-1] == pytest.approx(0.4, abs=1e-9)",
+     "line": "tests/test_gap_core.py:265: assert max(settled_until) == settled_until[-1] == pytest.approx(0.4, abs=1e-9)",
      "message": "AssertionError: assert 0.20000000000000015 == 0.4 \u00b1 1.0e-09\n  \n  comparison failed\n  Obtained: 0.20000000000000015\n  Expected: 0.4 \u00b1 1.0e-09"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.3
+   "seconds": 40.2
   },
   {
    "key": "482a1f4ceaa25475",
@@ -537,15 +537,15 @@
     "tests/test_gap_core.py::test_reset_arms_the_shooter_on_preloads_and_rewinds_time_after_settling": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:251: assert s.tick == 0 and s.sim_time == 0.0 and sim._data.time == 0.0",
+     "line": "tests/test_gap_core.py:266: assert s.tick == 0 and s.sim_time == 0.0 and sim._data.time == 0.0",
      "message": "AssertionError: assert (1 == 0)\n +  where 1 = State(schema='STATE_SCHEMA_V7', tick=1, sim_time=0.02, match=MatchStateBlock(running=False, match_state=0, period=-1, ...el_state=array([0, 0, 1, 1, 1, 1, 1, 1], dtype=uint8), fuel_owner=array([-1, -1,  0,  0,  0,  1,  1,  1], dtype=int16)).tick"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.3
+   "seconds": 40.3
   },
   {
    "key": "3024c0c72b4e7652",
@@ -563,10 +563,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.3
+   "seconds": 40.5
   },
   {
    "key": "bb82d3805dd596b8",
@@ -584,10 +584,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.2
+   "seconds": 41.1
   },
   {
    "key": "3187a11fc3c6fc51",
@@ -605,10 +605,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.3
+   "seconds": 41.0
   },
   {
    "key": "a5dbc451d02bfa5f",
@@ -622,14 +622,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:102: assert np.abs(gap[-1]).max() < 0.001, \"a dropped ball must come to rest\"",
-     "message": "AssertionError: a dropped ball must come to rest\nassert np.float32(0.0015109181) < 0.001\n +  where np.float32(0.0015109181) = <built-in method max of numpy.ndarray object at 0x113163930>()\n +    where <built-in method max of numpy.ndarray object at 0x113163930> = array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092, 0.00151092, 0.001510...1092,\\n       0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092], dtype=float32).max\n +      where array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n      "
+     "message": "AssertionError: a dropped ball must come to rest\nassert np.float32(0.0015109181) < 0.001\n +  where np.float32(0.0015109181) = <built-in method max of numpy.ndarray object at 0x117278750>()\n +    where <built-in method max of numpy.ndarray object at 0x117278750> = array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092, 0.00151092, 0.001510...1092,\\n       0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n       0.00151092, 0.00151092], dtype=float32).max\n +      where array([0.00151092, 0.00151092, 0.00151092, 0.00151092, 0.00151092,\\n      "
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.1
+   "seconds": 41.1
   },
   {
    "key": "f160908487484af2",
@@ -647,10 +647,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.2
+   "seconds": 37.3
   },
   {
    "key": "f1aa92044437d844",
@@ -668,10 +668,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.2
+   "seconds": 37.1
   },
   {
    "key": "bc97a3aa993038ba",
@@ -689,10 +689,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 3.7
+   "seconds": 37.4
   },
   {
    "key": "22dbf2741e6e2461",
@@ -710,13 +710,13 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/model.py": "d020c0974de86ea5fc02822b3b02cad92cc8ffdc22f78acdec6f88eecd1b4fb8",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/model.py": "2d7959e2d26e09c1a8e97b06491cdcf8204386e02351e1b90c4f81751775268b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 3.7
+   "seconds": 37.1
   },
   {
-   "key": "cdeb5a5a6aac1c82",
+   "key": "e3353e80c0cee377",
    "row": "GAME-06",
    "file": "pwrdrive/core/sim.py",
    "breaks": "a ball every 1.02 s",
@@ -731,10 +731,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.5
+   "seconds": 37.2
   },
   {
    "key": "93907f3761c34918",
@@ -752,10 +752,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 3.1
+   "seconds": 38.4
   },
   {
    "key": "1c848a3885a95d11",
@@ -773,10 +773,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 3.2
+   "seconds": 39.9
   },
   {
    "key": "f352eb74bba2142c",
@@ -794,10 +794,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.8
+   "seconds": 39.3
   },
   {
    "key": "b8a61200da7db293",
@@ -815,10 +815,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.3
+   "seconds": 38.5
   },
   {
    "key": "6217fdea9f3d7c19",
@@ -836,13 +836,13 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 3.5
+   "seconds": 58.1
   },
   {
-   "key": "f8428133cb30fb19",
+   "key": "5c022a6d7711b0c0",
    "row": "GAME-06",
    "file": "pwrdrive/core/sim.py",
    "breaks": "one end waits for the other",
@@ -857,13 +857,13 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.3
+   "seconds": 57.3
   },
   {
-   "key": "525013790b0a3d82",
+   "key": "49bd8756e3b6a4ec",
    "row": "GAME-06",
    "file": "pwrdrive/core/sim.py",
    "breaks": "two robots get balls twice as fast",
@@ -878,13 +878,13 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.6
+   "seconds": 57.4
   },
   {
-   "key": "68c3c760760ff480",
+   "key": "28b541860cddf4c0",
    "row": "GAME-06",
    "file": "pwrdrive/core/fuel.py",
    "breaks": "the ball comes in at the other end of the field",
@@ -895,14 +895,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:154: assert all(0.1 < x < 0.3 and 0.5 < v < 1.5 for _, _, x, v in fed), \"in at the blue outpost\"",
-     "message": "AssertionError: in at the blue outpost\nassert False\n +  where False = all(<generator object test_human_player_feed_interval_radius_alliance_and_off_switch.<locals>.<genexpr> at 0x106ec2b60>)"
+     "message": "AssertionError: in at the blue outpost\nassert False\n +  where False = all(<generator object test_human_player_feed_interval_radius_alliance_and_off_switch.<locals>.<genexpr> at 0x121744310>)"
     }
    },
    "sha256": {
-    "pwrdrive/core/fuel.py": "5e6536f0bffbf544d1da4f23b04db7207776f91e0a296f00e063410f50b50322",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/fuel.py": "7320b943a73f5295b16aac4e85c3445443168b4baa154fc491b99922952d760c",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.3
+   "seconds": 39.3
   },
   {
    "key": "c271b29b5af093bd",
@@ -920,10 +920,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.2
+   "seconds": 38.9
   },
   {
    "key": "f5467c2393259521",
@@ -941,10 +941,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.9
+   "seconds": 39.4
   },
   {
    "key": "6de0a4561254d734",
@@ -962,10 +962,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.2
+   "seconds": 41.2
   },
   {
    "key": "d8e25fd4f8a93e8a",
@@ -983,10 +983,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.2
+   "seconds": 41.0
   },
   {
    "key": "f9cfa19c0f8f73e6",
@@ -1000,14 +1000,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:191: assert sim.match_running",
-     "message": "AssertionError: assert False\n +  where False = <pwrdrive.core.sim.Sim object at 0x105534710>.match_running"
+     "message": "AssertionError: assert False\n +  where False = <pwrdrive.core.sim.Sim object at 0x120b55820>.match_running"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 0.9
+   "seconds": 34.4
   },
   {
    "key": "d61bb3aea0b27bda",
@@ -1021,14 +1021,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_game.py:208: assert not sim.match_running",
-     "message": "AssertionError: assert not True\n +  where True = <pwrdrive.core.sim.Sim object at 0x109499bb0>.match_running"
+     "message": "AssertionError: assert not True\n +  where True = <pwrdrive.core.sim.Sim object at 0x168b83140>.match_running"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.2
+   "seconds": 45.8
   },
   {
    "key": "f6d6ae662a14a995",
@@ -1046,10 +1046,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.1
+   "seconds": 43.9
   },
   {
    "key": "41b74bb75ff4e70f",
@@ -1067,10 +1067,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 0.8
+   "seconds": 44.3
   },
   {
    "key": "7f824a678e4b4ae8",
@@ -1083,15 +1083,15 @@
     "tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_game.py:245: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
+     "line": "tests/test_gap_game.py:246: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
      "message": "AssertionError: robot 0 pressed\nassert [[[<PathState....STAGED: 4>]]] == [[[<PathState....MOVING: 0>]]]\n  \n  At index 1 diff: [[<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>], [<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>]] != [[<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>], [<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>]]\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.1
+   "seconds": 40.2
   },
   {
    "key": "7a38f4d862888eb1",
@@ -1104,15 +1104,15 @@
     "tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_game.py:245: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
+     "line": "tests/test_gap_game.py:246: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
      "message": "AssertionError: robot 0 pressed\nassert [[[<PathState....STAGED: 4>]]] == [[[<PathState....MOVING: 0>]]]\n  \n  At index 1 diff: [[<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>], [<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>]] != [[<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>], [<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>]]\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.1
+   "seconds": 40.3
   },
   {
    "key": "b1ba387b80e8d601",
@@ -1125,15 +1125,15 @@
     "tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_game.py:245: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
+     "line": "tests/test_gap_game.py:246: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
      "message": "AssertionError: robot 1 pressed\nassert [[[<PathState....STAGED: 4>]]] == [[[<PathState....MOVING: 0>]]]\n  \n  At index 1 diff: [[<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>], [<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>]] != [[<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>], [<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>]]\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.3
+   "seconds": 40.4
   },
   {
    "key": "e1deec0b36af7f62",
@@ -1146,15 +1146,15 @@
     "tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_game.py:251: assert preloads == [[STAGED, STAGED]] * 2 and fired == [0, 0] and held == [3, 3]",
+     "line": "tests/test_gap_game.py:252: assert preloads == [[STAGED, STAGED]] * 2 and fired == [0, 0] and held == [3, 3]",
      "message": "AssertionError: assert ([[[<PathState....MOVING: 0>]]] == [[[<PathState....STAGED: 4>]]]\n  \n  At index 1 diff: [[<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>], [<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>]] != [[<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>], [<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>]]\n  Use -v to get more diff)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 2.3
+   "seconds": 41.9
   },
   {
    "key": "7e6ac1bd3b7a5a9b",
@@ -1167,15 +1167,15 @@
     "tests/test_gap_game.py::test_prematch_intake_on_one_robot_unstages_every_robot_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_game.py:245: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
+     "line": "tests/test_gap_game.py:246: assert preloads == [[STAGED, STAGED], [MOVING, MOVING]], f\"robot {presser} pressed\"",
      "message": "AssertionError: robot 0 pressed\nassert [[[<PathState....MOVING: 0>]]] == [[[<PathState....MOVING: 0>]]]\n  \n  At index 0 diff: [[<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>], [<PathState.MOVING: 0>, <PathState.MOVING: 0>, <PathState.MOVING: 0>]] != [[<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>], [<PathState.STAGED: 4>, <PathState.STAGED: 4>, <PathState.STAGED: 4>]]\n  Use -v to get more diff"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_game.py": "2c64400529e26877f3fed3eeb2fbd8cd3d94986ff1ba975573ef337791e58cde"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_game.py": "484ee2be5fe08741d4b6a5eeea21ba1e1e4b9e0e4f76dfdde020376ed4f3deab"
    },
-   "seconds": 1.0
+   "seconds": 42.3
   },
   {
    "key": "b6ba38efd4b386db",
@@ -1193,10 +1193,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.4
+   "seconds": 0.6
   },
   {
    "key": "bdb308b5f86ded40",
@@ -1214,10 +1214,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "key": "2715d29dfbd47f07",
@@ -1235,10 +1235,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "key": "641ac11e4dcc5687",
@@ -1256,10 +1256,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "key": "96dc7caf0c7b02ca",
@@ -1277,10 +1277,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "key": "08a6f1f56fcec534",
@@ -1298,10 +1298,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.6
+   "seconds": 0.4
   },
   {
    "key": "464c7ad5b238ecad",
@@ -1319,10 +1319,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.6
+   "seconds": 0.4
   },
   {
    "key": "60d88ed2c413529c",
@@ -1336,14 +1336,14 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_config.py:60: assert _objection(robots, pool_size=needed, **balls) == \"\"",
-     "message": "AssertionError: assert '1 validation...v/value_error' == ''\n  \n  + 1 validation error for Config\n  +   Value error, staged fuel (34) exceeds pool_size (34); reduce depot/chute/preload counts or grow the pool [type=value_error, input_value={'fuel': FuelConfig(pool_...se=None, cameras=None))}, input_type=dict]\n  +     For further information visit https://errors.pydantic.dev/2.13/v/value_error"
+     "message": "AssertionError: assert '1 validation...v/value_error' == ''\n  \n  + 1 validation error for Config\n  +   Value error, staged fuel (34) exceeds pool_size (34); reduce depot/chute/preload counts or grow the pool [type=value_error, input_value={'fuel': FuelConfig(pool_...ne, stores_balls=None))}, input_type=dict]\n  +     For further information visit https://errors.pydantic.dev/2.13/v/value_error"
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.3
   },
   {
    "key": "343016e19a32a93d",
@@ -1361,10 +1361,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "key": "161ae831df65240e",
@@ -1378,11 +1378,11 @@
      "caught": true,
      "how": "AssertionError",
      "line": "tests/test_gap_config.py:60: assert _objection(robots, pool_size=needed, **balls) == \"\"",
-     "message": "AssertionError: assert '1 validation...v/value_error' == ''\n  \n  + 1 validation error for Config\n  +   Value error, staged fuel (46) exceeds pool_size (36); reduce depot/chute/preload counts or grow the pool [type=value_error, input_value={'fuel': FuelConfig(pool_...se=None, cameras=None))}, input_type=dict]\n  +     For further information visit https://errors.pydantic.dev/2.13/v/value_error"
+     "message": "AssertionError: assert '1 validation...v/value_error' == ''\n  \n  + 1 validation error for Config\n  +   Value error, staged fuel (46) exceeds pool_size (36); reduce depot/chute/preload counts or grow the pool [type=value_error, input_value={'fuel': FuelConfig(pool_...ne, stores_balls=None))}, input_type=dict]\n  +     For further information visit https://errors.pydantic.dev/2.13/v/value_error"
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
    "seconds": 0.4
@@ -1403,10 +1403,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.3
   },
   {
    "key": "a097056ef0687884",
@@ -1424,7 +1424,7 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
    "seconds": 0.4
@@ -1445,7 +1445,7 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
    "seconds": 0.4
@@ -1466,10 +1466,10 @@
     }
    },
    "sha256": {
-    "pwrdrive/config/models.py": "e49ccc2529c1fe74ffb11fd949a3e9f0d40a8fb4d814cce31c046662258ce839",
+    "pwrdrive/config/models.py": "d053038f5ea3effde99f41b8a0c378d6c4876e1610b95b55c5810e6d1c77579b",
     "tests/test_gap_config.py": "2cc6d32cec668e5e7c8f1de06975baf0df66ba1c838ead545d0bed4747d8878b"
    },
-   "seconds": 0.5
+   "seconds": 0.3
   },
   {
    "key": "4cad6ad94c8c1bc9",
@@ -1482,15 +1482,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:63: assert fired == 0 and fed == 0.0, \"but nothing in the robot turns\"",
+     "line": "tests/test_gap_control.py:64: assert fired == 0 and fed == 0.0, \"but nothing in the robot turns\"",
      "message": "AssertionError: but nothing in the robot turns\nassert (2 == 0)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 0.8
+   "seconds": 43.0
   },
   {
    "key": "80ac6c337be58a12",
@@ -1503,15 +1503,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:63: assert fired == 0 and fed == 0.0, \"but nothing in the robot turns\"",
+     "line": "tests/test_gap_control.py:64: assert fired == 0 and fed == 0.0, \"but nothing in the robot turns\"",
      "message": "AssertionError: but nothing in the robot turns\nassert (2 == 0)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 0.9
+   "seconds": 46.8
   },
   {
    "key": "702788c1baeaedb9",
@@ -1524,15 +1524,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:62: assert driven > 1.5, \"a human drives through AUTO in the sandbox\"",
+     "line": "tests/test_gap_control.py:63: assert driven > 1.5, \"a human drives through AUTO in the sandbox\"",
      "message": "AssertionError: a human drives through AUTO in the sandbox\nassert 0.0 > 1.5"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 0.8
+   "seconds": 46.5
   },
   {
    "key": "1a4225f073ab32cc",
@@ -1545,15 +1545,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:77: assert abs(driven) < 0.01 and fired == 0, \"the chassis is free for a human only\"",
+     "line": "tests/test_gap_control.py:78: assert abs(driven) < 0.01 and fired == 0, \"the chassis is free for a human only\"",
      "message": "AssertionError: the chassis is free for a human only\nassert (1.6915567037975539 < 0.01)\n +  where 1.6915567037975539 = abs(1.6915567037975539)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 2.0
+   "seconds": 46.2
   },
   {
    "key": "9762f1f39768ba3f",
@@ -1566,15 +1566,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:75: assert abs(driven) < 0.01 and fired == 0 and fed == 0.0, \"the lockout stops the chassis too\"",
+     "line": "tests/test_gap_control.py:76: assert abs(driven) < 0.01 and fired == 0 and fed == 0.0, \"the lockout stops the chassis too\"",
      "message": "AssertionError: the lockout stops the chassis too\nassert (1.6915567037975539 < 0.01)\n +  where 1.6915567037975539 = abs(1.6915567037975539)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 1.8
+   "seconds": 40.2
   },
   {
    "key": "826877cbd629ec29",
@@ -1587,15 +1587,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:64: assert np.array_equal(amps, run(\"idle\", lockout=False, roller=False)[3]), (",
-     "message": "AssertionError: the held roller button draws no current\nassert False\n +  where False = <function array_equal at 0x108c2c9f0>(array([56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13...8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8]), array([-4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4...7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7,"
+     "line": "tests/test_gap_control.py:65: assert np.array_equal(amps, run(\"idle\", lockout=False, roller=False)[3]), (",
+     "message": "AssertionError: the held roller button draws no current\nassert False\n +  where False = <function array_equal at 0x10a2e6af0>(array([56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 56.3, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13...8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8, 13.8,\\n       13.8, 13.8, 13.8, 13.8, 13.8, 13.8]), array([-4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4...7,\\n       -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7, -4.7,\\n       -4.7, -4.7, -4.7, -4.7,"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 1.0
+   "seconds": 39.3
   },
   {
    "key": "c95ca226924fefdc",
@@ -1608,15 +1608,15 @@
     "tests/test_gap_control.py::test_idle_auton_suppresses_mechanism_separately_from_chassis": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:70: assert fired == 2 and fed > 0.2, \"with an auton the same commands feed and shoot\"",
+     "line": "tests/test_gap_control.py:71: assert fired == 2 and fed > 0.2, \"with an auton the same commands feed and shoot\"",
      "message": "AssertionError: with an auton the same commands feed and shoot\nassert (0 == 2)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 1.3
+   "seconds": 38.7
   },
   {
    "key": "db68bea2e2dd3f1b",
@@ -1629,18 +1629,18 @@
     "tests/test_gap_control.py::test_idle_auton_ends_with_auto": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:93: assert len(fired) == 2 and min(fired) > AUTO_TICKS",
+     "line": "tests/test_gap_control.py:94: assert len(fired) == 2 and min(fired) > AUTO_TICKS + PAUSE_TICKS",
      "message": "AssertionError: assert (0 == 2)\n +  where 0 = len([])"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 2.5
+   "seconds": 39.5
   },
   {
-   "key": "684bcbfba317cc37",
+   "key": "7e1037dff929d66c",
    "row": "CTL-14",
    "file": "pwrdrive/core/sim.py",
    "breaks": "the pinned behaviour changes: no ball is taken in",
@@ -1650,18 +1650,18 @@
     "tests/test_gap_control.py::test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:108: assert s.match.match_state == 1 and took == 1 and int(s.robot_hopper[0]) == 3",
+     "line": "tests/test_gap_control.py:110: assert s.match.match_state == 1 and took == 1 and int(s.robot_hopper[0]) == 3",
      "message": "AssertionError: assert (1 == 1 and 0 == 1)\n +  where 1 = MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=158.42, elapsed=1.58, game_data_latched=False, g...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])).match_state\n +    where MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=158.42, elapsed=1.58, game_data_latched=False, g...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])) = State(schema='STATE_SCHEMA_V7', t"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 0.8
+   "seconds": 38.7
   },
   {
-   "key": "17c5ce8272fb93ab",
+   "key": "c0aa1173706b3d18",
    "row": "CTL-14",
    "file": "pwrdrive/core/sim.py",
    "breaks": "the pinned behaviour changes: no ball is thrown out",
@@ -1671,15 +1671,15 @@
     "tests/test_gap_control.py::test_idle_auton_still_takes_in_and_spits_out_balls_in_auto_pinned": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_control.py:116: assert s.match.match_state == 1 and threw == 3 and int(s.robot_hopper[0]) == 0",
+     "line": "tests/test_gap_control.py:118: assert s.match.match_state == 1 and threw == 3 and int(s.robot_hopper[0]) == 0",
      "message": "AssertionError: assert (1 == 1 and 0 == 3)\n +  where 1 = MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=158.02, elapsed=1.98, game_data_latched=False, g...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])).match_state\n +    where MatchStateBlock(running=True, match_state=1, period=0, shift=0, clock=158.02, elapsed=1.98, game_data_latched=False, g...1, 1], dtype=int32), rp_flags=array([[False, False, False, False,  True],\\n       [False, False, False, False,  True]])) = State(schema='STATE_SCHEMA_V7', t"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_control.py": "f070833577fb6ba5aaa7c42e1107f97ac72a785eadd6ab07ff88459706af5314"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_control.py": "3e6c201740b703295ca685fb04aea01b2ae94fc71a160a67cfad6d704e3aae32"
    },
-   "seconds": 0.8
+   "seconds": 38.7
   },
   {
    "key": "7be14febc810bef9",
@@ -1692,15 +1692,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:148: assert s.robot_intake_damage == pytest.approx([0.0135, 0.0], abs=0.004), \"about 40 N s\"",
-     "message": "AssertionError: about 40 N s\nassert array([0., 0.], dtype=float32) == approx([0.013... 0.0 \u00b1 0.004])\n  \n  comparison failed. Mismatched elements: 1 / 2:\n  Max absolute difference: 0.013500000350177288\n  Max relative difference: inf\n  Index | Obtained | Expected      \n  0     | 0.0      | 0.0135 \u00b1 0.004"
+     "line": "tests/test_gap_core.py:99: assert float(s.robot_intake_damage[0]) == pytest.approx(0.27, abs=0.03), \"0.136 each\"",
+     "message": "AssertionError: 0.136 each\nassert 0.0 == 0.27 \u00b1 0.03\n  \n  comparison failed\n  Obtained: 0.0\n  Expected: 0.27 \u00b1 0.03"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 5.4
+   "seconds": 37.4
   },
   {
    "key": "02e922b7437359b0",
@@ -1713,18 +1713,18 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:82: assert damage[first] == 0.0, \"57 kg x 1.2 m/s must have come in before anything counts\"",
-     "message": "AssertionError: 57 kg x 1.2 m/s must have come in before anything counts\nassert np.float32(0.09811258) == 0.0"
+     "line": "tests/test_gap_core.py:137: assert not s.robot_intake_damage.any(), \"about 28 N s, and 34 are free\"",
+     "message": "AssertionError: about 28 N s, and 34 are free\nassert not np.True_\n +  where np.True_ = <built-in method any of numpy.ndarray object at 0x113cde130>()\n +    where <built-in method any of numpy.ndarray object at 0x113cde130> = array([0.02681638, 0.        ], dtype=float32).any\n +      where array([0.02681638, 0.        ], dtype=float32) = State(schema='STATE_SCHEMA_V7', tick=190, sim_time=3.8000000000000003, match=MatchStateBlock(running=False, match_stat... fuel_vel=array([], shape=(0, 3), dtype=float32), fuel_state=array([], dtype=uint8), fuel_owner=array([], dtype=int16)).robot_intake_damage"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.1
+   "seconds": 38.1
   },
   {
-   "key": "cb0554e9f81340fd",
+   "key": "b0a6733305de71da",
    "row": "PHY-37",
    "file": "pwrdrive/core/sim.py",
    "breaks": "the closing speed is read after the blow has taken it away",
@@ -1734,15 +1734,15 @@
     "tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit": {
      "caught": true,
      "how": "AssertionError",
-     "line": "tests/test_gap_core.py:77: assert [h[:2] for h in hits.seen] == [(0, -1)] and int(s.robot_intake_impacts[0]) == 1",
+     "line": "tests/test_gap_core.py:78: assert [h[:2] for h in hits.seen] == [(0, -1)] and int(s.robot_intake_impacts[0]) == 1",
      "message": "AssertionError: assert ([] == [(0, -1)]\n  \n  Right contains one more item: (0, -1)\n  Use -v to get more diff)"
     }
    },
    "sha256": {
-    "pwrdrive/core/sim.py": "11df27941390097acbdf71eb6a3c6183aea50f45cf7f68be0cba2b8d3ba1e923",
-    "tests/test_gap_core.py": "dccd72e5db9974bf3d12987640480b571864ee03adaab3b275f734c3ccc485f4"
+    "pwrdrive/core/sim.py": "f6a6e4be13ea73392ed0d6b1643ce5b7b8df8bf6bb212e1ae0293b208305a6ae",
+    "tests/test_gap_core.py": "a2a7036e026318feae3462243f9722178cd86ff2c6d65432675d6ae1024123eb"
    },
-   "seconds": 1.2
+   "seconds": 36.6
   }
  ]
 }

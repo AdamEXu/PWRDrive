@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,11 +11,12 @@ from .api import AUTO_ARM, Command, Frame
 from .scenario import Scenario
 
 AUTO = 1
+FIELDS = Path(__file__).resolve().parents[2] / "assets" / "field"
 
 
 def config_of(scenario: Scenario):
     """The simulator settings the drivers expect for these robots, in the box build."""
-    from pwrdrive.config.models import Config, RobotEntry
+    from pwrdrive.config.models import Config, MatchRules, RobotEntry
 
     control = {"fsd": "human", "script": "scripted", "idle": "idle", "schedule": "idle"}
     robots = tuple(
@@ -28,8 +30,9 @@ def config_of(scenario: Scenario):
         )
         for i, r in enumerate(scenario.robots)
     )
-    base = Config()
-    match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True)
+    base = Config(field_file=FIELDS / f"rebuilt_{scenario.field_name}.toml")
+    match = dict(practice_mode=True, practice_drive=not scenario.cold, strict_auto_lockout=True,
+                 rules=MatchRules(scenario.rules))  # fmt: skip
     which = scenario.ours[0] if len(scenario.ours) == 1 else scenario.ours
     return base.model_copy(
         update=dict(
@@ -68,6 +71,7 @@ def as_state(f: Frame, tick: int, left: np.ndarray):
         robot_shot_exit=left,
         robot_path_jammed=f.jammed,
         robot_intake_damage=f.damage,
+        robot_intake_destroyed=np.zeros(n, bool) if f.damage is None else f.damage >= 1.0,
         fuel_pos=f.ball_pos,
         fuel_vel=f.ball_vel,
         fuel_owner=f.ball_owner,
@@ -92,10 +96,12 @@ class Drivers:
         rp = self.config.robot_params
         robots = scenario.robots
         self.script = {
-            i: ScriptedSource(rp, r.alliance) for i, r in enumerate(robots) if r.drive == "script"
+            i: ScriptedSource(rp, r.alliance, self.config.field_file)
+            for i, r in enumerate(robots)
+            if r.drive == "script"
         }
         self.auto = {
-            i: build_auton_source("auton_shoot", rp, r.alliance)
+            i: build_auton_source("auton_shoot", rp, r.alliance, self.config.field_file)
             for i, r in enumerate(robots)
             if r.auto == "script"
         }

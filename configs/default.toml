@@ -139,6 +139,9 @@
                           # your robot's auton; scripted/idle-teleop robots still run
                           # theirs). true = FMS parity: every robot runs its auton for the
                           # first 20 s and human input is locked out until TELEOP.
+# rules = "manual"        # "old" = the match of recordings from before the 2026 manual's fouls:
+                          # no pause after AUTO, no fouls between robots.
+# fouls = true            # false = nobody is penalised (core/fouls.py has what is a foul).
 # event_tier = "regional_district"   # RP thresholds (Table 6-5 row):
                           # "regional_district" | "district_champ" | "championship"
 

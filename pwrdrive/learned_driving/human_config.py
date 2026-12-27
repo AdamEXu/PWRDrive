@@ -265,6 +265,8 @@ def game(name: str | Path) -> Game:
     if path.suffix != ".toml":
         path = PLAY / f"{name}.toml"
     raw = tomllib.loads(path.read_text())
+    if "like" in raw:
+        raw = tomllib.loads((PLAY / f"{raw['like']}.toml").read_text()) | raw
     field_path = (path.parent / raw["field"]).resolve()
     places = np.array(
         [(KINDS.index(p["kind"]), *p["box"], p["weight"], p["local"]) for p in raw["places"]], float

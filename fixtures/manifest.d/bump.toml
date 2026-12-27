@@ -22,6 +22,6 @@ sha256 = "4962eba935c1a8c76446ccb8162e1b061a762a249b0f1b9977923ae6d048f3da"
 bytes = 898255
 source = "the compiled box model of the source commit; its bumps are those of a22e8e9. Regenerating gives other bytes once the colliders change"
 source_commit = "0b605bb"
-regenerate = "{python} scripts/measure_bump_profile.py compare {out} --profile {store}/bump-profile/bump_profile.json"
+regenerate = "{python} scripts/measure_bump_profile.py compare {out} --field-file assets/field/rebuilt_2026.toml --profile {store}/bump-profile/bump_profile.json"
 used_by = ["F-BUMP-X", "F-BUMP-Y", "tests/test_bump_profile.py"]
 needed_from = "G-P0"

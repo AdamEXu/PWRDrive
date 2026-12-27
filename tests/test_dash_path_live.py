@@ -13,7 +13,7 @@ import pytest
 from nt_rig import Client, free_port, until
 from test_fsd_drive import config
 
-from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION
+from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION, PAUSE_DURATION
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Drive, Ended
 from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
@@ -83,7 +83,9 @@ class Live:
         return self
 
     def skip_to(self, seconds: float) -> None:
-        self.m.sim._match_start_tick = self.m.sim._tick - round(seconds * 50) + 3
+        """Three ticks before this time of TELEOP, without driving through what is between."""
+        ticks = round((seconds + PAUSE_DURATION) * 50)
+        self.m.sim._match_start_tick = self.m.sim._tick - ticks + 3
 
     @property
     def engaged(self) -> bool:
@@ -191,8 +193,8 @@ def test_every_repeat_of_a_robot_standing_still_arrives(live):
 def test_a_robot_that_waits_while_it_drives_itself_sends_points_that_do_not_move(live):
     live.place(*STAND)
     live.place(STAND[0] + 0.05, STAND[1] + 1.2, robot=1)
-    live.cmd.set([str(live.server.dash.boot), "1", c.FSD_GOTO, "290", "400"])
-    live.run(0.6)
+    live.cmd.set([str(live.server.dash.boot), "1", c.FSD_GOTO, "245", "520"])
+    live.run(3.0)
     since = live.stamp
     live.run(2.0)
     assert live.engaged and live.drive == Drive.FSD

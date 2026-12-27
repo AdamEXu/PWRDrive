@@ -306,10 +306,10 @@ def test_muzzle_flash_hub_pulse_and_score_flash_frames():
         robot("blue", 2.5, 2.0, 0.5, control="human"),
         robot("red", 1.4, 6.2, -0.5, auton="idle"),
     )
-    app, shown = shots_session(entries, range(90, 215), range(1090, 1225))
+    app, shown = shots_session(entries, range(90, 215), range(1240, 1375))
     shots, arrivals = app.kinds("FIRED"), app.kinds("ARRIVAL")
     assert len(shots) == len(arrivals) == 2, f"one shot each: {shots}, {arrivals}"
-    assert shots[0] < 110 + 5 and shots[1] > 1090, f"blue fires in AUTO, red in TELEOP: {shots}"
+    assert shots[0] < 110 + 5 and shots[1] > 1240, f"blue fires in AUTO, red in TELEOP: {shots}"
 
     def frame(tick):
         assert tick in shown or tick + 1 in shown, f"no frame of tick {tick} was shown"

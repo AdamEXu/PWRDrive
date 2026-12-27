@@ -468,6 +468,52 @@ def test_the_raw_plan_is_the_plan_without_the_filter():
     assert np.array_equal(bare.predict(), shielded.predict(filtered=False))
 
 
+class Sent:
+    def __init__(self, publisher, name, log):
+        self.publisher, self.name, self.log = publisher, name, log
+
+    def set(self, value, *time):
+        self.log.append((self.name, value, *time))
+        self.publisher.set(value, *time)
+
+    def close(self):
+        self.publisher.close()
+
+
+def published(cycle: str, **hooks) -> tuple[list, int]:
+    world = SimWorld("2026", seed=3)
+    predict, unfiltered = world.predict, []
+
+    def counted(filtered=True, plan=None):
+        if not filtered:
+            unfiltered.append(world.mode)
+        return predict(filtered, plan)
+
+    world.predict = counted
+    inst, clock, sent = ntcore.NetworkTableInstance.create(), FakeClock(), []
+    phases = parse_cycle(cycle)
+    robot = SimRobot(world, Options(cycle=phases), inst, now=clock, boot=BOOT, **hooks)
+    for name in ("state", "clock", "motion", "path", "meta", "robots", "fsd"):
+        setattr(robot.pub, name, Sent(getattr(robot.pub, name), name, sent))
+    for _ in range(round(sum(s for _, s in phases) / c.LOOP_S)):
+        robot.loop()
+        clock.us += 20_000
+    robot.close()
+    ntcore.NetworkTableInstance.destroy(inst)
+    return sent, len(unfiltered)
+
+
+@needs_driver
+def test_the_raw_plan_is_made_only_for_a_listener_and_changes_nothing_published():
+    cycle, raw = "HUMAN:3,FSD:3,PARKED:1,AUTO:2", []
+    alone, unfiltered_alone = published(cycle)
+    heard, unfiltered_heard = published(cycle, on_raw_path=lambda t, xy: raw.append((t, len(xy))))
+    assert unfiltered_alone == 0 < unfiltered_heard
+    assert alone == heard
+    paths = [(t, len(v) // 8) for name, v, t in heard if name == "path"]
+    assert raw == paths and len(paths) > 50
+
+
 @needs_driver
 def test_fsd_follows_the_filtered_plan_and_notes_each_intervention():
     world = SimWorld("2026", seed=8)

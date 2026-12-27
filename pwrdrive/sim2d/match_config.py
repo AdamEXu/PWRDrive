@@ -6,11 +6,12 @@ import math
 
 import numpy as np
 
-from pwrdrive.config.models import Config, ShotPolicy
-from pwrdrive.core import aiming, ballistics
+from pwrdrive.config.models import Config, MatchRules, ShotPolicy
+from pwrdrive.core import aiming, ballistics, fouls, strikes
 from pwrdrive.core import model as core_model
 from pwrdrive.core.fuel import FuelSystem
 from pwrdrive.core.intake import PathGeometry
+from pwrdrive.core.match import PAUSE_DURATION
 from pwrdrive.dynamics import PowerParams, from_mechanism_config
 
 from . import match_field as mf
@@ -126,34 +127,26 @@ def _launch(config: Config) -> mg.Launch:
     )  # fmt: skip
 
 
-def _field(config: Config, field) -> mg.Field:
+def _field(config: Config, field, parts: strikes.Parts) -> mg.Field:
     s, rp, r = config.shooting, config.robot_params, mp.BALL_R
     middle = np.array(field.center, float)
     hub = np.array([field.hub_opening_center(a, s.hub_opening_z)[:2] for a in ALLIANCES], float)
-    exits, way = np.zeros((2, 4, 3)), np.zeros(2)
-    for k, a in enumerate(ALLIANCES):
-        h = field.hub(a)
-        way[k] = 1.0 if middle[0] >= h["center"][0] else -1.0
-        exits[k, :, 0] = h["center"][0] + way[k] * (
-            h["half"][0] + config.recirculation.exit_inset + 3.0 * r
-        )
-        exits[k, :, 1] = h["center"][1] + np.array([-0.85, -0.3, 0.3, 0.85]) * h["half"][1]
-        exits[k, :, 2] = r + 0.002
+    exits = [field.hub_exits(a, r, config.recirculation.exit_inset) for a in ALLIANCES]
     solid = [
         (*e["center"], *e["half"][:2], 2.0 * e["half"][2])
         for key in ("hubs", "towers", "outposts") for e in field.raw.get(key, [])
     ]  # fmt: skip
     posts = field.raw["outposts"][:2]
     at = np.array([o["center"] for o in posts], float)
-    to = middle - at
-    to /= np.hypot(to[:, 0], to[:, 1])[:, None]
-    half = np.array([o["half"][:2] for o in posts], float)
+    chutes = [field.chute(k, r) for k in range(len(posts))]
     margin = config.fuel.out_of_bounds_margin
     return mg.Field(
         length=float(field.length), width=float(field.width), hub=hub, open_z=s.hub_opening_z,
-        open_r=s.opening_radius, exits=exits, exit_way=way,
-        zone=np.array([field.alliance_zone(a) for a in ALLIANCES], float),
-        solid=np.array(solid, float), outpost=at, chute_at=at + to * (half + 3 * r), chute_way=to,
+        open_r=s.opening_radius, flat=field.opening_flats, parts=parts,
+        exits=np.array([e[0] for e in exits]), exit_way=np.array([e[1] for e in exits]),
+        zone=fouls.alliance_zones(field, config.match.rules is MatchRules.OLD),
+        solid=np.array(solid, float), outpost=at,
+        chute_at=np.array([c[0] for c in chutes]), chute_way=np.array([c[1] for c in chutes]),
         chute_of=np.array([ALLIANCES.index(str(o["alliance"])) for o in posts]),
         chute_r=config.chute.trigger_radius if config.chute.enabled else -1.0,
         chute_ticks=_ticks(config.chute.release_interval), middle=float(middle[0]),
@@ -162,14 +155,15 @@ def _field(config: Config, field) -> mg.Field:
     )  # fmt: skip
 
 
-def rules(config: Config) -> mg.Rules:
+def rules(config: Config, parts: strikes.Parts) -> mg.Rules:
     field = core_model.load_field(config.field_file)
     m, p = config.mechanism, PowerParams()
     intake = _intake(config, field)
+    v_ref, j_ref = config.breaking_hit
     return mg.Rules(
         intake=intake, ours=_ours(config, intake.feed), arm=_arm(config), shooter=_shooter(config),
         launch=_launch(config),
-        field=_field(config, field),
+        field=_field(config, field, parts),
         power=mg.Power(
             roller=p.roller_i_a, inrush=p.roller_inrush_i_a, inrush_s=p.roller_inrush_s,
             index=p.index_i_a, setpoint=p.flywheel_setpoint_rpm, ramp=p.flywheel_ramp_rpm_s,
@@ -178,18 +172,20 @@ def rules(config: Config) -> mg.Rules:
             standing=p.standing_a, scale=p.scale,
         ),
         damage=mg.Damage(
-            v_free=m.impact_v_free, v_ref=max(m.impact_v_ref, m.impact_v_free + 1e-6),
-            j_ref=m.impact_j_ref, strikes=max(m.bump_strikes_to_destroy, 1e-6),
+            v_free=m.impact_v_free, v_ref=max(v_ref, m.impact_v_free + 1e-6),
+            j_ref=j_ref, strikes=max(m.bump_strikes_to_destroy, 1e-6),
             strike_j=max(m.bump_strike_j_ref, 1e-6), mass=config.robot_params.mass,
         ),
-        strict=config.match.strict_auto_lockout,
+        strict=config.match.strict_auto_lockout, old=config.match.rules is MatchRules.OLD,
+        pause=0 if config.match.rules is MatchRules.OLD else _ticks(PAUSE_DURATION),
+        fouls=fouls.rules(config, field),
     )  # fmt: skip
 
 
 def game(w: int, n: int, balls: int) -> mg.Game:
     f, i, b = np.zeros, np.int64, bool
     shape = dict(
-        tick=(i,), began=(i,), running=(b,), clock=(i,), leader=(i,), fuel_auto=(i, 2),
+        tick=(i,), began=(i,), running=(b,), paused=(b,), clock=(i,), leader=(i,), fuel_auto=(i, 2),
         fuel_teleop=(i, 2), fouls=(i, 2), chute=(i, 2, balls), chute_n=(i, 2), chute_wait=(i, 2),
         trigger=(b,), cold=(b,), alliance=(i, n), human=(b, n), auto_idle=(b, n), stores=(b, n),
         ours=(b, n), fouled=(b, n), wrist=(float, n), wrist_v=(float, n), wrist_sp=(float, n),
@@ -199,12 +195,13 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), feeding=(b, n),
         turret=(float, n), turret_to=(float, n), turret_v=(float, n), azimuth=(float, n),
         fire_wait=(i, n), flywheel=(float, n), inrush=(float, n), damage=(float, n),
-        episodes=(float, n, mg.EPISODES, 6),
+        episodes=(float, n, mg.EPISODES, 7),
         dwell=(np.int32, balls), dwell_by=(np.int8, balls), barred=(np.int32, balls),
         barred_by=(np.int8, balls), p0=(float, balls, 3), v0=(float, balls, 3),
         launched=(np.int32, balls),
         arrives=(np.int32, balls), returns=(np.int32, balls), shot_by=(np.int8, balls),
-        counts=(b, balls), at_hub=(b, balls),
+        counts=(b, balls), at_hub=(b, balls), strikes=(float, balls),
+        hub=(np.int8, balls),
     )  # fmt: skip
     return mg.Game(**{k: f((w, *v[1:]), v[0]) for k, v in shape.items()})
 

@@ -17,7 +17,7 @@ import numpy as np
 from pwrdrive.belief import bumpers as b
 from pwrdrive.belief.bumpers import Noise, Out
 from pwrdrive.config.models import RobotSightConfig
-from pwrdrive.core.model import trench_legs
+from pwrdrive.core.field_plan import blocks, tops
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.fakerobot.robot_tracks import COLOURS, BumperDetection, SightTracker
 from pwrdrive.perception.calibration import CAMERA_CALIB
@@ -41,16 +41,8 @@ def camera_layout() -> np.ndarray:
 
 def field_outline(field: dict) -> np.ndarray:
     """``outline`` of ``bumpers.see``: hubs, towers, outposts, trench legs and the bumps' crests."""
-    rows = [
-        b.box_outline(*e["center"], *e["half"])
-        for key in ("hubs", "towers", "outposts")
-        for e in field.get(key, ())
-    ]
-    for t in field.get("trenches", ()):
-        rows += [
-            b.box_outline(cx, cy, hx, hy, t["structure_height"])
-            for _, cx, cy, hx, hy in trench_legs(t)
-        ]
+    top = tops(field)
+    rows = [b.box_outline(*at, top[name]) for name, *at in blocks(field)]
     for e in field.get("bumps", ()):
         (cx, cy), half = e["center"], e["width_y"] / 2
         rows.append(np.array([[cx, cy - half, cx, cy + half, e["height"]]]))
@@ -69,9 +61,9 @@ class RobotSight:
         self.length, self.width = field["field"]["length"], field["field"]["width"]
         self.outline = field_outline(field)
         self.solids = [
-            StaticBox(*e["center"], *e["half"])
-            for key in ("hubs", "towers")
-            for e in field.get(key, ())
+            StaticBox(*at, tops(field)[name])
+            for name, *at in blocks(field)
+            if name.startswith(("hub_", "tower_"))
         ]
         self.bumps = field.get("bumps", [])
         self.cams = camera_layout()

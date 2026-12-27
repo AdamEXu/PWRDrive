@@ -36,7 +36,7 @@ from pwrdrive.simref.api import BUMP, FIELD, FLYING, HELD, IN_HUB, ROBOT, STRUCT
 from pwrdrive.simref.mujoco_sim import MujocoSim
 
 DT = 0.02
-WHOLE = 163.0  # s, until the last ball that can count has dropped
+WHOLE = 166.0  # s, until the last ball that can count has dropped
 AUTO, TELEOP = 1, 2
 SPEEDS = (0.5, 1.5, 2.5)
 NEAR = 1.6  # m between the centres of two robots that touch, at most

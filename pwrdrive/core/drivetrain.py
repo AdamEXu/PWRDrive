@@ -49,7 +49,7 @@ import mujoco
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
-from pwrdrive.core.model import frame_drag_mu
+from pwrdrive.core.model import VISUAL_GROUP, belly_drag_at_contact, frame_drag_mu
 from pwrdrive.core.randomize import DomainSample, nominal
 from pwrdrive.dynamics import (
     ModuleBankOutput,
@@ -130,6 +130,8 @@ _SUPPORT_TAPER = 0.005
 # crest, 0.0254 m DEPOT curb), under the 0.5652 m TRENCH ceiling.
 _RAY_START_H = 0.35
 _RAY_DOWN = np.array([0.0, 0.0, -1.0])
+# The CAD meshes of the robot itself are on child bodies, which `bodyexclude` lets through.
+_RAY_GROUPS = np.array([g != VISUAL_GROUP for g in range(mujoco.mjNGROUP)], np.uint8)
 # Below this contact-normal z a contact is a WALL: no vertical support, no traction. A
 # 15 deg BUMP ramp reads 0.966, a 45 deg face 0.707.
 _MIN_GROUND_NZ = 0.5
@@ -145,6 +147,7 @@ class SwerveDrivetrain:
         self._model = model
         self._config = config
         self._rp: RobotParams = config.robot_params
+        self._drag_at_contact = belly_drag_at_contact(config)
         self._n = num_robots
 
         # Cached ids per robot: free-joint qvel address + body id (for xfrc_applied).
@@ -214,6 +217,7 @@ class SwerveDrivetrain:
         self._frame_nz = np.zeros(num_robots)  # measured frame-box ground normal, world z
         self._frame_share = np.zeros(num_robots)  # of the total, the fraction on the frame
         self._frame_drag = np.zeros(num_robots)  # N, Coulomb brake that normal earns
+        self._frame_drag_at = np.zeros((num_robots, 3))  # m from the CoM, where it acts
         self._geom_drag_mu = frame_drag_mu(
             model, self._rp.tipped_drag_mu, self._rp.bump_drag_mu
         )
@@ -344,6 +348,7 @@ class SwerveDrivetrain:
         self._frame_nz[:] = 0.0
         self._frame_share[:] = 0.0
         self._frame_drag[:] = 0.0
+        self._frame_drag_at[:] = 0.0
         self._accessory_a[:] = 0.0
         self._substep_i = 0
         self._hold_left[:] = 0
@@ -835,7 +840,9 @@ class SwerveDrivetrain:
         tau_y *= scale
         tau_z *= scale
         # Belly drag is not traction, so it goes on AFTER the cap that bounds traction.
-        self._add_belly_drag(fx, fy, tau_z, normal, authority, vel_world, omega, dt)
+        self._add_belly_drag(
+            fx, fy, tau_x, tau_y, tau_z, normal, authority, vel_world, omega, dt
+        )
 
         for i in range(n):
             bid = self._body_ids[i]
@@ -867,6 +874,7 @@ class SwerveDrivetrain:
         share[:] = 0.0
         self._frame_nz[:] = 0.0
         self._frame_drag[:] = 0.0
+        self._frame_drag_at[:] = 0.0
         cm = self._con_module
         if cm is not None:
             sel = np.flatnonzero(cm >= 0)
@@ -898,8 +906,13 @@ class SwerveDrivetrain:
                 for c in fsel:
                     mujoco.mj_contactForce(self._model, data, int(c), force6)
                     nz = abs(force6[0] * self._con_nz[c])
+                    drag = nz * self._con_drag_mu[c]
                     self._frame_nz[cf[c]] += nz
-                    self._frame_drag[cf[c]] += nz * self._con_drag_mu[c]
+                    self._frame_drag[cf[c]] += drag
+                    if self._drag_at_contact:
+                        com = data.xipos[self._body_ids[cf[c]]]
+                        self._frame_drag_at[cf[c]] += drag * (data.contact.pos[c] - com)
+                self._frame_drag_at /= np.maximum(self._frame_drag, 1e-12)[:, None]
         total = share.sum(-1, keepdims=True)
         grand = total[:, 0] + self._frame_nz
         np.divide(self._frame_nz, np.maximum(grand, 1e-12), out=self._frame_share)
@@ -987,6 +1000,8 @@ class SwerveDrivetrain:
         self,
         fx: np.ndarray,
         fy: np.ndarray,
+        torque_x: np.ndarray,
+        torque_y: np.ndarray,
         torque_z: np.ndarray,
         normal: np.ndarray,
         authority: np.ndarray,
@@ -1006,7 +1021,9 @@ class SwerveDrivetrain:
         Applied here rather than folded into the traction cap because the cap is direction-
         agnostic: inside it, drag would push a beached robot forward at full command. Written
         against the measured twist and clamped to what would bring the chassis to a standstill
-        in one substep, so it can slow the robot to a stop but never reverse it.
+        in one substep, so it can slow the robot to a stop but never reverse it. It acts where
+        the frame touches: at the centre of mass it would lift the wheels that pull the robot
+        off a crest.
 
         This is the cost of the BUMP that the traction cap alone does not produce: with only
         the cap, two corners on the ramp still carry a robot over the crest at almost no
@@ -1017,8 +1034,13 @@ class SwerveDrivetrain:
             return
         speed = np.hypot(vel_world[:, 0], vel_world[:, 1])
         f = np.minimum(brake, self._mass * speed / dt) / np.maximum(speed, _EPS_V)
-        fx -= f * vel_world[:, 0]
-        fy -= f * vel_world[:, 1]
+        bx, by = -f * vel_world[:, 0], -f * vel_world[:, 1]
+        fx += bx
+        fy += by
+        at = self._frame_drag_at
+        torque_x -= at[:, 2] * by
+        torque_y += at[:, 2] * bx
+        torque_z += at[:, 0] * by - at[:, 1] * bx
         # Same brake resisting yaw, at the module lever arm, clamped so one substep cannot
         # spin the chassis backwards.
         t = np.minimum(brake * self._rp.module_lever_arm, self._moi * np.abs(omega) / dt)
@@ -1050,7 +1072,7 @@ class SwerveDrivetrain:
             pnt[1] = pos[1] + rot[3] * lx + rot[4] * ly + rot[5] * lz
             pnt[2] = pos[2] + rot[6] * lx + rot[7] * ly + rot[8] * lz + _RAY_START_H
             gid = self._ray_gid
-            dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, None, 1, body_id, gid)
+            dist = mujoco.mj_ray(self._model, data, pnt, _RAY_DOWN, _RAY_GROUPS, 1, body_id, gid)
             hit = int(gid[0])
             if dist < 0.0 or hit < 0 or self._model.geom_bodyid[hit] >= self._first_fuel_body:
                 out[k] = math.inf

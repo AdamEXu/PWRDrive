@@ -36,15 +36,15 @@ breaks = "the credit already given is given again every tick"
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''        ep.j += abs(float(force[0])) * TICK_DT'''
-new = '''        ep.j = max(ep.j, abs(float(force[0])) * TICK_DT)'''
+old = '''            ep.j += impulse'''
+new = '''            ep.j = max(ep.j, impulse)'''
 breaks = "the impulse of a contact is not added up over its ticks"
 
 [[mutation]]
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''            severity = speed * min(1.0, ep.j / mc.impact_j_ref)'''
+old = '''            severity = speed * min(1.0, ep.j / j_ref)'''
 new = '''            severity = speed'''
 breaks = "a hit is credited in full at its first tick instead of with its impulse"
 
@@ -93,9 +93,9 @@ breaks = "the robot that moved faster pays for the damage to the other's intake"
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''                        self._grade_contact((victim, other), victim, other, ci, con)'''
-new = '''                        self._grade_contact((victim, other), victim, other, ci, con)
-                        break'''
+old = '''                    self._grade_contact((victim, other), victim, other, normal, at, impulse)'''
+new = '''                    self._grade_contact((victim, other), victim, other, normal, at, impulse)
+                    break'''
 breaks = "roller on roller damages one of the two intakes"
 
 [[mutation]]
@@ -108,15 +108,17 @@ breaks = "a bumper that hits an intake is taken for a part of the field"
 
 [[mutation]]
 row = "PHY-37"
-tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned"]
+tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes"]
 file = "pwrdrive/core/sim.py"
-old = '''            omega[i] = self._data.qvel[va + 3 : va + 6]'''
-new = '''            omega[i] = self._data.xmat[self._body_ids[i]].reshape(3, 3) @ self._data.qvel[va + 3 : va + 6]'''
-breaks = "the pinned defect changes: the pitch rate is turned into the world frame"
+old = '''            if not self._old:
+                qa = self._qpos_adr[i]'''
+new = '''            if False:
+                qa = self._qpos_adr[i]'''
+breaks = "the pitch rate is left in the robot's frame"
 
 [[mutation]]
 row = "PHY-37"
-tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_pitch_rate_of_the_wrong_frame_pinned"]
+tests = ["tests/test_gap_core.py::test_bump_strike_is_graded_with_the_speed_of_the_point_that_strikes"]
 file = "pwrdrive/core/sim.py"
 old = '''            omega[i] = self._data.qvel[va + 3 : va + 6]'''
 new = '''            omega[i, 2] = self._data.qvel[va + 5]'''
@@ -285,8 +287,8 @@ breaks = "condim 6 has the drag on top of the rolling resistance"
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/sim.py"
-old = '''int(round(cc.release_interval / TICK_DT))'''
-new = '''int(round(cc.release_interval / TICK_DT)) + 1'''
+old = '''int(round(self._config.chute.release_interval / TICK_DT))'''
+new = '''int(round(self._config.chute.release_interval / TICK_DT)) + 1'''
 breaks = "a ball every 1.02 s"
 
 [[mutation]]
@@ -335,24 +337,24 @@ breaks = "the off switch does nothing"
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/sim.py"
-old = '''                self._chute_cd[outpost] = interval_ticks'''
-new = '''                self._chute_cd[:] = interval_ticks'''
+old = '''                self._chute_cd[outpost] = self._chute_interval'''
+new = '''                self._chute_cd[:] = self._chute_interval'''
 breaks = "one end waits for the other"
 
 [[mutation]]
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/sim.py"
-old = '''                self._chute_cd[outpost] = interval_ticks'''
-new = '''                self._chute_cd[outpost] = interval_ticks // self._robot_alliance_name.count(oa)'''
+old = '''                self._chute_cd[outpost] = self._chute_interval'''
+new = '''                self._chute_cd[outpost] = self._chute_interval // self._robot_alliance_name.count(oa)'''
 breaks = "two robots get balls twice as fast"
 
 [[mutation]]
 row = "GAME-06"
 tests = ["tests/test_gap_game.py::test_human_player_feed_interval_radius_alliance_and_off_switch"]
 file = "pwrdrive/core/fuel.py"
-old = '''        o = self._field.raw["outposts"][outpost]'''
-new = '''        o = self._field.raw["outposts"][1 - outpost]'''
+old = '''        return self._field.chute(outpost, self._radius)'''
+new = '''        return self._field.chute(1 - outpost, self._radius)'''
 breaks = "the ball comes in at the other end of the field"
 
 [[mutation]]
@@ -705,10 +707,10 @@ breaks = "a tap with hardly any impulse costs something"
 row = "PHY-37"
 tests = ["tests/test_gap_core.py::test_intake_damage_is_per_pair_episode_from_point_velocity_with_incremental_credit"]
 file = "pwrdrive/core/sim.py"
-old = '''            mujoco.mj_step(self._model, self._data)
+old = '''        self._advance_physics(effective)
 
         # Clear applied forces'''
-new = '''            mujoco.mj_step(self._model, self._data)
+new = '''        self._advance_physics(effective)
         self._pre_vel3, self._pre_omega3, self._pre_xpos = self._robot_twist()
 
         # Clear applied forces'''

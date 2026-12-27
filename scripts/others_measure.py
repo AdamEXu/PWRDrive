@@ -22,9 +22,11 @@ import numpy as np
 
 from pwrdrive.config import load_config
 from pwrdrive.config.models import ControlSource, OthersConfig
+from pwrdrive.core.match import FULL_MATCH_DURATION, PAUSE_DURATION
 from pwrdrive.fsd.rig import CONFIG, Rig
 
 DT = 0.02
+WHOLE = FULL_MATCH_DURATION + PAUSE_DURATION
 AUTO, TELEOP = 1, 2
 SPEEDS = (0.5, 1.5, 2.5)  # m/s, edges of the touch classes
 CLASSES = ("under 0.5", "0.5 to 1.5", "1.5 to 2.5", "over 2.5")
@@ -66,7 +68,7 @@ class Touches:
         return now
 
 
-def play(seed: int, strength: float | None, fsd: bool, seconds: float = 160.0):
+def play(seed: int, strength: float | None, fsd: bool, seconds: float = WHOLE):
     config = load_config(CONFIG)
     if strength is not None:
         config = config.model_copy(update={"others": OthersConfig(strength=strength)})
@@ -206,7 +208,7 @@ def main() -> None:
     p.add_argument("--table", action="store_true")
     p.add_argument("--alone", action="store_true", help="no self-driving")
     p.add_argument("--strength", type=float)
-    p.add_argument("--seconds", type=float, default=160.0)
+    p.add_argument("--seconds", type=float, default=WHOLE)
     p.add_argument("--out", type=Path)
     p.add_argument("--keep", type=Path)
     a = p.parse_args()

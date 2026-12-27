@@ -107,7 +107,7 @@ class Planner:
         self.refuse = ""
         self.checks = []
 
-    def adjust(self, x, y):
+    def adjust(self, x, y, yaw):
         return x, y
 
     def route_ok(self, target):
@@ -131,7 +131,7 @@ class Rig:
                               wheel=wheel or TrimWheel())  # fmt: skip
         self.world = SimWorld("2026", seed=seed)
         self.inst = ntcore.NetworkTableInstance.create()
-        options = Options(cycle=parse_cycle("HUMAN:600"), **options)
+        options = Options(cycle=parse_cycle("HUMAN:600"), refuses=planner is not None, **options)
         self.robot = SimRobot(self.world, options, self.inst, stick=self.live,
                               on_stick=lambda t, s: self.said.append(s))  # fmt: skip
         if planner is not None:

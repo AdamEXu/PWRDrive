@@ -96,6 +96,33 @@ def test_meshed_model_has_cameras_only_for_camera_robots(meshed_sim):
     assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "topdown") >= 0
 
 
+def _model_bytes(model) -> bytes:
+    import mujoco
+
+    buf = np.empty(mujoco.mj_sizeModel(model), np.uint8)
+    mujoco.mj_saveModel(model, None, buf)
+    return buf.tobytes()
+
+
+def test_meshed_build_keeps_the_model_but_not_the_compile_leftovers(visual, tmp_path):
+    import mujoco
+
+    from pwrdrive.config.models import Config, FuelConfig, RenderConfig
+    from pwrdrive.core.model import build_mjcf, build_model
+
+    cfg = Config(render=RenderConfig(meshes=True), fuel=FuelConfig(linear_damping=0.0))
+    plain = _model_bytes(mujoco.MjModel.from_xml_string(build_mjcf(cfg, visual=visual)))
+    assert mujoco.mj_getCacheSize(mujoco.mj_getCache()) > 0
+
+    empty = mujoco.MjModel.from_xml_string("<mujoco/>")
+    built = build_model(cfg, visual=visual)
+    assert mujoco.mj_getCacheSize(mujoco.mj_getCache()) == 0
+    last_xml = tmp_path / "last.xml"
+    mujoco.mj_saveLastXML(str(last_xml), empty)
+    assert "<mesh" not in last_xml.read_text()
+    assert _model_bytes(built) == plain
+
+
 def test_field_mesh_geom_aligns_with_collider(meshed_sim):
     """The field colliders are generated from the same CAD as the visual meshes, so the
     meshes render at their native CAD positions (NO anchoring) and coincide with their
@@ -139,6 +166,34 @@ def test_field_mesh_geom_aligns_with_collider(meshed_sim):
     col = geom_footprint_center("hub_blue")
     assert abs(vis[0] - col[0]) < 0.20, f"hub x: mesh {vis[0]:.3f} vs collider {col[0]:.3f}"
     assert abs(vis[1] - col[1]) < 0.05, f"hub y: mesh {vis[1]:.3f} vs collider {col[1]:.3f}"
+
+
+def test_the_drawn_trench_arms_are_those_the_robots_hit(visual):
+    import mujoco
+
+    from pwrdrive.config.models import Config, RenderConfig
+    from pwrdrive.core.sim import Sim
+
+    corrected = Config().field_file.with_name("rebuilt_2026_v2.toml")
+    sim = Sim(Config(field_file=corrected, render=RenderConfig(meshes=True)), visual=visual)
+    m, d = sim.model, sim._data
+    mujoco.mj_forward(m, d)
+    drawn, solid = ([int(g == k) for g in range(6)] for k in (1, 3))
+    hit = np.zeros(1, np.int32)
+
+    def edges(middle, y, groups):
+        xs = np.arange(middle - 0.2, middle + 0.2, 0.002)
+        up = [
+            mujoco.mj_ray(m, d, np.array([x, y, 0.3]), np.array([0.0, 0, 1]),
+                          np.array(groups, np.uint8), 1, -1, hit)
+            for x in xs
+        ]  # fmt: skip
+        under = xs[[0.0 <= u < 0.4 for u in up]]
+        return under.min(), under.max()
+
+    for middle in (4.6256, 11.9154):
+        for y in (0.3, 7.77):
+            assert edges(middle, y, drawn) == pytest.approx(edges(middle, y, solid), abs=0.004)
 
 
 def test_tag_quads_flush_on_cad_faces(visual):
