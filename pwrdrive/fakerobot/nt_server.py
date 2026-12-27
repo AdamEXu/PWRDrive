@@ -275,6 +275,7 @@ class FakeRobotNTServer:
             last_seq = seq
             with contextlib.suppress(Exception):  # a publish error must not kill the app.
                 self._publish_state(state)
+            self._inst.flush()
             done = time.perf_counter()
             next_allowed = max(next_allowed + self._period, done)
         self._inst.flush() if self._inst is not None else None

@@ -76,6 +76,7 @@ _LEGAL: frozenset[tuple[FuelState, FuelState]] = frozenset(
         (FuelState.IN_FLIGHT, FuelState.IN_PLAY),  # hub recirculation (step 3)
         (FuelState.CHUTE_QUEUED, FuelState.IN_PLAY),  # human-player chute feed
         (FuelState.IN_PLAY, FuelState.CHUTE_QUEUED),  # left the field -> human player
+        (FuelState.IN_PLAY, FuelState.IN_FLIGHT),  # loose ball into a hub's opening
     }
 )
 
@@ -289,6 +290,11 @@ class FuelSystem:
         waiting out the processing delay before it recirculates."""
         self._park_ball(data, ball)
 
+    def drop_in(self, data: mujoco.MjData, ball: int) -> None:
+        """IN_PLAY -> IN_FLIGHT: a loose ball that dropped into a hub's opening."""
+        self._transition(ball, FuelState.IN_FLIGHT)
+        self._park_ball(data, ball)
+
     def begin_flight(self, robot: int) -> int:
         """HOPPERED -> IN_FLIGHT: the FRONTMOST path ball leaves the muzzle. It keeps the
         contact-free, gravity-compensated parking treatment so it costs the solver nothing,
@@ -368,21 +374,7 @@ class FuelSystem:
         return ids
 
     def _chute_exit(self, outpost: int) -> tuple[np.ndarray, np.ndarray]:
-        """Chute exit pose: just inboard of the outpost box, aimed at field center."""
-        o = self._field.raw["outposts"][outpost]
-        cx, cy = o["center"]
-        hx, hy, _ = o["half"]
-        fx, fy = self._field.center
-        d = np.array([fx - cx, fy - cy])
-        d /= float(np.hypot(d[0], d[1]))
-        pos = np.array(
-            [
-                cx + d[0] * (hx + 3 * self._radius),
-                cy + d[1] * (hy + 3 * self._radius),
-                self._radius + 0.002,
-            ]
-        )
-        return pos, d
+        return self._field.chute(outpost, self._radius)
 
     # -- staging (reset) -----------------------------------------------------------------
 
@@ -487,18 +479,28 @@ class FuelSystem:
         box has no gap), so the robot looks like an intake that simply does not work."""
         fc = self._config.fuel
         cx, cy = depot["center"]
-        usable_hx = depot["tray_x"] / 2.0 - depot["curb_thickness"] - self._radius
-        usable_hy = depot["tray_y"] / 2.0 - depot["curb_thickness"] - self._radius
-        cols = max(int(2 * usable_hx / fc.stage_pitch) + 1, 1)
-        rows = max(int(2 * usable_hy / fc.stage_pitch) + 1, 1)
+        step_x = step_y = fc.stage_pitch
+        spread = fc.stage_jitter
+        if "inside" in depot:
+            x0, y0, x1, y1 = depot["inside"]
+            cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+            cols, rows = int((x1 - x0) / fc.diameter), int((y1 - y0) / fc.diameter)
+            step_x = min(step_x, (x1 - x0 - fc.diameter) / max(cols - 1, 1))
+            step_y = min(step_y, (y1 - y0 - fc.diameter) / max(rows - 1, 1))
+            spread = min(spread, max(min(step_x, step_y) - fc.diameter, 0.0) / 2.0)
+        else:
+            usable_hx = depot["tray_x"] / 2.0 - depot["curb_thickness"] - self._radius
+            usable_hy = depot["tray_y"] / 2.0 - depot["curb_thickness"] - self._radius
+            cols = max(int(2 * usable_hx / fc.stage_pitch) + 1, 1)
+            rows = max(int(2 * usable_hy / fc.stage_pitch) + 1, 1)
         keep_r = self._keep_clear_radius() if robot_xy is not None and len(robot_xy) else 0.0
         cells = []
         for layer in range((len(ids) + cols * rows - 1) // (cols * rows)):
             z = self._radius + 0.001 + layer * fc.diameter * 0.9
             for r in range(rows):
                 for c in range(cols):
-                    x = cx + (c - (cols - 1) / 2.0) * fc.stage_pitch
-                    y = cy + (r - (rows - 1) / 2.0) * fc.stage_pitch
+                    x = cx + (c - (cols - 1) / 2.0) * step_x
+                    y = cy + (r - (rows - 1) / 2.0) * step_y
                     if keep_r and any(
                         math.hypot(x - rx, y - ry) <= keep_r for rx, ry in robot_xy
                     ):
@@ -506,7 +508,7 @@ class FuelSystem:
                     cells.append((x, y, z))
         if not cells:
             cells = [(cx, cy, self._radius + 0.001)]
-        jitter = rng.uniform(-fc.stage_jitter, fc.stage_jitter, size=(len(ids), 2))
+        jitter = rng.uniform(-spread, spread, size=(len(ids), 2))
         for k, ball in enumerate(ids):
             x, y, z = cells[k % len(cells)]
             self._activate_ball(data, ball, np.array([x + jitter[k, 0], y + jitter[k, 1], z]))

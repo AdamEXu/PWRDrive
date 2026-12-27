@@ -10,7 +10,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import mujoco
 import ntcore
@@ -19,7 +19,7 @@ import pygame
 import pytest
 from cli_rig import run_app, ticks, until, write_config
 from flightstick_rig import Rig, Y
-from nt_rig import Client, free_port, started
+from nt_rig import Client, free_port, stamped, started
 from nt_rig import until as wait_until
 from wpiutil.log import DataLogReader
 
@@ -535,6 +535,31 @@ def test_a_feed_that_fails_stops_and_the_server_goes_on(capsys):
         server.publish(sim.state())
         pose = "/AdvantageKit/RealOutputs/Robot0/Global/TruePose_arr"
         assert wait_until(lambda: client.read(pose, "double[]"))
+
+
+@pytest.mark.build("box")
+@pytest.mark.parametrize("robot_topics_fail", [False, True])
+def test_every_tick_is_flushed_after_its_last_topic(robot_topics_fail):
+    sim = bare_sim(["blue", "red"])
+    with started(sim, dash=True, robots_truth=True) as (server, _):
+        calls, publish, inst = [], server._publish_state, server._inst
+
+        def publish_state(state):
+            if robot_topics_fail:
+                calls.append(state.tick)
+                raise ValueError
+            publish(state)
+            calls.append(state.tick)
+
+        def flush():
+            inst.flush()
+            calls.append("flush")
+
+        server._publish_state = publish_state
+        with patch.object(server, "_inst", Mock(wraps=inst, flush=flush)):
+            for tick in range(5):
+                server.publish(stamped(sim.state(), 1.0, tick=tick))
+                assert wait_until(lambda n=tick: calls[-2:] == [n, "flush"]), calls
 
 
 @pytest.mark.build("box")

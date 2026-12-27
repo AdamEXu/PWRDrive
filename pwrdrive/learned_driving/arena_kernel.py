@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
 import numpy as np
 
+from pwrdrive.jit_cache import nb
+
+from . import pose_error as pe
 from .arena_config import (
     ARENA_RAND,
     CMD_QUEUE,
@@ -25,7 +27,6 @@ from .arena_config import (
     Lineup,
 )
 from .baseline import BaselineConfig, _add_octagon
-from . import pose_error as pe
 from .bumper_tick import bodies, equip, world_fields
 from .config import TICK
 from .contact import (

@@ -742,9 +742,9 @@ tests = ["tests/test_cli_main.py::test_replay_subcommand_parses_and_opens_a_reco
 file = "pwrdrive/app/replay.py"
 old = '''
         scene.apply(state)
-        rgb'''
+        return'''
 new = '''
-        rgb'''
+        return'''
 breaks = "the picture never leaves the start pose"
 
 [[mutation]]

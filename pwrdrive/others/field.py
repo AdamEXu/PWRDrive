@@ -7,7 +7,6 @@ import functools
 import math
 from collections import namedtuple
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.core.ballistics import LAUNCH_ELEVATION
@@ -15,6 +14,7 @@ from pwrdrive.core.fuel import FuelState
 from pwrdrive.core.match import FULL_MATCH_DURATION
 from pwrdrive.core.model import load_field, trench_legs
 from pwrdrive.fsd.shifts import FIRST, GRACE, SHIFT, SHIFTS
+from pwrdrive.jit_cache import nb
 
 njit = nb.njit(cache=True, error_model="numpy")
 

@@ -21,9 +21,10 @@ from pathlib import Path
 import numpy as np
 
 from pwrdrive.config.models import Config
-from pwrdrive.core.match import AUTO_DURATION, TICK_HZ
+from pwrdrive.core.match import TICK_HZ
 from pwrdrive.core.sim import Controls, Sim, State
 from pwrdrive.dash_sim import contract as c
+from pwrdrive.fakerobot.dash_feed import TELEOP
 from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
 from pwrdrive.fakerobot.robot_sight import RobotSight
 from scripts.record_dash_feed import realtime, six_robots
@@ -223,7 +224,7 @@ def stats(seeds: list[int], seconds: float) -> None:
 def record(folder: Path, seconds: float, port: int, seed: int) -> None:
     play = Play(seed)
     play.sim.start_match()
-    while play.state.match.elapsed < AUTO_DURATION:
+    while play.state.match.match_state < TELEOP:
         play.step()
     servers = []
     for k, (name, truth) in enumerate((("perception", False), ("truth", True))):

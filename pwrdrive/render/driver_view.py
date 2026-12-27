@@ -5,7 +5,7 @@ driver's own alliance station, looking down the field — the view the driver ac
 during a match, and therefore the one that makes the sim's drive feel judgeable. It never
 follows the robot; the robot moves across it exactly as it does in front of a real driver.
 
-The pose is derived from the field data (``assets/field/rebuilt_2026.toml``), so it follows
+The pose is derived from the field data (``assets/field/rebuilt_2026_v2.toml``), so it follows
 the CAD rather than hand-tuned numbers: ``y`` = the centre of the alliance wall (the field
 centre line), ``x`` = :data:`_DRIVER_STANDOFF` behind that wall's plane, ``z`` = standing
 eye height. The red station is the same derivation against the red wall, so its view is the

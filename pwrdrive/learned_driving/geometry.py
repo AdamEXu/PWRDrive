@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
+from pwrdrive.jit_cache import nb
 
 njit = nb.njit(cache=True, error_model="numpy")
 

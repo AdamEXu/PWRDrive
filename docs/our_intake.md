@@ -1,8 +1,11 @@
 # Our robot's intake
 
-`core/our_intake.py`, configured by `[our_intake]`. It replaces, for robot 0 only, the capture dice
-of `core/intake.py`. `enabled = false` brings the old intake back exactly;
+`core/our_intake.py`, configured by `[our_intake]`. It replaces, for the robots like ours, the capture
+dice of `core/intake.py`. `enabled = false` brings the old intake back exactly;
 `robots[0].stores_balls = true` does the same for holding balls.
+
+`robot` in `[our_intake]` and `[our_shooter]` says which robots are like ours: 0 by default, or a list,
+`robot = [0, 3, 4]`, of either alliance. Give both the same list. Those robots do not store balls.
 
 ## How it works
 
@@ -50,7 +53,7 @@ Driving past our hub through loose fuel and shooting on the way, balls scored pe
 
 ## The shooter behind it
 
-`[our_shooter]`, robot 0 only; `enabled = false` gives it the common shooter back, except the feed,
+`[our_shooter]`, robot 0 by default; `enabled = false` gives it the common shooter back, except the feed,
 which is `lane_speed` and `turret_feed` in `[our_intake]`.
 
 | | before | now |
@@ -75,6 +78,33 @@ Same bench, before / now, share of the balls caught (loose, 4 seeds) and balls s
 | loose, 1.0 / 1.5 / 2.0 / 3.0 m/s | 81 / 98% | 64 / 96% | 53 / 85% | 39 / 64% |
 | pile, 0.5 / 1.0 / 1.5 / 2.0 m/s | 51 / 77% | 31 / 48% | 22 / 37% | 16 / 27% |
 | scored, 0.5 / 1.0 / 1.5 m/s | 20.2 / 21.3 | 12.2 / 19.8 | 9.2 / 15.5 | |
+
+## Several of ours in one match
+
+The 2D match sim against MuJoCo, averages with their standard errors:
+
+- One of ours on red as robot 2: 174 numbers of the reference kit (taking in, feed, shots standing,
+  driving and turning, passes, spitting out), 48 runs of each. Two have p < 0.05, where luck gives nine.
+- Two of ours intake to intake, 100 runs of each of six cases: they come to the same place within 2 cm
+  and share 12 balls between them alike, 10.30 +- 0.11 in MuJoCo and 10.32 +- 0.10 in 2D. A ball exactly
+  half way between two mirrored robots goes to either.
+- Whole matches with four of ours, all six at speed, 50 in MuJoCo and 110 in 2D:
+
+| | MuJoCo | 2D |
+|---|---|---|
+| points, red / blue | 161 +- 4 / 144 +- 4 | 152 +- 3 / 147 +- 2 |
+| balls a minute taken by each of the four | 79, 132, 73, 131, all +- 2 | 77, 129, 72, 131, all +- 1 |
+| share of the scorers' shots that go in | 0.911 / 0.932, +- 0.008 | 0.919 / 0.924, +- 0.006 |
+| damage to the four intakes | 6.4, 7.3, 6.9, 7.7, all +- 0.3 | 6.2, 7.9, 6.2, 7.8, all +- 0.2 |
+
+One number of 146 differs for certain: one passer touches a bump 14.0 times a minute in 2D and 11.9 in
+MuJoCo. The other passer does not.
+
+Two rollers on one ball add up, and a ball one robot has just spat out is touched by no roller in that
+tick, whatever the order of the robots.
+
+Time for a step against one of ours, in the middle of a match: with four 1.02 to 1.07 times while robots
+drive about, 1.25 times while they stand in piles of balls; with six 1.1 and 1.5 times. Memory is the same.
 
 ## Weak spots
 

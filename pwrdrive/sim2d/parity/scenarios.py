@@ -24,7 +24,7 @@ WIDTH, LENGTH = 8.069, 16.541
 HUB = (4.6256, 4.0345, 0.5969)
 LEG_Y, LEG_X = (1.2773, 1.5834), (4.0287, 5.2225)
 BUMP_X = 4.6256
-BUMP_LANES = (1.95, 2.95)  # y of a robot centre whose bumper stays on the bump's flat width
+BUMP_LANES = (1.95, 2.95)  # y of a robot centre; at the low end its bumper meets the trench leg
 TRENCH_Y = 0.6387
 
 

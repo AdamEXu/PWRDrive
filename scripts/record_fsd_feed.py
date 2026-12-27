@@ -150,7 +150,7 @@ class Driver:
         m.stick.axes[1], m.stick.axes[0], m.stick.axes[2] = (-v for v in self.hand)
 
 
-START_S, TELEOP_S = 5.0, 25.0
+START_S, TELEOP_S = 5.0, 28.0
 SCRIPT = {
     "engage": (37.98, 38.18),  # the two presses of the trim wheel
     "takeover": 68.4,

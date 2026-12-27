@@ -1,0 +1,146 @@
+# 2026 REBUILT, plan view, for pwrdrive/learned_driving. GENERATED from
+# rebuilt_2026_v2.toml by `uv run python -m pwrdrive.dash_sim.field_2026`; do not edit.
+# Frame: WPILib blue origin, metres. Bumps are zones, trench openings passages.
+name = "rebuilt_2026"
+units = "m"
+boundary = [[0.0, 0.0], [16.541, 0.0], [16.541, 8.069], [0.0, 8.069]]
+
+[[obstacles]]
+name = "hub_blue"
+vertices = [[4.0287, 3.4376], [5.2225, 3.4376], [5.2225, 4.6314], [4.0287, 4.6314]]
+
+[[obstacles]]
+name = "hub_red"
+vertices = [[11.3185, 3.4376], [12.5123, 3.4376], [12.5123, 4.6314], [11.3185, 4.6314]]
+
+[[obstacles]]
+name = "tower_blue_upright_hi"
+vertices = [[1.0160, 4.1550], [1.1048, 4.1550], [1.1048, 4.1932], [1.0160, 4.1932]]
+
+[[obstacles]]
+name = "tower_blue_upright_lo"
+vertices = [[1.0160, 3.2977], [1.1048, 3.2977], [1.1048, 3.3359], [1.0160, 3.3359]]
+
+[[obstacles]]
+name = "tower_red_upright_hi"
+vertices = [[15.4362, 3.8758], [15.5250, 3.8758], [15.5250, 3.9140], [15.4362, 3.9140]]
+
+[[obstacles]]
+name = "tower_red_upright_lo"
+vertices = [[15.4362, 4.7331], [15.5250, 4.7331], [15.5250, 4.7713], [15.4362, 4.7713]]
+
+[[obstacles]]
+name = "trench_blue_low_leg_hi"
+vertices = [[4.0287, 1.2786], [5.2225, 1.2786], [5.2225, 1.5834], [4.0287, 1.5834]]
+
+[[obstacles]]
+name = "trench_blue_high_leg_lo"
+vertices = [[4.0287, 6.4856], [5.2225, 6.4856], [5.2225, 6.7904], [4.0287, 6.7904]]
+
+[[obstacles]]
+name = "trench_red_low_leg_hi"
+vertices = [[11.3185, 1.2786], [12.5123, 1.2786], [12.5123, 1.5834], [11.3185, 1.5834]]
+
+[[obstacles]]
+name = "trench_red_high_leg_lo"
+vertices = [[11.3185, 6.4856], [12.5123, 6.4856], [12.5123, 6.7904], [11.3185, 6.7904]]
+
+[[terrain]]
+name = "bump_blue_low"
+kind = "bump"
+vertices = [[4.0618, 1.5842], [5.1894, 1.5842], [5.1894, 3.4405], [4.0618, 3.4405]]
+height = 0.16542
+half_top = 0.00408
+lip = 0.01544
+
+[[terrain]]
+name = "bump_blue_high"
+kind = "bump"
+vertices = [[4.0618, 4.6286], [5.1894, 4.6286], [5.1894, 6.4848], [4.0618, 6.4848]]
+height = 0.16542
+half_top = 0.00408
+lip = 0.01544
+
+[[terrain]]
+name = "bump_red_low"
+kind = "bump"
+vertices = [[11.3516, 1.5842], [12.4792, 1.5842], [12.4792, 3.4405], [11.3516, 3.4405]]
+height = 0.16542
+half_top = 0.00408
+lip = 0.01544
+
+[[terrain]]
+name = "bump_red_high"
+kind = "bump"
+vertices = [[11.3516, 4.6286], [12.4792, 4.6286], [12.4792, 6.4848], [11.3516, 6.4848]]
+height = 0.16542
+half_top = 0.00408
+lip = 0.01544
+
+[[passages]]
+name = "trench_blue_low"
+axis = "x"
+rect = [4.0287, 0.0000, 5.2225, 1.2786]
+under = 0.5652
+roofs = [[4.5491, -0.2200, 4.7021, 1.5834]]
+
+[[passages]]
+name = "trench_blue_high"
+axis = "x"
+rect = [4.0287, 6.7904, 5.2225, 8.0690]
+under = 0.5652
+roofs = [[4.5751, 6.9753, 4.6761, 8.1517], [4.5241, 6.8734, 4.7271, 6.9754], [4.7271, 6.5104, 4.8031, 6.9754], [4.4481, 6.5104, 4.5241, 6.9754]]
+
+[[passages]]
+name = "trench_red_low"
+axis = "x"
+rect = [11.3185, 0.0000, 12.5123, 1.2786]
+under = 0.5652
+roofs = [[11.8389, -0.2200, 11.9919, 1.5834]]
+
+[[passages]]
+name = "trench_red_high"
+axis = "x"
+rect = [11.3185, 6.7904, 12.5123, 8.0690]
+under = 0.5652
+roofs = [[11.8649, 6.9753, 11.9659, 8.1517], [11.8139, 6.8734, 12.0169, 6.9754], [12.0169, 6.5104, 12.0929, 6.9754], [11.7379, 6.5104, 11.8139, 6.9754]]
+
+[[depots]]
+name = "depot_blue_bar_front"
+rect = [0.6096, 5.4315, 0.6858, 6.4983]
+height = 0.0286
+
+[[depots]]
+name = "depot_blue_bar_hi"
+rect = [0.0000, 6.4221, 0.6096, 6.4983]
+height = 0.0286
+
+[[depots]]
+name = "depot_blue_bar_lo"
+rect = [0.0000, 5.4315, 0.6096, 5.5077]
+height = 0.0286
+
+[[depots]]
+name = "depot_red_bar_front"
+rect = [15.8552, 1.5707, 15.9314, 2.6375]
+height = 0.0286
+
+[[depots]]
+name = "depot_red_bar_hi"
+rect = [15.9314, 1.5707, 16.5410, 1.6469]
+height = 0.0286
+
+[[depots]]
+name = "depot_red_bar_lo"
+rect = [15.9314, 2.5613, 16.5410, 2.6375]
+height = 0.0286
+
+[[outposts]]
+name = "outpost_blue"
+chute = [0.0800, 0.6660, 0.7937, 1.0000, 0.0000]
+floor_opening = [0.2596, 1.0724, 0.0478, 0.2256]
+
+[[outposts]]
+name = "outpost_red"
+chute = [16.4610, 7.4030, 0.7937, -1.0000, 0.0000]
+floor_opening = [6.9966, 7.8094, 0.0478, 0.2256]

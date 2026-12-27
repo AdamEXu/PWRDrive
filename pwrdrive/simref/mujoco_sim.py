@@ -198,6 +198,7 @@ class MujocoSim:
             teleop_fuel=m.teleop_fuel,
             fouls=m.foul_points,
             points=m.match_points,
+            penalties=self.sim.fouls.count[0].copy(),
         )
 
     def _touchable(self) -> None:

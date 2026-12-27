@@ -245,9 +245,9 @@ row = "REC-07"
 tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
 file = "pwrdrive/app/replay.py"
 old = '''
-_draw_timeline(rgb, strip, tick / max(nt - 1, 1))'''
+_draw_timeline(screen, bar, tick / max(nt - 1, 1))'''
 new = '''
-_draw_timeline(rgb, strip, 0.0)'''
+_draw_timeline(screen, bar, 0.0)'''
 breaks = "the playhead does not move"
 
 [[mutation]]
@@ -255,9 +255,9 @@ row = "REC-07"
 tests = ["tests/test_replay_keys.py::test_timeline_bar_period_colours_and_playhead"]
 file = "pwrdrive/app/replay.py"
 old = '''
-frame[max(0, y0 - 4) : h, max(0, px - 1) : min(w, px + 2)] = (255, 255, 255)'''
+left, right = max(0, px - 1), min(w, px + 2)'''
 new = '''
-frame[max(0, y0 - 4) : h, 0 : min(w, px + 2)] = (255, 255, 255)'''
+left, right = 0, min(w, px + 2)'''
 breaks = "the playhead wipes out the bar behind it"
 
 [[mutation]]

@@ -3,10 +3,12 @@
     sim = MatchSim(config, worlds=1024)          # the robots, balls and rules of a `Config`
     sim.reset(seed=0)                            # stages the balls and lets them settle
     sim.start()                                  # the match clock runs from here
-    sim.command.chassis[:] = ...                # (worlds, robots, 3), field-relative, m/s and rad/s
+    sim.scripted()                               # commands of the robots with a scripted driver
+    sim.command.chassis[:, 0] = ...             # (worlds, robots, 3), field-relative, m/s and rad/s
     sim.step()
 
-Everything is in plain arrays by world: `state.pose`, `bots`, `balls.pos`, `game`. The driving-only
+Everything is in plain arrays by world: `state.pose`, `bots`, `balls.pos`, `game`,
+`fouls` (every robot's penalties and cards, `core.fouls.Book`). The driving-only
 simulator (`arena`, `physics`) does not know about this one.
 """
 
@@ -17,11 +19,13 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
+from pwrdrive.core import fouls, strikes
 
 from . import match_config as mc
 from . import match_drivers as md
 from . import match_field as mf
 from . import match_game as mg
+from . import match_others as mo
 from . import match_physics as mp
 from . import physics as ph
 from .bumpers import IDLE_AMPS, motor
@@ -55,11 +59,13 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
         pos=np.tile([0.0, 0.0, rest], (w, r, 1)), quat=np.tile([1.0, 0, 0, 0], (w, r, 1)),
         vel=f((w, r, 3)), spin=f((w, r, 3)), seen=np.tile(level, (w, r, 1)),
         seen_z=np.tile([0.0, 0.0, rest], (w, r, 1)), wheel_n=f((w, r, 4)), frame_n=f((w, r)),
-        frame_drag=f((w, r)), total=f((w, r)), touched=f((w, r), bool), support=np.ones((w, r, 4)),
+        frame_drag=f((w, r)), drag_at=f((w, r, 3)), total=f((w, r)), touched=f((w, r), bool),
+        support=np.ones((w, r, 4)),
         arm_pos=f((w, r, 3)), arm_axis=f((w, r, 3)), arm_on=np.ones((w, r), bool),
         wheel_l=f((w, r, 4)), ours=f((w, r), bool), roller=f((w, r, 2)), roller_at=f((w, r, 3)),
-        roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), hits=f((w, mp.MAX_HITS, 8)),
-        hits_i=f((w, mp.MAX_HITS, 5), np.int64), hits_n=f(w, np.int64), was_pos=f((w, r, 3)),
+        roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), pairs=f((w, r, r), bool),
+        hits=f((w, mp.MAX_HITS, 8)), hits_i=f((w, mp.MAX_HITS, 5), np.int64),
+        hits_n=f(w, np.int64), was_pos=f((w, r, 3)),
         was_quat=f((w, r, 4)), was_vel=f((w, r, 3)), was_spin=f((w, r, 3)),
     )  # fmt: skip
     fuel = mp.Balls(
@@ -73,13 +79,17 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
 _BUILT: dict[str, tuple] = {}
 
 
-def built(config: Config) -> tuple[mp.Scene, mp.Body]:
-    """The scene and the robot's body, compiled once per process for each field and robot."""
+def built(config: Config) -> tuple[mp.Scene, mp.Body, strikes.Parts]:
+    """The scene, the robot's body and what a ball in the air can strike, compiled once per process
+    for each field and robot."""
     parts = ("field_file", "robot_params", "fuel", "our_intake", "solver")
-    key = repr([getattr(config, p, None) for p in parts])
+    above = config.shooting.handoff_z - mp.BALL_R
+    key = repr([getattr(config, p, None) for p in parts] + [above])
     if key not in _BUILT:
         model = mf.compiled(config)
-        _BUILT[key] = mf.scene(model), mf.body(model, config)
+        _BUILT[key] = (
+            mf.scene(model), mf.body(model, config), strikes.parts(model, above)
+        )  # fmt: skip
     return _BUILT[key]
 
 
@@ -122,13 +132,14 @@ class MatchSim:
         self.config, self.worlds = config, worlds
         self.robots = n = config.num_robots
         self.pool = p = config.fuel.pool_size if balls is None else max(balls, 1)
-        self.scene, self.body = built(config)
-        self.rules = mc.rules(config)
+        self.scene, self.body, parts = built(config)
+        self.rules = mc.rules(config, parts)
         self.motor = motor()
         self.state, self.plant = drive_state(worlds, max(n, 1))
         self.state.n[:] = n
         self.bots, self.balls = bodies(worlds, max(n, 1), p, self.body.rest)
         self.game = mc.game(worlds, max(n, 1), p)
+        self.fouls = fouls.book(worlds, max(n, 1), p)
         threads = min(worlds, threads or ph.nb.get_num_threads())
         self.work = [mp.work(p) for _ in range(threads)]
         self._pool = ThreadPoolExecutor(threads) if threads > 1 else None
@@ -139,6 +150,10 @@ class MatchSim:
         )  # fmt: skip
         self.held, self._all = np.full(r, -1, np.int64), np.ones(worlds, bool)
         self.plan, self.script = md.plan(config), md.script(worlds, max(n, 1))
+        self.driven = np.zeros(r, bool)
+        play = ("scripted", "idle") if config.others.strength > 0.0 else ("scripted",)
+        self.driven[:, :n] = [e.control.value in play for e in config.robots]
+        self.others = mo.Others(self) if config.others.strength > 0.0 else None
         g = self.game
         for i, e in enumerate(config.robots):
             g.alliance[:, i] = mc.ALLIANCES.index(str(e.alliance.value))
@@ -162,8 +177,9 @@ class MatchSim:
             else np.random.SeedSequence(int(seed)).generate_state(len(at), np.uint64)
         )  # fmt: skip
         for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown,
-                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total,
-                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still, F.let_go):  # fmt: skip
+                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.drag_at,
+                  B.total, B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still,
+                  F.let_go):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
         keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")
@@ -172,11 +188,16 @@ class MatchSim:
                 a[at] = 0
         for a in (G.clock, G.leader, G.shover, G.dwell_by, G.barred_by, G.arrives):
             a[at] = -1
+        G.launched[at] = mg.NEVER
+        fouls.clear(self.fouls, at)
         for a in (G.wrist, G.wrist_sp, G.wrist_cmd):
             a[at] = self.rules.arm.u_bottom
         self.script.start_y[at], self.script.last[at] = np.nan, -1
+        self.script.turn[at] = -1
         for a in (self.script.stall, self.script.nudge, self.script.unclog):
             a[at] = 0
+        if self.others is not None:
+            self.others.deal(at)
         self.command.chassis[at] = 0.0
         self.command.arm[at], self.command.aim[at] = -1, np.nan
         for a in (self.command.intake, self.command.extake, self.command.shoot):
@@ -255,21 +276,26 @@ class MatchSim:
         G.running[which], G.began[which] = True, G.tick[which]
         self.release(which)
 
-    def scripted(self, who) -> None:
-        """Commands of the scripted drivers for the robots `who` (worlds, robots)."""
+    def scripted(self, who=None) -> None:
+        """Commands of the scripted drivers, once a tick: those of `others` if the config gives them
+        a strength, else the simple ones. `who` (worlds, robots): all that are `driven`."""
+        who = self.driven if who is None else who
+        if self.others is not None:
+            self._each(mo.drive_part, *self.others.parts(), who)
+            return
         self._each(md.drive_part, self.state, self.balls, self.game, self.plan, self.script,
                    self.command, who)  # fmt: skip
 
     def step(self) -> None:
         S, B, F, G, K, D = self.state, self.bots, self.balls, self.game, self.rules, self.body
-        self._each(mg.before_part, S, self.plant, B, F, G, K, D, self.command)
+        self._each(mg.before_part, S, self.plant, B, F, G, K, D, self.command, self.fouls)
         self._physics(self._all, 1, True)
-        self._each(mg.after_part, S, B, F, G, K, self.scene, D)
+        self._each(mg.after_part, S, B, F, G, K, self.scene, D, self.command, self.fouls)
 
     def _physics(self, which, ticks: int, driven: bool) -> None:
         self._each(mp.tick_part, self.state, self.plant, self.motor, self.bots, self.balls,
                    self.scene, self.body, self.command.gated, self.held, which, ticks,
-                   driven)  # fmt: skip
+                   driven, self.rules.old)  # fmt: skip
 
     def _each(self, part, *args) -> None:
         """Run a kernel over all worlds. Numba's own parallel loops take no nested structures."""
@@ -305,9 +331,11 @@ class MatchSim:
     def nbytes(self) -> int:
         total = 0
         parts = [self.state, self.plant, self.bots, self.balls, self.game, self.command,
-                 self.script, *self.work]  # fmt: skip
+                 self.fouls, self.script, *self.work]  # fmt: skip
         for part in parts:
             total += sum(a.nbytes for a in part if isinstance(a, np.ndarray))
+        if self.others is not None:
+            total += self.others.nbytes()
         return total
 
 

@@ -127,7 +127,7 @@ AR0234_MOUNTS = (
 MOUNT_STATUS = {m[0]: m[6] for m in AR0234_MOUNTS}
 
 # Hard ceiling on any mount height: the TRENCH clear opening
-# (assets/field/rebuilt_2026.toml, trench ceiling_z = 0.5652 m). A camera above this
+# (assets/field/rebuilt_2026_v2.toml, trench ceiling_z = 0.5652 m). A camera above this
 # cannot be driven under the trench, and RobotParams.robot_height = 0.5 exists for the
 # same reason. "Hardware is not a constraint" does not lift this one — the FIELD sets it.
 TRENCH_CEILING_Z = 0.5652
