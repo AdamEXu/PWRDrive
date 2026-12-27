@@ -45,8 +45,9 @@ Motor = namedtuple(
 Shapes = namedtuple("Shapes", "verts count radius soft parts reach tall")
 # Convex solids: corners anticlockwise (O, MAX_VERTS, 2), outward normals of the faces that start
 # there, corner counts. The first `plain` stop every robot, the rest only one too tall for a trench.
-# bumps (Z, 4): cx cy, half length, half width; crossed along x.
-Field = namedtuple("Field", "solid_v solid_h solid_n plain bumps bump_height crest")
+# bumps (Z, 4): cx cy, half length, half width; crossed along x. crest: half the flat top. lip: the
+# ramp's height at its foot.
+Field = namedtuple("Field", "solid_v solid_h solid_n plain bumps bump_height crest lip")
 # What `fit_bump` fits. up, down: share of the weight's pull along the slope that is felt going up
 # and coming down. strike, strike_2: speed lost by a wheel at the foot of the ramp, the second for
 # a robot that already stands on it. crest: the same at the top edges. fly_v, fly_k: m/s above
@@ -220,7 +221,7 @@ def _height(F, z, u):
     hx = F.bumps[z, 2]
     if u >= hx:
         return 0.0
-    return F.bump_height * min(1.0, (hx - u) / (hx - F.crest))
+    return F.lip + (F.bump_height - F.lip) * min(1.0, (hx - u) / (hx - F.crest))
 
 
 @njit
@@ -241,7 +242,7 @@ def _bump(S, P, M, F, B, w, i, grip, out):
     fly_to, fly_far, belly_at, belly_span, belly_lag, drag, grip_loss, twist = B[8:]
     cx, cy, hx, hy = F.bumps[z]
     top = F.bump_height
-    tan = top / (hx - F.crest)
+    tan = (top - F.lip) / (hx - F.crest)
     c, s = math.cos(yaw), math.sin(yaw)
     quarter = 0.25 * P.mass[w, i]
     vx, vy, om = S.vel[w, i]

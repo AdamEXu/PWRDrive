@@ -8,7 +8,7 @@ from pwrdrive.core.sim import WRIST_CMD_BOTTOM, Controls, Sim
 
 pytestmark = pytest.mark.build("box")
 
-AUTO_TICKS = 1000
+AUTO_TICKS, PAUSE_TICKS = 1000, 150
 SHOOT = "scripted:auton_shoot"
 
 
@@ -85,13 +85,13 @@ def test_idle_auton_ends_with_auto():
     c = Controls.zeros(1)
     staged = _queue(sim)
     fired = []
-    for t in range(AUTO_TICKS + 150):
+    for t in range(AUTO_TICKS + PAUSE_TICKS + 150):
         s = sim.step(c)
         fired += [t] * _events(sim, "FIRED")
         if t == AUTO_TICKS - 1:
             assert s.match.match_state == 1 and _queue(sim) == staged, "held to the end of AUTO"
     assert s.match.match_state == 2
-    assert len(fired) == 2 and min(fired) > AUTO_TICKS
+    assert len(fired) == 2 and min(fired) > AUTO_TICKS + PAUSE_TICKS
 
 
 @pytest.mark.old_intake

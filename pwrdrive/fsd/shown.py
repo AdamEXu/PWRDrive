@@ -9,7 +9,8 @@ import numpy as np
 from .goals import Kind
 from .pilot import Pilot
 
-GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "shoot from here", Kind.POINT: "stop here"}
+GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "shoot from here", Kind.POINT: "stop here",
+             Kind.PARK: "park here"}  # fmt: skip
 
 
 def overlay(pilot: Pilot, state) -> dict:
@@ -31,8 +32,8 @@ def overlay(pilot: Pilot, state) -> dict:
     length, width, line = pilot.goals.length, pilot.goals.width, pilot.goals.line
     ours = pilot.goals.hubs[0 if not red else 1]
     goals = [g for g in (pilot.goal, pilot.beyond) if g is not None]
-    if pilot.point is not None:
-        goals = [pilot.point]
+    if pilot.stop is not None:
+        goals = [pilot.stop]
     return {
         "fsd_path": () if pilot.path is None else tuple(map(tuple, pilot.path.xy.tolist())),
         "fsd_goals": tuple(

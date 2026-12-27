@@ -16,7 +16,7 @@ import pwrdrive.app.cli as cli
 from pwrdrive.config.models import Config, FuelConfig, MatchConfig, MechanismConfig, RobotEntry
 from pwrdrive.control.flightstick import INTAKE, SHOOT, WHEEL
 from pwrdrive.control.trigger import Trigger
-from pwrdrive.core.match import AUTO_DURATION
+from pwrdrive.core.match import AUTO_DURATION, PAUSE_DURATION
 from pwrdrive.core.sim import Controls
 from pwrdrive.dash_sim.contract import Drive
 from pwrdrive.render.hud import help_lines
@@ -25,7 +25,7 @@ OWNERS = Path(cli.__file__).resolve().parents[2] / "configs" / "battleroom-boxes
 
 
 def to_teleop(sim) -> None:
-    sim._match_start_tick = sim._tick - round(AUTO_DURATION * 50) + 2
+    sim._match_start_tick = sim._tick - round((AUTO_DURATION + PAUSE_DURATION) * 50) + 2
 
 
 def alone() -> Config:

@@ -62,8 +62,8 @@ lane. Route costs are seconds at top speed, written as metres at that speed, so 
 bump costs its slow crossing plus the braking and speeding up around it; on fields without
 passages or bumps (2022-2025) routes are as before. In a passage the filter keeps 5 cm to the
 faces instead of its growing margin, turns the robot square, and the planner keeps to the lane's
-middle. A target another robot stands on is waited for beside it; a go-to-then-stop ends
-NO_ROUTE only if it is still covered `GOTO_SETTLE_S` on.
+middle. A target another robot stands on is waited for beside it, for as long as it stands
+there.
 
 `python -m pwrdrive.learned_driving.route_eval` measures 2000 fresh trips among human-like robots
 (seeds from 400000 of "validation", training's sensing noise and delays, 95% intervals). "Before"

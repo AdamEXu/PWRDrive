@@ -1404,10 +1404,9 @@ Adam's recollection, and is calibrated against nothing. The sim's own terrain do
 (`docs/bump_terrain.md`) states its provenance honestly; this session is what would let it
 stop saying PROVISIONAL.
 
-The geometry the sim assumes, so the survey has something to disagree with: BUMP crest
-**0.16542 m**, ramp **15°**, span **2.2333 m** (`assets/field/rebuilt_2026.toml`; the crest
-height and span are CAD, the 15° is a physics overlay chosen because two full ramps need
-more run than the manual's 1.128 m footprint). **Expect the community field to differ.**
+The geometry of the field CAD, so the survey has something to disagree with: BUMP crest
+**0.16542 m**, ramp **15°**, depth **1.128 m** with a **15 mm** lip at the toe, span
+**1.856 m** (`assets/field/rebuilt_2026_v2.toml`, all from the CAD). **Expect the community field to differ.**
 A field built by another team to the same drawings is exactly the kind of thing that is
 ±20 mm at the crest and a different surface material entirely, and both of those change the
 answer.

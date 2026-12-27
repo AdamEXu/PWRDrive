@@ -399,6 +399,59 @@ def test_two_robots_seen_at_once_stay_two_when_the_camera_loses_one():
     assert len(tracker.estimate(0.04 * k)) == 2
 
 
+def test_two_robots_one_camera_sees_stay_two_when_another_sees_one_of_them_better():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(60):
+        gap = max(1.6 - 0.02 * k, 0.7)
+        better = [replace(d, confidence=0.95) for d in view(5.0, 1, 1)]
+        tracker.cycle(0.04 * k, better + view(5.0, 1) + view(5.0 + gap, 1), nobody)
+    assert len(tracker.estimate(0.04 * k)) == 2
+
+
+def test_two_robots_seen_at_once_stay_two_when_older_tracks_take_theirs_over():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    most = 0
+    for k in range(200):
+        right = 8.0 - min(0.02 * max(k - 80, 0), 2.3)
+        seen = view(5.0, 1, 1) + view(right, 1, 2)
+        if 10 <= k < 70:
+            off = max(1.6 - 0.02 * k, 0.6)
+            seen += view(5.0 - off, 1) + view(right + off, 1)
+        tracker.cycle(0.04 * k, seen, nobody)
+        most = max(most, len(tracker.tracks))
+        if k == 80:
+            assert most == 4 and [tr.track_id for tr in tracker.tracks] == [0, 1]
+    assert len(tracker.estimate(0.04 * k)) == 2
+
+
+def test_a_track_remembers_only_living_tracks_seen_beside_it():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(400):
+        passing = view(8.0 + k // 80, 1) if k % 80 < 10 else []
+        tracker.cycle(0.04 * k, view(5.0, 1) + passing, nobody)
+        tracker.estimate(0.04 * k)
+        for j, m in tracker.memory.items():
+            assert m.beside <= tracker.memory.keys() - {j}
+    assert len(tracker.tracks) == 1
+
+
+def test_a_track_that_takes_another_over_was_read_when_that_one_was():
+    tracker = SightTracker(SIGHT, 16.5, 8.0)
+    for k in range(120):
+        t = 0.04 * k
+        seen = view(5.0, int(k < 10)) + view(5.0, 2 if k < 20 else 0, y=6.0)
+        if k >= 20 and (k < 30 or len(tracker.tracks) == 3):
+            seen += view(5.0 + max(1.6 - 0.02 * (k - 20), 0.6), 1, 1)
+        tracker.cycle(t, seen, nobody)
+        if k == 29:
+            assert len(tracker.tracks) == 3
+    assert len(tracker.tracks) == 2
+    for k in range(120, 240):
+        near = view(5.0, y=max(6.0 - 0.02 * (k - 120), 4.2))
+        tracker.cycle(0.04 * k, view(5.0) + near, nobody)
+    assert [r.alliance for r in tracker.estimate(0.04 * k)] == [c.Alliance.RED]
+
+
 @pytest.mark.parametrize("misread", [1, 3])
 def test_a_robot_beside_another_is_not_taken_for_it_when_its_first_reads_are_wrong(misread):
     tracker = SightTracker(SIGHT, 16.5, 8.0)

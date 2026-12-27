@@ -1,7 +1,8 @@
 """The four field bumps as the field CAD has them, and how far the colliders are from that.
 
     uv run python scripts/measure_bump_profile.py profile OUT.json [--field-glb GLB] [--obj-dir DIR]
-    uv run python scripts/measure_bump_profile.py compare OUT_DIR --profile OUT.json
+    uv run python scripts/measure_bump_profile.py compare OUT_DIR --profile OUT.json \\
+        [--field-file assets/field/rebuilt_2026.toml]
 
 `profile` cuts the triangles of the CAD, and of the converted OBJ files, with vertical planes. It
 reads nothing of the simulator, so its result does not change when the colliders do. `compare` cuts
@@ -618,6 +619,7 @@ def main(argv: list[str] | None = None) -> int:
     p = subs.add_parser("compare", help="measure the colliders and draw both, one plot per bump")
     p.add_argument("out", type=Path)
     p.add_argument("--profile", type=Path, required=True)
+    p.add_argument("--field-file", type=Path, help="default: the simulator's own")
     args = parser.parse_args(argv)
 
     if args.command == "profile":
@@ -638,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
     from pwrdrive.config.models import Config
     from pwrdrive.core.model import build_model
 
-    config = Config()
+    config = Config(**({"field_file": args.field_file} if args.field_file else {}))
     profile = json.loads(args.profile.read_text())
     result = make_comparison(profile, build_model(config), config.robot_params.wheel_radius)
     write_json(args.out / "comparison.json", result)

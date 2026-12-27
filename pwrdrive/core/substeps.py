@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import functools
 import math
+from collections.abc import Iterable
 from pathlib import Path
 
 import llvmlite.binding as llvm
@@ -66,9 +67,9 @@ def _layout(struct: str) -> tuple[dict[str, int], int, int]:
 
 _CON, _CON_SIZE, _ = _layout("mjContact")
 CONTACT = np.dtype({
-    "names": ["nz", "dim", "g1", "g2", "efc"],
-    "formats": ["f8", "i4", "i4", "i4", "i4"],
-    "offsets": [_CON["frame"] + 16, _CON["dim"], _CON["geom"], _CON["geom"] + 4,
+    "names": ["normal", "at", "dim", "g1", "g2", "efc"],
+    "formats": [("f8", 3), ("f8", 3), "i4", "i4", "i4", "i4"],
+    "offsets": [_CON["frame"], _CON["pos"], _CON["dim"], _CON["geom"], _CON["geom"] + 4,
                 _CON["efc_address"]],
     "itemsize": _CON_SIZE,
 }, align=True)  # fmt: skip
@@ -105,12 +106,13 @@ DRIVE = np.dtype([(k, "f8") for k in (
     "rest", "up_floor", "up_full", "up_zero", "cap_scale", "lever", "steer_cap", "steer_dead",
     "kp", "kv", "resistance", "volts_per_mps", "stator", "supply", "alpha", "floor", "recover",
     "recover_s", "ceiling", "lateral", "max_vel", "max_omega", "clamp_vel", "clamp_omega",
-)] + [("delay", "i8"), ("first_fuel", "i8"), ("pyramidal", "?")])  # fmt: skip
+)] + [("delay", "i8"), ("first_fuel", "i8"), ("pyramidal", "?"),
+      ("drag_at_contact", "?")])  # fmt: skip
 ROLLER = np.dtype([(k, "f8") for k in (
     "half_width", "radius", "plate0", "plate1", "plate_radius", "surface_speed", "reverse_speed",
     "force", "mass", "stiffness", "damping", "friction", "centring", "centring_band",
     "plate_stiffness", "ball_r", "m_contact",
-)] + [(k, "i8") for k in ("on", "body", "q", "v", "ball_q", "ball_v")])  # fmt: skip
+)] + [(k, "i8") for k in ("body", "q", "v", "ball_q", "ball_v")])  # fmt: skip
 
 
 @njit
@@ -144,20 +146,47 @@ def _rays(model, data, d, bodies, xpos, xmat, probes, body_of, support):
 
 
 @njit
+def _push(c, efc, pyramidal):
+    push = 0.0
+    if c.efc >= 0:
+        for e in range(max(2 * (c.dim - 1), 1) if pyramidal else 1):
+            push += efc[c.efc + e]
+    return push
+
+
+@njit
+def _note_hits(con, efc, pyramidal, dt, arm, hits, count):
+    """`Sim._note_hits`"""
+    for k in range(con.shape[0]):
+        c = con[k]
+        if not (arm[c.g1] or arm[c.g2]):
+            continue
+        r = 0
+        while r < count[0] and not (hits[r, 0] == c.g1 and hits[r, 1] == c.g2):
+            r += 1
+        if r == len(hits):
+            continue
+        if r == count[0]:
+            count[0] += 1
+            hits[r, 0], hits[r, 1], hits[r, 8] = c.g1, c.g2, 0.0
+            for j in range(3):
+                hits[r, 2 + j], hits[r, 5 + j] = c.normal[j], c.at[j]
+        hits[r, 8] += abs(_push(c, efc, pyramidal)) * dt
+
+
+@njit
 def _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched, wheel, belly,
-           drag):  # fmt: skip
+           drag, drag_at, xipos):  # fmt: skip
     """What `_normal_force` and `_load_share` read off the contacts, in one pass over them."""
     total[:], touched[:], wheel[:], belly[:], drag[:] = 0.0, False, 0.0, 0.0, 0.0
+    drag_at[:] = 0.0
     for k in range(con.shape[0]):
         c = con[k]
         a, b = body_of[c.g1], body_of[c.g2]
         if max(a, b) >= d.first_fuel:
             continue
-        push = 0.0
-        if c.efc >= 0:
-            for e in range(max(2 * (c.dim - 1), 1) if d.pyramidal else 1):
-                push += efc[c.efc + e]
-        load, level = abs(push * c.nz), abs(c.nz) >= _MIN_GROUND_NZ
+        nz = c.normal[2]
+        load, level = abs(_push(c, efc, d.pyramidal) * nz), abs(nz) >= _MIN_GROUND_NZ
         if level:
             for i in range(bodies.shape[0]):
                 if a == bodies[i] or b == bodies[i]:
@@ -171,7 +200,14 @@ def _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched,
             f, mu = frame[c.g2], drag_mu[c.g1]
         if f >= 0 and level:
             belly[f] += load
-            drag[f] += load * mu
+            brake = load * mu
+            drag[f] += brake
+            if d.drag_at_contact:
+                for j in range(3):
+                    drag_at[f, j] += brake * (c.at[j] - xipos[bodies[f], j])
+    for i in range(bodies.shape[0]):
+        for j in range(3):
+            drag_at[i, j] /= max(drag[i], 1e-12)
 
 
 @njit
@@ -181,7 +217,7 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
     az, az_cmd, v_cmd, chassis, vbus, brown, recover_t, brownouts, head = bank
     force, slip, az_err, speed_cmd, speed, current, volts_out = out
     vel, omega, clamped, vel_body, yaw_cs, auth, normal, cy, sy, support, cap_m, wheel, belly, \
-        share, drag = seen  # fmt: skip
+        share, drag, drag_at = seen  # fmt: skip
     xy, patch = geometry
     length = az_cmd.shape[1]
     if first:
@@ -302,7 +338,10 @@ def _drive(first, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodi
         if brake > 0.0:
             fast = math.hypot(wx, wy)
             f = min(brake, mass[i] * fast / dt) / max(fast, _EPS_V)
-            fx, fy = fx - f * wx, fy - f * wy
+            qx, qy = -f * wx, -f * wy
+            ax, ay, a_z = drag_at[i]
+            fx, fy = fx + qx, fy + qy
+            tx, ty, tz = tx - a_z * qy, ty + a_z * qx, tz + (ax * qy - ay * qx)
             t = min(brake * d.lever, moi[i] * abs(om) / dt)
             tz -= t * om / max(abs(om), _EPS_V)
         w = applied[bodies[i]]
@@ -386,12 +425,17 @@ def _spin_up(c, speed, drive, load, dt):
 
 
 @njit
-def _roller(c, dt, drive, centre, axis, near, ball_bodies, speed, pushed, qpos, qvel, xipos,
-            applied):  # fmt: skip
-    """`OurIntake.apply_substep`. `pushed[-1]`: how many of the bodies in it were pushed last."""
+def _let_go(pushed, applied):
+    """`OurIntake.let_go`"""
     for k in range(pushed[-1]):
         applied[pushed[k]] = 0.0
     pushed[-1] = 0
+
+
+@njit
+def _roller(c, dt, drive, centre, axis, near, ball_bodies, speed, pushed, qpos, qvel, xipos,
+            applied):  # fmt: skip
+    """`OurIntake.apply_substep`. `pushed[-1]`: how many of the bodies in it were pushed last."""
     p0, r = qpos[c.q : c.q + 3], np.empty(9)
     _quat2mat(r.ctypes, qpos[c.q + 3 :].ctypes)
     ids, pos, count = np.empty(len(near), np.int64), np.empty((len(near), 3)), 0
@@ -482,8 +526,10 @@ def _roller(c, dt, drive, centre, axis, near, ball_bodies, speed, pushed, qpos, 
     for j, k in enumerate(hit):
         body, last = ball_bodies[ids[k]], len(hit) % 2 == 1 and j == len(hit) - 1
         f, t, w = force[k], torque[k], applied[body]
-        w[0], w[1], w[2] = _rows_to_world(r, f[0], f[1], f[2], last)
-        w[3], w[4], w[5] = _rows_to_world(r, t[0], t[1], t[2], last)
+        push, twirl = _rows_to_world(r, *_three(f, 0), last), _rows_to_world(r, *_three(t, 0), last)
+        for i in range(3):
+            w[i] += push[i]
+            w[3 + i] += twirl[i]
         pushed[j] = body
         turn = _cross((pos[k, 0] - com[0], pos[k, 1] - com[1], pos[k, 2] - com[2]), f)
         fx, fy, fz = fx + f[0], fy + f[1], fz + f[2]
@@ -509,13 +555,14 @@ def _minus(a, b):
 
 @njit
 def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
-         total, touched, probes):  # fmt: skip
+         total, touched, probes, struck):  # fmt: skip
     ncon = nb.carray(_pointer(data + _NCON), (1,), np.int32)
     at = nb.carray(_pointer(data + _CONTACTS), (1,), np.int64)
     efc_at = nb.carray(_pointer(data + _EFC), (1,), np.int64)
     qpos, qvel, xpos, xmat, xipos, applied = state
     body_of, module, frame, drag_mu = geoms
     plant, bank, out, seen, cmd, hold, amps, geometry, bodies, dofs = drive
+    turning, centre, axis, near, near_at, ball_bodies, speed, pushed = roller
     m, p = _pointer(model), _pointer(data)
     for k in range(steps):
         con = nb.carray(_pointer(at[0]), (ncon[0],), CONTACT)
@@ -524,13 +571,20 @@ def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
         if start:
             _rays(m, p, d, bodies, xpos, xmat, probes, body_of, seen[9])
         _loads(con, efc, d, bodies, body_of, module, frame, drag_mu, total, touched, seen[11],
-               seen[12], seen[14])  # fmt: skip
+               seen[12], seen[14], seen[15], xipos)  # fmt: skip
         _drive(start, dt, d, plant, bank, out, seen, cmd, hold, amps, geometry, bodies, dofs, xpos,
                xmat, qvel, applied, total, touched)  # fmt: skip
-        if c.on:
-            _roller(c, dt, *roller, qpos, qvel, xipos, applied)
+        for i in range(len(c)):
+            _let_go(pushed[i], applied)
+        for i in range(len(c)):
+            _roller(c[i], dt, turning[i], centre[i], axis[i], near[near_at[i] : near_at[i + 1]],
+                    ball_bodies, speed[i : i + 1], pushed[i], qpos, qvel, xipos,
+                    applied)  # fmt: skip
         if move:
             _mj_step(m, p)
+            con = nb.carray(_pointer(at[0]), (ncon[0],), CONTACT)
+            efc = nb.carray(_pointer(efc_at[0]), (1 << 30,), np.float64)
+            _note_hits(con, efc, d.pyramidal, dt, *struck)
 
 
 def why_not(drive: SwerveDrivetrain) -> str:
@@ -559,30 +613,35 @@ class Substeps:
     where the reference keeps it, so either can take the next tick."""
 
     def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, drive: SwerveDrivetrain,
-                 ours: OurIntake | None):  # fmt: skip
-        self.model, self.data, self.drive, self.ours = model, data, drive, ours
+                 ours: Iterable[OurIntake], struck: tuple):  # fmt: skip
+        self.struck = struck
+        self.model, self.data, self.drive, self.ours = model, data, drive, tuple(ours)
         self.bodies = np.array(drive._body_ids, np.int64)
         self.dofs = np.array(drive._dof_adr, np.int64)
         self.geoms = (np.array(model.geom_bodyid, np.int64), drive._geom_module,
                       drive._geom_frame, drive._geom_drag_mu)  # fmt: skip
         self.total, self.touched = np.zeros(len(self.bodies)), np.zeros(len(self.bodies), bool)
         self.state = (data.qpos, data.qvel, data.xpos, data.xmat, data.xipos, data.xfrc_applied)
-        self.speed = np.zeros(1)
-        self.c = np.zeros(1, ROLLER)[0]
-        self.pushed = np.zeros(1, np.int64)
-        self.ball_bodies = np.zeros(0, np.int64)
-        if ours is not None:
-            c, fuel = ours.c, ours._fuel
-            self.pushed = np.zeros(fuel.pool_size + 1, np.int64)
-            self.ball_bodies = np.array(fuel.ball_bodies, np.int64)
-            self.c = np.array([(
-                c.half_width, c.roller_radius, *c.plate_x, c.plate_radius, c.surface_speed,
-                c.reverse_speed, c.roller_force, c.roller_mass, c.stiffness, c.damping,
-                c.friction, c.centring, c.centring_band, c.plate_stiffness, ours._r,
-                ours._m_contact, 1, ours._body, ours._q, ours._v, fuel.qpos_slice(0).start,
-                fuel.dof_slice(0).start,
-            )], ROLLER)[0]  # fmt: skip
+        n = len(self.ours)
+        self.speed, self.turning = np.zeros(n), np.zeros(n)
+        self.centre, self.axis = np.zeros((n, 3)), np.zeros((n, 3))
+        self.near_at = np.zeros(n + 1, np.int64)
+        fuel = self.ours[0]._fuel if self.ours else None
+        self.pushed = np.zeros((n, fuel.pool_size + 1 if fuel else 1), np.int64)
+        self.ball_bodies = np.array(fuel.ball_bodies if fuel else (), np.int64)
+        self.c = np.array([self._roller_of(o) for o in self.ours], ROLLER)
         self._domain = None
+
+    @staticmethod
+    def _roller_of(ours: OurIntake) -> tuple:
+        c, fuel = ours.c, ours._fuel
+        return (
+            c.half_width, c.roller_radius, *c.plate_x, c.plate_radius, c.surface_speed,
+            c.reverse_speed, c.roller_force, c.roller_mass, c.stiffness, c.damping,
+            c.friction, c.centring, c.centring_band, c.plate_stiffness, ours._r,
+            ours._m_contact, ours._body, ours._q, ours._v, fuel.qpos_slice(0).start,
+            fuel.dof_slice(0).start,
+        )  # fmt: skip
 
     @staticmethod
     def readable(data: mujoco.MjData) -> bool:
@@ -614,7 +673,7 @@ class Substeps:
             min(1.0, dt / max(p.battery_tau, dt)), p.battery_v_floor, p.battery_v_recover,
             p.battery_recover_s, p.battery_v_ceiling, p.module_lat_kp, rp.max_vel, rp.max_omega,
             p.max_vel, p.max_omega, int(p.steer_delay_ticks), drive._first_fuel_body,
-            self.model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL,
+            self.model.opt.cone == mujoco.mjtCone.mjCONE_PYRAMIDAL, drive._drag_at_contact,
         )], DRIVE)[0]  # fmt: skip
         plant = (
             drive._weight, drive._normal_ceiling, drive._tipped_drag, drive._wheel_cof,
@@ -631,35 +690,37 @@ class Substeps:
             (drive._m_vel, drive._m_omega, drive._cmd_vel, drive._m_vel_body, drive._m_yaw_cs,
              drive._m_auth, drive._m_normal, drive._m_cy, drive._m_sy, drive._m_support,
              drive._f_cap_m, drive._wheel_nz, drive._frame_nz, drive._frame_share,
-             drive._frame_drag),
+             drive._frame_drag, drive._frame_drag_at),
         )  # fmt: skip
         self._domain = p
 
     def run(self, cmd: np.ndarray, dt: float, steps: int, move: bool = True) -> None:
         """`steps` substeps under the commands `cmd`; without `move` only their forces, for a
         caller that steps MuJoCo itself."""
-        drive, ours = self.drive, self.ours
+        drive = self.drive
         if self._domain is not drive._p:
             self._adopt(dt)
-        balls, turning, pose = _NONE, 0.0, _STILL
-        if ours is not None:
-            balls, turning, self.speed[0] = ours._near, ours._drive, ours.speed
-            self.pushed[: len(ours._pushed)], self.pushed[-1] = ours._pushed, len(ours._pushed)
+        for i, ours in enumerate(self.ours):
+            balls, held = ours._near, ours._pushed
+            self.turning[i], self.speed[i] = ours._drive, ours.speed
+            self.near_at[i + 1] = self.near_at[i] + len(balls)
+            self.pushed[i, : len(held)], self.pushed[i, -1] = held, len(held)
             if len(balls):
-                pose = our_roller_pose(ours.c, ours._wrist_u, ours._box_hz)
+                self.centre[i], self.axis[i] = our_roller_pose(ours.c, ours._wrist_u, ours._box_hz)
+        near = np.concatenate([_NONE, *(o._near for o in self.ours)])
         _run(
             self.model._address, self.data._address, steps, move, drive._substep_i == 0, dt,
             self.d, self.c, self.geoms,
             (*self.parts, cmd, drive._hold_mask, drive._accessory_a, (drive._p.module_xy,
              drive._patch_m), self.bodies, self.dofs),
-            (float(turning), *pose, balls, self.ball_bodies, self.speed, self.pushed),
-            self.state, self.total, self.touched, drive._probe_modules,
+            (self.turning, self.centre, self.axis, near, self.near_at, self.ball_bodies, self.speed,
+             self.pushed),
+            self.state, self.total, self.touched, drive._probe_modules, self.struck,
         )  # fmt: skip
         drive._substep_i += steps
-        if ours is not None:
-            ours.speed = float(self.speed[0])
-            ours._pushed = self.pushed[: self.pushed[-1]].copy()
+        for i, ours in enumerate(self.ours):
+            ours.speed = float(self.speed[i])
+            ours._pushed = self.pushed[i, : self.pushed[i, -1]].copy()
 
 
 _NONE = np.zeros(0, np.int64)
-_STILL = np.zeros(3), np.zeros(3)

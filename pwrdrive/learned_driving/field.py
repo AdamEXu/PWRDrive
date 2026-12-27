@@ -30,7 +30,7 @@ from pwrdrive.sim2d import physics
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIELD = REPO_ROOT / "assets" / "field" / "reefscape_2025.toml"
 _UNITS = {"m": 1.0, "in": 0.0254}
-NAV_MAX = 64
+NAV_MAX = 80
 _NODE_PUSH = 0.01
 _RP = RobotParams()
 OUR_HALF = _RP.bumper_length / 2.0

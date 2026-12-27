@@ -203,7 +203,7 @@ def test_autostart_variant_is_auto_on_tick_1_and_pre_match_without_the_flag(
 ):
     for session in (autostart, autostart_control):
         assert session.trace["sim_tick"][0] == 1
-        assert session.scenario.resolved_config("box", 4).get("match") is None
+        assert session.scenario.resolved_config("box", 4)["match"] == {"rules": "old"}
     assert autostart.trace["match_state"][0] == AUTO
     assert autostart_control.trace["match_state"][0] == PRE_MATCH
 

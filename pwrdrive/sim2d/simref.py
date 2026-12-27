@@ -118,4 +118,5 @@ class Sim2d:
             elapsed=t if state != mg.BEFORE else np.nan, match_state=int(state),
             game_data=int(G.leader[0]), hub_on=on, auto_fuel=G.fuel_auto[0].copy(),
             teleop_fuel=G.fuel_teleop[0].copy(), fouls=G.fouls[0].copy(), points=fuel + G.fouls[0],
+            penalties=sim.fouls.count[0, :n].copy(),
         )  # fmt: skip

@@ -222,7 +222,7 @@ def _through_auto(held: bool) -> App:
             for k in (pygame.K_w, pygame.K_q, pygame.K_z, pygame.K_x):
                 app.down(k)
             pad.axes[0] = -1.0
-        yield 1150
+        yield 1300
 
     config = box_config(match={"strict_auto_lockout": True}, **DRIVERS)
     with pytest.MonkeyPatch.context() as mp:
@@ -243,7 +243,7 @@ def strict_controls_held() -> App:
 def _auto(app: App) -> tuple[int, int]:
     states = app.match_states()
     start, stop = states.index(AUTO), states.index(TELEOP)
-    assert stop - start == 1000, "AUTO is 20 s"
+    assert stop - start == 1150, "AUTO is 20 s and the pause 3 s"
     return start, stop
 
 
@@ -1111,15 +1111,16 @@ def test_the_header_and_the_controls_alone_play_the_same_match_again(session):
 def _replayed(monkeypatch, session, ticks: int) -> list[SimpleNamespace]:
     """What the replay draws for the first ticks: the field, the picture, the HUD's input."""
     drawn = []
-    render = HudRenderer.render
+    render_surface = HudRenderer.render_surface
 
     def watched(self, frame, state, alliances, *args, **kw):
-        out = render(self, frame, state, alliances, *args, **kw)
-        drawn.append(SimpleNamespace(field=frame.copy(), picture=out, state=state))
+        out = render_surface(self, frame, state, alliances, *args, **kw)
+        picture = np.transpose(pygame.surfarray.array3d(out), (1, 0, 2))
+        drawn.append(SimpleNamespace(field=frame.copy(), picture=picture, state=state))
         return out
 
     with monkeypatch.context() as mp:
-        mp.setattr(HudRenderer, "render", watched)
+        mp.setattr(HudRenderer, "render_surface", watched)
         assert replay.run_replay(session.path, headless_probe=ticks) == 0
     return drawn
 

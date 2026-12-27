@@ -42,6 +42,7 @@ class BumperDetection(RobotDetection):
     colour: int = c.Alliance.UNKNOWN
     robot: int = -1  # whose bumper it really is: for measuring the tracker, which never reads it
     camera: int = -1
+    cameras: frozenset[int] = frozenset()  # all that a fused detection comes from
 
 
 @dataclass
@@ -146,6 +147,9 @@ class SightTracker(RobotTracker):
             named.append(d)
         return super()._fuse(named)
 
+    def _combine(self, group: list[BumperDetection]) -> BumperDetection:
+        return replace(super()._combine(group), cameras=frozenset(d.camera for d in group))
+
     def _strange(self) -> float:
         """How readily a detection is taken for a robot not tracked yet: the fewer of them are left
         the less."""
@@ -182,7 +186,7 @@ class SightTracker(RobotTracker):
             (self._far(tr, d)[0], tr.track_id, tr)
             for tr in self.tracks
             if tr.track_id in claimed
-            and d.camera not in self._seen_by[tr.track_id]
+            and not d.cameras & self._seen_by[tr.track_id]
             and np.linalg.norm(tr.pos - d.field_xy) < TWO_VIEWS
             and self._may_be(tr, d)
         ]
@@ -211,7 +215,7 @@ class SightTracker(RobotTracker):
     def _remember(self, tr: RobotTrack, d: BumperDetection, t: float) -> None:
         m = self.memory[tr.track_id]
         m.robot = d.robot
-        self._seen_by.setdefault(tr.track_id, set()).add(d.camera)
+        self._seen_by.setdefault(tr.track_id, set()).update(d.cameras)
         if d.colour:
             step = 1 if d.colour == c.Alliance.RED else -1
             m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + step))
@@ -271,21 +275,31 @@ class SightTracker(RobotTracker):
                 kept.append(tr)
         self.tracks = kept
 
+    def _drop(self, track_id: int) -> Memory:
+        m = self.memory.pop(track_id)
+        for k in m.beside:
+            self.memory[k].beside.discard(track_id)
+        return m
+
     def _forget(self, tr: RobotTrack) -> None:
-        m = self.memory.pop(tr.track_id)
+        m = self._drop(tr.track_id)
         if m.id:
             self.ids.drop(m.id, tr.t)
 
     def _absorb(self, old: RobotTrack, new: RobotTrack) -> None:
         """``old`` keeps its id and takes the surer of the two states."""
-        m, other = self.memory[old.track_id], self.memory.pop(new.track_id)
+        m, other = self.memory[old.track_id], self._drop(new.track_id)
         if np.trace(new.P[:2, :2]) < np.trace(old.P[:2, :2]):
             old.x, old.P, old.P_meas, old.t_meas = new.x, new.P, new.P_meas, new.t_meas
             m.robot = other.robot
         old.n_updates = max(old.n_updates, new.n_updates)
         m.exist = max(m.exist, other.exist)
-        m.votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + other.votes))
-        m.beside |= other.beside
+        votes = max(-MAX_VOTES, min(MAX_VOTES, m.votes + other.votes))
+        agree = [q.colour_t for q in (m, other) if q.votes * votes > 0]
+        m.votes, m.colour_t = votes, max(agree, default=m.colour_t)
+        for k in other.beside - {old.track_id}:
+            m.beside.add(k)
+            self.memory[k].beside.add(old.track_id)
         if other.heading_t > m.heading_t:
             m.heading, m.spin = other.heading, other.spin
             m.period, m.heading_t = other.period, other.heading_t
@@ -353,9 +367,9 @@ class SightTracker(RobotTracker):
                 listed.append((m, now, sigma, age))
         gone = self.memory.keys() - {tr.track_id for tr in kept}
         for k in sorted(gone):
-            if self.memory[k].id:
-                self.ids.drop(self.memory[k].id, t)
-            del self.memory[k]
+            m = self._drop(k)
+            if m.id:
+                self.ids.drop(m.id, t)
         self.tracks = kept
 
         in_use = {m.id for m in self.memory.values() if m.id}
