@@ -96,6 +96,33 @@ def test_meshed_model_has_cameras_only_for_camera_robots(meshed_sim):
     assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "topdown") >= 0
 
 
+def _model_bytes(model) -> bytes:
+    import mujoco
+
+    buf = np.empty(mujoco.mj_sizeModel(model), np.uint8)
+    mujoco.mj_saveModel(model, None, buf)
+    return buf.tobytes()
+
+
+def test_meshed_build_keeps_the_model_but_not_the_compile_leftovers(visual, tmp_path):
+    import mujoco
+
+    from pwrdrive.config.models import Config, FuelConfig, RenderConfig
+    from pwrdrive.core.model import build_mjcf, build_model
+
+    cfg = Config(render=RenderConfig(meshes=True), fuel=FuelConfig(linear_damping=0.0))
+    plain = _model_bytes(mujoco.MjModel.from_xml_string(build_mjcf(cfg, visual=visual)))
+    assert mujoco.mj_getCacheSize(mujoco.mj_getCache()) > 0
+
+    empty = mujoco.MjModel.from_xml_string("<mujoco/>")
+    built = build_model(cfg, visual=visual)
+    assert mujoco.mj_getCacheSize(mujoco.mj_getCache()) == 0
+    last_xml = tmp_path / "last.xml"
+    mujoco.mj_saveLastXML(str(last_xml), empty)
+    assert "<mesh" not in last_xml.read_text()
+    assert _model_bytes(built) == plain
+
+
 def test_field_mesh_geom_aligns_with_collider(meshed_sim):
     """The field colliders are generated from the same CAD as the visual meshes, so the
     meshes render at their native CAD positions (NO anchoring) and coincide with their

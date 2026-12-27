@@ -1783,6 +1783,13 @@ def build_mjcf(config: Config, visual: VisualAssets | None = None) -> str:
     return ET.tostring(mujoco_el, encoding="unicode")
 
 
+def _free_compile_leftovers() -> None:
+    # MuJoCo keeps the last compiled spec for mj_saveLastXML. mj_freeLastXML has no
+    # Python binding; compiling an empty model replaces that spec.
+    mujoco.MjModel.from_xml_string("<mujoco/>")
+    mujoco.mj_clearCache(mujoco.mj_getCache())
+
+
 def build_model(config: Config, visual: VisualAssets | None = None) -> mujoco.MjModel:
     """Compile the MJCF into an MjModel. Pins single-thread execution post-compile
     (DESIGN §3.1): MuJoCo threading is a runtime option, not an MJCF attribute.
@@ -1792,6 +1799,8 @@ def build_model(config: Config, visual: VisualAssets | None = None) -> mujoco.Mj
     step-5 visuals + per-robot camera feeds."""
     xml = build_mjcf(config, visual=visual)
     model = mujoco.MjModel.from_xml_string(xml)
+    if visual is not None:
+        _free_compile_leftovers()
 
     # Carpet rolling-resistance surrogate for the cheap contact model (see FuelConfig):
     # viscous damping on fuel LINEAR dofs only. Set directly in dof_damping — the MJCF
