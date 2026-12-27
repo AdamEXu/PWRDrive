@@ -178,6 +178,7 @@ class Step:
     takeover: bool = False
     refused: tuple[Ack, str] | None = None  # the driver's own checked engage, what an ack would say
     refusals: list[tuple[Ack, Source]] = field(default_factory=list)  # for /dash/fsd/refusal
+    cancelled: bool = False  # by an `fsd.cancel`
 
 
 class FsdController:
@@ -199,6 +200,11 @@ class FsdController:
         self.firing = False  # the takeover rule's last answer
         self.driven_at = -1  # NT time of the last loop with `hands_on` while FSD was off, us
         self.closed_at = -1  # and of the last one that ended with nothing for an engage to start
+        self.on_at = -1  # and of the last one that ended with FSD on
+        self.read_at = -1  # and of the last one
+        self.began_at = -1  # an `fsd.cancel` sent up to then is from before FSD as started now
+        self.stopped_at = -1  # when the newest `fsd.cancel` was sent
+        self.waiting = False  # FSD is off, but comes on again by itself unless it is cancelled
         self.engaged = False
         self.trip = Trip.NONE
         self.asked: Target | None = None  # as the dashboard sent it
@@ -246,6 +252,8 @@ class FsdController:
         self.t = inp.t
         out = Step()
         before = self.drive
+        if inp.nt_now < self.read_at:  # the clock went back: any `fsd.cancel` counts
+            self.read_at = self.began_at = self.stopped_at = -1
         fired = self.rule.step(inp.stick)
         grabbed, self.firing = fired and not self.firing, fired
         if fired or inp.cancel_pressed:
@@ -284,8 +292,12 @@ class FsdController:
         if self.shown is not None and inp.t >= self.shown.until - EPS:
             self.shown = None
         self.drive = self._drive(inp)
-        if self.drive != Drive.HUMAN or not inp.inputs_ok:
+        if inp.base != Drive.HUMAN or not inp.inputs_ok:
             self.closed_at = inp.nt_now
+        if self.engaged:
+            self.on_at = inp.nt_now
+        self.read_at = inp.nt_now
+        self.stopped_at = min(self.stopped_at, inp.nt_now)
         if self.drive != before:
             if self.drive == Drive.PARKED:
                 self.offense = 0
@@ -315,15 +327,48 @@ class FsdController:
     def stale(self, sent: int, now: int) -> bool:
         """Whether an `fsd.engage` is too old to act on, whatever the driver did since: it would
         start the robot long after the tap, or was sent while it could not start anything."""
-        return sent <= self.closed_at or now - sent > c.ENGAGE_MAX_AGE_S * 1e6
+        return sent <= max(self.closed_at, self.on_at) or now - sent > c.ENGAGE_MAX_AGE_S * 1e6
 
     def _late(self, cmd: Command, inp: Inputs, out: Step) -> bool:
-        """Whether a command is from before the driver last had the robot. It is then refused."""
+        """Whether a command is from before the driver last had the robot or the dashboard last
+        cancelled. It is then refused."""
         stale = cmd.name == c.FSD_ENGAGE and self.stale(cmd.sent, inp.nt_now)
-        if cmd.sent > self.driven_at and not stale:
+        if cmd.sent > max(self.driven_at, self.stopped_at) and not stale:
             return False
         out.refusals.append((Ack.NOT_ALLOWED, Source.CMD))
         return True
+
+    def _begin(self, cmd: Command, inp: Inputs) -> None:
+        ahead = cmd.sent > inp.nt_now
+        self.began_at = self.read_at if ahead else cmd.sent - 1
+
+    def _begin_own(self) -> bool:
+        """False if an `fsd.cancel` of this loop may be newer than the driver's engage."""
+        began = self.began_at if self.waiting else self.read_at
+        if self.stopped_at > began:
+            self.why = "fsd.cancel"
+            return False
+        self.began_at = began
+        return True
+
+    def _cancel(self, cmd: Command, inp: Inputs, out: Step) -> Ack:
+        """What the driver's own cancel control does, as of when the command was sent."""
+        self.stopped_at = max(self.stopped_at, cmd.sent)
+        if not (self.engaged or self.pending is not None or self.waiting):
+            return Ack.APPLIED
+        if cmd.sent <= self.began_at:
+            return Ack.NOT_ALLOWED
+        out.cancelled = True
+        if self.pending is not None:
+            self.why = "fsd.cancel"
+            self._answer_pending(Ack.NOT_ALLOWED, out)
+        if self.engaged:
+            self._end(Ended.DRIVER_TAKEOVER, out)
+            out.takeover = True
+        self.on_at = min(self.on_at, cmd.sent)
+        if not inp.stick.centred:
+            self.hands_on, self.driven_at = True, inp.nt_now
+        return Ack.APPLIED
 
     def _fitted(self, asked: Target) -> Target:
         x, y = self.planner.adjust(asked.x, asked.y, asked.yaw)
@@ -399,6 +444,8 @@ class FsdController:
                 self._answer_pending(Ack.NOT_ALLOWED, out)
             self._clear(inp, out)
             return Ack.APPLIED
+        if cmd.name == c.FSD_CANCEL:
+            return self._cancel(cmd, inp, out)
         if cmd.name not in (c.FSD_GOTO, c.FSD_ENGAGE):
             raise ValueError(f"{cmd.name} is not an FSD command")
         if cmd.name == c.FSD_ENGAGE and self.engaged:
@@ -415,6 +462,8 @@ class FsdController:
             return Ack.NOT_ALLOWED
         if self._late(cmd, inp, out):
             return Ack.NOT_ALLOWED
+        if drive == Drive.HUMAN:
+            self._begin(cmd, inp)
         if cmd.name == c.FSD_ENGAGE:
             return self._start_own(cmd.nonce, inp, out)
         asked = asked_for(cmd)
@@ -451,7 +500,7 @@ class FsdController:
             return
         if self._drive(inp) != Drive.HUMAN:
             return
-        if not inp.inputs_ok:
+        if not inp.inputs_ok or not self._begin_own():
             out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
             return
         self.why = self.planner.engage_check(None, Trip.NONE) if self.check_driver else ""
@@ -474,6 +523,10 @@ class FsdController:
             out.refused = (Ack.NOT_ALLOWED, self.why)
             if self._drive(inp) == Drive.HUMAN:
                 out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
+            return
+        if not self._begin_own():
+            out.refused = (Ack.NOT_ALLOWED, self.why)
+            out.refusals.append((Ack.NOT_ALLOWED, Source.OWN_CONTROL))
             return
         self._start_own(None, inp, out)
 

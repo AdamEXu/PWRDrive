@@ -5,8 +5,8 @@ How `python -m pwrdrive.dash_sim` behaves, in detail. The short version is in th
 [learned_driving.md](learned_driving.md).
 
 A fake robot for the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`): an NT4
-server that publishes the `/dash/*` contract (dash/1.2, `caps` 63: FSD, ROBOTS, FSD_CMD,
-PATH_META, REFUSALS, FSD_ENGAGE) as our robot would, on the 2026 field among five human-like robots. A
+server that publishes the `/dash/*` contract (dash/1.2, `caps` 127: FSD, ROBOTS, FSD_CMD,
+PATH_META, REFUSALS, FSD_ENGAGE, FSD_CANCEL) as our robot would, on the 2026 field among five human-like robots. A
 human-like driver has our robot in HUMAN, with `/dash/path` the learned driver's grey ghost; in FSD the learned
 driver (version 3) drives to pickup and scoring spots in turn, or to a target tapped on the
 dashboard. `/dash/path` is the learned driver rolled 3 s forward in the simulator, other robots
@@ -62,6 +62,24 @@ the rules for a `fsd.goto` below. Two more make it late: it was sent more than 1
 read, or no later than the last loop that ended with FSD on, the robot not in HUMAN or FSD's inputs
 missing. So a tap from before the robot was enabled does not start it afterwards.
 
+**`fsd.cancel` hands the robot back**, as one press of the trim wheel does: own play, an errand, a
+trip or an engage still being checked ends, with `DRIVER_TAKEOVER`. It takes no arguments and has its
+own capability bit, FSD_CANCEL (64). The stick, missing inputs and the engage check never refuse it.
+While FSD is off it is answered 0 and changes nothing, whoever or whatever has the robot.
+
+- Only one from before FSD was started is refused (1, and not on `/dash/fsd/refusal`): its NT
+  timestamp is earlier than that of the `fsd.engage` or `fsd.goto` that started FSD or, after the
+  driver's own control, not after the last loop before that. It has no greatest age, and a new goal
+  while FSD drives is no new start.
+- It counts from when it was sent, not read. An `fsd.engage` or `fsd.goto` sent no later is refused
+  (1) if it is read after the cancel, and one sent later engages, also when both are read in one
+  loop. A cancel sent since the last loop also stops the driver's own engage of this loop.
+- A cancel with a timestamp in the future stops FSD and blocks nothing read in a later loop. If a
+  start has one, any cancel sent since the loop before it stops it. If the server's clock went back,
+  any cancel stops the FSD that was on.
+- With the stick centred FSD can start again at once. If it is not centred, the dashboard has to
+  wait until it has been, and two presses of the wheel engage at once.
+
 **A person's stick always wins.** While a stick is past 15%, and after any takeover or cancel until
 the stick has been centred (every axis inside 8%, no driving button), a `fsd.goto` is answered 1 and
 forgotten. No goal is ever kept for later: the driver's own engage control, which works at once
@@ -69,7 +87,7 @@ whatever the stick does, starts FSD's own play. Once the stick is centred the ne
 engages again. After a cancel with the stick already centred that is the next one that comes. A
 `fsd.goto` read in the same loop as a cancel is answered 1. So is one that comes late: its NT
 timestamp is not after the last loop in which the driver had the robot, by a takeover until the
-stick was centred or by a cancel. It does not redirect a trip engaged since either. `fsd.clear` is
+stick was centred or by a cancel of the driver's own. It does not redirect a trip engaged since either. `fsd.clear` is
 no such moment. The MuJoCo app has the same rules. The simulated human driver lets go for a tap
 whenever it was sent, and for an `fsd.engage` that is not late.
 

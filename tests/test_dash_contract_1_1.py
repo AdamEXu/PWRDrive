@@ -17,7 +17,7 @@ def test_hello_golden_values():
     assert c.hello(123456789, c.CAP_FSD) == [1, 2, 2027, 0, 123456789, 1]
     assert c.hello(123456789, 15) == [1, 2, 2027, 0, 123456789, 15]
     assert c.hello(123456789, 15 | c.CAP_REFUSALS) == [1, 2, 2027, 0, 123456789, 31]
-    assert c.hello(123456789, c.CAPS_ALL) == [1, 2, 2027, 0, 123456789, 63]
+    assert c.hello(123456789, c.CAPS_ALL) == [1, 2, 2027, 0, 123456789, 127]
 
 
 @pytest.mark.parametrize(

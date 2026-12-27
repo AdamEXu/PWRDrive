@@ -8,7 +8,7 @@ import secrets
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
@@ -320,8 +320,7 @@ class SimRobot:
         if yields and any(self._lets_go(cmd) for cmd in fsd_cmds):
             # Unlike a person on a stick, the simulated driver lets go for the dashboard.
             self.sticks.hands_off_until = t + c.ENGAGE_CHECK_S
-            fsd_cmds = [replace(cmd, sent=ntcore._now()) if self._lets_go(cmd) else cmd
-                        for cmd in fsd_cmds]  # fmt: skip
+            self.fsd.driven_at = -1
         stick = self._stick(t, intent) if self.live is None else self.live()
         trim = Trim()
         if self.live is not None and self.caps & c.CAP_FSD:

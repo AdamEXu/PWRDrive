@@ -124,7 +124,7 @@ def tap_goto():
 
 def test_tap_goto(tap_goto):
     r = tap_goto
-    assert r.robot.caps == 63
+    assert r.robot.caps == 127
     fsd = r.fsd()
     assert fsd[0] == (0.0, c.START_FSD)
     first_ack = r.acks()[0]

@@ -502,7 +502,7 @@ def test_the_encoders_are_the_contracts(b):
 @pytest.mark.build("box")
 def test_the_capability_bits_are_what_is_published(make):
     plain = {c.HELLO, c.STATE, c.CLOCK, c.MOTION, c.ROBOTS, c.FSD, c.ACK}
-    for fsd, caps, topics in ((False, 2, plain), (True, 55, plain | {c.PATH, c.FSD_REFUSAL})):
+    for fsd, caps, topics in ((False, 2, plain), (True, 119, plain | {c.PATH, c.FSD_REFUSAL})):
         b = make(fsd=fsd)
         b.run(2)
         if fsd:
