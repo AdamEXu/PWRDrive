@@ -416,6 +416,8 @@ class RenderPipeline:
     def _topdown_setup(self) -> WorkerSetup:
         import mujoco
 
+        import pwrdrive.render.static_meshes  # noqa: F401  (see FrameExport._worker_setup)
+
         sim = self._sim
         model = self._model
         alliance_names = sim.robot_alliance_names
@@ -455,6 +457,8 @@ class RenderPipeline:
     def _driver_setup(self, alliance: str) -> WorkerSetup:
         import mujoco
 
+        import pwrdrive.render.static_meshes  # noqa: F401  (see FrameExport._worker_setup)
+
         sim = self._sim
         model = self._model
         alliance_names = sim.robot_alliance_names
@@ -486,6 +490,8 @@ class RenderPipeline:
 
     def _feeds_setup(self, robot: int, cams: Sequence[str], store: FeedStore) -> WorkerSetup:
         import mujoco
+
+        import pwrdrive.render.static_meshes  # noqa: F401  (see FrameExport._worker_setup)
 
         sim = self._sim
         model = self._model

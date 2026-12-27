@@ -198,6 +198,7 @@ class DriverViewRenderer:
         ``sim.model``, exactly like the top-down renderer; construct in the thread that
         will call ``render*``."""
         from pwrdrive.core.model import load_field
+        from pwrdrive.render.static_meshes import StaticMeshRenderer
 
         self._sim = sim
         self._model = sim.model if model is None else model
@@ -212,7 +213,9 @@ class DriverViewRenderer:
             hfov_deg=r.driver_hfov_deg if hfov_deg is None else hfov_deg,
         )
         self._hidden = station_geom_ids(self._model, field, alliance)
-        self._renderer = mujoco.Renderer(self._model, height=self._height, width=self._width)
+        self._renderer = StaticMeshRenderer(
+            self._model, height=self._height, width=self._width, hidden=self._hidden
+        )
         self._cam = self.eye.mjv_camera()
         # A FREE camera takes its vertical FOV from the model's visual globals (fixed
         # cameras carry their own fovy, so the robot feeds are unaffected). Visual-only
