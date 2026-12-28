@@ -310,8 +310,8 @@ class MatchSim:
 
     def true_fuel(self, viewer: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """What `fuel_map.fast.FastFuelMap.step` takes for the cameras of robot `viewer`: every ball
-        on the field or in the air (worlds, balls, 3), NaN for the others; its pose (x, y, z, roll,
-        pitch, yaw); the other robots as boxes (x, y, half length, half width, yaw, height)."""
+        on the field or in the air (worlds, balls, 3), NaN for the others; its pose (x, y, yaw,
+        pitch, roll, z); the other robots as boxes (x, y, half length, half width, yaw, height)."""
         F, B, n = self.balls, self.bots, self.robots
         seen = (F.state == mp.FIELD) | (F.state == mp.FLYING)
         balls = np.where(seen[..., None], F.pos, np.nan)
@@ -320,7 +320,7 @@ class MatchSim:
         boxes[..., :2], boxes[..., 4] = B.pos[:, others, :2], self.state.pose[:, others, 2]
         boxes[..., 2:4] = self.body.half[:2]
         boxes[..., 5] = self.config.robot_params.robot_height
-        return balls, self.pose6(viewer), boxes
+        return balls, self.pose6(viewer)[:, [0, 1, 5, 4, 3, 2]], boxes
 
     def pose6(self, i: int = 0) -> np.ndarray:
         w, x, y, z = np.moveaxis(self.bots.quat[:, i], -1, 0)
