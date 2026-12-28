@@ -4,9 +4,12 @@ to pass from, and for the shooter, which lets no other ball go from outside our 
 from __future__ import annotations
 
 import math
+from typing import NamedTuple
 
 import numpy as np
 
+from pwrdrive.core import aiming
+from pwrdrive.core.ballistics import LAUNCH_ELEVATION, G
 from pwrdrive.core.exact import njit, python_hypot
 from pwrdrive.jit_cache import nb
 
@@ -18,6 +21,21 @@ HUB_KEEP = 0.7  # m a pass stays off both hubs, seen from above: nobody takes it
 MUZZLE = 0.15  # m from a trench roof the robot's centre stays while it fires
 INSIDE = 0.10  # m from the line to the nearest bumper when launching at the hub
 POINTS = 40  # along a pass that are looked at
+RAIL_KEEP = 0.7  # m inside the walls that a ball must come down, or it bounces over them
+ENOUGH = 1.2  # m inside the walls, more is no better
+WAYS = 36  # directions tried for a ball that has to go somewhere else
+REACHES = 16  # ranges tried, the shortest first, for a robot that drives faster than that throws
+
+_TAN = math.tan(LAUNCH_ELEVATION)
+
+
+class Gun(NamedTuple):
+    near: float  # m, the ranges the wheels can be set for, meant for a shot at the hub
+    far: float
+    rise: float  # m from the muzzle up to the hub's opening
+    drop: float  # m from the muzzle down to a ball on the floor
+    per_m: float  # rpm = per_m * range + base
+    base: float
 
 
 @njit
@@ -67,6 +85,88 @@ def passes_from(x, y, spots, hubs, middle):
     return -1
 
 
+@njit
+def _carry(gun, reach, share):
+    """(m over the floor, s in the air) of a ball let go by wheels that are set for `reach` and turn
+    at `share` of that."""
+    across = share * reach * math.sqrt(G / (2.0 * (reach * _TAN - gun.rise)))
+    climb = across * _TAN
+    t = (climb + math.sqrt(climb * climb + 2.0 * G * gun.drop)) / G
+    return across * t, t
+
+
+@njit
+def comes_down(gun, x, y, vx, vy, rpm, to_x, to_y):
+    """Where a ball aimed at a point on the floor comes down if the robot lets it go now, with its
+    wheels at `rpm`. The aim is that of `aiming.shot`."""
+    low, high = gun.near, gun.far
+    for k in range(25):
+        reach = low if k == 0 else 0.5 * (low + high)
+        far, t = _carry(gun, reach, 1.0)
+        dx, dy = to_x - x - vx * t, to_y - y - vy * t
+        if math.hypot(dx, dy) > far:
+            low = reach
+        elif k == 0:
+            break
+        else:
+            high = reach
+    way = math.atan2(dy, dx)
+    far, t = _carry(gun, reach, max(rpm / (gun.per_m * reach + gun.base), 1.0))
+    return x + vx * t + far * math.cos(way), y + vy * t + far * math.sin(way)
+
+
+@njit
+def _room(x, y, length, width):
+    return min(x, length - x, y, width - y)
+
+
+@njit
+def keep_in(gun, length, width, line, hubs, x, y, vx, vy, rpm, to_x, to_y):
+    """Where to aim a ball that is meant for a point on the floor and may leave now: there, unless
+    it would leave the field, which it does near a wall because the shortest shot is 3 m long and
+    the wheels take time to slow down. Then to where it stays in, clear of both hubs, in our zone
+    if it can be. In the frame of our alliance, whose wall is at x = 0."""
+    lx, ly = comes_down(gun, x, y, vx, vy, rpm, to_x, to_y)
+    if _room(lx, ly, length, width) >= RAIL_KEEP:
+        return to_x, to_y
+    best = -math.inf
+    for n in range(REACHES):
+        reach = gun.near + n * (gun.far - gun.near) / (REACHES - 1)
+        far, t = _carry(gun, reach, 1.0)
+        hot, longer = _carry(gun, reach, max(rpm / (gun.per_m * reach + gun.base), 1.0))
+        stays = False
+        for k in range(WAYS):
+            c, s = math.cos(2.0 * math.pi * k / WAYS), math.sin(2.0 * math.pi * k / WAYS)
+            ax, ay = x + vx * t + far * c, y + vy * t + far * s
+            bx, by = x + vx * longer + hot * c, y + vy * longer + hot * s
+            room = min(_room(ax, ay, length, width), _room(bx, by, length, width))
+            worth = min(room, ENOUGH) - 0.1 * max(ax, 0.0)
+            if room < RAIL_KEEP:
+                worth -= 10.0
+            else:
+                stays = True
+            if _straight_crosses(x, y, ax, ay, hubs) or _straight_crosses(x, y, bx, by, hubs):
+                worth -= 5.0
+            if max(ax, bx) < line - LANDS:
+                worth += 1.0
+            if worth > best:
+                best, to_x, to_y = worth, ax, ay
+        if stays:
+            break
+    return to_x, to_y
+
+
+def gun_of(config, robot: int) -> Gun:
+    if not config.our_shooter.on(robot):
+        raise ValueError(f"robot {robot} does not have our shooter")
+    s, launch = config.shooter, config.launch(robot)
+    muzzle = config.robot_params.robot_height / 2.0 + launch.turret_offset[2]
+    rise = max(config.shooting.hub_opening_z - muzzle, aiming.LOWEST)
+    near = aiming.shortest(config, launch, robot, rise)
+    return Gun(near, max((s.max_rpm - s.rpm_intercept) / s.rpm_per_m, near), rise,
+               muzzle - config.fuel.diameter / 2.0, s.rpm_per_m, s.rpm_intercept)  # fmt: skip
+
+
 class Passes:
     def __init__(self, size: tuple[float, float], zone: tuple[float, float, float, float],
                  red: bool, hubs: np.ndarray):  # fmt: skip
@@ -78,6 +178,8 @@ class Passes:
         self.outside = max(self.length - r[0] if red else r[2] for r in hubs
                            if (r[0] > self.length / 2.0) == red)  # fmt: skip
         self._rects = np.array(hubs, float).reshape(-1, 4)
+        ends = np.array((self.length, self.width) * 2)
+        self._home_rects = np.roll(ends - self._rects, 2, axis=1) if red else self._rects
         self._to = np.array(self._spots(-math.inf))
 
     def depth(self, x):
@@ -107,6 +209,19 @@ class Passes:
         to = x + SHORTEST * dx / far, y + SHORTEST * dy / far
         return min(max(to[0], LANDS), self.length - LANDS), min(max(to[1], LANDS),
                                                                self.width - LANDS)  # fmt: skip
+
+    def kept_in(self, gun: Gun, x: float, y: float, vel, rpm: float,
+                to: tuple[float, float]) -> tuple[float, float]:  # fmt: skip
+        """`keep_in`, in the field's frame."""
+        s = -1.0 if self.red else 1.0
+
+        def turned(px, py):
+            return (self.length - px, self.width - py) if self.red else (px, py)
+
+        return turned(*keep_in(
+            gun, self.length, self.width, self.line, self._home_rects,
+            *turned(x, y), s * vel[0], s * vel[1], rpm, *turned(*to),
+        ))  # fmt: skip
 
     def pass_lands(self, arc: np.ndarray) -> bool:
         """Whether a pass along `arc`, (n, 2) points until it comes down, stays off the hubs and
