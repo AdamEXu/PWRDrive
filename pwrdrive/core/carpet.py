@@ -36,6 +36,7 @@ BALL = np.dtype([(k, "f8") for k in (
 _CLEAR = 1e-3  # m of air around a ball that still counts as touching
 _ROUNDS = 30
 _MIN_FRICTION = 1e-3  # MuJoCo clamps at 1e-5; rounding in `_solve` grows as 1 / friction**2
+_MIN_ITERATIONS = 10  # below about 6, MuJoCo stops short of the minimum `_solve` finds
 _IN_PLAY = int(FuelState.IN_PLAY)
 _NO_FORCE = (0.0, 0.0, 0.0, True)
 
@@ -252,6 +253,7 @@ def why_not(model: mujoco.MjModel, fuel: FuelSystem, robot_bodies: list[int]) ->
         o.cone != mujoco.mjtCone.mjCONE_PYRAMIDAL
         or o.integrator != mujoco.mjtIntegrator.mjINT_IMPLICITFAST
         or o.solver != mujoco.mjtSolver.mjSOL_NEWTON
+        or o.iterations < _MIN_ITERATIONS
         or o.impratio != 1.0
         or o.enableflags
         or o.disableflags & ~int(mujoco.mjtDisableBit.mjDSBL_WARMSTART)

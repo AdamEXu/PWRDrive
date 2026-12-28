@@ -110,6 +110,27 @@ def test_a_contact_it_does_not_know_stays_with_mujoco(sim, condim):
     assert carpet.why_not(model, sim._fuel, sim._body_ids) == "the balls' contact"
 
 
+@pytest.mark.parametrize(
+    "iterations, why", [(0, "solver settings"), (9, "solver settings"), (10, "")]
+)
+def test_a_solver_that_stops_early_keeps_its_balls(sim, iterations, why):
+    model = copy.copy(sim._model)
+    model.opt.iterations = iterations
+    assert carpet.why_not(model, sim._fuel, sim._body_ids) == why
+
+
+def test_the_fewest_iterations_it_accepts_are_enough_for_mujoco():
+    s, rng = lone_robot(), np.random.default_rng(5)
+    s._model.opt.iterations = 10
+    for b in range(20):
+        s._fuel._activate_ball(s._data, b, np.array([9.0 + 0.4 * (b % 5), 2.0 + b // 5, 0.074]))
+        balls(s, s._data)[1][b] = np.r_[rng.uniform(-2, 2, 3), rng.uniform(-40, 40, 3)]
+    for _ in range(30):
+        expected, alone = step_both_ways(s)
+        assert alone.any()
+        np.testing.assert_allclose(s._data.qvel, expected.qvel, rtol=0, atol=1e-7)
+
+
 def lone_robot(**fuel):
     robot = RobotEntry(name="r", alliance=Alliance.BLUE, start_pose=(2.0, 7.0, 0.0))
     fuel = {"pool_size": 20, "depot_count": 0, "chute_count": 0, "preload": 0} | fuel
