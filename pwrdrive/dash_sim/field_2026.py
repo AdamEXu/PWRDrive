@@ -7,7 +7,8 @@ Hubs, tower uprights and the trench legs are walls. Bumps are zones, which a rob
 them drives over, slowly. Trench openings are passages, driven under along their length: `under` is
 the height that is free and `roofs` are the arms above. `[[depots]]` are the steel edges a robot
 rolls over, and `[[outposts]]` are openings in the wall: the chute balls come out of and the one at
-the floor. `learned_driving.field` reads none of these last four yet.
+the floor. `learned_driving.field` reads none of these last four yet. `[[gaps]]` are the openings
+between a tower's uprights and the alliance wall, which no route takes.
 """
 
 from __future__ import annotations
@@ -57,6 +58,20 @@ def passages(raw: dict) -> list[tuple[str, float, float, float, float]]:
     return out
 
 
+def gaps(raw: dict) -> list[tuple[str, float, float, float, float]]:
+    """Per tower with uprights, the opening between them and its alliance wall, driven along y."""
+    length = raw["field"]["length"]
+    out = []
+    for side in ("blue", "red"):
+        posts = [b[1:] for b in boxes(raw) if b[0].startswith(f"tower_{side}_upright")]
+        if posts:
+            x0, y0 = (min(p[k] for p in posts) for k in (0, 1))
+            x1, y1 = (max(p[k] for p in posts) for k in (2, 3))
+            across = (0.0, x0) if side == "blue" else (x1, length)
+            out.append((f"tower_{side}", across[0], y0, across[1], y1))
+    return out
+
+
 def _rect(b: dict) -> str:
     (x, y, _), (hx, hy, _) = b["at"], b["half"]
     return f"[{x - hx:.4f}, {y - hy:.4f}, {x + hx:.4f}, {y + hy:.4f}]"
@@ -89,6 +104,9 @@ def render(raw: dict) -> str:
                   f"rect = [{x0:.4f}, {y0:.4f}, {x1:.4f}, {y1:.4f}]",
                   f"under = {min(b['at'][2] - b['half'][2] for b in roofs):.4f}",
                   f"roofs = [{', '.join(_rect(b) for b in roofs)}]"]  # fmt: skip
+    for name, x0, y0, x1, y1 in gaps(raw):
+        lines += ["", "[[gaps]]", f'name = "{name}"',
+                  f"rect = [{x0:.4f}, {y0:.4f}, {x1:.4f}, {y1:.4f}]"]  # fmt: skip
     for b in solids(raw):
         if b["name"].startswith("depot_"):
             lines += ["", "[[depots]]", f'name = "{b["name"]}"', f"rect = {_rect(b)}",

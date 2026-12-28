@@ -21,7 +21,9 @@ from pwrdrive.sim2d.robots import load_robots
 from .contact import TOUCH_GAP
 from .geometry import njit
 from .pose_error import MAX_TAGS, tags
+from .sweeps import SWEEP_VALUES, Sweeps
 
+NO_SWEEPS = Sweeps()
 BUMP_SHAPE = ("height", "half_top", "lip")
 # `rebuilt_2026_plan.toml` does not say. No other season's field has a bump.
 OLD_BUMP = (0.16542, 0.05, 0.0)
@@ -52,6 +54,7 @@ _ROW = (MAX_KINDS, ph.MAX_PARTS)
 BUMPERS = np.dtype(
     [
         ("on", "i8"), ("detected", "i8"), ("pose_error", "i8"),
+        ("sensed_only", "i8"), ("sweeps", "f8", (SWEEP_VALUES,)),
         ("tags", "f8", (MAX_TAGS, 3)), ("n_tags", "i8"), ("touch_gap", "f8"), ("kinds", "i8"),
         ("motor", "f8", (len(ph.Motor._fields),)), ("bump", "f8", (len(ph.BUMP_KEYS),)),
         ("bump_shape", "f8", (len(BUMP_SHAPE),)),
@@ -79,6 +82,8 @@ def bumper_record(
     detected: bool,
     table: str | None = None,
     tagged_field: str | None = None,
+    sensed_only: bool = False,
+    sweeps: Sweeps = NO_SWEEPS,
     *,
     field: str | None = None,
 ) -> np.ndarray:
@@ -87,6 +92,7 @@ def bumper_record(
     out = np.zeros(1, BUMPERS)
     r = out[0]
     r["on"], r["detected"], r["touch_gap"] = on, detected, TOUCH_GAP
+    r["sensed_only"], r["sweeps"] = sensed_only, sweeps.flat()
     if tagged_field is not None:
         t = tags(tagged_field)
         r["pose_error"], r["n_tags"], r["tags"][: len(t)] = 1, len(t), t

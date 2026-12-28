@@ -175,7 +175,7 @@ def _widened(field: FieldMap, shape: np.ndarray, margin: float) -> np.ndarray:
 
 
 # Human-like robots cross bumps and keep out of trenches, whatever their size.
-HUMAN_ROUTING = {"half": None, "bump_mps": OTHER_BUMP_MPS}
+HUMAN_ROUTING = {"half": None, "bump_mps": OTHER_BUMP_MPS, "gaps": False}
 
 
 def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rules: Rules,
