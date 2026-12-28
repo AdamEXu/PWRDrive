@@ -62,6 +62,10 @@ def _softest(config: Config, launch, robot: int) -> float:
     return SOFTEST / (1.0 - slow) ** 2
 
 
+def shortest(config: Config, launch, robot: int, rise: float) -> float:
+    return _topping_out(_softest(config, launch, robot), rise)
+
+
 @njit
 def _off(far, dx, dy, vx, vy, rise, up, muzzle_radius):
     """(how far short a shot set for `far` falls, seconds in the air, where to, x and y)."""
