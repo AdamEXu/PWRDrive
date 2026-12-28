@@ -24,6 +24,7 @@ POINTS = 40  # along a pass that are looked at
 RAIL_KEEP = 0.7  # m inside the walls that a ball must come down, or it bounces over them
 ENOUGH = 1.2  # m inside the walls, more is no better
 WAYS = 36  # directions tried for a ball that has to go somewhere else
+REACHES = 16  # ranges tried, the shortest first, for a robot that drives faster than that throws
 
 _TAN = math.tan(LAUNCH_ELEVATION)
 
@@ -128,27 +129,36 @@ def keep_in(gun, length, width, line, hubs, x, y, vx, vy, rpm, to_x, to_y):
     lx, ly = comes_down(gun, x, y, vx, vy, rpm, to_x, to_y)
     if _room(lx, ly, length, width) >= RAIL_KEEP:
         return to_x, to_y
-    far, t = _carry(gun, gun.near, 1.0)
-    hot, longer = _carry(gun, gun.near, max(rpm / (gun.per_m * gun.near + gun.base), 1.0))
     best = -math.inf
-    for k in range(WAYS):
-        c, s = math.cos(2.0 * math.pi * k / WAYS), math.sin(2.0 * math.pi * k / WAYS)
-        ax, ay = x + vx * t + far * c, y + vy * t + far * s
-        bx, by = x + vx * longer + hot * c, y + vy * longer + hot * s
-        room = min(_room(ax, ay, length, width), _room(bx, by, length, width))
-        worth = min(room, ENOUGH) - 0.1 * max(ax, 0.0)
-        if room < RAIL_KEEP:
-            worth -= 10.0
-        if _straight_crosses(x, y, ax, ay, hubs) or _straight_crosses(x, y, bx, by, hubs):
-            worth -= 5.0
-        if max(ax, bx) < line - LANDS:
-            worth += 1.0
-        if worth > best:
-            best, to_x, to_y = worth, ax, ay
+    for n in range(REACHES):
+        reach = gun.near + n * (gun.far - gun.near) / (REACHES - 1)
+        far, t = _carry(gun, reach, 1.0)
+        hot, longer = _carry(gun, reach, max(rpm / (gun.per_m * reach + gun.base), 1.0))
+        stays = False
+        for k in range(WAYS):
+            c, s = math.cos(2.0 * math.pi * k / WAYS), math.sin(2.0 * math.pi * k / WAYS)
+            ax, ay = x + vx * t + far * c, y + vy * t + far * s
+            bx, by = x + vx * longer + hot * c, y + vy * longer + hot * s
+            room = min(_room(ax, ay, length, width), _room(bx, by, length, width))
+            worth = min(room, ENOUGH) - 0.1 * max(ax, 0.0)
+            if room < RAIL_KEEP:
+                worth -= 10.0
+            else:
+                stays = True
+            if _straight_crosses(x, y, ax, ay, hubs) or _straight_crosses(x, y, bx, by, hubs):
+                worth -= 5.0
+            if max(ax, bx) < line - LANDS:
+                worth += 1.0
+            if worth > best:
+                best, to_x, to_y = worth, ax, ay
+        if stays:
+            break
     return to_x, to_y
 
 
 def gun_of(config, robot: int) -> Gun:
+    if not config.our_shooter.on(robot):
+        raise ValueError(f"robot {robot} does not have our shooter")
     s, launch = config.shooter, config.launch(robot)
     muzzle = config.robot_params.robot_height / 2.0 + launch.turret_offset[2]
     rise = max(config.shooting.hub_opening_z - muzzle, aiming.LOWEST)

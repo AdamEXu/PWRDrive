@@ -59,7 +59,7 @@ def test_the_predicted_landing_is_that_of_the_shooters_own_aim():
         assert math.dist(lands, (tx, ty)) == pytest.approx(shot.miss, abs=0.04)
 
 
-@pytest.mark.parametrize("pace", (0.0, 1.0, 1.8))
+@pytest.mark.parametrize("pace", (0.0, 1.8, 3.5))
 def test_from_every_spot_at_any_wheel_speed_the_pass_lands_on_the_field(both, pace):
     out = total = 0
     for p in both:
@@ -96,6 +96,11 @@ def test_in_mujoco_passes_from_a_grid_of_spots_land_on_the_field(monkeypatch):
             else:
                 assert room(p, *lands) >= ps.RAIL_KEEP, (x, y, lands)
     assert plain_out >= 40
+
+
+def test_a_robot_with_another_shooter_is_refused():
+    with pytest.raises(ValueError, match="robot 1"):
+        ps.gun_of(CONFIG, 1)
 
 
 def test_a_pass_that_lands_inside_keeps_its_aim(both):
