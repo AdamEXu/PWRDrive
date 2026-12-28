@@ -30,6 +30,7 @@ from .goals import (
 from .lookahead import OUTLINE, candidates, choose, room_beside, steer, way_in, way_out
 from .path import ACCEL, Path, make_path, straight
 from .rim import Rim
+from .shown import overlay
 
 DT = 0.02
 REPLAN_TICKS = 5
@@ -1028,6 +1029,31 @@ class Pilot:
         v = ballistics.launch_velocity(azimuth, float(speed))
         v[:2] += state.robot_vel[i, :2]
         return muzzle, v
+
+    def warm_up(self, state) -> None:
+        field, robot = self.field, self.robot
+        pilot = Pilot(self.config, field, robot)
+        pilot.engaged = True
+        pilot.refusal = lambda _state: ""
+        pilot.drive(state)
+        field.keep_to(np.array([pilot._now]), field.static, 0.0)
+        field.clearance(*pilot._now)
+        pilot.go_to(field.length / 2.0, field.width / 2.0)
+        pilot.drive(state)
+        boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
+        way_out(field.near, boxed_in, state.robot_pose[robot].astype(float))
+
+    def reset(self) -> None:
+        pass
+
+    def commanded(self, controls, state) -> None:
+        pass
+
+    def settle(self, state) -> None:
+        pass
+
+    def overlay(self, state) -> dict:
+        return overlay(self, state)
 
     def doing(self, state) -> tuple[str, str]:
         """What the robot is doing and why, in plain words."""

@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .goals import Kind
-from .pilot import Pilot
+
+if TYPE_CHECKING:
+    from .pilot import Pilot
 
 GOAL_TEXT = {Kind.PICKUP: "pick up", Kind.SCORE: "shoot from here", Kind.POINT: "stop here",
              Kind.PARK: "park here"}  # fmt: skip

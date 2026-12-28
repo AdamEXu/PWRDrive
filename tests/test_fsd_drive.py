@@ -19,7 +19,7 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Status, Trip
 from pwrdrive.dash_sim.fsd import DEADBAND
 from pwrdrive.fsd.pilot import Pilot
-from pwrdrive.fsd.switch import Switch
+from pwrdrive.fsd.switch import Switch, hand_written
 from scripts.record_fsd_feed import Match
 
 BOOT = 123456789
@@ -42,7 +42,8 @@ def config(**match) -> Config:
 
 
 class Bench:
-    def __init__(self, fsd: bool = True, robots_truth: bool = False, **match):
+    def __init__(self, fsd: bool = True, robots_truth: bool = False, make_pilot=hand_written,
+                 **match):  # fmt: skip
         self.inst = ntcore.NetworkTableInstance.create()
         options = ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=100_000)
         self.subs = {n: self.inst.getRawTopic(n).subscribe(c.TOPICS[n].type_string, b"", options)
@@ -50,7 +51,8 @@ class Bench:
         self.acks = self.inst.getIntegerArrayTopic(c.ACK).subscribe([], options)
         self.cmd = self.inst.getStringArrayTopic(c.CMD).publish(options)
         self.log = {n: [] for n in FEED}
-        self.m = Match(config(**match), self.inst, fsd=fsd, boot=BOOT, robots_truth=robots_truth)
+        self.m = Match(config(**match), self.inst, fsd=fsd, boot=BOOT, robots_truth=robots_truth,
+                       make_pilot=make_pilot)  # fmt: skip
         self.nonce, self.count = 0, 500
         self.dial()
 

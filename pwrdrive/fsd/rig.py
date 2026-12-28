@@ -20,6 +20,7 @@ from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_MIDDLE, WRIST_CMD_TOP,
 
 from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
+from .self_driver import SelfDriver
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
 
@@ -38,7 +39,7 @@ def mirrored(config: Config) -> Config:
     return config.model_copy(update={"robots": tuple(robots)})
 
 
-def apply(pilot: Pilot, controls, state) -> None:
+def apply(pilot: SelfDriver, controls, state) -> None:
     """Put the self-driving command into this tick's controls."""
     i = pilot.robot
     if not pilot.engaged:

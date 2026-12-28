@@ -24,10 +24,10 @@ from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
 from .field_map import FieldMap
-from .lookahead import room_beside, room_for, way_in, way_out
+from .lookahead import room_beside, room_for, way_in
 from .pilot import DOCK, IN_THE_WAY, STANDS, Pilot
 from .rig import apply
-from .shown import overlay
+from .self_driver import SelfDriver
 
 GHOST_TICKS = 15  # between plans while a person drives
 WAIT_M = 1.5  # m between centres at which ours waits for it: clear of it however both are turned
@@ -147,14 +147,23 @@ class Routes:
         return ""
 
 
+MakePilot = Callable[[Sim, FieldMap, int], SelfDriver]
+
+
+def hand_written(sim: Sim, field: FieldMap, robot: int) -> Pilot:
+    return Pilot(sim.config, field, robot)
+
+
 class Switch:
     """The T key, the flightstick's trim wheel (two presses on, one off, a roll for the stance)
-    and the dashboard's commands. Driving by hand takes over by the 2D simulator's rule."""
+    and the dashboard's commands. Driving by hand takes over by the 2D simulator's rule.
 
-    def __init__(self, sim: Sim, robot: int):
+    `make_pilot` makes what drives while self-driving is on."""
+
+    def __init__(self, sim: Sim, robot: int, make_pilot: MakePilot = hand_written):
         self.sim, self.robot = sim, robot
         self.field = FieldMap(sim.model)
-        self.pilot = Pilot(sim.config, self.field, robot)
+        self.pilot = make_pilot(sim, self.field, robot)
         self.routes = Routes(self.field, robot)
         self.rules = Rules(self.routes, check_driver=False, refuses=False)
         self.wheel = TrimState(TrimWheel())
@@ -178,17 +187,8 @@ class Switch:
         return drive_state(int(state.match.match_state), self.human_in_auto, practice)
 
     def warm_up(self, state) -> None:
-        """Compile and load the planner before the match, not at the first engage."""
-        pilot = Pilot(self.sim.config, self.field, self.robot)
-        pilot.engaged = True
-        pilot.refusal = lambda _state: ""
-        pilot.drive(state)
-        self.field.keep_to(np.array([pilot._now]), self.field.static, 0.0)
-        self.field.clearance(*pilot._now)
-        pilot.go_to(self.field.length / 2.0, self.field.width / 2.0)
-        pilot.drive(state)
-        boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
-        way_out(self.field.near, boxed_in, state.robot_pose[self.robot].astype(float))
+        """Compile and load what drives before the match, not at the first engage."""
+        self.pilot.warm_up(state)
         self.routes.state = state
         corner = Target(*self.routes.adjust(0.0, 0.0, 0.8), 0.8)
         self.routes.route_ok(corner)
@@ -215,6 +215,7 @@ class Switch:
         self.wanted = self.engaged and self.sim.config.match.practice_drive
         self.interrupted = self.engaged
         self.trigger.reset()
+        self.pilot.reset()
 
     def _stick(self, controls: Controls, source: ControlSource) -> Stick:
         if isinstance(source, FlightstickSource) and not source.on_fallback:
@@ -270,6 +271,7 @@ class Switch:
         self.trigger.apply(controls, state, base, self.pilot.engaged)
         if not rules.engaged:
             controls.chassis[self.robot] *= rules.mask
+        self.pilot.commanded(controls, state)
 
     def settle(self, state) -> None:
         """Call after the simulator's step, before anything is published of it."""
@@ -277,6 +279,7 @@ class Switch:
         if ended is not None:
             self.pilot.disengage(WHY[ended])
             self.said.append(f"self-driving OFF: {WHY[ended]}")
+        self.pilot.settle(state)
 
     def take_step(self) -> Step:
         """What the rules answered and refused since the last call."""
@@ -342,4 +345,4 @@ class Switch:
         n = self.rules.offense
         side = "offense" if n > 0 else "defense" if n < 0 else "neutral"
         out = {"fsd_stance": f"STANCE {n:+d} {side}: changes nothing in this build"}
-        return out | overlay(self.pilot, state) if self.engaged else out
+        return out | self.pilot.overlay(state) if self.engaged else out

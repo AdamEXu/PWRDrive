@@ -30,7 +30,7 @@ from pwrdrive.core.sim import Sim, State
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
 from pwrdrive.fakerobot.dash_feed import DashFeed
-from pwrdrive.fsd.switch import Switch
+from pwrdrive.fsd.switch import MakePilot, Switch, hand_written
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "battleroom-boxes.toml"
 TICK_US = 20_000
@@ -84,7 +84,7 @@ class Match:
 
     def __init__(self, config: Config, inst: ntcore.NetworkTableInstance | None = None, *,
                  fsd: bool = True, boot: int | None = None, out: Path | None = None,
-                 robots_truth: bool = False):  # fmt: skip
+                 robots_truth: bool = False, make_pilot: MakePilot = hand_written):  # fmt: skip
         if fsd:
             us = next(i for i, r in enumerate(config.robots) if r.control == ControlSource.HUMAN)
             shooting = config.shooting.model_copy(update={"manual_fire": True, "legal_robot": us})
@@ -98,7 +98,7 @@ class Match:
         self.sources = _build_sources(config, keyboard=self.source)
         self.autons = _build_auton_sources(config)
         self.human_in_auto = _auto_human_drive_mask(config, self.sources)
-        self.switch = Switch(self.sim, self.us) if fsd else None
+        self.switch = Switch(self.sim, self.us, make_pilot) if fsd else None
         self.now = START_US
         self.feed = None
         if inst is not None:
