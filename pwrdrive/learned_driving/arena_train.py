@@ -519,7 +519,7 @@ class Trainer:
         self.meta["steps"] += sum(len(x) for k in rolls.values() for x in k.rows)
         self.meta["iteration"] += 1
         e = np.concatenate(episodes)
-        e = e[e["brain"][:, 0] == 0]
+        e = e[(e["brain"][:, 0] == 0) & (e["s_on"] == 0)]
         ok = e["outcome"] == Outcome.ARRIVED
         record["episodes"] = len(e)
         record["arrived"] = {

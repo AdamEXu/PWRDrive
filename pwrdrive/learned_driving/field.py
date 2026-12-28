@@ -11,6 +11,10 @@ neither they are plain lengths. A robot that can cross bumps pays the time they 
 `bump_mps`; one that cannot routes around them as if they were structures. A robot whose
 footprint fits a passage square-on may drive through it along its lane: the band where its
 centre keeps `LANE_CLEARANCE` to both faces, held square to the passage.
+
+`[[gaps]]` are openings between a structure and an end wall, driven along y, that no route takes. A
+robot in one is routed straight out of its nearer end, and only routes know of them: what a robot
+senses and collides with is the same with and without.
 """
 
 from __future__ import annotations
@@ -73,6 +77,8 @@ class FieldArrays(NamedTuple):
     route_mps: float
     route_accel: float
     nav_shut: np.ndarray  # (L, M, M) nav_d with each lane in turn closed
+    gap: np.ndarray  # (G, 9) per gap: the box between the faces, the band of x a square-on centre
+    # may use, its half size, and the x and the distance past either end where it is out
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +184,17 @@ def _lanes(raw: dict, scale: float, half: float, keep: list[np.ndarray], bound: 
     return np.array(rows, float).reshape(-1, 9)
 
 
+def _gaps(raw: dict, scale: float, length: float, half: float, reach: float) -> np.ndarray:
+    """One row per gap; see `FieldArrays.gap`."""
+    rows = []
+    for g in raw.get("gaps", []):
+        x0, y0, x1, y1 = (float(c) * scale for c in g["rect"])
+        side = min(half + LANE_CLEARANCE, 0.5 * (x1 - x0))
+        out = x0 + reach if x0 < 0.5 * length else x1 - reach
+        rows.append((x0, y0, x1, y1, x0 + side, x1 - side, half, out, reach))
+    return np.array(rows, float).reshape(-1, 9)
+
+
 def _clip_inside(h: np.ndarray, p: np.ndarray, q: np.ndarray) -> float:
     """Length of segment p-q inside the convex polygon of half-planes `h`."""
     t0, t1 = 0.0, 1.0
@@ -210,12 +227,13 @@ def load_field(
     bump_mps: float = OUR_BUMP_MPS,
     zones: bool = True,
     other_mps: float = OTHER_BUMP_MPS,
+    gaps: bool = True,
 ) -> FieldMap:
     """`extra` are the vertices, in metres, of further obstacles that the file does not have.
 
     The routing is for a robot of footprint `half` (lanes through passages it fits; None for
     no lanes) that crosses bumps at `bump_mps`, or not at all if that is 0. `zones=False`
-    leaves the file's zones out altogether, as if the field had none."""
+    leaves the file's zones out altogether, as if the field had none; `gaps=False` its gaps."""
     with Path(path).open("rb") as fh:
         raw = tomllib.load(fh)
     scale = _UNITS[raw["units"]]
@@ -341,6 +359,15 @@ def load_field(
             route_mps=float(ROUTE_MPS),
             route_accel=float(ROUTE_ACCEL),
             nav_shut=c(shut),
+            gap=c(
+                _gaps(
+                    raw if gaps else {},
+                    scale,
+                    float(boundary[:, 0].max()),
+                    OUR_HALF if half is None else half,
+                    route_radius + _NODE_PUSH,
+                )
+            ),
         ),
     )
 

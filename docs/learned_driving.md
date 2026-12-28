@@ -65,6 +65,11 @@ faces instead of its growing margin, turns the robot square, and the planner kee
 middle. A target another robot stands on is waited for beside it, for as long as it stands
 there.
 
+`[[gaps]]` in a plan are openings no route takes: on `rebuilt_2026_v2_plan.toml` the ones between a
+tower's uprights and its alliance wall, which our robot fits through with 5 cm a side. A robot
+that is in one is routed straight out of the nearer end. Only routes know of them; collisions and
+what a robot sees are the same. `load_field(..., gaps=False)` leaves them out.
+
 `python -m pwrdrive.learned_driving.route_eval` measures 2000 fresh trips among human-like robots
 (seeds from 400000 of "validation", training's sensing noise and delays, 95% intervals). "Before"
 is the old routing and filter (`+legacy`); "as built" also leaves bumps out of the physics,
@@ -168,3 +173,11 @@ to 0.19 ms for the old one. Results: `runs/learned_driving/shield_handoff/`.
 The weights, `runs/learned_driving/v3/driver.npz`, are not in git (`runs/` is local). Ask the
 maintainer for the file, or make it with `pwrdrive.learned_driving.human_train` (`train`,
 then `pick`), and point `--driver` at it if it lives elsewhere.
+
+## Goals that keep moving
+
+A strategist that sweeps up fuel sets its goal again about every half second, 1.5 to 3 m ahead, for
+the robot to drive through and not stop at. `ArenaConfig.sweeps` (`sweeps.py`) gives that task to a
+share of the worlds; the default share is 0. `ArenaConfig.sensed_only` hides from the driver what no
+real robot knows of itself: its launch acceleration and its touches. It is off by default too. No
+trainer sets either yet.

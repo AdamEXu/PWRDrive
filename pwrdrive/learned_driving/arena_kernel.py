@@ -15,6 +15,7 @@ import numpy as np
 from pwrdrive.jit_cache import nb
 
 from . import pose_error as pe
+from . import sweeps as sw
 from .arena_config import (
     ARENA_RAND,
     CMD_QUEUE,
@@ -28,7 +29,7 @@ from .arena_config import (
 )
 from .baseline import BaselineConfig, _add_octagon
 from .bumper_tick import bodies, equip, world_fields
-from .config import TICK
+from .config import TICK, Outcome
 from .contact import (
     CONTACT,
     MAX_CONTACTS,
@@ -38,7 +39,7 @@ from .contact import (
     solve_contacts,
     square,
 )
-from .field import LANE_CLEARANCE, NAV_MAX, OUR_HALF, FieldArrays
+from .field import _RP, LANE_CLEARANCE, NAV_MAX, OUR_HALF, FieldArrays
 from .geometry import (
     body_cast,
     box_span,
@@ -53,6 +54,7 @@ from .geometry import (
     line_free,
     nearest_lane,
     njit,
+    out_of_gap,
     passage_box,
     push_to_free,
     robot_gap,
@@ -104,7 +106,8 @@ OBS_HINT = OBS_SIZE  # shortest route around the structures to the target: unit 
 OBS_DETOUR = OBS_HINT + 7  # the same route bent around robots that stand still: 1 if bent,
 #   unit vector to its waypoint, distance, extra length
 OBS_ROLE = OBS_DETOUR + 5  # driver, defender
-OBS_GOAL = OBS_ROLE + 2  # a defender told its mark's target: 1, dx, dy
+OBS_GOAL = OBS_ROLE + 2  # a defender told its mark's target: 1, dx, dy; a driver whose goal keeps
+#   moving, to be driven through and not stopped at: 1, how far it last moved / TARGET_SCALE
 OBS_TOUCH = OBS_GOAL + 3  # fading from 1 over a second: touched a structure, touched a robot
 OBS_PAST = OBS_TOUCH + 2  # HISTORY earlier decisions, newest first: vx, vy, omega, action
 OBS_TRACKS = OBS_PAST + 6 * HISTORY  # filtered tracks of the others, nearest first:
@@ -157,6 +160,7 @@ L_PARKED, L_WANDER, L_CROSSING, L_BLOCKING, L_MIXED = 1, 2, 3, 4, 5
 L_DUEL, L_MATCH, L_UNSEEN = int(Lineup.DUEL), int(Lineup.MATCH), int(Lineup.UNSEEN)
 L_HUMAN = HUMAN_MATCH
 DRIVER, DEFENDER = 0, 1
+SWEPT = int(Outcome.SWEPT)
 STILL_ROBOT, TEAMMATE, OPPONENT, OWN_DEFENDER = (int(b) for b in Bump)
 PLAN_MARGIN = 0.3  # m
 PATH_CAP = 30.0  # m; a robot with no route reports 1e9
@@ -210,6 +214,7 @@ BUMP_STUCK_DEPTH = 0.10  # m of footprint over the bump
 BUMP_STUCK_S = 3.0
 HIT_FADE = math.exp(-TICK / 0.25)
 LONG_AGO = 99.0
+NOMINAL_A0 = _RP.accel_a0
 
 _N = MAX_ROBOTS
 WORLD = np.dtype(
@@ -223,6 +228,7 @@ WORLD = np.dtype(
         ("friction", "f8"),
         *world_fields(_N),
         *pe.world_fields(_N),
+        *sw.world_fields(_N),
         # bodies
         *((name, "f8", (_N,)) for name in ("x", "y", "yaw", "vx", "vy", "w")),
         ("az", "f8", (_N, 4)),
@@ -321,6 +327,7 @@ EPISODE = np.dtype(
             "crashes", "timeouts", "bumps", "protected", "rub_s", "idle_s", "x0", "y0", "tx",
             "ty", "plant", "via", "stuck", "stuck_s", "lane_hits", "lane_shoved",
             "partner_peak", "partner_own", "touches", "back_max", "alt_s", "loiterer",
+            "s_on", "s_touches", *sw.STATS,
         )
     ],
     align=True,
@@ -791,12 +798,23 @@ def reset_world(w, F, K, seed, lineup):
             w, F, K, 0
         ):
             break
-    if K.near_start > 0.0 and _rnd(w) < K.near_start and _near_start(w, F, K):
+    V = K.bumpers[0].sweeps
+    if (
+        V[sw.SHARE] > 0.0
+        and _rnd(w) < V[sw.SHARE]
+        and sw.start_sweep(w, F, V, K.decision_ticks)
+    ):
+        if _rnd(w) < V[sw.UNDER_WAY]:
+            _hand_over(w, F, K, 0.8)
+    elif K.near_start > 0.0 and _rnd(w) < K.near_start and _near_start(w, F, K):
         _hand_over(w, F, K, 0.8)
     elif K.moving_start > 0.0 and _rnd(w) < K.moving_start:
         _hand_over(w, F, K, 0.5)
     w.n = 1
-    _line_up(w, F, K)
+    if not (w.s_on and lineup < 0 and _rnd(w) < V[sw.ALONE]):
+        _line_up(w, F, K)
+    if w.s_on or V[sw.TRIP_CAPS] > 0.0:
+        sw.set_cap(w, V)
     if K.lane_loiter > 0.0 and F.lane.shape[0] and w.n > 1:
         k, ahead, sign = route_lane(F, w.table[0], w.x[0], w.y[0], w.wx[0], w.wy[0], w.tx[0],
                                     w.ty[0])  # fmt: skip
@@ -932,7 +950,7 @@ def find_route(F, x, y, gx, gy):
     px, py = push_to_free(F, x, y, F.route_radius)
     qx, qy = push_to_free(F, gx, gy, F.route_radius)
     if line_free(F, px, py, qx, qy):
-        return leg_cost(F, x, y, gx, gy), gx, gy
+        return out_of_gap(F, x, y, leg_cost(F, x, y, gx, gy), gx, gy)
     table = np.empty(NAV_MAX)
     route_table(F, gx, gy, table)
     return route(F, table, x, y, gx, gy)
@@ -971,7 +989,7 @@ def route_between(F, x, y, gx, gy, ox, oy, radii):
         F.length, F.width, F.solid_v, F.solid_h, F.solid_n, F.bump_box,
         F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         F.route_radius, grown_h, grown_n, F.nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
-        F.bump_mps, F.other_mps, F.route_mps, F.route_accel, F.nav_shut,
+        F.bump_mps, F.other_mps, F.route_mps, F.route_accel, F.nav_shut, F.gap,
     )  # fmt: skip
     outer = 1.0 / math.cos(math.pi / 8)
     for i in range(size - 1):
@@ -1044,7 +1062,7 @@ def route_between(F, x, y, gx, gy, ox, oy, radii):
         if math.hypot(nodes[q, 0] - x, nodes[q, 1] - y) > 0.05:
             wx, wy = nodes[q, 0], nodes[q, 1]
         q = parent[q]
-    return cost[goal], wx, wy
+    return out_of_gap(F, x, y, cost[goal], wx, wy)
 
 
 @njit
@@ -1093,6 +1111,7 @@ def write_agent(w, F, K, i, o):
     defender = w.role[i] == DEFENDER
     m = w.mark[i]
     clock = i
+    hidden = K.bumpers[0].sensed_only and w.brain[i] == 0
     tx, ty, tyaw = w.tx[i], w.ty[i], w.tyaw[i]
     if defender:
         tx, ty, tyaw, clock = w.track[i, m, 0], w.track[i, m, 1], w.yaw[i], m
@@ -1102,7 +1121,7 @@ def write_agent(w, F, K, i, o):
         o,
         (w.x[i], w.y[i], w.yaw[i], w.vx[i], w.vy[i], w.w[i]),
         (tx, ty, tyaw, 1.0 - (w.tick - w.t0[clock]) / K.timeout_ticks),
-        (w.max_speed[i], w.plant[i, 2], w.half[i]),
+        (w.max_speed[i], NOMINAL_A0 if hidden else w.plant[i, 2], w.half[i]),
         w.prev[i],
         i,
         w.n,
@@ -1143,12 +1162,14 @@ def write_agent(w, F, K, i, o):
     if defender and w.knows_goal[i]:
         o[q], o[q + 1] = 1.0, (w.tx[m] - x) / TARGET_SCALE
         o[q + 2] = (w.ty[m] - y) / TARGET_SCALE
+    elif i == 0 and w.s_on:
+        o[q], o[q + 1], o[q + 2] = 1.0, w.s_dx / TARGET_SCALE, w.s_dy / TARGET_SCALE
     last = LONG_AGO
     for j in range(w.n):
         if j != i:
             last = min(last, w.touch[i, j])
-    o[OBS_TOUCH] = max(1.0 - w.stouch[i], 0.0)
-    o[OBS_TOUCH + 1] = max(1.0 - last, 0.0)
+    o[OBS_TOUCH] = 0.0 if hidden else max(1.0 - w.stouch[i], 0.0)
+    o[OBS_TOUCH + 1] = 0.0 if hidden else max(1.0 - last, 0.0)
     for k in range(HISTORY):
         for c in range(6):
             o[OBS_PAST + 6 * k + c] = w.past[i, k, c]
@@ -1180,7 +1201,7 @@ def write_agent(w, F, K, i, o):
         o[q + 13] = 1.0 if at == m else 0.0
         o[q + 14] = clip((rx * ux + ry * uy) / TARGET_SCALE, -1.0, 1.0)
         o[q + 15] = clip(ux * ry - uy * rx, -2.0, 2.0)
-        o[q + 16] = 1.0 if w.touch[i, at] < 0.1 else 0.0
+        o[q + 16] = 1.0 if w.touch[i, at] < 0.1 and not hidden else 0.0
         o[q + 17] = min(_foul_count(w, at, i) / K.pin_limit_s, 3.0)
         o[q + 18] = min(_foul_count(w, i, at) / K.pin_limit_s, 3.0)
     write_casts(F, w.x[i], w.y[i], w.yaw[i], w.half[i], w.vx[i], w.vy[i], o)
@@ -1641,6 +1662,9 @@ def _open_touch(w, F, K, c):
         else:
             kind, price = OPPONENT, K.r_bump_opponent
         w.kind[i, j] = kind
+        if i == 0 and w.s_on:
+            w.s_touches += 1
+            price += K.bumpers[0].sweeps[sw.TOUCH]
         if own < 0.5:
             continue
         w.bumps[i, kind] += 1
@@ -2009,9 +2033,11 @@ def physics_tick(w, F, K, cs, V, H, work):
 
 
 @njit
-def _potential(w, K, i, path):
+def _potential(w, K, i, path, sweeping):
     near = math.exp(-path / K.r_heading_fade)
     progress = (K.r_progress + K.r_progress_s / w.max_speed[i]) * path
+    if sweeping:
+        return progress
     return progress + K.r_heading_progress * near * abs(wrap(w.tyaw[i] - w.yaw[i]))
 
 
@@ -2105,7 +2131,8 @@ def _filter_cost(w, F, K, i, ax, ay):
     a stop, at the speed the command can reach within the filter's assumed delay, falls short
     of the room before a structure or closed bump with the filter's margin, which never asks
     for more than the robot has now less a creep, and less again in a passage square-on; and,
-    on or heading into a passage, how far the robot is turned off square beyond what fits."""
+    on or heading into a passage, how far the robot is turned off square beyond what fits. In a
+    sweep only on one: `ahead` reaches most of the field, where a sweep needs the nose forward."""
     x, y, yaw = w.x[i], w.y[i], w.yaw[i]
     cost = 0.0
     size = math.hypot(ax, ay)
@@ -2130,7 +2157,8 @@ def _filter_cost(w, F, K, i, ax, ay):
     if K.r_square != 0.0 and F.lane.shape[0]:
         k, d = nearest_lane(F, x, y)
         ahead = math.hypot(w.vx[i], w.vy[i]) * FILTER_LANE_LOOK_S
-        if k >= 0 and (in_lane_box(F, k, x, y) or d < ahead):
+        sweeping = i == 0 and w.s_on > 0
+        if k >= 0 and (in_lane_box(F, k, x, y) or (d < ahead and not sweeping)):
             b = F.lane[k]
             heading = 0.0 if b[2] - b[0] >= b[3] - b[1] else 0.5 * math.pi
             off = abs(wrap(4.0 * (yaw - heading))) / 4.0
@@ -2190,7 +2218,7 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
             cx, cy, cw = ax * w.max_speed[i], ay * w.max_speed[i], aw * K.max_omega
             if w.role[i] == DRIVER:
                 start[i] = w.ppath[i] if K.lane_price else w.path[i]
-                before[i] = _potential(w, K, i, start[i])
+                before[i] = _potential(w, K, i, start[i], i == 0 and w.s_on > 0)
                 routed[i] = start[i] < UNROUTED
             else:
                 m = w.mark[i]
@@ -2203,13 +2231,17 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
     work = np.empty((5, 4))
     for _ in range(K.decision_ticks):
         physics_tick(w, F, K, cs, V, H, work)
+        if w.s_on:
+            sw.follow(w)
         for i in range(w.n):
-            if w.behaviour[i] == BRAIN and w.role[i] == DRIVER:
+            if w.behaviour[i] == BRAIN and w.role[i] == DRIVER and not (i == 0 and w.s_on):
                 _judge_task(w, K, i)
         if w.verdict[0] != 0:
             w.outcome = w.verdict[0]
             break
     _judge_camping(w, K, TICK * K.decision_ticks)
+    if w.s_on and sw.swept(w) and w.outcome == 0:
+        w.outcome = SWEPT
 
     for i in range(w.n):
         if w.behaviour[i] == BRAIN and w.role[i] == DRIVER:
@@ -2225,11 +2257,14 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
                 w.idle_s[i] += TICK * K.decision_ticks
             now = _priced_path(w, F, i) if K.lane_price else w.path[i]
             if routed[i] and now < UNROUTED:
-                r += before[i] - _potential(w, K, i, now)
-                if K.r_reverse != 0.0:
+                r += before[i] - _potential(w, K, i, now, i == 0 and w.s_on > 0)
+                if K.r_reverse != 0.0 and not (i == 0 and w.s_on):
                     r += _reversal(w, K, i, now - start[i], _shoved(w, K, i))
             if w.palt[i]:
                 w.alt_s[i] += TICK * K.decision_ticks
+            if i == 0 and w.s_on:
+                r += K.bumpers[0].sweeps[sw.NOSE] / w.max_speed[0] * w.s_cost
+                w.s_cost = 0.0
             r += K.r_time + switch[i]
             r += K.r_proximity * clip(1.0 - _nearest_gap(w, i) / K.r_proximity_range, 0.0, 1.0)
             v = w.verdict[i]
@@ -2266,6 +2301,8 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
     for i in range(1, w.n):
         if w.outcome == 0 and terminated[i]:
             _start_task(w, F, K, i)
+    if w.s_on and w.outcome == 0:
+        sw.next_goal(w, F, K.bumpers[0].sweeps, K.decision_ticks, K.timeout_ticks)
     for i in range(w.n):
         if w.behaviour[i] == BRAIN:
             sense(w, K, i, False)
@@ -2387,6 +2424,8 @@ def _record(w, e):
     e.partner_peak[:], e.partner_own[:] = w.partner_peak, w.partner_own
     e.touches[:] = w.touches
     e.back_max[:], e.alt_s[:], e.loiterer = w.back_max, w.alt_s, w.loiterer
+    e.s_on, e.s_touches, e.s_time, e.s_move = w.s_on, w.s_touches, w.s_time, w.s_move
+    e.s_nose, e.s_dist, e.s_caps = w.s_nose, w.s_dist, w.s_caps
 
 
 @nb.njit(parallel=True, cache=True, error_model="numpy")
