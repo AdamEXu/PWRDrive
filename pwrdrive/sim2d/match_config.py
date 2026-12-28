@@ -195,13 +195,15 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         ran=(b, n), stopped=(b, n), rpm=(float, n, 2), rpm_set=(float, n), feeding=(b, n),
         turret=(float, n), turret_to=(float, n), turret_v=(float, n), azimuth=(float, n),
         fire_wait=(i, n), flywheel=(float, n), inrush=(float, n), damage=(float, n),
-        episodes=(float, n, mg.EPISODES, 7),
+        episodes=(float, n, mg.EPISODES, 9),
         dwell=(np.int32, balls), dwell_by=(np.int8, balls), barred=(np.int32, balls),
         barred_by=(np.int8, balls), p0=(float, balls, 3), v0=(float, balls, 3),
         launched=(np.int32, balls),
         arrives=(np.int32, balls), returns=(np.int32, balls), shot_by=(np.int8, balls),
         counts=(b, balls), at_hub=(b, balls), strikes=(float, balls),
         hub=(np.int8, balls),
+        rate=(float, n), scatter=(float, n), refuse=(float, n), perr=(float, n, 3),
+        readied=(i, n),
     )  # fmt: skip
     return mg.Game(**{k: f((w, *v[1:]), v[0]) for k, v in shape.items()})
 

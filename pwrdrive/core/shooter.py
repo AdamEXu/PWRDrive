@@ -48,6 +48,9 @@ import numpy as np
 from pwrdrive.config.models import OurShooterConfig, ShooterConfig, SpinupCheck
 from pwrdrive.core import ballistics
 
+BY_BALL, STOWED, READIED = range(3)  # readied while the robot holds a ball, never, always
+SPREAD = (0.06, 0.03)  # rad, and of the speed: one sigma of the shots at `scatter` 1
+
 
 def wrap_pi(a):
     return (a + np.pi) % (2.0 * np.pi) - np.pi
