@@ -61,10 +61,12 @@ bit-identical to the pre-step-3 behavior. Documented spawn order (index -> consu
     child[2] = "chute"      -> scripted human-player chute-release velocity jitter
     child[3] = "domain"     -> domain randomization; itself spawns three grandchildren
                                (episode parameter draw, per-tick loop overruns, sensor
-                               noise). It is LAST on purpose: SeedSequence derives child i
+                               noise). It came last on purpose: SeedSequence derives child i
                                from spawn_key + (i,), so appending it leaves children 0-2
                                bit-identical to a build without it, and a config with
                                dr.enabled = False reproduces the pre-DR trajectory exactly.
+    child[4] = "scatter"    -> ShootingSystem scatter of the shots, where a robot has any;
+                               appended for the same reason
 
 Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer, no GL.
 """
@@ -736,6 +738,7 @@ class Sim:
         self._drivetrain.reset()
         self._intake.reset()
         self._shooting.reset()
+        self._shooting.scatter_rng = self._rng.spawn(1)[0]
         self._chute_cd[:] = 0
         self._g403_fouled[:] = False
         fouls.clear(self._fouls, slice(None))

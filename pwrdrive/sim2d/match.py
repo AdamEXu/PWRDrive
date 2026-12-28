@@ -161,6 +161,7 @@ class MatchSim:
             g.auto_idle[:, i] = e.auton_is_idle
             g.stores[:, i] = mc.stores_balls(config, i)
             g.ours[:, i] = self.bots.ours[:, i] = mc.is_ours(config, i)
+        g.rate[:] = 1.0
         g.trigger[:] = config.shooting.manual_fire
         g.cold[:] = config.match.practice_mode and not config.match.practice_drive
         self._stage = None
@@ -182,7 +183,8 @@ class MatchSim:
                   F.let_go):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
-        keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")
+        keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold", "rate",
+                "scatter", "refuse")  # fmt: skip
         for k, a in zip(G._fields, G, strict=True):
             if k not in keep:
                 a[at] = 0

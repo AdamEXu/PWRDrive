@@ -55,7 +55,8 @@ any launch from outside under ``shooting.policy == miss_eject``, and none otherw
 robot named in ``shooting.legal_robot`` holds a ball back that would break it, see ``_strays``.
 
 Determinism (DESIGN §3.1): all randomness draws from an injected ``numpy.Generator`` child
-stream in a documented call order (see ``ShootingSystem.tick``). Flight is analytic, so a
+stream in a documented call order (see ``ShootingSystem.tick``), and the scatter of the shots from
+one of its own. Flight is analytic, so a
 launch is a pure function of the state it left from.
 
 Purity: mujoco + numpy + config + core only. No renderer, no GL.
@@ -77,7 +78,7 @@ from pwrdrive.core.match import TICK_DT, MatchFSM
 from pwrdrive.core.model import FieldData
 from pwrdrive.core.passing import INSIDE, MUZZLE, PASS_LONG, PASS_SHORT, Passes
 from pwrdrive.core.scoring import Alliance, FoulLevel
-from pwrdrive.core.shooter import ShooterSystem, wrap_pi
+from pwrdrive.core.shooter import BY_BALL, READIED, SPREAD, STOWED, ShooterSystem, wrap_pi
 
 # Config-alliance ("blue"/"red") -> scoring Alliance enum ("B"/"R").
 _ALLIANCE_MAP = {ConfigAlliance.BLUE: Alliance.BLUE, ConfigAlliance.RED: Alliance.RED}
@@ -180,6 +181,10 @@ class ShootingSystem:
         self._n = config.num_robots
         self._radius = config.fuel.diameter / 2.0
         self.shooter = ShooterSystem(config.shooter, self._n, TICK_DT, config.our_shooter)
+        self.scatter = np.zeros(self._n)  # spread of each robot's shots, in units of SPREAD
+        self.scatter_rng = np.random.default_rng(0)
+        self.believed = np.zeros((self._n, 3))  # x, y, yaw: the pose it aims by less the true one
+        self.readied = np.full(self._n, BY_BALL)
 
         # Per-robot alliance (scoring enum) + name string, resolved once.
         self._alliance: list[Alliance] = []
@@ -244,6 +249,7 @@ class ShootingSystem:
         self._yaw_rate = np.zeros(self._n)
         self._aim = np.full((self._n, 2), np.nan)
         self.aiming = Aiming()
+        self.believed[:], self.readied[:] = 0.0, BY_BALL
         self.shooter.reset()
 
     def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
@@ -268,6 +274,7 @@ class ShootingSystem:
         """(range for the wheels, robot-frame azimuth for the turret, armed) of every robot, from
         ``aiming.shot``. ``vel`` is (N,3) field-frame vx, vy, yaw rate; None (reset) is at rest."""
         vel = np.zeros((self._n, 3)) if vel is None else vel
+        pose4 = pose4 + self.believed[:, [0, 1, 1, 2]] * (1.0, 1.0, 0.0, 1.0)
         shots = [
             aiming.shot(
                 self._config, pose4[i], vel[i], self.target(i), robot=i, flats=self._flat
@@ -276,7 +283,8 @@ class ShootingSystem:
         ]
         self._azimuth = np.array([s.azimuth for s in shots])
         self._shots = shots
-        armed = np.asarray(path_counts, dtype=np.int64) > 0
+        loaded = np.asarray(path_counts, dtype=np.int64) > 0
+        armed = np.where(self.readied == BY_BALL, loaded, self.readied == READIED)
         return np.array([s.distance for s in shots]), np.array([s.turret for s in shots]), armed
 
     # -- geometry helpers --------------------------------------------------------------
@@ -445,6 +453,8 @@ class ShootingSystem:
         for req in fire_requests:
             i = req.robot
             if given[i] and not bool(shoot[i]):
+                continue
+            if self.readied[i] == STOWED:
                 continue
             # manual_fire gate: a ready ball only leaves when the trigger is asserted.
             if self._sc.manual_fire and not (i < len(shoot) and bool(shoot[i])):
@@ -720,11 +730,13 @@ class ShootingSystem:
         opening = self._field.hub_opening_center(self._alliance_name[robot], self._sc.hub_opening_z)
         speed = self.shooter.exit_speed(robot, float(opening[2]) - float(p0[2]))
         v0 = ballistics.launch_velocity(azimuth, speed)
-        if vel is not None:
-            # The ball leaves the robot carrying the robot's own motion.
-            v0 = v0 + np.array([float(vel[robot, 0]), float(vel[robot, 1]), 0.0])
-        if self._strays(robot, p0, v0):
+        # The ball leaves the robot carrying the robot's own motion.
+        carried = np.zeros(3) if vel is None else np.array([*vel[robot, :2], 0.0])
+        if self._strays(robot, p0, v0 + carried):
             return ShotResult.HELD, (self.aiming.blocked or "stray",)
+        if self.scatter[robot] > 0.0:
+            v0 = ballistics.launch_velocity(*self._scattered(robot, azimuth, speed))
+        v0 = v0 + carried
         self._cooldown[robot] = self._cooldown_ticks
         self.shooter.on_shot(robot)
 
@@ -781,6 +793,12 @@ class ShootingSystem:
         if not at_hub and not passes:
             return ShotResult.FIRED, (fired, -1, False)
         return ShotResult.FIRED, (fired, arrival_tick if passes else -1, bool(passes))
+
+    def _scattered(self, robot: int, azimuth: float, speed: float) -> tuple[float, float]:
+        far = self.scatter[robot] * np.sqrt(-2.0 * np.log(1.0 - self.scatter_rng.random()))
+        way = 2.0 * np.pi * self.scatter_rng.random()
+        return (azimuth + SPREAD[0] * far * np.cos(way),
+                speed * (1.0 + SPREAD[1] * far * np.sin(way)))  # fmt: skip
 
     def _recirc_delay_ticks(self) -> int:
         return max(1, int(round(self._rc.processing_delay / TICK_DT)))

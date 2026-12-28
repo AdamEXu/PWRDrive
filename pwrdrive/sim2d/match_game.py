@@ -12,6 +12,8 @@ from collections import namedtuple
 import numpy as np
 
 from pwrdrive.core import fouls, strikes
+from pwrdrive.core.intake import REFUSED_MPS, REFUSED_TICKS
+from pwrdrive.core.shooter import BY_BALL, READIED, SPREAD, STOWED
 
 from . import match_physics as mp
 from . import match_shapes as sh
@@ -25,6 +27,8 @@ RED, BLUE = 0, 1
 MOVING, STUCK_IN, STUCK_END, READY, STAGED = range(5)
 PATH = 8  # balls in a robot at most
 EPISODES = 6
+# Columns of `Game.episodes`, after the six of the damage and 6, the ticks since the hit began.
+STRUCK, COUNTED = 7, 8  # the robot struck, or -1; for whoever counts hits to set, 0 at the start
 BEFORE, AUTO, TELEOP, OVER = range(4)
 AUTO_S, GRACE_S, MATCH_S = 20.0, 3.0, 160.0
 NEVER = -(1 << 30)  # the tick at which a ball was launched that no robot has
@@ -42,7 +46,9 @@ Game = namedtuple(
     "episodes "
     # balls
     "dwell dwell_by barred barred_by p0 v0 launched arrives returns shot_by counts at_hub "
-    "strikes hub",
+    "strikes hub "
+    # robots, as `core.intake` and `core.shooting` have them; perr: `believed`
+    "rate scatter refuse perr readied",
 )
 Command = namedtuple("Command", "chassis intake extake shoot arm aim gated")
 Path = namedtuple("Path", "points way cum length")
@@ -317,7 +323,7 @@ def _advance_lane(S, G, T, U, w, i):
         st, s = G.path_state[w, i, k], G.path_s[w, i, k]
         if st in (STUCK_IN, STUCK_END) and ph.uniform(S.seed, w) < TICK / U.jam_clear:
             st = G.path_state[w, i, k] = MOVING
-        v = U.turret_feed if s >= length - T.pitch else U.lane_speed
+        v = U.turret_feed * G.rate[w, i] if s >= length - T.pitch else U.lane_speed
         fixed = st in (STAGED, STUCK_IN, STUCK_END)
         new = s if fixed else max(s, min(s + v * TICK, limit))
         G.path_s[w, i, k], G.path_ds[w, i, k] = new, new - s
@@ -405,6 +411,12 @@ def _our_mouth(S, B, F, G, T, U, w, i):
         off[k] += 1e9
         b = ids[k]
         if (G.barred[w, b] > 0 and G.barred_by[w, b] == i) or not has_room(G, T, w, i):
+            continue
+        if G.refuse[w, i] > 0.0 and ph.uniform(S.seed, w) < G.refuse[w, i]:
+            G.barred[w, b], G.barred_by[w, b] = REFUSED_TICKS, i
+            F.vel[w, b, 0] = B.vel[w, i, 0] + REFUSED_MPS * R[0]
+            F.vel[w, b, 1] = B.vel[w, i, 1] + REFUSED_MPS * R[3]
+            F.still[w, b] = 0
             continue
         s = max(nearest_s(U.lane, at[k, 0], at[k, 1], at[k, 2]), 0.0)
         capture(S, F, G, T, w, i, b, U.jam_abreast if n > 1 else U.jam, s)
@@ -744,7 +756,7 @@ def _around(a):
 
 @njit
 def _spin(G, H, L, w, i, d, bearing):
-    armed = G.path_n[w, i] > 0
+    armed = G.path_n[w, i] > 0 if G.readied[w, i] == BY_BALL else G.readied[w, i] == READIED
     G.feeding[w, i] &= armed
     to = H.base_rpm
     if armed:
@@ -906,6 +918,11 @@ def _fire(S, B, F, G, K, J, w, i, aim):
     a = G.alliance[w, i]
     hub = X.hub[a]
     v = exit_speed(H, 0.5 * (G.rpm[w, i, 0] + G.rpm[w, i, 1]), to, X.open_z - pz)
+    if G.scatter[w, i] > 0.0:
+        far = G.scatter[w, i] * math.sqrt(-2.0 * math.log(1.0 - ph.uniform(S.seed, w)))
+        way = 2.0 * math.pi * ph.uniform(S.seed, w)
+        az += SPREAD[0] * far * math.cos(way)
+        v *= 1.0 + SPREAD[1] * far * math.sin(way)
     vx, vy = v * H.cos * math.cos(az) + B.vel[w, i, 0], v * H.cos * math.sin(az) + B.vel[w, i, 1]
     vz = v * H.sin
     G.rpm[w, i, 0] *= 1.0 - L.loss[i]
@@ -1001,7 +1018,7 @@ def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
     for i in range(n):
         G.fire_wait[w, i] = max(G.fire_wait[w, i] - 1, 0)
         d, bearing, G.azimuth[w, i] = aim_at(
-            G, K, w, i, S.pose[w, i], B.pos[w, i, 2], B.vel[w, i, 0], B.vel[w, i, 1],
+            G, K, w, i, S.pose[w, i] + G.perr[w, i], B.pos[w, i, 2], B.vel[w, i, 0], B.vel[w, i, 1],
             B.spin[w, i, 2], aim[i],
         )  # fmt: skip
         if not waiting:
@@ -1013,6 +1030,7 @@ def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
         fired = False
         if on[i] and G.path_n[w, i] and G.path_state[w, i, 0] == READY:
             wanted = shoot[i] or not (G.trigger[w] or not math.isnan(aim[i, 0]))
+            wanted &= G.readied[w, i] != STOWED
             fired = wanted and _fire(S, B, F, G, K, J, w, i, aim[i])
         moving = False
         for k in range(G.path_n[w, i]):
@@ -1064,6 +1082,7 @@ def _hurt(S, B, G, K, J, w):
                     vz += sign * (v[2] + s[0] * ay - s[1] * ax)
                 q[0], q[1] = key, abs(vx * f[3] + vy * f[4] + vz * f[5])
                 q[2] = q[3] = q[6] = 0.0
+                q[STRUCK], q[COUNTED] = j, 0.0
                 q[5] = 1.0 if j < 0 and abs(f[5]) >= 0.5 else 0.0
             q[4] = 1.0
             if K.old:
