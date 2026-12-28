@@ -7,6 +7,7 @@ has tipped over."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 
 import ntcore
@@ -15,7 +16,7 @@ import numpy as np
 from pwrdrive.control.flightstick import FlightstickSource
 from pwrdrive.control.source import ControlSource
 from pwrdrive.control.trigger import Trigger
-from pwrdrive.core.sim import Controls, Sim
+from pwrdrive.core.sim import WRIST_CMD_TOP, Controls, Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended, Source, Trip
@@ -23,6 +24,7 @@ from pwrdrive.dash_sim.fsd import FsdController, Inputs, Step, Stick, Target, as
 from pwrdrive.dash_sim.stick import TrimState, TrimWheel
 from pwrdrive.fakerobot.dash_feed import PRE_MATCH, drive_state
 
+from .crest import Crest
 from .field_map import FieldMap
 from .lookahead import room_beside, room_for, way_in
 from .pilot import DOCK, IN_THE_WAY, STANDS, Pilot
@@ -164,6 +166,7 @@ class Switch:
         self.sim, self.robot = sim, robot
         self.field = FieldMap(sim.model)
         self.pilot = make_pilot(sim, self.field, robot)
+        self.crest = Crest(sim.config, self.field)
         self.routes = Routes(self.field, robot)
         self.rules = Rules(self.routes, check_driver=False, refuses=False)
         self.wheel = TrimState(TrimWheel())
@@ -268,10 +271,23 @@ class Switch:
         self._tell(base, tipped, cancel, held, goal)
         self._follow_rules(state)
         apply(self.pilot, controls, state)
+        self._leave_crest(controls, state)
         self.trigger.apply(controls, state, base, self.pilot.engaged)
         if not rules.engaged:
             controls.chassis[self.robot] *= rules.mask
         self.pilot.commanded(controls, state)
+
+    def _leave_crest(self, controls: Controls, state) -> None:
+        """A robot at rest on a crest hangs there whatever its pilot commands, except this."""
+        i = self.robot
+        if not self.pilot.engaged:
+            self.crest.reset()
+            return
+        x, y, yaw = (float(v) for v in state.robot_pose[i])
+        vx, vy = (float(v) for v in state.robot_vel[i, :2])
+        if self.crest.hangs(x, y, yaw, math.hypot(vx, vy)):
+            controls.chassis[i] = *self.crest.way_off(x, y), 0.0
+            controls.wrist_cmd[i] = WRIST_CMD_TOP
 
     def settle(self, state) -> None:
         """Call after the simulator's step, before anything is published of it."""
@@ -317,6 +333,7 @@ class Switch:
             return
         if self.step.engaged or not p.engaged:
             p.engage(state)
+            self.crest.reset()
         if r.target is None:
             if p.point is not None:
                 p.own_play()

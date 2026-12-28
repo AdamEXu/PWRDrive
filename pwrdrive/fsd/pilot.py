@@ -11,10 +11,10 @@ import numpy as np
 
 from pwrdrive.config.models import Config, MatchRules
 from pwrdrive.core import aiming, ballistics
-from pwrdrive.core.bump_shape import bump_shape
-from pwrdrive.core.model import BUMPER_CLEARANCE, load_field
+from pwrdrive.core.model import load_field
 
 from . import shifts
+from .crest import LEAVE_BUMP, Crest
 from .field_map import HALF, STAND, FieldMap
 from .goals import (
     CRUISE,
@@ -60,9 +60,7 @@ EITHER_SIDE = 0.35  # m about the middle of a bump within which it goes on the w
 BESIDE_IT = 40  # points of the last path among which the robot is looked for
 STRAIGHT_ON = 60  # points of a path that are looked at for the way round it takes
 ANOTHER_WAY = 0.9  # m off the last path
-LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
 ACROSS_BAR = math.radians(60)  # off straight over a depot bar: wheels at rest climb it no other way
-PERCHED_TICKS = 25  # at rest on a bump before the robot counts as hanging on its crest
 OFF_PATH = 0.5  # m, farther than this from its path the robot has to get there first
 UPRIGHT = 0.8
 JAMMED_TICKS = 15  # that a ball due to leave has not left
@@ -159,15 +157,7 @@ class Pilot:
         self._turn: int | None = None  # the path's at the goal, None until there is one
         self._start: int | None = None  # the same for how it sets off
         self._leaving = 0.0  # which way off the bump it is on
-        shapes = [bump_shape(b) for b in spec.raw["bumps"]]
-        # A wheel finds a foothold on a top that is wider than it is.
-        self._sharp = all(s.top < self.config.robot_params.wheel_radius for s in shapes)
-        # Half the distance between wheels astride a crest that just touches the belly.
-        self._astride = min(
-            (BUMPER_CLEARANCE * s.run / (s.height - s.lip) + s.top for s in shapes),
-            default=math.inf,
-        )
-        self._perched = 0  # ticks at rest on it
+        self.crest = Crest(self.config, self.field)
         self._aslant = False  # how it last tried to get off a depot's bar
         boxes = spec.raw.get("solids", {}).get("boxes", ())
         self._bars = [(*b["at"][:2], *b["half"][:2]) for b in boxes if "_bar_front" in b["name"]]
@@ -237,7 +227,8 @@ class Pilot:
         self._last_shot = self._last_pass = self._last_score = -(10**9)
         self._overdue = self._unclog = self._freed = self._pushed = self._stuck_at = 0
         self.path = self.point = self._park = None
-        self._ticks = self._slow = self._backing = self._shove = self._perched = 0
+        self._ticks = self._slow = self._backing = self._shove = 0
+        self.crest.reset()
         self._blocked_at = None
         self._wheels = np.zeros(4)
         self._sent = state.robot_last_controls[self.robot].astype(float)
@@ -380,7 +371,7 @@ class Pilot:
         self._slow = self._slow + 1 if speed < BLOCKED_SPEED and not waiting else 0
         on_bump = bool(self._off_bump(x, y, vx, robots))
         self._lift = on_bump and (self._lift or self._slow * DT >= BLOCKED_S)
-        if self._hangs(on_bump and self._over_crest(x, yaw), on_bump, speed):
+        if self.crest.hangs(x, y, yaw, speed):
             self._lift, self._slow, self._backing = True, 0, 0
         if self._slow * DT >= BLOCKED_S and self.goal is not None:
             if self.stop is None:
@@ -874,7 +865,7 @@ class Pilot:
             return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), spin, shoot=shoot)
         side = self._off_bump(x, y, vel[0], robots)
         if side:
-            return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, shoot=shoot)
+            return Drive(side * LEAVE_BUMP, self.crest.clear_of_ends(x, y), 0.0, shoot=shoot)
 
         soon = x + vel[0] * REACT_S, y + vel[1] * REACT_S
         k = int(np.argmin(np.hypot(*(p.xy[:15] - soon).T)))
@@ -938,10 +929,8 @@ class Pilot:
                     side = to
                 elif abs(past) < EITHER_SIDE:
                     side = self._leaving or to or side
-                if self._perched >= PERCHED_TICKS:
-                    # Only wheels on the side the centre lies on touch a ramp, and they push the
-                    # robot off no other way, whoever stands there.
-                    self._leaving = math.copysign(1.0, x - middle)
+                if self.crest.hanging:
+                    self._leaving = self.crest.side(x, y)
                     return self._leaving
                 ahead = robots[np.abs(robots[:, 1] - y) < 0.8, 0] - x
                 taken = [bool(((s * ahead > 0.0) & (s * ahead < 1.4)).any()) for s in (side, -side)]
@@ -949,22 +938,6 @@ class Pilot:
                 return self._leaving
         self._leaving = 0.0
         return 0.0
-
-    def _over_crest(self, x: float, yaw: float) -> bool:
-        """Whether a crest reaches above the line between the wheels on either side of it by more
-        than the belly's clearance: farther off it, all wheels drive."""
-        reach = self.config.robot_params.module_offset * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
-        off = min(abs(x - 0.5 * (x0 + x1)) for x0, _, x1, _ in self.field.bump_spans)
-        return off * off < reach * (reach - self._astride)
-
-    def _hangs(self, over_crest: bool, on_bump: bool, speed: float) -> bool:
-        """Whether the robot has come to rest on a sharp crest. It then hangs until it is off the
-        bump."""
-        if self._perched >= PERCHED_TICKS and on_bump:
-            return True
-        at_rest = self._sharp and over_crest and speed < BLOCKED_SPEED
-        self._perched = self._perched + 1 if at_rest else 0
-        return self._perched >= PERCHED_TICKS
 
     def _from_behind_posts(self, x: float, y: float) -> np.ndarray | None:
         """The way out from between a tower's posts and the wall, along the wall."""
@@ -982,13 +955,6 @@ class Pilot:
                 out = math.copysign(math.cos(turn), self.field.length / 2.0 - bx)
                 return np.array((out, math.copysign(math.sin(turn), by - y)))
         return None
-
-    def _clear_of_ends(self, x: float, y: float) -> float:
-        """Sideways speed that keeps a robot leaving a bump off the hub and the trench arm."""
-        room = self.field.solid_clearance(x, y)
-        if room > 0.7:
-            return 0.0
-        return 0.5 * float(np.sign(self.field.solid_clearance(x, y + 0.05) - room))
 
     def _may_fire(self, state) -> bool:
         """Whether a ball let go now does what it is meant to, from where the turret points, what
