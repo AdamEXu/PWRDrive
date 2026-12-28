@@ -17,9 +17,10 @@ from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION, PAUSE_DURATI
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Drive, Ended
 from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
+from pwrdrive.fsd.crest import LEAVE_BUMP
 from pwrdrive.fsd.goals import PASS_FAR, WORST, Goals, Kind
 from pwrdrive.fsd.path import ACCEL, START
-from pwrdrive.fsd.pilot import LEAVE_BUMP, Pilot
+from pwrdrive.fsd.pilot import Pilot
 from scripts.record_fsd_feed import Match
 
 pytestmark = pytest.mark.build("box")

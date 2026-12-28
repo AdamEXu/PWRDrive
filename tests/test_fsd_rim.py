@@ -12,8 +12,9 @@ from test_fsd_rules import SIDES, at, ours
 
 from pwrdrive.config.models import Config, RobotEntry
 from pwrdrive.core import aiming
+from pwrdrive.fsd.crest import PERCHED_TICKS
 from pwrdrive.fsd.goals import Plan
-from pwrdrive.fsd.pilot import PERCHED_TICKS, Pilot
+from pwrdrive.fsd.pilot import Pilot
 
 pytestmark = [pytest.mark.build("box"), pytest.mark.field("2026_v2")]
 
@@ -74,7 +75,7 @@ def test_a_robot_in_the_way_does_not_turn_it_back_onto_the_crest(rig, lean):
     x, y, _ = ours(rig.side, 4.6256 + lean, 5.6)
     down = math.copysign(1.0, x - ours(rig.side, 4.6256, 5.6)[0])
     there = np.array([[x + 1.2 * down, y, 0.0, 0.0, 0.0]])
-    rig.pilot._perched = PERCHED_TICKS
+    rig.pilot.crest.perched = PERCHED_TICKS
     assert rig.pilot._off_bump(x, y, 0.0, there) == down
 
 
@@ -110,10 +111,10 @@ def test_only_near_the_crest_does_a_robot_at_rest_hang(rig, yaw, limit):
     pilot = rig.pilot
     for lean in (-1.0, 1.0):
         for off, hangs in ((limit - 0.01, True), (limit + 0.01, False)):
-            x, _, heading = ours(rig.side, 4.6256 + lean * off, 5.6, yaw)
-            pilot._perched = 0
+            x, y, heading = ours(rig.side, 4.6256 + lean * off, 5.6, yaw)
+            pilot.crest.reset()
             for _ in range(PERCHED_TICKS):
-                hung = pilot._hangs(pilot._over_crest(x, heading), True, 0.0)
+                hung = pilot.crest.hangs(x, y, heading, 0.0)
             assert hung == hangs, (lean, off)
 
 
@@ -126,7 +127,7 @@ def test_once_leaving_the_crest_it_goes_on_past_the_limit(side, yaw, limit, lean
     x, y, heading = ours(rig.side, crest + lean * (limit - 0.01), 5.6, yaw)
     rig.place(x, y, heading, 0.0, 0.0)
     rig.pilot.go_to(*ours(rig.side, crest - lean * 2.6, 5.6)[:2])
-    rig.pilot._perched = PERCHED_TICKS
+    rig.pilot.crest.perched = PERCHED_TICKS
     farthest = 0.0
     for _ in range(150):
         rig.step()
@@ -144,8 +145,8 @@ def test_whether_a_crest_is_sharp_is_told_from_its_width(rig, tmp_path):
     path = tmp_path / "wide.toml"
     path.write_text(text.replace("crest_x = 0.00816", "crest_x = 0.1"))
     wide = rig.pilot.config.model_copy(update={"field_file": path})
-    assert rig.pilot._sharp
-    assert not Pilot(wide, rig.pilot.field)._sharp
+    assert rig.pilot.crest.sharp
+    assert not Pilot(wide, rig.pilot.field).crest.sharp
 
 
 @pytest.mark.parametrize("pose", ((0.89, 5.4, 1.52), (0.81, 5.68, -0.12), (0.67, 6.29, -1.09)))
