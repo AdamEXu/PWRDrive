@@ -6,8 +6,10 @@ import numpy as np
 import pytest
 from test_fsd_drive import Bench, config
 
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_TOP
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Drive, Ended
+from pwrdrive.fsd.crest import LEAVE_BUMP, PERCHED_TICKS
 from pwrdrive.fsd.goals import Goal, Kind
 from pwrdrive.fsd.path import straight
 from pwrdrive.fsd.pilot import Drive as Command
@@ -20,6 +22,8 @@ HUB = (4.6, 4.0)
 
 class Creeper:
     """Drives along +x at 0.5 m/s, shows no plan while a person drives, and notes its calls."""
+
+    vx = 0.5
 
     def __init__(self, sim, field, robot):
         self.robot, self.engaged = robot, False
@@ -55,10 +59,11 @@ class Creeper:
     def drive(self, state):
         x, y = map(float, state.robot_pose[self.robot, :2])
         self.path = straight((x, y), (x + 2.0, y), 0.5)
-        return Command(vx=0.5, intake=True)
+        return Command(vx=self.vx, intake=True)
 
     def commanded(self, controls, state):
         self.sent = controls.chassis[self.robot].copy(), int(state.tick)
+        self.wrist = int(controls.wrist_cmd[self.robot])
 
     def settle(self, state):
         self.ticks.append((self.engaged, *self.sent, int(state.tick)))
@@ -162,3 +167,59 @@ def test_the_warm_up_is_its_own():
 def test_the_hand_written_planner_is_the_default():
     m = Match(config())
     assert type(m.switch.pilot) is Pilot is type(hand_written(m.sim, m.switch.field, 0))
+
+
+CREST, LANE = 4.6256, 2.5
+
+
+def on_the_crest(b, lean):
+    b.place(CREST + lean, LANE)
+    b.run(25)
+    assert abs(b.m.state.robot_pose[0, 0] - CREST - lean) < 0.01
+    return b.engage()
+
+
+@pytest.mark.build("box")
+@pytest.mark.field("2026_v2")
+@pytest.mark.parametrize("lean", (-0.03, 0.03))
+def test_at_rest_on_a_crest_it_is_driven_off_and_then_drives_itself_again(b, lean):
+    pilot, down = b.m.switch.pilot, np.sign(lean)
+    on_the_crest(b, lean)
+    b.run(PERCHED_TICKS)
+    assert pilot.sent[0].tolist() == [down * LEAVE_BUMP, 0.0, 0.0] and pilot.wrist == WRIST_CMD_TOP
+    for _ in range(250):
+        b.run()
+        if pilot.sent[0][0] == pilot.vx:
+            break
+    off = down * (b.m.state.robot_pose[0, 0] - CREST)
+    assert off > 0.5 and pilot.wrist == WRIST_CMD_BOTTOM and b.engaged
+
+
+@pytest.mark.build("box")
+@pytest.mark.field("2026_v2")
+def test_a_person_takes_over_from_the_way_off_a_crest(b):
+    on_the_crest(b, -0.01)
+    b.run(PERCHED_TICKS)
+    assert b.m.switch.crest.hanging
+    b.m.stick.axes[1] = -0.6
+    b.run(20)
+    sent = b.m.switch.pilot.sent[0]
+    assert not b.engaged and b.fsd.ended == Ended.DRIVER_TAKEOVER
+    assert sent[0] > 0.5 and not b.m.switch.crest.hanging
+
+
+@pytest.mark.build("box")
+@pytest.mark.field("2026_v2")
+@pytest.mark.parametrize("speed", (1.5, 3.0))
+def test_it_drives_over_a_bump_by_itself(b, speed):
+    pilot = b.m.switch.pilot
+    pilot.vx = speed
+    b.place(CREST - 1.6, LANE)
+    b.run(25)
+    b.engage()
+    for _ in range(150):
+        b.run()
+        assert pilot.sent[0].tolist() == [speed, 0.0, 0.0]
+        if b.m.state.robot_pose[0, 0] > CREST + 0.9:
+            return
+    pytest.fail(f"not over the bump, at {b.m.state.robot_pose[0]}")
