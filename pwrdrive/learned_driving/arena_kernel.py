@@ -2293,7 +2293,7 @@ def step_world(w, F, K, actions, reward, terminated, truncated):
             if w.verdict[i] == 2:
                 r += K.r_crash
                 w.crashes[i] += 1
-            terminated[i] = w.outcome != 0 and m == 0
+            terminated[i] = w.outcome not in (0, SWEPT) and m == 0
         truncated[i] = w.outcome != 0 and not terminated[i]
         reward[i] = r
         w.ret[i] += r

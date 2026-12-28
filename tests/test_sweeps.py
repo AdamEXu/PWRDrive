@@ -103,6 +103,29 @@ def test_sweeps_end_without_a_verdict_and_never_arrive_or_time_out():
     assert over.any()
 
 
+def test_a_defender_is_cut_off_and_not_ended_when_the_sweep_of_its_mark_ends():
+    env, _ = world(lineups=Lineup.DUEL)
+    actions, seen = np.zeros((N, ak.MAX_ROBOTS, 3), np.float32), 0
+    for _ in range(900):
+        _, _, terminated, truncated, _ = env.step(actions)
+        s = env.state
+        over = (s["outcome"] == Outcome.SWEPT) & (s["role"][:, 1] == ak.DEFENDER)
+        assert not terminated[over, 1].any() and truncated[over, 1].all()
+        seen += over.sum()
+        if seen:
+            break
+    assert seen
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"cap": (0.0, 0.0)}, {"trip_cap": (2.0, 1.0)}, {"ahead": (-1.0, 3.0)}, {"period": (0, 7)}],
+)
+def test_ranges_that_make_no_sense_are_refused(bad):
+    with pytest.raises(ValueError, match=next(iter(bad))):
+        Sweeps(share=1.0, **bad)
+
+
 def test_caps_change_on_the_way_and_never_pass_the_robots_top_speed():
     env, _ = world(sweeps=Sweeps(share=1.0, fickle=1.0, change=0.5))
     top = env.state["s_top"].copy()

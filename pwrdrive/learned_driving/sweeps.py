@@ -56,6 +56,12 @@ class Sweeps:
     nose: float = -5.0
     touch: float = -5.0  # running into any robot, times the share of the approach that was its own
 
+    def __post_init__(self) -> None:
+        for name in ("ahead", "period", "cap", "trip_cap"):
+            low, high = getattr(self, name)
+            if not 0 < low <= high:
+                raise ValueError(f"{name} must be two numbers above 0, the smaller first")
+
     def flat(self) -> tuple[float, ...]:
         return tuple(float(v) for f in fields(self) for v in np.atleast_1d(getattr(self, f.name)))
 
