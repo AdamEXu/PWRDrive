@@ -47,7 +47,8 @@ def moved(state, since) -> np.ndarray:
 
 
 def turned(state, since) -> np.ndarray:
-    return np.abs((state.robot_pose - since.robot_pose)[:, 2])
+    turn = (state.robot_pose - since.robot_pose)[:, 2]
+    return np.abs((turn + np.pi) % (2 * np.pi) - np.pi)
 
 
 def test_the_owners_battleroom_is_the_battleroom_with_all_six_robots_playing():
