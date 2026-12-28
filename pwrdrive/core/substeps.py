@@ -614,7 +614,7 @@ class Substeps:
                  ours: Iterable[OurIntake], struck: tuple, carpet: Carpet | None):  # fmt: skip
         self.struck = struck
         self.model, self.data, self.drive, self.ours = model, data, drive, tuple(ours)
-        self.carpet = None if carpet is None else carpet.args
+        self.carpet = carpet
         self.bodies = np.array(drive._body_ids, np.int64)
         self.dofs = np.array(drive._dof_adr, np.int64)
         self.geoms = (np.array(model.geom_bodyid, np.int64), drive._geom_module,
@@ -634,7 +634,9 @@ class Substeps:
     def __reduce__(self):
         """Built anew in a copy: pickle would turn the views of `mjData` into arrays of their own,
         which MuJoCo neither reads nor writes."""
-        return Substeps, (self.model, self.data, self.drive, self.ours, self.struck)
+        return Substeps, (
+            self.model, self.data, self.drive, self.ours, self.struck, self.carpet
+        )  # fmt: skip
 
     @staticmethod
     def _roller_of(ours: OurIntake) -> tuple:
@@ -720,7 +722,7 @@ class Substeps:
             (self.turning, self.centre, self.axis, near, self.near_at, self.ball_bodies, self.speed,
              self.pushed),
             self.state, self.total, self.touched, drive._probe_modules, self.struck,
-            self.carpet,
+            None if self.carpet is None else self.carpet.args,
         )  # fmt: skip
         drive._substep_i += steps
         for i, ours in enumerate(self.ours):

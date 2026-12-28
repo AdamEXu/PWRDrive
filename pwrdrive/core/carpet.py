@@ -319,6 +319,7 @@ class Carpet:
             (i0, j0), (i1, j1) = _cell(c, head, w[0], w[1]), _cell(c, head, w[3], w[4])
             walled[i0 : i1 + 1, j0 : j1 + 1] = True
 
+        self._made_from = model, data, fuel, robot_bodies, robot_qpos
         n, owner = fuel.pool_size, {body: i for i, body in enumerate(robot_bodies)}
         self.args = (
             c,
@@ -334,6 +335,10 @@ class Carpet:
              np.empty((len(robot_qpos), 6))),
         )  # fmt: skip
         self.alone = self.args[-1][0]
+
+    def __reduce__(self):
+        """Built anew in a copy, for the reason `Substeps` is."""
+        return Carpet, self._made_from
 
     def before(self) -> None:
         lift(*self.args)
