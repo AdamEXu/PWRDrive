@@ -311,11 +311,13 @@ def fade(amount, seen, keep):
 
 
 @njit
-def remember(amount, seen, new, looked, gain, keep):
-    """One image into the memory: cells it covers move toward it by `gain`, the others fade."""
+def remember(amount, seen, taken, t, new, looked, gain, keep):
+    """The image taken at `t` into the memory: cells it covers move toward it by `gain`, the others
+    fade. `taken` is when the newest image of each cell was; an older one does not change it."""
     for i in range(amount.shape[0]):
         for j in range(amount.shape[1]):
-            if looked[i, j] > 0.0 or new[i, j] > 0.0:
+            if (looked[i, j] > 0.0 or new[i, j] > 0.0) and taken[i, j] <= t:
+                taken[i, j] = t
                 g = gain if seen[i, j] > 0.05 else 1.0
                 amount[i, j] += g * (new[i, j] - amount[i, j])
                 seen[i, j] = 1.0

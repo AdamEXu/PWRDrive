@@ -188,8 +188,7 @@ def _world(
         for j in range(amount.shape[1]):
             amount[i, j] *= keep
             seen[i, j] *= keep
-    images = max(1.0, dt * k[K_FPS])
-    gain = 1.0 - (1.0 - k[K_GAIN]) ** images
+    gain = 1.0 - (1.0 - k[K_GAIN]) ** (dt * k[K_FPS])
     rate = 1.0 / dt
     n_static = static.shape[0]
     boxes[:n_static] = static

@@ -256,6 +256,22 @@ def test_a_late_image_uses_the_pose_of_its_capture():
     assert np.allclose(peak(m.grid(0.38), cfg) + m.pose_at(0.38)[:2], ball[:2], atol=0.12)
 
 
+def test_an_image_that_comes_late_does_not_undo_a_newer_one():
+    cfg, pose = load(), np.array(FLAT)
+    cam = cfg.cameras[1]
+    ball = picture(cam, pose, [ahead(cam, pose, 2.0)])
+    m = FuelMapper(cfg)
+    m.push_pose(0.0, *FLAT)
+    m.add_image("front_right", picture(cam, pose, []), 0.1)
+    m.add_image("front_right", ball, 0.05)
+    assert m.grid(0.1)[0].sum() == 0.0
+    m = FuelMapper(cfg)
+    m.push_pose(0.0, *FLAT)
+    m.add_image("rear_left", picture(cam, pose, []), 0.1)
+    m.add_image("front_right", ball, 0.05)
+    assert m.grid(0.1)[0].sum() == pytest.approx(1.0, abs=0.15)
+
+
 def test_height_on_a_bump():
     bumps = field_bumps()
     x, y, _, crest = bumps[0]
@@ -317,6 +333,18 @@ def test_fast_version_shows_a_moving_ball_late_and_a_wrong_pose_shifted():
     wrong = pose + np.array([0.3, 0.0, 0, 0, 0, 0])
     grid = world(cfg).step(ball[None, None], pose, wrong, none, 0.08)[0]
     assert np.allclose(peak(grid, cfg) + wrong[0, :2], ball[:2] + (0.3, 0.0), atol=0.1)
+
+
+@pytest.mark.parametrize("dt", [0.01, 0.02, 0.1])
+def test_fast_version_forgets_a_ball_that_is_gone_as_fast_in_any_steps(dt):
+    cfg, pose = load().but(fade=1e9), np.array([FLAT])
+    ball = ahead(cfg.cameras[1], pose[0], 2.0)[None, None]
+    f = world(cfg)
+    f.step(ball, pose, pose, np.zeros((1, 1, 6)), dt)
+    full = f.amount.sum()
+    for _ in range(round(0.1 / dt)):
+        f.step(ball * np.nan, pose, pose, np.zeros((1, 1, 6)), dt)
+    assert f.amount.sum() == pytest.approx(full * (1 - cfg.gain) ** (0.1 * cfg.fps), rel=0.01)
 
 
 def test_fast_version_does_not_depend_on_threads_and_resets_only_what_is_asked():

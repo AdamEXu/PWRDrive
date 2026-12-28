@@ -128,6 +128,7 @@ class FuelMapper:
     def reset(self) -> None:
         self.amount = np.zeros(self.cfg.shape, np.float32)
         self.seen = np.zeros(self.cfg.shape, np.float32)
+        self.taken = np.full(self.cfg.shape, -math.inf)
         self.poses.clear()
         self.t = -math.inf
 
@@ -184,7 +185,10 @@ class FuelMapper:
         """`robots` are boxes (x, y, half length, half width, yaw, height) of robots known to
         stand in the way; without them the floor behind a robot counts as seen and empty."""
         new, looked = self.measure(camera, rgb, self.pose_at(t_capture), robots)
-        remember(self.amount, self.seen, new, looked, self.cfg.gain, self._keep(t_capture))
+        keep = self._keep(t_capture)
+        remember(
+            self.amount, self.seen, self.taken, t_capture, new, looked, self.cfg.gain, keep
+        )  # fmt: skip
 
     def grid(self, t: float, pose=None) -> np.ndarray:
         fade(self.amount, self.seen, self._keep(t))
