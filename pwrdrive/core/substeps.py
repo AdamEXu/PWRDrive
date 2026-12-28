@@ -632,6 +632,11 @@ class Substeps:
         self.c = np.array([self._roller_of(o) for o in self.ours], ROLLER)
         self._domain = None
 
+    def __reduce__(self):
+        """Built anew in a copy: pickle would turn the views of `mjData` into arrays of their own,
+        which MuJoCo neither reads nor writes."""
+        return Substeps, (self.model, self.data, self.drive, self.ours, self.struck)
+
     @staticmethod
     def _roller_of(ours: OurIntake) -> tuple:
         c, fuel = ours.c, ours._fuel
