@@ -1,0 +1,60 @@
+# Status of each block: MEASURED (from hardware or footage), REPO (from docs/camera_hardware.md or
+# the robot code), ASSUMED (chosen here, replace when known).
+
+[rig]
+# REPO: mounts of the four plates that exist. ASSUMED: that colour AR0234 modules sit on them. The
+# cameras in the robot code are monochrome OV2311s, which cannot see yellow.
+use = ["front_left", "front_right", "rear_left", "rear_right"]
+resolution = [960, 600]
+focal_px = 593.33          # REPO: derived from the lens data sheet, not calibrated
+distortion = [0.0, 0.0, 0.0, 0.0, 0.0]
+fps = 30.0                 # ASSUMED: the module does 80 at this resolution
+latency_s = 0.08           # ASSUMED: docs/perception_readiness.md estimates 0.07 to 0.11
+exposure_s = 0.004         # ASSUMED
+
+[rig.clear_columns]        # MEASURED in the CAD renders: columns the robot itself does not hide
+rear_left = [170, 960]
+
+[mounts]                   # x forward, y left, z above carpet (m); yaw left, pitch down (degrees)
+front_left    = [0.0813, 0.324, 0.4747, 45.0, 0.0]
+front_right   = [0.1360, -0.324, 0.4937, -52.904, 0.0]
+rear_left     = [-0.0813, 0.324, 0.2527, 135.0, 0.0]
+rear_right    = [-0.2970, -0.297, 0.2527, 225.0, 0.0]
+rear_left_out = [-0.3400, 0.260, 0.3800, 202.6, 0.0]    # proposed in the repo, no plate exists
+front_centre  = [0.3000, 0.000, 0.4900, 0.0, 15.0]      # ASSUMED: proposed here for the blind wedge
+
+[yellow]                   # MEASURED on GoPro frames of a 2026 event
+chroma = 0.60              # ((r + g) / 2 - b) / max(r, g, b): fuel 0.82-0.90, wall reflections 0.46-0.66
+green_red = [0.72, 1.05]   # fuel 0.80-0.96, amber intake rollers 0.68, orange 0.55
+value = 20
+column_stride = 2
+gap_px = 2
+min_run_px = 3
+min_size = 0.25            # of the height a ball would have where the run lands
+
+[grid]
+cell = 0.5                 # m, output grid, robot in the centre
+size = 16
+axes = "field"             # the trainer's observations and actions use field axes; or "robot"
+memory_cell = 0.25         # m, field-fixed memory
+max_range = 6.0            # m from the camera
+pile_depth = 2.5           # m of floor one unbroken column of yellow may cover
+
+[memory]
+gain = 0.5                 # share of a cell replaced by one new image
+fade_s = 3.0               # ASSUMED: time constant of cells no camera sees
+
+[random]                   # fast version only: each world draws its own values, uniform in [low, high]
+lag_s = [0.04, 0.12]           # ASSUMED: see latency_s
+clock_error_s = [-0.03, 0.03]  # ASSUMED: capture time wrong by this, so the pose used is too
+mount_error_deg = [0.0, 0.7]   # ASSUMED: sigma of each camera's pitch and yaw error
+edge_px = [0.3, 1.5]           # sigma of the top and bottom edge of a column of yellow
+miss_near = [0.0, 0.03]        # MEASURED on renders: chance to miss a ball at 0 m
+miss_far = [0.03, 0.15]        # MEASURED on renders: the same at max_range
+image_drop = [0.0, 0.1]        # ASSUMED
+shade = [0.0, 0.2]             # MEASURED at quarter light: share of a ball's lower side too dark
+exposure_s = [0.002, 0.008]    # ASSUMED
+robot_yellow = [0.0, 1.0]      # chance that a robot shows a patch of yellow, as in the footage
+floor_yellow = [0.0, 3.0]      # ASSUMED: false yellow things per field, such as wall reflections
+robots_known = [0.0, 2.0]      # above 1: robots' boxes are known, so the floor behind is not "empty"
+robot_core = [0.4, 1.0]        # share of a robot's footprint opaque above the bumpers; our CAD: 0.6
