@@ -221,6 +221,7 @@ pwrdrive/
   fakerobot/        # NT4 server: robot state and the /dash topics
   perception/       # camera export, tag, ball, robot and depth detection
   belief/           # tracking of what the cameras saw
+  fuel_map/         # heatmap of balls on the floor, from camera images or simulated
   dash_sim/         # dashboard simulator
   learned_driving/  # learned driver, human-like robots, safety filter, training
   sim2d/            # batched 2D simulators, whole matches included
