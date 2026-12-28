@@ -291,7 +291,8 @@ def _build_sources(
         elif crew is not None:
             sources.append(crew.source(i))
         elif entry.control == ControlSourceKind.SCRIPTED:
-            sources.append(ScriptedSource(config.robot_params, str(entry.alliance.value)))
+            alliance = str(entry.alliance.value)
+            sources.append(ScriptedSource(config.robot_params, alliance, config.field_file))
         else:
             sources.append(IdleSource())
     return sources
@@ -308,7 +309,10 @@ def _build_auton_sources(config: Config) -> list[ControlSource | None]:
         if routine is None:
             out.append(None)  # idle auton -> sim gates it to a standstill.
         else:
-            out.append(build_auton_source(routine, config.robot_params, str(entry.alliance.value)))
+            alliance = str(entry.alliance.value)
+            out.append(
+                build_auton_source(routine, config.robot_params, alliance, config.field_file)
+            )
     return out
 
 
@@ -320,11 +324,11 @@ def _primary_auton_name(config: Config) -> str | None:
     return config.robots[0].auton_routine
 
 
-def _reset_auton(auton_sources: list[ControlSource | None]) -> None:
-    """Re-arm every auton source (called when the sim resets, so nudge/stall state is
+def _reset_scripts(sources: list[ControlSource | None]) -> None:
+    """Re-arm every scripted source (called when the sim resets, so nudge/stall state is
     cleared and the routine is a fresh, deterministic function of the new run)."""
-    for src in auton_sources:
-        if src is not None and hasattr(src, "reset"):
+    for src in sources:
+        if isinstance(src, (AutonShootSource, ScriptedSource)):
             src.reset()
 
 
@@ -556,6 +560,7 @@ class ShotFeedback:
         self._alliance_names = list(alliance_names)
         self._hub_xy = {a: tuple(field.hub(a)["center"]) for a in ("red", "blue")}
         self._feedback_robots = set(feedback_robots)
+        self._opening = field.opening_flats
         self.fire_key: str | None = None  # what the driver fires with, if balls wait for it
         self.told = None  # a `ShooterLine`, which says all the time what the shooter does
         self.reset()
@@ -608,6 +613,8 @@ class ShotFeedback:
         it."""
         if not math.isfinite(long_m):
             return "the ball never got up to the hub opening — the wheels were short of speed"
+        if math.hypot(long_m, left_m) < self._opening:
+            return "the ball hit the hub on the way in: it came in too low"
         if abs(long_m) >= abs(left_m):
             return f"missed {abs(long_m):.1f} m {'long' if long_m > 0 else 'short'} of the hub"
         return f"missed {abs(left_m):.1f} m {'left' if left_m > 0 else 'right'} of the hub"
@@ -1184,7 +1191,7 @@ def run_windowed(
                         # (start_match no-ops post-match, so re-arm via a fresh reset first).
                         if state.match.match_state == 3:  # POST-MATCH
                             state = sim.reset(config.seed)
-                            _reset_auton(auton_sources)
+                            _reset_scripts([*sources, *auton_sources])
                             shots.reset()
                             if self_driving is not None:
                                 self_driving.reset()
@@ -1196,7 +1203,7 @@ def run_windowed(
                         # Full reset: reseed back to PRE-MATCH (re-arms M). Deterministic —
                         # same seed+config reproduces the run bit-for-bit (DESIGN §3.1).
                         state = sim.reset(config.seed)
-                        _reset_auton(auton_sources)
+                        _reset_scripts([*sources, *auton_sources])
                         shots.reset()
                         if self_driving is not None:
                             self_driving.reset()

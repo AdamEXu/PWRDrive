@@ -1,5 +1,5 @@
 """The fouls of the 2026 manual (TU22), from its wording. `core.fouls` alone first, then in whole
-simulators: `core.sim` and `sim2d.match` through `simref`."""
+simulators, on the default field: `core.sim` and `sim2d.match` through `simref`."""
 
 import math
 
@@ -940,7 +940,7 @@ def play(sim, robots, ticks, drive, rules="manual", aim=False):
 
     robots = [Robot(side, pose, auto="schedule", held=held) for side, pose, held in robots]
     f = sim.start(Scenario("fouls", "", 1, ticks, robots, match="running", trigger=True,
-                           rules=rules))  # fmt: skip
+                           rules=rules, field_name="2026"))  # fmt: skip
     frames = [f]
     for k in range(ticks):
         c = Command.zeros(len(robots))
@@ -1052,7 +1052,7 @@ def test_scoring_from_outside_the_zone_is_a_major_a_ball_and_passing_is_free(sim
     assert called(shots(simulator, 2.5)) == {}
 
 
-def both_shoot(sim, x, at, ticks=250):
+def both_shoot(sim, x, at, ticks=250, field="2026"):
     """Blue and red each shoot three balls at their hub, `x` m from their own wall, from `at` s of
     the match on. Whose hub was on at first, the G407s and the balls that scored: blue, red."""
     from pwrdrive.simref.api import Command
@@ -1061,7 +1061,7 @@ def both_shoot(sim, x, at, ticks=250):
     robots = [Robot("blue", (x, 4.0, 0.0), auto="schedule", held=3),
               Robot("red", turned((x, 4.0, 0.0)), auto="schedule", held=3)]  # fmt: skip
     f = sim.start(Scenario("shots", "", 1, ticks, robots, match="running", trigger=True,
-                           rules="manual"))  # fmt: skip
+                           rules="manual", field_name=field))  # fmt: skip
     late = round((at + 3.0) / fl.DT)
     if hasattr(sim.sim, "game"):
         sim.sim.game.began[0] -= late
@@ -1094,6 +1094,20 @@ def test_shooting_may_start_before_the_hub_goes_on(simulator):
     assert scored[on.index(False)] > 0
 
 
+def test_on_the_corrected_field_the_net_stops_a_shot_from_outside(simulator):
+    on, fouls, scored = both_shoot(simulator, 2.2, 40.0, field="2026_v2")
+    assert sorted(on) == [False, True] and fouls == [0, 0]
+    assert scored == [3 * k for k in on]
+    _, fouls, scored = both_shoot(simulator, 6.9, 40.0, field="2026_v2")
+    assert fouls == scored == [0, 0]
+
+
+def test_the_corrected_fields_zones_are_the_manuals():
+    corrected = load_field(Config().field_file.with_name("rebuilt_2026_v2.toml"))
+    manual, drawn = fl.alliance_zones(corrected), fl.alliance_zones(corrected, old=True)
+    np.testing.assert_allclose(manual, drawn, atol=1e-3)
+
+
 def test_the_old_rules_charge_nothing_new(simulator):
     robots = [("blue", (MID, 5.9, math.pi / 2), 0), ("red", (MID, 7.3, math.pi / 2), 0)]
 
@@ -1121,7 +1135,7 @@ def stage(sim, robots, ticks, drive, flip, at=40.0, seed=1):
         for a, p, held in robots
     ]
     f = sim.start(Scenario("staged", "", seed, ticks, robots, match="running", trigger=True,
-                           rules="manual"))  # fmt: skip
+                           rules="manual", field_name="2026"))  # fmt: skip
     if at is not None:
         late = round((at + 3.0) / fl.DT)
         if hasattr(sim.sim, "game"):
@@ -1248,13 +1262,21 @@ def test_an_intake_out_in_the_own_zone(simulator, flip):
 
 @pytest.mark.parametrize("flip", [False, True], ids=["as_is", "swapped"])
 def test_a_broken_arm_earns_nothing_more(simulator, flip):
+    rams, x = 0, 4.0
+
     def drive(k, p, v):
-        apart, ph = p[1, 0] - p[0, 0], k % 150
-        x = 4.0 if apart < 3.2 and ph < 75 else -3.0 if ph >= 75 and apart < 2.8 else 0.0
+        nonlocal rams, x
+        apart = p[1, 0] - p[0, 0]
+        if x > 0.0 and apart < 1.15:
+            rams, x = rams + 1, -3.0
+        elif x < 0.0 and apart > 3.4:
+            x = 4.0
         return [(x, 0), (0, 0, 0, DOWN)]
 
-    robots = [("blue", (6.1, 6.0, 0.0), 0), ("red", (8.8, 6.0, math.pi), 0)]
-    assert stage(simulator, robots, 750, drive, flip)[:2] == ({("G416", 0): 1}, [15, 0])
+    robots = [("blue", (5.6, 6.0, 0.0), 0), ("red", (8.8, 6.0, math.pi), 0)]
+    fouls, points, _ = stage(simulator, robots, 900, drive, flip)
+    assert rams > 4, "the second one breaks the arm"
+    assert (fouls, points) == ({("G416", 0): 2}, [30, 0])
 
 
 @pytest.mark.parametrize("flip", [False, True], ids=["as_is", "swapped"])

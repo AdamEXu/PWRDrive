@@ -16,10 +16,11 @@ from pwrdrive.config.models import Alliance, Config
 from pwrdrive.control.scripted import ScriptedSource
 from pwrdrive.control.trigger import fire_at_once
 from pwrdrive.core.model import load_field
-from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_TOP, Sim
+from pwrdrive.core.sim import WRIST_CMD_BOTTOM, WRIST_CMD_MIDDLE, WRIST_CMD_TOP, Sim
 
 from .field_map import HALF, REACH, FieldMap
 from .pilot import Pilot
+from .self_driver import SelfDriver
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs" / "fsd.toml"
 
@@ -38,7 +39,7 @@ def mirrored(config: Config) -> Config:
     return config.model_copy(update={"robots": tuple(robots)})
 
 
-def apply(pilot: Pilot, controls, state) -> None:
+def apply(pilot: SelfDriver, controls, state) -> None:
     """Put the self-driving command into this tick's controls."""
     i = pilot.robot
     if not pilot.engaged:
@@ -47,7 +48,8 @@ def apply(pilot: Pilot, controls, state) -> None:
     controls.chassis[i] = d.vx, d.vy, d.omega
     controls.intake_active[i], controls.shoot[i] = d.intake, d.shoot
     controls.extake[i] = d.extake
-    controls.wrist_cmd[i] = WRIST_CMD_TOP if d.lift else WRIST_CMD_BOTTOM
+    down = WRIST_CMD_MIDDLE if d.fold else WRIST_CMD_BOTTOM
+    controls.wrist_cmd[i] = WRIST_CMD_TOP if d.lift else down
     if controls.aim is None:
         controls.aim = np.full((len(controls.shoot), 2), np.nan)
     controls.aim[i] = d.aim or pilot.hub_xy
@@ -106,7 +108,9 @@ class Rig:
     def hand_to_script(self) -> None:
         """The simulator's own scripted driver takes our robot."""
         entry = self.config.robots[0]
-        self.sources[0] = ScriptedSource(self.config.robot_params, str(entry.alliance.value))
+        self.sources[0] = ScriptedSource(
+            self.config.robot_params, str(entry.alliance.value), self.config.field_file
+        )
 
     def save(self) -> bytes:
         """The whole world but the pilot, for `load`."""

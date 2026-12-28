@@ -5,7 +5,7 @@ driver's own alliance station, looking down the field — the view the driver ac
 during a match, and therefore the one that makes the sim's drive feel judgeable. It never
 follows the robot; the robot moves across it exactly as it does in front of a real driver.
 
-The pose is derived from the field data (``assets/field/rebuilt_2026.toml``), so it follows
+The pose is derived from the field data (``assets/field/rebuilt_2026_v2.toml``), so it follows
 the CAD rather than hand-tuned numbers: ``y`` = the centre of the alliance wall (the field
 centre line), ``x`` = :data:`_DRIVER_STANDOFF` behind that wall's plane, ``z`` = standing
 eye height. The red station is the same derivation against the red wall, so its view is the
@@ -198,6 +198,7 @@ class DriverViewRenderer:
         ``sim.model``, exactly like the top-down renderer; construct in the thread that
         will call ``render*``."""
         from pwrdrive.core.model import load_field
+        from pwrdrive.render.static_meshes import StaticMeshRenderer
 
         self._sim = sim
         self._model = sim.model if model is None else model
@@ -212,7 +213,9 @@ class DriverViewRenderer:
             hfov_deg=r.driver_hfov_deg if hfov_deg is None else hfov_deg,
         )
         self._hidden = station_geom_ids(self._model, field, alliance)
-        self._renderer = mujoco.Renderer(self._model, height=self._height, width=self._width)
+        self._renderer = StaticMeshRenderer(
+            self._model, height=self._height, width=self._width, hidden=self._hidden
+        )
         self._cam = self.eye.mjv_camera()
         # A FREE camera takes its vertical FOV from the model's visual globals (fixed
         # cameras carry their own fovy, so the robot feeds are unaffected). Visual-only

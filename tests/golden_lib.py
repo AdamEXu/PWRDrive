@@ -157,9 +157,11 @@ class Scenario:
             render["meshes"] = False
         else:
             render.pop("meshes", None)
-        # The sessions were captured with the old intake, which held balls until the trigger, and
-        # with the shooter every robot had.
+        # The sessions were captured with the old intake, which held balls until the trigger, with
+        # the shooter every robot had, and on bumps of the wrong size.
         merged["our_intake"] = merged["our_shooter"] = {"enabled": False}
+        merged.setdefault("field_file", "assets/field/rebuilt_2026.toml")
+        merged.setdefault("robot_params", {}).setdefault("belly_drag_at_contact", False)
         merged.setdefault("match", {})["rules"] = "old"
         entries = Config.model_validate(merged).robots
         merged["robots"] = [r.model_dump(mode="json", exclude_none=True) for r in entries]

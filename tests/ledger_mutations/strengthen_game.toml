@@ -222,8 +222,8 @@ breaks = "shots before the match score (survived twice)"
 row = "GAME-28"
 tests = ["tests/test_shooting.py::test_prematch_shot_that_lands_on_target_scores_nothing"]
 file = "pwrdrive/core/shooting.py"
-old = '''                if fl.score:'''
-new = '''                if fl.score or fsm.tick >= 0:'''
+old = '''        if fl.score:'''
+new = '''        if fl.score or fsm.tick >= 0:'''
 breaks = "eligibility is judged at arrival: a ball in the air when M is pressed scores"
 
 [[mutation]]

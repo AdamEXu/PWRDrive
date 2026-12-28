@@ -43,6 +43,7 @@ class Outcome(IntEnum):
     HIT_ROBOT = 3
     HIT_BOTH = 4
     TIMED_OUT = 5
+    SWEPT = 6  # followed moving goals to their end
 
 
 # Seeds are partitioned so a training environment cannot draw an evaluation episode.

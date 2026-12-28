@@ -11,9 +11,9 @@ import json
 import math
 from pathlib import Path
 
-import numba as nb
 import numpy as np
 
+from pwrdrive.jit_cache import nb
 from pwrdrive.sim2d import physics as ph
 from pwrdrive.sim2d.bumpers import BUMP_FIT
 

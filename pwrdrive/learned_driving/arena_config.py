@@ -44,6 +44,7 @@ from pwrdrive.learned_driving.bumper_tick import bumper_record
 from .config import MAX_OTHERS, TICK, EnvConfig, Pair, Randomization
 from .field import _RP, DEFAULT_FIELD, OUR_HALF, REPO_ROOT
 from .human_config import NO_HUMANS, HumanArrays, game, human_arrays
+from .sweeps import Sweeps
 
 MAX_ROBOTS = MAX_OTHERS + 1
 MAX_BRAINS = 16
@@ -305,6 +306,10 @@ class ArenaConfig:
     # which, or at whose mouth, another robot then stands for a while or for good
     lane_price: bool = False  # progress along the route with a held passage priced in
     # (`arena_kernel.write_route`) instead of the open one
+    sweeps: Sweeps = field(default_factory=Sweeps)  # moving goals for the primary
+    # The learner is not told what no real robot knows of itself: its launch acceleration reads as
+    # the measured nominal one, and its touches of structures and robots as none.
+    sensed_only: bool = False
 
     @property
     def decision_dt(self) -> float:
@@ -329,6 +334,7 @@ _SHARED = tuple(
     not in (
         "field_path", "timeout_s", "randomization", "reward", "lineup_weights", "defender_weights",
         "human_game", "physics", "robots", "pose_error", "bump_crossable", "bump_max_mps", "passages", "field_zones",
+        "sweeps", "sensed_only",
     )
 )  # fmt: skip
 _CDFS = ("lineup_cdf", "defender_cdf", "primary_cdf", "driver_cdf", "defender_brain_cdf")
@@ -400,7 +406,8 @@ def arena_kernel_config(
         raise ValueError(f"physics must be 'tracker' or 'mujoco', not {cfg.physics!r}")
     values["bumpers"] = bumper_record(
         cfg.physics == "mujoco", detected, None if cfg.robots is None else str(cfg.robots),
-        str(cfg.field_path) if cfg.pose_error else None,
+        str(cfg.field_path) if cfg.pose_error else None, cfg.sensed_only, cfg.sweeps,
+        field=str(cfg.field_path),
     )
     values |= {f"human_{name}": value for name, value in humans._asdict().items()}
     return ArenaKernelConfig(**values)

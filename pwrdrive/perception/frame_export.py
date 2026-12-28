@@ -367,6 +367,8 @@ class FrameExport:
         Rendering only reads a snapshot's qpos into a private MjData (observation-only)."""
         import mujoco
 
+        # Loaded before the worker starts: beside a running sim the import takes seconds.
+        import pwrdrive.render.static_meshes  # noqa: F401
         from pwrdrive.render.cameras import FeedRenderer
         from pwrdrive.render.pipeline import sync_render_data
 

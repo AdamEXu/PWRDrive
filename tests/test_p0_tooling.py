@@ -940,7 +940,8 @@ def test_d2_patch_turns_the_base_files_into_those_of_8e3ade5(tmp_path):
     }
     for name in blobs:
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / name, tmp_path / name)
+        base = subprocess.run(["git", "show", f"a22e8e9:{name}"], cwd=ROOT, capture_output=True)
+        (tmp_path / name).write_bytes(base.stdout)
     patch = ROOT / "fixtures/patches/D-2.patch"
     subprocess.run(["git", "apply", str(patch)], cwd=tmp_path, check=True)
     for name, blob in blobs.items():

@@ -138,7 +138,8 @@ The PWRUP dashboard's minimap reads these (dashboard_assets.md §2); they track 
 ### Team dashboard: `/dash` (`--dash`, `dash_feed.py`)
 
 dash/1.2 with the encoders and publisher settings of `pwrdrive.dash_sim`. Our robot is the first
-human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FSD_CMD and REFUSALS.
+human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FSD_CMD, REFUSALS,
+FSD_ENGAGE and FSD_CANCEL.
 
 | Topic | Sent | From |
 |---|---|---|
@@ -154,9 +155,12 @@ human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FS
 
 With `--fsd`, `fsd.goto` drives to a point: from HUMAN it engages, stops there and hands back, and
 while engaged it is an errand. `fsd.clear` ends the trip and does nothing during own play.
-`fsd.stance` is echoed on `/dash/fsd` and changes nothing else. No command engages own play: that is
-T or two presses of the trim wheel. `/dash/path/meta` is not published. Self-driving itself steers
-by the exact robots, also where `/dash/robots` misses one or puts it elsewhere.
+`fsd.stance` is echoed on `/dash/fsd` and changes nothing else. `fsd.engage` starts own play, as T or
+two presses of the trim wheel do, and changes nothing while engaged. Unlike those it is refused (1)
+while the driver holds the stick and when it comes late, as [dash_sim.md](../../docs/dash_sim.md)
+has it. `fsd.cancel` hands the robot back as one press of the wheel does, and also calls off the
+engage that waits for the match after a reset. `/dash/path/meta` is not published. Self-driving
+itself steers by the exact robots, also where `/dash/robots` misses one or puts it elsewhere.
 
 `uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
 records the feed. `uv run python -m scripts.record_fsd_feed OUT.wpilog` records 90 s with

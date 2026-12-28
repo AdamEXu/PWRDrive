@@ -1,6 +1,6 @@
 """Trench keep-out geometry for the intake raise-mask (docs/intake_damage_and_trench.md).
 
-Reads the four trench ceiling slabs from assets/field/rebuilt_2026.toml, inflates each by
+Reads the four trench ceiling slabs from assets/field/rebuilt_2026_v2.toml, inflates each by
 the robot's bumper half-diagonal plus the lower-and-clear stopping distance, and reports
 the resulting keep-out footprint at a range of closing speeds.
 
@@ -17,16 +17,20 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-FIELD = ROOT / "assets" / "field" / "rebuilt_2026.toml"
+FIELD = ROOT / "assets" / "field" / "rebuilt_2026_v2.toml"
 
 
 def slabs(raw: dict) -> list[tuple[str, float, float, float, float]]:
     """Ceiling-slab footprints as (name, x_lo, y_lo, x_hi, y_hi)."""
     out = []
     for t in raw["trenches"]:
-        cx, cy = t["center"]
-        hx, hy = t["depth_x"] / 2.0, t["clear_span"] / 2.0
-        out.append((t["name"], cx - hx, cy - hy, cx + hx, cy + hy))
+        cy = t["center"][1]
+        hy = t["clear_span"] / 2.0
+        roof = [b for b in raw["solids"]["boxes"]
+                if b["name"].startswith(t["name"]) and b["name"].endswith("_ceiling")]
+        lo = min(b["at"][0] - b["half"][0] for b in roof)
+        hi = max(b["at"][0] + b["half"][0] for b in roof)
+        out.append((t["name"], lo, cy - hy, hi, cy + hy))
     return out
 
 

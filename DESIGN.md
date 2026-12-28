@@ -144,12 +144,14 @@ sim.state() -> State                   # current state, no advance
 
 ### 3.3 Field
 
-**The field CAD is the single geometric source of truth** (Adam's call, 2026-07-05,
+**The field CAD and the official drawings are the geometric source of truth** (official sizes with
+their sources: `pwrdrive/official_field.py`) (Adam's call, 2026-07-05,
 after tag misalignment exposed a manual-vs-CAD position conflict — the CAD and the
 WPILib tag map agree with each other; the manual's prose positions were ~0.6 m off
 and even disagreed with our own robot code's AimPoint constants). Colliders are
 GENERATED from the converted CAD group geometry (`scripts/gen_field_from_cad.py` →
-`assets/field/rebuilt_2026.toml`, provenance-stamped, staleness-guarded by test);
+`assets/field/rebuilt_2026_v2.toml`, provenance-stamped, staleness-guarded by test; the default is
+still the older `rebuilt_2026.toml`, and the table below describes the v2 file);
 visual meshes render at native converted positions (no anchoring); AprilTag quads at
 WPILib `2026-rebuilt-welded.json` poses sit flush on CAD faces **by construction**
 (asserted ≤2 cm per tag in tests). Manual dims are demoted to sanity assertions that
@@ -168,12 +170,12 @@ documents the original dimension intent, now assertion-only):
 | Carpet | plane | everything |
 | Guardrails | boxes, 0.508 m tall | fuel/robot containment |
 | Alliance walls | boxes, ~2.0 m tall (0.935 m base + 1.07 m polycarb, manual p29) | containment defense-in-depth: nothing physical leaves over an alliance wall |
-| BUMP ×4 | two 15° ramp boxes meeting the carpet with beveled toe (thin wedge, no vertical lip) + flat crest | robots drive over without face-planting; fuel rolls over/settles against |
-| TRENCH ×4 | 4 leg boxes + **ceiling collider at 0.565 m** (22.25 in clearance) | robots pass under iff actually short enough; fuel passes freely |
-| HUB ×2 | 1.19 m square box body + interior blocked; top opening is NOT a physical funnel (shots are abstracted) | robots/fuel collide with the outside; recirculation exits eject balls at base |
-| DEPOT ×2 | tray floor + 4 curb boxes 25.4 mm tall (fine enough to retain 150 mm balls); curbs live in a dedicated body `<exclude>`d from every robot | staged fuel stays put; a robot's bumper CLEARS the low rail (the 25.4 mm curb is below the 63.5 mm BUMPER ZONE floor) and noses INTO the tray so the intake reaches the balls — without the exclude the full-height robot box climbs/hangs on the curb and stalls short (the "invisible wall" at the depot) |
-| TOWER ×2 | envelope box at the wall | robots bump into it; no climb interaction |
-| OUTPOST ×2 | wall boxes + corral volume (static) | fuel delivery pocket exists geometrically; human-player flow is scripted (§3.6) |
+| BUMP ×4 | two 15° ramp boxes ending in the CAD's 15 mm toe lip + 8 mm flat crest | robots drive over without face-planting; fuel rolls over/settles against |
+| TRENCH ×4 | base plates and leg boxes + **a roof arm at 0.565 m** (22.25 in clearance), 0.15 m deep on the fixed arm (low y, scoring table side) and 0.10 m on the hinged one (high y, audience side), with the tag plate on top | robots pass under iff actually short enough; fuel passes under, and over the arm |
+| HUB ×2 | 1.19 m square body to 1.83 m around a hexagonal opening 1.06 m across flats, net on the NEUTRAL ZONE side; shots are caught at the opening | robots/fuel collide with the outside; four exit lanes give balls back 0.765 m up, onto a robot parked there |
+| DEPOT ×2 | three bars 76 mm wide and 28.6 mm tall, open to the wall | staged fuel stays put, robots feel the bars; a lowered intake passes over them (the real rollers ride 58 mm up) |
+| TOWER ×2 | two uprights 0.82 m apart, 1.016 m from the wall, three rungs and a low base plate | robots and fuel get between and behind the uprights; no climb interaction |
+| OUTPOST ×2 | openings in the alliance wall: the chute 0.714 m up, the corral opening at 48 mm | a robot catches from the chute; fuel pushed through the floor opening goes to the human player (§3.6) |
 
 Whether OUR robot fits under the trench is decided by the robot GLB's real height at
 asset-build time and then *enforced by the ceiling collider* — the sim doesn't need a

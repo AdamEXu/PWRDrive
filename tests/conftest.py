@@ -173,6 +173,19 @@ DEFECT = pytest.StashKey[Defect]()
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--no-skips", action="store_true",
                      help="gate run: a skip fails, and so does an unlisted xfail")  # fmt: skip
+    parser.addoption("--field", help='the field a Config has when it names none, e.g. "2026_v2"')
+
+
+def _default_field(name: str | None) -> pytest.MonkeyPatch:
+    patch = pytest.MonkeyPatch()
+    if name is not None:
+        from pwrdrive.config import models
+
+        path = models._DEFAULT_FIELD.with_name(f"rebuilt_{name}.toml")
+        if not path.exists():
+            raise pytest.UsageError(f"no field file {path}")
+        patch.setattr(models, "_DEFAULT_FIELD", path)
+    return patch
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -181,6 +194,9 @@ def pytest_configure(config: pytest.Config) -> None:
         ' build("box", "cad") for a test that uses both')  # fmt: skip
     config.addinivalue_line(
         "markers", "old_intake: robot 0 has the intake, storage and shooter of the other robots")
+    config.addinivalue_line(
+        "markers", 'field("2026_v2"): a Config that names no field file gets this one')
+    config.add_cleanup(_default_field(config.getoption("--field")).undo)
     config.stash[DEFECTS] = read_defects(KNOWN_DEFECTS)
     # Registered apart from this file: pytest does not offer the setup of a session fixture to the
     # conftest of a subfolder.
@@ -288,6 +304,23 @@ def pytest_runtest_protocol(item: pytest.Item):
         return (yield)
     finally:
         Sim.__init__ = build
+
+
+def _marked_field(node):
+    mark = node.get_closest_marker("field")
+    patch = _default_field(mark.args[0] if mark else None)
+    yield
+    patch.undo()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _field_of_the_module(request):
+    yield from _marked_field(request.node)
+
+
+@pytest.fixture(autouse=True)
+def _field_of_the_test(request, _field_of_the_module):
+    yield from _marked_field(request.node)
 
 
 def _fixture_tool():

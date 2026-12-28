@@ -18,10 +18,10 @@ import math
 from dataclasses import dataclass, fields
 from typing import NamedTuple
 
-import numba as nb
 import numpy as np
 
 from pwrdrive.config.models import RobotParams
+from pwrdrive.jit_cache import nb
 
 from .config import MAX_OTHERS
 from .env import DEFAULT_THREADS, EnvSpec, thread_limit
@@ -417,7 +417,7 @@ def _route_around(F, gx, gy, ox, oy, slow, radius):
         F.length, F.width, F.solid_v, F.solid_h, F.solid_n, F.bump_box,
         F.bound, F.poly_v, F.poly_h, F.poly_n, F.edges, F.edge_n,
         F.route_radius, grown_h, grown_n, nav, F.nav_d, F.zone_v, F.zone_h, F.zone_n, F.lane,
-        F.bump_mps, F.other_mps, F.route_mps, F.route_accel, F.nav_shut,
+        F.bump_mps, F.other_mps, F.route_mps, F.route_accel, F.nav_shut, F.gap,
     )  # fmt: skip
 
     # Dijkstra from the goal, testing visibility only where it could shorten a path.

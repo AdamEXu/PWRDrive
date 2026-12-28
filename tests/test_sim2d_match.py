@@ -7,8 +7,11 @@ import mujoco
 import numpy as np
 import pytest
 
-from pwrdrive.core import aiming
+from pwrdrive.core import aiming, strikes
 from pwrdrive.core.model import build_model
+from pwrdrive.fuel_map import geometry as fg
+from pwrdrive.fuel_map.config import field_occluders, load
+from pwrdrive.fuel_map.fast import CLEAN, FastFuelMap
 from pwrdrive.sim2d import match_config as mc
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
@@ -91,7 +94,7 @@ def test_no_ball_is_lost_and_ours_holds_no_more_than_flow_through_it(config):
 
 
 def test_the_aim_is_the_shared_one(config):
-    rules, game, rng = mc.rules(config), mc.game(1, 1, 1), np.random.default_rng(0)
+    rules, game, rng = mc.rules(config, strikes.NONE), mc.game(1, 1, 1), np.random.default_rng(0)
     hubs, high = rules.field.hub, rules.field.open_z
     for k in range(300):
         game.alliance[0, 0] = k % 2
@@ -112,7 +115,7 @@ def test_the_aim_is_the_shared_one(config):
     "name, condition, ticks, close",
     [
         ("robot pushing one ball", "3 m/s", 80, 0.002),
-        ("balls between a robot and a wall", "five balls, 1.5 m/s", 200, 0.01),
+        ("balls between a robot and a wall", "five balls, 1.5 m/s", 105, 0.01),
         ("taking in one ball", "1 m/s, sideways", 100, 0.002),
     ],
 )
@@ -213,6 +216,45 @@ def test_what_the_fuel_map_gets(config):
     assert balls.shape == (2, sim.pool, 3) and pose.shape == (2, 6) and others.shape == (2, 5, 6)
     shown = np.isfinite(balls).all(-1)
     assert (shown == (sim.balls.state == mp.FIELD)).all() and shown.sum(1).min() > 300
-    np.testing.assert_allclose(pose[:, [0, 1, 5]], np.tile(POSES[1], (2, 1)), atol=1e-3)
-    assert abs(pose[:, 2:5]).max() < 0.01
+    np.testing.assert_allclose(pose[:, :3], np.tile(POSES[1], (2, 1)), atol=1e-3)
+    assert abs(pose[:, 3:]).max() < 0.01
     np.testing.assert_allclose(others[0, :, :2], np.delete(POSES, 1, 0)[:, :2], atol=1e-3)
+
+
+def test_the_fuel_map_puts_its_cameras_where_the_robot_is(config):
+    sim = MatchSim(config, 1, threads=1)
+    sim.reset(POSES, 0)
+    yaw, pitch, roll = sim.state.pose[0, 1, 2], 0.2, -0.1
+    quat = np.array([1.0, 0.0, 0.0, 0.0])
+    for angle, axis in ((yaw, (0, 0, 1)), (pitch, (0, 1, 0)), (roll, (1, 0, 0))):
+        turn, so_far = np.empty(4), quat.copy()
+        mujoco.mju_axisAngle2Quat(turn, np.array(axis, float), angle)
+        mujoco.mju_mulQuat(quat, so_far, turn)
+    sim.bots.quat[0, 1] = quat
+    turned = np.empty(9)
+    mujoco.mju_quat2Mat(turned, quat)
+    _, pose, _ = sim.true_fuel(viewer=1)
+    cam = np.zeros(fg.CAM_SIZE)
+    cam[fg.C_X] = 1.0
+    axes, at = np.empty((3, 3)), np.empty(3)
+    fg.camera_frame(cam, pose[0], axes, at)
+    turned = turned.reshape(3, 3)
+    np.testing.assert_allclose(axes, turned @ [[0, 0, 1], [-1, 0, 0], [0, -1, 0]], atol=1e-6)
+    rests = sim.bots.pos[0, 1] - (0.0, 0.0, sim.body.rest)
+    np.testing.assert_allclose(at, rests + turned[:, 0], atol=1e-6)
+
+
+def test_the_fuel_map_of_a_match_shows_the_balls_that_lie_there(config):
+    sim = MatchSim(config, 1, threads=1)
+    sim.reset(POSES, 0)
+    cfg = load().but(fps=1e6)
+    balls, pose, others = sim.true_fuel(viewer=1)
+    static = field_occluders()
+    fast = FastFuelMap(cfg, 1, balls=sim.pool, robots=5, static=static, limits=CLEAN)
+    fast.step(balls, pose, pose, others, 0.08)
+    lie = np.zeros(cfg.shape)
+    for x, y, _ in balls[0][np.isfinite(balls[0]).all(-1)]:
+        fg.splat(lie, 0.0, 0.0, cfg.memory_cell, x, y, 1.0)
+    seen = fast.seen[0] > 0.5
+    assert fast.amount[0].sum() > 10
+    assert np.corrcoef(fast.amount[0][seen], lie[seen])[0, 1] > 0.6

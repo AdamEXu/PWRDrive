@@ -21,8 +21,9 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 from . import arena_kernel as ak
 from . import defense_skill as ds

@@ -93,7 +93,7 @@ The tick-table schema also carries file-level Arrow metadata: `recording_schema`
 | `robot_turret` | 1 | float64 | **STATE_SCHEMA_V6** — robot-frame turret azimuth, radians. A rate-limited slew, not the hub bearing. |
 | `robot_turret_err` | 1 | float64 | **STATE_SCHEMA_V6** — signed shortest-path aim error, radians. Feeding needs \|error\| ≤ 0.08 rad (4.584 deg). |
 | `robot_intake_damage` | 1 | float32 | **STATE_SCHEMA_V5** — cumulative impact severity on the intake. |
-| `robot_intake_destroyed` | 1 | bool | **STATE_SCHEMA_V5** — intake written off. |
+| `robot_intake_destroyed` | 1 | bool | **STATE_SCHEMA_V5** — intake written off: it takes in and lets out no ball until the reset. |
 | `robot_path_jammed` | 1 | uint8 | **STATE_SCHEMA_V7** — jammed balls in the flow-through path. **PRIVILEGED**: like `robot_hopper`, no sensor on the real robot can produce it (no ball sensor, no roller encoder, no limit switch, and `STALL_WARNING` is false in all 35 March logs). Reward shaping and diagnostics only. |
 | `robot_shot_exit` | 1 | bool | **STATE_SCHEMA_V7** — a ball left the turret this tick. **Observable**: the flywheel velocity dip (`ShooterSubsystem.periodic` logs velocity; 395 inter-shot gaps segmented in `docs/mechanism_parameters.md` §3). |
 | `robot_feed_dry` | 1 | int32 | **STATE_SCHEMA_V7** — control ticks the roller has run deployed with no turret exit; 0 while the intake is not running. **Observable**: wrist absolute encoder + the robot's own roller command + those flywheel dips. This is the jam signal a driver actually reads. |

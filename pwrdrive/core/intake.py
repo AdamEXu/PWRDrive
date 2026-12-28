@@ -238,6 +238,9 @@ class PathGeometry:
         return best_s
 
 
+REFUSED_TICKS, REFUSED_MPS = 50, 2.0  # a ball that bounces off our intake: left alone, thrown ahead
+
+
 class IntakeSystem:
     """Per-Sim intake capture + flow-through path logic over the FuelSystem. Array-oriented
     where cheap; per-ball path substate and queue coordinate are small dicts keyed by ball
@@ -259,6 +262,8 @@ class IntakeSystem:
         self._path = PathGeometry(self._mc.path_points)
         c = config.our_intake
         self.ours = {i: OurIntake(config, fuel, i) for i in range(self._n) if c.on(i)}
+        self.rate = np.ones(self._n)  # the feed of a robot like ours, as a multiple of the config's
+        self.refuse = np.zeros(self._n)  # share of balls that bounce off the intake of one
         self._lane = PathGeometry(c.lane_points)
         self._pitch = config.fuel.diameter  # centre-to-centre spacing of queued balls.
         self._feed_speed = self._path.length / max(self._mc.transit_time, 1e-6)
@@ -615,7 +620,7 @@ class IntakeSystem:
         self, data: mujoco.MjData, i: int, active: bool, extake: bool, rng
     ) -> None:
         """Hand the balls the roller holds at the throat to the lane, or run both backwards. RNG:
-        1 uniform per ball taken in, 2 per ball let out."""
+        1 uniform per ball taken in, 2 per ball let out, 1 more per ball where some are refused."""
         ours = self.ours[i]
         c = ours.c
         if extake:
@@ -630,6 +635,13 @@ class IntakeSystem:
             if (self._recapture_cd[ball] > 0 and self._recapture_robot[ball] == i) or not (
                 self._lane_has_room(i)
             ):
+                continue
+            if self.refuse[i] > 0.0 and rng.random() < self.refuse[i]:
+                self._recapture_cd[ball], self._recapture_robot[ball] = REFUSED_TICKS, i
+                _, rot = ours.frame(data)
+                v = self._fuel.dof_slice(ball).start
+                body = data.qvel[ours._v : ours._v + 2]
+                data.qvel[v : v + 2] = body + REFUSED_MPS * rot[:2, 0]
                 continue
             s = max(self._lane.nearest_s(mouth.pos[k]), 0.0)
             path = self._fuel.hoppers[i]
@@ -653,6 +665,7 @@ class IntakeSystem:
         c, dt = self._config.our_intake, _tick_dt()
         length = limit = self._lane.length
         feed = self._feed_speed if c.turret_feed is None else c.turret_feed
+        feed *= self.rate[robot]
         for b in self._fuel.hoppers[robot]:
             st, s = self._path_state.get(b, PathState.MOVING), self._s[b]
             if st in _JAMMED and rng.random() < dt / c.jam_clear_s:

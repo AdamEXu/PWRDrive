@@ -175,7 +175,7 @@ def _widened(field: FieldMap, shape: np.ndarray, margin: float) -> np.ndarray:
 
 
 # Human-like robots cross bumps and keep out of trenches, whatever their size.
-HUMAN_ROUTING = {"half": None, "bump_mps": OTHER_BUMP_MPS}
+HUMAN_ROUTING = {"half": None, "bump_mps": OTHER_BUMP_MPS, "gaps": False}
 
 
 def _ways(field_path: Path, field: FieldMap, radius: float, mirrored: bool, rules: Rules,
@@ -265,6 +265,8 @@ def game(name: str | Path) -> Game:
     if path.suffix != ".toml":
         path = PLAY / f"{name}.toml"
     raw = tomllib.loads(path.read_text())
+    if "like" in raw:
+        raw = tomllib.loads((PLAY / f"{raw['like']}.toml").read_text()) | raw
     field_path = (path.parent / raw["field"]).resolve()
     places = np.array(
         [(KINDS.index(p["kind"]), *p["box"], p["weight"], p["local"]) for p in raw["places"]], float

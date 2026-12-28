@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 njit = nb.njit(cache=True, error_model="numpy", fastmath=False)
 inline = nb.njit(cache=True, error_model="numpy", fastmath=False, inline="always")

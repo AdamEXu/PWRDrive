@@ -9,12 +9,13 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from pwrdrive.config.models import Config
+from pwrdrive.config.models import Config, MatchRules
 from pwrdrive.core import aiming, ballistics
-from pwrdrive.core.model import load_field
+from pwrdrive.core.bump_shape import bump_shape
+from pwrdrive.core.model import BUMPER_CLEARANCE, load_field
 
 from . import shifts
-from .field_map import FieldMap
+from .field_map import HALF, STAND, FieldMap
 from .goals import (
     CRUISE,
     MUZZLE,
@@ -26,8 +27,10 @@ from .goals import (
     Plan,
     fastest_shot,
 )
-from .lookahead import OUTLINE, candidates, choose, steer, way_out
+from .lookahead import OUTLINE, candidates, choose, room_beside, steer, way_in, way_out
 from .path import ACCEL, Path, make_path, straight
+from .rim import Rim
+from .shown import overlay
 
 DT = 0.02
 REPLAN_TICKS = 5
@@ -58,6 +61,8 @@ BESIDE_IT = 40  # points of the last path among which the robot is looked for
 STRAIGHT_ON = 60  # points of a path that are looked at for the way round it takes
 ANOTHER_WAY = 0.9  # m off the last path
 LEAVE_BUMP = 2.0  # m/s, enough to not hang on the crest
+ACROSS_BAR = math.radians(60)  # off straight over a depot bar: wheels at rest climb it no other way
+PERCHED_TICKS = 25  # at rest on a bump before the robot counts as hanging on its crest
 OFF_PATH = 0.5  # m, farther than this from its path the robot has to get there first
 UPRIGHT = 0.8
 JAMMED_TICKS = 15  # that a ball due to leave has not left
@@ -87,6 +92,10 @@ SHOOTS_WITHIN = 2.5  # m, as far as it gets in that time
 DOCK = 0.6  # m from a given point: the last stretch is driven straight at it
 DOCK_GAIN, DOCK_SPEED, DOCK_TURN = 2.5, 1.0, 4.0  # 1/s, m/s, 1/s
 IN_THE_WAY = 1.3  # m between centres
+BESIDE_IT_SPEED = 0.5  # m/s past a robot that stands by the point
+MAKE_ROOM_SPEED = 0.3  # m/s back from it where the robot cannot turn to go in
+STANDS = 0.1  # m/s
+SQUARED = 0.1  # rad from the heading that fits beside it, before the robot goes in
 DOCK_STILL = 0.04  # m and rad within which the robot is let come to rest
 
 
@@ -100,6 +109,7 @@ class Drive:
     extake: bool = False
     aim: tuple[float, float] | None = None  # where the turret points, None for our hub
     lift: bool = False  # the intake up: lowered, it can hold the wheels off a bump's crest
+    fold: bool = False  # the intake off the floor, low enough for a trench
 
 
 @dataclass(slots=True)
@@ -135,6 +145,9 @@ class Pilot:
         self.goals = Goals(self.field, (spec.length, spec.width), spec.alliance_zone(alliance),
                            alliance == "red", hubs)  # fmt: skip
         self.plan: Plan | None = None
+        self._breaks = self.config.match.rules is not MatchRules.OLD
+        self._broken = False
+        self._park: Goal | None = None  # where it stays with a broken intake
         self.now = shifts.Hub(True, 0.0)
         self._stock, self._last_pass, self._last_score = 0, -(10**9), -(10**9)
         self._ticks = self._unknown = self._held = self._none_left = 0
@@ -146,6 +159,18 @@ class Pilot:
         self._turn: int | None = None  # the path's at the goal, None until there is one
         self._start: int | None = None  # the same for how it sets off
         self._leaving = 0.0  # which way off the bump it is on
+        shapes = [bump_shape(b) for b in spec.raw["bumps"]]
+        # A wheel finds a foothold on a top that is wider than it is.
+        self._sharp = all(s.top < self.config.robot_params.wheel_radius for s in shapes)
+        # Half the distance between wheels astride a crest that just touches the belly.
+        self._astride = min(
+            (BUMPER_CLEARANCE * s.run / (s.height - s.lip) + s.top for s in shapes),
+            default=math.inf,
+        )
+        self._perched = 0  # ticks at rest on it
+        self._aslant = False  # how it last tried to get off a depot's bar
+        boxes = spec.raw.get("solids", {}).get("boxes", ())
+        self._bars = [(*b["at"][:2], *b["half"][:2]) for b in boxes if "_bar_front" in b["name"]]
         self._way_there: np.ndarray | None = None  # the points of the last path
         self._tempted: list[int | None] = [None, None]  # since when another goal, next is better
         self._blocked_at: tuple[int, float, float] | None = None
@@ -171,10 +196,18 @@ class Pilot:
         opening = spec.hub_opening_center(alliance, self.config.shooting.hub_opening_z)
         self._hub = tuple(float(v) for v in opening)
         self._floor = 0.5 * self.config.fuel.diameter
+        if spec.opening_flats:
+            self.goals.mind_rim(Rim(self.config, self.robot, self._hub, self._z, self.field,
+                                    alliance == "red", PICKUP_SPEED))  # fmt: skip
 
     @property
     def hub_xy(self) -> tuple[float, float]:
         return self._hub[:2]
+
+    @property
+    def stop(self) -> Goal | None:
+        """Where the robot is to come to rest, None while it keeps moving."""
+        return self.point or self._park
 
     def refusal(self, state) -> str:
         """Why self-driving cannot be engaged now, "" when it can."""
@@ -203,8 +236,8 @@ class Pilot:
         self._aboard, self._stuck, self._at_hub = [], False, False
         self._last_shot = self._last_pass = self._last_score = -(10**9)
         self._overdue = self._unclog = self._freed = self._pushed = self._stuck_at = 0
-        self.path = self.point = None
-        self._ticks = self._slow = self._backing = self._shove = 0
+        self.path = self.point = self._park = None
+        self._ticks = self._slow = self._backing = self._shove = self._perched = 0
         self._blocked_at = None
         self._wheels = np.zeros(4)
         self._sent = state.robot_last_controls[self.robot].astype(float)
@@ -214,6 +247,7 @@ class Pilot:
     def disengage(self, why: str = "off") -> None:
         self.engaged, self.why_off = False, why
         self.goal = self.beyond = self.path = self.point = self.plan = None
+        self._park = None
         self._none_left, self._turn, self._start, self._way_there = 0, None, None, None
         self._tempted = [None, None]
         self._avoid.clear()
@@ -240,6 +274,9 @@ class Pilot:
         that was made of is of a moment ago: where it leads another way round, a new `preview`."""
         if self.path is None:
             return
+        if self._park is not None:
+            self.preview(state)
+            return
         x, y, self._yaw = (float(v) for v in state.robot_pose[self.robot])
         self._now = x, y
         vx, vy = (float(v) for v in state.robot_vel[self.robot, :2])
@@ -258,7 +295,7 @@ class Pilot:
         """Drive to a point and stop there, until `own_play`."""
         self.point, self.heading = Goal(Kind.POINT, x, y), heading
         self.goal = self.beyond = self.point
-        self.path = self._way_there = None
+        self.path = self._park = self._way_there = None
 
     def own_play(self) -> None:
         self.point = self.goal = self.beyond = self.path = self._way_there = None
@@ -289,7 +326,7 @@ class Pilot:
 
     def _docked_still(self, state) -> bool:
         x, y, yaw = (float(v) for v in state.robot_pose[self.robot])
-        if self.point is None or self.point.distance(x, y) >= DOCK or self._backing:
+        if self.stop is None or self.stop.distance(x, y) >= DOCK or self._backing:
             return False
         out = self._dock(x, y, yaw, self._others(state))
         return out.vx == out.vy == 0.0
@@ -323,14 +360,17 @@ class Pilot:
             self._shove -= 1
             robots = robots[:0]
         self._track(state)
-        docked = False
-        if self.point is None:
-            self._choose_plan(state, x, y)
-        else:
+        self._broken = self._breaks and bool(state.robot_intake_destroyed[self.robot])
+        if self.point is not None:
             self.now = shifts.hub(state.match, self._side)
-            docked = self.point.distance(x, y) < DOCK
+        elif self._broken:
+            self._play_without_intake(state, x, y)
+        else:
+            self._park = None
+            self._choose_plan(state, x, y)
+        docked = self.stop is not None and self.stop.distance(x, y) < DOCK
         self._point(state, x, y, yaw)
-        if self.goal is not None and self.point is None and self._reached(state, x, y):
+        if self.goal is not None and self.stop is None and self._reached(state, x, y):
             self._advance(state, True, "")
         if self._ticks == 0 and self._across_a_mouth(x, y, yaw):
             way = way_out(self.field.near, robots, np.array((x, y, yaw)))
@@ -340,15 +380,24 @@ class Pilot:
         self._slow = self._slow + 1 if speed < BLOCKED_SPEED and not waiting else 0
         on_bump = bool(self._off_bump(x, y, vx, robots))
         self._lift = on_bump and (self._lift or self._slow * DT >= BLOCKED_S)
+        if self._hangs(on_bump and self._over_crest(x, yaw), on_bump, speed):
+            self._lift, self._slow, self._backing = True, 0, 0
         if self._slow * DT >= BLOCKED_S and self.goal is not None:
-            if self.point is None:
+            if self.stop is None:
                 self._avoid.append((state.tick, self.goal.xy))
                 self._advance(state, False, "blocked")
                 self.goal = self.beyond = self._way_there = None
             self._slow = 0
             again, self._blocked_at = self._blocked_at, (int(state.tick), x, y)
             way = way_out(self.field.near, robots, np.array((x, y, yaw)))
-            if again and state.tick - again[0] < 150 and math.dist(again[1:], (x, y)) < 0.3:
+            again = again and state.tick - again[0] < 150 and math.dist(again[1:], (x, y)) < 0.3
+            self._aslant = not (again and self._aslant)
+            over = self._off_bar(x, y)
+            if over is None:
+                over = self._from_behind_posts(x, y)
+            if over is not None:
+                self._way_out, self._backing = over, 2 * BACK_OUT_TICKS
+            elif again:
                 self._shove = SHOVE_TICKS
             elif way is not None:
                 self._way_out, self._backing = way, BACK_OUT_TICKS
@@ -358,11 +407,15 @@ class Pilot:
         if self.path is None or self._preview:
             return Drive(aim=self._aim)
         if docked and not self._backing and not on_bump:
-            return replace(self._dock(x, y, yaw, robots), aim=self._aim)
+            shoot = self.point is None and self._fire
+            return replace(self._dock(x, y, yaw, robots), aim=self._aim, shoot=shoot,
+                           fold=self._broken)  # fmt: skip
         out = self._follow(state, x, y, yaw, robots)
-        out.aim, out.lift = self._aim, self._lift
+        out.aim, out.lift, out.fold = self._aim, self._lift, self._broken
         if self.point is not None:
             out.shoot = False
+            return out
+        if self._broken:
             return out
         out.intake = self._collect
         if self._mouth_blocked(state, x, y, yaw):
@@ -428,6 +481,19 @@ class Pilot:
             self.plan = plan
             self.goal = self.beyond = self.path = None
 
+    def _play_without_intake(self, state, x: float, y: float) -> None:
+        """Shoot what is inside, then keep out of the way: nothing more can be taken in. Defending
+        brought fouls and nothing else."""
+        self.now = shifts.hub(state.match, self._side)
+        self._home, self._opens = self._way_home(x, y), self._until_open(self._flight(x, y))
+        left = self._held and not self._stuck and self._opens < OUT_AND_BACK
+        plan = Plan.SCORE if left else Plan.PARK
+        if plan is not self.plan or Kind.PICKUP in (g.kind for g in (self.goal, self.beyond) if g):
+            self.plan = plan
+            self.goal = self.beyond = self.path = self._way_there = self._park = None
+        if plan is Plan.PARK and self._park is None:
+            self._park = self.goal = self.beyond = self.goals.park((x, y))
+
     def _until_open(self, flight: float) -> float:
         hub, way = self.now, min(self._way, self._quick)
         return 0.0 if hub.on else max(hub.left - way - flight, 0.0)
@@ -491,8 +557,9 @@ class Pilot:
         if self._ticks % REPLAN_TICKS == 0:
             ready = max(wait + self._held * self._gap, self._way) if self._held else self._way
             soonest = (self._way if self._unknown else ready) - early
-            self._collect = all(self._useful(state, t)
-                                for t in np.linspace(soonest, ready + LATE_S, 5))  # fmt: skip
+            self._collect = not self._broken and all(
+                self._useful(state, t) for t in np.linspace(soonest, ready + LATE_S, 5)
+            )
             place = self._ahead(wait)
             if g.may_launch(*place, math.pi / 4):
                 self._at_hub = self._counts(state, *place, wait)
@@ -577,6 +644,8 @@ class Pilot:
         if stay >= 1.0 and keep.kind is Kind.SCORE:
             return keep
         avoid = self._avoided(state)
+        if self._broken:
+            return self.goals.score(start, heading, robots, dist, avoid, keep)
         auto = int(state.match.match_state) == 1
         ball = self.goals.pickup(start, heading, state, robots, dist, self.plan, auto, avoid,
                                  keep, stay)  # fmt: skip
@@ -608,7 +677,7 @@ class Pilot:
         cost = f.with_robots(robots, x, y)
         speed = math.hypot(vx, vy)
         fuel = state.fuel_pos[:, :2]
-        if self.point is not None:
+        if self.stop is not None:
             self._plan_to_point(x, y, vx, vy, robots, cost)
             return
         self._keep_on_ball(state, fuel)
@@ -629,6 +698,10 @@ class Pilot:
                 return
             if not self.goal.same(old):
                 self.beyond = self._way_there = self._start = self._tempted[1] = None
+        yaw = float(state.robot_pose[self.robot, 2])
+        leaving = self.plan is Plan.PASS and self._held and self.goals.bumpers_in_zone(x, yaw)
+        if self.goals.rim is not None and leaving:
+            cost = cost + self.goals.rim.price
         if self._way_there is not None:
             cost = f.keep_to(self._from_here(x, y), cost, OTHER_WAY[self._settling])
         to_goal = f.distances(*self.goal.xy, cost)
@@ -671,12 +744,13 @@ class Pilot:
                          start=self._start)  # fmt: skip
 
     def _plan_to_point(self, x, y, vx, vy, robots, cost) -> None:
-        f, end = self.field, np.array(self.point.xy)
-        if self.point.distance(x, y) < DOCK:
-            self.path = straight((x, y), self.point.xy, DOCK_SPEED)
+        f, stop = self.field, self.stop
+        end = np.array(stop.xy)
+        if stop.distance(x, y) < DOCK:
+            self.path = straight((x, y), stop.xy, DOCK_SPEED)
             return
-        to_goal = f.distances(*self.point.xy, cost)
-        p = make_path(f, (x, y), (vx, vy), self.point.xy, self.point.xy, to_goal, to_goal,
+        to_goal = f.distances(*stop.xy, cost)
+        p = make_path(f, (x, y), (vx, vy), stop.xy, stop.xy, to_goal, to_goal,
                       lambda p, s, via: self._field_caps(p, self._yaw), TOLERANCE,
                       robots[np.hypot(robots[:, 2], robots[:, 3]) < 0.5, :2],
                       swing=self._ticks > SETTLE_TICKS)  # fmt: skip
@@ -685,17 +759,43 @@ class Pilot:
         self.path = p
 
     def _dock(self, x, y, yaw, robots) -> Drive:
-        """Straight onto the point and at rest there, waiting for a robot in the way. The
-        look-ahead weighs centimetres too little to end on the spot."""
-        ex, ey = self.point.x - x, self.point.y - y
-        turn = 0.0 if self.heading is None else math.remainder(self.heading - yaw, math.tau)
+        """Straight onto the point and at rest there, past a robot that stands by it if there is
+        room and waiting for any other in the way. The look-ahead weighs centimetres too little to
+        end on the spot."""
+        ex, ey = self.stop.x - x, self.stop.y - y
+        face = None if self.point is None else self.heading
+        turn = 0.0 if face is None else math.remainder(face - yaw, math.tau)
         d = math.hypot(ex, ey)
         v = 0.0 if d < DOCK_STILL else min(DOCK_GAIN * d, DOCK_SPEED) / d
-        spin = 0.0 if abs(turn) < DOCK_STILL / 2 else max(-2.0, min(2.0, DOCK_TURN * turn))
         to = robots[:, :2] - (x, y)
-        if ((np.hypot(*to.T) < IN_THE_WAY) & (to @ (ex, ey) > 0.0)).any():
-            v = 0.0
+        ahead = (np.hypot(*to.T) < IN_THE_WAY) & (to @ (ex, ey) > 0.0)
+        stands = np.hypot(*robots[:, 3:5].T) < STANDS
+        beside = stands & (np.hypot(*(robots[:, :2] - self.stop.xy).T) < IN_THE_WAY)
+        if (ahead | beside).any() and v > 0.0:
+            stand = stands[ahead].all()
+            way = way_in(robots, (x, y, yaw), self.stop.xy, face) if stand else None
+            if way is not None:
+                turn = math.remainder(way - yaw, math.tau)
+            elif stand and room_beside(robots, *self.stop.xy, face):
+                back = self._back_from(x, y, robots)
+                if back is not None:
+                    return Drive(*back)
+            go = way is not None and abs(turn) < SQUARED
+            v = min(v, BESIDE_IT_SPEED / d) if go else 0.0
+        spin = 0.0 if abs(turn) < DOCK_STILL / 2 else max(-2.0, min(2.0, DOCK_TURN * turn))
         return Drive(v * ex, v * ey, spin)
+
+    def _back_from(self, x, y, robots) -> tuple[float, float] | None:
+        """The velocity away from the nearest robot, None where that is not clear."""
+        off = (x, y) - robots[:, :2]
+        gaps = np.hypot(*off.T)
+        k = int(np.argmin(gaps))
+        way = off[k] / max(gaps[k], 1e-6)
+        to = np.array((x, y)) + 0.3 * way
+        others = np.delete(robots[:, :2], k, axis=0)
+        if self.field.clearance(*to) < STAND or (np.hypot(*(others - to).T) < 1.5).any():
+            return None
+        return tuple(float(u) for u in MAKE_ROOM_SPEED * way)
 
     def _keep_on_ball(self, state, fuel) -> None:
         g = self.goal
@@ -768,7 +868,10 @@ class Pilot:
         shoot = self._fire if self._holds else self._collect
         if self._backing:
             self._backing -= 1
-            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), 0.0, shoot=shoot)
+            spin = 0.0
+            if self._from_behind_posts(x, y) is not None:
+                spin = -3.0 * math.remainder(yaw, math.pi / 2.0)
+            return Drive(*(float(c) for c in BACK_OUT_SPEED * self._way_out), spin, shoot=shoot)
         side = self._off_bump(x, y, vel[0], robots)
         if side:
             return Drive(side * LEAVE_BUMP, self._clear_of_ends(x, y), 0.0, shoot=shoot)
@@ -835,12 +938,50 @@ class Pilot:
                     side = to
                 elif abs(past) < EITHER_SIDE:
                     side = self._leaving or to or side
+                if self._perched >= PERCHED_TICKS:
+                    # Only wheels on the side the centre lies on touch a ramp, and they push the
+                    # robot off no other way, whoever stands there.
+                    self._leaving = math.copysign(1.0, x - middle)
+                    return self._leaving
                 ahead = robots[np.abs(robots[:, 1] - y) < 0.8, 0] - x
                 taken = [bool(((s * ahead > 0.0) & (s * ahead < 1.4)).any()) for s in (side, -side)]
                 self._leaving = -side if taken[0] and not taken[1] else side
                 return self._leaving
         self._leaving = 0.0
         return 0.0
+
+    def _over_crest(self, x: float, yaw: float) -> bool:
+        """Whether a crest reaches above the line between the wheels on either side of it by more
+        than the belly's clearance: farther off it, all wheels drive."""
+        reach = self.config.robot_params.module_offset * (abs(math.cos(yaw)) + abs(math.sin(yaw)))
+        off = min(abs(x - 0.5 * (x0 + x1)) for x0, _, x1, _ in self.field.bump_spans)
+        return off * off < reach * (reach - self._astride)
+
+    def _hangs(self, over_crest: bool, on_bump: bool, speed: float) -> bool:
+        """Whether the robot has come to rest on a sharp crest. It then hangs until it is off the
+        bump."""
+        if self._perched >= PERCHED_TICKS and on_bump:
+            return True
+        at_rest = self._sharp and over_crest and speed < BLOCKED_SPEED
+        self._perched = self._perched + 1 if at_rest else 0
+        return self._perched >= PERCHED_TICKS
+
+    def _from_behind_posts(self, x: float, y: float) -> np.ndarray | None:
+        """The way out from between a tower's posts and the wall, along the wall."""
+        for x0, y0, x1, y1 in self.field.behind_posts:
+            if x0 < x < x1 and y0 - HALF < y < y1 + HALF:
+                return np.array((0.0, math.copysign(1.0, y - 0.5 * (y0 + y1))))
+        return None
+
+    def _off_bar(self, x: float, y: float) -> np.ndarray | None:
+        """The way out of a depot for a robot that its bars stopped: at an angle to the front one,
+        away from the side one, and straight out when that did not do."""
+        for bx, by, hx, hy in self._bars:
+            if abs(x - bx) < hx + HALF and abs(y - by) < hy + HALF:
+                turn = ACROSS_BAR if self._aslant else 0.0
+                out = math.copysign(math.cos(turn), self.field.length / 2.0 - bx)
+                return np.array((out, math.copysign(math.sin(turn), by - y)))
+        return None
 
     def _clear_of_ends(self, x: float, y: float) -> float:
         """Sideways speed that keeps a robot leaving a bump off the hub and the trench arm."""
@@ -889,6 +1030,31 @@ class Pilot:
         v[:2] += state.robot_vel[i, :2]
         return muzzle, v
 
+    def warm_up(self, state) -> None:
+        field, robot = self.field, self.robot
+        pilot = Pilot(self.config, field, robot)
+        pilot.engaged = True
+        pilot.refusal = lambda _state: ""
+        pilot.drive(state)
+        field.keep_to(np.array([pilot._now]), field.static, 0.0)
+        field.clearance(*pilot._now)
+        pilot.go_to(field.length / 2.0, field.width / 2.0)
+        pilot.drive(state)
+        boxed_in = np.array(((*pilot._now, 0.0, 0.0, 0.0),))
+        way_out(field.near, boxed_in, state.robot_pose[robot].astype(float))
+
+    def reset(self) -> None:
+        pass
+
+    def commanded(self, controls, state) -> None:
+        pass
+
+    def settle(self, state) -> None:
+        pass
+
+    def overlay(self, state) -> dict:
+        return overlay(self, state)
+
     def doing(self, state) -> tuple[str, str]:
         """What the robot is doing and why, in plain words."""
         tick, left = int(state.tick), f"{math.ceil(self.now.left)} s"
@@ -902,6 +1068,9 @@ class Pilot:
             return "Getting unstuck", why
         if self.point is not None:
             return "Driving to the point from the dashboard", why
+        if self._broken:
+            shoots = self.plan is not Plan.PARK
+            return f"Intake broken, {'shooting the balls inside' if shoots else 'parked'}", why
         if tick - max(self._last_score, self._last_pass) < SAID_TICKS:
             if self._last_score > self._last_pass:
                 if shifts.pays(state.match, self._side, 0.0):

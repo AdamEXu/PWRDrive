@@ -34,8 +34,9 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import numba as nb
 import numpy as np
+
+from pwrdrive.jit_cache import nb
 
 SIDES = ("front", "left", "rear", "right")
 CELLS = 16  # per side

@@ -18,7 +18,7 @@ from .scenarios import Case
 
 OPEN_LOT = Path(__file__).with_name("open_lot.toml")
 REPO = Path(__file__).resolve().parents[3]
-FIELD = REPO / "assets" / "field" / "rebuilt_2026.toml"
+FIELD = REPO / "assets" / "field" / "rebuilt_2026_v2.toml"
 # The intake goes from its deployed reset pose to the pose it idles at, and the pack settles.
 SETTLE = 75
 STRUCTURE, ROBOT, INTAKE, BUMP = 1, 2, 4, 8  # what touched, as bits
@@ -175,7 +175,7 @@ def reference(split: str, cases: list[Case], folder: Path | None, workers: int =
     """The MuJoCo side of `cases(split)`. With a folder it is run once per set of commands."""
     if folder is None:
         return run_all(cases, workers)
-    h = hashlib.sha256()
+    h = hashlib.sha256(FIELD.read_bytes())
     for c in cases:
         h.update(f"{c.key}{c.lot}{c.delays}{c.plants}{c.seed}".encode())
         h.update(c.start.tobytes() + c.commands.tobytes())

@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pwrdrive.config.models import Config, RobotParams
-from pwrdrive.core import fouls
+from pwrdrive.core import fouls, strikes
 
 from . import match_config as mc
 from . import match_drivers as md
@@ -59,7 +59,8 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
         pos=np.tile([0.0, 0.0, rest], (w, r, 1)), quat=np.tile([1.0, 0, 0, 0], (w, r, 1)),
         vel=f((w, r, 3)), spin=f((w, r, 3)), seen=np.tile(level, (w, r, 1)),
         seen_z=np.tile([0.0, 0.0, rest], (w, r, 1)), wheel_n=f((w, r, 4)), frame_n=f((w, r)),
-        frame_drag=f((w, r)), total=f((w, r)), touched=f((w, r), bool), support=np.ones((w, r, 4)),
+        frame_drag=f((w, r)), drag_at=f((w, r, 3)), total=f((w, r)), touched=f((w, r), bool),
+        support=np.ones((w, r, 4)),
         arm_pos=f((w, r, 3)), arm_axis=f((w, r, 3)), arm_on=np.ones((w, r), bool),
         wheel_l=f((w, r, 4)), ours=f((w, r), bool), roller=f((w, r, 2)), roller_at=f((w, r, 3)),
         roller_axis=f((w, r, 3)), touch=f((w, r), np.uint8), pairs=f((w, r, r), bool),
@@ -78,13 +79,17 @@ def bodies(w: int, r: int, balls: int, rest: float) -> tuple[mp.Bots, mp.Balls]:
 _BUILT: dict[str, tuple] = {}
 
 
-def built(config: Config) -> tuple[mp.Scene, mp.Body]:
-    """The scene and the robot's body, compiled once per process for each field and robot."""
+def built(config: Config) -> tuple[mp.Scene, mp.Body, strikes.Parts]:
+    """The scene, the robot's body and what a ball in the air can strike, compiled once per process
+    for each field and robot."""
     parts = ("field_file", "robot_params", "fuel", "our_intake", "solver")
-    key = repr([getattr(config, p, None) for p in parts])
+    above = config.shooting.handoff_z - mp.BALL_R
+    key = repr([getattr(config, p, None) for p in parts] + [above])
     if key not in _BUILT:
         model = mf.compiled(config)
-        _BUILT[key] = mf.scene(model), mf.body(model, config)
+        _BUILT[key] = (
+            mf.scene(model), mf.body(model, config), strikes.parts(model, above)
+        )  # fmt: skip
     return _BUILT[key]
 
 
@@ -127,8 +132,8 @@ class MatchSim:
         self.config, self.worlds = config, worlds
         self.robots = n = config.num_robots
         self.pool = p = config.fuel.pool_size if balls is None else max(balls, 1)
-        self.scene, self.body = built(config)
-        self.rules = mc.rules(config)
+        self.scene, self.body, parts = built(config)
+        self.rules = mc.rules(config, parts)
         self.motor = motor()
         self.state, self.plant = drive_state(worlds, max(n, 1))
         self.state.n[:] = n
@@ -156,6 +161,7 @@ class MatchSim:
             g.auto_idle[:, i] = e.auton_is_idle
             g.stores[:, i] = mc.stores_balls(config, i)
             g.ours[:, i] = self.bots.ours[:, i] = mc.is_ours(config, i)
+        g.rate[:] = 1.0
         g.trigger[:] = config.shooting.manual_fire
         g.cold[:] = config.match.practice_mode and not config.match.practice_drive
         self._stage = None
@@ -172,11 +178,13 @@ class MatchSim:
             else np.random.SeedSequence(int(seed)).generate_state(len(at), np.uint64)
         )  # fmt: skip
         for a in (S.vel, S.az, S.set_az, S.set_v, S.queue, S.eff, S.left, S.held, S.brown,
-                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.total,
-                  B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still, F.let_go):  # fmt: skip
+                  S.recover, B.vel, B.spin, B.wheel_n, B.frame_n, B.frame_drag, B.drag_at,
+                  B.total, B.touched, B.wheel_l, B.roller, F.vel, F.spin, F.still,
+                  F.let_go):  # fmt: skip
             a[at] = 0
         S.vbus[at] = self.config.robot_params.battery_v_oc
-        keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold")
+        keep = ("alliance", "human", "auto_idle", "stores", "ours", "trigger", "cold", "rate",
+                "scatter", "refuse")  # fmt: skip
         for k, a in zip(G._fields, G, strict=True):
             if k not in keep:
                 a[at] = 0
@@ -187,6 +195,7 @@ class MatchSim:
         for a in (G.wrist, G.wrist_sp, G.wrist_cmd):
             a[at] = self.rules.arm.u_bottom
         self.script.start_y[at], self.script.last[at] = np.nan, -1
+        self.script.turn[at] = -1
         for a in (self.script.stall, self.script.nudge, self.script.unclog):
             a[at] = 0
         if self.others is not None:
@@ -288,7 +297,7 @@ class MatchSim:
     def _physics(self, which, ticks: int, driven: bool) -> None:
         self._each(mp.tick_part, self.state, self.plant, self.motor, self.bots, self.balls,
                    self.scene, self.body, self.command.gated, self.held, which, ticks,
-                   driven)  # fmt: skip
+                   driven, self.rules.old)  # fmt: skip
 
     def _each(self, part, *args) -> None:
         """Run a kernel over all worlds. Numba's own parallel loops take no nested structures."""
@@ -301,8 +310,8 @@ class MatchSim:
 
     def true_fuel(self, viewer: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """What `fuel_map.fast.FastFuelMap.step` takes for the cameras of robot `viewer`: every ball
-        on the field or in the air (worlds, balls, 3), NaN for the others; its pose (x, y, z, roll,
-        pitch, yaw); the other robots as boxes (x, y, half length, half width, yaw, height)."""
+        on the field or in the air (worlds, balls, 3), NaN for the others; its pose (x, y, yaw,
+        pitch, roll, z); the other robots as boxes (x, y, half length, half width, yaw, height)."""
         F, B, n = self.balls, self.bots, self.robots
         seen = (F.state == mp.FIELD) | (F.state == mp.FLYING)
         balls = np.where(seen[..., None], F.pos, np.nan)
@@ -311,7 +320,7 @@ class MatchSim:
         boxes[..., :2], boxes[..., 4] = B.pos[:, others, :2], self.state.pose[:, others, 2]
         boxes[..., 2:4] = self.body.half[:2]
         boxes[..., 5] = self.config.robot_params.robot_height
-        return balls, self.pose6(viewer), boxes
+        return balls, self.pose6(viewer)[:, [0, 1, 5, 4, 3, 2]], boxes
 
     def pose6(self, i: int = 0) -> np.ndarray:
         w, x, y, z = np.moveaxis(self.bots.quat[:, i], -1, 0)

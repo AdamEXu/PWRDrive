@@ -431,7 +431,7 @@ class Trainer2026(HumanTrainer):
         if self.meta["iteration"] and self.meta["iteration"] % a.rejitter == 0:
             self.rejitter()
         record = super(HumanTrainer, self).iterate()
-        e = self.played
+        e = self.played[self.played["s_on"] == 0]
         keys = ("episodes", "arrived", "crashed", "timed_out", "needless")
         record["mix"] = {k: v for k, v in summarize(e).items() if k in keys} if len(e) else {}
         return record

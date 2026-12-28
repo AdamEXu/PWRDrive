@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 
-import numba as nb
+from pwrdrive.jit_cache import nb
 
 njit = nb.njit(cache=True, error_model="numpy")
 
@@ -299,6 +299,7 @@ def push_to_free(F, x, y, radius):
         if in_passage(F, k, x, y):
             b = F.lane[k]
             return clip(x, b[0], b[2]), clip(y, b[1], b[3])
+    at_x, at_y = x, y
     for _ in range(4):
         moved = False
         for o in range(F.grown_n.shape[0]):
@@ -319,6 +320,12 @@ def push_to_free(F, x, y, radius):
                 moved = True
         if not moved:
             return x, y
+    if F.gap.shape[0] and not _free(F, x, y, radius):
+        for k in range(F.gap.shape[0]):
+            g = F.gap[k]
+            beside = g[0] - g[6] < at_x < g[2] + g[6]
+            if beside and g[1] - g[8] < at_y < g[3] + g[8]:
+                return g[7], _gap_end(g, at_y)
     if F.lane.shape[0] or F.zone_n.shape[0] or _free(F, x, y, radius):
         return x, y
     # In a pocket narrower than twice the radius, such as a 2026 trench opening on a field read
@@ -332,6 +339,43 @@ def push_to_free(F, x, y, radius):
             if _free(F, cx, cy, radius):
                 return cx, cy
     return x, y
+
+
+@njit
+def _gap_end(g, y):
+    return g[3] + g[8] if 2.0 * y >= g[1] + g[3] else g[1] - g[8]
+
+
+@njit
+def in_gap(F, x, y):
+    for k in range(F.gap.shape[0]):
+        g = F.gap[k]
+        if g[0] <= x <= g[2] and g[1] - g[6] < y < g[3] + g[6]:
+            return True
+    return False
+
+
+@njit
+def out_of_gap(F, x, y, cost, wx, wy):
+    """(cost, waypoint) of a route that starts at (x, y) toward (wx, wy), led straight out of the
+    nearer end first if (x, y) is in a gap and the way there would run into the gap's structure."""
+    for k in range(F.gap.shape[0]):
+        g = F.gap[k]
+        if not (g[0] <= x <= g[2] and g[1] - g[6] < y < g[3] + g[6]):
+            continue
+        ey = _gap_end(g, y)
+        mouth = g[3] + g[6] if ey > y else g[1] - g[6]
+        px = wx
+        if (wy - mouth) * (ey - y) > 0.0:
+            px = x + (mouth - y) / (wy - y) * (wx - x)
+        elif (wy - y) * (ey - y) < 0.0:
+            px = math.inf
+        if g[0] + g[6] <= px <= g[2] - g[6]:
+            return cost, wx, wy
+        ex = clip(x, g[4], g[5])
+        cost += math.hypot(ex - x, ey - y) + math.hypot(wx - ex, wy - ey)
+        return cost - math.hypot(wx - x, wy - y), ex, ey
+    return cost, wx, wy
 
 
 @njit
@@ -488,6 +532,12 @@ def route(F, table, x, y, gx, gy):
 def route_shut(F, shut, table, x, y, gx, gy):
     """`route` with lane `shut` closed, on a table `route_table_shut` built for it. Where no
     route is left the cost is 1e9 or more."""
+    cost, wx, wy = _route_shut(F, shut, table, x, y, gx, gy)
+    return out_of_gap(F, x, y, cost, wx, wy)
+
+
+@njit
+def _route_shut(F, shut, table, x, y, gx, gy):
     px, py = push_to_free(F, x, y, F.route_radius)
     qx, qy = push_to_free(F, gx, gy, F.route_radius)
     if line_free_shut(F, px, py, qx, qy, shut):

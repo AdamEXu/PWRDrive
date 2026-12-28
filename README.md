@@ -111,10 +111,10 @@ the other development tasks.
 
 ### Self-driving
 
-Turn it on with **T** or two presses of the trim wheel within 0.45 s. Turn it off with **T**, one
-press, or by driving: the stick takes over at 50% deflection at once, or above 15% after 0.1 s, and
-any drive key or controller stick at once. It is refused while the robot is disabled, during its
-AUTO routine, and when the robot has tipped over.
+Turn it on with **T**, two presses of the trim wheel within 0.45 s, or the dashboard. Turn it off
+with **T**, one press, the dashboard, or by driving: the stick takes over at 50% deflection at once,
+or above 15% after 0.1 s, and any drive key or controller stick at once. It is refused while the
+robot is disabled, during its AUTO routine, and when the robot has tipped over.
 
 ![Top-down view with a cyan line from our robot through the trench to the next balls, and a status bar saying what self-driving is doing](docs/img/readme/self-driving.webp)
 
@@ -221,11 +221,12 @@ pwrdrive/
   fakerobot/        # NT4 server: robot state and the /dash topics
   perception/       # camera export, tag, ball, robot and depth detection
   belief/           # tracking of what the cameras saw
+  fuel_map/         # heatmap of balls on the floor, from camera images or simulated
   dash_sim/         # dashboard simulator
   learned_driving/  # learned driver, human-like robots, safety filter, training
   sim2d/            # batched 2D simulators, whole matches included
   simref/           # reference runs from MuJoCo that grade another simulator
-assets/field/       # field geometry
+assets/field/       # field geometry: rebuilt_2026.toml (the default) and rebuilt_2026_v2.toml (corrected)
 infra/pis/          # the emulated Pis
 ```
 
@@ -254,8 +255,9 @@ version 1), [docs/ground_truth/](docs/ground_truth/) for game and robot facts, a
 
 **Simplified**
 
-- **Bump size.** Two 15 degree ramps at the CAD height need about 1.335 m, so bumps are longer than
-  the 1.128 m in CAD.
+- **Field shapes.** On the default field the bumps are 1.335 m long instead of 1.128 m, the towers are
+  solid blocks and a ball can score through the side of the hub. `field_file = "assets/field/rebuilt_2026_v2.toml"`
+  in a config gives the field with the official sizes. Self-driving is not adapted to it yet.
 - **Rolling balls** slow down by damping instead of real rolling friction, which was about twice as
   slow to simulate. `fuel.condim = 6` turns on the real one.
 - **Climbing** is not simulated.
@@ -269,7 +271,8 @@ version 1), [docs/ground_truth/](docs/ground_truth/) for game and robot facts, a
   ([#7](https://github.com/AdamEXu/PWRDrive/issues/7)).
 - With `strict_auto_lockout`, the driver's command still acts on the first two ticks of AUTO
   ([#4](https://github.com/AdamEXu/PWRDrive/issues/4)).
-- The alliance wall stands in front of the OUTPOST, so robots touch the wall first
+- On the default field, the alliance wall stands in front of the OUTPOST, so robots touch the wall
+  first
   ([#5](https://github.com/AdamEXu/PWRDrive/issues/5)).
 - The robot does not fire while turning at 3 rad/s or more
   ([#14](https://github.com/AdamEXu/PWRDrive/issues/14)).

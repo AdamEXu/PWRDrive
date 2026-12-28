@@ -13,6 +13,7 @@ from pwrdrive.config.models import Config, RobotEntry, ShootingConfig, ShotPolic
 from pwrdrive.core import ballistics
 from pwrdrive.core.intake import PathState
 from pwrdrive.core.match import AUTO_DURATION, PAUSE_DURATION, MatchFSM
+from pwrdrive.core.model import load_field
 from pwrdrive.core.scoring import Alliance
 from pwrdrive.core.shooting import ShotEvent
 from pwrdrive.core.sim import Controls, Sim
@@ -24,7 +25,8 @@ from pwrdrive.fsd.shown import overlay
 from pwrdrive.record import ParquetRecorder, SessionReader
 
 SIDES = ("blue", "red")
-LENGTH, WIDTH, LINE = 16.541, 8.069, 4.0033
+LENGTH, WIDTH = 16.541, 8.069
+LINE = load_field(Config().field_file).alliance_zone("blue")[2]
 RED, BLUE = 0, 1
 
 
@@ -159,9 +161,10 @@ def no_jams(config: Config) -> Config:
     })  # fmt: skip
 
 
-def at(side: str, elapsed: float, off_first: bool, seed: int = 5) -> Rig:
+def at(side: str, elapsed: float, off_first: bool, seed: int = 5, others: tuple = ()) -> Rig:
     """A match that has got to `elapsed`, with our hub the one that is off in SHIFT 1 or not."""
-    rig = Rig(seed, no_jams(alone(side)))
+    config = no_jams(alone(side))
+    rig = Rig(seed, config.model_copy(update={"robots": (*config.robots, *others)}))
     fsm = rig.sim._fsm
     fsm.game_data, fsm.game_data_latched = "RB"[(side == "blue") == off_first], True
     pause = PAUSE_DURATION if elapsed > AUTO_DURATION else 0.0
@@ -350,11 +353,12 @@ def test_what_the_shooter_can_do_decides_where_balls_are_taken_in(monkeypatch):
 def test_it_slows_down_for_a_shot_only_where_the_ball_would_not_go_in():
     pilot = at("blue", 32.0, False).pilot
     x, y = pilot.hub_xy
+    near = 2.2 if pilot.goals.rim is None else 2.8
     for off, way, top, least, most in (
-        (2.2, (1.0, 0.0), 2.4, 0.3, 1.5),
+        (near, (1.0, 0.0), 2.4, 0.3, 1.5),
         (2.2, (0.0, 1.0), 2.4, 2.4, 2.4),
         (2.2, (-1.0, 0.0), 2.4, 2.4, 2.4),
-        (3.8, (1.0, 0.0), 2.4, 2.4, 2.4),
+        (4.0, (1.0, 0.0), 2.4, 2.4, 2.4),
     ):
         speed, shot = fastest_shot(pilot.config, (x - off, y, 0.25, 0.0), way, top, pilot._hub)
         assert shot.ok and least <= speed <= most, (off, way)

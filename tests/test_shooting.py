@@ -716,7 +716,7 @@ def test_recirculation_returns_ball_in_play_at_hub_exit():
     )
     s = sim.reset(0)
     n_in_play_0 = _count(s, FuelState.IN_PLAY)
-    exits = sim._shooting._hub_exits["blue"]
+    exits, _ = sim._shooting._hub_exits["blue"]
     seen_flight = False
     for _ in range(120):
         s = sim.step(Controls.zeros(1))
@@ -752,7 +752,7 @@ def test_missed_shot_still_recirculates():
     sim._fsm.score.add_fuel(Alliance.RED, Period.AUTO, 5)  # RED leads AUTO -> hub inactive.
     for _ in range(1700):
         s = sim.step(Controls.zeros(1))
-    exits = sim._shooting._hub_exits["red"]
+    exits, _ = sim._shooting._hub_exits["red"]
     in_play_xy = s.fuel_pos[s.fuel_state == int(FuelState.IN_PLAY)][:, :2]
     dmin = min(float(np.min(np.linalg.norm(in_play_xy - ex[:2], axis=1))) for ex in exits)
     assert dmin < 2.0
@@ -900,7 +900,7 @@ def test_determinism_with_mechanism():
         )
         sim = Sim(cfg)
         s = sim.reset(11)
-        srcs = [ScriptedSource(cfg.robot_params, a) for a in ("blue", "red")]
+        srcs = [ScriptedSource(cfg.robot_params, a, cfg.field_file) for a in ("blue", "red")]
         checkpoints = []
         for t in range(400):
             c = Controls.zeros(2)

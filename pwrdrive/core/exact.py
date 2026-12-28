@@ -8,9 +8,10 @@ from pathlib import Path
 
 import llvmlite.binding as llvm
 import mujoco
-import numba as nb
 from numba import types
 from numba.extending import intrinsic
+
+from pwrdrive.jit_cache import nb
 
 njit = nb.njit(cache=True, error_model="numpy", nogil=True)
 

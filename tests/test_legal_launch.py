@@ -155,11 +155,11 @@ def test_the_place_says_where_a_held_trigger_sends_the_balls():
 
 def test_without_the_rule_the_same_balls_are_illegal_and_with_it_the_foul_would_be_counted():
     sim = by_hand(legal_robot=None)
-    put(sim, 7.5, 2.4)
+    put(sim, 5.75, 1.0)
     assert fire(sim, 120).illegal == 3
 
     sim = by_hand()
-    put(sim, 7.5, 2.4)
+    put(sim, 5.75, 1.0)
     sim.shooting._strays = lambda *_a: False
     sim.shooting._aim_legally = lambda *_a: None
     fouls = []
