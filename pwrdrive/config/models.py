@@ -1538,6 +1538,20 @@ class OthersConfig(BaseModel):
     strength: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
+class HandicapsConfig(BaseModel):
+    """How a real robot falls short of the simulated one, whoever drives it. Only `core.sim.Sim`
+    reads this. Our shooting rate is `our_intake.turret_feed`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # The spread of the shots of every robot, in units of `core.shooter.SPREAD`.
+    scatter: float = Field(default=0.0, ge=0.0, le=5.0)
+    # The robots with our intake: the share of balls that bounce off it, and the control ticks of
+    # 20 ms from a command for the chassis to the wheels. None: as `robot_params` or `dr` has it.
+    refuse: float = Field(default=0.0, ge=0.0, le=1.0)
+    delay_ticks: int | None = Field(default=None, ge=1, le=15)
+
+
 class RobotEntry(BaseModel):
     """Per-robot config entry: control source + alliance (DESIGN §7).
 
@@ -1805,6 +1819,9 @@ class Config(BaseModel):
     others: OthersConfig = Field(
         default_factory=OthersConfig, exclude_if=lambda others: others == OthersConfig()
     )
+    handicaps: HandicapsConfig = Field(
+        default_factory=HandicapsConfig, exclude_if=lambda h: h == HandicapsConfig()
+    )
     robots: tuple[RobotEntry, ...] = (
         RobotEntry(name="robot0", alliance=Alliance.BLUE, control=ControlSource.HUMAN),
     )
@@ -1907,6 +1924,17 @@ class Config(BaseModel):
                 f"battery_r_pack {worst} ohm is at or above the pack update's stability "
                 f"bound {bound:.4f} ohm at battery_tau={rp.battery_tau} s, timestep={dt} s "
                 "(the bus would limit-cycle at 250 Hz); raise battery_tau or lower r_pack"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_handicaps(self) -> Config:
+        h = self.handicaps
+        ours = any(self.has_our_intake(i) for i in range(self.num_robots))
+        if (h.refuse or h.delay_ticks) and not ours:
+            raise ValueError(
+                "handicaps.refuse and handicaps.delay_ticks are for a robot with our intake, and "
+                "no robot has it (our_intake.enabled, our_intake.robot)"
             )
         return self
 
