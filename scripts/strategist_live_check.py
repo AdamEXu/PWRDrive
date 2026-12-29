@@ -4,10 +4,12 @@ uv run python -m scripts.strategist_live_check --files DIR --seeds 1002100 10021
 
 `scripts.strategist_experiment` plays a whole match in MuJoCo. Then `Switch.apply`, `Sim.step` and
 `Switch.settle`, as the app calls them, play it again on a simulator of their own, engaged when the
-runner engages. The other five robots get the commands they had in the runner, and all six its
-feed rate, scatter, refusals and delay. The rows of `strategist_mujoco.recorded`, the simulator's
-state, the commands and what the shooter is told have to be equal to the bit until the match ends,
-where the app lets go of the robot.
+runner engages. `configs/battleroom-v4.toml` alone makes that simulator; the seed and which of the
+six robots is ours are the match's. The other five robots get the commands they had in the runner.
+The runner starts at the app's start poses, from which its own differ by up to 4e-9 rad, because the
+file and the model are rounded. The rows of `strategist_mujoco.recorded`, the simulator's state, the
+commands and what the shooter is told have to be equal to the bit until the match ends, where the
+app lets go of the robot.
 """
 
 from __future__ import annotations
@@ -23,24 +25,23 @@ import argparse
 import copy
 import functools
 import hashlib
-import math
 import time
 import warnings
-from collections import deque
 from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.app.cli import V4_FILES
+from pwrdrive.app.cli import _REPO_ROOT, V4_FILES
+from pwrdrive.config import Config, load_config
 from pwrdrive.control.source import IdleSource
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd.strategist import Strategist
 from pwrdrive.fsd.switch import Switch
 from pwrdrive.strategist.mujoco_match import MujocoInterface
-from pwrdrive.strategist.setup import FIELD
 from scripts.strategist_experiment import play
 from scripts.strategist_mujoco import KEYS, in_mujoco, recorded
 
+CONFIG = _REPO_ROOT / "configs" / "battleroom-v4.toml"
 COMMAND = ("chassis", "intake", "extake", "shoot", "arm", "aim")
 TOLD = ("believed", "readied", "gauged", "gauge")
 
@@ -56,8 +57,8 @@ def shooter(sim: Sim, me: int) -> list[np.ndarray]:
     return [np.copy(getattr(s, k)[me]) for k in TOLD] + list(aimed)
 
 
-def runner(seed: int, folder: Path, ticks: int | None) -> tuple[dict, dict, dict]:
-    """The runner's row, its trace, and what else is compared."""
+def runner(seed: int, folder: Path, ticks: int | None, app: Sim) -> tuple[dict, dict, dict]:
+    """The runner's row, its trace, and what else is compared, from where the app's robots start."""
     log, seen = {}, {"state": [], "command": [], "shooter": [], "drives": [], "running": []}
 
     class Seen(MujocoInterface):
@@ -70,27 +71,41 @@ def runner(seed: int, folder: Path, ticks: int | None) -> tuple[dict, dict, dict
             seen["drives"].append(bool(self.brain.drives[0, me]))
             seen["running"].append(bool(self.sim.game.running[0]))
 
-    row = play(seed, folder / "policy.npz", folder / "driver.npz", ready=in_mujoco,
+    start, poses = app._home_qpos, app.reset(seed).robot_pose[:, :3]  # noqa: SLF001
+
+    def ready(me: int, field: str):
+        kit, _ = in_mujoco(me, field)
+        sim = kit.sim.mujoco
+
+        def reset(seed: int):
+            sim._home_qpos[:] = start  # noqa: SLF001
+            return Sim.reset(sim, seed)
+
+        sim.reset = reset
+        return kit, poses
+
+    row = play(seed, folder / "policy.npz", folder / "driver.npz", ready=ready,
                base=recorded(Seen, log), ticks=ticks)  # fmt: skip
     return row, log, seen
 
 
-def same_start(sim: Sim, seed: int, me: int):
-    """`sim` reset as `MujocoMatch.reset` left the runner's."""
-    kit, poses = in_mujoco(me, FIELD)
-    match, drive = kit.sim, sim._drivetrain  # noqa: SLF001
-    for q, (x, y, yaw) in zip(sim._qpos_adr, poses, strict=True):  # noqa: SLF001
-        home = sim._home_qpos  # noqa: SLF001
-        home[q : q + 2] = x, y
-        home[q + 3 : q + 7] = math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)
-    state, G = sim.reset(seed), match.game
-    for i in np.flatnonzero(G.ours[0]):
-        d = drive._lat_depth[i] = int(match.plant.latency[0, i])  # noqa: SLF001
-        drive._cmd_queue[i] = deque([np.zeros(3)] * d, maxlen=d + 1)  # noqa: SLF001
-    sim.intake.rate[:], sim.intake.refuse[:] = G.rate[0], G.refuse[0]
-    sim.shooting.scatter[:] = G.scatter[0]
-    sim.shooting.scatter_rng = np.random.default_rng((seed, 7))
-    return state
+def app_config(seed: int) -> Config:
+    """The app's, with our robot where the runner has it for this seed."""
+    config, me = load_config(CONFIG), seed % 6
+    robots, us = list(config.robots), config.our_intake.robot
+    for i, other in ((us, me), (me, us)):
+        who = {k: getattr(config.robots[other], k) for k in ("control", "auton", "pad")}
+        robots[i] = config.robots[i].model_copy(update=who)
+    here = {"robot": me}
+    return config.model_copy(
+        update=dict(
+            seed=seed,
+            robots=tuple(robots),
+            our_intake=config.our_intake.model_copy(update=here),
+            our_shooter=config.our_shooter.model_copy(update=here),
+            shooting=config.shooting.model_copy(update={"manual_fire": True, "legal_robot": me}),
+        )
+    )
 
 
 def as_controls(command: list[np.ndarray], me: int) -> Controls:
@@ -106,13 +121,11 @@ def as_controls(command: list[np.ndarray], me: int) -> Controls:
 
 def check(seed: int, folder: Path = V4_FILES, ticks: int | None = None) -> dict:
     me = seed % 6
-    row, log, seen = runner(seed, folder, ticks)
-    config = in_mujoco(me, FIELD)[0].sim.config
-    shooting = config.shooting.model_copy(update={"manual_fire": True, "legal_robot": me})
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        sim = Sim(config.model_copy(update={"seed": seed, "shooting": shooting}))
-        state = same_start(sim, seed, me)
+        sim = Sim(app_config(seed))
+        row, log, seen = runner(seed, folder, ticks, sim)
+        state = sim.reset(seed)
     made = Strategist(folder)
     switch = Switch(sim, me, made)
     if made.said:
