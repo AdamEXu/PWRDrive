@@ -72,6 +72,21 @@ def test_a_robot_in_the_open_is_known_and_about_where_it_is(play):
         assert np.hypot(at[w, 0] - v["x"][FOE], at[w, 1] - v["y"][FOE]) < 1.0
 
 
+def test_a_track_is_as_sure_as_the_distance_it_measured(play):
+    place(play, (6.6, 6.0))
+    T, v = play.tracks, play.V[0, play.sim.game.alliance[0, ME]]
+    T.rough[:] = 3.0
+    look(play, 12)
+    for _ in range(20):
+        look(play, 1)
+        if T.age[0, ME, FOE] == 0.0:
+            break
+    T.rough[:] = 1.0
+    x, y = v["sx"][ME, FOE], v["sy"][ME, FOE]
+    measured, true = np.hypot(*(v["e_seen"][ME, :2] - (x, y))), 1.97
+    assert T.sigma[0, ME, FOE] == tracks._strays(measured) != tracks._strays(true)
+
+
 def test_a_hidden_robot_can_be_anywhere_and_nothing_it_is_told_changes(play):
     out = []
     for at in HIDDEN:
