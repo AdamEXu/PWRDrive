@@ -29,6 +29,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+from pydantic import ValidationError
 
 from pwrdrive.app import collector
 from pwrdrive.app.pacing import Pacer
@@ -1538,7 +1539,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--strategist-files needs --strategist")
     if args.fsd and args.config is None:
         args.config = _REPO_ROOT / "configs" / "fsd.toml"
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+    except ValidationError as exc:
+        print(f"error: {args.config}: {exc}", file=sys.stderr)
+        return 1
     if args.others is not None:
         if not 0.0 <= args.others <= 1.0:
             parser.error("--others takes a number from 0 to 1")

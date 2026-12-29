@@ -12,6 +12,7 @@ import numpy as np
 from pwrdrive.config.models import Config, MatchRules
 from pwrdrive.core import aiming, ballistics
 from pwrdrive.core.model import load_field
+from pwrdrive.core.passing import gun_of
 
 from . import shifts
 from .crest import LEAVE_BUMP, Crest
@@ -182,6 +183,8 @@ class Pilot:
         self._last_shot = self._overdue = self._due = self._unclog = self._freed = 0
         self._wheels, self._sent, self._yaw = np.zeros(4), np.zeros(3), 0.0
         self._z = 0.25
+        ours = self.config.our_shooter.on(self.robot)
+        self._gun = gun_of(self.config, self.robot) if ours else None
         self._now = (0.0, 0.0)
         opening = spec.hub_opening_center(alliance, self.config.shooting.hub_opening_z)
         self._hub = tuple(float(v) for v in opening)
@@ -565,8 +568,16 @@ class Pilot:
             vel = tuple(float(v) for v in state.robot_vel[self.robot, :2])
             self._at_hub = g.may_launch(x, y, yaw) and (
                 self._counts(state, x, y, wait, vel) or g.landing(x, y) is None)  # fmt: skip
-        self._aim = self.hub_xy if self._at_hub else g.pass_aim(x, y)
+        self._aim = self.hub_xy if self._at_hub else self._pass_aim(state, x, y)
         self._fire = bool(self._held and self._may_fire(state))
+
+    def _pass_aim(self, state, x: float, y: float) -> tuple[float, float]:
+        to = self.goals.pass_aim(x, y)
+        if self._gun is None:
+            return to
+        vel = tuple(float(v) for v in state.robot_vel[self.robot, :2])
+        rpm = float(state.robot_flywheel_rpm[self.robot].mean())
+        return self.goals.kept_in(self._gun, x, y, vel, rpm, to)
 
     def _across_a_mouth(self, x: float, y: float, yaw: float) -> bool:
         """Crosswise in front of a trench: too narrow to turn in, and no way through like that."""

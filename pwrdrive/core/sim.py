@@ -66,7 +66,8 @@ bit-identical to the pre-step-3 behavior. Documented spawn order (index -> consu
                                bit-identical to a build without it, and a config with
                                dr.enabled = False reproduces the pre-DR trajectory exactly.
     child[4] = "scatter"    -> ShootingSystem scatter of the shots, where a robot has any;
-                               appended for the same reason
+                               appended for the same reason. With `handicaps.scatter` a
+                               stream of its own seed instead
 
 Purity (DESIGN §3.0): imports only mujoco / numpy / config / core. No renderer, no GL.
 """
@@ -740,6 +741,7 @@ class Sim:
         self._intake.reset()
         self._shooting.reset()
         self._shooting.scatter_rng = self._rng.spawn(1)[0]
+        self._handicap(seed)
         self._chute_cd[:] = 0
         self._g403_fouled[:] = False
         fouls.clear(self._fouls, slice(None))
@@ -806,6 +808,15 @@ class Sim:
         self._observe.reset(st.robot_pose, st.robot_vel[:, [0, 1, 5]])
         return st
 
+    def _handicap(self, seed: int) -> None:
+        h = self._config.handicaps
+        if h.scatter:
+            self._shooting.scatter[:] = h.scatter
+            # The stream of `strategist.mujoco_match`, so that a match here can equal one there.
+            self._shooting.scatter_rng = np.random.default_rng((seed, 7))
+        if h.refuse:
+            self._intake.refuse[list(self._intake.ours)] = h.refuse
+
     def _draw_domain(self) -> None:
         """Draw this episode's plant + sensor parameters and hand each to its owner.
 
@@ -825,6 +836,8 @@ class Sim:
             self._domain = nominal_domain(cfg.robot_params, cfg.observation, self._n)
             rng_tick = None
             rng_obs = self._rng_domain.spawn(1)[0] if self._rng_domain is not None else None
+        if cfg.handicaps.delay_ticks is not None:
+            self._domain.latency_ticks[list(self._intake.ours)] = cfg.handicaps.delay_ticks
         self._apply_mass_properties(self._domain)
         self._drivetrain.set_domain(self._domain, rng_tick)
         self._observe.set_domain(self._domain, rng_obs)
