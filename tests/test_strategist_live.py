@@ -199,7 +199,7 @@ def test_a_pass_that_would_drop_into_our_hub_is_held_back(b, off, held):
     pose4 = np.tile((10.0, hub[1], 0.25, 0.0), (6, 1))
     shooting.trusted, shooting.aiming = True, Aiming(False)
     shooting._aim[0] = 14.0, 2.0
-    assert shooting._strays(0, pose4, p0, v0, hub) == held
+    assert shooting._fouls(0, pose4, p0, v0, hub) == held
 
 
 def test_it_ends_with_the_match_and_is_refused_while_disabled(b):

@@ -373,15 +373,17 @@ class ShootingSystem:
             passes = off is not None and bool(strikes.in_hexagon(off[0], off[1], self._flat))
         return passes, t, off
 
-    def _strays(self, robot: int, pose4: np.ndarray, p0: np.ndarray, v0: np.ndarray, hub) -> bool:
-        """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
-        there; of a `trusted` robot, whether it is a shot at the hub from outside the zone."""
-        if robot != self._legal or self.aiming.home:
+    def _fouls(self, robot: int, pose4: np.ndarray, p0: np.ndarray, v0: np.ndarray, hub) -> bool:
+        """Whether a ball let go now is a `trusted` robot's shot at the hub from outside its zone."""
+        if robot != self._legal or not self.trusted or self._bumper_in_alliance_zone(pose4, robot):
             return False
-        if self.trusted:
-            if self._bumper_in_alliance_zone(pose4, robot):
-                return False
-            return self._at_hub(robot, hub) or self._goes_in(p0, v0, hub)[0]
+        return self._at_hub(robot, hub) or bool(self._goes_in(p0, v0, hub)[0])
+
+    def _strays(self, robot: int, p0: np.ndarray, v0: np.ndarray) -> bool:
+        """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
+        there."""
+        if robot != self._legal or self.aiming.home or self.trusted:
+            return False
         down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
         if down is None:
             return True
@@ -757,7 +759,8 @@ class ShootingSystem:
         v0 = ballistics.launch_velocity(azimuth, speed)
         # The ball leaves the robot carrying the robot's own motion.
         carried = np.zeros(3) if vel is None else np.array([*vel[robot, :2], 0.0])
-        if self._strays(robot, pose4, p0, v0 + carried, opening):
+        going = v0 + carried
+        if self._strays(robot, p0, going) or self._fouls(robot, pose4, p0, going, opening):
             return ShotResult.HELD, (self.aiming.blocked or "stray",)
         if self.scatter[robot] > 0.0:
             v0 = ballistics.launch_velocity(*self._scattered(robot, azimuth, speed))
