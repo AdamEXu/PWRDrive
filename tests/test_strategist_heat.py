@@ -12,11 +12,13 @@ from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
 from pwrdrive.sim2d.match import MatchSim
 from pwrdrive.simref.behaviours.matches import match
-from pwrdrive.simref.drivers import config_of
+from pwrdrive.simref.drivers import as_state, config_of
 from pwrdrive.strategist import heat
 from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist.interface import Interface
 from pwrdrive.strategist.watch import Watch
+from scripts import strategist_experiment as ex
+from scripts.strategist_mujoco_inputs import begin
 
 W, ME = 8, 0
 POSES = np.array([r.pose for r in match("fsd", 160).robots])
@@ -232,6 +234,32 @@ def test_the_guess_starts_with_the_preload_which_stays_until_the_match_runs(play
     np.testing.assert_array_equal(play.heat.load[:, ME], held)
 
 
+@pytest.mark.parametrize("me", (1, 4))
+def test_a_preload_that_sat_auto_out_is_still_in_the_guess(me):
+    """As a match test plays it: idle in AUTO, whose false dips are no shots, then either arm."""
+    kit, play, dealer = begin(ex.in_2d, Interface, me, 970_840 + me)
+    sim, G, H = kit.sim, kit.sim.game, play.heat
+    sim.start()
+    play.reset()
+    dealer.after(0)
+    play.brain.drives[:] = play.brain.fuels[:] = False
+    for k in range(288):
+        if k == 100:
+            play.brain.felt[0, me] += 1
+        play.play(sk.DECISION)
+        play.sense()
+        play.look()
+        assert H.load[0, me] == G.path_n[0, me] == 3
+    assert mg.state_of(G, 0) == mg.TELEOP
+    play.engage(me)
+    state = as_state(kit._frame(), int(G.tick[0]), G.left[0].copy())
+    assert play.informed(state, me).robot_hopper[me] == 3
+    for _ in range(25):
+        play.play(sk.DECISION)
+        play.look()
+    assert H.load[0, me] < 2.0
+
+
 def test_a_robot_that_plays_auto_does_not_keep_its_preload_in_the_guess(play):
     put(play, [])
     G = play.sim.game
@@ -242,6 +270,28 @@ def test_a_robot_that_plays_auto_does_not_keep_its_preload_in_the_guess(play):
     looks(play, 25)
     assert mg.state_of(G, 0) == mg.AUTO and (play.heat.load[:, ME] < 1.0).all()
     G.auto_idle[:, ME] = idle
+
+
+def test_the_guess_follows_what_is_truly_in_the_robot():
+    """Matches of the hand-written strategy that the numbers of the guess were not fitted to; in
+    one by itself it is off by up to 1.05 balls."""
+    pairs = []
+
+    def started(watch):
+        p, step = watch.play, watch.step
+
+        def stepped():
+            G, i = p.sim.game, int(np.flatnonzero(p.brain.learns[0])[0])
+            if G.running[0] and mg.state_of(G, 0) == mg.TELEOP:
+                pairs.append((p.heat.load[0, i], G.path_n[0, i]))
+            step()
+
+        watch.step = stepped
+
+    for seed in range(970_820, 970_824):
+        ex.play(seed, started=started)
+    guess, true = np.array(pairs, float).T
+    assert np.corrcoef(guess, true)[0, 1] > 0.5 and np.abs(guess - true).mean() < 1.0
 
 
 def test_the_intake_does_not_know_how_many_balls_are_in_the_robot(play):

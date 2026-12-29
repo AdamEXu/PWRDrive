@@ -3,6 +3,7 @@
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from strategist_parity import compare
 
 from pwrdrive.config.models import OthersConfig
+from pwrdrive.fsd.goals import Goal, Kind
 from pwrdrive.learned_driving import arena_kernel as ak
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d.match import MatchSim
@@ -20,6 +22,8 @@ from pwrdrive.simref.drivers import as_state, config_of
 from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist.interface import Interface
 from pwrdrive.strategist.setup import FIELD, SHOTS_PER_S, config_for
+from pwrdrive.strategist.teacher import Teacher
+from scripts.strategist_experiment import field_map
 
 SCENE = replace(match("fsd", 160), rules="manual", ours=(0, 1, 3, 4))
 POSES = np.array([r.pose for r in SCENE.robots])
@@ -315,6 +319,18 @@ def test_a_new_cap_does_not_change_what_was_sent(play):
         sk._true_history(o, A, 0, i)
         assert np.allclose(o[sk.OBS_PREV : sk.OBS_PREV + 2] * cap, (2.0, 0.5))
         assert np.allclose(o[ak.OBS_PAST + 3 : ak.OBS_PAST + 5] * cap, (1.0, 0.5))
+
+
+def test_the_cap_is_that_of_the_way_the_driver_takes():
+    pilot = Teacher(config_for((0,))[0], field_map(0), 0)
+    pilot.goal = pilot.beyond = Goal(Kind.POINT, 9.0, 4.0)
+    state = SimpleNamespace(robot_pose=np.zeros((1, 3)), tick=0)
+    open_way = np.array([(6.5, 4.0), (10.0, 4.0)])
+    assert pilot.pace(open_way, state) == sk.CAPS[2]
+    pilot.goal = Goal(Kind.PICKUP, 7.6, 4.0, ball=(7.6, 4.0))
+    assert pilot.pace(open_way, state) == sk.CAPS[1]
+    pilot.goal = Goal(Kind.POINT, 9.0, 4.0)
+    assert pilot.pace(np.array([(1.0, 1.2), (1.0, 0.55)]), state) == sk.CAPS[0]
 
 
 def shooter(play, inside, open_, ticks=60, idle=0):
