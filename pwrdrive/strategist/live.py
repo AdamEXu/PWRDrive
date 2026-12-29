@@ -175,11 +175,6 @@ class Live:
         d._choose()  # noqa: SLF001
         return d
 
-    def follow(self, d: Live) -> None:
-        """Puts the robot of the last `preview` where it is now."""
-        for k in ("x", "y"):
-            d.view[k][self.robot] = self.view[k][self.robot]
-
     def command(self, state):
         """Our robot's part of `sim2d.match_game.Command` for the coming tick."""
         self._catch_up(state)

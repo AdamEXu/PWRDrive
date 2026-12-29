@@ -82,7 +82,7 @@ class Strategist:
 class StrategistPilot(Pilot):
     def __init__(self, *args, live):
         super().__init__(*args)
-        self.live, self.would = live, None  # `would`: `live` as it would be if engaged now
+        self.live = live
 
     def warm_up(self, state) -> None:
         from pwrdrive.core.sim import Controls
@@ -96,7 +96,6 @@ class StrategistPilot(Pilot):
             for _ in range(4):
                 self.live.after(state)
         self.preview(state)
-        self.refresh(state)
         self.disengage()
         self.reset()
 
@@ -111,20 +110,16 @@ class StrategistPilot(Pilot):
     def disengage(self, why: str = "off") -> None:
         super().disengage(why)
         self.live.release()
-        self.would = None
 
     def go_to(self, x: float, y: float, heading: float | None = None) -> None:
         super().go_to(x, y, heading)
         self.live.release()
 
     def preview(self, state) -> None:
-        self.would = self.live.preview()
-        self.path = None if self.would is None else self._path_of(self.would, state)
+        would = self.live.preview()
+        self.path = None if would is None else self._path_of(would, state)
 
-    def refresh(self, state) -> None:
-        if self.would is not None:
-            self.live.follow(self.would)
-            self.path = self._path_of(self.would, state)
+    refresh = preview  # a tenth of a second later it may choose another goal
 
     def drive(self, state) -> Drive:
         return self._learned_drive(state) if self.point is None else super().drive(state)
