@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from pwrdrive.learned_driving.arena_policy import EGO_SIZE, ENTITY_WIDTH, TRACK_FEATURES, WIDTHS
+from pwrdrive.learned_driving.policy import CONTEXT
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist import net, stamp
@@ -27,7 +28,10 @@ def files(tmp_path_factory):
     """A policy and a driver of the right shapes that were never trained."""
     at, rng = tmp_path_factory.mktemp("files"), np.random.default_rng(0)
     net.save(at / "policy.npz", net.init(rng), stamp=ex.told_here())
-    sizes = {"e0": (TRACK_FEATURES, ENTITY_WIDTH), "e1": (ENTITY_WIDTH, ENTITY_WIDTH)}
+    sizes = {
+        "e0": (TRACK_FEATURES + len(CONTEXT), ENTITY_WIDTH),
+        "e1": (ENTITY_WIDTH, ENTITY_WIDTH),
+    }
     wide = (EGO_SIZE + 2 * ENTITY_WIDTH, *WIDTHS)
     sizes |= {f"t{k}": wide[k : k + 2] for k in range(3)} | {"out": (WIDTHS[-1], 3)}
     params = {}
