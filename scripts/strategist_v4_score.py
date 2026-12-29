@@ -4,8 +4,8 @@
 
 The folders are those the matches were played into, on one machine or several. Nothing is compared
 unless both arms have every seed and all rows are of one commit without changes, one simulator, one
-shooting rate, one field, one stamp and the same two files. A seed that crashed twice is left out
-in both arms with `--drop`. Intervals are 95% paired bootstraps over seeds.
+shooting rate, one field, one stamp, one length and the same two files. A seed that crashed
+twice is left out in both arms with `--drop`. Intervals are 95% paired bootstraps over seeds.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from pwrdrive.strategist.setup import FIELD, SHOTS_PER_S
 from scripts.strategist_experiment import HAND, V4
 from scripts.strategist_mujoco import WHERE
 
-SAME = ("commit", "dirty", "sim", "shots", "field", "setup", "sensors", "start")
+SAME = ("commit", "dirty", "sim", "shots", "field", "setup", "sensors", "start", "until")
 FILES = ("policy_sha", "driver_sha")
 KEYS = (
     "margin", "for", "against", "ours", "theirs", "scored", "passed", "taken", "missed",

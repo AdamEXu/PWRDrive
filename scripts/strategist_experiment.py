@@ -3,7 +3,8 @@
 Our robot starts from place seed % 6 of the six, three red and three blue. It stands still in AUTO
 and is engaged when TELEOP starts. The other five run the drivers of `pwrdrive.others`. Both arms
 have the same camera map, errors of their own pose and of the other robots, opening layout and
-memory of it. `scripts.strategist_v4_test` plays the matches.
+memory of it. A match is played until no ball can score any more, and all else is counted to its
+end. `scripts.strategist_v4_test` plays the matches.
 """
 
 from __future__ import annotations
@@ -36,10 +37,7 @@ from pwrdrive.strategist.watch import Watch
 HAND, V4 = "A-real", "v4"
 MOVING = 0.15  # m/s
 MIDDLE = 1  # of the arm, between `sk.DOWN` and `sk.UP`
-TICKS = 8150 + 170  # the pause between AUTO and TELEOP, and the last balls in the air
-OVER = (
-    8200  # about a second after the end; balls later than that count for nobody, as in v4.0's test
-)
+UNTIL = mg.MATCH_S + mg.GRACE_S  # s, when the last ball can score
 SPELL = 12  # choices
 STEERING = ("walls", "aims", "near", "slow", "gaps", "opens", "frees")
 
@@ -81,7 +79,7 @@ class Chooser:
 
 
 def play(seed: int, policy=None, driver=None, shots: float = SHOTS_PER_S, field: str = FIELD,
-         ready=in_2d, base=Interface, started=None, ticks: int = TICKS) -> dict:  # fmt: skip
+         ready=in_2d, base=Interface, started=None, ticks: int | None = None) -> dict:  # fmt: skip
     """Without a `policy` the hand-written strategy plays. `ready` gives the simulator and `base`
     is the interface's class for it; `started` is called with the `Watch` before the first tick."""
     t0 = time.perf_counter()
@@ -110,7 +108,12 @@ def play(seed: int, policy=None, driver=None, shots: float = SHOTS_PER_S, field:
         started(watch)
     live = engaged = False
     since, seconds, moved = 0, 0, np.zeros(6)
+    over, closes = (sim.rules.pause + round(t / mg.TICK) for t in (mg.MATCH_S, UNTIL))
+    ticks = closes if ticks is None else ticks
+    counts = None
     for tick in range(ticks):
+        if tick == over:
+            counts = counted(ours, me)
         if tick % sk.DECISION == 0:
             live = mg.state_of(G, 0) == mg.TELEOP and bool(G.running[0])
         c.chassis[0, me], c.intake[0, me], c.extake[0, me] = 0.0, False, False
@@ -142,21 +145,24 @@ def play(seed: int, policy=None, driver=None, shots: float = SHOTS_PER_S, field:
         if live:
             moved += np.hypot(*sim.state.vel[0, :, :2].T) > MOVING
             seconds += 1
-        if not G.running[0] and tick > OVER:
-            break
     fuel, fouls = G.fuel_auto[0] + G.fuel_teleop[0], foul_points(sim)[0]
     moved /= max(seconds, 1)
     out = dict(arm=V4 if learns else HAND, seed=seed, me=me,
                choices=chooser.count if learns else 0, wall=round(time.perf_counter() - t0, 1),
                ours=int(fuel[side]), theirs=int(fuel[1 - side]), fouls_for=int(fouls[side]),
-               fouls_against=int(fouls[1 - side]), damage=float(G.damage[0, me]),
+               fouls_against=int(fouls[1 - side]),
                penalties=int(sim.fouls.count[0, me].sum()),
                g407=int(sim.fouls.count[0, me, 2]), moving=round(float(moved[me]), 3),
                others_moving=round(float(np.delete(moved, me).mean()), 3))  # fmt: skip
-    out |= {"sensors": stamp.tag(ours.stamp), "setup": label(dealer.setup), "start": stamp.START}
+    out |= {"sensors": stamp.tag(ours.stamp), "setup": label(dealer.setup), "start": stamp.START,
+            "until": UNTIL}  # fmt: skip
     out |= {"for": out["ours"] + out["fouls_for"], "against": out["theirs"] + out["fouls_against"]}
-    return out | {k: int(v[0, me]) for k, v in ours.stats._asdict().items()
-                  if k not in sk.UNCOUNTED}  # fmt: skip
+    return out | (counts or counted(ours, me))
+
+
+def counted(ours, me: int) -> dict:
+    stats = {k: int(v[0, me]) for k, v in ours.stats._asdict().items() if k not in sk.UNCOUNTED}
+    return stats | {"damage": float(ours.sim.game.damage[0, me])}
 
 
 def command(c, me: int, d, hub) -> None:
