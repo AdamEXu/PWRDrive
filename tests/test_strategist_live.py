@@ -22,6 +22,7 @@ from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
 from pwrdrive.strategist import heat, steer, watch
 from pwrdrive.strategist import kernel as sk
+from pwrdrive.strategist.live import CHANGING
 from scripts.record_fsd_feed import Match
 
 CONFIG = cli._REPO_ROOT / "configs" / "battleroom-v4.toml"
@@ -347,8 +348,34 @@ def test_sent_to_a_wall_it_gets_the_intake_there(b, monkeypatch, yaw):
     raise AssertionError(f"it stayed {min(left):.2f} m from the wall")
 
 
-def test_watching_changes_nothing_while_a_person_drives(b):
+def arrays(live) -> dict[str, np.ndarray]:
+    parts = {k: getattr(live.play, k) for k in CHANGING} | {"memory": live.watch.memory}
+    out = {f"{p}.{k}": x for p, t in parts.items() for k, x in t._asdict().items()}
+    out |= {k: getattr(live.play, k) for k in ("V", "cells", "fuels")}
+    return {k: x for k, x in out.items() if isinstance(x, np.ndarray)}
+
+
+def memory(live) -> dict[str, str]:
+    """Everything that a choice changes."""
+    out = {k: hashlib.sha256(x.tobytes()).hexdigest() for k, x in arrays(live).items()}
+    draws = [r.bit_generator.state for r in (live.chooser.rng, live.play.rng)]
+    return out | {"draws": str((draws, live.chooser.count, live.phase))}
+
+
+def test_watching_changes_nothing_while_a_person_drives(b, monkeypatch):
+    pilot, looks = b.m.switch.pilot, []
+    plan = pilot.preview
+
+    def checked(state):
+        was = memory(b.live)
+        plan(state)
+        assert memory(b.live) == was
+        looks.append(len(pilot.path.xy))
+
+    monkeypatch.setattr(pilot, "preview", checked)
+    monkeypatch.setattr(pilot, "refresh", checked)
     b.drive_by_hand(100)
+    assert len(looks) == 100 // c.PATH_LOOPS
     with_v4 = b.state()
     plain = V4(hand_written)
     try:
@@ -356,6 +383,60 @@ def test_watching_changes_nothing_while_a_person_drives(b):
         assert plain.state() == with_v4
     finally:
         plain.close()
+
+
+def test_the_match_is_the_same_with_and_without_previews(b, monkeypatch):
+    # A reset leaves some of these as the last match had them, such as the last speed cap.
+    start = {k: x.copy() for k, x in arrays(b.live).items()}
+
+    def played():
+        for k, x in arrays(b.live).items():
+            x[...] = start[k]
+        b.fresh()
+        seen = []
+        for hand, ticks in ((True, 90), (False, 150), (True, 60), (False, 100)):
+            if hand:
+                b.m.stick.axes[1], b.m.stick.axes[0] = -0.7, 0.3
+            else:
+                b.m.stick.axes[:3] = [0.0] * 3
+                b.m.switch.toggle()
+            for _ in range(ticks):
+                b.run()
+                now = {"state": b.state(), "engaged": b.engaged, "goal": b.live.goal}
+                seen.append(now | memory(b.live))
+        return seen
+
+    with_previews = played()
+    assert {now["engaged"] for now in with_previews} == {True, False}
+    for name in ("preview", "refresh"):
+        monkeypatch.setattr(b.m.switch.pilot, name, lambda _: None)
+    without = played()
+    differs = {k for a, b in zip(with_previews, without, strict=True) for k in a if a[k] != b[k]}
+    assert not differs
+
+
+@pytest.mark.parametrize("ticks", [40, 41, 42, 43])
+def test_what_is_shown_while_a_person_drives_is_what_it_does_if_engaged_now(b, ticks):
+    b.drive_by_hand(ticks)
+    path = b.path()
+    assert b.drive == Drive.HUMAN and len(path) == c.PATH_POINTS and np.isfinite(path).all()
+    pilot = b.m.switch.pilot
+    pilot.preview(b.m.state)
+    would, planned = b.live.preview().goal, pilot.path
+    pilot.engage(b.m.state)
+    pilot.drive(b.m.state)
+    assert b.live.goal == would
+    np.testing.assert_array_equal(pilot.path.xy, planned.xy)
+    np.testing.assert_array_equal(pilot.path.v, planned.v)
+
+
+def test_there_is_no_plan_while_nobody_can_drive(b):
+    b.m.reset()
+    b.run(20)
+    assert b.drive == Drive.PARKED and not len(b.path())
+    b.m.sim.start_match()
+    b.run(20)
+    assert b.drive == Drive.AUTO and not len(b.path())
 
 
 def falls_back(folder, config=None) -> str:
@@ -375,6 +456,9 @@ def test_without_its_files_the_planner_drives_and_says_which_is_missing(tmp_path
         assert str(tmp_path / "policy.npz") in made.said[0]
         b.teleop().engage()
         assert moved(b) > 0.5
+        b.drive_by_hand(20)
+        assert b.drive == Drive.HUMAN and len(b.path()) == c.PATH_POINTS
+        assert b.m.switch.pilot.goal is not None
     finally:
         b.close()
 
