@@ -244,7 +244,9 @@ def test_a_match_plays_the_same_again_after_a_reset(b):
 def test_its_first_choice_does_not_depend_on_what_it_chose_before_the_match(b):
     def first_choice(cap):
         b.live.brain.cap[:] = cap
-        b.fresh().engage()
+        b.fresh().m.switch.toggle()
+        b.run()
+        assert b.live.driving
         return b.live.goal, b.live.brain.cap[0, 0]
 
     assert len({first_choice(cap) for cap in sk.CAPS}) == 1
