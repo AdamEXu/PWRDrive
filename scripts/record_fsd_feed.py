@@ -223,8 +223,8 @@ def main() -> None:
     ntcore._setNow(START_US)  # for what ntcore stamps itself, like the start of a log entry
     inst = ntcore.NetworkTableInstance.create()
     match = Match(load_config(config), inst, out=args.out, make_pilot=make_pilot)
-    if folder is not None:
-        print("\n".join(make_pilot.said))
+    for line in getattr(make_pilot, "said", ()):
+        print(line)
     try:
         play(match, lambda _k: ntcore._setNow(match.now))
     finally:
