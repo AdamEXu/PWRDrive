@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from types import SimpleNamespace
 
@@ -10,7 +11,7 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import Config, RobotEntry, ShootingConfig, ShotPolicy
-from pwrdrive.core import ballistics
+from pwrdrive.core import ballistics, passing
 from pwrdrive.core.intake import PathState
 from pwrdrive.core.match import AUTO_DURATION, PAUSE_DURATION, MatchFSM
 from pwrdrive.core.model import load_field
@@ -404,6 +405,36 @@ def test_with_the_hub_off_balls_are_passed_home_past_the_hub_without_a_foul(side
     assert len(fired) >= 3 and len(down) >= 3
     assert sum(ours(side, x, y)[0] < LINE for x, y in down) >= 0.8 * len(down)
     assert not m.foul_points.any() and not m.match_points.any()
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_with_the_hub_off_a_ball_let_go_beside_a_wall_comes_down_on_the_field(side, hub_off):
+    rig = Rig(5, alone(side))
+    gun, rpm = passing.gun_of(rig.config, 0), 2500.0
+    rig.pilot.engage(rig.state)
+    plain_out = 0
+    for x, y in itertools.product((0.7, 2.0, 3.5, 5.7, 8.0), (0.7, WIDTH - 0.7)):
+        state = rig.state.copy()
+        state.robot_pose[0] = ours(side, x, y)
+        state.robot_flywheel_rpm[0] = rpm
+        aim = rig.pilot.drive(state).aim
+        assert rig.pilot.engaged
+        x, y = state.robot_pose[0, :2]
+        plain = rig.pilot.goals.pass_aim(x, y)
+        before, after = (passing.comes_down(gun, x, y, 0.0, 0.0, rpm, *to) for to in (plain, aim))
+        plain_out += not (0.0 < before[0] < LENGTH and 0.0 < before[1] < WIDTH)
+        assert 0.6 < after[0] < LENGTH - 0.6 and 0.6 < after[1] < WIDTH - 0.6, (x, y, after)
+    assert plain_out >= 3
+
+
+def test_with_another_shooter_a_pass_keeps_its_aim(hub_off):
+    config = alone("blue")
+    other = config.our_shooter.model_copy(update={"enabled": False})
+    rig = Rig(5, config.model_copy(update={"our_shooter": other}))
+    rig.place(*ours("blue", 3.5, 0.7), 0.0, 0.0)
+    rig.pilot.engage(rig.state)
+    x, y = rig.state.robot_pose[0, :2]
+    assert rig.pilot.drive(rig.state).aim == rig.pilot.goals.pass_aim(x, y)
 
 
 @pytest.mark.parametrize("side", SIDES)
