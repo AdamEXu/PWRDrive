@@ -386,7 +386,7 @@ def test_watching_changes_nothing_while_a_person_drives(b, monkeypatch):
 
 
 def test_the_match_is_the_same_with_and_without_previews(b, monkeypatch):
-    # A reset leaves some of these as the last match had them, such as the last speed cap.
+    # A reset leaves some that are written before they are read as the last match had them.
     start = {k: x.copy() for k, x in arrays(b.live).items()}
 
     def played():
