@@ -321,6 +321,10 @@ def hidden(driver: str, policy: str, seed: int) -> None:
           f"{np.max(off_felt):.4f} m from the estimate", flush=True)  # fmt: skip
     if first or wrong or acted:
         raise SystemExit("something hidden shows")
+    if not m[:, 0].any() or not seen_moved:
+        raise SystemExit(
+            "this shows nothing: no ball was hidden, or those in sight change no input"
+        )
 
 
 def main() -> None:

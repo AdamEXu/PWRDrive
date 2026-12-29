@@ -17,7 +17,7 @@ import json
 import os
 import subprocess
 import traceback
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, BrokenExecutor, ProcessPoolExecutor, wait
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -32,6 +32,7 @@ from scripts.strategist_experiment import HAND, V4, told_here
 from scripts.strategist_mujoco import WHERE, one
 
 ROOT = Path(__file__).resolve().parents[1]
+BREAKS = 3
 CODE = ("pwrdrive", "scripts", "assets", "configs", "pyproject.toml", "uv.lock")
 GOAL = np.isin(EGO_COLUMNS, OBS_GOAL + np.arange(3))
 GOAL_STD = np.array([0.5, 0.1, 0.1], np.float32)  # set by a training on goals to drive through
@@ -55,17 +56,63 @@ def check_policy(path, field: str) -> None:
     stamp.check(found, here if found == here else told_here(), path)
 
 
+def _git(root: Path, *a) -> bytes:
+    r = subprocess.run(["git", "-C", str(root), *a], capture_output=True)
+    if r.returncode:
+        raise SystemExit(f"matches need the commit they are played at: {r.stderr.decode()}")
+    return r.stdout
+
+
 def code(root: Path = ROOT) -> dict:
     """The commit that plays, and whether its files were changed since."""
+    return {"commit": _git(root, "rev-parse", "HEAD").decode().strip(),
+            "dirty": bool(_git(root, "status", "--porcelain", "--", *CODE))}  # fmt: skip
 
-    def git(*a) -> str:
-        r = subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
-        if r.returncode:
-            raise SystemExit(f"matches need the commit they are played at: {r.stderr.strip()}")
-        return r.stdout.strip()
 
-    return {"commit": git("rev-parse", "HEAD"),
-            "dirty": bool(git("status", "--porcelain", "--", *CODE))}  # fmt: skip
+def changes(root: Path = ROOT) -> str:
+    """A hash of all that is not committed."""
+    h = hashlib.sha256(_git(root, "diff", "HEAD", "--binary", "--", *CODE))
+    new = _git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *CODE)
+    for name in filter(None, new.decode().split("\0")):
+        h.update(name.encode() + (root / name).read_bytes())
+    return h.hexdigest()
+
+
+def played(jobs, new_pool):
+    """(job, row) of each match as it ends. One that crashes is played once more. A process that
+    dies takes its pool along, and which match it was cannot be told: all that are left go on in a
+    new pool, and after `BREAKS` of these the program ends."""
+    left, crashed, breaks = list(jobs), set(), 0
+    while left:
+        with new_pool() as pool:
+            try:
+                todo = {pool.submit(one, *j[1]): j for j in left}
+                while todo:
+                    for f in wait(todo, return_when=FIRST_COMPLETED).done:
+                        j = todo.pop(f)
+                        try:
+                            row = f.result()
+                        except BrokenExecutor:
+                            raise
+                        except Exception:
+                            again = j not in crashed
+                            print("CRASHED", 2 - again, j[0], j[1][1], traceback.format_exc(),
+                                  flush=True)  # fmt: skip
+                            crashed.add(j)
+                            if again:
+                                todo[pool.submit(one, *j[1])] = j
+                            else:
+                                left.remove(j)
+                            continue
+                        left.remove(j)
+                        yield j, row
+            except BrokenExecutor as e:
+                breaks += 1
+                print("A PROCESS DIED", breaks, e, flush=True)
+                if breaks == BREAKS:
+                    raise SystemExit("too many died; the same command plays what is left") from e
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
 
 
 def hashes(policy, driver) -> dict[str, dict]:
@@ -124,29 +171,17 @@ def main(argv=None) -> None:
     for k in ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
               "VECLIB_MAXIMUM_THREADS"):  # fmt: skip
         os.environ[k] = "1"
-    n, crashed = 0, set()
-    with ProcessPoolExecutor(a.jobs, get_context("spawn")) as pool, path.open("a") as fh:
-        todo = {pool.submit(one, *j[1]): j for j in jobs}
-        while todo:
-            for f in wait(todo, return_when=FIRST_COMPLETED).done:
-                arm, args = j = todo.pop(f)
-                try:
-                    r = f.result()
-                except Exception:
-                    print("CRASHED", 1 + (j in crashed), arm, args[1], traceback.format_exc(),
-                          flush=True)  # fmt: skip
-                    if j not in crashed:
-                        crashed.add(j)
-                        todo[pool.submit(one, *args)] = j
-                    continue
-                now = code() | {k: r[k] for k in about if k in r}
-                if now != about or hashes(a.policy, a.driver) != files:
-                    pool.shutdown(cancel_futures=True)
-                    raise SystemExit(f"code, files or settings changed: {now}, not {about}")
-                n += 1
-                fh.write(json.dumps(about | files[arm] | r) + "\n")
-                fh.flush()
-                print(n, len(jobs), arm, args[1], r["for"] - r["against"], r["wall"], flush=True)
+    pool = lambda: ProcessPoolExecutor(a.jobs, get_context("spawn"))  # noqa: E731
+    n, was = 0, changes()
+    with path.open("a") as fh:
+        for (arm, args), r in played(jobs, pool):
+            now = code() | {k: r[k] for k in about if k in r}
+            if now != about or changes() != was or hashes(a.policy, a.driver) != files:
+                raise SystemExit(f"code, files or settings changed: {now}, not {about}")
+            n += 1
+            fh.write(json.dumps(about | files[arm] | r) + "\n")
+            fh.flush()
+            print(n, len(jobs), arm, args[1], r["for"] - r["against"], r["wall"], flush=True)
     raise SystemExit(n < len(jobs))
 
 

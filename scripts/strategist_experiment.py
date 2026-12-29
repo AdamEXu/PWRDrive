@@ -37,7 +37,9 @@ HAND, V4 = "A-real", "v4"
 MOVING = 0.15  # m/s
 MIDDLE = 1  # of the arm, between `sk.DOWN` and `sk.UP`
 TICKS = 8150 + 170  # the pause between AUTO and TELEOP, and the last balls in the air
-OVER = 8200  # ticks a match has at least
+OVER = (
+    8200  # about a second after the end; balls later than that count for nobody, as in v4.0's test
+)
 SPELL = 12  # choices
 STEERING = ("walls", "aims", "near", "slow", "gaps", "opens", "frees")
 

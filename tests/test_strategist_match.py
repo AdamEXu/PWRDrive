@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from concurrent.futures import BrokenExecutor, Future
 from types import SimpleNamespace
 
 import numpy as np
@@ -120,8 +121,49 @@ def test_a_match_names_its_commit_and_changed_code(tmp_path):
     assert runner.code(tmp_path) == clean
     (tmp_path / "pwrdrive" / "b.py").write_text("b = 1\n")
     assert runner.code(tmp_path) == clean | {"dirty": True}
+    first = runner.changes(tmp_path)
+    for name in ("b.py", "a.py"):
+        (tmp_path / "pwrdrive" / name).write_text("b = 2\n")
+        assert runner.changes(tmp_path) != first
+        first = runner.changes(tmp_path)
     with pytest.raises(SystemExit):
         runner.code(tmp_path / "nowhere")
+
+
+class Pool:
+    """Plays in this process; `fate` gives what happens to each match in turn."""
+
+    def __init__(self, fate):
+        self.fate, self.broken = fate, False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def shutdown(self, **_):
+        pass
+
+    def submit(self, _, seed):
+        if self.broken:
+            raise BrokenExecutor
+        f, what = Future(), self.fate.get(seed, []).pop(0) if self.fate.get(seed) else None
+        self.broken = isinstance(what, BrokenExecutor)
+        f.set_exception(what) if what else f.set_result({"seed": seed})
+        return f
+
+
+def test_a_crash_costs_no_other_match(monkeypatch):
+    jobs = [("v4", (0, s)) for s in range(4)]
+    monkeypatch.setattr(Pool, "submit", lambda p, f, _, s, was=Pool.submit: was(p, f, s))
+    seeds = lambda fate: sorted(r["seed"] for _, r in runner.played(jobs, lambda: Pool(fate)))  # noqa: E731
+    assert seeds({}) == [0, 1, 2, 3]
+    assert seeds({1: [ValueError()]}) == [0, 1, 2, 3]
+    assert seeds({1: [ValueError(), ValueError()]}) == [0, 2, 3]
+    assert seeds({3: [BrokenExecutor(), BrokenExecutor()]}) == [0, 1, 2, 3]
+    with pytest.raises(SystemExit, match="too many"):
+        seeds({0: [BrokenExecutor() for _ in range(3)]})
 
 
 ABOUT = {"commit": "c" * 40, "dirty": False, "sim": "mujoco", "shots": 2.5, "field": "2026_v2",
