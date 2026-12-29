@@ -13,7 +13,12 @@ import pytest
 from pwrdrive.config.models import Config
 from pwrdrive.core import aiming
 from pwrdrive.core import passing as ps
+from pwrdrive.core.fouls import G405
 from pwrdrive.core.model import load_field
+from pwrdrive.sim2d.match import MatchSim
+from pwrdrive.strategist import kernel as sk
+from pwrdrive.strategist.interface import Interface
+from pwrdrive.strategist.setup import config_for
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "sim"))
 import shoot_on_the_move as measure  # noqa: E402
@@ -127,3 +132,22 @@ def test_both_alliances_aim_alike(both):
         a = blue.kept_in(GUN, x, y, (vx, vy), rpm, (tx, ty))
         b = red.kept_in(GUN, L - x, W - y, (-vx, -vy), rpm, (L - tx, W - ty))
         assert (L - b[0], W - b[1]) == pytest.approx(a, abs=1e-6)
+
+
+def test_no_choice_sends_a_ball_off_the_field():
+    config, poses = config_for((0, 4), field="2026_v2")
+    sim = MatchSim(config, 4)
+    learners = np.isin(np.arange(6), (0, 4))
+    play = Interface(sim, learners, seed=3)
+    sim.reset(poses, np.arange(4, dtype=np.uint64))
+    sim.start()
+    play.reset()
+    rng, r = np.random.default_rng(4), (4, 6)
+    for _ in range(700):
+        play.brain.held[..., :2] = rng.uniform(-2.5, 2.5, (*r, 2))
+        play.brain.held[..., 2] = rng.uniform(-3.0, 3.0, r)
+        play.choose(np.ones(r, bool), rng.integers(0, sk.CELLS, r), rng.integers(1, sk.FUELS, r),
+                    3.0)  # fmt: skip
+        play.play(int(rng.integers(5, 20)))
+    assert play.stats.passed[:, learners].sum() > 50
+    assert sim.fouls.count[:, learners, G405].sum() == 0

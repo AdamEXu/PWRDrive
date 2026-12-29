@@ -9,7 +9,9 @@ from pwrdrive.sim2d import match_physics as mp
 from pwrdrive.sim2d.match import MatchSim
 from pwrdrive.simref.behaviours.matches import match
 from pwrdrive.simref.drivers import config_of
+from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist import sight
+from pwrdrive.strategist.interface import Interface
 
 W, ME = 16, 0
 POSES = np.array([r.pose for r in match("fsd", 160).robots])
@@ -98,3 +100,15 @@ def test_what_the_robot_stands_on_is_not_waited_for(eyes):
     eyes.sim.balls.state[:, 0] = mp.HELD
     eyes.sim.state.pose[:, ME, :2] = 10.0, 6.0
     assert not looks(eyes, 1)[:, 0].any()
+
+
+def test_choices_use_only_balls_it_knows_of(eyes):
+    play = Interface(eyes.sim, np.arange(6) == ME, sensing="real", fuel="list")
+    put(eyes, [(10.3, 6.0)])
+    play.reset()
+    F, B, E = play.F, play.sim.balls, play.sight
+    cell = sk.cell_of(F, F.length - 10.3, F.width - 6.0)
+    E.at[:] = -1
+    assert sk.fuel_in(E, B, 0, ME, 0, F, cell) == -1
+    E.x[0, ME, 0], E.y[0, ME, 0], E.at[0, ME, 0] = 10.3, 6.0, 5
+    assert sk.fuel_in(E, B, 0, ME, 0, F, cell) == 0
