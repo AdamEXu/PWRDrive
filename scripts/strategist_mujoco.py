@@ -125,7 +125,8 @@ def summary(log: dict[str, np.ndarray], me: int) -> dict:
         max_tilt=round(float(tilt.max()), 1), tipped=int(tilt.max() > 60.0),
         tips_all=int((log["tilt"][: LIVE.stop].max(0) > 60.0).sum()),
         mean_speed=round(float(speed.mean()), 3),
-        pose_error=round(float(off.mean()), 3), steered=round(float((log["mix"] > 0).mean()), 3),
+        pose_error=round(float(off.mean()), 3),
+        steered=round(float((log["mix"][: LIVE.stop] > 0).mean()), 3),
         frame_launched=int((mine[:, 3] == 2).sum()),
         frame_in_hub=int(((mine[:, 2] == 2) & (mine[:, 3] == 4)).sum()),
     )  # fmt: skip
