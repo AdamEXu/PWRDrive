@@ -1,0 +1,144 @@
+"""Whole matches of a policy with its driver, each beside the hand-written strategy's on its seed.
+
+    uv run python -m scripts.strategist_v4_test --first 1002100 --seeds 2 --jobs 4 \\
+        --policy policy.npz --driver driver.npz --out DIR
+
+The defaults are the settings v4.0 was tested with: MuJoCo, 2.5 balls a second, field 2026_v2.
+Matches already in DIR are not played again, and DIR is refused if they were played by other code,
+other files or with other settings. A match that crashes is played once more.
+`scripts.strategist_v4_score` compares the two arms.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import traceback
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from multiprocessing import get_context
+from pathlib import Path
+
+import numpy as np
+
+from pwrdrive.learned_driving.arena_kernel import OBS_GOAL
+from pwrdrive.learned_driving.arena_policy import EGO_COLUMNS
+from pwrdrive.strategist import net, stamp
+from pwrdrive.strategist.setup import FIELD, SETUPS, SHOTS_PER_S, at_rate, label
+from scripts.strategist_experiment import HAND, V4, told_here
+from scripts.strategist_mujoco import WHERE, one
+
+ROOT = Path(__file__).resolve().parents[1]
+CODE = ("pwrdrive", "scripts", "assets", "configs", "pyproject.toml", "uv.lock")
+GOAL = np.isin(EGO_COLUMNS, OBS_GOAL + np.arange(3))
+GOAL_STD = np.array([0.5, 0.1, 0.1], np.float32)  # set by a training on goals to drive through
+
+
+def sha(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def drives_through(path) -> bool:
+    """Whether the driver was trained to read that its goal is not one to stop at."""
+    with np.load(path) as f:
+        mean, std = f["norm/mean"][GOAL], f["norm/std"][GOAL]
+    return bool((mean == 0.0).all() and np.allclose(std, GOAL_STD))
+
+
+def code(root: Path = ROOT) -> dict:
+    """The commit that plays, and whether its files were changed since."""
+
+    def git(*a) -> str:
+        r = subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f"matches need the commit they are played at: {r.stderr.strip()}")
+        return r.stdout.strip()
+
+    return {"commit": git("rev-parse", "HEAD"),
+            "dirty": bool(git("status", "--porcelain", "--", *CODE))}  # fmt: skip
+
+
+def hashes(policy, driver) -> dict[str, dict]:
+    return {HAND: {"policy_sha": None, "driver_sha": None},
+            V4: {"policy_sha": sha(policy), "driver_sha": sha(driver)}}  # fmt: skip
+
+
+def check_kept(rows: list[dict], about: dict, files: dict, path: Path) -> None:
+    """Ends the program unless the matches in `path` can stand beside those about to be played."""
+    if rows and about["dirty"]:
+        raise SystemExit(f"{path} has matches, and nothing tells which uncommitted code they had")
+    for r in rows:
+        want = about | files.get(r.get("arm"), {})
+        for k, v in want.items():
+            if r.get(k, "nothing") != v:
+                raise SystemExit(f"{path}: {r.get('arm')} {r.get('seed')} has {k} "
+                                 f"{r.get(k, 'nothing')}, not {v}")  # fmt: skip
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument("--first", type=int, required=True, help="the first seed")
+    p.add_argument("--seeds", type=int, required=True)
+    p.add_argument("--jobs", type=int, required=True)
+    p.add_argument("--policy", type=Path, required=True)
+    p.add_argument("--driver", type=Path, required=True)
+    p.add_argument("--where", choices=WHERE, default=WHERE[0])
+    p.add_argument("--shots", type=float, default=SHOTS_PER_S, help="balls a second")
+    p.add_argument("--field", default=FIELD)
+    p.add_argument("--record", action="store_true", help="for `pwrdrive replay`, MuJoCo only")
+    p.add_argument("--out", type=Path, required=True)
+    a = p.parse_args(argv)
+    if a.record and a.where != "mujoco":
+        p.error("--record needs --where mujoco")
+    if not drives_through(a.driver):
+        raise SystemExit(f"{a.driver} is not told of goals to drive through")
+    stamp.check(net.stamp_of(a.policy), told_here(), a.policy)
+    setup = SETUPS["real"]
+    about = code() | {
+        "sim": a.where, "shots": a.shots, "field": a.field,
+        "sensors": stamp.tag(told_here(a.field)), "start": stamp.START,
+        "setup": label(setup if a.shots == SHOTS_PER_S else at_rate(setup, a.shots)),
+    }  # fmt: skip
+    files = hashes(a.policy, a.driver)
+    (a.out / "traces").mkdir(parents=True, exist_ok=True)
+    path = a.out / "matches.jsonl"
+    rows = [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+    check_kept(rows, about, files, path)
+    done = {(r["arm"], r["seed"]) for r in rows}
+    jobs = [(arm, (a.where, s, *with_, str(a.out), a.shots, a.field, a.record))
+            for s in range(a.first, a.first + a.seeds)
+            for arm, with_ in ((HAND, (None, None)), (V4, (str(a.policy), str(a.driver))))
+            if (arm, s) not in done]  # fmt: skip
+    for k in ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+              "VECLIB_MAXIMUM_THREADS"):  # fmt: skip
+        os.environ[k] = "1"
+    n, crashed = 0, set()
+    with ProcessPoolExecutor(a.jobs, get_context("spawn")) as pool, path.open("a") as fh:
+        todo = {pool.submit(one, *j[1]): j for j in jobs}
+        while todo:
+            for f in wait(todo, return_when=FIRST_COMPLETED).done:
+                arm, args = j = todo.pop(f)
+                try:
+                    r = f.result()
+                except Exception:
+                    print("CRASHED", 1 + (j in crashed), arm, args[1], traceback.format_exc(),
+                          flush=True)  # fmt: skip
+                    if j not in crashed:
+                        crashed.add(j)
+                        todo[pool.submit(one, *args)] = j
+                    continue
+                now = code() | {k: r[k] for k in about if k in r}
+                if now != about or hashes(a.policy, a.driver) != files:
+                    pool.shutdown(cancel_futures=True)
+                    raise SystemExit(f"code, files or settings changed: {now}, not {about}")
+                n += 1
+                fh.write(json.dumps(about | files[arm] | r) + "\n")
+                fh.flush()
+                print(n, len(jobs), arm, args[1], r["for"] - r["against"], r["wall"], flush=True)
+    raise SystemExit(n < len(jobs))
+
+
+if __name__ == "__main__":
+    main()
