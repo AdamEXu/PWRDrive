@@ -2,7 +2,7 @@
 
     sim = MatchSim(config, worlds=1024)
     play = Interface(sim, learners, driver="driver.npz", told=True)
-    sim.reset(poses, seeds); sim.start(); play.engage()
+    sim.reset(poses, seeds); sim.start(); play.reset()
     while ...:
         cells, fuels = play.masks()                     # where `play.due`
         play.choose(play.due, cell, fuel, cap)

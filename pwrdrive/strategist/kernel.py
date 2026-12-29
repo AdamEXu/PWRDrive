@@ -138,9 +138,6 @@ def copy_poses(v, S, F, w, a):
         v.vx[i], v.vy[i], v.w[i] = s * S.vel[w, i, 0], s * S.vel[w, i, 1], S.vel[w, i, 2]
 
 
-# --- goals ------------------------------------------------------------------------------
-
-
 @njit
 def centre(F, cell):
     i, j = cell // CELLS_Y, cell % CELLS_Y
@@ -367,9 +364,6 @@ def choose_part(W, first, every, S, B, G, V, F, R, H, E, T, A, who, cells, wish,
             pe.swap(v, i, told)
 
 
-# --- the lockout ------------------------------------------------------------------------
-
-
 @njit
 def _under(R, x, y):
     for k in range(R.roofs.shape[0]):
@@ -512,9 +506,6 @@ def mask_part(W, first, every, S, G, V, R, T, A, cells, fuels):
                 pe.swap(v, i, told)
                 masks(v, R, i, auto, 0.5 * R.length, cells[w, i], fuels[w, i])
                 pe.swap(v, i, told)
-
-
-# --- contact and what is counted ----------------------------------------------------------
 
 
 @njit
@@ -720,9 +711,6 @@ def count(S, F, G, K, Z, w, i, x, y, yaw):
         ) < NEAR_FOE:  # fmt: skip
             return
     Z.stalled[w, i] += 1
-
-
-# --- a decision -----------------------------------------------------------------------------
 
 
 @njit

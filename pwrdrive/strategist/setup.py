@@ -14,7 +14,7 @@ import numpy as np
 from pwrdrive.others.mind import DEFENDER, FEEDER, SCORER
 
 SHOTS_PER_S = 2.5
-FIELD = "2026_v2"  # as in assets/field; "2026" is the one the driver v3.2 was trained on
+FIELD = "2026_v2"  # as in assets/field
 SLOWEST, FASTEST = 1.7, 4.5
 
 # What an alliance is made up of besides the usual line-ups, and how it plays. `traits` are fixed

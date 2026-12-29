@@ -150,9 +150,6 @@ def test_a_robot_shut_in_at_home_leaves_over_a_bump(sim, open_trench, me):
     assert A.over[0, me] == steer.FREE
 
 
-# --- off the walls ------------------------------------------------------------------------
-
-
 def outline(yaw, down):
     """Points around the robot, with its lowered intake."""
     shapes, names = load_robots().shapes, load_robots().names
