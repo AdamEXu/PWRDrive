@@ -1,4 +1,4 @@
-"""Whether the app's `--strategist v4` plays the match that the runner plays, tick for tick.
+"""Whether v4 plays the same match in the app as in the runner, tick for tick.
 
 uv run python -m scripts.strategist_live_check --files DIR --seeds 1002100 1002101
 
@@ -31,12 +31,13 @@ from pathlib import Path
 
 import numpy as np
 
-from pwrdrive.app.cli import _REPO_ROOT, V4_FILES
+from pwrdrive.app.cli import _REPO_ROOT
 from pwrdrive.config import Config, load_config
 from pwrdrive.control.source import IdleSource
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd.strategist import Strategist
 from pwrdrive.fsd.switch import Switch
+from pwrdrive.fsd.v4_files import V4_FILES
 from pwrdrive.strategist.mujoco_match import MujocoInterface
 from scripts.strategist_experiment import play
 from scripts.strategist_mujoco import KEYS, in_mujoco, recorded

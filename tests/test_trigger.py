@@ -126,7 +126,7 @@ def test_the_owners_command_lets_self_driving_decide_when_a_ball_leaves(monkeypa
         seen.append((switch.engaged, app.controls[-1], None))
 
     argv = ["run", "--config", OWNERS, "--flightstick", "--dash", "--fsd", "--nt-port", free_port(),
-            "--others", "0"]  # fmt: skip
+            "--strategist", "handwritten", "--others", "0"]  # fmt: skip
     with rig, warnings.catch_warnings():
         warnings.simplefilter("ignore")
         app = run_app(argv, script)

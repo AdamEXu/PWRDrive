@@ -15,13 +15,12 @@ field (render/driver_view.py). Works headless too.
 
 from __future__ import annotations
 
-import os
 import sys
 
-if any(a.startswith("--strategist") for a in sys.argv[1:]):
-    # As v4 was tested. Read when numpy is loaded; the rest of the app keeps its own threads.
-    for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
-        os.environ[_name] = "1"
+from pwrdrive.fsd import v4_files
+
+if v4_files.v4_drives(sys.argv[1:]):
+    v4_files.one_blas_thread()
 
 import argparse
 import math
@@ -63,7 +62,6 @@ _MAX_PADS = 5
 _PERCEPTION_STATUS_SECS = 5.0
 
 
-V4_FILES = Path.home() / ".local/share/pwrdrive/strategist/v4"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # On-screen toast shown when meshes/feeds were requested (or auto-detected) but the CAD
@@ -928,6 +926,7 @@ def run_windowed(
     dash: bool = False,
     fsd: bool = False,
     strategist: Path | None = None,
+    fsd_from_start: bool = False,
     robots_truth: bool = False,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
@@ -945,8 +944,8 @@ def run_windowed(
     Keys: WASD translate, Q/E rotate, SPACE intake, X extake, F shoot, M start match,
     ESC quits; with a flightstick or `fsd` the driver's balls wait for its A or for F; with `fsd`
     T self-driving on / off, which starts on if practice driving is
-    allowed before the match. HID game controllers
-    hot-plug live (DESIGN §4): the app owns pygame video;
+    allowed before the match, or with `fsd_from_start` as soon as the match lets it.
+    HID game controllers hot-plug live (DESIGN §4): the app owns pygame video;
     the ControllerManager owns the joystick subsystem and assigns pads to `human:pad<n>`
     robot slots, falling a robot back to idle while its pad is unplugged and back to the
     pad when it returns. Full-field top-down view is the default framing; ``view="driver"``
@@ -1006,7 +1005,6 @@ def run_windowed(
         else:
             from pwrdrive.fsd.strategist import Strategist
 
-            print("strategist v4: loading; the first start compiles for minutes", flush=True)
             v4 = Strategist(strategist)
             self_driving = Switch(sim, human_robots[0], v4)
             self_driving.said += v4.said
@@ -1120,8 +1118,11 @@ def run_windowed(
     if auto_start:
         sim.start_match()
 
-    if self_driving is not None and config.match.practice_drive:
-        self_driving.toggle()
+    if self_driving is not None:
+        if fsd_from_start and config.match.strict_auto_lockout:
+            self_driving.wanted = True  # AUTO would refuse a toggle
+        elif config.match.practice_drive:
+            self_driving.toggle()
 
     labels = _source_labels(config, sources, manager)
     # Decoupled render pipeline: top-down + HUD worker, 2 feed workers, panel compositor.
@@ -1413,22 +1414,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="our robot can drive itself: T, or two presses of the flightstick's trim wheel, "
         "turn it on, T or one press off, and driving takes over. With no --config the match "
-        "starts at once with it on, among five other robots (configs/fsd.toml); a config with "
+        "starts at once with it on, among five other robots (configs/battleroom-v4.toml, or "
+        "configs/fsd.toml for the hand-written planner); a config with "
         "match.practice_drive = false waits for M and for you",
     )
-    run_p.add_argument(
-        "--strategist",
-        choices=("v4",),
-        help="with --fsd, the learned strategist drives instead of the hand-written planner. "
-        "configs/battleroom-v4.toml is the field and robot it was tested with",
-    )
-    run_p.add_argument(
-        "--strategist-files",
-        type=Path,
-        metavar="DIR",
-        help="the folder with its policy.npz and driver.npz, which are not published "
-        "(default: ~/.local/share/pwrdrive/strategist/v4)",
-    )
+    v4_files.add_options(run_p)
     run_p.add_argument(
         "--others",
         type=float,
@@ -1535,10 +1525,15 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--fsd needs the window; without one use scripts.fsd_measure")
     if args.strategist and not args.fsd:
         parser.error("--strategist needs --fsd")
-    if args.strategist_files and not args.strategist:
-        parser.error("--strategist-files needs --strategist")
-    if args.fsd and args.config is None:
-        args.config = _REPO_ROOT / "configs" / "fsd.toml"
+    if args.strategist_files and not args.fsd:
+        parser.error("--strategist-files needs --fsd")
+    if args.strategist_files and args.strategist == v4_files.HAND_WRITTEN:
+        parser.error("--strategist-files are v4's, not the hand-written planner's")
+    v4_folder = v4_files.folder_of(args) if args.fsd else None
+    fsd_from_start = args.fsd and args.config is None
+    if fsd_from_start:
+        name = "battleroom-v4.toml" if v4_files.usable(v4_folder) else "fsd.toml"
+        args.config = _REPO_ROOT / "configs" / name
     try:
         config = load_config(args.config)
     except ValidationError as exc:
@@ -1602,7 +1597,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         run_windowed(
             config,
-            auto_start=args.auto_start or (args.fsd and config.match.practice_drive),
+            auto_start=args.auto_start
+            or fsd_from_start
+            or (args.fsd and config.match.practice_drive),
             record_path=record_path,
             mesh_notice=mesh_notice,
             nt=args.nt or args.dash or args.perception,
@@ -1614,7 +1611,8 @@ def main(argv: list[str] | None = None) -> int:
             stick=stick,
             dash=args.dash,
             fsd=args.fsd,
-            strategist=(args.strategist_files or V4_FILES) if args.strategist else None,
+            strategist=v4_folder,
+            fsd_from_start=fsd_from_start,
             robots_truth=args.robots_truth,
         )
     finally:

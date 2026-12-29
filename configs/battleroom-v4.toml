@@ -1,7 +1,8 @@
 # configs/battleroom-boxes.toml on the field and with the robot that the learned strategist v4 was
 # tested with. The robot is the same whoever drives it: a person feels the slower answer too.
+# `--fsd` without `--config` uses this file when it has v4's files, and then starts by itself.
 #
-#   uv run pwrdrive run --config configs/battleroom-v4.toml --flightstick --dash --fsd --strategist v4
+#   uv run pwrdrive run --config configs/battleroom-v4.toml --flightstick --dash --fsd
 #
 # M starts the match. T or two presses of the trim wheel let red0 drive itself in TELEOP.
 

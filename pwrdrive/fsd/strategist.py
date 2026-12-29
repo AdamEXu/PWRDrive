@@ -1,11 +1,10 @@
-"""Self-driving by the learned strategist (`--strategist v4`) in place of the hand-written planner,
-which keeps the trips to a point: the strategist chooses cells and cannot stop at one.
+"""Self-driving by the learned strategist v4, which `--fsd` uses unless told otherwise. Trips to a
+point stay with the hand-written planner: the strategist chooses cells and cannot stop at one.
 
 Its two files are not published. Without them, or with others, the hand-written planner drives."""
 
 from __future__ import annotations
 
-import hashlib
 import math
 from pathlib import Path as File
 
@@ -14,17 +13,10 @@ import numpy as np
 from . import shifts
 from .path import Path, _profile, _resample
 from .pilot import Drive, Pilot
+from .v4_files import Unusable, checked
 
-FILES = {
-    "policy.npz": "805c560b7534a981d97f4e2f8b7ca53c1fb57c19d13af73730f3eee7a619c942",
-    "driver.npz": "52540db9890f45d0003cdfc271ff1ab8d57efc643cd837cac5ed0d589978dda6",
-}
 FIELDS = ("rebuilt_2026", "rebuilt_2026_v2")
 ROBOTS = 6
-
-
-class Unusable(Exception):
-    pass
 
 
 class Strategist:
@@ -43,19 +35,6 @@ class Strategist:
         self.said = [f"strategist v4 is OFF: {why}; the hand-written planner drives instead"]
         return Pilot(sim.config, field, robot)
 
-    def _checked(self) -> tuple[File, File]:
-        for name, digest in FILES.items():
-            path = self.folder / name
-            try:
-                found = hashlib.sha256(path.read_bytes()).hexdigest()
-            except OSError as exc:
-                raise Unusable(f"{path} cannot be read ({exc.strerror})") from None
-            if found != digest:
-                raise Unusable(
-                    f"{path} is not the tested file (sha256 {found[:8]}, not {digest[:8]})"
-                )
-        return self.folder / "policy.npz", self.folder / "driver.npz"
-
     def _load(self, sim, robot: int):
         config = sim.config
         if config.field_file.stem not in FIELDS:
@@ -66,7 +45,8 @@ class Strategist:
             raise Unusable(f"robot {robot} is not ours (our_intake.robot)")
         if not config.our_shooter.on(robot):
             raise Unusable(f"robot {robot} has not our shooter (our_shooter.enabled)")
-        policy, driver = self._checked()
+        policy, driver = checked(self.folder)
+        print("strategist v4: loading; the first start compiles for minutes", flush=True)
         from pwrdrive.strategist import net, stamp
         from pwrdrive.strategist.live import Live
 

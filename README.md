@@ -10,7 +10,7 @@ flightstick.
 
 It also has:
 
-- **Self-driving** for our robot, with hand-written goals and planning (`--fsd`).
+- **Self-driving** for our robot (`--fsd`), by a learned strategist or a hand-written planner.
 - **Other robots** that score, feed and defend, at a strength you set.
 - **The team dashboard's data** over NT4, from this simulator (`--dash`) or from a lighter 2D one
   with a learned driver ([Dashboard simulator](#dashboard-simulator)).
@@ -34,7 +34,7 @@ uv sync
 uv run pwrdrive run --config configs/battleroom-boxes.toml --flightstick --dash --fsd
 
 uv run pwrdrive run                      # one robot, keyboard or game controller
-uv run pwrdrive run --fsd                # six robots, self-driving on from the start
+uv run pwrdrive run --fsd                # six robots, self-driving on by itself
 uv run pwrdrive run --help               # all flags
 ```
 
@@ -46,9 +46,9 @@ still through the 20 s of AUTO. You can drive, or turn on self-driving, once TEL
 |---|---|
 | `--config PATH` | Settings file, see [Configuration](#configuration) |
 | `--flightstick` | Drive with the flightstick (USB `10f5:7055`, PC mode); game controllers are ignored |
-| `--fsd` | Allow self-driving. Without `--config` it uses `configs/fsd.toml` and starts the match at once |
-| `--strategist v4` | With `--fsd`: the learned strategist drives instead of the hand-written planner. Its two files are not published: without them the app says so and the planner drives |
-| `--strategist-files DIR` | Where its `policy.npz` and `driver.npz` are, if not in `~/.local/share/pwrdrive/strategist/v4` |
+| `--fsd` | Allow self-driving, [by v4 or by the planner](#who-drives). Without `--config` the match starts at once with it on |
+| `--strategist handwritten` | With `--fsd`: the hand-written planner drives instead of the learned strategist (`v4`, the default) |
+| `--strategist-files DIR` | Where v4's `policy.npz` and `driver.npz` are, if not in `~/.local/share/pwrdrive/strategist/v4` |
 | `--dash` | Publish the dashboard's `/dash` topics on NT4, port 5810 |
 | `--nt` | Only publish the robot's state on NT4, for AdvantageScope |
 | `--others 0.8` | How well the other robots play, from 0 (nearly idle) to 1 (strong) |
@@ -120,7 +120,35 @@ robot is disabled, during its AUTO routine, and when the robot has tipped over.
 
 ![Top-down view with a cyan line from our robot through the trench to the next balls, and a status bar saying what self-driving is doing](docs/img/readme/self-driving.webp)
 
-*Self-driving shows its planned path (cyan), the next two stops, and what it is doing and why.*
+*Self-driving shows its planned path (cyan), its next stop (the planner: the next two), and what it
+is doing and why.*
+
+#### Who drives
+
+- **v4**, a learned strategist, is the default. It chooses where to go, and a learned driver takes
+  the robot there. Its two files, `policy.npz` and `driver.npz`, are not published.
+- **The hand-written planner** drives with `--strategist handwritten`. It also drives, and the app
+  says why in one line, when v4's files are missing or not the tested ones, or when the config has
+  another field, another number of robots or a robot that v4 does not know. Trips to a point that the
+  dashboard asks for are always the planner's.
+
+| Command | Driver | Settings |
+|---|---|---|
+| `--fsd` | v4 | `configs/battleroom-v4.toml`, what v4 was tested with |
+| `--fsd` without v4's files | planner | `configs/fsd.toml` |
+| `--fsd --strategist handwritten` | planner | `configs/fsd.toml` |
+| `--fsd --config FILE` | v4 if it can, else the planner | `FILE`, as written |
+
+Without `--config` the match starts at once and self-driving turns itself on: with `fsd.toml` in the
+first moment, with `battleroom-v4.toml` after the 20 s of AUTO, in which our robot stands still.
+
+**How good v4 is** has been measured only in this simulator, never on a real robot. In 180 pairs of
+whole matches, each pair with the same seed and place, it finished 19.1 points further ahead than a
+hand-written strategy that was told the same (95% interval 13.8 to 24.3). It won 174 of its 180
+matches, the hand-written strategy 164. That was with the settings of `battleroom-v4.toml` and an
+earlier version of this code. The hand-written strategy was that version's too, not today's planner.
+v4 has not been tested with the settings of `battleroom-boxes.toml`: the older field, a faster feed,
+exact shots and no delay.
 
 ### Game controllers
 
@@ -160,8 +188,8 @@ One TOML file sets everything. Anything left out keeps its default from
 | [`battleroom-boxes.toml`](configs/battleroom-boxes.toml) | Six robots drawn as boxes, run as on a real field |
 | [`battleroom.toml`](configs/battleroom.toml) | Six robots with CAD meshes and camera feeds |
 | [`boxes.toml`](configs/boxes.toml) | One robot drawn as a box, run as on a real field |
-| [`fsd.toml`](configs/fsd.toml) | What `--fsd` uses on its own |
-| [`battleroom-v4.toml`](configs/battleroom-v4.toml) | The field and the robot that `--strategist v4` was tested with, [see below](#a-robot-closer-to-the-real-one) |
+| [`fsd.toml`](configs/fsd.toml) | What `--fsd` uses on its own when the hand-written planner drives |
+| [`battleroom-v4.toml`](configs/battleroom-v4.toml) | What `--fsd` uses on its own when v4 drives: the field and the robot it was tested with, [see below](#a-robot-closer-to-the-real-one) |
 
 Settings you are most likely to change:
 
@@ -269,7 +297,7 @@ version 1), [docs/ground_truth/](docs/ground_truth/) for game and robot facts, a
 
 - **Field shapes.** On the default field the bumps are 1.335 m long instead of 1.128 m, the towers are
   solid blocks and a ball can score through the side of the hub. `field_file = "assets/field/rebuilt_2026_v2.toml"`
-  in a config gives the field with the official sizes. Self-driving is not adapted to it yet.
+  in a config gives the field with the official sizes, which `battleroom-v4.toml` uses.
 - **Rolling balls** slow down by damping instead of real rolling friction, which was about twice as
   slow to simulate. `fuel.condim = 6` turns on the real one.
 - **Climbing** is not simulated.

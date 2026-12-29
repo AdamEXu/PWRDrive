@@ -337,7 +337,7 @@ def test_a_live_recording_has_one_clock(drive):
 def test_a_recording_at_a_made_up_time_has_no_other_clock_in_it(tmp_path):
     out = tmp_path / "feed.wpilog"
     code = (f"import sys, scripts.record_fsd_feed as r; r.END_S = 0.4; "
-            f"sys.argv[1:] = [{str(out)!r}]; r.main()")  # fmt: skip
+            f"sys.argv[1:] = [{str(out)!r}, '--strategist', 'handwritten']; r.main()")  # fmt: skip
     subprocess.run([sys.executable, "-c", code], check=True, cwd=ROOT, capture_output=True)
     t = stamps(out)
     assert len(t) > 50 and t.min() == START_US and t.max() <= START_US + 400_000
