@@ -101,7 +101,7 @@ def test_a_match_in_mujoco_counts_the_balls_left_in_the_chutes():
     sim = MujocoMatch(config)
     sim.reset(poses, 1)
     before = sim.game.chute_n[0].copy()
-    assert before.min() > 0
-    sim.mujoco._fuel.chutes[1].pop()
     sim.step()
-    assert sim.game.chute_n[0].tolist() == [before[0], before[1] - 1]
+    left = sim.game.chute_n[0]
+    assert left.tolist() == [len(balls) for balls in sim.mujoco._fuel.chutes]
+    assert (left < before).all()
