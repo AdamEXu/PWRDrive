@@ -50,7 +50,7 @@ def shooter(sim: Sim, me: int) -> list[np.ndarray]:
     return [np.copy(getattr(s, k)[me]) for k in TOLD] + list(aimed)
 
 
-def runner(seed: int, folder: Path, ticks: int) -> tuple[dict, dict, dict]:
+def runner(seed: int, folder: Path, ticks: int | None) -> tuple[dict, dict, dict]:
     """The runner's row, its trace, and what else is compared."""
     log, seen = {}, {"state": [], "command": [], "shooter": [], "drives": [], "running": []}
 
@@ -98,7 +98,7 @@ def as_controls(command: list[np.ndarray], me: int) -> Controls:
     return c
 
 
-def check(seed: int, folder: Path = V4_FILES, ticks: int = 100_000) -> dict:
+def check(seed: int, folder: Path = V4_FILES, ticks: int | None = None) -> dict:
     me = seed % 6
     row, log, seen = runner(seed, folder, ticks)
     config = in_mujoco(me, FIELD)[0].sim.config
@@ -181,7 +181,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--files", type=Path, default=V4_FILES, help="with policy.npz and driver.npz")
     ap.add_argument("--seeds", type=int, nargs="+", required=True)
-    ap.add_argument("--ticks", type=int, default=100_000, help="play only the first ones")
+    ap.add_argument("--ticks", type=int, help="play only the first ones")
     args = ap.parse_args()
     bad = 0
     for seed in args.seeds:
