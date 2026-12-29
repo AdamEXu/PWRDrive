@@ -48,7 +48,7 @@ Game = namedtuple(
     "dwell dwell_by barred barred_by p0 v0 launched arrives returns shot_by counts at_hub "
     "strikes hub "
     # robots, as `core.intake` and `core.shooting` have them; perr: `believed`
-    "rate scatter refuse perr readied",
+    "rate scatter refuse perr readied gauged gauge",
 )
 Command = namedtuple("Command", "chassis intake extake shoot arm aim gated")
 Path = namedtuple("Path", "points way cum length")
@@ -1017,10 +1017,12 @@ def before(S, P, B, F, G, K, D, C, J, w, seen, cmd):
     _intake_tick(S, B, F, G, K, w, n, active, extake, on, seen)
     for i in range(n):
         G.fire_wait[w, i] = max(G.fire_wait[w, i] - 1, 0)
+        z, vx, vy, spin = B.pos[w, i, 2], B.vel[w, i, 0], B.vel[w, i, 1], B.spin[w, i, 2]
+        if G.gauged[w, i]:
+            z, vx, vy, spin = G.gauge[w, i]
         d, bearing, G.azimuth[w, i] = aim_at(
-            G, K, w, i, S.pose[w, i] + G.perr[w, i], B.pos[w, i, 2], B.vel[w, i, 0], B.vel[w, i, 1],
-            B.spin[w, i, 2], aim[i],
-        )  # fmt: skip
+            G, K, w, i, S.pose[w, i] + G.perr[w, i], z, vx, vy, spin, aim[i]
+        )
         if not waiting:
             _spin(G, K.shooter, K.launch, w, i, d, bearing)
     _flights(S, F, G, K, w)
