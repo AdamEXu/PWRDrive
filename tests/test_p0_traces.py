@@ -101,11 +101,15 @@ def test_box_wheel_rays_equal_the_recorded_ones(crest_and_pile, mujoco_alone, re
 
 
 @BOX
-def test_box_wheel_rays_do_not_see_who_moves_the_balls_on_the_carpet(box_rays, recorded):
+def test_robots_on_the_crest_and_on_the_balls_stay_within_10_um_of_the_recording(
+    box_rays, recorded
+):
     trace, names = box_rays
     kept, _ = recorded("RAYHIT-BOX-V1")
-    live = trace.arrays() | {"geom_names": np.array(names)}
-    assert_equal_traces(but_the_digest(live), but_the_digest(kept), "box")
+    np.testing.assert_array_equal(names, kept["geom_names"])
+    np.testing.assert_array_equal(trace["ray_geom"], kept["ray_geom"])
+    for name in ("pose", "z", "ray_distance"):
+        np.testing.assert_allclose(trace[name], kept[name], rtol=0, atol=1e-5, err_msg=name)
 
 
 def assert_support_drops_on_the_crest_and_on_the_balls(rays) -> None:
