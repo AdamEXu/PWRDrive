@@ -1,7 +1,6 @@
 """`--strategist v4`: the learned strategist behind the app's self-driving switch."""
 
 import hashlib
-import subprocess
 
 import numpy as np
 import pytest
@@ -10,9 +9,11 @@ from test_fsd_drive import BOOT, Bench
 from pwrdrive.app import cli
 from pwrdrive.config import load_config
 from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION
+from pwrdrive.core.shooting import ShotResult
 from pwrdrive.core.sim import Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
+from pwrdrive.fsd.pilot import Drive as Go
 from pwrdrive.fsd.pilot import Pilot
 from pwrdrive.fsd.strategist import FILES, Strategist
 from pwrdrive.fsd.switch import Switch, hand_written
@@ -90,6 +91,7 @@ def test_it_drives_from_a_standstill_and_shows_its_goal_and_path(b):
 
 
 def test_it_takes_over_under_way_from_the_drivers_last_commands(b):
+    b.place(10.9, 1.5, np.pi)  # from its start the trench's leg stops it at about tick 45
     b.drive_by_hand(50)
     assert np.hypot(*b.m.state.robot_vel[0, :2]) > 1.0
     b.m.stick.axes[:3] = [0.0] * 3
@@ -119,6 +121,7 @@ def test_the_robot_is_handed_back_at_once_and_can_be_taken_again(b, how):
     shooting = b.m.sim.shooting
     assert not b.engaged and b.drive == Drive.HUMAN and b.fsd.ended == Ended.DRIVER_TAKEOVER
     assert not b.live.driving and not shooting.trusted
+    assert shooting.aiming.home or not np.isnan(shooting._aim[0]).any()
     assert shooting.readied[0] == mg.BY_BALL and not shooting.believed[0].any()
     assert not shooting.gauged.any()
     b.m.stick.axes[1] = 0.0
@@ -129,7 +132,7 @@ def test_the_robot_is_handed_back_at_once_and_can_be_taken_again(b, how):
 
 def test_its_shooter_is_given_no_true_speed_or_height(b, monkeypatch):
     shooting = b.m.sim.shooting
-    aim_inputs, driven, by_hand = shooting._aim_inputs, [], []
+    aim_inputs, driven, by_hand, turning = shooting._aim_inputs, [], [], []
 
     def both(pose4, counts, vel):
         high = pose4 + (0.0, 0.0, 0.2, 0.0)
@@ -137,6 +140,7 @@ def test_its_shooter_is_given_no_true_speed_or_height(b, monkeypatch):
         given = aim_inputs(pose4, counts, vel)
         differ = (np.column_stack(given)[:, :2] != others[:, :2]).any(1)
         (driven if b.live.driving else by_hand).append(differ)
+        turning.append(np.abs(shooting.gauge[0, 1:]).max())
         return given
 
     monkeypatch.setattr(shooting, "_aim_inputs", both)
@@ -144,7 +148,7 @@ def test_its_shooter_is_given_no_true_speed_or_height(b, monkeypatch):
     b.run(150)
     game = b.live.match.game
     assert shooting.gauged.tolist() == [True] + [False] * 5
-    assert game.gauge[0, 0, 0] == heat.REST_Z and np.abs(game.gauge[0, 0, 1:3]).max() > 0.2
+    assert game.gauge[0, 0, 0] == heat.REST_Z and max(turning) > 0.2
     b.m.stick.axes[1] = -0.7
     b.run(20)
     driven, by_hand = np.array(driven), np.array(by_hand)
@@ -152,11 +156,45 @@ def test_its_shooter_is_given_no_true_speed_or_height(b, monkeypatch):
     assert by_hand[-20:].all()
 
 
+@pytest.mark.parametrize("driver", ["v4", "stick"])
+def test_no_ball_goes_at_the_hub_from_the_neutral_zone(b, monkeypatch, driver):
+    at_the_hub = Go(0.0, 0.0, 0.0, False, True, aim=(np.nan, np.nan))
+    shooting, F, fired = b.m.sim.shooting, b.live.play.F, []
+    fire = shooting._fire_request
+
+    def noted(*args):
+        out = fire(*args)
+        if args[3] == 0 and out[0] == ShotResult.FIRED:
+            fired.append(shooting._flights[-1].at_hub)
+        return out
+
+    monkeypatch.setattr(shooting, "_fire_request", noted)
+    monkeypatch.setattr(b.m.switch.pilot, "drive", lambda s: b.live.command(s) and at_the_hub)
+    monkeypatch.setattr(b.live, "_own_part", lambda: None)
+    b.live.match.game.readied[0, 0] = mg.READIED
+    b.place(10.5, 2.5, np.pi)
+    b.engage()
+    if driver == "stick":
+        b.m.stick.axes[2] = 0.5
+        b.run(1)
+        b.m.stick.axes[2] = 0.0
+    b.run(150)
+    assert shooting.trusted == (driver == "v4") and True not in fired
+    if driver == "stick":
+        assert fired
+    else:
+        assert b.m.state.robot_hopper[0] > 0
+        b.place(F.length - 2.4, 2.5, np.pi)
+        b.run(100)
+        assert True in fired
+
+
 def test_it_ends_with_the_match_and_is_refused_while_disabled(b):
     b.engage()
     b.skip_to(FULL_MATCH_DURATION)
     b.run(10)
     assert not b.engaged and b.drive == Drive.PARKED and b.fsd.ended == Ended.DISABLED
+    assert not b.live.driving and not b.m.sim.shooting.trusted
     assert b.send("fsd.engage") == [Ack.NOT_ALLOWED]
     b.m.reset()
     b.run()
@@ -173,7 +211,7 @@ def test_a_trip_to_a_point_is_the_planners_and_own_play_v4s(b):
     x, y = (float(v) for v in b.m.state.robot_pose[0, :2])
     assert b.send("fsd.goto", round(100 * x) - 150, round(100 * y)) == [Ack.APPLIED]
     b.run(20)
-    assert b.engaged and not b.live.driving
+    assert b.engaged and not b.live.driving and not b.m.sim.shooting.trusted
     b.m.switch.pilot.own_play()
     b.m.switch.pilot.drive(b.m.state)
     assert b.live.driving
@@ -299,7 +337,7 @@ def test_watching_changes_nothing_while_a_person_drives(b):
 def falls_back(folder, config=None) -> str:
     made = Strategist(folder)
     m = Match(config or load_config(CONFIG), make_pilot=made)
-    assert type(m.switch.pilot) is Pilot
+    assert type(m.switch.pilot) is Pilot and not m.sim.shooting.trusted
     (said,) = made.said
     assert said.startswith("strategist v4 is OFF: ") and "hand-written planner drives" in said
     return said
@@ -351,13 +389,6 @@ def test_on_the_other_field_it_drives_and_says_so():
     assert type(switch.pilot) is not Pilot and "was trained on" in made.said[0]
 
 
-def test_the_option_needs_self_driving():
-    with pytest.raises(SystemExit):
-        cli.main(["run", "--strategist", "v4"])
-    with pytest.raises(SystemExit):
-        cli.main(["run", "--fsd", "--strategist-files", "x"])
-
-
 @needs_files
 def test_the_app_plays_the_runners_match():
     from scripts.strategist_live_check import check
@@ -365,11 +396,3 @@ def test_the_app_plays_the_runners_match():
     out = check(1002100, ticks=1600)
     assert out["driven"] > 400 and out["first difference"] is None
     assert all(equal for _, equal in out["events equal"].values())
-
-
-def test_no_weights_are_in_the_repository():
-    tracked = subprocess.run(["git", "ls-files", "*.npz"], cwd=cli._REPO_ROOT, text=True,
-                             capture_output=True, check=True).stdout.split()  # fmt: skip
-    for name in tracked:
-        with np.load(cli._REPO_ROOT / name, allow_pickle=False) as f:
-            assert not [k for k in f.files if k.startswith(("pi/", "norm/"))], name

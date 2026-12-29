@@ -138,7 +138,7 @@ class Live:
         shooting, G = self.match.mujoco.shooting, self.match.game
         shooting.believed[i], shooting.readied[i] = G.perr[0, i], G.readied[0, i]
         shooting.gauged[i], shooting.gauge[i] = G.gauged[0, i], G.gauge[0, i]
-        shooting.trusted = True  # it was tested without the guard, and never broke G407
+        shooting.trusted = True  # it was tested without the guard on passes
         self.driving = True
         return c
 
