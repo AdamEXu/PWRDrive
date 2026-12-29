@@ -15,9 +15,16 @@ field (render/driver_view.py). Works headless too.
 
 from __future__ import annotations
 
+import os
+import sys
+
+if any(a.startswith("--strategist") for a in sys.argv[1:]):
+    # As v4 was tested. Read when numpy is loaded; the rest of the app keeps its own threads.
+    for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        os.environ[_name] = "1"
+
 import argparse
 import math
-import sys
 import tempfile
 from pathlib import Path
 
@@ -55,6 +62,7 @@ _MAX_PADS = 5
 _PERCEPTION_STATUS_SECS = 5.0
 
 
+V4_FILES = Path.home() / ".local/share/pwrdrive/strategist/v4"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # On-screen toast shown when meshes/feeds were requested (or auto-detected) but the CAD
@@ -918,6 +926,7 @@ def run_windowed(
     stick: StickReader | None = None,
     dash: bool = False,
     fsd: bool = False,
+    strategist: Path | None = None,
     robots_truth: bool = False,
 ) -> None:
     """Realtime 50 Hz loop with a pygame window: poll input, step physics, publish a
@@ -991,7 +1000,15 @@ def run_windowed(
     if fsd and human_robots:
         from pwrdrive.fsd.switch import Switch
 
-        self_driving = Switch(sim, human_robots[0])
+        if strategist is None:
+            self_driving = Switch(sim, human_robots[0])
+        else:
+            from pwrdrive.fsd.strategist import Strategist
+
+            print("strategist v4: loading; the first start compiles for minutes", flush=True)
+            v4 = Strategist(strategist)
+            self_driving = Switch(sim, human_robots[0], v4)
+            self_driving.said += v4.said
         self_driving.warm_up(state)
     if config.others.strength:
         Crew(config, config.seed)
@@ -1399,6 +1416,19 @@ def main(argv: list[str] | None = None) -> int:
         "match.practice_drive = false waits for M and for you",
     )
     run_p.add_argument(
+        "--strategist",
+        choices=("v4",),
+        help="with --fsd, the learned strategist drives instead of the hand-written planner. "
+        "configs/battleroom-v4.toml is the field and robot it was tested with",
+    )
+    run_p.add_argument(
+        "--strategist-files",
+        type=Path,
+        metavar="DIR",
+        help="the folder with its policy.npz and driver.npz, which are not published "
+        "(default: ~/.local/share/pwrdrive/strategist/v4)",
+    )
+    run_p.add_argument(
         "--others",
         type=float,
         metavar="STRENGTH",
@@ -1502,6 +1532,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.fsd and args.headless:
         parser.error("--fsd needs the window; without one use scripts.fsd_measure")
+    if args.strategist and not args.fsd:
+        parser.error("--strategist needs --fsd")
+    if args.strategist_files and not args.strategist:
+        parser.error("--strategist-files needs --strategist")
     if args.fsd and args.config is None:
         args.config = _REPO_ROOT / "configs" / "fsd.toml"
     config = load_config(args.config)
@@ -1575,6 +1609,7 @@ def main(argv: list[str] | None = None) -> int:
             stick=stick,
             dash=args.dash,
             fsd=args.fsd,
+            strategist=(args.strategist_files or V4_FILES) if args.strategist else None,
             robots_truth=args.robots_truth,
         )
     finally:

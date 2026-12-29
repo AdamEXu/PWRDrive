@@ -35,6 +35,12 @@ def command_part(S, B, G, C, scripted, others, V, FA, R, H, X, A, Z):
         raise ValueError("needs the drivers of pwrdrive.others")
     mo.look_part(0, 1, B, G, OV)
     part(0, 1, OF, OV, OQ, OC, scripted)
+    own_part(S, G, C, V, FA, R, H, X, A, Z)
+
+
+@ph.nb.njit(cache=True, nogil=True, error_model="numpy")
+def own_part(S, G, C, V, FA, R, H, X, A, Z):
+    """`command_part` where something else drives the other robots."""
     for i in range(S.n[0]):
         if A.drives[0, i]:
             C.chassis[0, i] = A.held[0, i]
@@ -97,7 +103,10 @@ class MujocoMatch(MatchSim):
         super().__init__(config, 1)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            self.mujoco = Sim(config)
+            self.show(Sim(config))
+
+    def show(self, sim: Sim) -> None:
+        self.mujoco, config = sim, sim.config
         self.seen = MujocoSim()
         self.seen.sim, self.seen.stand_z = self.mujoco, config.robot_params.robot_height / 2.0
         self.seen._touchable()
@@ -197,6 +206,11 @@ class MujocoInterface(Interface):
                          self.V, self.F, self.R, self.heat, self.tracks, self.brain,
                          self.stats)  # fmt: skip
             s.step()
-            judge_part(s.state, s.motor, s.bots, s.balls, s.game, s.rules, s.command, s.fouls, was,
-                       vel, self.V, self.F, self.K, self.R, self.heat, self.sight, self.tracks,
-                       self.brain, self.stats)  # fmt: skip
+            self.judge(was, vel)
+
+    def judge(self, was, vel) -> None:
+        """After a tick: `was` and `vel`, every robot's pose and velocity before it."""
+        s = self.sim
+        judge_part(s.state, s.motor, s.bots, s.balls, s.game, s.rules, s.command, s.fouls, was,
+                   vel, self.V, self.F, self.K, self.R, self.heat, self.sight, self.tracks,
+                   self.brain, self.stats)  # fmt: skip

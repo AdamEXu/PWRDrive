@@ -214,6 +214,7 @@ class ShootingSystem:
                 hx, hy, hz = e["half"]
                 self._solid_boxes.append((float(cx), float(cy), float(hx), float(hy), 2.0 * hz))
 
+        self.trusted = False  # `legal_robot` is driven by what keeps to the rules by itself
         self._model: mujoco.MjModel | None = None
         self._roofs: list[tuple[float, float, float, float]] = []
         self._legal = self._sc.legal_robot
@@ -250,7 +251,7 @@ class ShootingSystem:
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
         self._aim = np.full((self._n, 2), np.nan)
-        self.aiming = Aiming()
+        self.aiming, self.trusted = Aiming(), False
         self.believed[:], self.readied[:], self.gauged[:] = 0.0, BY_BALL, False
         self.shooter.reset()
 
@@ -345,6 +346,9 @@ class ShootingSystem:
     def _aim_legally(self, pose4: np.ndarray, vel: np.ndarray | None) -> None:
         """Outside its zone `legal_robot` aims a pass, unless it was given a point to aim at."""
         i, p = self._legal, self._passes
+        if self.trusted:
+            self.aiming = Aiming(self._home(pose4, vel))
+            return
         x, y = (float(v) for v in pose4[i, :2])
         home, to, blocked = self._home(pose4, vel), p.landing(x, y), ""
         if np.isnan(self._aim[i, 0]) and not home:
@@ -359,7 +363,7 @@ class ShootingSystem:
     def _strays(self, robot: int, p0: np.ndarray, v0: np.ndarray) -> bool:
         """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
         there."""
-        if robot != self._legal or self.aiming.home:
+        if robot != self._legal or self.aiming.home or self.trusted:
             return False
         down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
         if down is None:
@@ -441,7 +445,7 @@ class ShootingSystem:
         if self._legal is not None:
             shot, now = self._shots[self._legal], self.aiming
             blocked = now.blocked
-            if not (now.home or blocked):
+            if not (now.home or blocked or self.trusted):
                 if shot.why == aiming.TOO_FAR and shot.miss > PASS_SHORT:
                     blocked = "far"
                 elif shot.why == aiming.TOO_CLOSE and shot.miss > PASS_LONG:
