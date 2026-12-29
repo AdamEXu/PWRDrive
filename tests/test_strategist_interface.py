@@ -392,3 +392,21 @@ def test_the_config_of_a_match_is_that_of_the_robots_we_have(seats):
     assert poses.shape == (6, 3) and sim.others is not None
     assert config.field_file.stem == f"rebuilt_{FIELD}"
     assert config.our_intake.turret_feed == pytest.approx(SHOTS_PER_S * config.fuel.diameter)
+
+
+@pytest.mark.parametrize("fuel", ["map", "list"])
+def test_a_match_that_starts_again_changes_nothing_in_the_others(config, fuel):
+    sim = MatchSim(config, 2, threads=1)
+    play = Interface(sim, LEARNERS, sensing="real", fuel=fuel)
+    start(play, np.array([1, 2]))
+    play.play(sk.DECISION)
+    play.sense()
+    play.look()
+    knows = [a for a in (*play.heat, *play.sight, *play.tracks, *play.brain, play.V)
+             if isinstance(a, np.ndarray) and a.shape[:1] == (2,)]  # fmt: skip
+    before = [a[1].tobytes() for a in knows]
+    first = np.array([True, False])
+    sim.reset(POSES, np.array([3]), first)
+    sim.start(first)
+    play.reset(first)
+    assert [a[1].tobytes() for a in knows] == before

@@ -19,7 +19,7 @@ from pwrdrive.simref.scenario import Robot
 from pwrdrive.strategist import heat
 from pwrdrive.strategist.interface import Interface
 from pwrdrive.strategist.mujoco_match import MujocoInterface, MujocoMatch
-from pwrdrive.strategist.setup import FIELD
+from pwrdrive.strategist.setup import FIELD, config_for
 
 HOME = np.array([2.4, 3.0, 0.3])
 BOX = pytest.mark.build("box")
@@ -93,3 +93,15 @@ def test_in_both_a_strategists_shooter_is_told_what_its_robot_estimates():
             np.testing.assert_array_equal(sim.mujoco.shooting.gauge, was)
             assert sim.mujoco.shooting.gauged.all()
     np.testing.assert_allclose(*told, atol=0.01)
+
+
+@pytest.mark.build("box")
+def test_a_match_in_mujoco_counts_the_balls_left_in_the_chutes():
+    config, poses = config_for((0,))
+    sim = MujocoMatch(config)
+    sim.reset(poses, 1)
+    before = sim.game.chute_n[0].copy()
+    assert before.min() > 0
+    sim.mujoco._fuel.chutes[1].pop()
+    sim.step()
+    assert sim.game.chute_n[0].tolist() == [before[0], before[1] - 1]

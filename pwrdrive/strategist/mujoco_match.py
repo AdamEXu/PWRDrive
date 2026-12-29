@@ -169,6 +169,7 @@ class MujocoMatch(MatchSim):
                 G.counts[0, b], G.at_hub[0, b] = fl.score, fl.at_hub
                 G.p0[0, b], G.v0[0, b] = fl.p0, fl.v0
 
+        G.chute_n[0] = [len(balls) for balls in sim._fuel.chutes]
         self.copy_impacts()
 
     def copy_impacts(self) -> None:

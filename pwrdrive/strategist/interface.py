@@ -263,7 +263,7 @@ class Interface:
             self.heat.load[at] = G.path_n[at]
         tracks.forget(self.tracks, at, self.rng)
         self.sense(which, True)
-        self.look()
+        self.look(which)
 
     def engage(self, robot: int, world: int = 0, drives: bool = True, fuels: bool = True) -> None:
         """Hands a robot that stands still over, in the middle of a match. What it knows stays as it
@@ -356,17 +356,17 @@ class Interface:
         self.sim._each(sk.sense_part, self.sim.state, self.sim.game, self.V, self.K,
                        self.tracks, self.brain, which, first)  # fmt: skip
 
-    def look(self) -> None:
-        """Every learner's cameras, once a decision."""
-        s = self.sim
+    def look(self, which=None) -> None:
+        """Every learner's cameras, once a decision, in the worlds `which` (all)."""
+        s, who = self.sim, self.brain.learns
+        if which is not None:
+            who = who & np.asarray(which, bool)[:, None]
         if self.heat.on[0]:
             s._each(heat.look_part, s.state, s.bots, s.body, s.balls, s.game, self.heat,
                     self.tracks, self.V, self.F, self.brain, bool(self.arena.pose_error),
-                    sk.DECISION * mg.TICK,
-                    self.brain.learns)  # fmt: skip
+                    sk.DECISION * mg.TICK, who)  # fmt: skip
         elif self.sight.on[0]:
-            s._each(sight.look_part, s.state, s.bots, s.body, s.balls, s.game, self.sight,
-                    self.brain.learns)  # fmt: skip
+            s._each(sight.look_part, s.state, s.bots, s.body, s.balls, s.game, self.sight, who)
 
     def masks(self) -> tuple[np.ndarray, np.ndarray]:
         s = self.sim
