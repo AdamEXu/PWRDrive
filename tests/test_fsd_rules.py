@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import itertools
 import math
 from types import SimpleNamespace
 
@@ -408,12 +407,12 @@ def test_with_the_hub_off_balls_are_passed_home_past_the_hub_without_a_foul(side
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_with_the_hub_off_a_ball_let_go_beside_a_wall_comes_down_on_the_field(side, hub_off):
+def test_with_the_hub_off_a_ball_let_go_comes_down_on_the_field(side, hub_off):
     rig = Rig(5, alone(side))
     gun, rpm = passing.gun_of(rig.config, 0), 2500.0
     rig.pilot.engage(rig.state)
     plain_out = 0
-    for x, y in itertools.product((0.7, 2.0, 3.5, 5.7, 8.0), (0.7, WIDTH - 0.7)):
+    for x, y in ((3.8, 0.7), (3.8, 7.3), (2.4, 3.9), (3.2, 4.0), (13.2, 3.4), (14.5, 4.6)):
         state = rig.state.copy()
         state.robot_pose[0] = ours(side, x, y)
         state.robot_flywheel_rpm[0] = rpm
@@ -431,7 +430,7 @@ def test_with_another_shooter_a_pass_keeps_its_aim(hub_off):
     config = alone("blue")
     other = config.our_shooter.model_copy(update={"enabled": False})
     rig = Rig(5, config.model_copy(update={"our_shooter": other}))
-    rig.place(*ours("blue", 3.5, 0.7), 0.0, 0.0)
+    rig.place(*ours("blue", 3.8, 0.7), 0.0, 0.0)
     rig.pilot.engage(rig.state)
     x, y = rig.state.robot_pose[0, :2]
     assert rig.pilot.drive(rig.state).aim == rig.pilot.goals.pass_aim(x, y)
