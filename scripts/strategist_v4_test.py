@@ -48,6 +48,13 @@ def drives_through(path) -> bool:
     return bool((mean == 0.0).all() and np.allclose(std, GOAL_STD))
 
 
+def check_policy(path, field: str) -> None:
+    """Ends the program unless the policy was trained with what the robots are told here, on
+    `field` or on the usual one: how it does on a field it does not know can be tested too."""
+    found, here = net.stamp_of(path), told_here(field)
+    stamp.check(found, here if found == here else told_here(), path)
+
+
 def code(root: Path = ROOT) -> dict:
     """The commit that plays, and whether its files were changed since."""
 
@@ -97,7 +104,7 @@ def main(argv=None) -> None:
         raise SystemExit(f"pwrdrive is not that of {ROOT}: the commit would be wrong")
     if not drives_through(a.driver):
         raise SystemExit(f"{a.driver} is not told of goals to drive through")
-    stamp.check(net.stamp_of(a.policy), told_here(), a.policy)
+    check_policy(a.policy, a.field)
     setup = SETUPS["real"]
     about = code() | {
         "sim": a.where, "shots": a.shots, "field": a.field,

@@ -95,6 +95,18 @@ def test_a_driver_that_stops_at_its_goals_is_refused(files, tmp_path):
     assert not runner.drives_through(tmp_path / "other.npz")
 
 
+def test_a_policy_may_be_from_the_field_it_plays_on_or_from_the_usual_one(files, tmp_path):
+    other = tmp_path / "other.npz"
+    net.save(other, {}, stamp=ex.told_here("2026"))
+    for path, field in ((files[0], "2026_v2"), (files[0], "2026"), (other, "2026")):
+        runner.check_policy(path, field)
+    with pytest.raises(SystemExit):
+        runner.check_policy(other, "2026_v2")
+    net.save(other, {}, stamp=ex.told_here() | {"fuel": "list"})
+    with pytest.raises(SystemExit):
+        runner.check_policy(other, "2026_v2")
+
+
 def test_a_match_names_its_commit_and_changed_code(tmp_path):
     git = lambda *a: subprocess.run(["git", "-C", tmp_path, *a], check=True, capture_output=True)  # noqa: E731
     (tmp_path / "pwrdrive").mkdir()
