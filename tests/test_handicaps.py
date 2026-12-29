@@ -98,7 +98,7 @@ def test_bad_values_are_refused_and_named(tmp_path, capsys, line, said):
     path.write_text(f"[handicaps]\n{line}\n")
     with pytest.raises(ValidationError, match=re.escape(said)):
         load_config(path)
-    assert cli.main(["run", "--headless", "--frames", "1", "--config", str(path)]) == 2
+    assert cli.main(["run", "--headless", "--frames", "1", "--config", str(path)]) == 1
     err = capsys.readouterr().err
     assert str(path) in err and f"handicaps.{line.split()[0]}" in err and said in err
 
@@ -109,3 +109,9 @@ def test_they_are_refused_where_no_robot_is_ours(tmp_path, line):
     path.write_text(f"[our_intake]\nenabled = false\n[handicaps]\n{line}\n")
     with pytest.raises(ValidationError, match="no robot has it"):
         load_config(path)
+
+
+def test_a_robot_of_ours_that_stores_balls_can_have_them(config):
+    ours = config.robots[0].model_copy(update={"stores_balls": True})
+    dump = {"robots": (ours,), "handicaps": {"refuse": 0.1, "delay_ticks": 3}}
+    assert Config(**dump).handicaps == HandicapsConfig(refuse=0.1, delay_ticks=3)

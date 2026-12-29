@@ -1930,7 +1930,7 @@ class Config(BaseModel):
     @model_validator(mode="after")
     def _validate_handicaps(self) -> Config:
         h = self.handicaps
-        ours = any(self.has_our_intake(i) for i in range(self.num_robots))
+        ours = any(self.our_intake.on(i) for i in range(self.num_robots))
         if (h.refuse or h.delay_ticks) and not ours:
             raise ValueError(
                 "handicaps.refuse and handicaps.delay_ticks are for a robot with our intake, and "

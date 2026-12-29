@@ -1543,7 +1543,7 @@ def main(argv: list[str] | None = None) -> int:
         config = load_config(args.config)
     except ValidationError as exc:
         print(f"error: {args.config}: {exc}", file=sys.stderr)
-        return 2
+        return 1
     if args.others is not None:
         if not 0.0 <= args.others <= 1.0:
             parser.error("--others takes a number from 0 to 1")
