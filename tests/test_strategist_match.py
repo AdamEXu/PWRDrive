@@ -11,6 +11,7 @@ import pytest
 from pwrdrive.learned_driving.arena_policy import EGO_SIZE, ENTITY_WIDTH, TRACK_FEATURES, WIDTHS
 from pwrdrive.learned_driving.policy import CONTEXT
 from pwrdrive.sim2d import match_game as mg
+from pwrdrive.sim2d import match_physics as mp
 from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist import net, stamp
 from pwrdrive.strategist.interface import Interface
@@ -66,6 +67,32 @@ def test_a_seed_is_played_the_same_way_twice(files, where, arm):
     row = rows[0]
     assert (row["arm"], row["me"], row["setup"]) == (arm, me, "real")
     assert row["sensors"] == stamp.tag(ex.told_here()) and (row["choices"] > 5) == (arm == ex.V4)
+
+
+def test_the_last_ball_that_can_score_counts_and_nothing_else_does_after_the_end():
+    me, end, last, seen = SEEDS[0] % 6, 8150, 8299, {}
+
+    class Late(Interface):
+        def play(self, ticks):
+            G, F, t = self.sim.game, self.sim.balls, int(self.sim.game.tick[0])
+            if t == end:
+                seen.update(ex.counted(self, me))
+            if t == end + 10:
+                G.damage[0, me] = 1.0
+                for k in ("bumped", "scraped", "struck", "crashed"):
+                    getattr(self.stats, k)[0, me] += 9
+            if t == last:
+                seen["fuel"] = int(G.fuel_teleop[0].sum())
+                F.state[0, 0], G.arrives[0, 0], G.counts[0, 0] = mp.FLYING, last, True
+            super().play(ticks)
+            seen["ticks"] = t + 1
+
+    row = ex.play(SEEDS[0], base=Late)
+    G = ex.in_2d(me, ex.FIELD)[0].sim.game
+    assert seen.pop("ticks") == last + 1
+    assert int(G.fuel_teleop[0].sum()) == seen.pop("fuel") + 1
+    assert row["ours"] + row["theirs"] == int((G.fuel_auto + G.fuel_teleop)[0].sum())
+    assert {k: row[k] for k in seen} == seen and row["until"] == 163.0
 
 
 def test_the_robot_of_a_match_shoots_as_fast_as_asked():
