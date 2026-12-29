@@ -139,6 +139,9 @@ is doing and why.*
 | `--fsd --strategist handwritten` | planner | `configs/fsd.toml` |
 | `--fsd --config FILE` | v4 if it can, else the planner | `FILE`, as written |
 
+To press M yourself and drive with the stick on the settings v4 was tested with, use
+`--config configs/battleroom-v4.toml --flightstick --dash --fsd`.
+
 Without `--config` the match starts at once and self-driving turns itself on: with `fsd.toml` in the
 first moment, with `battleroom-v4.toml` after the 20 s of AUTO, in which our robot stands still.
 
