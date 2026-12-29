@@ -161,7 +161,7 @@ One TOML file sets everything. Anything left out keeps its default from
 | [`battleroom.toml`](configs/battleroom.toml) | Six robots with CAD meshes and camera feeds |
 | [`boxes.toml`](configs/boxes.toml) | One robot drawn as a box, run as on a real field |
 | [`fsd.toml`](configs/fsd.toml) | What `--fsd` uses on its own |
-| [`battleroom-v4.toml`](configs/battleroom-v4.toml) | The field and feed rate that `--strategist v4` was tested with |
+| [`battleroom-v4.toml`](configs/battleroom-v4.toml) | The field and the robot that `--strategist v4` was tested with, [see below](#a-robot-closer-to-the-real-one) |
 
 Settings you are most likely to change:
 
@@ -175,6 +175,15 @@ Settings you are most likely to change:
 | `[robot_params]` | `mass`, `wheel_cof` | Weight and grip, which decide pushing |
 | `[fuel]` | `restitution`, `linear_damping`, `preload` | Bounce, rolling, and balls at the start (at most 3 fit in a robot) |
 | `[render]` | `meshes`, `feeds_on`, `feed_fps` | CAD meshes and camera feeds. If `meshes` is not set, it is on when the mesh cache exists |
+
+### A robot closer to the real one
+
+By default our robot shoots exactly where it aims, takes in every ball and answers the stick within
+20 ms. `configs/battleroom-v4.toml` makes it more like a real one: 2.5 balls a second, scattered
+shots (those of the other five robots too), one ball in ten bouncing off the intake, and 60 ms from
+a command to the wheels. This is the robot that v4 was tested with. It is the same whoever drives,
+so the robot also follows your stick 40 ms later than with the other files. The settings are
+`[our_intake] turret_feed` and `[handicaps]`; every other file leaves `[handicaps]` off.
 
 ## Recording and replay
 
