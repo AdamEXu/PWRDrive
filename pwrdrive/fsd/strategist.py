@@ -64,6 +64,8 @@ class Strategist:
             raise Unusable(f"it knows matches of {ROBOTS} robots, not {len(config.robots)}")
         if not config.has_our_intake(robot):
             raise Unusable(f"robot {robot} is not ours (our_intake.robot)")
+        if not config.our_shooter.on(robot):
+            raise Unusable(f"robot {robot} has not our shooter (our_shooter.enabled)")
         policy, driver = self._checked()
         from pwrdrive.strategist import net, stamp
         from pwrdrive.strategist.live import Live

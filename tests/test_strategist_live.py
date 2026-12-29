@@ -9,7 +9,7 @@ from test_fsd_drive import BOOT, Bench
 from pwrdrive.app import cli
 from pwrdrive.config import load_config
 from pwrdrive.core.match import AUTO_DURATION, FULL_MATCH_DURATION
-from pwrdrive.core.shooting import ShotResult
+from pwrdrive.core.shooting import Aiming, ShotResult
 from pwrdrive.core.sim import Sim
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
@@ -187,6 +187,19 @@ def test_no_ball_goes_at_the_hub_from_the_neutral_zone(b, monkeypatch, driver):
         b.place(F.length - 2.4, 2.5, np.pi)
         b.run(100)
         assert True in fired
+
+
+@pytest.mark.parametrize("off, held", [(0.0, True), (0.56, True), (0.9, False)])
+def test_a_pass_that_would_drop_into_our_hub_is_held_back(b, off, held):
+    shooting = b.m.sim.shooting
+    hub = np.array(shooting._field.hub_opening_center("red", shooting._sc.hub_opening_z))
+    p0, v0 = np.array([10.0, hub[1], 0.6]), np.array([0.0, 0.0, 7.0])
+    t = (v0[2] + np.sqrt(v0[2] ** 2 - 2 * 9.81 * (hub[2] - p0[2]))) / 9.81
+    v0[:2] = (hub[:2] + (off, 0.0) - p0[:2]) / t
+    pose4 = np.tile((10.0, hub[1], 0.25, 0.0), (6, 1))
+    shooting.trusted, shooting.aiming = True, Aiming(False)
+    shooting._aim[0] = 14.0, 2.0
+    assert shooting._strays(0, pose4, p0, v0, hub) == held
 
 
 def test_it_ends_with_the_match_and_is_refused_while_disabled(b):
@@ -379,6 +392,14 @@ def test_a_match_it_does_not_know_is_the_planners():
     config = load_config(CONFIG)
     fewer = config.model_copy(update={"robots": config.robots[:4]})
     assert "6 robots, not 4" in falls_back(cli.V4_FILES, fewer)
+
+
+@needs_files
+def test_a_robot_without_our_shooter_is_the_planners():
+    config = load_config(CONFIG)
+    old = config.our_shooter.model_copy(update={"enabled": False})
+    said = falls_back(cli.V4_FILES, config.model_copy(update={"our_shooter": old}))
+    assert "our_shooter.enabled" in said
 
 
 @needs_files

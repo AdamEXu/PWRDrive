@@ -12,12 +12,18 @@ where the app lets go of the robot.
 
 from __future__ import annotations
 
+import os
+
+if __name__ == "__main__":  # a match depends on the threads, which are read on import
+    for _k in ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+               "VECLIB_MAXIMUM_THREADS"):  # fmt: skip
+        os.environ[_k] = "1"
+
 import argparse
 import copy
 import functools
 import hashlib
 import math
-import os
 import time
 import warnings
 from collections import deque
@@ -193,8 +199,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    for k in ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
-              "VECLIB_MAXIMUM_THREADS"):  # fmt: skip
-        if os.environ.get(k) != "1":
-            raise SystemExit(f"set {k}=1: a match depends on it")
     raise SystemExit(main())

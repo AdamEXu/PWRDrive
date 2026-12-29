@@ -364,6 +364,15 @@ class ShootingSystem:
         aim = self._aim[robot]
         return bool(np.isnan(aim[0]) or np.hypot(*(aim - hub[:2])) < AT_HUB_M)
 
+    def _goes_in(self, p0: np.ndarray, v0: np.ndarray, hub):
+        """`ballistics.opening_pass`, with the opening's real shape where the field has it."""
+        passes, t, off = ballistics.opening_pass(
+            p0, v0, (hub[0], hub[1]), float(hub[2]), self._sc.opening_radius
+        )
+        if self._flat:
+            passes = off is not None and bool(strikes.in_hexagon(off[0], off[1], self._flat))
+        return passes, t, off
+
     def _strays(self, robot: int, pose4: np.ndarray, p0: np.ndarray, v0: np.ndarray, hub) -> bool:
         """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
         there; of a `trusted` robot, whether it is a shot at the hub from outside the zone."""
@@ -372,8 +381,7 @@ class ShootingSystem:
         if self.trusted:
             if self._bumper_in_alliance_zone(pose4, robot):
                 return False
-            goes_in = ballistics.opening_pass(p0, v0, hub[:2], hub[2], self._sc.opening_radius)[0]
-            return bool(goes_in) or self._at_hub(robot, hub)
+            return self._at_hub(robot, hub) or self._goes_in(p0, v0, hub)[0]
         down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
         if down is None:
             return True
@@ -757,12 +765,9 @@ class ShootingSystem:
         self._cooldown[robot] = self._cooldown_ticks
         self.shooter.on_shot(robot)
 
-        passes, t_open, off = ballistics.opening_pass(
-            p0, v0, (opening[0], opening[1]), float(opening[2]), self._sc.opening_radius
-        )
+        passes, t_open, off = self._goes_in(p0, v0, opening)
         strike_t = -1.0
         if self._flat:
-            passes = off is not None and bool(strikes.in_hexagon(off[0], off[1], self._flat))
             lid = strikes.LIDS[self._alliance_name[robot]] if passes else -1
             strike_t = strikes.arc_strike(
                 self._parts, *p0, *v0, self._radius, lid, TICK_DT, self._sc.handoff_z
