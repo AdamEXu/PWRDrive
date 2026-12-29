@@ -84,7 +84,7 @@ import numpy as np
 from pwrdrive.config.models import Alliance as ConfigAlliance
 from pwrdrive.config.models import Config, ConfigError, EventTierName, MatchRules
 from pwrdrive.config.models import ControlSource as ControlSourceKind
-from pwrdrive.core import fouls
+from pwrdrive.core import carpet, fouls
 from pwrdrive.core.drivetrain import SwerveDrivetrain
 from pwrdrive.core.field_plan import trench_legs
 from pwrdrive.core.fuel import FuelSystem
@@ -428,6 +428,7 @@ class Sim:
         self._shooting = ShootingSystem(config, self._fuel, self._field)
 
         self._fast: Substeps | None = None  # from the first reset on
+        self._carpet: carpet.Carpet | None = None
 
         # Per-robot scoring alliance + config-alliance name (for chute policy / HUD).
         self._robot_alliance: list[Alliance] = [
@@ -790,10 +791,16 @@ class Sim:
         else:
             self._shooting.arm(self._robot_pose4(), self._fuel.hopper_counts())
         self._update_visual_joints()
+        if self._carpet is None and not carpet.why_not(self._model, self._fuel, self._body_ids):
+            self._carpet = carpet.Carpet(
+                self._model, self._data, self._fuel, self._body_ids, self._qpos_adr
+            )
         if self._fast is None and not why_not(self._drivetrain) and Substeps.readable(self._data):
             ours = self._intake.ours.values()
             struck = self._watched_arms, self._hits, self._hits_n
-            self._fast = Substeps(self._model, self._data, self._drivetrain, ours, struck)
+            self._fast = Substeps(
+                self._model, self._data, self._drivetrain, ours, struck, self._carpet
+            )
             self._fast.run(self._last_controls, self._dt, 0)  # compiles
         st = self.state()
         # The estimator starts on truth: odometry is zeroed at the start of a match, so its
@@ -1127,7 +1134,11 @@ class Sim:
             else:
                 self._drivetrain.apply_substep(self._data, effective, self._dt)
                 self._intake.apply_substep(self._data, self._dt)
+            if self._carpet is not None:
+                self._carpet.before()
             mujoco.mj_step(self._model, self._data)
+            if self._carpet is not None:
+                self._carpet.after()
             if not self._old:
                 self._note_hits()
 

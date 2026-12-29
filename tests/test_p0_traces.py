@@ -19,6 +19,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import capture_p0_traces as p0  # noqa: E402
 
+from pwrdrive.core import carpet  # noqa: E402
+
 BOX = pytest.mark.build("box")
 CAD = pytest.mark.build("cad")
 BOTH = pytest.mark.build("box", "cad")
@@ -49,6 +51,16 @@ def assert_equal_traces(live: dict[str, np.ndarray], kept: dict[str, np.ndarray]
     first = {n: p0.first_difference(kept[n], live[n]) for n in kept}
     wrong = sorted((t, n) for n, t in first.items() if t is not None)
     assert not wrong, f"the {build} build left the trace of a22e8e9 at (tick, value): {wrong}"
+
+
+@pytest.fixture
+def mujoco_alone(monkeypatch):
+    """`core.carpet` moves balls as MuJoCo does only to rounding, which the state's digest sees."""
+    monkeypatch.setattr(carpet, "why_not", lambda *_: "MuJoCo takes every ball")
+
+
+def but_the_digest(trace: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    return {k: v for k, v in trace.items() if k != "state_digest"}
 
 
 # --- what is under the wheels ---------------------------------------------------------------
@@ -82,10 +94,22 @@ def standing(trace) -> tuple[np.ndarray, np.ndarray]:
 
 
 @BOX
-def test_box_wheel_rays_equal_the_recorded_ones(box_rays, recorded):
-    trace, names = box_rays
+def test_box_wheel_rays_equal_the_recorded_ones(crest_and_pile, mujoco_alone, recorded):
+    trace, names = p0.play_with_rays(crest_and_pile, "box")
     kept, _ = recorded("RAYHIT-BOX-V1")
     assert_equal_traces(trace.arrays() | {"geom_names": np.array(names)}, kept, "box")
+
+
+@BOX
+def test_robots_on_the_crest_and_on_the_balls_stay_within_10_um_of_the_recording(
+    box_rays, recorded
+):
+    trace, names = box_rays
+    kept, _ = recorded("RAYHIT-BOX-V1")
+    np.testing.assert_array_equal(names, kept["geom_names"])
+    np.testing.assert_array_equal(trace["ray_geom"], kept["ray_geom"])
+    for name in ("pose", "z", "ray_distance"):
+        np.testing.assert_allclose(trace[name], kept[name], rtol=0, atol=1e-5, err_msg=name)
 
 
 def assert_support_drops_on_the_crest_and_on_the_balls(rays) -> None:
@@ -270,7 +294,7 @@ BUMP = p0.load_cases("p0_bump_outcomes")
     ],
     ids=["top_0p5", "top_1p0", "top_2p0", "top_3p5", "bottom_1p0", "bottom_3p5"],
 )
-def test_a_bump_crossing_ends_as_recorded(case, commanded, outcome, recorded):
+def test_a_bump_crossing_ends_as_recorded(case, commanded, outcome, recorded, request):
     kept, about = recorded("BUMP-OUTCOMES-V1", f"{case}/")
     stimulus = about["cases"][case]["controls"]
     trace = p0.play_bump(BUMP[case], stimulus)
@@ -280,7 +304,9 @@ def test_a_bump_crossing_ends_as_recorded(case, commanded, outcome, recorded):
     assert np.abs(applied - [commanded, 0, 0]).max() < 1e-4
     top = case.startswith("top")
     assert trace["wrist"][60:, 0].min() > 0.175 if top else trace["wrist"].max() < 0.01
-    assert_equal_traces(trace.arrays(), kept, "box")
+    assert_equal_traces(but_the_digest(trace.arrays()), but_the_digest(kept), "box")
+    request.getfixturevalue("mujoco_alone")
+    assert_equal_traces(p0.play_bump(BUMP[case], stimulus).arrays(), kept, "box")
 
 
 def test_the_flightstick_still_turns_the_stored_reports_into_the_stored_controls(p0_fixture):

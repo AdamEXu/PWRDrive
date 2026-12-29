@@ -13,7 +13,6 @@ import ctypes
 import functools
 import math
 from collections.abc import Iterable
-from pathlib import Path
 
 import llvmlite.binding as llvm
 import mujoco
@@ -23,6 +22,7 @@ from numba import types
 from numba.extending import intrinsic
 
 from pwrdrive.core import drivetrain
+from pwrdrive.core.carpet import Carpet, land, lift
 from pwrdrive.core.drivetrain import (
     _EPS_V,
     _MIN_GROUND_NZ,
@@ -32,7 +32,7 @@ from pwrdrive.core.drivetrain import (
     _TREAD_TOUCH,
     SwerveDrivetrain,
 )
-from pwrdrive.core.exact import fma, njit, python_hypot, sin
+from pwrdrive.core.exact import fma, mujoco_library, njit, python_hypot, sin
 from pwrdrive.core.model import our_roller_pose
 from pwrdrive.core.our_intake import OurIntake
 from pwrdrive.jit_cache import nb
@@ -76,14 +76,8 @@ CONTACT = np.dtype({
 _NCON, _CONTACTS, _EFC = (_layout("mjData")[0][k] for k in ("ncon", "contact", "efc_force"))
 
 
-def _library() -> ctypes.CDLL:
-    """The MuJoCo library Python's own bindings have loaded."""
-    here = Path(mujoco.__file__).parent
-    return ctypes.CDLL(str(next(p for p in here.glob("libmujoco*") if p.is_file())))
-
-
 for _name in ("mj_step", "mj_ray", "mju_rotVecQuat", "mju_quat2Mat"):
-    llvm.add_symbol(_name, ctypes.cast(getattr(_library(), _name), ctypes.c_void_p).value)
+    llvm.add_symbol(_name, ctypes.cast(getattr(mujoco_library(), _name), ctypes.c_void_p).value)
 
 _P = types.voidptr
 _mj_step = types.ExternalFunction("mj_step", types.void(_P, _P))
@@ -555,7 +549,7 @@ def _minus(a, b):
 
 @njit
 def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
-         total, touched, probes, struck):  # fmt: skip
+         total, touched, probes, struck, carpet):  # fmt: skip
     ncon = nb.carray(_pointer(data + _NCON), (1,), np.int32)
     at = nb.carray(_pointer(data + _CONTACTS), (1,), np.int64)
     efc_at = nb.carray(_pointer(data + _EFC), (1,), np.int64)
@@ -581,7 +575,11 @@ def _run(model, data, steps, move, first, dt, d, c, geoms, drive, roller, state,
                     ball_bodies, speed[i : i + 1], pushed[i], qpos, qvel, xipos,
                     applied)  # fmt: skip
         if move:
+            if carpet is not None:
+                lift(*carpet)
             _mj_step(m, p)
+            if carpet is not None:
+                land(*carpet)
             con = nb.carray(_pointer(at[0]), (ncon[0],), CONTACT)
             efc = nb.carray(_pointer(efc_at[0]), (1 << 30,), np.float64)
             _note_hits(con, efc, d.pyramidal, dt, *struck)
@@ -613,9 +611,10 @@ class Substeps:
     where the reference keeps it, so either can take the next tick."""
 
     def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, drive: SwerveDrivetrain,
-                 ours: Iterable[OurIntake], struck: tuple):  # fmt: skip
+                 ours: Iterable[OurIntake], struck: tuple, carpet: Carpet | None):  # fmt: skip
         self.struck = struck
         self.model, self.data, self.drive, self.ours = model, data, drive, tuple(ours)
+        self.carpet = carpet
         self.bodies = np.array(drive._body_ids, np.int64)
         self.dofs = np.array(drive._dof_adr, np.int64)
         self.geoms = (np.array(model.geom_bodyid, np.int64), drive._geom_module,
@@ -635,7 +634,9 @@ class Substeps:
     def __reduce__(self):
         """Built anew in a copy: pickle would turn the views of `mjData` into arrays of their own,
         which MuJoCo neither reads nor writes."""
-        return Substeps, (self.model, self.data, self.drive, self.ours, self.struck)
+        return Substeps, (
+            self.model, self.data, self.drive, self.ours, self.struck, self.carpet
+        )  # fmt: skip
 
     @staticmethod
     def _roller_of(ours: OurIntake) -> tuple:
@@ -721,6 +722,7 @@ class Substeps:
             (self.turning, self.centre, self.axis, near, self.near_at, self.ball_bodies, self.speed,
              self.pushed),
             self.state, self.total, self.touched, drive._probe_modules, self.struck,
+            None if self.carpet is None else self.carpet.args,
         )  # fmt: skip
         drive._substep_i += steps
         for i, ours in enumerate(self.ours):
