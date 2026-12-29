@@ -167,7 +167,8 @@ def test_a_crash_costs_no_other_match(monkeypatch):
 
 
 ABOUT = {"commit": "c" * 40, "dirty": False, "sim": "mujoco", "shots": 2.5, "field": "2026_v2",
-         "setup": "real", "sensors": "map/real/f/1", "start": stamp.START}  # fmt: skip
+         "setup": "real", "sensors": "map/real/f/1", "start": stamp.START,
+         "until": ex.UNTIL}  # fmt: skip
 FILES = {ex.HAND: {"policy_sha": None, "driver_sha": None},
          ex.V4: {"policy_sha": "p", "driver_sha": "d"}}  # fmt: skip
 NUMBERS = dict.fromkeys([*score.KEYS, "stalled", "leant"], 1)

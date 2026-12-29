@@ -28,7 +28,7 @@ from pwrdrive.learned_driving.arena_kernel import OBS_GOAL
 from pwrdrive.learned_driving.arena_policy import EGO_COLUMNS
 from pwrdrive.strategist import net, stamp
 from pwrdrive.strategist.setup import FIELD, SETUPS, SHOTS_PER_S, at_rate, label
-from scripts.strategist_experiment import HAND, V4, told_here
+from scripts.strategist_experiment import HAND, UNTIL, V4, told_here
 from scripts.strategist_mujoco import WHERE, one
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -156,6 +156,7 @@ def main(argv=None) -> None:
     about = code() | {
         "sim": a.where, "shots": a.shots, "field": a.field,
         "sensors": stamp.tag(told_here(a.field)), "start": stamp.START,
+        "until": UNTIL,
         "setup": label(setup if a.shots == SHOTS_PER_S else at_rate(setup, a.shots)),
     }  # fmt: skip
     files = hashes(a.policy, a.driver)
