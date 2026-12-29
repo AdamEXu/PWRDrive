@@ -374,7 +374,7 @@ class ShootingSystem:
         return passes, t, off
 
     def _fouls(self, robot: int, pose4: np.ndarray, p0: np.ndarray, v0: np.ndarray, hub) -> bool:
-        """Whether a ball let go now is a `trusted` robot's shot at the hub from outside its zone."""
+        """Whether a ball let go now is a `trusted` robot's shot at the hub from outside."""
         if robot != self._legal or not self.trusted or self._bumper_in_alliance_zone(pose4, robot):
             return False
         return self._at_hub(robot, hub) or bool(self._goes_in(p0, v0, hub)[0])
