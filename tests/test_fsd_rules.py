@@ -411,19 +411,20 @@ def test_with_the_hub_off_a_ball_let_go_comes_down_on_the_field(side, hub_off):
     rig = Rig(5, alone(side))
     gun, rpm = passing.gun_of(rig.config, 0), 2500.0
     rig.pilot.engage(rig.state)
-    plain_out = 0
-    for x, y in ((3.8, 0.7), (3.8, 7.3), (2.4, 3.9), (3.2, 4.0), (13.2, 3.4), (14.5, 4.6)):
+    still = ((3.8, 0.7), (3.8, 7.3), (2.4, 3.9), (3.2, 4.0), (13.2, 3.4), (14.5, 4.6))
+    moving = ((3.8, 0.7, 0, 3), (3.8, 7.3, 0, -3), (14.5, 4.6, 0, 3), (6.6, 1.6, -3, 0))
+    for x, y, *vel in (*((*at, 0, 0) for at in still), *moving):
         state = rig.state.copy()
         state.robot_pose[0] = ours(side, x, y)
+        state.robot_vel[0, :2] = vx, vy = np.multiply(vel, 1.0 if side == "blue" else -1.0)
         state.robot_flywheel_rpm[0] = rpm
         aim = rig.pilot.drive(state).aim
         assert rig.pilot.engaged
         x, y = state.robot_pose[0, :2]
         plain = rig.pilot.goals.pass_aim(x, y)
-        before, after = (passing.comes_down(gun, x, y, 0.0, 0.0, rpm, *to) for to in (plain, aim))
-        plain_out += not (0.0 < before[0] < LENGTH and 0.0 < before[1] < WIDTH)
+        before, after = (passing.comes_down(gun, x, y, vx, vy, rpm, *to) for to in (plain, aim))
+        assert not (0.0 < before[0] < LENGTH and 0.0 < before[1] < WIDTH), (x, y, before)
         assert 0.6 < after[0] < LENGTH - 0.6 and 0.6 < after[1] < WIDTH - 0.6, (x, y, after)
-    assert plain_out >= 3
 
 
 def test_with_another_shooter_a_pass_keeps_its_aim(hub_off):
