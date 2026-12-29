@@ -20,8 +20,8 @@ from pwrdrive.sim2d.simref import Sim2d
 from pwrdrive.simref.drivers import as_state
 from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist import stamp
+from pwrdrive.strategist.chooser import STEERING, Chooser
 from pwrdrive.strategist.interface import Interface, foul_points, told_by
-from pwrdrive.strategist.net import Player, load
 from pwrdrive.strategist.setup import (
     FIELD,
     SETUPS,
@@ -38,8 +38,6 @@ HAND, V4 = "A-real", "v4"
 MOVING = 0.15  # m/s
 MIDDLE = 1  # of the arm, between `sk.DOWN` and `sk.UP`
 UNTIL = mg.MATCH_S + mg.GRACE_S  # s, when the last ball can score
-SPELL = 12  # choices
-STEERING = ("walls", "aims", "near", "slow", "gaps", "opens", "frees")
 
 
 @functools.lru_cache(12)
@@ -59,23 +57,6 @@ def in_2d(me: int, field: str = FIELD):
     kit = Sim2d()
     kit.n, kit.pool, kit.sim = len(poses), config.fuel.pool_size, MatchSim(config, 1)
     return kit, poses
-
-
-class Chooser:
-    """The policy's choices in one match."""
-
-    def __init__(self, watch: Watch, policy, seed: int):
-        self.watch, self.player = watch, Player(load(policy), watch.static)
-        self.rng, self.count = np.random.default_rng((seed, 5)), 0
-
-    def __call__(self, who) -> None:
-        maps, flat, _ = self.watch.observe(who)
-        # v4.0 was trained and tested with this extra draw: without it every seed plays another way.
-        if self.count % SPELL == 0:
-            self.rng.random()
-        self.count += 1
-        cell, fuel, cap = (int(v[0]) for v in self.player(maps, flat, self.rng))
-        self.watch.play.choose(who, cell, fuel, sk.CAPS[cap])
 
 
 def play(seed: int, policy=None, driver=None, shots: float = SHOTS_PER_S, field: str = FIELD,

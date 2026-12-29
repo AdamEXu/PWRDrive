@@ -47,6 +47,8 @@ still through the 20 s of AUTO. You can drive, or turn on self-driving, once TEL
 | `--config PATH` | Settings file, see [Configuration](#configuration) |
 | `--flightstick` | Drive with the flightstick (USB `10f5:7055`, PC mode); game controllers are ignored |
 | `--fsd` | Allow self-driving. Without `--config` it uses `configs/fsd.toml` and starts the match at once |
+| `--strategist v4` | With `--fsd`: the learned strategist drives instead of the hand-written planner. Its two files are not published: without them the app says so and the planner drives |
+| `--strategist-files DIR` | Where its `policy.npz` and `driver.npz` are, if not in `~/.local/share/pwrdrive/strategist/v4` |
 | `--dash` | Publish the dashboard's `/dash` topics on NT4, port 5810 |
 | `--nt` | Only publish the robot's state on NT4, for AdvantageScope |
 | `--others 0.8` | How well the other robots play, from 0 (nearly idle) to 1 (strong) |
@@ -159,6 +161,7 @@ One TOML file sets everything. Anything left out keeps its default from
 | [`battleroom.toml`](configs/battleroom.toml) | Six robots with CAD meshes and camera feeds |
 | [`boxes.toml`](configs/boxes.toml) | One robot drawn as a box, run as on a real field |
 | [`fsd.toml`](configs/fsd.toml) | What `--fsd` uses on its own |
+| [`battleroom-v4.toml`](configs/battleroom-v4.toml) | The field and feed rate that `--strategist v4` was tested with |
 
 Settings you are most likely to change:
 

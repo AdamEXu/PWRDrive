@@ -214,6 +214,7 @@ class ShootingSystem:
                 hx, hy, hz = e["half"]
                 self._solid_boxes.append((float(cx), float(cy), float(hx), float(hy), 2.0 * hz))
 
+        self.trusted = False  # `legal_robot` chooses its passes itself: only hub shots are watched
         self._model: mujoco.MjModel | None = None
         self._roofs: list[tuple[float, float, float, float]] = []
         self._legal = self._sc.legal_robot
@@ -250,7 +251,7 @@ class ShootingSystem:
         self._pending_foul: tuple[int, str] | None = None
         self._yaw_rate = np.zeros(self._n)
         self._aim = np.full((self._n, 2), np.nan)
-        self.aiming = Aiming()
+        self.aiming, self.trusted = Aiming(), False
         self.believed[:], self.readied[:], self.gauged[:] = 0.0, BY_BALL, False
         self.shooter.reset()
 
@@ -345,6 +346,9 @@ class ShootingSystem:
     def _aim_legally(self, pose4: np.ndarray, vel: np.ndarray | None) -> None:
         """Outside its zone `legal_robot` aims a pass, unless it was given a point to aim at."""
         i, p = self._legal, self._passes
+        if self.trusted:
+            self.aiming = Aiming(self._home(pose4, vel))
+            return
         x, y = (float(v) for v in pose4[i, :2])
         home, to, blocked = self._home(pose4, vel), p.landing(x, y), ""
         if np.isnan(self._aim[i, 0]) and not home:
@@ -356,10 +360,29 @@ class ShootingSystem:
                 blocked = "line" if p.depth(x) < p.outside + INSIDE else "hub"
         self.aiming = Aiming(home, blocked)
 
+    def _at_hub(self, robot: int, hub) -> bool:
+        aim = self._aim[robot]
+        return bool(np.isnan(aim[0]) or np.hypot(*(aim - hub[:2])) < AT_HUB_M)
+
+    def _goes_in(self, p0: np.ndarray, v0: np.ndarray, hub):
+        """`ballistics.opening_pass`, with the opening's real shape where the field has it."""
+        passes, t, off = ballistics.opening_pass(
+            p0, v0, (hub[0], hub[1]), float(hub[2]), self._sc.opening_radius
+        )
+        if self._flat:
+            passes = off is not None and bool(strikes.in_hexagon(off[0], off[1], self._flat))
+        return passes, t, off
+
+    def _fouls(self, robot: int, pose4: np.ndarray, p0: np.ndarray, v0: np.ndarray, hub) -> bool:
+        """Whether a ball let go now is a `trusted` robot's shot at the hub from outside."""
+        if robot != self._legal or not self.trusted or self._bumper_in_alliance_zone(pose4, robot):
+            return False
+        return self._at_hub(robot, hub) or bool(self._goes_in(p0, v0, hub)[0])
+
     def _strays(self, robot: int, p0: np.ndarray, v0: np.ndarray) -> bool:
         """Whether a ball let go now is neither a shot from the own zone nor a pass that comes down
         there."""
-        if robot != self._legal or self.aiming.home:
+        if robot != self._legal or self.aiming.home or self.trusted:
             return False
         down = ballistics.descent_time(p0[2], v0[2], self._sc.handoff_z)
         if down is None:
@@ -441,7 +464,7 @@ class ShootingSystem:
         if self._legal is not None:
             shot, now = self._shots[self._legal], self.aiming
             blocked = now.blocked
-            if not (now.home or blocked):
+            if not (now.home or blocked or self.trusted):
                 if shot.why == aiming.TOO_FAR and shot.miss > PASS_SHORT:
                     blocked = "far"
                 elif shot.why == aiming.TOO_CLOSE and shot.miss > PASS_LONG:
@@ -736,7 +759,8 @@ class ShootingSystem:
         v0 = ballistics.launch_velocity(azimuth, speed)
         # The ball leaves the robot carrying the robot's own motion.
         carried = np.zeros(3) if vel is None else np.array([*vel[robot, :2], 0.0])
-        if self._strays(robot, p0, v0 + carried):
+        going = v0 + carried
+        if self._strays(robot, p0, going) or self._fouls(robot, pose4, p0, going, opening):
             return ShotResult.HELD, (self.aiming.blocked or "stray",)
         if self.scatter[robot] > 0.0:
             v0 = ballistics.launch_velocity(*self._scattered(robot, azimuth, speed))
@@ -744,12 +768,9 @@ class ShootingSystem:
         self._cooldown[robot] = self._cooldown_ticks
         self.shooter.on_shot(robot)
 
-        passes, t_open, off = ballistics.opening_pass(
-            p0, v0, (opening[0], opening[1]), float(opening[2]), self._sc.opening_radius
-        )
+        passes, t_open, off = self._goes_in(p0, v0, opening)
         strike_t = -1.0
         if self._flat:
-            passes = off is not None and bool(strikes.in_hexagon(off[0], off[1], self._flat))
             lid = strikes.LIDS[self._alliance_name[robot]] if passes else -1
             strike_t = strikes.arc_strike(
                 self._parts, *p0, *v0, self._radius, lid, TICK_DT, self._sc.handoff_z
@@ -761,8 +782,7 @@ class ShootingSystem:
 
         # G407 (manual p65) is a SCORING rule, not an interlock: the ball flies either way.
         in_zone = self._bumper_in_alliance_zone(pose4, robot)
-        aim = self._aim[robot]
-        at_hub = bool(np.isnan(aim[0]) or np.hypot(*(aim - opening[:2])) < AT_HUB_M)
+        at_hub = self._at_hub(robot, opening)
         fired = self._fuel.begin_flight(robot)  # pops the front of the path FIFO.
         self._flights.append(
             _Flight(
