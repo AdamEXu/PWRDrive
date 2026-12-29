@@ -84,9 +84,11 @@ def feeds(config):
 
 
 @lru_cache(8)
-def config_for(seats: tuple[int, ...], strength: float = 0.5, field: str = FIELD):
-    """The config of a match in which we have the robots `seats`, and where all six start."""
-    from pwrdrive.config.models import OthersConfig
+def config_for(seats: tuple[int, ...], strength: float = 0.5, field: str = FIELD,
+               forward: bool = False):
+    """The config of a match in which we have the robots `seats`, and where all six start.
+    `forward`: with the hypothetical `RobotSightConfig.forward_camera`."""
+    from pwrdrive.config.models import OthersConfig, RobotSightConfig
     from pwrdrive.simref.behaviours.matches import match
     from pwrdrive.simref.drivers import config_of
 
@@ -95,7 +97,10 @@ def config_for(seats: tuple[int, ...], strength: float = 0.5, field: str = FIELD
                       auto="idle" if i in seats else "script")
               for i, r in enumerate(s.robots)]  # fmt: skip
     s = replace(s, robots=robots, ours=seats, rules="manual", field_name=field)
-    config = config_of(s).model_copy(update={"others": OthersConfig(strength=strength)})
+    config = config_of(s).model_copy(update={
+        "others": OthersConfig(strength=strength),
+        "robot_sight": RobotSightConfig(forward_camera=forward),
+    })  # fmt: skip
     return feeds(config), np.array([r.pose for r in s.robots], float)
 
 

@@ -25,6 +25,7 @@ njit = fg.njit
 # looks for balls. The strategist is trained as if colour cameras stood in their places; as fitted
 # it knows only where the balls are laid out.
 CAMERAS = ("assumed colour cameras", "as fitted")
+FITTED = len(load().cameras)  # of the robot as it is
 MEMORY_S = 3.0
 # Share of the balls on a flat floor that `fuel_map` misses at 0 m and at its range, with the
 # strengths it draws for training.
@@ -43,17 +44,29 @@ LAG, CLOCK, MOUNT, EDGE, DROP = range(len(DRAWN))
 Sight = namedtuple("Sight", "on x y at draw mount rng cams static reach fps core body memory")
 
 
+def camera_rows(cfg, forward: bool) -> np.ndarray:
+    """The cameras of the fuel map, with `forward` the hypothetical forward one after them."""
+    if not forward:
+        return cfg.cameras
+    from pwrdrive.render.cameras import FORWARD_LENS, FORWARD_MOUNT
+
+    row = cfg.cameras[cfg.names.index(FORWARD_LENS)].copy()
+    row[: len(FORWARD_MOUNT)] = FORWARD_MOUNT
+    return np.vstack((cfg.cameras, row))
+
+
 def sight(on: bool, worlds: int, robots: int, balls: int, half, height: float, seed: int,
-          cameras: str = CAMERAS[0], field=FIELD_FILE) -> Sight:  # fmt: skip
+          cameras: str = CAMERAS[0], field=FIELD_FILE, forward: bool = False) -> Sight:  # fmt: skip
     if cameras not in CAMERAS:
         raise ValueError(f"{cameras!r} is none of {CAMERAS}")
     cfg, r = load(), (worlds, robots)
+    cams = camera_rows(cfg, forward)
     rng = np.random.default_rng(seed)
     E = Sight(
         on=np.array([on]), x=np.zeros((*r, balls)), y=np.zeros((*r, balls)),
         at=np.full((*r, balls), -1, np.int64), draw=np.zeros((*r, len(DRAWN))),
-        mount=np.zeros((*r, len(cfg.cameras), 2)), rng=np.zeros((*r, 1), np.uint64),
-        cams=cfg.cameras, static=field_occluders(field), fps=float(cfg.fps),
+        mount=np.zeros((*r, len(cams), 2)), rng=np.zeros((*r, 1), np.uint64),
+        cams=cams, static=field_occluders(field), fps=float(cfg.fps),
         reach=float(cfg.max_range) if cameras == CAMERAS[0] else 0.0,
         core=fg.ROBOT_CORE, body=np.array([*half[:2], height], float),
         memory=round(MEMORY_S / mg.TICK),
@@ -69,8 +82,11 @@ def forget(E: Sight, worlds, rng) -> None:
     for k, name in enumerate(DRAWN):
         E.draw[worlds, :, k] = rng.uniform(*limits[name], r)
     sigma = np.radians(E.draw[worlds, :, MOUNT])[..., None, None]
-    E.mount[worlds] = sigma * rng.normal(size=(*r, len(E.cams), 2))
+    E.mount[worlds, :, :FITTED] = sigma * rng.normal(size=(*r, FITTED, 2))
     E.rng[worlds] = rng.integers(0, 2**63, (*r, 1), np.uint64)
+    if len(E.cams) > FITTED:  # drawn apart, so that all else is as in the match without it
+        own = np.random.default_rng(E.rng[worlds].ravel())
+        E.mount[worlds, :, FITTED:] = sigma * own.normal(size=(*r, len(E.cams) - FITTED, 2))
 
 
 @njit

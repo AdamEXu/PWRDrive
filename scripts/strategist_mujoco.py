@@ -32,8 +32,8 @@ class Kit:
 
 
 @functools.lru_cache(2)
-def in_mujoco(me: int, field: str = FIELD):
-    config, poses = config_for((me,), field=field)
+def in_mujoco(me: int, field: str = FIELD, forward: bool = False):
+    config, poses = config_for((me,), field=field, forward=forward)
     return Kit(config), poses
 
 
@@ -134,7 +134,8 @@ def summary(log: dict[str, np.ndarray], me: int) -> dict:
 
 
 def one(where: str, seed: int, policy: str | None, driver: str | None, out: str,
-        shots: float = SHOTS_PER_S, field: str = FIELD, record: bool = False) -> dict:  # fmt: skip
+        shots: float = SHOTS_PER_S, field: str = FIELD, record: bool = False,
+        forward: bool = False) -> dict:  # fmt: skip
     """The row of a match. Its trace goes to `out`/traces, and with `record` a recording for
     `pwrdrive replay` beside it."""
     ready, base = in_2d, Interface
@@ -147,12 +148,13 @@ def one(where: str, seed: int, policy: str | None, driver: str | None, out: str,
     if record:
         from pwrdrive.record.writer import ParquetRecorder
 
-        sim = in_mujoco(me, field)[0].sim
+        sim = in_mujoco(me, field, *([True] if forward else []))[0].sim
         path = Path(out) / f"{name}.parquet"
         recorder = sim.recorder = ParquetRecorder(sim.config, path, queue_max=20_000)
     log: dict[str, list] = {}
     try:
-        row = play(seed, policy, driver, shots, field, ready, recorded(base, log))
+        row = play(seed, policy, driver, shots, field, ready, recorded(base, log),
+                   forward=forward)
     finally:
         if recorder:
             recorder.close()

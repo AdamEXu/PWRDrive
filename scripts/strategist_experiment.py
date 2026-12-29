@@ -51,22 +51,24 @@ def field_map(me: int, field: str = FIELD):
 
 
 @functools.lru_cache(2)
-def in_2d(me: int, field: str = FIELD):
+def in_2d(me: int, field: str = FIELD, forward: bool = False):
     """The simulator, and where the six robots start."""
-    config, poses = config_for((me,), field=field)
+    config, poses = config_for((me,), field=field, forward=forward)
     kit = Sim2d()
     kit.n, kit.pool, kit.sim = len(poses), config.fuel.pool_size, MatchSim(config, 1)
     return kit, poses
 
 
 def play(seed: int, policy=None, driver=None, shots: float = SHOTS_PER_S, field: str = FIELD,
-         ready=in_2d, base=Interface, started=None, ticks: int | None = None) -> dict:  # fmt: skip
+         ready=in_2d, base=Interface, started=None, ticks: int | None = None,
+         forward: bool = False) -> dict:  # fmt: skip
     """Without a `policy` the hand-written strategy plays. `ready` gives the simulator and `base`
-    is the interface's class for it; `started` is called with the `Watch` before the first tick."""
+    is the interface's class for it; `started` is called with the `Watch` before the first tick.
+    `forward`: with the hypothetical forward camera."""
     t0 = time.perf_counter()
     me, learns = seed % 6, policy is not None
     who = np.arange(6)[None] == me
-    kit, poses = ready(me, field)
+    kit, poses = ready(me, field, *([True] if forward else []))
     sim, G = kit.sim, kit.sim.game
     ours = base(sim, who[0], driver if learns else None, told=learns, sensing="real", seed=seed,
                 **dict.fromkeys(STEERING, learns))  # fmt: skip
@@ -154,6 +156,6 @@ def command(c, me: int, d, hub) -> None:
     c.aim[0, me] = d.aim or hub
 
 
-def told_here(field: str = FIELD) -> dict:
+def told_here(field: str = FIELD, forward: bool = False) -> dict:
     """The stamp of what both arms are told on a field."""
-    return told_by(config_for((0,), field=field)[0])
+    return told_by(config_for((0,), field=field, forward=forward)[0])

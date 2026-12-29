@@ -201,6 +201,17 @@ The narrower lens makes the wedge **wider**: 37.9° → 42.9° at 1.5 m, bounds 
 rearward). Only a wider lens or a re-aimed front pair closes it, and re-aiming the front
 pair inward trades the flanks for the centre.
 
+**Hypothetical forward camera, off by default.** `robot_sight.forward_camera = true` gives
+the simulated robot a fifth camera that looks straight ahead. **No such camera or plate
+exists, and whether the robot can get one is undecided.** Assumed
+(`render/cameras.py:FORWARD_MOUNT`): x = +0.30 m, y = 0, z = 0.49 m, yaw 0°, level, with the
+sensor and lens of front_left. That height is no more than Plate C's, so it is under the
+stowed intake; that a bracket fits there has not been checked in the CAD. It feeds the robot
+tracks of the 2D simulator, of MuJoCo and of `/dash/robots`, and the strategist's fuel map,
+through the same detection, noise, delay and occlusion code as the built cameras. It adds no
+AprilTag sightings to the pose estimate and no rendered feed.
+`scripts/strategist_v4_test.py --forward-camera` plays matches with it.
+
 ### 4.4 What lens would actually deliver
 
 Rectilinear, on this 5.76 mm-wide sensor:

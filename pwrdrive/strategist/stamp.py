@@ -16,10 +16,17 @@ FILE = "stamp.json"
 # In the rows of matches: a new word whenever what both arms are told, or how v4 plays, changes and
 # the stamp does not.
 START = "nominal 7"
+FORWARD = "forward_camera"  # only in a stamp with that camera
 
 
 def make(**settings) -> dict:
     return json.loads(json.dumps(settings))
+
+
+def without_forward(stamp: dict) -> dict:
+    """The stamp of the same robot without the hypothetical camera, which no policy was trained
+    with."""
+    return {k: v for k, v in stamp.items() if k != FORWARD}
 
 
 def tag(stamp: dict) -> str:

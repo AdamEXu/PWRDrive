@@ -143,6 +143,9 @@ def main(argv=None) -> None:
     p.add_argument("--shots", type=float, default=SHOTS_PER_S, help="balls a second")
     p.add_argument("--field", default=FIELD)
     p.add_argument("--record", action="store_true", help="for `pwrdrive replay`, MuJoCo only")
+    p.add_argument("--forward-camera", action="store_true",
+                   help="both arms with a camera the robot does not have (docs/camera_hardware.md)")
+    p.add_argument("--arms", nargs="+", choices=(HAND, V4), default=(HAND, V4))
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(argv)
     if a.record and a.where != "mujoco":
@@ -155,7 +158,7 @@ def main(argv=None) -> None:
     setup = SETUPS["real"]
     about = code() | {
         "sim": a.where, "shots": a.shots, "field": a.field,
-        "sensors": stamp.tag(told_here(a.field)), "start": stamp.START,
+        "sensors": stamp.tag(told_here(a.field, a.forward_camera)), "start": stamp.START,
         "until": UNTIL,
         "setup": label(setup if a.shots == SHOTS_PER_S else at_rate(setup, a.shots)),
     }  # fmt: skip
@@ -165,10 +168,11 @@ def main(argv=None) -> None:
     rows = [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
     check_kept(rows, about, files, path)
     done = {(r["arm"], r["seed"]) for r in rows}
-    jobs = [(arm, (a.where, s, *with_, str(a.out), a.shots, a.field, a.record))
+    jobs = [(arm, (a.where, s, *with_, str(a.out), a.shots, a.field, a.record,
+                   a.forward_camera))
             for s in range(a.first, a.first + a.seeds)
             for arm, with_ in ((HAND, (None, None)), (V4, (str(a.policy), str(a.driver))))
-            if (arm, s) not in done]  # fmt: skip
+            if arm in a.arms and (arm, s) not in done]  # fmt: skip
     for k in ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
               "VECLIB_MAXIMUM_THREADS"):  # fmt: skip
         os.environ[k] = "1"
