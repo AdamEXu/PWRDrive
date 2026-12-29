@@ -71,6 +71,7 @@ class Live:
         play, m = self.play, self.match
         m.adopt(state, self.seed)
         play.rng = np.random.default_rng(self.seed)
+        play.brain.cap[:] = sk.CAPS[1]  # as in a new interface: the first choice looks at it
         play.reset()
         play.tracks.rough[:] = play.tracks.stray[:] = 1.0
         self.watch.start()

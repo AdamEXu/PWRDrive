@@ -241,6 +241,15 @@ def test_a_match_plays_the_same_again_after_a_reset(b):
     assert played() == first
 
 
+def test_its_first_choice_does_not_depend_on_what_it_chose_before_the_match(b):
+    def first_choice(cap):
+        b.live.brain.cap[:] = cap
+        b.fresh().engage()
+        return b.live.goal, b.live.brain.cap[0, 0]
+
+    assert len({first_choice(cap) for cap in sk.CAPS}) == 1
+
+
 def test_it_starts_from_the_nominal_layout_wherever_the_balls_lie(b, monkeypatch):
     live, sim, starts = b.live, b.m.sim, []
     start = live.watch.start

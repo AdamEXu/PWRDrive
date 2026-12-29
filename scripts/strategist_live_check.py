@@ -57,8 +57,8 @@ def shooter(sim: Sim, me: int) -> list[np.ndarray]:
     return [np.copy(getattr(s, k)[me]) for k in TOLD] + list(aimed)
 
 
-def runner(seed: int, folder: Path, ticks: int | None, start) -> tuple[dict, dict, dict]:
-    """The runner's row, its trace, and what else is compared, from the start `start` (qpos)."""
+def runner(seed: int, folder: Path, ticks: int | None, app: Sim) -> tuple[dict, dict, dict]:
+    """The runner's row, its trace, and what else is compared, from where the app's robots start."""
     log, seen = {}, {"state": [], "command": [], "shooter": [], "drives": [], "running": []}
 
     class Seen(MujocoInterface):
@@ -71,8 +71,10 @@ def runner(seed: int, folder: Path, ticks: int | None, start) -> tuple[dict, dic
             seen["drives"].append(bool(self.brain.drives[0, me]))
             seen["running"].append(bool(self.sim.game.running[0]))
 
+    start, poses = app._home_qpos, app.reset(seed).robot_pose[:, :3]  # noqa: SLF001
+
     def ready(me: int, field: str):
-        kit, poses = in_mujoco(me, field)
+        kit, _ = in_mujoco(me, field)
         sim = kit.sim.mujoco
 
         def reset(seed: int):
@@ -122,7 +124,7 @@ def check(seed: int, folder: Path = V4_FILES, ticks: int | None = None) -> dict:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         sim = Sim(app_config(seed))
-        row, log, seen = runner(seed, folder, ticks, sim._home_qpos)  # noqa: SLF001
+        row, log, seen = runner(seed, folder, ticks, sim)
         state = sim.reset(seed)
     made = Strategist(folder)
     switch = Switch(sim, me, made)
