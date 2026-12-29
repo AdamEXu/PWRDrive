@@ -13,6 +13,7 @@ Its cameras, tracks and memory run from the simulator's reset on, whoever drives
 
 from __future__ import annotations
 
+import copy
 import math
 from collections import deque
 
@@ -50,6 +51,22 @@ class Shadow(MujocoMatch):
     start = step = reset
 
 
+CHANGING = ("brain", "heat", "sight", "tracks", "stats")  # of `Interface`, beside `V`
+
+
+def _arrays(t) -> dict[str, np.ndarray]:
+    return {k: x for k, x in t._asdict().items() if isinstance(x, np.ndarray) and x.flags.writeable}
+
+
+def _own(t):
+    return t._replace(**{k: x.copy("K") for k, x in _arrays(t).items()})
+
+
+def _refill(own, t) -> None:
+    for k, x in _arrays(t).items():
+        np.copyto(getattr(own, k), x)
+
+
 class Live:
     def __init__(self, sim, robot: int, driver, policy):
         self.robot, self.match = robot, Shadow(sim)
@@ -66,6 +83,7 @@ class Live:
         self.driving = False
         self.side = int(self.match.game.alliance[0, robot])
         self.recent: deque = deque(maxlen=ak.HISTORY + 1)  # (velocity, command), newest first
+        self._double: Live | None = None
 
     def _reset(self, state) -> None:
         play, m = self.play, self.match
@@ -89,12 +107,13 @@ class Live:
     def view(self):
         return self.play.V[0, self.side]
 
+    def _begins(self) -> bool:
+        return self.match.mujoco.match_running and not self.running and not self.practice
+
     def _catch_up(self, state) -> None:
-        running = self.match.mujoco.match_running
-        begins = running and not self.running and not self.practice
-        if self.stale or begins:
+        if self.stale or self._begins():
             self._reset(state)
-        self.running = running
+        self.running = self.match.mujoco.match_running
 
     def _look(self) -> None:
         self.play.sense()
@@ -123,6 +142,44 @@ class Live:
         for k, (vel, share) in enumerate(shares[1:]):
             v["past"][i, k] = *vel[:2] / VEL_SCALE, vel[2] / OMEGA_SCALE, *share
 
+    def _choose(self) -> None:
+        if self.brain.due[0, self.robot]:
+            self.chooser(self.who[None])
+
+    def _copied(self) -> Live:
+        """Itself as of now, with everything of its own that a choice changes."""
+        if self._double is None:
+            d = self._double = copy.copy(self)
+            d.play, d.watch, d.chooser = map(copy.copy, (self.play, self.watch, self.chooser))
+            d.play.V, d.play.cells, d.play.fuels = (
+                x.copy() for x in (self.play.V, self.play.cells, self.play.fuels))  # fmt: skip
+            for k in CHANGING:
+                setattr(d.play, k, _own(getattr(self.play, k)))
+            d.watch.play, d.watch.memory = d.play, _own(self.watch.memory)
+            d.chooser.watch, d.chooser.rng = d.watch, np.random.default_rng()
+        d = self._double
+        np.copyto(d.play.V, self.play.V)
+        for k in CHANGING:
+            _refill(getattr(d.play, k), getattr(self.play, k))
+        _refill(d.watch.memory, self.watch.memory)
+        d.chooser.rng.bit_generator.state = self.chooser.rng.bit_generator.state
+        d.chooser.count, d.phase, d.side = self.chooser.count, self.phase, self.side
+        return d
+
+    def preview(self) -> Live | None:
+        """A copy that has just taken over and chosen, None before the first tick of a match."""
+        if self.stale or self._begins():
+            return None
+        d = self._copied()
+        d._take_over()  # noqa: SLF001
+        d._choose()  # noqa: SLF001
+        return d
+
+    def follow(self, d: Live) -> None:
+        """Puts the robot of the last `preview` where it is now."""
+        for k in ("x", "y"):
+            d.view[k][self.robot] = self.view[k][self.robot]
+
     def command(self, state):
         """Our robot's part of `sim2d.match_game.Command` for the coming tick."""
         self._catch_up(state)
@@ -132,8 +189,7 @@ class Live:
         if self.fresh:
             self._take_over()
         if self.phase == 0:
-            if self.brain.due[0, i]:
-                self.chooser(self.who[None])
+            self._choose()
             play.drive()
         self._own_part()
         shooting, G = self.match.mujoco.shooting, self.match.game

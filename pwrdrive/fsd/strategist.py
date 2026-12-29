@@ -82,7 +82,7 @@ class Strategist:
 class StrategistPilot(Pilot):
     def __init__(self, *args, live):
         super().__init__(*args)
-        self.live = live
+        self.live, self.would = live, None  # `would`: `live` as it would be if engaged now
 
     def warm_up(self, state) -> None:
         from pwrdrive.core.sim import Controls
@@ -95,6 +95,8 @@ class StrategistPilot(Pilot):
             self.live.commanded(nothing)
             for _ in range(4):
                 self.live.after(state)
+        self.preview(state)
+        self.refresh(state)
         self.disengage()
         self.reset()
 
@@ -109,30 +111,39 @@ class StrategistPilot(Pilot):
     def disengage(self, why: str = "off") -> None:
         super().disengage(why)
         self.live.release()
+        self.would = None
 
     def go_to(self, x: float, y: float, heading: float | None = None) -> None:
         super().go_to(x, y, heading)
         self.live.release()
 
     def preview(self, state) -> None:
-        """What it would do is not known before it drives."""
+        self.would = self.live.preview()
+        self.path = None if self.would is None else self._path_of(self.would, state)
 
-    refresh = preview
+    def refresh(self, state) -> None:
+        if self.would is not None:
+            self.live.follow(self.would)
+            self.path = self._path_of(self.would, state)
 
     def drive(self, state) -> Drive:
         return self._learned_drive(state) if self.point is None else super().drive(state)
+
+    def _path_of(self, live, state) -> Path:
+        i = self.robot
+        xy, s = _resample(live.way())
+        cap = np.full(len(s), float(live.brain.cap[0, i]))
+        if live.brain.stop[0, i]:
+            cap[-1] = 0.0
+        speed = float(np.hypot(*state.robot_vel[i, :2]))
+        return Path(xy, s, _profile(xy, s, cap, speed), -1)
 
     def _learned_drive(self, state) -> Drive:
         live, i = self.live, self.robot
         c = live.command(state)
         self.now = shifts.hub(state.match, self._side)
         if live.phase == 0:
-            xy, s = _resample(live.way())
-            cap = np.full(len(s), float(live.brain.cap[0, i]))
-            if live.brain.stop[0, i]:
-                cap[-1] = 0.0
-            speed = float(np.hypot(*state.robot_vel[i, :2]))
-            self.path = Path(xy, s, _profile(xy, s, cap, speed), -1)
+            self.path = self._path_of(live, state)
         aim = tuple(float(v) for v in c.aim[0, i])
         return Drive(*(float(v) for v in c.chassis[0, i]), bool(c.intake[0, i]),
                      bool(c.shoot[0, i]), aim=aim, lift=c.arm[0, i] == 2)  # fmt: skip
