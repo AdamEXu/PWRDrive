@@ -203,7 +203,7 @@ def game(w: int, n: int, balls: int) -> mg.Game:
         counts=(b, balls), at_hub=(b, balls), strikes=(float, balls),
         hub=(np.int8, balls),
         rate=(float, n), scatter=(float, n), refuse=(float, n), perr=(float, n, 3),
-        readied=(i, n),
+        readied=(i, n), gauged=(b, n), gauge=(float, n, 4),
     )  # fmt: skip
     return mg.Game(**{k: f((w, *v[1:]), v[0]) for k, v in shape.items()})
 

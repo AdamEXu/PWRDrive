@@ -1,5 +1,6 @@
 """What may differ from the config in each robot, in both simulators: its shooting rate, the scatter
-of its shots, the balls its intake refuses, the pose it aims by and when it readies its shooter."""
+of its shots, the balls its intake refuses, the pose, height and speeds it aims by and when it
+readies its shooter."""
 
 from __future__ import annotations
 
@@ -40,10 +41,12 @@ class World:
         s = self.sim.sim
         if self.mujoco:
             return dict(rate=s.intake.rate, refuse=s.intake.refuse, scatter=s.shooting.scatter,
-                        believed=s.shooting.believed, readied=s.shooting.readied)  # fmt: skip
+                        believed=s.shooting.believed, readied=s.shooting.readied,
+                        gauged=s.shooting.gauged, gauge=s.shooting.gauge)  # fmt: skip
         G = s.game
         return dict(rate=G.rate[0], refuse=G.refuse[0], scatter=G.scatter[0],
-                    believed=G.perr[0], readied=G.readied[0])  # fmt: skip
+                    believed=G.perr[0], readied=G.readied[0],
+                    gauged=G.gauged[0], gauge=G.gauge[0])  # fmt: skip
 
     def tell(self, robot=0, **values):
         for name, value in values.items():
@@ -98,7 +101,7 @@ def test_as_it_stands_nothing_differs(world):
     world.sim.start(scenario(0, [Robot("blue", HOME)]))
     options = world.options()
     assert (options["rate"] == 1.0).all() and (options["readied"] == BY_BALL).all()
-    assert not any(options[k].any() for k in ("scatter", "refuse", "believed"))
+    assert not any(options[k].any() for k in ("scatter", "refuse", "believed", "gauged"))
 
 
 def test_the_rate_is_a_multiple_of_the_configs(world):
@@ -185,6 +188,27 @@ def test_it_aims_from_where_it_believes_it_is(world):
     assert abs(aimed(HOME, 0.0)[0] - got) > 0.25
 
 
+def aims(world, speed, gauge=None):
+    """Wheel speed and turret target, tick by tick, of a robot that takes itself to stand still."""
+    world.start(HOME)
+    world.tell(readied=READIED)
+    if gauge is not None:
+        world.tell(gauged=True, gauge=gauge)
+    s, out = world.sim.sim, []
+    for _ in range(60):
+        world.tell(believed=HOME - world.frame.pose[0])
+        f = world.step(1, speed)
+        to = s.shooting.shooter.turret_target if world.mujoco else s.game.turret_to[0]
+        out.append((f.rpm_set[0], to[0]))
+    return np.array(out)
+
+
+def test_told_its_height_and_speeds_it_aims_by_those_and_not_the_true_ones(world):
+    fast, still, told = (0.4, 1.5, 0.8), (0.0, 0.0, 0.0), (0.27, 0.5, -0.9, 0.3)
+    np.testing.assert_allclose(aims(world, fast, told), aims(world, still, told), atol=1e-9)
+    assert np.abs(aims(world, fast) - aims(world, still))[-1].min() > 0.01
+
+
 def test_the_shooter_is_readied_by_a_ball_or_as_told(world):
     def rpm(readied, give):
         world.start(HOME)
@@ -205,12 +229,12 @@ def test_the_shooter_is_readied_by_a_ball_or_as_told(world):
 
 def test_a_new_match_keeps_the_robot_and_forgets_its_state(world):
     world.start(HOME)
-    world.tell(rate=0.5, scatter=0.7, refuse=0.1, believed=0.2, readied=READIED)
+    world.tell(rate=0.5, scatter=0.7, refuse=0.1, believed=0.2, readied=READIED, gauged=True)
     s = world.sim.sim
     s.reset(1) if world.mujoco else s.reset(np.array([HOME]), 1, stage=False)
     o = world.options()
     assert (o["rate"][0], o["scatter"][0], o["refuse"][0]) == (0.5, 0.7, 0.1)
-    assert not o["believed"].any() and o["readied"][0] == BY_BALL
+    assert not o["believed"].any() and not o["gauged"].any() and o["readied"][0] == BY_BALL
 
 
 @pytest.mark.parametrize("what", ("wall", "robot"))
