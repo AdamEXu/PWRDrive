@@ -185,6 +185,8 @@ class ShootingSystem:
         self.scatter_rng = np.random.default_rng(0)
         self.believed = np.zeros((self._n, 3))  # x, y, yaw: the pose it aims by less the true one
         self.readied = np.full(self._n, BY_BALL)
+        self.gauged = np.zeros(self._n, bool)  # whether it aims by `gauge`, not by the true values
+        self.gauge = np.zeros((self._n, 4))  # its height, vx, vy and yaw rate
 
         # Per-robot alliance (scoring enum) + name string, resolved once.
         self._alliance: list[Alliance] = []
@@ -249,7 +251,7 @@ class ShootingSystem:
         self._yaw_rate = np.zeros(self._n)
         self._aim = np.full((self._n, 2), np.nan)
         self.aiming = Aiming()
-        self.believed[:], self.readied[:] = 0.0, BY_BALL
+        self.believed[:], self.readied[:], self.gauged[:] = 0.0, BY_BALL, False
         self.shooter.reset()
 
     def arm(self, pose4: np.ndarray, path_counts: np.ndarray) -> None:
@@ -273,8 +275,10 @@ class ShootingSystem:
     def _aim_inputs(self, pose4: np.ndarray, path_counts, vel: np.ndarray | None):
         """(range for the wheels, robot-frame azimuth for the turret, armed) of every robot, from
         ``aiming.shot``. ``vel`` is (N,3) field-frame vx, vy, yaw rate; None (reset) is at rest."""
-        vel = np.zeros((self._n, 3)) if vel is None else vel
+        vel = np.zeros((self._n, 3)) if vel is None else np.array(vel, float)
         pose4 = pose4 + self.believed[:, [0, 1, 1, 2]] * (1.0, 1.0, 0.0, 1.0)
+        pose4[self.gauged, 2] = self.gauge[self.gauged, 0]
+        vel[self.gauged] = self.gauge[self.gauged, 1:]
         shots = [
             aiming.shot(
                 self._config, pose4[i], vel[i], self.target(i), robot=i, flats=self._flat
