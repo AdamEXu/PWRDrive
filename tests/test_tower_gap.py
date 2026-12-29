@@ -6,25 +6,14 @@ import pytest
 from pwrdrive.learned_driving.arena_config import ArenaConfig
 from pwrdrive.learned_driving.arena_kernel import find_route, route_between
 from pwrdrive.learned_driving.field import OUR_HALF, load_field
-from pwrdrive.learned_driving.geometry import keepout_gap, route, route_table
+from pwrdrive.learned_driving.geometry import keepout_gap
 from pwrdrive.learned_driving.human_config import HUMAN_ROUTING, game
+from pwrdrive.strategist.kernel import way_to
 
 SEASONS = ("2026_v2", "2026")
 SIDES = ("blue", "red")
 WALL_TO_POSTS, LOW, HIGH = 1.1048, 3.2977, 4.1932  # blue
 MID = 0.5 * (LOW + HIGH)
-
-
-def way_to(F, x, y, gx, gy):
-    """The corners of the route the driver is shown from (x, y) to a goal."""
-    table, points = np.empty(F.nav.shape[0]), [(x, y)]
-    route_table(F, gx, gy, table)
-    while len(points) < 12:
-        _, x, y = route(F, table, x, y, gx, gy)
-        points.append((x, y))
-        if x == gx and y == gy:
-            break
-    return np.array(points)
 
 
 def field(season, **options):
