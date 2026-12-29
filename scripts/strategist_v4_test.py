@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+import pwrdrive
 from pwrdrive.learned_driving.arena_kernel import OBS_GOAL
 from pwrdrive.learned_driving.arena_policy import EGO_COLUMNS
 from pwrdrive.strategist import net, stamp
@@ -92,6 +93,8 @@ def main(argv=None) -> None:
     a = p.parse_args(argv)
     if a.record and a.where != "mujoco":
         p.error("--record needs --where mujoco")
+    if Path(pwrdrive.__file__).resolve().parents[1] != ROOT:
+        raise SystemExit(f"pwrdrive is not that of {ROOT}: the commit would be wrong")
     if not drives_through(a.driver):
         raise SystemExit(f"{a.driver} is not told of goals to drive through")
     stamp.check(net.stamp_of(a.policy), told_here(), a.policy)
