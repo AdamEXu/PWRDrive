@@ -67,7 +67,8 @@ def problems(rows: list[dict], seeds: list[int], sim: str, shots: float, field: 
         if key in seen and _played(seen[key]) != _played(r):
             bad.append(f"{key} was played twice, with different results")
         seen[key] = r
-        lacks = [k for k in KEYS if not math.isfinite(_full(r).get(k, math.nan))]
+        full = _full(r)
+        lacks = [k for k in KEYS if not math.isfinite(full[k])]
         if lacks:
             bad.append(f"{key} lacks {lacks}")
     missing = [(a, s) for s in seeds for a in (HAND, V4) if (a, s) not in seen]
@@ -81,8 +82,10 @@ def _played(r: dict) -> dict:
 
 
 def _full(r: dict) -> dict:
-    get = lambda k: r.get(k, math.nan)  # noqa: E731
-    return r | dict(
+    r = {k: r.get(k) for k in r.keys() | {"for", "against", "stalled", "leant", *KEYS}}
+    known = {k: v if isinstance(v, (int, float)) else math.nan for k, v in r.items()}
+    get = known.__getitem__
+    return known | dict(
         margin=get("for") - get("against"), hard=get("rammed") + get("crashed"),
         bumped_other=get("bumped") - get("bumps"), scraped_pushed=get("scraped") - get("scrapes"),
         stalled_s=0.02 * get("stalled"), lean_s=0.02 * get("leant"),
