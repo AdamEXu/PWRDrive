@@ -31,6 +31,7 @@ from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd.strategist import Strategist
 from pwrdrive.fsd.switch import Switch
 from pwrdrive.strategist.mujoco_match import MujocoInterface
+from pwrdrive.strategist.setup import FIELD
 from scripts.strategist_experiment import play
 from scripts.strategist_mujoco import KEYS, in_mujoco, recorded
 
@@ -70,7 +71,7 @@ def runner(seed: int, folder: Path, ticks: int) -> tuple[dict, dict, dict]:
 
 def same_start(sim: Sim, seed: int, me: int):
     """`sim` reset as `MujocoMatch.reset` left the runner's."""
-    kit, poses = in_mujoco(me)
+    kit, poses = in_mujoco(me, FIELD)
     match, drive = kit.sim, sim._drivetrain  # noqa: SLF001
     for q, (x, y, yaw) in zip(sim._qpos_adr, poses, strict=True):  # noqa: SLF001
         home = sim._home_qpos  # noqa: SLF001
@@ -100,7 +101,7 @@ def as_controls(command: list[np.ndarray], me: int) -> Controls:
 def check(seed: int, folder: Path = V4_FILES, ticks: int = 100_000) -> dict:
     me = seed % 6
     row, log, seen = runner(seed, folder, ticks)
-    config = in_mujoco(me)[0].sim.config
+    config = in_mujoco(me, FIELD)[0].sim.config
     shooting = config.shooting.model_copy(update={"manual_fire": True, "legal_robot": me})
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -139,8 +140,8 @@ def check(seed: int, folder: Path = V4_FILES, ticks: int = 100_000) -> dict:
         spent = time.perf_counter() - t0
         if t < begin:
             c.shoot[me], c.hold = True, None
-            for k, x in zip(TOLD, (live.match.game.perr, live.match.game.readied,
-                                   live.match.game.gauged, live.match.game.gauge), strict=True):  # fmt: skip
+            G = live.match.game
+            for k, x in zip(TOLD, (G.perr, G.readied, G.gauged, G.gauge), strict=True):
                 getattr(sim.shooting, k)[me] = x[0, me]
         got = [c.chassis, c.intake_active, c.extake, c.shoot, c.wrist_cmd, c.aim]
         got = [np.copy(x) for x in got]
