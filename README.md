@@ -145,11 +145,21 @@ To press M yourself and drive with the stick on the settings v4 was tested with,
 Without `--config` the match starts at once and self-driving turns itself on: with `fsd.toml` in the
 first moment, with `battleroom-v4.toml` after the 20 s of AUTO, in which our robot stands still.
 
-**How good v4 is** has been measured only in this simulator, never on a real robot. In 180 pairs of
-whole matches, each pair with the same seed and place, it finished 19.1 points further ahead than a
-hand-written strategy that was told the same (95% interval 13.8 to 24.3). It won 174 of its 180
-matches, the hand-written strategy 164. That was with the settings of `battleroom-v4.toml` and an
-earlier version of this code. The hand-written strategy was that version's too, not today's planner.
+**How good v4 is** has been measured only in this simulator, never on a real robot. Both tests were
+180 pairs of whole matches with the settings of `battleroom-v4.toml`, each pair with the same seed
+and place. v4 played against the hand-written planner of the same version of the code, which was told
+only what v4 is told; with `--fsd` the planner knows where every robot is.
+
+| Test | Code | Seeds | v4's lead over it, points a match (95% interval) | Wins of 180, v4 / planner | Rule set before the test |
+|---|---|---|---|---|---|
+| Earlier | `ef2c1fa`, an earlier version that is not published | 1003249-1003428 | 19.1 (13.8 to 24.3) | 174 / 164 | passed, 9 of 9 marks |
+| Latest | `7038862`, main | 1003600-1003779 | 17.7 (13.3 to 22.0) | 178 / 165 | **failed**, 8 of 9 marks |
+
+The latest test failed on broken intakes: one with v4, none with the planner. One case is too few to
+show a real difference, but by the rule as written the test failed. v4 had driven into its own
+partner, which stood in the gap between the two front cameras. This is not fixed: v4 can hit a
+partner that it does not see.
+
 v4 has not been tested with the settings of `battleroom-boxes.toml`: the older field, a faster feed,
 exact shots and no delay.
 
