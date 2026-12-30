@@ -24,12 +24,16 @@ class Creeper:
     """Drives along +x at 0.5 m/s, shows no plan while a person drives, and notes its calls."""
 
     vx = 0.5
+    maps_fuel = False
 
     def __init__(self, sim, field, robot):
         self.robot, self.engaged = robot, False
         self.path = self.point = self.heading = None
         self.hub_xy = HUB
         self.calls, self.ticks, self.sent = [], [], None
+
+    def fuel_map(self):
+        return None
 
     def warm_up(self, state):
         self.calls.append("warm_up")
