@@ -1,5 +1,5 @@
-"""Plays 90 s of a match with self-driving and records its `/dash` feed to a wpilog, with the times of
-what happened in it beside it as text.
+"""Plays 90 s of a match with self-driving and records its `/dash` feed to a wpilog, with the times
+of what happened in it beside it as text.
 
 uv run python -m scripts.record_fsd_feed OUT.wpilog
 

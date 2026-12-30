@@ -12,8 +12,8 @@ and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. In H
 the one self-driving would start on if engaged now. In AUTO it is empty: the routines steer by
 what they see each tick and follow no trajectory. ``/dash/path/meta`` is not sent: the planner does
 not predict contacts. ``/dash/game/fuel`` is the fuel map of a driver that keeps one, each value
-with the timestamp of the tick the map is of. The driver does not read this feed: it goes by the exact robots whatever
-``/dash/robots`` says.
+with the timestamp of the tick the map is of. The driver does not read this feed: it goes by the
+exact robots whatever ``/dash/robots`` says.
 """
 
 from __future__ import annotations
