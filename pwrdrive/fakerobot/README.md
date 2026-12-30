@@ -137,9 +137,9 @@ The PWRUP dashboard's minimap reads these (dashboard_assets.md §2); they track 
 
 ### Team dashboard: `/dash` (`--dash`, `dash_feed.py`)
 
-dash/1.2 with the encoders and publisher settings of `pwrdrive.dash_sim`. Our robot is the first
+dash/1.3 with the encoders and publisher settings of `pwrdrive.dash_sim`. Our robot is the first
 human-driven one. Capability bits: ROBOTS only, and with `--fsd` FSD, ROBOTS, FSD_CMD, REFUSALS,
-FSD_ENGAGE and FSD_CANCEL.
+FSD_ENGAGE and FSD_CANCEL, and FUEL too while the learned strategist v4 is the one that drives.
 
 | Topic | Sent | From |
 |---|---|---|
@@ -151,6 +151,7 @@ FSD_ENGAGE and FSD_CANCEL.
 | `/dash/fsd` | once, with `--fsd` on change | idle without `--fsd` |
 | `/dash/path` | `--fsd`: 10 Hz in HUMAN, FSD and AUTO | 16 points 0.2 s apart from the robot's pose at the timestamp. In HUMAN it is the path self-driving would start on if engaged now. By default the learned strategist v4 drives and chooses its goal anew for every message, so the end of the path can jump; the hand-written planner chooses its goals every 0.3 s and the path to them for every message. Empty while there is no plan, when tipped over (`drive` stays HUMAN) and all through AUTO, whose routines follow no trajectory; one empty value when disabled |
 | `/dash/fsd/refusal` | `--fsd`: per refused engage | reason 1 only: disabled, AUTO or tipped over |
+| `/dash/game/fuel` | v4: 5 Hz, whoever drives | v4's own fuel map, which the simulated cameras fill: 67 x 33 cells of 0.25 m from the blue corner, x first. Each cell has the balls in twentieths (12.75 at most), which fade while no camera looks, and `conf`, 255 when just seen, falling with exp(-age / 3 s), 0 for unknown. Both are rounded to nearest, ties up. The timestamp is that of the tick the map is of |
 | `/dash/ack` | per `/dash/cmd` | without `--fsd` nothing is applied: every `fsd.*` 3 (no FSD_CMD capability), `auto.select` 1 |
 
 With `--fsd`, `fsd.goto` drives to a point: from HUMAN it engages, stops there and hands back, and
@@ -163,7 +164,8 @@ engage that waits for the match after a reset. `/dash/path/meta` is not publishe
 itself steers by the exact robots, also where `/dash/robots` misses one or puts it elsewhere.
 
 `uv run python -m scripts.record_dash_feed OUT.wpilog` drives six robots headless for 30 s and
-records the feed. `uv run python -m scripts.record_fsd_feed OUT.wpilog` records 90 s with
+records the feed. `uv run python -m scripts.record_fsd_feed OUT.wpilog` records 90 s
+(`--seconds`) with
 self-driving engaged twice, driven by v4, or by the planner with `--strategist handwritten` or
 without v4's files.
 

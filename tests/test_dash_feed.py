@@ -125,7 +125,7 @@ def drive(tmp_path_factory):
 
 @pytest.mark.build("box")
 def test_hello_topics_types_and_schemas(drive):
-    assert drive.hello[:4] == [1, 2, 2027, 0] and drive.hello[5] == c.CAP_ROBOTS == 2
+    assert drive.hello[:4] == [1, 3, 2027, 0] and drive.hello[5] == c.CAP_ROBOTS == 2
     assert 0 <= drive.hello[4] < 2**31
     dash = {n: t for n, t in drive.types.items() if n.startswith("/dash/")}
     assert dash.keys() - {c.CMD} == PUBLISHED
@@ -591,7 +591,7 @@ def test_the_flightstick_drives_the_robot_the_dashboard_sees(tmp_path, monkeypat
     )
     assert app.code == 0
     assert seen[-1][0] - seen[0][0] > 0.5, "the dashboard's robot did not follow the stick"
-    assert len(app.notes("/dash topics (dash/1.2)")) == 1
+    assert len(app.notes("/dash topics (dash/1.3)")) == 1
 
 
 @pytest.mark.build("box")

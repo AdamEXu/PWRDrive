@@ -81,6 +81,8 @@ class Live:
         self.practice = sim.config.match.practice_drive
         self.stale, self.running, self.fresh = True, False, True
         self.driving = False
+        self.state_time: float = 0.0
+        self.look_time: float | None = None
         self.side = int(self.match.game.alliance[0, robot])
         self.recent: deque = deque(maxlen=ak.HISTORY + 1)  # (velocity, command), newest first
         self._double: Live | None = None
@@ -91,6 +93,7 @@ class Live:
         play.rng = np.random.default_rng(self.seed)
         play.brain.cap[:] = sk.CAPS[1]  # as in a new interface: the first choice looks at it
         play.reset()
+        self.look_time = self.state_time
         play.tracks.rough[:] = play.tracks.stray[:] = 1.0
         self.watch.start()
         self.brain.drives[:] = self.brain.fuels[:] = False
@@ -111,6 +114,7 @@ class Live:
         return self.match.mujoco.match_running and not self.running and not self.practice
 
     def _catch_up(self, state) -> None:
+        self.state_time = float(state.sim_time)
         if self.stale or self._begins():
             self._reset(state)
         self.running = self.match.mujoco.match_running
@@ -120,7 +124,7 @@ class Live:
         self.play.look()
         self.watch.step()
         self.watch.recall(self.robot)  # it updates the memory
-        self.phase = 0
+        self.phase, self.look_time = 0, self.state_time
 
     def _take_over(self) -> None:
         if self.phase:
@@ -220,6 +224,7 @@ class Live:
     def after(self, state) -> None:
         if self.stale:
             return
+        self.state_time = float(state.sim_time)
         m = self.match
         was, vel = m.state.pose[0].copy(), m.state.vel[0].copy()
         gate = m.mujoco._gate_mask  # noqa: SLF001

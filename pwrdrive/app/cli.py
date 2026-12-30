@@ -1465,7 +1465,7 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument(
         "--dash",
         action="store_true",
-        help="also publish the team dashboard's /dash topics (dash/1.2) on that server: our "
+        help="also publish the team dashboard's /dash topics (dash/1.3) on that server: our "
         "robot's true pose and drive state, the match clock and the other robots as our cameras "
         "and tracker see them (implies --nt)",
     )
@@ -1666,7 +1666,7 @@ def _make_nt_server(
         server.start()
         print(f"note: {server.connect_string}")
         if dash:
-            print("note: publishing the dashboard's /dash topics (dash/1.2)")
+            print("note: publishing the dashboard's /dash topics (dash/1.3)")
         return server
     except Exception as exc:  # noqa: BLE001 (observability is optional; never crash the app)
         print(f"note: fake-robot NT server failed to start ({exc}); continuing without --nt")

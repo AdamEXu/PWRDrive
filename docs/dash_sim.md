@@ -5,8 +5,8 @@ How `python -m pwrdrive.dash_sim` behaves, in detail. The short version is in th
 [learned_driving.md](learned_driving.md).
 
 A fake robot for the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`): an NT4
-server that publishes the `/dash/*` contract (dash/1.2, `caps` 127: FSD, ROBOTS, FSD_CMD,
-PATH_META, REFUSALS, FSD_ENGAGE, FSD_CANCEL) as our robot would, on the 2026 field among five human-like robots. A
+server that publishes the `/dash/*` contract (dash/1.3, `caps` 127: FSD, ROBOTS, FSD_CMD,
+PATH_META, REFUSALS, FSD_ENGAGE, FSD_CANCEL; no FUEL, as it keeps no fuel map) as our robot would, on the 2026 field among five human-like robots. A
 human-like driver has our robot in HUMAN, with `/dash/path` the learned driver's grey ghost; in FSD the learned
 driver (version 3) drives to pickup and scoring spots in turn, or to a target tapped on the
 dashboard. `/dash/path` is the learned driver rolled 3 s forward in the simulator, other robots

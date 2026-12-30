@@ -1,4 +1,4 @@
-"""Plays a 90 s match with self-driving and records its `/dash` feed to a wpilog, with the times of
+"""Plays 90 s of a match with self-driving and records its `/dash` feed to a wpilog, with the times of
 what happened in it beside it as text.
 
 uv run python -m scripts.record_fsd_feed OUT.wpilog
@@ -171,11 +171,11 @@ SCRIPT = {
 END_S = 90.0
 
 
-def play(match: Match, tick_done=lambda _k: None) -> None:
+def play(match: Match, tick_done=lambda _k: None, seconds: float = END_S) -> None:
     driver = Driver(match)
     at = lambda s: round(s / c.LOOP_S)  # noqa: E731
     presses = {at(s) for s in (*SCRIPT["engage"], *SCRIPT["engage again"], SCRIPT["cancel"])}
-    for k in range(at(END_S)):
+    for k in range(at(seconds)):
         if k == at(START_S):
             match.sim.start_match()
         if k in presses:
@@ -215,6 +215,7 @@ def events(path: Path) -> list[str]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path)
+    p.add_argument("--seconds", type=float, default=END_S)
     v4_files.add_options(p)
     args = p.parse_args()
     folder = v4_files.folder_of(args)
@@ -226,13 +227,13 @@ def main() -> None:
     for line in getattr(make_pilot, "said", ()):
         print(line)
     try:
-        play(match, lambda _k: ntcore._setNow(match.now))
+        play(match, lambda _k: ntcore._setNow(match.now), args.seconds)
     finally:
         match.feed.close()
         ntcore.NetworkTableInstance.destroy(inst)
     lines = [
-        f"{args.out.name}: {END_S:g} s of {config.name}, dash/1.2, boot_id {match.feed.boot}, "
-        f"caps {match.feed.caps}",
+        f"{args.out.name}: {args.seconds:g} s of {config.name}, dash/1.3, "
+        f"boot_id {match.feed.boot}, caps {match.feed.caps}",
         "Seconds from the first /dash/state value, NT timestamp, what changed:",
         *events(args.out),
     ]
