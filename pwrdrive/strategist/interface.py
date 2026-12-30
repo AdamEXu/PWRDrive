@@ -103,12 +103,18 @@ def rule(config, robot: int, field, walls: bool, aims: bool, nose: bool = True) 
 def told_by(config, fuel: str = "map", sensing: str = "real", cameras: str = sight.CAMERAS[0],
             real=tracks.ALL, trust=tracks.TRUST, sees_all: bool = False) -> dict:  # fmt: skip
     """The `stamp` of what the learners of an interface with these settings are told."""
+    more = {}
+    if config.robot_sight.forward_camera:
+        from pwrdrive.render.cameras import FORWARD_MOUNT
+
+        more[stamp.FORWARD] = FORWARD_MOUNT
     return stamp.make(
         fuel="truth" if sees_all else fuel, sensing=sensing, cameras=cameras,
         field=config.field_file.stem, sensors=heat.about(),
         tracks=dict(real=real, trust=trust, limits=tracks.limits(config.robot_sight).tolist(),
                     errors=tracks.ERRORS.tolist(), speed=(tracks.PARKED_ERROR, tracks.SPEED_ERROR),
                     contact=tracks.about()),
+        **more,
     )  # fmt: skip
 
 
@@ -192,14 +198,15 @@ class Interface:
         )  # fmt: skip
         self.sight = sight.sight(not sees_all, W, n, sim.balls.state.shape[1], sim.body.half,
                                  config.robot_params.robot_height, seed, balls,
-                                 config.field_file)  # fmt: skip
+                                 config.field_file, config.robot_sight.forward_camera)  # fmt: skip
         self.tracks = tracks.tracks(actual, config, W, n, sim.body.half, self.sight.static,
                                     self.sight.core, real, trust, lets)  # fmt: skip
         if fuel not in ("map", "list"):
             raise ValueError(f"{fuel!r} is neither 'map' nor 'list'")
         self.heat = heat.heat(fuel == "map" and not sees_all, W, n, sim.balls.state.shape[1],
                               sim.body.half, config.robot_params.robot_height, self.sight.static,
-                              balls, config.field_file)  # fmt: skip
+                              balls, config.field_file,
+                              config.robot_sight.forward_camera)  # fmt: skip
         self.stats = sk.Stats(*(f(r, np.int64) for _ in sk.Stats._fields))
         self.obs = f((*r, ak.ARENA_OBS_SIZE), np.float32)
         self.act = f((*r, 3), np.float32)

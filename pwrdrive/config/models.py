@@ -1739,6 +1739,11 @@ class RobotSightConfig(BaseModel):
     seed: int = 0  # with Config.seed, fixes every draw
     bumpers: Path = _REPO_ROOT / "assets" / "robots" / "bumpers.csv"  # real robots, one per seed
 
+    # HYPOTHETICAL hardware, not on the robot: a fifth camera that looks straight ahead, between the
+    # two front ones (`render.cameras.FORWARD_MOUNT`). It shows other robots and, to the
+    # strategist, fuel.
+    forward_camera: bool = False
+
     # Detector (pwrdrive/belief/bumpers.py).
     max_range: float = 10.0  # m
     p_max: float = 0.97  # chance of a detection per frame on a bumper that fills the view
