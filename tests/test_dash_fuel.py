@@ -10,6 +10,7 @@ import pytest
 
 from pwrdrive.config.models import ControlSource
 from pwrdrive.dash_sim import contract as c
+from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.fsd import Step
 from pwrdrive.fakerobot.dash_feed import AUTO, FSD_CAPS, TELEOP, DashFeed
 
@@ -72,7 +73,7 @@ class Pilot:
 
 
 class Feed:
-    def __init__(self, maps_fuel: bool = True):
+    def __init__(self, maps_fuel: bool = True, record=None):
         self.inst = ntcore.NetworkTableInstance.create()
         match = SimpleNamespace(practice_drive=False)
         robots = [SimpleNamespace(control=ControlSource.HUMAN)]
@@ -91,7 +92,7 @@ class Feed:
             ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=1000),
         )  # fmt: skip
         self.feed = DashFeed(self.inst, sim, now=lambda: self.now, boot=1, driver=self.driver,
-                             robots_truth=True)  # fmt: skip
+                             robots_truth=True, record=record)  # fmt: skip
 
     def tick(self, sim_time: float, match_state: int = TELEOP) -> None:
         match = SimpleNamespace(match_state=match_state, elapsed=30.0, clock=100.0, running=True)
@@ -169,6 +170,21 @@ def test_it_goes_on_after_a_reset(feed):
         f.pilot.look(k * c.LOOP_S)
         f.tick(k * c.LOOP_S)
     assert [k for k, _ in f.sent()] == [0, 10, 20, 30, 41, 50, 60, 70, 80]
+
+
+def test_a_recording_longer_than_the_logs_buffer_has_every_value(feed, tmp_path):
+    path = tmp_path / "long.wpilog"
+    f = feed(True, path)
+    for k in range(4000):
+        if k % 4 == 0:
+            f.pilot.look(k * c.LOOP_S)
+        f.tick(k * c.LOOP_S)
+        if k == 100:
+            assert path.stat().st_size > 5 * c.DASH_FUEL.size
+    f.feed.close()
+    logged = record.read(path)["NT:" + c.FUEL].records
+    assert [((t - START) // TICK_US, v) for t, v in logged] == f.sent()
+    assert len(logged) == 400 and path.stat().st_size > 2**20
 
 
 @pytest.mark.parametrize("maps_fuel", [False, True])

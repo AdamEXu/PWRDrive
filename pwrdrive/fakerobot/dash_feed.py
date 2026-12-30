@@ -45,6 +45,8 @@ PLANNED = (c.Drive.HUMAN, c.Drive.FSD, c.Drive.AUTO)
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
 
 
+# WPILib's DataLogWriter locks itself up for good when 1 MiB waits in it: about 40 s of this feed.
+FLUSH_LOOPS = 50
 MAX_SPEED, MAX_SPIN = 15.0, 30.0  # m/s, rad/s: a pose that changed faster was teleported
 
 
@@ -208,6 +210,8 @@ class DashFeed:
             for v in self.cmd.readQueue():
                 self.ack.set(self._answer(list(v.value)), now)
         self.loops += 1
+        if self.recorder is not None and self.loops % FLUSH_LOOPS == 0:
+            self.recorder.flush()
 
     def _inbox(self) -> list[Command]:
         """The commands for self-driving that came since the last tick. The rest is answered."""
