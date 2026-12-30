@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from pwrdrive.sim2d import physics as ph
 from pwrdrive.sim2d.bumpers import BumperSim
 from pwrdrive.sim2d.parity import fixture, table
 from pwrdrive.sim2d.parity.mujoco_ref import run
@@ -37,6 +38,27 @@ def test_no_manoeuvre_is_worse_than_reported(kept, ours):
             if now["contact"][side] > was["contact"][side]:
                 worse.append(f"{now['name']} contacts: {now['contact']} was {was['contact']}")
     assert not worse, "\n".join(worse)
+
+
+@pytest.mark.parametrize("omega", [-2.0, 2.0])
+def test_module_reversal_uses_the_previous_yaw_in_free_motion(omega):
+    sim = BumperSim(2, 1, randomize=False)
+    sim.reset(np.array([[[3.0, 2.0, omega * ph.DT / 2]]]), np.array([0, 0]))
+    sim.set_plant(latency=0)
+    sim.state.vel[:, 0, 2] = omega
+    sim.state.touch[1, 0] = ph.ROBOT
+    # Module 0 points along +x. At yaw zero its forward speed would just cancel, so
+    # the old and new yaws put its target on opposite sides of 90 degrees.
+    s = sim.step(np.tile([omega * sim.motor.arm, 1.0, omega], (2, 1, 1)))
+    assert s.set_v[0, 0, 0] * omega < 0
+    assert s.set_v[1, 0, 0] * omega > 0  # Still on the contact solver's timing.
+    assert not s.touch.any()
+
+
+def test_delay_and_jitter_stays_within_a_millimetre(kept, ours):
+    delayed = [i for i, case in enumerate(CASES) if case.name == "delay_and_jitter"]
+    error = table.errors(kept[0], ours)["position"][delayed, :, 0]
+    assert error.max() < 1e-3
 
 
 def test_the_trainers_kernel_moves_robots_the_same_way(kept, ours):
@@ -85,8 +107,6 @@ def test_a_gap_in_the_bumper_is_a_gap(tmp_path):
     path = tmp_path / "robots.toml"
     path.write_text(ROBOTS)
     table_ = load_robots(path)
-    from pwrdrive.sim2d import physics as ph
-
     post = ph.Field(*ph.solids([ph.box(2.0, 0.0, 0.05, 0.05)]), 1, np.zeros((0, 4)), 0.0, 0.05, 0.0)
     sim = BumperSim(2, 1, table=table_, field=post, randomize=False)
     sim.reset(np.array([[[0.0, 0.0, 0.0]], [[0.0, 0.35, 0.0]]]), np.zeros(2, int), kinds=0)

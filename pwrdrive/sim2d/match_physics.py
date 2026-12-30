@@ -416,14 +416,13 @@ def _supported(B, M, D, Q, w, i):
 def _begin(S, P, M, B, D, Q, w, i, cmd, held):
     """What the robot's code does once a tick, on the attitude MuJoCo last computed."""
     R = B.seen[w, i]
-    yaw = S.pose[w, i, 2]
-    S.pose[w, i, 2] = math.atan2(R[3], R[0])
-    ph._command(S, P, M, w, i, cmd, held)
+    yaw = math.atan2(R[3], R[0])
+    ph._command(S, P, M, w, i, cmd, held, yaw)
     upright = ph.clip((R[8] - D.up_zero) / (D.up_full - D.up_zero), 0.0, 1.0)
     if upright < 1.0 and not S.held[w, i]:
         x, y, z = S.eff[w, i]
         S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2] = x * upright, y * upright, z * upright
-        ph.setpoints(S, M, w, i)
+        ph.setpoints(S, M, w, i, yaw)
         S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2] = x, y, z
     # Told to drive exactly across its wheels, a module in MuJoCo turns towards the command and does
     # not reverse instead; here the last bits of the yaw would choose.
@@ -432,7 +431,6 @@ def _begin(S, P, M, B, D, Q, w, i, cmd, held):
         if S.set_v[w, i, m] < 0.0 and abs(off - 0.5 * math.pi) < 1e-7:
             S.set_az[w, i, m] = ph.wrap(S.set_az[w, i, m] + math.pi)
             S.set_v[w, i, m] = -S.set_v[w, i, m]
-    S.pose[w, i, 2] = yaw
     _supported(B, M, D, Q, w, i)
 
 

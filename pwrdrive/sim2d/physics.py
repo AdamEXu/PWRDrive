@@ -108,7 +108,20 @@ def uniform(seed, w):
 
 
 @njit
-def _command(S, P, M, w, i, cmd, held):
+def drive_yaw(S, w, i):
+    """Yaw at the start of a tick, as seen by the drivetrain.
+
+    MuJoCo's xmat is from before the last 4 ms integration. Undo that step with the
+    angular velocity that advanced the pose. After contact, keep the current yaw used
+    by the planar contact and bump models for the first sample.
+    """
+    if S.touch[w, i]:
+        return S.pose[w, i, 2]
+    return S.pose[w, i, 2] - S.vel[w, i, 2] * DT
+
+
+@njit
+def _command(S, P, M, w, i, cmd, held, yaw):
     """Delay, loop overruns, then the module setpoints: what the robot does once in 20 ms."""
     if held >= 0:
         S.held[w, i] = held == 1
@@ -133,13 +146,13 @@ def _command(S, P, M, w, i, cmd, held):
             for k in range(d - 1):
                 S.queue[w, i, k, a] = S.queue[w, i, k + 1, a]
             S.queue[w, i, d - 1, a] = c
-    setpoints(S, M, w, i)
+    setpoints(S, M, w, i, yaw)
 
 
 @njit
-def setpoints(S, M, w, i):
+def setpoints(S, M, w, i, yaw):
     """What the swerve controller asks of each module for the command in `S.eff`."""
-    c, s = math.cos(S.pose[w, i, 2]), math.sin(S.pose[w, i, 2])
+    c, s = math.cos(yaw), math.sin(yaw)
     ex, ey, ew = S.eff[w, i, 0], S.eff[w, i, 1], S.eff[w, i, 2]
     bx, by = c * ex + s * ey, -s * ex + c * ey
     for m in range(4):
@@ -155,10 +168,9 @@ def setpoints(S, M, w, i):
 
 
 @njit
-def _drive(S, P, M, w, i, grip, out):
+def _drive(S, P, M, w, i, yaw, grip, out):
     """World force and yaw torque of the four modules for one 4 ms step. `grip` (4,) is each
     wheel's friction limit in newtons."""
-    yaw = S.pose[w, i, 2]
     c, s = math.cos(yaw), math.sin(yaw)
     vx, vy, om = S.vel[w, i, 0], S.vel[w, i, 1], S.vel[w, i, 2]
     bx, by = c * vx + s * vy, -s * vx + c * vy
@@ -635,6 +647,10 @@ def substeps(S, P, M, Sh, F, B, w, crosses, margin, L):
     n = S.n[w]
     logged = 0
     grip, f, g = np.empty(4), np.empty(3), np.empty(3)
+    seen = np.empty(n)
+    for i in range(n):
+        seen[i] = drive_yaw(S, w, i)
+        S.touch[w, i], S.hit[w, i] = 0, 0.0
     near_box = np.empty((n, F.solid_n.shape[0]), nb.boolean)
     near_bot = np.empty((n, n), nb.boolean)
     C = np.empty((MAX_CONTACTS, 18))
@@ -647,9 +663,14 @@ def substeps(S, P, M, Sh, F, B, w, crosses, margin, L):
         for i in range(n):
             grip[:] = 0.25 * P.cof[w, i] * P.mass[w, i] * G
             on = crosses[i] and _bump(S, P, M, F, B, w, i, grip, g)
-            _drive(S, P, M, w, i, grip, f)
             if on:
                 S.touch[w, i] |= BUMP
+            # From first contact to the end of this tick, use the same pose as the
+            # contact solver and the fitted bump forces.
+            yaw = S.pose[w, i, 2] if S.touch[w, i] else seen[i]
+            _drive(S, P, M, w, i, yaw, grip, f)
+            seen[i] = S.pose[w, i, 2]
+            if on:
                 f += g
             S.vel[w, i, 0] += f[0] / P.mass[w, i] * DT
             S.vel[w, i, 1] += f[1] / P.mass[w, i] * DT
@@ -669,8 +690,7 @@ def substeps(S, P, M, Sh, F, B, w, crosses, margin, L):
 def tick(S, P, M, Sh, F, B, w, cmd, held):
     n = S.n[w]
     for i in range(n):
-        S.touch[w, i], S.hit[w, i] = 0, 0.0
-        _command(S, P, M, w, i, cmd[i], held[i])
+        _command(S, P, M, w, i, cmd[i], held[i], drive_yaw(S, w, i))
     substeps(S, P, M, Sh, F, B, w, np.ones(n, nb.boolean), 0.0, np.empty((0, LOG)))
 
 

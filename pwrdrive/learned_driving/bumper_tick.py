@@ -122,6 +122,7 @@ def equip(w, B, i, kind, ranges, noise):
     resistance, module angle error; `noise` (3, 4) in [0, 1]."""
     e, spread, voc, rpack, angle = ranges
     w.b_kind[0, i] = kind
+    w.b_touch[0, i] = 0
     w.half[i] = B.half[kind]
     for own, given, slot in ((w.mass, B.mass, 6), (w.moi, B.moi, 7)):
         if not math.isnan(given[kind]):
@@ -163,10 +164,9 @@ def bodies(w, F, B, cs):
     for i in range(n):
         S.pose[0, i, 0], S.pose[0, i, 1], S.pose[0, i, 2] = w.x[i], w.y[i], w.yaw[i]
         S.vel[0, i, 0], S.vel[0, i, 1], S.vel[0, i, 2] = w.vx[i], w.vy[i], w.w[i]
-        S.touch[0, i], S.hit[0, i] = 0, 0.0
         for m in range(4):
             S.az[0, i, m] = w.az[i, m]
-        ph.setpoints(S, M, 0, i)
+        ph.setpoints(S, M, 0, i, ph.drive_yaw(S, 0, i))
     L = np.empty((min(cs.shape[0], 48), ph.LOG))
     count = ph.substeps(S, P, M, Sh, Fd, B.bump, 0, crosses, B.touch_gap, L)
     for i in range(n):
