@@ -1,7 +1,7 @@
 """The plan shown while a person drives, without the flicker of choosing anew at every look.
 
 An engaged strategist holds a choice for up to 0.48 s. A preview is a first choice, made again ten
-times a second, and half of those that differ lead the last one by under 0.5 in log odds. So a goal
+times a second, and most of those that differ lead the last one by under 1 in log odds. So a goal
 stays until another leads clearly or for a few looks in a row, or until it is no longer to be had.
 """
 
