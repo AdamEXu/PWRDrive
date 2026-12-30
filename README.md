@@ -48,6 +48,7 @@ still through the 20 s of AUTO. You can drive, or turn on self-driving, once TEL
 | `--flightstick` | Drive with the flightstick (USB `10f5:7055`, PC mode); game controllers are ignored |
 | `--fsd` | Allow self-driving, [by v4 or by the planner](#who-drives). Without `--config` the match starts at once with it on |
 | `--strategist handwritten` | With `--fsd`: the hand-written planner drives instead of the learned strategist (`v4`, the default) |
+| `--strategist v4.0` | With `--fsd`: v4 as it was before v4.1, to compare |
 | `--strategist-files DIR` | Where v4's `policy.npz` and `driver.npz` are, if not in `~/.local/share/pwrdrive/strategist/v4` |
 | `--dash` | Publish the dashboard's `/dash` topics on NT4, port 5810 |
 | `--nt` | Only publish the robot's state on NT4, for AdvantageScope |
@@ -126,7 +127,8 @@ is doing and why.*
 #### Who drives
 
 - **v4**, a learned strategist, is the default. It chooses where to go, and a learned driver takes
-  the robot there. Its two files, `policy.npz` and `driver.npz`, are not published.
+  the robot there. Its two files, `policy.npz` and `driver.npz`, are not published. The version that
+  drives is v4.1; `--strategist v4.0` runs the one before it, [see below](#v41-against-v40).
 - **The hand-written planner** drives with `--strategist handwritten`. It also drives, and the app
   says why in one line, when v4's files are missing or not the tested ones, or when the config has
   another field, another number of robots or a robot that v4 does not know. Trips to a point that the
@@ -134,7 +136,8 @@ is doing and why.*
 
 | Command | Driver | Settings |
 |---|---|---|
-| `--fsd` | v4 | `configs/battleroom-v4.toml`, what v4 was tested with |
+| `--fsd` | v4.1 | `configs/battleroom-v4.toml`, what v4 was tested with |
+| `--fsd --strategist v4.0` | v4.0 | `configs/battleroom-v4.toml` |
 | `--fsd` without v4's files | planner | `configs/fsd.toml` |
 | `--fsd --strategist handwritten` | planner | `configs/fsd.toml` |
 | `--fsd --config FILE` | v4 if it can, else the planner | `FILE`, as written |
@@ -147,15 +150,41 @@ first moment, with `battleroom-v4.toml` after the 20 s of AUTO, in which our rob
 
 **How good v4 is** has been measured only in this simulator, never on a real robot, and always with
 the settings of `battleroom-v4.toml`. Each pair is two whole matches with the same seed and place,
-one with v4 and one with the hand-written planner.
+one with each of the two drivers compared.
 
-**Against the planner as `--fsd` runs it**, which knows exactly where every robot and ball is, v4
+##### v4.1 against v4.0
+
+v4.1 is v4.0 with a slower map of the balls: a new camera image replaces a quarter of what the map
+holds in a cell, not half. The two files are the same, and v4 was not trained again: it was trained
+with the faster map. 360 pairs in MuJoCo, with the nine marks to pass set before the test; it passed
+all nine:
+
+| A match, in MuJoCo | v4.1 | v4.0 | Difference (95% interval) |
+|---|---|---|---|
+| Lead over the other alliance, points | 61.6 | 57.9 | +3.7 (+0.6 to +6.8) |
+| **Structure touches** | 9.51 | 8.76 | **+0.74 (+0.34 to +1.16)** |
+| Robot contacts | 7.67 | 7.79 | -0.13 (-0.56 to +0.32) |
+| Hard hits | 1.09 | 1.09 | -0.01 (-0.16 to +0.15) |
+| Hard intake hits | 0.89 | 0.88 | +0.01 (-0.13 to +0.14) |
+| Penalties, all 360 matches | 4 | 6 | |
+
+- It touches structures 8.5% more often. That is a real rise, inside the 20% that the marks allowed.
+- There were no illegal shots, tips or broken intakes with either.
+- An earlier 120 pairs in MuJoCo gave a lead of +2.3 (-3.3 to +7.8), which alone shows nothing.
+- 900 pairs in the 2D simulator gave +4.8 (+2.9 to +6.9), but also 0.18 more hard hits a match
+  (+0.09 to +0.28), which MuJoCo did not show.
+
+##### v4.0 against the planner
+
+v4.1 has not been played against the planner: all that follows is of v4.0.
+
+**Against the planner as `--fsd` runs it**, which knows exactly where every robot and ball is, v4.0
 scores more but hits harder:
 
-| | v4 | planner |
+| | v4.0 | planner |
 |---|---|---|
-| v4's lead, points a match, 120 pairs in MuJoCo (95% interval) | +8.6 (3.5 to 13.5) | |
-| v4's lead, points a match, 400 pairs in 2D (95% interval) | +8.9 (6.1 to 11.7) | |
+| v4.0's lead, points a match, 120 pairs in MuJoCo (95% interval) | +8.6 (3.5 to 13.5) | |
+| v4.0's lead, points a match, 400 pairs in 2D (95% interval) | +8.9 (6.1 to 11.7) | |
 | Hard hits, 120 matches in MuJoCo | 143 | 45 |
 | Hard intake hits | 97 | 45 |
 | Structure touches | 1097 | 672 |
@@ -165,16 +194,16 @@ scores more but hits harder:
 The MuJoCo test was extended from 60 to 120 pairs under a rule written beforehand; the first 60 gave
 +5.4 (-2.3 to 12.5). The two were not compared with the settings of `fsd.toml`, the default before v4.
 
-**Against the planner told only what v4 is told**, which is not how `--fsd` runs it, so these leads do
-not say how much better than the planner of `--fsd` v4 is. 180 pairs each, in MuJoCo:
+**Against the planner told only what v4.0 is told**, which is not how `--fsd` runs it, so these leads
+do not say how much better than the planner of `--fsd` v4.0 is. 180 pairs each, in MuJoCo:
 
-| Test | Code | Seeds | v4's lead over it, points a match (95% interval) | Wins of 180, v4 / planner | Rule set before the test |
+| Test | Code | Seeds | v4.0's lead over it, points a match (95% interval) | Wins of 180, v4.0 / planner | Rule set before the test |
 |---|---|---|---|---|---|
 | Earlier | `ef2c1fa`, an earlier version that is not published | 1003249-1003428 | 19.1 (13.8 to 24.3) | 174 / 164 | passed, 9 of 9 marks |
 | Latest | `7038862`, main | 1003600-1003779 | 17.7 (13.3 to 22.0) | 178 / 165 | **failed**, 8 of 9 marks |
 
-The latest test failed on broken intakes: one with v4, none with the planner. One case is too few to
-show a real difference, but by the rule as written the test failed. v4 had driven into its own
+The latest test failed on broken intakes: one with v4.0, none with the planner. One case is too few to
+show a real difference, but by the rule as written the test failed. v4.0 had driven into its own
 partner, which stood in the gap between the two front cameras. This is not fixed: v4 can hit a
 partner that it does not see.
 
