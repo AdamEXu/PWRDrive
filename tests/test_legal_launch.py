@@ -108,7 +108,8 @@ def test_a_takeover_outside_our_zone_never_shoots_at_our_hub(monkeypatch, way):
         yield from run(150)
         seen["left"] = int(app.states[-1].robot_hopper[0])
 
-    argv = ["run", "--config", OWNERS, "--flightstick", "--dash", "--fsd", "--nt-port", free_port()]
+    argv = ["run", "--config", OWNERS, "--flightstick", "--dash", "--fsd",
+            "--strategist", "handwritten", "--nt-port", free_port()]  # fmt: skip
     with rig, warnings.catch_warnings():
         warnings.simplefilter("ignore")
         app = run_app(argv, script)

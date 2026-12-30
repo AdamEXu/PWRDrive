@@ -1,4 +1,4 @@
-"""`--strategist v4`: the learned strategist behind the app's self-driving switch."""
+"""`--fsd` with v4: the learned strategist behind the app's self-driving switch."""
 
 import hashlib
 
@@ -15,8 +15,9 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
 from pwrdrive.fsd.pilot import Drive as Go
 from pwrdrive.fsd.pilot import Pilot
-from pwrdrive.fsd.strategist import FILES, Strategist
+from pwrdrive.fsd.strategist import Strategist
 from pwrdrive.fsd.switch import Switch, hand_written
+from pwrdrive.fsd.v4_files import FILES, V4_FILES
 from pwrdrive.learned_driving import pose_error as pe
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
@@ -26,7 +27,7 @@ from pwrdrive.strategist.live import CHANGING
 from scripts.record_fsd_feed import Match
 
 CONFIG = cli._REPO_ROOT / "configs" / "battleroom-v4.toml"
-HERE = all((cli.V4_FILES / f).exists() for f in FILES)
+HERE = all((V4_FILES / f).exists() for f in FILES)
 pytestmark = pytest.mark.build("box")
 needs_files = pytest.mark.skipif(not HERE, reason="the strategist's files are not here")
 
@@ -35,7 +36,7 @@ class V4(Bench):
     def __init__(self, make_pilot=None):
         super().__init__()
         self.m.feed.close()
-        make_pilot = make_pilot or Strategist(cli.V4_FILES)
+        make_pilot = make_pilot or Strategist(V4_FILES)
         self.m = Match(load_config(CONFIG), self.inst, boot=BOOT, make_pilot=make_pilot)
         self.dial()
 
@@ -471,8 +472,8 @@ def test_other_files_are_not_used(tmp_path):
 
 @needs_files
 def test_a_missing_driver_alone_is_enough_to_fall_back(tmp_path):
-    (tmp_path / "policy.npz").write_bytes((cli.V4_FILES / "policy.npz").read_bytes())
-    assert "driver.npz cannot be read" in falls_back(tmp_path)
+    (tmp_path / "policy.npz").write_bytes((V4_FILES / "policy.npz").read_bytes())
+    assert "driver.npz is missing" in falls_back(tmp_path)
 
 
 @needs_files
@@ -480,27 +481,27 @@ def test_files_made_with_other_sensors_are_refused(monkeypatch):
     from pwrdrive.strategist import net
 
     monkeypatch.setattr(net, "stamp_of", lambda path: {"field": "rebuilt_2026_v2"})
-    assert "refused" in falls_back(cli.V4_FILES)
+    assert "refused" in falls_back(V4_FILES)
 
 
 def test_a_match_it_does_not_know_is_the_planners():
     config = load_config(CONFIG)
     fewer = config.model_copy(update={"robots": config.robots[:4]})
-    assert "6 robots, not 4" in falls_back(cli.V4_FILES, fewer)
+    assert "6 robots, not 4" in falls_back(V4_FILES, fewer)
 
 
 @needs_files
 def test_a_robot_without_our_shooter_is_the_planners():
     config = load_config(CONFIG)
     old = config.our_shooter.model_copy(update={"enabled": False})
-    said = falls_back(cli.V4_FILES, config.model_copy(update={"our_shooter": old}))
+    said = falls_back(V4_FILES, config.model_copy(update={"our_shooter": old}))
     assert "our_shooter.enabled" in said
 
 
 @needs_files
 def test_on_the_other_field_it_drives_and_says_so():
     config = load_config(cli._REPO_ROOT / "configs" / "battleroom-boxes.toml")
-    made = Strategist(cli.V4_FILES)
+    made = Strategist(V4_FILES)
     switch = Switch(Sim(config), 0, made)
     assert type(switch.pilot) is not Pilot and "was trained on" in made.said[0]
 

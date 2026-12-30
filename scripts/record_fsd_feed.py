@@ -1,13 +1,23 @@
-"""Plays a 90 s match of configs/battleroom-boxes.toml with self-driving and records its `/dash`
-feed to a wpilog, with the times of what happened in it beside it as text.
+"""Plays a 90 s match with self-driving and records its `/dash` feed to a wpilog, with the times of
+what happened in it beside it as text.
 
 uv run python -m scripts.record_fsd_feed OUT.wpilog
+
+As in the app, the learned strategist v4 drives, on configs/battleroom-v4.toml. The hand-written
+planner drives with `--strategist handwritten` or without v4's files, on battleroom-boxes.toml.
 
 A scripted person holds a made-up flightstick, which goes through the real source and the real
 trim wheel decoder. The clock is virtual: 20 ms a tick, however long the tick takes.
 """
 
 from __future__ import annotations
+
+import sys
+
+from pwrdrive.fsd import v4_files
+
+if __name__ == "__main__" and v4_files.v4_drives(["--fsd", *sys.argv[1:]]):
+    v4_files.one_blas_thread()
 
 import argparse
 import math
@@ -30,9 +40,10 @@ from pwrdrive.core.sim import Sim, State
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
 from pwrdrive.fakerobot.dash_feed import DashFeed
+from pwrdrive.fsd.strategist import Strategist
 from pwrdrive.fsd.switch import MakePilot, Switch, hand_written
 
-CONFIG = Path(__file__).resolve().parents[1] / "configs" / "battleroom-boxes.toml"
+CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 TICK_US = 20_000
 START_US = 1_000_000_000
 REPORT_MS = 5
@@ -204,17 +215,23 @@ def events(path: Path) -> list[str]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path)
+    v4_files.add_options(p)
     args = p.parse_args()
+    folder = v4_files.folder_of(args)
+    config = CONFIGS / f"battleroom-{'v4' if v4_files.usable(folder) else 'boxes'}.toml"
+    make_pilot = Strategist(folder) if folder is not None else hand_written
     ntcore._setNow(START_US)  # for what ntcore stamps itself, like the start of a log entry
     inst = ntcore.NetworkTableInstance.create()
-    match = Match(load_config(CONFIG), inst, out=args.out)
+    match = Match(load_config(config), inst, out=args.out, make_pilot=make_pilot)
+    for line in getattr(make_pilot, "said", ()):
+        print(line)
     try:
         play(match, lambda _k: ntcore._setNow(match.now))
     finally:
         match.feed.close()
         ntcore.NetworkTableInstance.destroy(inst)
     lines = [
-        f"{args.out.name}: {END_S:g} s of {CONFIG.name}, dash/1.2, boot_id {match.feed.boot}, "
+        f"{args.out.name}: {END_S:g} s of {config.name}, dash/1.2, boot_id {match.feed.boot}, "
         f"caps {match.feed.caps}",
         "Seconds from the first /dash/state value, NT timestamp, what changed:",
         *events(args.out),

@@ -58,7 +58,7 @@ assert "cv2" not in sys.modules
         [],
         ["--fsd", "--practice"],
         ["--flightstick"],
-        ["--fsd", "--practice", "--flightstick"],
+        ["--fsd", "--strategist", "handwritten", "--practice", "--flightstick"],
     ],
     ids=lambda flags: " ".join(flags) or "window",
 )
