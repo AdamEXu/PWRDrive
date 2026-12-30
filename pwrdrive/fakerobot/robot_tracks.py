@@ -205,7 +205,7 @@ class SightTracker(RobotTracker):
         tr.x = tr.x + gain @ (d.field_xy - tr.pos)
         p = tr.P - gain @ tr.P[:2]
         p = (p + p.T) / 2
-        p[:2, :2] = _at_least(p[:2, :2], d.slow)
+        p[:2, :2] = _at_least(p[:2, :2], self.c.slow_share * d.slow)
         tr.P, tr.P_meas, tr.t, tr.t_meas = p, p[:2, :2].copy(), t, t
         tr.n_updates += 1
         m = self.memory[tr.track_id]

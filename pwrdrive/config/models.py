@@ -1757,6 +1757,7 @@ class RobotSightConfig(BaseModel):
     side: float = 0.9144  # m, the bumper side it expects, RobotParams.bumper_length
     side_sigma: float = 0.05  # m, how much bumper sides differ between teams
     hidden_gain: float = 0.45  # centre sigma per metre of bumper that should show and does not
+    cut_gain: float = 0.25  # its share across one that the view's edge cuts off; 0: as elsewhere
     time_sigma: float = 0.010  # s, error of the frame's timestamp, felt as relative motion
     heading_min_m: float = 0.30  # visible bumper on one side before its direction is measured
     heading_max_sigma: float = 0.35  # rad, a worse heading is not reported
@@ -1795,6 +1796,7 @@ class RobotSightConfig(BaseModel):
     exist_gain: float = 0.35  # share of the remaining doubt a detection removes
     exist_tau: float = 2.5  # s, existence fades this fast while nobody can look
     miss_weight: float = 0.08  # how much a miss counts where a robot should have been seen
+    slow_share: float = 0.8  # of a detection's lasting variance, left once the filter averages it
     conf_sigma: float = 0.8  # m, position sigma that halves the confidence
     colour_votes: int = 5  # more reads of one colour than the other before the alliance is known
     velocity_sigma: float = 1.5  # m/s, a worse velocity is unknown
