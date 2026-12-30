@@ -78,15 +78,17 @@ def schema_format(schema: str) -> str:
         if width and bits > 0 and bits + width <= 8 * struct.calcsize(SCHEMA_FORMATS[kind]):
             bits += width
             continue
-        fmt += SCHEMA_FORMATS[kind]
+        count = re.search(r"\[(\d+)\]", name)
+        fmt += (count[1] if count else "") + SCHEMA_FORMATS[kind]
         bits = width
     return fmt
 
 
 def test_every_topic_with_its_type(log):
-    assert "NT:" + c.FSD_REFUSAL not in log
+    absent = {c.FSD_REFUSAL, c.FUEL}
+    assert not {"NT:" + name for name in absent} & log.keys()
     for name, topic in c.TOPICS.items():
-        if name == c.FSD_REFUSAL:
+        if name in absent:
             continue
         entry = log["NT:" + name]
         assert entry.type == LOG_TYPES.get(topic.type_string, topic.type_string), name

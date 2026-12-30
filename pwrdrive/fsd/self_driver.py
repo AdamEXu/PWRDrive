@@ -20,10 +20,15 @@ class SelfDriver(Protocol):
     path: Path | None  # what it follows, or would if engaged now; None while there is no plan
     point: Goal | None  # the given point it drives to, None while it plays on its own
     heading: float | None  # rad at that point, None for any
+    maps_fuel: bool
 
     @property
     def hub_xy(self) -> tuple[float, float]:
         """Where the turret points while `Drive.aim` is None."""
+
+    def fuel_map(self) -> tuple[float, np.ndarray, np.ndarray] | None:
+        """The `sim_time` it is of, the balls in each cell and exp(-age / 3 s) of its last look,
+        [row, col] from the blue corner. None before the first look and without `maps_fuel`."""
 
     def warm_up(self, state: State) -> None:
         """Compile and load everything. What it does afterwards must not depend on this."""

@@ -287,6 +287,7 @@ def test_the_checks_every_command_goes_through():
 
 def test_the_capability_bit():
     assert c.CAP_FSD_CANCEL == 64 and c.CAPS_ALL == 127 and FSD_CAPS == 119
+    assert c.CAP_FUEL == 128 and not (c.CAPS_ALL | FSD_CAPS) & c.CAP_FUEL
     assert not CAPS & c.CAP_FSD_CANCEL
 
 

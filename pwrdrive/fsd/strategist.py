@@ -60,11 +60,20 @@ class Strategist:
 
 
 class StrategistPilot(Pilot):
+    maps_fuel = True
+
     def __init__(self, *args, live):
         from pwrdrive.strategist.steady import Steady
 
         super().__init__(*args)
         self.live, self.shown = live, Steady(live)
+
+    def fuel_map(self):
+        live, i = self.live, self.robot
+        if live.stale or live.look_time is None:
+            return None
+        heat = live.play.heat
+        return live.look_time, heat.amount[0, i], heat.seen[0, i]
 
     def warm_up(self, state) -> None:
         from pwrdrive.core.sim import Controls

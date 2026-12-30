@@ -1,8 +1,8 @@
-"""The dashboard's `/dash` contract, dash/1.2: topics, NT types, struct layouts, units and rates.
+"""The dashboard's `/dash` contract, dash/1.3: topics, NT types, struct layouts, units and rates.
 
 Everything the simulator publishes about the contract is here, so that a change to the spec is
-a change to this file. It follows robot-telemetry.md (dash/1.2, 2026-12-21) and, for 1.0, the
-robot's reference implementation (2026Rebuilt PR #20).
+a change to this file. It follows robot-telemetry.md (dash/1.2, 2026-12-21), for 1.0 the robot's
+reference implementation (2026Rebuilt PR #20), and for 1.3 the fuel map agreed with the dashboard.
 """
 
 from __future__ import annotations
@@ -12,8 +12,10 @@ import struct
 from dataclasses import dataclass
 from enum import IntEnum
 
+import numpy as np
+
 CORE_MAJOR = 1
-CORE_MINOR = 2
+CORE_MINOR = 3
 SEASON = 2027
 GAME_REV = 0
 CAP_FSD = 1
@@ -23,6 +25,7 @@ CAP_PATH_META = 8
 CAP_REFUSALS = 16  # only with CAP_FSD
 CAP_FSD_ENGAGE = 32  # only with CAP_FSD_CMD
 CAP_FSD_CANCEL = 64  # only with CAP_FSD_CMD
+CAP_FUEL = 128  # not in CAPS_ALL: the 2D simulator has no fuel map
 CAPS_ALL = (
     CAP_FSD | CAP_ROBOTS | CAP_FSD_CMD | CAP_PATH_META | CAP_REFUSALS | CAP_FSD_ENGAGE
     | CAP_FSD_CANCEL
@@ -44,6 +47,7 @@ AUTO_OPTIONS = "/dash/auto/options"
 AUTO_SELECTED = "/dash/auto/selected"
 CMD = "/dash/cmd"
 ACK = "/dash/ack"
+FUEL = "/dash/game/fuel"
 
 STARTUP_WAIT_S = 2.0
 MOVING_SPEED = 0.05  # m/s or rad/s
@@ -62,6 +66,8 @@ FSD_COMMANDS = (FSD_GOTO, FSD_CLEAR, FSD_STANCE, FSD_ENGAGE, FSD_CANCEL)
 OFFENSE_MAX = 100
 ROBOTS_LOOPS = 5  # 10 Hz
 MAX_ROBOTS = 8
+FUEL_LOOPS = 10  # 5 Hz
+FUEL_COLS, FUEL_ROWS, FUEL_CELL_MM = 67, 33, 250
 
 TAKEOVER_DEFLECT = 0.15
 TAKEOVER_HOLD_S = 0.10
@@ -116,6 +122,11 @@ class Ack(IntEnum):
 class Source(IntEnum):
     OWN_CONTROL = 0
     CMD = 1
+
+
+class FuelSource(IntEnum):
+    SIM_CAMERAS = 1
+    ROBOT = 2
 
 
 class Contact(IntEnum):
@@ -235,9 +246,14 @@ DASH_FSD = StructType(
     "<BbhhhB",
 )
 DASH_FSD_REFUSAL = StructType("DashFsdRefusal", "uint8 seq;uint8 reason;uint8 source", "<BBB")
+DASH_FUEL = StructType(
+    "DashFuel",
+    "uint8 source;uint8 cols;uint8 rows;uint16 cell_mm;uint8 balls_20th[2211];uint8 conf[2211]",
+    "<BBBH2211s2211s",
+)
 STRUCTS = (
     DASH_STATE, DASH_CLOCK, DASH_MOTION, DASH_PATH_POINT, DASH_PATH_META, DASH_ROBOT, DASH_FSD,
-    DASH_FSD_REFUSAL,
+    DASH_FSD_REFUSAL, DASH_FUEL,
 )  # fmt: skip
 
 
@@ -264,6 +280,7 @@ TOPICS = {
         Topic(AUTO_SELECTED, "string"),
         Topic(ACK, "int[]", keep_duplicates=True),
         Topic(CMD, "string[]"),
+        Topic(FUEL, DASH_FUEL.type_string, keep_duplicates=True),
     )
 }
 
@@ -449,3 +466,25 @@ def pack_refusal(seq: int, reason: int, source: int) -> bytes:
 
 def unpack_refusal(b: bytes) -> tuple[int, int, int]:
     return struct.unpack(DASH_FSD_REFUSAL.fmt, b)
+
+
+def _bytes_half_up(x: np.ndarray, scale: float) -> bytes:
+    return np.clip(np.floor(x.astype(np.float64) * scale + 0.5), 0, 255).astype(np.uint8).tobytes()
+
+
+def pack_fuel(amount: np.ndarray, seen: np.ndarray, source: int = FuelSource.SIM_CAMERAS) -> bytes:
+    """`amount`: balls a cell, `seen`: exp(-age / 3 s), 0 for never. Both [row, col] from the blue
+    corner, x along the columns."""
+    if amount.shape != (FUEL_ROWS, FUEL_COLS) or seen.shape != amount.shape:
+        raise ValueError(f"fuel maps of {amount.shape} and {seen.shape} cells")
+    return struct.pack(
+        DASH_FUEL.fmt, source, FUEL_COLS, FUEL_ROWS, FUEL_CELL_MM, _bytes_half_up(amount, 20.0),
+        _bytes_half_up(seen, 255.0),
+    )  # fmt: skip
+
+
+def unpack_fuel(b: bytes) -> tuple[int, int, np.ndarray, np.ndarray]:
+    """(source, cell_mm, balls_20th [row, col], conf [row, col])"""
+    source, cols, rows, cell_mm, balls, conf = struct.unpack(DASH_FUEL.fmt, b)
+    shaped = (np.frombuffer(x, np.uint8).reshape(rows, cols) for x in (balls, conf))
+    return source, cell_mm, *shaped
