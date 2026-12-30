@@ -84,7 +84,7 @@ def forget(E: Sight, worlds, rng) -> None:
     sigma = np.radians(E.draw[worlds, :, MOUNT])[..., None, None]
     E.mount[worlds, :, :FITTED] = sigma * rng.normal(size=(*r, FITTED, 2))
     E.rng[worlds] = rng.integers(0, 2**63, (*r, 1), np.uint64)
-    if len(E.cams) > FITTED:  # drawn apart, so that all else is as in the match without it
+    if len(E.cams) > FITTED:  # drawn apart: the robot tracks draw from `rng` next
         own = np.random.default_rng(E.rng[worlds].ravel())
         E.mount[worlds, :, FITTED:] = sigma * own.normal(size=(*r, len(E.cams) - FITTED, 2))
 
