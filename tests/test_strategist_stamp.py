@@ -4,11 +4,12 @@ import json
 
 import pytest
 
+from pwrdrive.fsd import v4_files
 from pwrdrive.strategist import heat, stamp, tracks
 
 
-def told(fuel="map", field="rebuilt_2026_v2"):
-    return stamp.make(fuel=fuel, sensing="real", field=field, sensors=heat.about(),
+def told(fuel="map", field="rebuilt_2026_v2", gain=None):
+    return stamp.make(fuel=fuel, sensing="real", field=field, sensors=heat.about(gain),
                       contact=tracks.about())  # fmt: skip
 
 
@@ -27,6 +28,38 @@ def test_a_stamp_tells_the_fuel_the_field_and_one_setting_from_another(monkeypat
     refused(stamp.check, told(), a, "this")
     refused(stamp.check, None, a, "this")
     stamp.check(a, a, "this")
+
+
+def test_a_slower_ball_map_has_a_tag_of_its_own():
+    assert told() == told(gain=0.5) and told()["sensors"]["gain"] == 0.5
+    assert told(gain=0.25)["sensors"] == told()["sensors"] | {"gain": 0.25}
+    assert stamp.tag(told(gain=0.25)) != stamp.tag(told())
+    refused(stamp.check, told(), told(gain=0.25), "this")
+
+
+def test_only_the_policy_of_v4_may_be_told_another_gain_and_only_that_of_v4_1(
+    tmp_path, monkeypatch
+):
+    v4, other = tmp_path / "v4.npz", tmp_path / "other.npz"
+    v4.write_bytes(b"v4")
+    other.write_bytes(b"other")
+    monkeypatch.setitem(v4_files.FILES, "policy.npz", v4_files.sha(v4))
+
+    def check(here, policy, found=None):
+        stamp.check(found or told(), v4_files.trained_with(here, policy), policy)
+
+    for policy in (v4, other):
+        check(told(), policy)
+        for here in (told(gain=0.3), told("list"), told(field="rebuilt_2026")):
+            refused(check, here, policy)
+    check(told(gain=0.25), v4)
+    refused(check, told(gain=0.25), other)
+    refused(check, told("list", gain=0.25), v4)
+    refused(check, told(field="rebuilt_2026", gain=0.25), v4)
+    refused(check, told(gain=0.25), v4, told(gain=0.4))
+    faster = told(gain=0.25)
+    faster["sensors"]["fps"] = 30.0
+    refused(check, faster, v4)
 
 
 def test_a_folder_with_older_files_is_not_added_to(tmp_path):

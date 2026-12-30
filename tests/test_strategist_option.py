@@ -56,11 +56,15 @@ def test_options_that_do_not_go_together_are_refused(args):
         cli.main(["run", *args])
 
 
-@pytest.mark.parametrize("args", [[], ["--strategist", "v4"]])
-def test_self_driving_alone_is_v4_with_what_it_was_tested_with(files, started, args):
+@pytest.mark.parametrize(
+    ("args", "version"),
+    [([], "v4.1"), (["--strategist", "v4"], "v4.1"), (["--strategist", "v4.0"], "v4.0")],
+)
+def test_self_driving_alone_is_v4_with_what_it_was_tested_with(files, started, args, version):
     config, k = started("--fsd", *args)
     assert config == load_config(CONFIGS / "battleroom-v4.toml")
     assert k["strategist"] == files and k["auto_start"] and k["fsd_from_start"]
+    assert k["strategist_version"] == version
 
 
 def test_the_planner_asked_for_has_its_own_config(files, started):
@@ -101,6 +105,7 @@ def test_without_self_driving_nothing_is_chosen(files, started):
         (["run", "--fsd"], True),
         (["run", "--fs", "--flightstick"], True),
         (["run", "--fsd", "--strategist=v4"], True),
+        (["run", "--fsd", "--strategist", "v4.0"], True),
         (["run", "--flightstick", "--dash"], False),
         (["run", "--fsd", *HAND], False),
         (["run", "--fsd", "--strategist=handwritten"], False),

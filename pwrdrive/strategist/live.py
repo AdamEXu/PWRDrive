@@ -68,12 +68,12 @@ def _refill(own, t) -> None:
 
 
 class Live:
-    def __init__(self, sim, robot: int, driver, policy):
+    def __init__(self, sim, robot: int, driver, policy, gain: float | None = None):
         self.robot, self.match = robot, Shadow(sim)
         self.seed = int(sim.config.seed)
         self.who = np.arange(self.match.robots) == robot
         self.play = MujocoInterface(
-            self.match, self.who, driver, told=True, sensing="real", seed=self.seed,
+            self.match, self.who, driver, told=True, sensing="real", seed=self.seed, gain=gain,
             **dict.fromkeys(STEERING, True),
         )  # fmt: skip
         self.watch = Watch(self.play)

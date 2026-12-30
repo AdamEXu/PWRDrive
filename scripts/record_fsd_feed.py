@@ -5,6 +5,7 @@ uv run python -m scripts.record_fsd_feed OUT.wpilog
 
 As in the app, the learned strategist v4 drives, on configs/battleroom-v4.toml. The hand-written
 planner drives with `--strategist handwritten` or without v4's files, on battleroom-boxes.toml.
+`--strategist v4.0` is v4 with its first ball map.
 
 A scripted person holds a made-up flightstick, which goes through the real source and the real
 trim wheel decoder. The clock is virtual: 20 ms a tick, however long the tick takes.
@@ -220,7 +221,8 @@ def main() -> None:
     args = p.parse_args()
     folder = v4_files.folder_of(args)
     config = CONFIGS / f"battleroom-{'v4' if v4_files.usable(folder) else 'boxes'}.toml"
-    make_pilot = Strategist(folder) if folder is not None else hand_written
+    version = v4_files.version_of(args)
+    make_pilot = Strategist(folder, version) if folder is not None else hand_written
     ntcore._setNow(START_US)  # for what ntcore stamps itself, like the start of a log entry
     inst = ntcore.NetworkTableInstance.create()
     match = Match(load_config(config), inst, out=args.out, make_pilot=make_pilot)

@@ -926,6 +926,7 @@ def run_windowed(
     dash: bool = False,
     fsd: bool = False,
     strategist: Path | None = None,
+    strategist_version: str = v4_files.V4_1,
     fsd_from_start: bool = False,
     robots_truth: bool = False,
 ) -> None:
@@ -1005,7 +1006,7 @@ def run_windowed(
         else:
             from pwrdrive.fsd.strategist import Strategist
 
-            v4 = Strategist(strategist)
+            v4 = Strategist(strategist, strategist_version)
             self_driving = Switch(sim, human_robots[0], v4)
             self_driving.said += v4.said
         self_driving.warm_up(state)
@@ -1612,6 +1613,7 @@ def main(argv: list[str] | None = None) -> int:
             dash=args.dash,
             fsd=args.fsd,
             strategist=v4_folder,
+            strategist_version=v4_files.version_of(args),
             fsd_from_start=fsd_from_start,
             robots_truth=args.robots_truth,
         )

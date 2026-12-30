@@ -61,17 +61,17 @@ def in_2d(me: int, field: str = FIELD, forward: bool = False):
 
 def play(seed: int, policy=None, driver=None, shots: float = SHOTS_PER_S, field: str = FIELD,
          ready=in_2d, base=Interface, started=None, ticks: int | None = None,
-         forward: bool = False) -> dict:  # fmt: skip
+         forward: bool = False, gain: float | None = None) -> dict:  # fmt: skip
     """Without a `policy` the hand-written strategy plays. `ready` gives the simulator and `base`
     is the interface's class for it; `started` is called with the `Watch` before the first tick.
-    `forward`: with the hypothetical forward camera."""
+    `forward`: with the hypothetical forward camera. `gain`: of the ball map, see `Interface`."""
     t0 = time.perf_counter()
     me, learns = seed % 6, policy is not None
     who = np.arange(6)[None] == me
     kit, poses = ready(me, field, *([True] if forward else []))
     sim, G = kit.sim, kit.sim.game
     ours = base(sim, who[0], driver if learns else None, told=learns, sensing="real", seed=seed,
-                **dict.fromkeys(STEERING, learns))  # fmt: skip
+                gain=gain, **dict.fromkeys(STEERING, learns))  # fmt: skip
     setup = SETUPS["real"]
     dealer = Dealer(setup if shots == SHOTS_PER_S else at_rate(setup, shots), ours)
     side = int(G.alliance[0, me])
@@ -156,6 +156,6 @@ def command(c, me: int, d, hub) -> None:
     c.aim[0, me] = d.aim or hub
 
 
-def told_here(field: str = FIELD, forward: bool = False) -> dict:
+def told_here(field: str = FIELD, forward: bool = False, gain: float | None = None) -> dict:
     """The stamp of what both arms are told on a field."""
-    return told_by(config_for((0,), field=field, forward=forward)[0])
+    return told_by(config_for((0,), field=field, forward=forward)[0], gain=gain)

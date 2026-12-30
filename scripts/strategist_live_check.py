@@ -37,7 +37,7 @@ from pwrdrive.control.source import IdleSource
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.fsd.strategist import Strategist
 from pwrdrive.fsd.switch import Switch
-from pwrdrive.fsd.v4_files import V4_FILES
+from pwrdrive.fsd.v4_files import GAINS, V4_1, V4_FILES
 from pwrdrive.strategist.mujoco_match import MujocoInterface
 from scripts.strategist_experiment import play
 from scripts.strategist_mujoco import KEYS, in_mujoco, recorded
@@ -58,7 +58,8 @@ def shooter(sim: Sim, me: int) -> list[np.ndarray]:
     return [np.copy(getattr(s, k)[me]) for k in TOLD] + list(aimed)
 
 
-def runner(seed: int, folder: Path, ticks: int | None, app: Sim) -> tuple[dict, dict, dict]:
+def runner(seed: int, folder: Path, ticks: int | None, app: Sim,
+           version: str) -> tuple[dict, dict, dict]:  # fmt: skip
     """The runner's row, its trace, and what else is compared, from where the app's robots start."""
     log, seen = {}, {"state": [], "command": [], "shooter": [], "drives": [], "running": []}
 
@@ -86,7 +87,7 @@ def runner(seed: int, folder: Path, ticks: int | None, app: Sim) -> tuple[dict, 
         return kit, poses
 
     row = play(seed, folder / "policy.npz", folder / "driver.npz", ready=ready,
-               base=recorded(Seen, log), ticks=ticks)  # fmt: skip
+               base=recorded(Seen, log), ticks=ticks, gain=GAINS[version])  # fmt: skip
     return row, log, seen
 
 
@@ -120,14 +121,15 @@ def as_controls(command: list[np.ndarray], me: int) -> Controls:
     return c
 
 
-def check(seed: int, folder: Path = V4_FILES, ticks: int | None = None) -> dict:
+def check(seed: int, folder: Path = V4_FILES, ticks: int | None = None,
+          version: str = V4_1) -> dict:  # fmt: skip
     me = seed % 6
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         sim = Sim(app_config(seed))
-        row, log, seen = runner(seed, folder, ticks, sim)
+        row, log, seen = runner(seed, folder, ticks, sim, version)
         state = sim.reset(seed)
-    made = Strategist(folder)
+    made = Strategist(folder, version)
     switch = Switch(sim, me, made)
     if made.said:
         raise SystemExit("\n".join(made.said))
@@ -202,10 +204,11 @@ def main() -> int:
     ap.add_argument("--files", type=Path, default=V4_FILES, help="with policy.npz and driver.npz")
     ap.add_argument("--seeds", type=int, nargs="+", required=True)
     ap.add_argument("--ticks", type=int, help="play only the first ones")
+    ap.add_argument("--version", choices=GAINS, default=V4_1)
     args = ap.parse_args()
     bad = 0
     for seed in args.seeds:
-        out = check(seed, args.files, args.ticks)
+        out = check(seed, args.files, args.ticks, args.version)
         good = out["first difference"] is None and all(ok for _, ok in out["events equal"].values())
         bad += not good
         print("EQUAL" if good else "DIFFERENT", out, flush=True)
