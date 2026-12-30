@@ -16,9 +16,10 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.contract import Ack, Drive, Ended
 from pwrdrive.fsd.pilot import Drive as Go
 from pwrdrive.fsd.pilot import Pilot
-from pwrdrive.fsd.strategist import Strategist
+from pwrdrive.fsd.strategist import Strategist, StrategistPilot
 from pwrdrive.fsd.switch import Switch, hand_written
 from pwrdrive.fsd.v4_files import FILES, V4_FILES
+from pwrdrive.fuel_map import fast
 from pwrdrive.learned_driving import pose_error as pe
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
@@ -490,8 +491,8 @@ def test_there_is_no_plan_while_nobody_can_drive(b):
     assert b.drive == Drive.AUTO and not len(b.path())
 
 
-def falls_back(folder, config=None) -> str:
-    made = Strategist(folder)
+def falls_back(folder, config=None, version="v4.1") -> str:
+    made = Strategist(folder, version)
     m = Match(config or load_config(CONFIG), make_pilot=made)
     assert type(m.switch.pilot) is Pilot and not m.sim.shooting.trusted
     (said,) = made.said
@@ -535,6 +536,24 @@ def test_files_made_with_other_sensors_are_refused(monkeypatch):
     assert "refused" in falls_back(V4_FILES)
 
 
+@needs_files
+@pytest.mark.parametrize(("version", "gain"), [("v4.1", 0.25), ("v4.0", 0.5)])
+def test_both_versions_drive_each_with_its_own_ball_map(capsys, version, gain):
+    made = Strategist(V4_FILES, *([] if version == "v4.1" else [version]))
+    pilot = Switch(Sim(load_config(CONFIG)), 0, made).pilot
+    assert type(pilot) is StrategistPilot and not made.said
+    assert pilot.live.play.heat.k[fast.K_GAIN] == gain
+    assert pilot.live.play.stamp["sensors"]["gain"] == gain
+    assert f"strategist {version}: loading" in capsys.readouterr().out
+
+
+@needs_files
+@pytest.mark.parametrize("version", ["v4.1", "v4.0"])
+def test_any_other_change_of_the_sensors_is_refused(monkeypatch, version):
+    monkeypatch.setattr(heat, "PER_SHOT", 0.5)
+    assert "refused" in falls_back(V4_FILES, version=version)
+
+
 def test_a_match_it_does_not_know_is_the_planners():
     config = load_config(CONFIG)
     fewer = config.model_copy(update={"robots": config.robots[:4]})
@@ -558,9 +577,10 @@ def test_on_the_other_field_it_drives_and_says_so():
 
 
 @needs_files
-def test_the_app_plays_the_runners_match():
+@pytest.mark.parametrize("version", ["v4.1", "v4.0"])
+def test_the_app_plays_the_runners_match(version):
     from scripts.strategist_live_check import check
 
-    out = check(1002100, ticks=1600)
+    out = check(1002100, ticks=1600, version=version)
     assert out["driven"] > 400 and out["first difference"] is None
     assert all(equal for _, equal in out["events equal"].values())

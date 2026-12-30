@@ -13,7 +13,7 @@ import numpy as np
 from . import shifts
 from .path import Path, _profile, _resample
 from .pilot import Drive, Pilot
-from .v4_files import Unusable, checked
+from .v4_files import GAINS, V4_1, Unusable, checked, trained_with
 
 FIELDS = ("rebuilt_2026", "rebuilt_2026_v2")
 ROBOTS = 6
@@ -22,8 +22,8 @@ ROBOTS = 6
 class Strategist:
     """Makes the pilot of a `Switch`. `said` is what the driver has to be told about it."""
 
-    def __init__(self, folder: File):
-        self.folder, self.said = File(folder), []
+    def __init__(self, folder: File, version: str = V4_1):
+        self.folder, self.version, self.said = File(folder), version, []
 
     def __call__(self, sim, field, robot: int) -> Pilot:
         try:
@@ -46,16 +46,17 @@ class Strategist:
         if not config.our_shooter.on(robot):
             raise Unusable(f"robot {robot} has not our shooter (our_shooter.enabled)")
         policy, driver = checked(self.folder)
-        print("strategist v4: loading; the first start compiles for minutes", flush=True)
+        print(f"strategist {self.version}: loading; the first start compiles for minutes",
+              flush=True)  # fmt: skip
         from pwrdrive.strategist import net, stamp
         from pwrdrive.strategist.live import Live
 
-        live = Live(sim, robot, driver, policy)
+        live = Live(sim, robot, driver, policy, GAINS[self.version])
         found, here = net.stamp_of(policy), stamp.without_forward(live.play.stamp)
         if found is not None and found["field"] != here["field"]:
             self.said = [f"strategist v4 was trained on {found['field']}, this is {here['field']}"]
             here = here | {"field": found["field"]}
-        stamp.check(found, here, policy)
+        stamp.check(found, trained_with(here, policy), policy)
         return live
 
 

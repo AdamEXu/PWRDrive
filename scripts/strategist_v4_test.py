@@ -3,7 +3,8 @@
     uv run python -m scripts.strategist_v4_test --first 1002100 --seeds 2 --jobs 4 \\
         --policy policy.npz --driver driver.npz --out DIR
 
-The defaults are the settings v4.0 was tested with: MuJoCo, 2.5 balls a second, field 2026_v2.
+The defaults are the settings v4.1 was tested with: MuJoCo, 2.5 balls a second, field 2026_v2 and
+its ball map, for both arms. `--gain 0.5` is v4.0's, with which other policies were trained.
 Matches already in DIR are not played again, and DIR is refused if they were played by other code,
 other files or with other settings. A match that crashes is played once more.
 `scripts.strategist_v4_score` compares the two arms.
@@ -24,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 import pwrdrive
+from pwrdrive.fsd.v4_files import GAINS, V4_1, sha, trained_with
 from pwrdrive.learned_driving.arena_kernel import OBS_GOAL
 from pwrdrive.learned_driving.arena_policy import EGO_COLUMNS
 from pwrdrive.strategist import net, stamp
@@ -38,10 +40,6 @@ GOAL = np.isin(EGO_COLUMNS, OBS_GOAL + np.arange(3))
 GOAL_STD = np.array([0.5, 0.1, 0.1], np.float32)  # set by a training on goals to drive through
 
 
-def sha(path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def drives_through(path) -> bool:
     """Whether the driver was trained to read that its goal is not one to stop at."""
     with np.load(path) as f:
@@ -49,11 +47,13 @@ def drives_through(path) -> bool:
     return bool((mean == 0.0).all() and np.allclose(std, GOAL_STD))
 
 
-def check_policy(path, field: str) -> None:
+def check_policy(path, field: str, gain: float | None = None) -> None:
     """Ends the program unless the policy was trained with what the robots are told here, on
-    `field` or on the usual one: how it does on a field it does not know can be tested too."""
-    found, here = net.stamp_of(path), told_here(field)
-    stamp.check(found, here if found == here else told_here(), path)
+    `field` or on the usual one: how it does on a field it does not know can be tested too.
+    `trained_with` has the one exception."""
+    found = net.stamp_of(path)
+    here, usual = (trained_with(told_here(f, gain=gain), path) for f in (field, FIELD))
+    stamp.check(found, here if found == here else usual, path)
 
 
 def _git(root: Path, *a) -> bytes:
@@ -142,6 +142,7 @@ def main(argv=None) -> None:
     p.add_argument("--where", choices=WHERE, default=WHERE[0])
     p.add_argument("--shots", type=float, default=SHOTS_PER_S, help="balls a second")
     p.add_argument("--field", default=FIELD)
+    p.add_argument("--gain", type=float, default=GAINS[V4_1], help="of the ball map, both arms")
     p.add_argument("--record", action="store_true", help="for `pwrdrive replay`, MuJoCo only")
     p.add_argument("--forward-camera", action="store_true",
                    help="both arms with a camera the robot does not have (docs/camera_hardware.md)")
@@ -154,11 +155,11 @@ def main(argv=None) -> None:
         raise SystemExit(f"pwrdrive is not that of {ROOT}: the commit would be wrong")
     if not drives_through(a.driver):
         raise SystemExit(f"{a.driver} is not told of goals to drive through")
-    check_policy(a.policy, a.field)
+    check_policy(a.policy, a.field, a.gain)
     setup = SETUPS["real"]
     about = code() | {
         "sim": a.where, "shots": a.shots, "field": a.field,
-        "sensors": stamp.tag(told_here(a.field, a.forward_camera)), "start": stamp.START,
+        "sensors": stamp.tag(told_here(a.field, a.forward_camera, a.gain)), "start": stamp.START,
         "until": UNTIL,
         "setup": label(setup if a.shots == SHOTS_PER_S else at_rate(setup, a.shots)),
     }  # fmt: skip
@@ -169,7 +170,7 @@ def main(argv=None) -> None:
     check_kept(rows, about, files, path)
     done = {(r["arm"], r["seed"]) for r in rows}
     jobs = [(arm, (a.where, s, *with_, str(a.out), a.shots, a.field, a.record,
-                   a.forward_camera))
+                   a.forward_camera, a.gain))
             for s in range(a.first, a.first + a.seeds)
             for arm, with_ in ((HAND, (None, None)), (V4, (str(a.policy), str(a.driver))))
             if arm in a.arms and (arm, s) not in done]  # fmt: skip

@@ -58,9 +58,14 @@ Heat = namedtuple(
 )
 
 
-def about() -> dict:
-    """The settings of the cameras and of the guess, for `stamp`."""
+def _settings(gain: float | None):
     c = load().but(fps=FPS)
+    return c if gain is None else c.but(gain=gain)
+
+
+def about(gain: float | None = None) -> dict:
+    """The settings of the cameras and of the guess, for `stamp`."""
+    c = _settings(gain)
     return dict(
         faults=sight.FAULTS, fps=c.fps, range=c.max_range, cell=c.memory_cell, gain=c.gain,
         fade=c.fade, pile=c.pile_depth, least=(c.min_run, c.min_size, c.gap),
@@ -71,8 +76,9 @@ def about() -> dict:
 
 
 def heat(on: bool, worlds: int, robots: int, balls: int, half, height: float, static,
-         cameras: str, field, forward: bool = False) -> Heat:  # fmt: skip
-    cfg, r, f = load().but(fps=FPS), (worlds, robots), np.zeros
+         cameras: str, field, forward: bool = False,
+         gain: float | None = None) -> Heat:  # fmt: skip
+    cfg, r, f = _settings(gain), (worlds, robots), np.zeros
     if not on:
         worlds = r = (0, robots)
     cams = sight.camera_rows(cfg, forward) if cameras == sight.CAMERAS[0] else cfg.cameras[:0]

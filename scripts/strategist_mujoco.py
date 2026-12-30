@@ -135,7 +135,7 @@ def summary(log: dict[str, np.ndarray], me: int) -> dict:
 
 def one(where: str, seed: int, policy: str | None, driver: str | None, out: str,
         shots: float = SHOTS_PER_S, field: str = FIELD, record: bool = False,
-        forward: bool = False) -> dict:  # fmt: skip
+        forward: bool = False, gain: float | None = None) -> dict:  # fmt: skip
     """The row of a match. Its trace goes to `out`/traces, and with `record` a recording for
     `pwrdrive replay` beside it."""
     ready, base = in_2d, Interface
@@ -154,7 +154,7 @@ def one(where: str, seed: int, policy: str | None, driver: str | None, out: str,
     log: dict[str, list] = {}
     try:
         row = play(seed, policy, driver, shots, field, ready, recorded(base, log),
-                   forward=forward)
+                   forward=forward, gain=gain)
     finally:
         if recorder:
             recorder.close()

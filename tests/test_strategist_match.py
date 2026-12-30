@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from pwrdrive.fsd import v4_files
+from pwrdrive.fuel_map import fast
 from pwrdrive.learned_driving.arena_policy import EGO_SIZE, ENTITY_WIDTH, TRACK_FEATURES, WIDTHS
 from pwrdrive.learned_driving.policy import CONTEXT
 from pwrdrive.sim2d import match_game as mg
@@ -133,6 +135,30 @@ def test_a_policy_may_be_from_the_field_it_plays_on_or_from_the_usual_one(files,
     net.save(other, {}, stamp=ex.told_here() | {"fuel": "list"})
     with pytest.raises(SystemExit):
         runner.check_policy(other, "2026_v2")
+
+
+def test_an_untested_policy_is_refused_with_the_ball_map_of_v4_1(files):
+    runner.check_policy(files[0], "2026_v2", 0.5)
+    with pytest.raises(SystemExit):
+        runner.check_policy(files[0], "2026_v2", 0.25)
+
+
+@pytest.mark.skipif(not v4_files.usable(v4_files.V4_FILES), reason="v4's files are not here")
+def test_v4_may_play_with_two_ball_maps_and_no_other():
+    policy, _ = v4_files.checked(v4_files.V4_FILES)
+    for gain in (None, 0.5, 0.25):
+        runner.check_policy(policy, "2026_v2", gain)
+    for gain in (0.24, 0.3, 1.0):
+        with pytest.raises(SystemExit):
+            runner.check_policy(policy, "2026_v2", gain)
+
+
+def test_the_ball_map_of_a_match_is_the_one_its_row_names():
+    for gain in (None, 0.25):
+        seen = []
+        row = ex.play(SEEDS[0], gain=gain, ticks=4, started=seen.append)
+        assert row["sensors"] == stamp.tag(ex.told_here(gain=gain))
+        assert seen[0].play.heat.k[fast.K_GAIN] == (gain or 0.5)
 
 
 def test_a_match_names_its_commit_and_changed_code(tmp_path):

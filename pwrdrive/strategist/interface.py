@@ -101,7 +101,8 @@ def rule(config, robot: int, field, walls: bool, aims: bool, nose: bool = True) 
 
 
 def told_by(config, fuel: str = "map", sensing: str = "real", cameras: str = sight.CAMERAS[0],
-            real=tracks.ALL, trust=tracks.TRUST, sees_all: bool = False) -> dict:  # fmt: skip
+            real=tracks.ALL, trust=tracks.TRUST, sees_all: bool = False,
+            gain: float | None = None) -> dict:  # fmt: skip
     """The `stamp` of what the learners of an interface with these settings are told."""
     more = {}
     if config.robot_sight.forward_camera:
@@ -110,7 +111,7 @@ def told_by(config, fuel: str = "map", sensing: str = "real", cameras: str = sig
         more[stamp.FORWARD] = FORWARD_MOUNT
     return stamp.make(
         fuel="truth" if sees_all else fuel, sensing=sensing, cameras=cameras,
-        field=config.field_file.stem, sensors=heat.about(),
+        field=config.field_file.stem, sensors=heat.about(gain),
         tracks=dict(real=real, trust=trust, limits=tracks.limits(config.robot_sight).tolist(),
                     errors=tracks.ERRORS.tolist(), speed=(tracks.PARKED_ERROR, tracks.SPEED_ERROR),
                     contact=tracks.about()),
@@ -126,14 +127,16 @@ class Interface:
                  near: bool = True, nose: bool = True, room: bool = True,
                  lets: bool = False, slow: bool = True, gaps: bool = True, opens: bool = True,
                  frees: bool = True, bumps: bool = True, real=tracks.ALL,
-                 trust=tracks.TRUST, balls: str = sight.CAMERAS[0], fuel: str = "map"):  # fmt: skip
+                 trust=tracks.TRUST, balls: str = sight.CAMERAS[0], fuel: str = "map",
+                 gain: float | None = None):  # fmt: skip
         """`learners` (robots,) or (worlds, robots). `told`: the driver was trained to read that its
         goal keeps moving. `sensing`: "true"; "trained", with the errors of its own pose and of its
         sightings that the driver was trained with; or "real", with those of its own pose, the
         robots its cameras can follow (`tracks`, where `real` and `trust` are explained) and its
         shots and their lockout by the pose it believes in. `balls`: one of `sight.CAMERAS`.
         `fuel`: "map", the yellow those cameras see (`heat`); or "list", each ball by itself
-        (`sight`), which no robot of ours can do, to measure what that is worth. Without a `driver`
+        (`sight`), which no robot of ours can do, to measure what that is worth. `gain`: the share
+        of a cell of the map that one image replaces, if not that of `fuel_map`. Without a `driver`
         the caller sets `brain.held` (m/s, rad/s) every step. `walls`: the cells along
         the walls can be chosen too. `aims`: a robot sent to a cell with its intake open goes for
         the fuel that lies there, and is due again when that is gone. `sees_all`: any ball where it
@@ -153,7 +156,7 @@ class Interface:
         config = sim.config
         robot = int(np.flatnonzero(who[0])[0])
         actual = sensing == "real"
-        self.stamp = told_by(config, fuel, sensing, balls, real, trust, sees_all)
+        self.stamp = told_by(config, fuel, sensing, balls, real, trust, sees_all, gain)
         season = config.field_file.stem.removeprefix("rebuilt_")
         g = game(season)
         arena = ArenaConfig(field_path=g.field_path, human_game=season,
@@ -206,7 +209,7 @@ class Interface:
         self.heat = heat.heat(fuel == "map" and not sees_all, W, n, sim.balls.state.shape[1],
                               sim.body.half, config.robot_params.robot_height, self.sight.static,
                               balls, config.field_file,
-                              config.robot_sight.forward_camera)  # fmt: skip
+                              config.robot_sight.forward_camera, gain)  # fmt: skip
         self.stats = sk.Stats(*(f(r, np.int64) for _ in sk.Stats._fields))
         self.obs = f((*r, ak.ARENA_OBS_SIZE), np.float32)
         self.act = f((*r, 3), np.float32)

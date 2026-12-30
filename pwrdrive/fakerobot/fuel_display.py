@@ -1,6 +1,6 @@
 """The driver's fuel map made steady to look at, for ``/dash/game/fuel`` alone.
 
-The driver's own map takes over most of a cell at every look, 12.5 times a second, and smears balls
+The driver's own map takes over much of a cell at every look, 12.5 times a second, and smears balls
 into the hubs, where no camera can look. Here the balls in a cell follow the map's over about
 ``SETTLE_S`` of simulation time, and the hubs are known to be empty. A cell that was unknown takes
 the map's balls at once, and ``seen`` is the map's own everywhere else, so nothing is made to look
