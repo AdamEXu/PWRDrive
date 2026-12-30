@@ -71,11 +71,11 @@ def about() -> dict:
 
 
 def heat(on: bool, worlds: int, robots: int, balls: int, half, height: float, static,
-         cameras: str, field) -> Heat:  # fmt: skip
+         cameras: str, field, forward: bool = False) -> Heat:  # fmt: skip
     cfg, r, f = load().but(fps=FPS), (worlds, robots), np.zeros
     if not on:
         worlds = r = (0, robots)
-    cams = cfg.cameras if cameras == sight.CAMERAS[0] else cfg.cameras[:0]
+    cams = sight.camera_rows(cfg, forward) if cameras == sight.CAMERAS[0] else cfg.cameras[:0]
     return Heat(
         on=np.array([on]), k=fast.settings(cfg), cams=cams, static=static, core=fg.ROBOT_CORE,
         body=np.array([*half[:2], height], float), strength=f((*r, fast.STRENGTHS)),

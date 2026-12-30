@@ -22,20 +22,24 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.fakerobot.robot_tracks import COLOURS, BumperDetection, SightTracker
 from pwrdrive.perception.calibration import CAMERA_CALIB
 from pwrdrive.perception.robot_detect import StaticBox, band_cov, reject_static
-from pwrdrive.render.cameras import CAMERA_ORDER, reconciled_mounts
+from pwrdrive.render.cameras import CAMERA_ORDER, FORWARD_LENS, FORWARD_MOUNT, reconciled_mounts
 
 MAX_SPEED = 15.0  # m/s, a pose that moved faster was teleported
 ROBOT_CLEARANCE = 0.3  # m from a robot's centre to a structure or the field's edge, at least
 
 
-def camera_layout() -> np.ndarray:
-    """``cams`` of ``bumpers.see`` for the simulator's active camera rig."""
+def camera_layout(forward: bool = False) -> np.ndarray:
+    """``cams`` of ``bumpers.see`` for the simulator's active camera rig, with ``forward`` the
+    hypothetical forward camera after them."""
     rows = []
     for name in CAMERA_ORDER:
         m, k = reconciled_mounts()[name], CAMERA_CALIB[name]
         fx, fy = k.K[0, 0], k.K[1, 1]
         hfov, vfov = 2 * math.atan(k.width / 2 / fx), 2 * math.atan(k.height / 2 / fy)
         rows.append((m.x, m.y, m.z, m.yaw, hfov, vfov, fx))
+    if forward:
+        x, y, z, yaw, _ = FORWARD_MOUNT
+        rows.append((x, y, z, yaw, *rows[CAMERA_ORDER.index(FORWARD_LENS)][4:]))
     return np.array(rows)
 
 
@@ -66,7 +70,7 @@ class RobotSight:
             if name.startswith(("hub_", "tower_"))
         ]
         self.bumps = field.get("bumps", [])
-        self.cams = camera_layout()
+        self.cams = camera_layout(self.c.forward_camera)
         self.params = b.params(self.c)
 
         real = b.load_table(self.c.bumpers)

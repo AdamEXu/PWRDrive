@@ -51,7 +51,7 @@ class Strategist:
         from pwrdrive.strategist.live import Live
 
         live = Live(sim, robot, driver, policy)
-        found, here = net.stamp_of(policy), live.play.stamp
+        found, here = net.stamp_of(policy), stamp.without_forward(live.play.stamp)
         if found is not None and found["field"] != here["field"]:
             self.said = [f"strategist v4 was trained on {found['field']}, this is {here['field']}"]
             here = here | {"field": found["field"]}

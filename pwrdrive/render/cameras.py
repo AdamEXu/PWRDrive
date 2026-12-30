@@ -124,6 +124,12 @@ AR0234_MOUNTS = (
     ("rear_left_out", -0.3400, 0.260, 0.3800, 202.600, 0.0, "PROPOSED"),
 )
 
+# HYPOTHETICAL: no such plate or camera exists (`RobotSightConfig.forward_camera`, off by default).
+# ASSUMED: on the centreline, as high as the front plates and so under the stowed intake, level as
+# every plate is, and with the camera and lens of front_left.
+FORWARD_MOUNT = (0.30, 0.0, 0.49, 0.0, 0.0)  # x, y, z above carpet, yaw, pitch
+FORWARD_LENS = "front_left"
+
 MOUNT_STATUS = {m[0]: m[6] for m in AR0234_MOUNTS}
 
 # Hard ceiling on any mount height: the TRENCH clear opening

@@ -115,7 +115,7 @@ def tracks(on: bool, config, worlds: int, robots: int, half, static, core: float
     r, f = (worlds, robots, robots), np.zeros
     return Tracks(
         on=np.array([on]), real=np.array(real, bool), trust=np.array(trust, float),
-        cams=camera_layout(), static=static, core=core,
+        cams=camera_layout(config.robot_sight.forward_camera), static=static, core=core,
         body=np.array([*half[:2], config.robot_params.robot_height], float),
         rng=f((worlds, robots, 1), np.uint64), known=f(r, bool), hits=f(r), lost=f(r),
         err=f((*r, 4)), blind=f(r), at=f((*r, 4)), age=f(r), sigma=f(r), still=f(r),
