@@ -9,10 +9,13 @@ import numpy as np
 import pytest
 
 from pwrdrive.config.models import ControlSource
+from pwrdrive.core.model import load_field
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim import record
 from pwrdrive.dash_sim.fsd import Step
-from pwrdrive.fakerobot.dash_feed import AUTO, FSD_CAPS, TELEOP, DashFeed
+from pwrdrive.fakerobot.dash_feed import AUTO, FSD_CAPS, PRE_MATCH, TELEOP, DashFeed
+from pwrdrive.fakerobot.fuel_display import SETTLE_S, hub_cells
+from pwrdrive.sim2d.field2d import DEFAULT_FIELD
 
 SHAPE = c.FUEL_ROWS, c.FUEL_COLS
 START, TICK_US = 1_000_000_000, 20_000
@@ -67,9 +70,9 @@ class Pilot:
     def fuel_map(self):
         return self.found
 
-    def look(self, sim_time: float) -> None:
-        amount = np.full(SHAPE, sim_time % 12.0, np.float32)
-        self.found = sim_time, amount, np.ones(SHAPE, np.float32)
+    def look(self, sim_time: float, balls=3.0, seen=1.0) -> None:
+        amount, seen = (np.array(np.broadcast_to(x, SHAPE), np.float32) for x in (balls, seen))
+        self.found = sim_time, amount, seen
 
 
 class Feed:
@@ -79,7 +82,7 @@ class Feed:
         robots = [SimpleNamespace(control=ControlSource.HUMAN)]
         sim = SimpleNamespace(
             robot_alliance_names=["blue"],
-            config=SimpleNamespace(robots=robots, match=match, seed=0),
+            config=SimpleNamespace(robots=robots, match=match, seed=0, field_file=DEFAULT_FIELD),
         )
         self.pilot = Pilot(maps_fuel)
         self.driver = SimpleNamespace(
@@ -95,7 +98,8 @@ class Feed:
                              robots_truth=True, record=record)  # fmt: skip
 
     def tick(self, sim_time: float, match_state: int = TELEOP) -> None:
-        match = SimpleNamespace(match_state=match_state, elapsed=30.0, clock=100.0, running=True)
+        running = match_state in (AUTO, TELEOP)
+        match = SimpleNamespace(match_state=match_state, elapsed=30.0, clock=100.0, running=running)
         state = SimpleNamespace(
             sim_time=sim_time, match=match, robot_pose=np.zeros((1, 3)),
             robot_vel=np.zeros((1, 6)), robot_quat=np.array([[1.0, 0.0, 0.0, 0.0]]),
@@ -136,8 +140,6 @@ def test_five_a_second_of_the_tick_the_map_is_of(feed, who):
     assert len(sent) == 50
     assert set(np.diff(ticks)) == {8, 12}
     assert all(k % 4 == 3 for k in ticks)
-    for k, value in sent:
-        assert (c.unpack_fuel(value)[2] == c.round_half_up(20 * (k * c.LOOP_S % 12.0))).all()
 
 
 def test_a_look_before_the_step_has_the_timestamp_of_the_tick_before(feed):
@@ -195,3 +197,88 @@ def test_the_capability_goes_with_the_driver(feed, maps_fuel):
     assert f.feed.caps == FSD_CAPS | (c.CAP_FUEL if maps_fuel else 0)
     assert f.inst.getTopic(c.FUEL).exists() == maps_fuel
     assert len(f.sent()) == maps_fuel
+
+
+HUBS = hub_cells(load_field(DEFAULT_FIELD).raw["hubs"])
+OPEN, HUB = (3, 30), (16, 18)
+
+
+def shown(f: Feed) -> tuple[np.ndarray, np.ndarray]:
+    return c.unpack_fuel(f.sent()[-1][1])[2:]
+
+
+def run(f: Feed, start: int, looks, match_state: int = TELEOP) -> None:
+    """A look of (balls, seen) every fourth tick from tick `start` on."""
+    for n, look in enumerate(looks):
+        for k in range(start + 4 * n, start + 4 * n + 4):
+            if k % 4 == 0:
+                f.pilot.look(k * c.LOOP_S, *look)
+            f.tick(k * c.LOOP_S, match_state)
+
+
+def test_the_hubs_are_known_to_be_empty(feed):
+    f = feed()
+    assert HUBS.sum() == 50 and HUBS[HUB]
+    run(f, 0, [(5.0, 0.0)])
+    balls, conf = shown(f)
+    assert (balls[HUBS] == 0).all() and (conf[HUBS] == 255).all()
+    assert (balls[~HUBS] == 100).all() and (conf[~HUBS] == 0).all()
+
+
+def test_a_cell_that_jumps_up_and_down_is_steady(feed):
+    f = feed()
+    run(f, 0, [(5.0 * (n % 2), 1.0) for n in range(100)])
+    balls = [c.unpack_fuel(v)[2][OPEN] / 20 for k, v in f.sent() if k > 200]
+    assert min(balls) > 2.0 and max(balls) < 3.0
+
+
+@pytest.mark.parametrize("ticks", [2, 4, 10])
+def test_it_settles_in_simulation_time_however_many_looks(feed, ticks):
+    f = feed()
+    f.pilot.look(0.0, 0.0)
+    f.tick(0.0)
+    for k in range(ticks, 61, ticks):
+        f.now += 7 * TICK_US
+        f.pilot.look(k * c.LOOP_S, 10.0)
+        f.tick(k * c.LOOP_S)
+    want = 10.0 * (1 - math.exp(-60 * c.LOOP_S / SETTLE_S))
+    assert f.feed.display.shown()[0][OPEN] == pytest.approx(want)
+
+
+def test_an_unknown_cell_stays_unknown_and_is_shown_at_once_when_seen(feed):
+    f = feed()
+    run(f, 0, [(0.0, 0.0)] * 20)
+    assert (shown(f)[1][~HUBS] == 0).all()
+    run(f, 80, [(6.0, 1.0)] * 3)
+    balls, conf = shown(f)
+    assert (balls[OPEN], conf[OPEN]) == (120, 255)
+
+
+def test_how_recently_a_cell_was_seen_is_not_smoothed(feed):
+    f = feed()
+    run(f, 0, [(6.0, 1.0)] * 20)
+    run(f, 80, [(6.0, 0.2)] * 3)
+    assert shown(f)[1][OPEN] == 51
+
+
+@pytest.mark.parametrize("how", ["reset", "clock", "match start"])
+def test_nothing_of_one_match_is_left_in_the_next(feed, how):
+    f = feed()
+    run(f, 0, [(8.0, 1.0)] * 20, PRE_MATCH if how == "match start" else TELEOP)
+    if how == "reset":
+        f.pilot.found = None
+        f.tick(0.0)
+    run(f, 80 if how == "match start" else 0, [(1.0, 1.0)] * 3)
+    assert shown(f)[0][OPEN] == 20
+
+
+def test_the_drivers_own_map_is_only_read(feed):
+    f = feed()
+    for n in range(20):
+        f.pilot.look(4 * n * c.LOOP_S, n % 5, 0.5)
+        _, amount, seen = f.pilot.found
+        amount.flags.writeable = seen.flags.writeable = False
+        f.tick(4 * n * c.LOOP_S)
+        assert (amount == n % 5).all() and (seen == 0.5).all()
+        assert not any(np.shares_memory(a, b) for a in (amount, seen)
+                       for b in (f.feed.display.balls, f.feed.display.known))  # fmt: skip

@@ -11,9 +11,10 @@ but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the command
 and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. In HUMAN the path is
 the one self-driving would start on if engaged now. In AUTO it is empty: the routines steer by
 what they see each tick and follow no trajectory. ``/dash/path/meta`` is not sent: the planner does
-not predict contacts. ``/dash/game/fuel`` is the fuel map of a driver that keeps one, each value
-with the timestamp of the tick the map is of. The driver does not read this feed: it goes by the
-exact robots whatever ``/dash/robots`` says.
+not predict contacts. ``/dash/game/fuel`` is a smoothed estimate for display from the fuel map of a
+driver that keeps one (:mod:`.fuel_display`), each value with the timestamp of the tick the map is
+of. It is not a ball count and not exactly what the driver sees. The driver does not read this feed:
+it goes by the exact robots whatever ``/dash/robots`` says.
 """
 
 from __future__ import annotations
@@ -31,9 +32,11 @@ import numpy as np
 
 from pwrdrive.config.models import ControlSource
 from pwrdrive.core.match import AUTO_DURATION
+from pwrdrive.core.model import load_field
 from pwrdrive.dash_sim import contract as c
 from pwrdrive.dash_sim.commands import Command, CommandHandler, Field
 from pwrdrive.dash_sim.record import Recorder, info
+from pwrdrive.fakerobot.fuel_display import FuelDisplay
 from pwrdrive.fakerobot.robot_sight import RobotSight
 
 CAPS = c.CAP_ROBOTS
@@ -133,6 +136,9 @@ class DashFeed:
         self.path_loop, self.plan_failed = 0, False
         self.refusals = 0
         self.fuel_due, self.fuel_look = 0, None
+        self.display, self.match_ran = None, False
+        if self.caps & c.CAP_FUEL:
+            self.display = FuelDisplay(load_field(sim.config.field_file).raw["hubs"])
         self.stamps: deque[tuple[float, int]] = deque(maxlen=2)  # sim_time and timestamp of a tick
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
@@ -250,13 +256,19 @@ class DashFeed:
 
     def _fuel_map(self, state: Any, now: int) -> None:
         self.stamps.appendleft((float(state.sim_time), now))
+        running = bool(state.match.running)
+        begins, self.match_ran = running and not self.match_ran, running
         found = self.driver.pilot.fuel_map()
         look, amount, seen = found or (None, None, None)
         changed, self.fuel_look = look != self.fuel_look, look
+        if begins or found is None:
+            self.display.forget()
+        if found is not None and (changed or begins):
+            self.display.look(look, amount, seen)
         stamp = next((t for of, t in self.stamps if of == look), None)
         if not changed or stamp is None or self.loops < self.fuel_due:
             return
-        self.fuel.set(c.pack_fuel(amount, seen), stamp)
+        self.fuel.set(c.pack_fuel(*self.display.shown()), stamp)
         self.fuel_due += c.FUEL_LOOPS * (1 + (self.loops - self.fuel_due) // c.FUEL_LOOPS)
 
     def _plan(self, state: Any) -> Any:
