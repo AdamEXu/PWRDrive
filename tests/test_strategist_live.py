@@ -21,7 +21,7 @@ from pwrdrive.fsd.v4_files import FILES, V4_FILES
 from pwrdrive.learned_driving import pose_error as pe
 from pwrdrive.sim2d import match_game as mg
 from pwrdrive.sim2d import match_physics as mp
-from pwrdrive.strategist import heat, steer, watch
+from pwrdrive.strategist import heat, steady, steer, watch
 from pwrdrive.strategist import kernel as sk
 from pwrdrive.strategist.live import CHANGING
 from scripts.record_fsd_feed import Match
@@ -334,8 +334,9 @@ def test_the_learned_driver_alone_brings_the_intake_slowly_to_a_wall(b, monkeypa
 @pytest.mark.parametrize("yaw", [0.0, np.pi / 2, -np.pi / 2])
 def test_sent_to_a_wall_it_gets_the_intake_there(b, monkeypatch, yaw):
     F, at_the_wall = b.live.play.F, 10 * sk.CELLS_Y
-    choice = [at_the_wall], [sk.HUB], [len(sk.CAPS) - 1]
-    monkeypatch.setattr(b.live.chooser, "player", lambda *_: choice)
+    choice = zip((sk.CELLS, sk.FUELS, len(sk.CAPS)), (at_the_wall, sk.HUB, -1), strict=True)
+    scores = [np.eye(n)[[k]] for n, k in choice]
+    monkeypatch.setattr(b.live.chooser.player, "scores", lambda *_: scores)
     b.place(F.length - 6.7, F.width - 2.6, yaw)
     knows_its_place(b)
     b.engage()
@@ -422,6 +423,7 @@ def test_what_is_shown_while_a_person_drives_is_what_it_does_if_engaged_now(b, t
     path = b.path()
     assert b.drive == Drive.HUMAN and len(path) == c.PATH_POINTS and np.isfinite(path).all()
     pilot = b.m.switch.pilot
+    pilot.shown.forget()
     pilot.preview(b.m.state)
     would, planned = b.live.preview().goal, pilot.path
     pilot.engage(b.m.state)
@@ -429,6 +431,22 @@ def test_what_is_shown_while_a_person_drives_is_what_it_does_if_engaged_now(b, t
     assert b.live.goal == would
     np.testing.assert_array_equal(pilot.path.xy, planned.xy)
     np.testing.assert_array_equal(pilot.path.v, planned.v)
+
+
+def test_engaged_it_starts_on_its_own_choice_whatever_was_shown(b, monkeypatch):
+    pilot = b.m.switch.pilot
+    b.drive_by_hand(40)
+    kept = pilot.shown.kept
+    kept["plan"]["goal"][:] = kept["plan"]["goal"][0] - 3.0, kept["plan"]["goal"][1]
+    kept["plan"]["ball"][...] = -1
+    kept["cell"] = int(pilot.live.preview().chooser.scores[0].argmax())
+    pilot.preview(b.m.state)
+    shown, would = pilot.path.xy[-1].copy(), b.live.preview().goal
+    assert np.hypot(*(shown - would)) > steady.SAME
+    pilot.engage(b.m.state)
+    pilot.drive(b.m.state)
+    assert b.live.goal == would and pilot.shown.kept is None
+    np.testing.assert_allclose(pilot.path.xy[-1], would, atol=1e-6)
 
 
 def test_there_is_no_plan_while_nobody_can_drive(b):

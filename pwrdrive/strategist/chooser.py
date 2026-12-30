@@ -26,5 +26,6 @@ class Chooser:
         if self.count % SPELL == 0:
             self.rng.random()
         self.count += 1
-        cell, fuel, cap = (int(v[0]) for v in self.player(maps, flat, self.rng))
+        self.scores = self.player.scores(maps, flat, self.rng)
+        cell, fuel, cap = (int(np.argmax(s, 1)[0]) for s in self.scores)
         self.watch.play.choose(who, cell, fuel, sk.CAPS[cap])

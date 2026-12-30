@@ -126,11 +126,16 @@ def value(xp, p, static, maps, flat, true_maps, true_flat):
     return (h @ p["value"] + p["value_b"])[:, 0]
 
 
-def pick(rng, scores: np.ndarray, greedy: bool = False) -> np.ndarray:
+def drawn(rng, scores: np.ndarray, greedy: bool = False) -> np.ndarray:
+    """The scores with the draw of a choice in them: the highest is chosen."""
     if greedy:
-        return np.argmax(scores, 1)
+        return scores
     u = rng.random(scores.shape, np.float32)
-    return np.argmax(scores - np.log(-np.log(u + 1e-12) + 1e-12), 1)
+    return scores - np.log(-np.log(u + 1e-12) + 1e-12)
+
+
+def pick(rng, scores: np.ndarray, greedy: bool = False) -> np.ndarray:
+    return np.argmax(drawn(rng, scores, greedy), 1)
 
 
 def save(path: Path, params: dict, **meta) -> None:
@@ -170,5 +175,8 @@ class Player:
     def logits(self, maps, flat):
         return logits(np, self.params, self.static, maps, flat)
 
+    def scores(self, maps, flat, rng):
+        return tuple(drawn(rng, s, self.greedy) for s in self.logits(maps, flat))
+
     def __call__(self, maps, flat, rng):
-        return tuple(pick(rng, s, self.greedy) for s in self.logits(maps, flat))
+        return tuple(np.argmax(s, 1) for s in self.scores(maps, flat, rng))
