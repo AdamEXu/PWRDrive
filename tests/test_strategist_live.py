@@ -114,9 +114,11 @@ def test_the_dashboard_gets_its_fuel_map_whoever_drives(b):
             now = b.m.now
             b.run(1)
             for v in sub.readQueue():
-                heat = b.live.play.heat
+                heat, display = b.live.play.heat, b.m.feed.display
+                own = c.unpack_fuel(c.pack_fuel(heat.amount[0, 0], heat.seen[0, 0]))[3]
                 assert v.time == now
-                assert bytes(v.value) == c.pack_fuel(heat.amount[0, 0], heat.seen[0, 0])
+                assert bytes(v.value) == c.pack_fuel(*display.shown())
+                assert (c.unpack_fuel(v.value)[3] == np.where(display.hubs, 255, own)).all()
                 sent += 1
         assert sent in (9, 10, 11) and (b.drive == Drive.FSD) == engaged
     sub.close()
