@@ -14,6 +14,7 @@ from pwrdrive.sim2d.robots import BLOCKED, GAP, SEEN, load_robots
 SLACK = {"position": 0.005, "heading": 0.005, "speed": 0.01}
 CASES = cases("test")
 FIRST = list(range(0, len(CASES), VARIANTS))
+DELAYED = [i for i, case in enumerate(CASES) if case.name == "delay_and_jitter"]
 
 
 @pytest.fixture(scope="module")
@@ -56,13 +57,12 @@ def test_module_reversal_uses_the_previous_yaw_in_free_motion(omega):
 
 
 def test_delay_and_jitter_stays_within_a_millimetre(kept, ours):
-    delayed = [i for i, case in enumerate(CASES) if case.name == "delay_and_jitter"]
-    error = table.errors(kept[0], ours)["position"][delayed, :, 0]
+    error = table.errors(kept[0], ours)["position"][DELAYED, :, 0]
     assert error.max() < 1e-3
 
 
 def test_the_trainers_kernel_moves_robots_the_same_way(kept, ours):
-    todo = [i for i in FIRST if CASES[i].name != "delay_and_jitter"]
+    todo = sorted(set(FIRST).union(DELAYED))
     got = run_trainer([CASES[i] for i in todo], {k: v[todo] for k, v in kept[0].items()})
     np.testing.assert_allclose(got["pose"], ours["pose"][todo], atol=2e-3)
 

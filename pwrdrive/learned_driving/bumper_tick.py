@@ -142,7 +142,7 @@ def equip(w, B, i, kind, ranges, noise):
 
 
 @njit
-def bodies(w, F, B, cs):
+def bodies(w, F, B, cs, held=None):
     """Moves every robot one tick under the commands in `w.b_eff` (field axes) and lists the
     contacts in `cs` as `contact.solve_contacts` leaves them; returns how many."""
     n = w.n
@@ -166,7 +166,10 @@ def bodies(w, F, B, cs):
         S.vel[0, i, 0], S.vel[0, i, 1], S.vel[0, i, 2] = w.vx[i], w.vy[i], w.w[i]
         for m in range(4):
             S.az[0, i, m] = w.az[i, m]
-        ph.setpoints(S, M, 0, i, ph.drive_yaw(S, 0, i))
+        # A missed control tick holds the wheel targets. Repeating the field command
+        # would turn the wheels again as the chassis rotates.
+        if held is None or not held[i]:
+            ph.setpoints(S, M, 0, i, ph.drive_yaw(S, 0, i))
     L = np.empty((min(cs.shape[0], 48), ph.LOG))
     count = ph.substeps(S, P, M, Sh, Fd, B.bump, 0, crosses, B.touch_gap, L)
     for i in range(n):

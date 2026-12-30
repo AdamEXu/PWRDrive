@@ -96,25 +96,21 @@ def run_trainer(cases: list[Case], ref: dict) -> dict:
         for k, name in enumerate(("x", "y", "yaw")):
             w[name][:n] = ref["pose"][i, 0, :n, k]
         w["q_at"] = -1000
-        sent = np.zeros((TICKS + 25, n, 3))
-        # What MuJoCo's delay and overruns make of the commands, since the arena draws its own.
-        for r in range(n):
-            queue = [np.zeros(3)] * int(ref["latency_ticks"][i, r])
-            now = np.zeros(3)
-            for t in range(TICKS):
-                if not ref["held"][i, t, r]:
-                    queue.append(c.commands[t, r])
-                    now = queue.pop(0)
-                sent[25 + t, r] = now
+        # Replay the reference delay and overruns instead of drawing the arena's own.
+        idle, warmup = np.zeros(3), np.zeros(n, bool)
+        queues = [[idle] * int(delay) for delay in ref["latency_ticks"][i, :n]]
         for t in range(-25, TICKS + 1):
             if t >= 0:
                 out["pose"][i, t, :n] = np.stack([w[k][:n] for k in ("x", "y", "yaw")], -1)
                 out["vel"][i, t, :n] = np.stack([w[k][:n] for k in ("vx", "vy", "w")], -1)
             if t == TICKS:
                 break
-            for r in range(n):
-                ak._send(S[0], K, r, *sent[25 + t, r])  # noqa: SLF001
-            ak.physics_tick(S[0], fields[c.lot], K, cs, V, H, work)
+            held = ref["held"][i, t, :n] if t >= 0 else warmup
+            for r, queue in enumerate(queues):
+                if not held[r]:
+                    queue.append(c.commands[t, r] if t >= 0 else idle)
+                    ak._send(S[0], K, r, *queue.pop(0))  # noqa: SLF001
+            ak.physics_tick(S[0], fields[c.lot], K, cs, V, H, work, held)
             if t >= 0:
                 out["touch"][i, t, :n] = (w["b_touch"][0, :n] & 3) != 0
     return out

@@ -27,6 +27,8 @@ The 0.18 m position error at p95 after 2 s in `delay_and_jitter` came from which
 
 MuJoCo's drivetrain reads the body orientation (`xmat`) from before the last 4 ms step and the velocity from after it. The planar drivetrain now uses that timing for both module targets and wheel forces in free motion. From first contact with a robot, wall or bump through the first sample of the next tick it keeps the current pose used by the contact and bump models. On the same 16 runs the position error at p95 is now 0.24 mm after 2 s and 0.37 mm after 4 s.
 
+In `parity.new.run_trainer`, a missed control tick freezes both the delay queue and the wheel targets. Sending the same field command again would recalculate those targets as the chassis turns. The arena's own command jitter still controls when a command arrives.
+
 ## Bumps and trenches
 
 A bump has no shape in 2D. `physics._bump` applies its effect wheel by wheel with 16 parameters (`BUMP_KEYS`): the pull up and down the slope, the strike of a wheel on the ramp, flight over the crest, lost grip and belly drag. `bump_fit.json` holds them, with the number of MuJoCo crossings they were fitted to and the loss before and after. Position after 4 s is right to 0.03 to 0.14 m in the median and 0.11 to 0.89 m at p95; heading after a diagonal crossing is off by up to 10 degrees in the median and 30 at p95. The largest errors are diagonal crossings that nearly stop on the crest: one simulator gets over, the other does not.
