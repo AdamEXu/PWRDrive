@@ -304,6 +304,7 @@ def test_the_flag_reads_the_stick_for_the_session_and_then_lets_go(
     launch, monkeypatch, capsys, ending
 ):
     bus, readers = FakeHid(), []
+    bus.at_rest = True
     monkeypatch.setattr(cli, "HidApi", bus.api)
     monkeypatch.setattr(cli, "ControllerManager", lambda *_, **__: pytest.fail("pads started"))
     start = cli.StickReader.start
@@ -312,7 +313,8 @@ def test_the_flag_reads_the_stick_for_the_session_and_then_lets_go(
 
     def end(d):
         assert readers[0]._thread.is_alive()
-        assert wait_for(lambda: bus.opened == 1) and bus.closed == 0
+        assert wait_for(lambda: readers[0].reports > 0)
+        assert (bus.opened, bus.closed) == (1, 0)
         if ending == "ctrl-c":
             raise KeyboardInterrupt
         d.quit()

@@ -69,7 +69,7 @@ class FakeDevice:
         try:
             return self._bus.reports.get(timeout=min(timeout_ms, 5) / 1000)
         except queue.Empty:
-            return []
+            return report() if self._bus.at_rest else []
 
     def close(self):
         self._bus.closed += 1
@@ -131,6 +131,7 @@ class FakeHid:
         self.reports: queue.Queue = queue.Queue()
         self.plugged = True
         self.broken = False
+        self.at_rest = False
         self.error: Exception = OSError("read error")
         self.close_error: Exception | None = None
         self.path = b"DevSrvsID:1"
