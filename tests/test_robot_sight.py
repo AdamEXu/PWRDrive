@@ -660,6 +660,21 @@ def test_a_robot_cut_off_by_the_views_edge_is_placed_by_the_end_that_shows(side,
     assert errors[0] < stated[0] < 0.6 * stated[1]
 
 
+@pytest.mark.parametrize("side", (-1, 1))
+def test_a_cut_off_robot_whose_other_end_is_hidden_is_not_placed_by_it(side):
+    cam, half = CAMS[0], CAMS[0, 4] / 2
+    off = cam[3] + side * half
+    pose = (cam[0] + 2 * math.cos(off), cam[1] + 2 * math.sin(off), off)
+    edge, inner = (cam[3] + side * a for a in (0.8 * half, 0.0))
+    wall = np.array([[cam[0] + math.cos(edge), cam[1] + math.sin(edge),
+                      cam[0] + math.cos(inner), cam[1] + math.sin(inner), 9.0]])  # fmt: skip
+    hidden, free = look(pose, outline=wall)[0], look(pose)[0]
+    assert 0 < hidden[:, Out.VISIBLE].mean() < free[:, Out.VISIBLE].mean()
+    error = rms(np.hypot(*(hidden[:, [Out.X, Out.Y]] - pose[:2]).T))
+    assert hidden[:, Out.CROSS].mean() > 2 * free[:, Out.CROSS].mean()
+    assert error < 1.6 * rms(np.hypot(hidden[:, Out.ALONG], hidden[:, Out.CROSS]))
+
+
 def test_gaps_and_blocked_bumpers_are_detected_worse():
     pose = ahead(7.0, math.pi)  # its front faces us
     gap, blocked = RING.copy(), RING.copy()

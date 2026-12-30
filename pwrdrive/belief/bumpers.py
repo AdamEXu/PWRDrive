@@ -246,6 +246,7 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
     lo_range = hi_range = widest = 0.0
     first = second = 0.0  # visible bumper on the best two sides, m
     past_lo = past_hi = False  # it goes on beyond the edge of the view
+    dark_lo, dark_hi = np.inf, -np.inf  # bearings of what is hidden inside the view
     for k in range(4):
         a = robot[2] + k * math.pi / 2
         nx, ny = math.cos(a), math.sin(a)
@@ -263,11 +264,16 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
             px_high = focal * BAND / d
             full += px_wide * px_high
             b = _wrap(math.atan2(ry, rx) - axis)
-            if abs(b) > half or d < lowest or d > p.max_range:
-                past_lo |= b < -half
-                past_hi |= b > half
+            if abs(b) > half:
+                past_lo |= b < 0.0
+                past_hi |= b > 0.0
                 continue
-            if _hidden(cx, cy, cz, px, py, r, outline, corners, solid, own):
+            if (
+                d < lowest
+                or d > p.max_range
+                or _hidden(cx, cy, cz, px, py, r, outline, corners, solid, own)
+            ):
+                dark_lo, dark_hi = min(dark_lo, b), max(dark_hi, b)
                 continue
             open_ = 1.0 - table_cover[kind, k, j]
             if open_ < 0.9:
@@ -331,8 +337,8 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
     guess, step, back = p.hidden_gain * missing, 0.0, 0.0
     deep = 0.5 * guess
     if p.cut_gain > 0.0:
-        cut_lo = past_lo and lo < widest - half
-        cut_hi = past_hi and hi > half - widest
+        cut_lo = past_lo and lo < widest - half and dark_hi < hi
+        cut_hi = past_hi and hi > half - widest and dark_lo > lo
         if cut_lo != cut_hi:
             back, step = _behind(
                 lo if cut_hi else hi, lo_range if cut_hi else hi_range, (lo + hi) / 2,

@@ -1796,7 +1796,8 @@ class RobotSightConfig(BaseModel):
     exist_gain: float = 0.35  # share of the remaining doubt a detection removes
     exist_tau: float = 2.5  # s, existence fades this fast while nobody can look
     miss_weight: float = 0.08  # how much a miss counts where a robot should have been seen
-    slow_share: float = 0.8  # of a detection's lasting variance, left once the filter averages it
+    # Of a detection's lasting variance, what is left once the filter averages it.
+    slow_share: float = Field(0.8, gt=0.0)
     conf_sigma: float = 0.8  # m, position sigma that halves the confidence
     colour_votes: int = 5  # more reads of one colour than the other before the alliance is known
     velocity_sigma: float = 1.5  # m/s, a worse velocity is unknown
