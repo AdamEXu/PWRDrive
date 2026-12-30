@@ -644,6 +644,37 @@ def test_a_half_hidden_robot_is_misplaced_along_its_hidden_side():
     assert half[:, Out.CROSS].mean() > 1.3 * half[:, Out.ALONG].mean()
 
 
+@pytest.mark.parametrize("side", (-1, 1))
+@pytest.mark.parametrize("turn", (0.0, 0.4, 0.8))
+def test_a_robot_cut_off_by_the_views_edge_is_placed_by_the_end_that_shows(side, turn, monkeypatch):
+    off = CAMS[0, 3] + side * CAMS[0, 4] / 2
+    pose = (CAMS[0, 0] + 2 * math.cos(off), CAMS[0, 1] + 2 * math.sin(off), off + turn)
+    errors, stated = [], []
+    for params in (PARAMS, PARAMS._replace(cut_gain=0.0)):
+        monkeypatch.setitem(globals(), "PARAMS", params)
+        rows, _ = look(pose)
+        assert 0.2 < rows[:, Out.VISIBLE].mean() < 0.8
+        errors.append(rms(np.hypot(*(rows[:, [Out.X, Out.Y]] - pose[:2]).T)))
+        stated.append(rms(np.hypot(rows[:, Out.ALONG], rows[:, Out.CROSS])))
+    assert errors[0] < 0.15 and errors[0] < 0.6 * errors[1]
+    assert errors[0] < stated[0] < 0.6 * stated[1]
+
+
+@pytest.mark.parametrize("side", (-1, 1))
+def test_a_cut_off_robot_whose_other_end_is_hidden_is_not_placed_by_it(side):
+    cam, half = CAMS[0], CAMS[0, 4] / 2
+    off = cam[3] + side * half
+    pose = (cam[0] + 2 * math.cos(off), cam[1] + 2 * math.sin(off), off)
+    edge, inner = (cam[3] + side * a for a in (0.8 * half, 0.0))
+    wall = np.array([[cam[0] + math.cos(edge), cam[1] + math.sin(edge),
+                      cam[0] + math.cos(inner), cam[1] + math.sin(inner), 9.0]])  # fmt: skip
+    hidden, free = look(pose, outline=wall)[0], look(pose)[0]
+    assert 0 < hidden[:, Out.VISIBLE].mean() < free[:, Out.VISIBLE].mean()
+    error = rms(np.hypot(*(hidden[:, [Out.X, Out.Y]] - pose[:2]).T))
+    assert hidden[:, Out.CROSS].mean() > 2 * free[:, Out.CROSS].mean()
+    assert error < 1.6 * rms(np.hypot(hidden[:, Out.ALONG], hidden[:, Out.CROSS]))
+
+
 def test_gaps_and_blocked_bumpers_are_detected_worse():
     pose = ahead(7.0, math.pi)  # its front faces us
     gap, blocked = RING.copy(), RING.copy()

@@ -101,6 +101,7 @@ class Params(NamedTuple):
     p_colour: float
     worn_strength: float
     worn_colour: float
+    cut_gain: float
 
 
 def params(config: Any) -> Params:
@@ -206,6 +207,23 @@ def _hidden(cx, cy, cz, px, py, r, outline, corners, solid, own):
 
 
 @njit
+def _behind(end, reach, los, turn, wide, side, way):
+    """The centre of a robot of which one end is in view, along and across the line of sight `los`:
+    `end` and `reach` are that end's bearing and range, `way` the side of the centre it is on, and
+    `turn` the robot's heading from the line of sight, if it is known."""
+    along, across = reach * math.cos(end - los), reach * math.sin(end - los)
+    if math.isnan(turn):
+        return along, across - way * wide / 2
+    half, deep, far, best = side / math.sqrt(2.0), 0.0, 0.0, 0.0
+    for k in range(4):
+        a = turn + (k + 0.5) * math.pi / 2
+        seen = way * math.sin(a) / (reach + half * (1.0 + math.cos(a)))
+        if seen > best:
+            deep, far, best = math.cos(a), way * math.sin(a), seen
+    return along - half * deep, across - way * half * far
+
+
+@njit
 def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, table_size,
             table_cover, table_period, outline, corners, solid, own, noise, out):  # fmt: skip
     out[:] = 0.0
@@ -225,8 +243,10 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
 
     area = columns = full = feature = 0.0
     lo, hi, near = np.inf, -np.inf, np.inf
-    lo_range = hi_range = 0.0
+    lo_range = hi_range = widest = 0.0
     first = second = 0.0  # visible bumper on the best two sides, m
+    past_lo = past_hi = False  # it goes on beyond the edge of the view
+    dark_lo, dark_hi = np.inf, -np.inf  # bearings of what is hidden inside the view
     for k in range(4):
         a = robot[2] + k * math.pi / 2
         nx, ny = math.cos(a), math.sin(a)
@@ -244,9 +264,16 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
             px_high = focal * BAND / d
             full += px_wide * px_high
             b = _wrap(math.atan2(ry, rx) - axis)
-            if abs(b) > half or d < lowest or d > p.max_range:
+            if abs(b) > half:
+                past_lo |= b < 0.0
+                past_hi |= b > 0.0
                 continue
-            if _hidden(cx, cy, cz, px, py, r, outline, corners, solid, own):
+            if (
+                d < lowest
+                or d > p.max_range
+                or _hidden(cx, cy, cz, px, py, r, outline, corners, solid, own)
+            ):
+                dark_lo, dark_hi = min(dark_lo, b), max(dark_hi, b)
                 continue
             open_ = 1.0 - table_cover[kind, k, j]
             if open_ < 0.9:
@@ -263,6 +290,7 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
                     lo, lo_range = b - w, d
                 if b + w > hi:
                     hi, hi_range = b + w, d
+                widest = max(widest, 2.0 * w)
         if shown > first:
             first, second = shown, first
         elif shown > second:
@@ -306,14 +334,26 @@ def _detect(p, cam, cx, cy, axis, ego_vel, robot, vel, kind, wear, red_blue, r, 
     along_drawn = math.hypot(ranged, p.pose_sigma)
     cross_drawn = math.hypot(reported * p.bearing_sigma, p.pose_sigma)
     size = p.side_sigma / 2
-    guess = p.hidden_gain * missing
+    guess, step, back = p.hidden_gain * missing, 0.0, 0.0
+    deep = 0.5 * guess
+    if p.cut_gain > 0.0:
+        cut_lo = past_lo and lo < widest - half and dark_hi < hi
+        cut_hi = past_hi and hi > half - widest and dark_lo > lo
+        if cut_lo != cut_hi:
+            back, step = _behind(
+                lo if cut_hi else hi, lo_range if cut_hi else hi_range, (lo + hi) / 2,
+                heading - los if edge_seen else np.nan, expected, p.side, -1.0 if cut_hi else 1.0,
+            )  # fmt: skip
+            guess *= p.cut_gain
     if not edge_seen:
         size = math.hypot(size, 0.12 * p.side / 2)
-    along_slow = math.sqrt(along_drawn**2 + size**2 + (0.5 * guess) ** 2)
+    along_slow = math.sqrt(along_drawn**2 + size**2 + deep**2)
     cross_slow = math.sqrt(cross_drawn**2 + guess**2)
 
+    if step != 0.0 and edge_seen:
+        reported = back
     reported += along_drawn * noise[Noise.RANGE_SLOW] + along_new * noise[Noise.RANGE]
-    side_step = cross_drawn * noise[Noise.BEARING_SLOW] + cross_new * noise[Noise.BEARING]
+    side_step = step + cross_drawn * noise[Noise.BEARING_SLOW] + cross_new * noise[Noise.BEARING]
     out[Out.X] = cx + ux * reported - uy * side_step
     out[Out.Y] = cy + uy * reported + ux * side_step
     out[Out.LOS] = los
