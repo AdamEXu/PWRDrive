@@ -2,6 +2,7 @@
 
 import hashlib
 
+import ntcore
 import numpy as np
 import pytest
 from test_fsd_drive import BOOT, Bench
@@ -90,6 +91,35 @@ def test_it_drives_from_a_standstill_and_shows_its_goal_and_path(b):
     assert np.hypot(*(np.array(path[0]) - b.m.state.robot_pose[0, :2])) < 0.5
     shown = b.m.switch.overlay(b.m.state)
     assert len(shown["fsd_goals"]) == 1 and shown["fsd_status"].startswith("v4: ")
+
+
+def test_the_dashboard_gets_its_fuel_map_whoever_drives(b):
+    assert b.m.feed.caps & c.CAP_FUEL
+    sub = b.inst.getRawTopic(c.FUEL).subscribe(
+        c.DASH_FUEL.type_string, b"",
+        ntcore.PubSubOptions(sendAll=True, keepDuplicates=True, pollStorage=100),
+    )  # fmt: skip
+    b.run(1)
+    sub.readQueue()
+    for engaged in (False, True):
+        if engaged:
+            b.m.stick.axes[:3] = [0.0] * 3
+            b.run(30)
+            b.engage()
+        else:
+            b.drive_by_hand(1)
+        sub.readQueue()
+        sent = 0
+        for _ in range(100):
+            now = b.m.now
+            b.run(1)
+            for v in sub.readQueue():
+                heat = b.live.play.heat
+                assert v.time == now
+                assert bytes(v.value) == c.pack_fuel(heat.amount[0, 0], heat.seen[0, 0])
+                sent += 1
+        assert sent in (9, 10, 11) and (b.drive == Drive.FSD) == engaged
+    sub.close()
 
 
 def test_it_takes_over_under_way_from_the_drivers_last_commands(b):
@@ -453,6 +483,7 @@ def test_without_its_files_the_planner_drives_and_says_which_is_missing(tmp_path
     made = Strategist(tmp_path)
     b = V4(made)
     try:
+        assert not b.m.feed.caps & c.CAP_FUEL and not b.inst.getTopic(c.FUEL).exists()
         assert type(b.m.switch.pilot) is Pilot
         assert str(tmp_path / "policy.npz") in made.said[0]
         b.teleop().engage()

@@ -258,7 +258,7 @@ as well as watched. In the replay, SPACE plays or pauses, left / right step one 
 ## Dashboard simulator
 
 A fake robot for working on the team dashboard (`PinewoodRobotics/dashboard`, app `apps/comp-gpui`)
-without the 3D simulator. It publishes the `/dash/*` topics (dash/1.2) from a 2D match with five
+without the 3D simulator. It publishes the `/dash/*` topics (dash/1.3) from a 2D match with five
 human-like robots, while our robot switches between a human-like driver and a learned one.
 
 ```sh

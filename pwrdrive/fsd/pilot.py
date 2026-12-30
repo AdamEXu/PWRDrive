@@ -133,6 +133,8 @@ class Pilot:
     heading: float | None = None  # rad at that point, None for any
     changes: list[GoalChange] = field(default_factory=list)
 
+    maps_fuel = False
+
     def __post_init__(self):
         entry = self.config.robots[self.robot]
         alliance = str(entry.alliance.value)
@@ -1006,6 +1008,9 @@ class Pilot:
         v = ballistics.launch_velocity(azimuth, float(speed))
         v[:2] += state.robot_vel[i, :2]
         return muzzle, v
+
+    def fuel_map(self):
+        return None
 
     def warm_up(self, state) -> None:
         field, robot = self.field, self.robot

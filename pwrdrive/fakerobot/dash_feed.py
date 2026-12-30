@@ -1,4 +1,4 @@
-"""The dashboard's `/dash` topics (dash/1.2) from Sim ``State``.
+"""The dashboard's `/dash` topics (dash/1.3) from Sim ``State``.
 
 The wire format, the encoders, each topic's publisher settings and the command checks are the 2D
 publisher's own (``pwrdrive.dash_sim.contract`` and ``commands``). Our robot is the first
@@ -11,8 +11,9 @@ but ROBOTS is set and ``/dash/fsd`` stays idle. With it (``driver``) the command
 and ``/dash/fsd``, ``/dash/path`` and ``/dash/fsd/refusal`` come from them. In HUMAN the path is
 the one self-driving would start on if engaged now. In AUTO it is empty: the routines steer by
 what they see each tick and follow no trajectory. ``/dash/path/meta`` is not sent: the planner does
-not predict contacts. The driver does not read this feed: it goes by the exact robots whatever
-``/dash/robots`` says.
+not predict contacts. ``/dash/game/fuel`` is the fuel map of a driver that keeps one, each value
+with the timestamp of the tick the map is of. The driver does not read this feed: it goes by the
+exact robots whatever ``/dash/robots`` says.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from __future__ import annotations
 import math
 import secrets
 import sys
+from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -43,6 +45,8 @@ PLANNED = (c.Drive.HUMAN, c.Drive.FSD, c.Drive.AUTO)
 ALLIANCES = {"red": c.Alliance.RED, "blue": c.Alliance.BLUE}
 
 
+# WPILib's DataLogWriter locks itself up for good when 1 MiB waits in it: about 40 s of this feed.
+FLUSH_LOOPS = 50
 MAX_SPEED, MAX_SPIN = 15.0, 30.0  # m/s, rad/s: a pose that changed faster was teleported
 
 
@@ -104,6 +108,8 @@ class DashFeed:
         """``driver``: the self-driving of our robot, a ``pwrdrive.fsd.switch.Switch``."""
         self.inst, self.now, self.driver = inst, now, driver
         self.caps = CAPS if driver is None else FSD_CAPS
+        if driver is not None and driver.pilot.maps_fuel:
+            self.caps |= c.CAP_FUEL
         self.boot = secrets.randbits(31) if boot is None else boot
         self.alliances = [ALLIANCES[name] for name in sim.robot_alliance_names]
         self.us = next(
@@ -126,6 +132,8 @@ class DashFeed:
         self.last_drive: c.Drive | None = None
         self.path_loop, self.plan_failed = 0, False
         self.refusals = 0
+        self.fuel_due, self.fuel_look = 0, None
+        self.stamps: deque[tuple[float, int]] = deque(maxlen=2)  # sim_time and timestamp of a tick
         self.loops = 0
         self.last_tick: tuple[float, np.ndarray] | None = None
         self.last_motion: tuple[float, np.ndarray] | None = None
@@ -151,6 +159,7 @@ class DashFeed:
         self.fsd = self._raw(c.FSD)
         self.path = None if driver is None else self._raw(c.PATH)
         self.refusal: ntcore.RawPublisher | None = None
+        self.fuel = self._raw(c.FUEL) if self.caps & c.CAP_FUEL else None
         self.ack = inst.getIntegerArrayTopic(c.ACK).publish(
             ntcore.PubSubOptions(keepDuplicates=c.TOPICS[c.ACK].keep_duplicates)
         )
@@ -179,6 +188,8 @@ class DashFeed:
         self.state.set(c.pack_state(drive, self.alliances[self.us]), now)
         if self.driver is not None:
             self._self_driving(state, now, drive)
+        if self.fuel is not None:
+            self._fuel_map(state, now)
         self.clock.set(clock_value(state.match), now)
 
         x, y, yaw = map(float, state.robot_pose[self.us])
@@ -199,6 +210,8 @@ class DashFeed:
             for v in self.cmd.readQueue():
                 self.ack.set(self._answer(list(v.value)), now)
         self.loops += 1
+        if self.recorder is not None and self.loops % FLUSH_LOOPS == 0:
+            self.recorder.flush()
 
     def _inbox(self) -> list[Command]:
         """The commands for self-driving that came since the last tick. The rest is answered."""
@@ -234,6 +247,17 @@ class DashFeed:
         if changed or due:
             self.path_loop = self.loops
             self.path.set(c.pack_path(self._plan(state)), now)
+
+    def _fuel_map(self, state: Any, now: int) -> None:
+        self.stamps.appendleft((float(state.sim_time), now))
+        found = self.driver.pilot.fuel_map()
+        look, amount, seen = found or (None, None, None)
+        changed, self.fuel_look = look != self.fuel_look, look
+        stamp = next((t for of, t in self.stamps if of == look), None)
+        if not changed or stamp is None or self.loops < self.fuel_due:
+            return
+        self.fuel.set(c.pack_fuel(amount, seen), stamp)
+        self.fuel_due += c.FUEL_LOOPS * (1 + (self.loops - self.fuel_due) // c.FUEL_LOOPS)
 
     def _plan(self, state: Any) -> Any:
         try:
@@ -277,6 +301,7 @@ class DashFeed:
         if self.driver is not None:
             self.driver.inbox = tuple
         for handle in (*self.schemas, self.hello, self.state, self.clock, self.motion, self.robots,
-                       self.fsd, self.ack, self.cmd, self.path, self.refusal):  # fmt: skip
+                       self.fsd, self.ack, self.cmd, self.path, self.refusal,
+                       self.fuel):  # fmt: skip
             if handle is not None:
                 handle.close()

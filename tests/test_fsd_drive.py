@@ -675,7 +675,7 @@ def test_the_app_lists_the_robots_our_cameras_see_unless_told_otherwise(tmp_path
 
 
 @pytest.mark.build("box")
-def test_without_the_flag_the_feed_is_byte_identical_to_the_branch_it_came_from():
+def test_without_the_flag_the_feed_is_byte_identical_to_the_branch_it_came_from(monkeypatch):
     from pwrdrive.core.sim import Sim
     from pwrdrive.fakerobot.dash_feed import DashFeed
 
@@ -683,6 +683,7 @@ def test_without_the_flag_the_feed_is_byte_identical_to_the_branch_it_came_from(
         sim = Sim(config())
         return DashFeed(inst, sim, now=now, boot=BOOT, robots_truth=True), sim.reset(0)
 
+    monkeypatch.setattr(c, "CORE_MINOR", 2)
     assert plain_session(feed_of) == PLAIN
 
 
