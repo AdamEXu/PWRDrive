@@ -145,10 +145,28 @@ To press M yourself and drive with the stick on the settings v4 was tested with,
 Without `--config` the match starts at once and self-driving turns itself on: with `fsd.toml` in the
 first moment, with `battleroom-v4.toml` after the 20 s of AUTO, in which our robot stands still.
 
-**How good v4 is** has been measured only in this simulator, never on a real robot. Both tests were
-180 pairs of whole matches with the settings of `battleroom-v4.toml`, each pair with the same seed
-and place. v4 played against the hand-written planner of the same version of the code, which was told
-only what v4 is told; with `--fsd` the planner knows where every robot is.
+**How good v4 is** has been measured only in this simulator, never on a real robot, and always with
+the settings of `battleroom-v4.toml`. Each pair is two whole matches with the same seed and place,
+one with v4 and one with the hand-written planner.
+
+**Against the planner as `--fsd` runs it**, which knows exactly where every robot and ball is, v4
+scores more but hits harder:
+
+| | v4 | planner |
+|---|---|---|
+| v4's lead, points a match, 120 pairs in MuJoCo (95% interval) | +8.6 (3.5 to 13.5) | |
+| v4's lead, points a match, 400 pairs in 2D (95% interval) | +8.9 (6.1 to 11.7) | |
+| Hard hits, 120 matches in MuJoCo | 143 | 45 |
+| Hard intake hits | 97 | 45 |
+| Structure touches | 1097 | 672 |
+| Penalties | 1 | 1 |
+| Broken intakes | 1 | 0 |
+
+The MuJoCo test was extended from 60 to 120 pairs under a rule written beforehand; the first 60 gave
++5.4 (-2.3 to 12.5). The two were not compared with the settings of `fsd.toml`, the default before v4.
+
+**Against the planner told only what v4 is told**, which is not how `--fsd` runs it, so these leads do
+not say how much better than the planner of `--fsd` v4 is. 180 pairs each, in MuJoCo:
 
 | Test | Code | Seeds | v4's lead over it, points a match (95% interval) | Wins of 180, v4 / planner | Rule set before the test |
 |---|---|---|---|---|---|
