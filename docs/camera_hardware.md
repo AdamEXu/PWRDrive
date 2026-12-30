@@ -212,6 +212,20 @@ through the same detection, noise, delay and occlusion code as the built cameras
 AprilTag sightings to the pose estimate and no rendered feed.
 `scripts/strategist_v4_test.py --forward-camera` plays matches with it.
 
+Strategist v4.0 with it and without it, 2400 paired seeds (930000 to 932399) in the 2D
+simulator, per match:
+
+| | without | with | difference (95% interval) |
+|---|---|---|---|
+| penalties (47 and 38 in all) | 0.020 | 0.016 | -0.004 (-0.012 to +0.004) |
+| hits of 1.2 m/s or more on its intake | 0.887 | 0.718 | -0.168 (-0.221 to -0.118) |
+| contacts with a partner, closing at 2 m/s or more | 0.187 | 0.134 | -0.053 (-0.076 to -0.030) |
+| hits of 1 m/s or more on walls and structures | 0.495 | 0.553 | +0.058 (+0.017 to +0.099) |
+| lead, points | 60.2 | 64.9 | +4.7 (+3.4 to +5.9) |
+
+The lead includes what the camera adds to the fuel map, which assumes colour cameras in every
+place; the cameras on the robot are monochrome and see no fuel. MuJoCo was not measured.
+
 ### 4.4 What lens would actually deliver
 
 Rectilinear, on this 5.76 mm-wide sensor:
