@@ -203,7 +203,7 @@ def compiled() -> None:
     ejected(b, z, 0, 0, 0, 9.0, True)
     released(b, 0, 0)
     tick(b, z, 0, n, True, True, 0.0, f(n, i), f((n, 3)), f((n, 2)), f((n, 2)),
-         f((n, n), bool), f(n), np.ones(n), f(1, i))  # fmt: skip
+         f((n, n), bool), f(n), np.ones(n), f(1, np.int16))  # fmt: skip
 
 
 # --- penalties --------------------------------------------------------------------------

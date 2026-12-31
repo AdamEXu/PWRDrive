@@ -240,6 +240,17 @@ class ShootingSystem:
             for g in range(model.ngeom) if model.geom(g).name.endswith("_ceiling")
         ]  # fmt: skip
 
+    def warm_up(self) -> None:
+        """Compile what the first shot needs, which would otherwise hold up the match."""
+        if self._flat:
+            strikes.in_hexagon(0.0, 0.0, self._flat)
+            self._strike_time(np.zeros(3), np.zeros(3), -1)
+
+    def _strike_time(self, p0: np.ndarray, v0: np.ndarray, lid: int) -> float:
+        return strikes.arc_strike(
+            self._parts, *p0, *v0, self._radius, lid, TICK_DT, self._sc.handoff_z
+        )
+
     def bind_referee(self, book: fouls.Book, rules: fouls.Rules) -> None:
         self._referee = book, rules
 
@@ -772,9 +783,7 @@ class ShootingSystem:
         strike_t = -1.0
         if self._flat:
             lid = strikes.LIDS[self._alliance_name[robot]] if passes else -1
-            strike_t = strikes.arc_strike(
-                self._parts, *p0, *v0, self._radius, lid, TICK_DT, self._sc.handoff_z
-            )
+            strike_t = self._strike_time(p0, v0, lid)
             if passes and 0.0 <= strike_t < t_open:
                 passes = False
         arrival_tick = tick + max(1, int(round(t_open / TICK_DT))) if passes else None

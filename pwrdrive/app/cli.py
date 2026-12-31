@@ -997,6 +997,8 @@ def run_windowed(
     # What there is to compile, on the first run ever, is compiled before there is a window.
     import pwrdrive.render.hud  # noqa: F401
 
+    sim.shooting.warm_up()
+
     self_driving = None
     if fsd and human_robots:
         from pwrdrive.fsd.switch import Switch
