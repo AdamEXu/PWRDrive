@@ -354,6 +354,29 @@ def test_the_count_ends_when_the_pinning_robot_gets_pinned():
     assert not r.book.count[0, 0].any()
 
 
+def test_a_robot_that_has_fallen_over_is_not_pinned():
+    r = pinned()
+    r.run(2.5)
+    r.upright[1] = 0.0
+    assert r.run(20.0) == []
+    r.upright[1] = 1.0
+    assert r.run(2.9) == []
+    assert r.run(0.2) == [("G418", 0, MINOR, NONE)]
+
+
+def test_the_count_of_a_fallen_robot_ends_when_an_opponent_holds_it():
+    r = Referee(BLUE, RED, RED)
+    r.at[:] = (8.0, WALL - 0.92, 0.0), (8.0, WALL, 0.0), (8.0, WALL - 1.84, 0.0)
+    r.cmd[0] = 0.0, 2.0
+    r.meet(0, 1)
+    r.run(2.5)
+    r.upright[0] = 0.0
+    r.cmd[0], r.cmd[2] = (2.0, 0.0), (0.0, 2.0)
+    r.meet(0, 2)
+    r.run(0.1)
+    assert r.book.pin[0, 0, 1] == 0
+
+
 # --- G403: AUTO -----------------------------------------------------------------------------
 
 
