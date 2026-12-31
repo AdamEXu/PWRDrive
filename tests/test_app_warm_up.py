@@ -6,8 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[1]
 
 # A kernel read from the cache counts as well, so a warm cache hides nothing.
@@ -45,7 +43,6 @@ sys.exit(f"compiled after the window opened: {late}" if late else 0)
 """
 
 
-@pytest.mark.build("box")
 def test_nothing_compiles_from_the_window_to_the_first_shot():
     done = subprocess.run([sys.executable, "-c", A_SHOT], cwd=REPO, capture_output=True, text=True,
                           timeout=600)  # fmt: skip
