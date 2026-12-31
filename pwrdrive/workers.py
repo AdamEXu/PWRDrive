@@ -179,6 +179,7 @@ class WorkerPool(ProcessPoolExecutor):
                 self._go.set()
                 _say("memory is free again, going on")
                 said = 0.0
+        self._go.set()
 
     def kill(self) -> None:
         for process in list(self._children.values()):
