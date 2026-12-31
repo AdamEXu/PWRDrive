@@ -15,7 +15,6 @@ import argparse
 import math
 import time
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +26,7 @@ from pwrdrive.dash_sim import contract as c
 from pwrdrive.fakerobot.dash_feed import TELEOP
 from pwrdrive.fakerobot.nt_server import FakeRobotNTServer
 from pwrdrive.fakerobot.robot_sight import RobotSight
+from pwrdrive.workers import WorkerPool, add_memory_options
 from scripts.record_dash_feed import realtime, six_robots
 
 LANES = (2.4, 5.669)
@@ -175,7 +175,7 @@ def measure(seed: int, seconds: float) -> dict:
 
 
 def stats(seeds: list[int], seconds: float) -> None:
-    with ProcessPoolExecutor(len(seeds)) as pool:
+    with WorkerPool(len(seeds)) as pool:
         runs = list(pool.map(measure, seeds, [seconds] * len(seeds)))
     print(f"{len(seeds)} seeds x {seconds:g} s, five other robots, values at 10 Hz\n")
     print("| seed | robot | in view, tracked | in view, no track | unseen, tracked | absent |")
@@ -258,6 +258,7 @@ def main() -> None:
     a.add_argument("--seconds", type=float, default=60.0)
     a.add_argument("--port", type=int, default=5897)
     a.add_argument("--seed", type=int, default=0)
+    add_memory_options(p)
     args = p.parse_args()
     if args.command == "stats":
         stats(args.seeds, args.seconds)

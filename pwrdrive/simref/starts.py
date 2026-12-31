@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import warnings
-from concurrent.futures import ProcessPoolExecutor
 from functools import cache
-from multiprocessing import get_context
 
 import mujoco
 
 from pwrdrive.config.models import ConfigError
 
+from ..workers import WorkerPool
 from .behaviours import ALL
 from .behaviours.base import LENGTH, SPLITS, WIDTH
 from .mujoco_sim import MujocoSim
@@ -78,5 +77,5 @@ def bad_starts(names, runs: int | None = None, procs: int = 2) -> list[str]:
         for c in ALL[n].conditions
         for split in SPLITS
     ]
-    with ProcessPoolExecutor(procs, get_context("spawn")) as pool:
+    with WorkerPool(procs, "spawn") as pool:
         return [line for rows in pool.map(_look, jobs) for line in rows]

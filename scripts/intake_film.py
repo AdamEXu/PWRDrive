@@ -8,14 +8,13 @@ from __future__ import annotations
 import argparse
 import math
 import subprocess
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from pwrdrive.workers import WorkerPool, add_memory_options
 from scripts.intake_bench import Case, run
 
 W, H = 640, 720
@@ -79,6 +78,7 @@ def main() -> None:
     p.add_argument("out", type=Path)
     p.add_argument("--seed", type=int, default=100)
     p.add_argument("--workers", type=int, default=2)
+    add_memory_options(p)
     args = p.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     out = subprocess.Popen(
@@ -88,7 +88,7 @@ def main() -> None:
         stdin=subprocess.PIPE,
     )  # fmt: skip
     jobs = [(*clip_, who, args.seed) for clip_ in CLIPS for who in ("old", "new")]
-    with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
+    with WorkerPool(args.workers, "spawn") as pool:
         done = pool.map(clip, jobs)
         for old in done:
             new = next(done)

@@ -42,14 +42,13 @@ import argparse
 import json
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from functools import partial
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
 
+from ..workers import WorkerPool, add_memory_options
 from .arena_config import HUMAN_MATCH, ArenaConfig, ArenaRandomization, Lineup
 from .arena_eval import run_worlds, summarize
 from .compare import wilson
@@ -209,7 +208,7 @@ def run_dash(drivers: dict[str, str], trips: int, plan_trips: int, workers: int)
                 continue
             started = time.perf_counter()
             tasks = [(g, path, DASH_FIRST_SEED + k, k < plan_trips) for k in range(trips)]
-            with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+            with WorkerPool(workers, "spawn") as pool:
                 trips_out = list(pool.map(engage, tasks, chunksize=4))
             v = np.array([t["verdict"] for t in trips_out])
             fouled = np.array([t["fouled"] for t in trips_out])
@@ -300,6 +299,7 @@ def main() -> None:
     p.add_argument("--skip-arena", action="store_true")
     p.add_argument("--skip-dash", action="store_true")
     p.add_argument("--drivers", nargs="+", default=tuple(DRIVERS), choices=tuple(DRIVERS))
+    add_memory_options(p)
     args = p.parse_args()
     drivers = {k: DRIVERS[k] for k in args.drivers}
     args.out.mkdir(parents=True, exist_ok=True)

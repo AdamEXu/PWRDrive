@@ -25,6 +25,7 @@ import numpy as np
 
 from pwrdrive.jit_cache import nb
 
+from ..workers import WorkerPool, add_memory_options
 from . import arena_kernel as ak
 from . import defense_skill as ds
 from . import strategist as sg
@@ -717,13 +718,12 @@ REALISM = ("cycle", "to_score", "at_score", "stop_score", "defended_delay", "def
 def realism(matches: int, seed: int, jobs: int, habits: dict | None = None) -> dict:
     """2022-2024 with and without [scoring] against the development `check` events that nobody
     tuned on: medians, `human_fit` distances, and the mean distance over every measure."""
-    from concurrent.futures import ProcessPoolExecutor
     from dataclasses import replace
 
     from .human_fit import SEASONS, distances, loss, real, simulate
 
     out = {}
-    with ProcessPoolExecutor(jobs) as pool:
+    with WorkerPool(jobs) as pool:
         for year in SEASONS:
             unseen = real(year, "check", jobs)
             row = {
@@ -759,6 +759,7 @@ def main() -> None:
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--out", type=Path, default=None, help="write the numbers here as JSON")
     p.add_argument("--jobs", type=int, default=3, help="processes measuring tracks, for realism")
+    add_memory_options(p)
     args = p.parse_args()
     if args.action == "realism":
         results = realism(args.matches, 77, args.jobs)

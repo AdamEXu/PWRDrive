@@ -6,6 +6,7 @@ from __future__ import annotations
 import functools
 import importlib.abc
 import importlib.util
+import os
 import re
 import sys
 import tomllib
@@ -189,6 +190,8 @@ def _default_field(name: str | None) -> pytest.MonkeyPatch:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    os.environ.setdefault("PWRDRIVE_MAX_SWAP_GB", "inf")
+    os.environ.setdefault("PWRDRIVE_MIN_FREE_GB", "0")
     config.addinivalue_line(
         "markers", 'build("box" | "cad"): fail unless every Sim the test used was built this way;'
         ' build("box", "cad") for a test that uses both')  # fmt: skip

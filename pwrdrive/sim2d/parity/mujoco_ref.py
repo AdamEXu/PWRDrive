@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import warnings
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,6 +13,7 @@ from pwrdrive.config import load_config
 from pwrdrive.core.randomize import nominal
 from pwrdrive.core.sim import Controls, Sim
 
+from ...workers import WorkerPool
 from .scenarios import Case
 
 OPEN_LOT = Path(__file__).with_name("open_lot.toml")
@@ -167,7 +167,7 @@ def stack(results: list[dict]) -> dict:
 
 
 def run_all(cases: list[Case], workers: int = 6) -> dict:
-    with ProcessPoolExecutor(workers) as pool:
+    with WorkerPool(workers) as pool:
         return stack(list(pool.map(run, cases, chunksize=4)))
 
 

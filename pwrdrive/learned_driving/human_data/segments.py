@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -34,6 +33,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from scipy.ndimage import uniform_filter1d
 
+from ...workers import WorkerPool, add_memory_options
 from ..field import NAV_MAX
 from ..geometry import closest_on_obstacle, njit, route, route_table
 from .clean import DT, MIN_ROBOTS, PROCESSED, Tracks, load_tracks, runs
@@ -571,10 +571,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--split", choices=("development", "held_out"), required=True)
     parser.add_argument("--jobs", type=int, default=3)
+    add_memory_options(parser)
     args = parser.parse_args()
     events = load(args.split)
     tables: dict[str, list[dict]] = {name: [] for name in LABELS}
-    with ProcessPoolExecutor(args.jobs) as pool:
+    with WorkerPool(args.jobs) as pool:
         for event, found in zip(
             events, pool.map(label_event, events, [args.split] * len(events)), strict=True
         ):

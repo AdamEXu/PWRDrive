@@ -29,13 +29,12 @@ import json
 import math
 import time
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
 
+from ..workers import WorkerPool, add_memory_options
 from .arena import ArenaEnv
 from .arena_config import HUMAN_MATCH, MAX_ROBOTS, Role
 from .arena_kernel import OBS_HINT
@@ -311,7 +310,7 @@ def oracle(F, e, xy, half, dt, workers: int, cap_s: float) -> np.ndarray:
     xy = fill_forward(xy)
     chunks = np.array_split(np.arange(len(e)), workers * 6)
     tasks = [(F, e[c], xy[c], half[c], dt, cap_s) for c in chunks if len(c)]
-    with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+    with WorkerPool(workers, "spawn") as pool:
         return np.concatenate(list(pool.map(_oracle_chunk, tasks)))
 
 
@@ -784,6 +783,7 @@ def main() -> None:
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--out", type=Path, default=OUT)
+    add_memory_options(p)
     args = p.parse_args()
     seeds = seeds_for(SPLIT, HUMAN_MATCH, args.first_seed + args.episodes)[args.first_seed :]
     started = time.perf_counter()

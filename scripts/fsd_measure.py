@@ -21,8 +21,6 @@ import math
 import time
 import warnings
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +35,7 @@ from pwrdrive.fsd.goals import Kind
 from pwrdrive.fsd.lookahead import OUTLINE
 from pwrdrive.fsd.pilot import DT
 from pwrdrive.fsd.rig import CONFIG, Rig, mirrored
+from pwrdrive.workers import WorkerPool, add_memory_options
 
 SLOW = 0.15  # m/s
 STUCK_S = 2.0
@@ -737,11 +736,12 @@ def main() -> None:
     p.add_argument("--no-baseline", action="store_true", help="skip the scripted driver's matches")
     p.add_argument("--record", type=Path, help="keep the states of every tick here")
     p.add_argument("--json", type=Path)
+    add_memory_options(p)
     args = p.parse_args()
     began, out = time.time(), {}
     batches = max(1, math.ceil(args.poses / 30))
     each = math.ceil(args.poses / batches)
-    with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
+    with WorkerPool(args.workers, "spawn") as pool:
         seeds = range(args.first_seed, args.first_seed + args.matches)
         sides = {"blue": (False,), "red": (True,), "both": (False, True)}[args.alliance]
         seconds = args.seconds + (AUTO_DURATION + PAUSE_DURATION) * args.whole

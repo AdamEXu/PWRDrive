@@ -21,13 +21,13 @@ import argparse
 import json
 import tempfile
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq
 
+from ..workers import WorkerPool, add_memory_options
 from .human_config import (
     LEVELS,
     PEOPLE,
@@ -207,7 +207,7 @@ def simulate(
 def _cached(year: int, part: str, jobs: int) -> dict:
     path = OUT / "cache" / f"{year}_{part}.npy"
     if not path.exists():
-        with ProcessPoolExecutor(jobs) as pool:
+        with WorkerPool(jobs) as pool:
             parts = []
             for event in events_of(part):
                 if event.startswith(str(year)):
@@ -379,7 +379,7 @@ def tune(rounds: int, matches: int, jobs: int, folder: Path) -> None:
     weights = np.log(CANDIDATES / 2 + 0.5) - np.log(np.arange(1, CANDIDATES // 2 + 1))
     weights /= weights.sum()
     targets = {y: real(y, "fit", jobs) for y in SEASONS}
-    with ProcessPoolExecutor(jobs) as pool:
+    with WorkerPool(jobs) as pool:
         for k in range(state["round"], rounds):
             rng = np.random.default_rng([SPLIT_SEED, k])
             mean, step = ([np.array(v) for v in state[n]] for n in ("mean", "step"))
@@ -425,7 +425,7 @@ def table(folder: Path, part: str, jobs: int) -> None:
     show = lambda rows, k: " ".join(  # noqa: E731
         f"{v:7.2f}" for v in np.nanpercentile(rows[k].astype(float), (10, 50, 90))
     )
-    with ProcessPoolExecutor(jobs) as pool:
+    with WorkerPool(jobs) as pool:
         for year in SEASONS:
             people, robots = real(year, part, jobs), load_simulated(folder, year, pool, jobs)
             apart = distances(robots, people)
@@ -451,7 +451,7 @@ def table(folder: Path, part: str, jobs: int) -> None:
 def compare(matches: int, jobs: int) -> dict:
     """Both approaches and real `fit` events against the `check` events nobody tuned on."""
     out: dict = {}
-    with ProcessPoolExecutor(jobs) as pool:
+    with WorkerPool(jobs) as pool:
         for year in SEASONS:
             unseen = real(year, "check", jobs)
             ways = {
@@ -500,6 +500,7 @@ def main() -> None:
     p.add_argument("--folder", type=Path, default=OUT / "tune")
     p.add_argument("--simulated", type=Path, default=OUT / "matches", help="for `table`")
     p.add_argument("--events", choices=("fit", "check", "all"), default="all", help="for `table`")
+    add_memory_options(p)
     args = p.parse_args()
     if args.action == "profiles":
         build_profiles()

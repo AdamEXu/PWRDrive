@@ -18,7 +18,6 @@ import argparse
 import csv
 import json
 import warnings
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +26,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import binary_dilation, binary_erosion, median_filter
 from scipy.signal import savgol_filter
 
+from ...workers import WorkerPool, add_memory_options
 from . import register
 from .download import RAW
 from .fields import Season, blocked, season
@@ -340,11 +340,12 @@ def main() -> None:
     parser.add_argument("--split", choices=("development", "held_out"), required=True)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--jobs", type=int, default=3)
+    add_memory_options(parser)
     args = parser.parse_args()
     folder = PROCESSED / args.split / "tracks"
     events = load(args.split)
     todo = [e for e in events if args.force or not (folder / f"{e}.npz").exists()]
-    with ProcessPoolExecutor(args.jobs) as pool:
+    with WorkerPool(args.jobs) as pool:
         for event, rows in zip(todo, pool.map(clean_event, todo, [args.split] * len(todo)),
                                strict=True):  # fmt: skip
             kept = sum(r["kept"] for r in rows)

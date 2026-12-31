@@ -11,11 +11,11 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from ...workers import WorkerPool, add_memory_options
 from . import closed_loop, fixture, speed, table
 from .mujoco_ref import reference
 from .new import run_new, run_trainer
@@ -39,6 +39,7 @@ def main() -> None:
     p.add_argument("--fit-bump", action="store_true")
     p.add_argument("--speed", action="store_true")
     p.add_argument("--update", action="store_true")
+    add_memory_options(p)
     a = p.parse_args()
     if a.fit_bump:
         from .fit_bump import fit, write
@@ -52,7 +53,7 @@ def main() -> None:
     todo = cases("test")
     ref = reference("test", todo, a.folder, a.workers)
     print("Median / 95th percentile of the error against MuJoCo, 0.5, 1, 2 and 4 s in.\n")
-    with ProcessPoolExecutor(a.workers) as pool:
+    with WorkerPool(a.workers) as pool:
         before = [(name, _split(run, todo, ref, pool, 6)) for name, run in BEFORE]
         trainer = _split(run_trainer, todo, ref, pool, 6)
         for name, result in before:

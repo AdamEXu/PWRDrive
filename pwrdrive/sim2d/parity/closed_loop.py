@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import math
 import warnings
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
 from pwrdrive.sim2d.bumpers import BumperSim, load_field
 from pwrdrive.sim2d.robots import load_robots
 
+from ...workers import WorkerPool
 from .mujoco_ref import FIELD, Touches, make_config
 from .new import OURS
 from .scenarios import DT, LENGTH, TRENCH_Y, VMAX, WIDTH, WMAX, Case
@@ -161,7 +161,7 @@ def compare(episodes: int = EPISODES, workers: int = 6) -> dict:
     points = trips(episodes)
     one = [points[e : e + 1] for e in range(episodes)]
     join = lambda rs: {k: np.concatenate([r[k] for r in rs]) for k in rs[0]}  # noqa: E731
-    with ProcessPoolExecutor(workers) as pool:
+    with WorkerPool(workers) as pool:
         truth, before = pool.map(in_mujoco, one), pool.map(as_it_was, one)
         return dict(zip(SIMULATORS, (join(list(truth)), join(list(before)), in_2d(points)), strict=True))
 

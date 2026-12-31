@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from pwrdrive.workers import WorkerPool, add_memory_options
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 FIELD_L, FIELD_W = 16.54, 8.07
@@ -132,11 +134,9 @@ def bench_procs(procs, worlds, n_robots, n_ego, n_fuel, ticks, warmup):
     them. The interesting number is not procs x single-process rate — it is what memory
     bandwidth actually allows once every core is streaming its own 228-slot state.
     """
-    import multiprocessing as mp
-
     per = max(1, worlds // procs)
     job = (per, n_robots, n_ego, n_fuel, ticks, warmup, _IMPL)
-    with mp.get_context("spawn").Pool(procs) as pool:
+    with WorkerPool(procs, "spawn") as pool:
         rates = pool.map(_shard, [job] * procs)
     return sum(rates), per * procs * n_ego
 
@@ -152,6 +152,7 @@ def main() -> None:
     ap.add_argument("--module", help="path to an alternative batched.py to benchmark")
     ap.add_argument("--ego", type=int, default=0, help="ego agents per world (0 = both 1 and R)")
     ap.add_argument("--procs", type=str, default="", help="comma-separated worker counts")
+    add_memory_options(ap)
     args = ap.parse_args()
     global _IMPL
     _IMPL = args.module

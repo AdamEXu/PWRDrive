@@ -6,11 +6,12 @@ uv run python -m pwrdrive.learned_driving.human_figure --simulated <folder of hu
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import matplotlib
 import numpy as np
+
+from ..workers import WorkerPool, add_memory_options
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -103,9 +104,10 @@ def main() -> None:
     p.add_argument("--simulated", type=Path, required=True)
     p.add_argument("--jobs", type=int, default=3)
     p.add_argument("--out", type=Path, default=OUT / "figures" / "real_and_simulated.png")
+    add_memory_options(p)
     args = p.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(args.jobs) as pool:
+    with WorkerPool(args.jobs) as pool:
         sides = [
             (real(y, "all", args.jobs), load_simulated(args.simulated, y, pool, args.jobs))
             for y in SEASONS

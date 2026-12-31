@@ -13,6 +13,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from ..workers import add_memory_options
 from .behaviours import ALL
 from .catalogue import text
 from .proof import prove
@@ -61,6 +62,7 @@ def main() -> None:
     p.add_argument(
         "--force", action="store_true", help="regenerate before the branches have landed"
     )
+    add_memory_options(p)
     a = p.parse_args()
     if a.do == "proof":
         sys.exit(not prove(a.only, a.procs))
