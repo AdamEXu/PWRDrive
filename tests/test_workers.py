@@ -14,7 +14,7 @@ from pwrdrive import workers
 from scripts import intake_film
 
 RUNNER = """
-import os, sys, time
+import os, signal, sys, time
 from pathlib import Path
 
 from pwrdrive import workers
@@ -60,6 +60,7 @@ def slow(_):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # ignored in a shell's "&" jobs
     if kind == "paused":
         workers.CHECK_S = 0.05
     with workers.WorkerPool(2, start) as pool:
