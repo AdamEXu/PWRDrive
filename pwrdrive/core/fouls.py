@@ -22,7 +22,7 @@ G418  a robot is held when another, or a partner through it, drives into it and 
       the other, and in the open the one that came does, unless the other only drives back at it:
       that is a shoving match. A pin starts after PIN_STARTS_S of that, which
       count, and then runs until the manual's own criteria end it. A partner that takes over a pin
-      takes over its count.
+      takes over its count. A robot that has fallen over is not pinned.
 G419  two robots of an alliance that close both trenches, both bumps or the front of the opponent's
       tower for SHUT_S.
 G420  touching the tower is being within NEAR_TOWER_M of it. After the first contact of a robot,
@@ -729,7 +729,7 @@ def _count_pin(J, Z, w, n, a, b, alliance, pose, held, holds):
 
 
 @njit
-def _pins(J, Z, w, n, alliance, pose, vel, cmd):
+def _pins(J, Z, w, n, alliance, pose, vel, cmd, upright):
     holds = np.zeros((n, n))
     for a in range(n):
         for b in range(a):
@@ -751,11 +751,14 @@ def _pins(J, Z, w, n, alliance, pose, vel, cmd):
         for b in range(n):
             if alliance[a] == alliance[b]:
                 continue
+            if upright[b] <= TIPPED:
+                J.pin[w, a, b], J.held[w, a, b] = 0, 0.0
+                continue
             if holds[a, b] == 0.0 and J.pin[w, a, b] == 0 and J.held[w, a, b] == 0.0:
                 continue
             pinned, stuck = False, False
             for c in range(n):
-                pinned |= J.pin[w, c, a] > 0 and holds[c, a] > 0.0
+                pinned |= holds[c, a] > 0.0 and (J.pin[w, c, a] > 0 or upright[a] <= TIPPED)
                 stuck |= holds[c, a] >= 1.0
             if pinned:
                 J.pin[w, a, b], J.held[w, a, b] = 0, 0.0
@@ -998,7 +1001,7 @@ def tick(J, Z, w, n, live, auto, elapsed, alliance, pose, vel, cmd, touch, arm, 
             for j in range(n):
                 _damage(J, Z, w, i, j, alliance, auto, pose, arm)
         _tips(J, Z, w, n, alliance, pose, vel, cmd, touch, upright)
-        _pins(J, Z, w, n, alliance, pose, vel, cmd)
+        _pins(J, Z, w, n, alliance, pose, vel, cmd, upright)
         if now % EVERY == 0:
             _blocks(J, Z, w, n, alliance, pose)
         if met and elapsed >= TOWER_FROM_S:
