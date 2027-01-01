@@ -1964,7 +1964,7 @@ def _stick(w, F, x, y, yaw):
 
 
 @njit
-def _bumper_tick(w, F, K, cs):
+def _bumper_tick(w, F, K, cs, held):
     """`physics_tick`'s motion and contacts under `ArenaConfig.physics` "mujoco"."""
     x, y, yaw = w.x[0], w.y[0], w.yaw[0]
     for i in range(w.n):
@@ -1972,7 +1972,7 @@ def _bumper_tick(w, F, K, cs):
         h = _arrived(w, i)
         for a in range(3):
             w.b_eff[0, i, a] = w.q_cmd[i, h, a]
-    count = bodies(w, F, K.bumpers[0], cs)
+    count = bodies(w, F, K.bumpers[0], cs, held)
     if F.zone_n.shape[0]:
         if F.bump_mps <= 0.0:
             _stick(w, F, x, y, yaw)
@@ -2008,9 +2008,10 @@ def _tracker_tick(w, F, K, cs, V, H, work):
 
 
 @njit
-def physics_tick(w, F, K, cs, V, H, work):
+def physics_tick(w, F, K, cs, V, H, work, held=None):
+    """`held` optionally replays MuJoCo loop overruns in the bumper model, one per robot."""
     if K.bumpers[0].on:
-        count = _bumper_tick(w, F, K, cs)
+        count = _bumper_tick(w, F, K, cs, held)
     else:
         count = _tracker_tick(w, F, K, cs, V, H, work)
     for k in range(F.lane.shape[0]):
