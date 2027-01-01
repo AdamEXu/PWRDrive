@@ -18,8 +18,8 @@ import json
 import os
 import subprocess
 import traceback
-from concurrent.futures import FIRST_COMPLETED, BrokenExecutor, ProcessPoolExecutor, wait
-from multiprocessing import get_context
+from concurrent.futures import FIRST_COMPLETED, BrokenExecutor, wait
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +30,7 @@ from pwrdrive.learned_driving.arena_kernel import OBS_GOAL
 from pwrdrive.learned_driving.arena_policy import EGO_COLUMNS
 from pwrdrive.strategist import net, stamp
 from pwrdrive.strategist.setup import FIELD, SETUPS, SHOTS_PER_S, at_rate, label
+from pwrdrive.workers import WorkerPool, add_memory_options
 from scripts.strategist_experiment import HAND, UNTIL, V4, told_here
 from scripts.strategist_mujoco import WHERE, one
 
@@ -148,6 +149,7 @@ def main(argv=None) -> None:
                    help="both arms with a camera the robot does not have (docs/camera_hardware.md)")
     p.add_argument("--arms", nargs="+", choices=(HAND, V4), default=(HAND, V4))
     p.add_argument("--out", type=Path, required=True)
+    add_memory_options(p)
     a = p.parse_args(argv)
     if a.record and a.where != "mujoco":
         p.error("--record needs --where mujoco")
@@ -177,10 +179,10 @@ def main(argv=None) -> None:
     for k in ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
               "VECLIB_MAXIMUM_THREADS"):  # fmt: skip
         os.environ[k] = "1"
-    pool = lambda: ProcessPoolExecutor(a.jobs, get_context("spawn"))  # noqa: E731
+    pool = lambda: WorkerPool(a.jobs, "spawn")  # noqa: E731
     n, was = 0, changes()
-    with path.open("a") as fh:
-        for (arm, args), r in played(jobs, pool):
+    with path.open("a") as fh, closing(played(jobs, pool)) as matches:
+        for (arm, args), r in matches:
             now = code() | {k: r[k] for k in about if k in r}
             if now != about or changes() != was or hashes(a.policy, a.driver) != files:
                 raise SystemExit(f"code, files or settings changed: {now}, not {about}")

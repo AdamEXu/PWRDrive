@@ -12,14 +12,14 @@ from __future__ import annotations
 import argparse
 import os
 import warnings
-from concurrent.futures import ProcessPoolExecutor
 from functools import partial
-from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
 import numpy as np
 from PIL import Image
+
+from pwrdrive.workers import WorkerPool, add_memory_options
 
 W, H = 1920, 1080
 CLIP_SIZE = 1280, 720
@@ -150,9 +150,10 @@ def shoot(seed: int, out: Path) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path)
+    add_memory_options(p)
     out = p.parse_args().out
     out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(len(SHOTS), get_context("spawn")) as pool:
+    with WorkerPool(len(SHOTS), "spawn") as pool:
         for job in [pool.submit(shoot, seed, out) for seed in SHOTS]:
             job.result()
 

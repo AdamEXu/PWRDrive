@@ -18,12 +18,12 @@ import math
 import time
 import warnings
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
+
+from pwrdrive.workers import WorkerPool, add_memory_options
 
 HALF_WIDTH = 0.337  # m, the intake's
 FRONT = 0.636  # m, robot centre to the front of the intake
@@ -237,13 +237,14 @@ def main() -> None:
     p.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="of the new intake")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--json", type=Path)
+    add_memory_options(p)
     args = p.parse_args()
     a, b = map(int, args.seeds.split(":"))
     who = ("old", "new") if args.intake == "both" else (args.intake,)
     want = [c for c in cases() if not args.kinds or c.kind in args.kinds.split(",")]
     changes = {k: json.loads(v) for k, v in (x.split("=") for x in args.set)}
     jobs = [(c, w, s, False, changes) for c in want for w in who for s in range(a, b)]
-    with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
+    with WorkerPool(args.workers, "spawn") as pool:
         rows = list(pool.map(run, jobs, chunksize=4))
     table(rows)
     if args.json:

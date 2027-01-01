@@ -11,13 +11,13 @@ import os
 import re
 import subprocess
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from functools import partial
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
 
+from ..workers import WorkerPool
 from .api import run
 from .behaviours import ALL, Behaviour
 from .scenario import save
@@ -147,7 +147,7 @@ def play(
             for k in range(0, n, size)
         ]
     left = {name: sum(j[1] == name for j in jobs) for name in results}
-    with ProcessPoolExecutor(procs, get_context("spawn"), initializer=_quiet) as pool:
+    with WorkerPool(procs, "spawn", initializer=_quiet) as pool:
         waiting = [
             pool.submit(_work, where, changes, split, name, c, seeds, n, raw)
             for _, name, c, seeds, n in sorted(jobs, key=lambda j: j[0])

@@ -16,10 +16,11 @@ import itertools
 import json
 import math
 import sys
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
+
+from pwrdrive.workers import WorkerPool, add_memory_options
 
 RANGES = (1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0)
 SPEEDS = (0.0, 1.0, 2.0, 3.0, 4.0)
@@ -197,10 +198,21 @@ def cells(passing):
 _rigs: dict = {}
 
 
+def use_checkout(root: str) -> None:
+    """Takes `pwrdrive` from the checkout at `root` from now on."""
+    if root in sys.path:
+        return
+    sys.path.insert(0, root)
+    for name in list(sys.modules):
+        # The pool's jobs are unpickled from `workers`, which an older checkout does not have.
+        if name.split(".")[0] == "pwrdrive" and name != "pwrdrive.workers":
+            del sys.modules[name]
+
+
 def work(job):
     (kind, r, v, way, turn), seeds, noisy, passing, root, check = job
-    if root and root not in sys.path:
-        sys.path.insert(0, root)
+    if root:
+        use_checkout(root)
     if noisy not in _rigs:
         _rigs[noisy] = Rig(noisy, check)
     rig, rows = _rigs[noisy], []
@@ -273,6 +285,7 @@ def main() -> None:
     p.add_argument("--only", default="", help="kinds of lines, by comma: steady, turning, ...")
     p.add_argument("--check", choices=("ball", "burst"))
     p.add_argument("--passing", action="store_true", help="passes to a point on the floor")
+    add_memory_options(p)
     a = p.parse_args()
     if a.show:
         show(a.show)
@@ -291,7 +304,7 @@ def main() -> None:
     if a.procs == 1:
         done = [work(j) for j in jobs]
     else:
-        with get_context("spawn").Pool(a.procs) as pool:
+        with WorkerPool(a.procs, "spawn") as pool:
             done = pool.map(work, jobs, chunksize=1)
     whole = {}
     for part, (cell, *_) in zip(done, jobs, strict=True):

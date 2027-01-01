@@ -18,12 +18,12 @@ import pickle
 import subprocess
 import tempfile
 import warnings
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
 import numpy as np
+
+from pwrdrive.workers import WorkerPool, add_memory_options
 
 FPS, TICK_HZ = 30, 50
 WIDTH, HEIGHT = 1600, 900
@@ -161,7 +161,7 @@ def match(out: Path, seed: int, red: bool, config: Path | None, workers: int) ->
             kept.write_bytes(pickle.dumps(frames[part[0] : part[-1] + 1]))
             jobs.append((c, kept, Path(tmp) / f"{len(jobs)}.mp4", others))
         frames.clear()
-        with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+        with WorkerPool(workers, "spawn") as pool:
             list(pool.map(_window, jobs))
         _join([j[2] for j in jobs], Path(tmp), out)
     points = rig.state.match.match_points
@@ -179,7 +179,7 @@ def film(parts: list[tuple], out: Path, workers: int) -> None:
             cut = np.linspace(0, len(frames), pieces + 1).astype(int)
             jobs += [(states, frames[a:b], captions[a:b], Path(tmp) / f"{len(jobs) + n}.mp4")
                      for n, (a, b) in enumerate(zip(cut[:-1], cut[1:], strict=True))]  # fmt: skip
-        with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+        with WorkerPool(workers, "spawn") as pool:
             list(pool.map(_render, jobs))
         _join([j[3] for j in jobs], Path(tmp), out)
     print(f"{out}: {sum(len(p[1]) for p in parts) / FPS:.0f} s")
@@ -213,7 +213,7 @@ def engages(out: Path, tries: list[str], workers: int) -> None:
     for t in tries:
         seed, k = map(int, t.split(":"))
         wanted.setdefault(seed, []).append(k)
-    with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+    with WorkerPool(workers, "spawn") as pool:
         runs = [pool.submit(engage, seed, max(ks) + 1, keep, 150, tuple(ks))
                 for seed, ks in wanted.items()]  # fmt: skip
         done = {(t["seed"], t["k"]): t for r in runs for t in r.result()}
@@ -249,6 +249,7 @@ def main() -> None:
     c.add_argument("--config", type=Path, help="instead of configs/fsd.toml")
     for q in (a, b, c):
         q.add_argument("--workers", type=int, default=4)
+    add_memory_options(p)
     args = p.parse_args()
     if args.what == "drive":
         drive(args.states, args.out, args.seconds, args.workers)

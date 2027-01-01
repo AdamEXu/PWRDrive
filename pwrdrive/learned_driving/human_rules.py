@@ -11,12 +11,12 @@ with each other: what would happen if nobody reacted to anybody.
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
 
 import numpy as np
 
+from ..workers import WorkerPool, add_memory_options
 from .human_config import WHO, game
 from .human_data.clean import DT, MIN_ROBOTS, PROCESSED, load_tracks, runs
 from .human_data.segments import SHIFTS, Match, label, match_of
@@ -136,8 +136,9 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--simulated", type=Path, help="folder written by `human_sim --out`")
     p.add_argument("--jobs", type=int, default=3)
+    add_memory_options(p)
     args = p.parse_args()
-    with ProcessPoolExecutor(args.jobs) as pool:
+    with WorkerPool(args.jobs) as pool:
         for year in ("2022", "2023", "2024"):
             events = [e for e in load("development") if e.startswith(year)]
             columns = {"real": season_counts(list(pool.map(event_counts, events)))}

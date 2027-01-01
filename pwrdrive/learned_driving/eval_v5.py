@@ -48,14 +48,13 @@ import argparse
 import json
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from functools import partial
-from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
 
+from ..workers import WorkerPool, add_memory_options
 from .arena import ArenaEnv
 from .arena_config import HUMAN_MATCH, MAX_ROBOTS, ArenaConfig, ArenaRandomization
 from .compare import paired, wilson
@@ -150,7 +149,7 @@ def _delay_chunk(args):
 def traffic(F, e, track, halves, workers: int) -> np.ndarray:
     chunks = np.array_split(np.arange(len(e)), workers * 4)
     tasks = [(F, e[c], track[c], halves[c], TICK * 4) for c in chunks if len(c)]
-    with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+    with WorkerPool(workers, "spawn") as pool:
         return np.concatenate(list(pool.map(_delay_chunk, tasks)))
 
 
@@ -280,7 +279,7 @@ def run_dash(drivers: list[str], trips: int, workers: int, results: dict) -> Non
                 started = time.perf_counter()
                 tasks = [(g, PATHS[who], DASH_FIRST_SEED + k, False, shield)
                          for k in range(trips)]  # fmt: skip
-                with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
+                with WorkerPool(workers, "spawn") as pool:
                     out = list(pool.map(engage, tasks, chunksize=4))
                 v = np.array([t["verdict"] for t in out])
                 fouled = np.array([t["fouled"] for t in out])
@@ -388,6 +387,7 @@ def main() -> None:
     p.add_argument("--at", type=int, default=0, help="seed offset into each condition's block")
     p.add_argument("--guards", nargs="+", default=["", "+shield"],
                    help="'' for the driver alone, '+shield', '+before' (the default filter)")
+    add_memory_options(p)
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.json"

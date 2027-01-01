@@ -34,12 +34,12 @@ from __future__ import annotations
 import argparse
 import json
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from ...workers import WorkerPool, add_memory_options
 from .clean import DT, MIN_ROBOTS, PROCESSED, load_tracks
 from .download import RAW
 from .segments import ENDGAME, SHIFTS, Match, angle, encounters, label, match_of, read
@@ -436,9 +436,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--split", choices=("development", "held_out"), required=True)
     parser.add_argument("--jobs", type=int, default=3)
+    add_memory_options(parser)
     args = parser.parse_args()
     events = load(args.split)
-    with ProcessPoolExecutor(args.jobs) as pool:
+    with WorkerPool(args.jobs) as pool:
         results = list(pool.map(measure_event, events, [args.split] * len(events)))
     rows = [row for found, _, _ in results for row in found]
     out = PROCESSED / args.split / "stats"

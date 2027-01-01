@@ -20,7 +20,6 @@ if __name__ == "__main__":
 import argparse
 import io
 import json
-import subprocess
 import time
 from functools import partial
 from pathlib import Path
@@ -29,6 +28,7 @@ import mlx.core as mx
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
+from ..workers import MAX_SWAP, limit, swap_used_mb
 from . import arena_policy as ap
 from . import mirror
 from . import policy as v1
@@ -65,7 +65,7 @@ CRITIC_EGO = ap.EGO_SIZE + PRIV_SELF + FOUL_COUNTS
 CRITIC_OTHER = PRIV_OTHER + 9
 POOL = 3  # frozen checkpoints in play at a time
 BUCKET = 512
-SWAP_LIMIT_MB = 4096
+SWAP_LIMIT_MB = 1024 * limit(MAX_SWAP)
 REWARD_LIMIT = 100.0  # well above any real step; guards the critic against a broken route
 
 
@@ -146,11 +146,6 @@ def padded(rows: np.ndarray) -> np.ndarray:
     """Rows repeated up to a multiple of BUCKET, so that compiled functions see few shapes."""
     size = -(-len(rows) // BUCKET) * BUCKET
     return np.resize(rows, size)
-
-
-def swap_used_mb() -> float:
-    out = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
-    return float(out.split("used = ")[1].split("M")[0]) if "used = " in out else 0.0
 
 
 class Frozen:

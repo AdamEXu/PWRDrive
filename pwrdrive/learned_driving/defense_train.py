@@ -40,6 +40,7 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from pwrdrive.jit_cache import nb
+from pwrdrive.workers import MAX_SWAP, limit, swap_used_mb
 
 from . import arena_kernel as ak
 from . import defense_skill as ds
@@ -75,7 +76,7 @@ STD_FLOOR = 0.1
 BATCH = 8192
 LR = 3e-4
 VALID_SEED = 4242
-SWAP_LIMIT_MB = 4096
+SWAP_LIMIT_MB = 1024 * limit(MAX_SWAP)
 DISK_FLOOR_GB = 8.0
 
 (E_PHASE, E_MARK, E_UNTIL, E_NEXT, E_RATIO, E_TOTAL, E_MATCH, E_BANK, E_QUIT, E_SPELL_END,
@@ -603,9 +604,7 @@ def _say(log: Path, **fields) -> None:
 
 def _trouble() -> str:
     """A reason to pause: heavy thermal pressure, swap or the laptop's disk running out."""
-    out = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
-    swap = float(out.split("used = ")[1].split("M")[0]) if "used = " in out else 0.0
-    if swap > SWAP_LIMIT_MB:
+    if (swap := swap_used_mb()) > SWAP_LIMIT_MB:
         return f"swap {swap:.0f} MB"
     free = shutil.disk_usage("/System/Volumes/Data").free / 1e9
     if free < DISK_FLOOR_GB:

@@ -8,14 +8,14 @@ from __future__ import annotations
 import argparse
 import math
 import subprocess
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
+import tempfile
 from pathlib import Path
 
 import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from pwrdrive.workers import WorkerPool, add_memory_options
 from scripts.intake_bench import Case, run
 
 W, H = 640, 720
@@ -67,11 +67,12 @@ class Camera:
         self.frames.append(np.asarray(img))
 
 
-def clip(job) -> np.ndarray:
-    title, case, seconds, look, who, seed = job
+def clip(job) -> Path:
+    title, case, seconds, look, who, seed, file = job
     camera = Camera(title, {"old": "Old", "new": "New"}[who], seconds, look)
     run((case, who, seed, False, {}), camera)
-    return np.array(camera.frames)
+    np.save(file, camera.frames)
+    return file
 
 
 def main() -> None:
@@ -79,6 +80,7 @@ def main() -> None:
     p.add_argument("out", type=Path)
     p.add_argument("--seed", type=int, default=100)
     p.add_argument("--workers", type=int, default=2)
+    add_memory_options(p)
     args = p.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     out = subprocess.Popen(
@@ -87,14 +89,17 @@ def main() -> None:
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(args.out)],
         stdin=subprocess.PIPE,
     )  # fmt: skip
-    jobs = [(*clip_, who, args.seed) for clip_ in CLIPS for who in ("old", "new")]
-    with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
+    with tempfile.TemporaryDirectory() as tmp, WorkerPool(args.workers, "spawn") as pool:
+        jobs = [(*clip_, who, args.seed, Path(tmp, f"{k}_{who}.npy"))
+                for k, clip_ in enumerate(CLIPS) for who in ("old", "new")]  # fmt: skip
         done = pool.map(clip, jobs)
-        for old in done:
-            new = next(done)
+        for files in zip(done, done, strict=True):
+            old, new = (np.load(file, mmap_mode="r") for file in files)
             n = min(len(old), len(new))
             for a, b in zip(old[:n], new[:n], strict=True):
                 out.stdin.write(np.concatenate([a, b], axis=1).tobytes())
+            for file in files:
+                file.unlink()
     out.stdin.close()
     out.wait()
 

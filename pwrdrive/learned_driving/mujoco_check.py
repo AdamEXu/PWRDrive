@@ -23,10 +23,8 @@ import json
 import math
 import tempfile
 import warnings
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from functools import partial
-from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
@@ -36,6 +34,7 @@ from pwrdrive.config.models import Config, FuelConfig, RobotEntry
 from pwrdrive.core.sim import Controls, Sim
 from pwrdrive.jit_cache import nb
 
+from ..workers import WorkerPool, add_memory_options
 from . import kernel
 from .arena import LegacyObserver
 from .arena_eval import factory
@@ -218,12 +217,13 @@ def main() -> None:
     names = (*CONTROLLERS, *ARENA_CONTROLLERS)
     p.add_argument("--controllers", nargs="+", choices=names, default=tuple(CONTROLLERS))
     p.add_argument("--out", type=Path, default=OUT)
+    add_memory_options(p)
     args = p.parse_args()
     config = nominal_plant()
     keys = [(w, m) for w in args.controllers for m in ("kinematic", "mujoco")]
     episodes = [(int(s), int(k)) for k in Scenario for s in seeds_for(args.split, k, args.episodes)]
     tasks = [(*key, *ep) for key in keys for ep in episodes]
-    with ProcessPoolExecutor(args.workers, get_context("spawn")) as pool:
+    with WorkerPool(args.workers, "spawn") as pool:
         finals = list(pool.map(partial(_job, config=config, split=args.split), tasks, chunksize=8))
     n = len(episodes)
     runs = {key: np.concatenate(finals[i * n : (i + 1) * n]) for i, key in enumerate(keys)}

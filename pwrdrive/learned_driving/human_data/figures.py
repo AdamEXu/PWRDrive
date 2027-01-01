@@ -6,10 +6,11 @@ uv run python -m pwrdrive.learned_driving.human_data.figures
 from __future__ import annotations
 
 import json
-from concurrent.futures import ProcessPoolExecutor
 
 import matplotlib
 import numpy as np
+
+from ...workers import WorkerPool
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -166,7 +167,7 @@ def beside(event: str) -> np.ndarray:
 
 
 def defending(events: list[str]) -> None:
-    with ProcessPoolExecutor(3) as pool:
+    with WorkerPool(3) as pool:
         where = np.concatenate(list(pool.map(beside, events)))
     where = where[np.isfinite(where).all(1)]
     fig, axes = plt.subplots(1, 3, figsize=(16.5, 6.6), layout="constrained")
