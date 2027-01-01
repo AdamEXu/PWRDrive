@@ -198,10 +198,21 @@ def cells(passing):
 _rigs: dict = {}
 
 
+def use_checkout(root: str) -> None:
+    """Takes `pwrdrive` from the checkout at `root` from now on."""
+    if root in sys.path:
+        return
+    sys.path.insert(0, root)
+    for name in list(sys.modules):
+        # The pool's jobs are unpickled from `workers`, which an older checkout does not have.
+        if name.split(".")[0] == "pwrdrive" and name != "pwrdrive.workers":
+            del sys.modules[name]
+
+
 def work(job):
     (kind, r, v, way, turn), seeds, noisy, passing, root, check = job
-    if root and root not in sys.path:
-        sys.path.insert(0, root)
+    if root:
+        use_checkout(root)
     if noisy not in _rigs:
         _rigs[noisy] = Rig(noisy, check)
     rig, rows = _rigs[noisy], []

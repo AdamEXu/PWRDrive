@@ -7,9 +7,11 @@ import sys
 import textwrap
 import time
 
+import numpy as np
 import pytest
 
 from pwrdrive import workers
+from scripts import intake_film
 
 RUNNER = """
 import os, sys, time
@@ -182,3 +184,12 @@ def test_a_later_pool_waits_instead_of_ending_the_program(machine, monkeypatch):
 def test_memory_is_read_from_the_machine():
     free, swap = workers.memory_gb()
     assert 0 < free < 4096 and swap >= 0
+
+
+def test_the_film_keeps_no_frames_while_it_waits(tmp_path, monkeypatch):
+    frames = [np.full((2, 3, 3), k, np.uint8) for k in range(4)]
+    monkeypatch.setattr(intake_film, "run", lambda job, camera: camera.frames.extend(frames))
+    file = tmp_path / "clip.npy"
+    job = ("title", None, 1.0, intake_film.SIDE, "old", 0, file)
+    assert intake_film.clip(job) == file
+    assert np.array_equal(np.load(file, mmap_mode="r"), frames)

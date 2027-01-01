@@ -13,6 +13,7 @@ from pwrdrive.config.models import Config
 from pwrdrive.core import aiming, ballistics, strikes
 from pwrdrive.core.intake import FireRequest
 from pwrdrive.core.sim import Sim
+from pwrdrive.workers import WorkerPool
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "sim"))
 import shoot_on_the_move as measure  # noqa: E402
@@ -168,3 +169,14 @@ def test_what_it_says_yes_to_meets_nothing_before_the_opening():
 def test_a_robot_thrown_above_the_opening_still_gets_an_aim(z, config):
     shot = aiming.shot(config, (HUB[0] - 2.5, HUB[1], z, 0.0), (3.0, 0.0, 1.0), HUB)
     assert np.isfinite([shot.turret, shot.distance, shot.rpm, shot.miss, shot.flight]).all()
+
+
+def test_another_checkout_is_measured_in_a_pool(tmp_path):
+    (tmp_path / "pwrdrive").mkdir()
+    (tmp_path / "pwrdrive" / "__init__.py").touch()
+    (tmp_path / "pwrdrive" / "here.py").touch()
+    with WorkerPool(1, "spawn") as pool:
+        for _ in range(2):
+            pool.submit(measure.use_checkout, str(tmp_path)).result()
+            used = pool.submit(eval, "__import__('pwrdrive.here').here.__file__").result()
+            assert used == str(tmp_path / "pwrdrive" / "here.py")

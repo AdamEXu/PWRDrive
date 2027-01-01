@@ -147,6 +147,9 @@ class WorkerPool(ProcessPoolExecutor):
 
     Leaving its `with` block by Ctrl-C or SystemExit kills the workers instead of waiting for
     their jobs. SIGTERM keeps its default action: the parent dies, and the workers with it.
+
+    Jobs wait for as long as memory is short, so a caller must not hold large results while it
+    waits for the next one: have the jobs write them to files.
     """
 
     def __init__(self, workers: int, start: str | None = None, initializer=None, initargs=()):
