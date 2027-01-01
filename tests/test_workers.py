@@ -189,6 +189,7 @@ def test_memory_is_read_from_the_machine():
 
 def test_the_film_keeps_no_frames_while_it_waits(tmp_path, monkeypatch):
     frames = [np.full((2, 3, 3), k, np.uint8) for k in range(4)]
+    monkeypatch.setattr(intake_film.ImageFont, "truetype", lambda *_: None)
     monkeypatch.setattr(intake_film, "run", lambda job, camera: camera.frames.extend(frames))
     file = tmp_path / "clip.npy"
     job = ("title", None, 1.0, intake_film.SIDE, "old", 0, file)
